@@ -40,6 +40,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 obj%name = ""
+obj%nameSize = 0
 obj%isInit = math%no
 
 #ifdef DEBUG_VER
