@@ -174,6 +174,28 @@ ans = obj%GetTotalProps()
 END PROCEDURE obj_GetTotalInputs
 
 !----------------------------------------------------------------------------
+!                                                                GetInputSize
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetInputSize
+ans = math%zero_i
+IF (indx .GE. 1 .AND. indx .LE. obj%GetTotalInputs()) ans = math%one_i
+END PROCEDURE obj_GetInputSize
+
+!----------------------------------------------------------------------------
+!                                                         GetTotalInputValues
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetTotalInputValues
+INTEGER(I4B) :: ii
+
+ans = math%zero_i
+DO ii = 1, obj%GetTotalInputs()
+  ans = ans + obj%GetInputSize(ii)
+END DO
+END PROCEDURE obj_GetTotalInputValues
+
+!----------------------------------------------------------------------------
 !                                                                GetInputName
 !----------------------------------------------------------------------------
 
@@ -244,12 +266,20 @@ END PROCEDURE obj_GetInputPropName
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_PropsFromInput
-INTEGER(I4B) :: ii
+INTEGER(I4B) :: ii, jj, np, iv
 
-DO ii = 1, obj%GetTotalProps()
-  props(ii) = math%zero
-  IF (isGiven(ii)) props(ii) = vals(ii)
-END DO
+np = obj%GetTotalProps()
+props(1:np) = math%zero
+
+! the values of the inputs in order; zeros for an input not given
+iv = 0
+ii_loop: DO ii = 1, obj%GetTotalInputs()
+  DO jj = 1, obj%GetInputSize(ii)
+    iv = iv + 1
+    IF (iv .GT. np) EXIT ii_loop
+    IF (isGiven(ii)) props(iv) = vals(iv)
+  END DO
+END DO ii_loop
 
 isok = math%yes
 IF (PRESENT(msg)) msg = ""

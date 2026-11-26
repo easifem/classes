@@ -212,6 +212,11 @@ CONTAINS
   !! Check the model before use
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalInputs => obj_GetTotalInputs
   !! Number of inputs of the model
+  PROCEDURE, PUBLIC, PASS(obj) :: GetInputSize => obj_GetInputSize
+  !! Number of values of an input
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalInputValues => &
+    obj_GetTotalInputValues
+  !! Number of values of all inputs
   PROCEDURE, PUBLIC, PASS(obj) :: GetInputName => obj_GetInputName
   !! Name of an input
   PROCEDURE, PUBLIC, PASS(obj) :: IsInputRequired => obj_IsInputRequired
@@ -759,6 +764,58 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                     GetInputSize@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-26
+! summary: Number of values of an input
+!
+! An input is one property of the material, a scalar or a vector or a
+! matrix. Its values come one after another in `vals` of
+! [[obj_PropsFromInput]]; a matrix comes column by column. Default: 1
+! for every input, and 0 if `indx` is out of range.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractInfinitesimalStrainModel/examples/GetInputSize_test_1.F90)
+
+INTERFACE
+  MODULE PURE FUNCTION obj_GetInputSize(obj, indx) RESULT(ans)
+    CLASS(AbstractInfinitesimalStrainModel_), INTENT(IN) :: obj
+    !! model
+    INTEGER(I4B), INTENT(IN) :: indx
+    !! index of the input, 1 to GetTotalInputs
+    INTEGER(I4B) :: ans
+    !! number of values of the input
+  END FUNCTION obj_GetInputSize
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                              GetTotalInputValues@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-26
+! summary: Number of values of all inputs
+!
+! The sum of [[obj_GetInputSize]] over the inputs: the size of `vals` in
+! [[obj_PropsFromInput]].
+!
+! Examples
+!
+! - [test 1](|classes|AbstractInfinitesimalStrainModel/examples/GetTotalInputValues_test_1.F90)
+
+INTERFACE
+  MODULE PURE FUNCTION obj_GetTotalInputValues(obj) RESULT(ans)
+    CLASS(AbstractInfinitesimalStrainModel_), INTENT(IN) :: obj
+    !! model
+    INTEGER(I4B) :: ans
+    !! number of values of all inputs
+  END FUNCTION obj_GetTotalInputValues
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                                     GetInputName@GetMethods
 !----------------------------------------------------------------------------
 
@@ -882,17 +939,22 @@ END INTERFACE
 ! A kernel evaluates the properties of the material at a point and calls
 ! this method to get `props` of the point.
 !
-! Default: each parameter takes the value of its input, or zero if the
-! input is not given; `isok` is true. A model with other inputs or other
-! defaults overrides it.
+! `vals` holds the values of the inputs one after another, each input
+! with [[obj_GetInputSize]] values; `isGiven` has one entry per input.
+!
+! Default: the parameters take the values of the inputs in order, and
+! zeros for an input that is not given; `isok` is true. A model with other
+! inputs or other defaults overrides it.
 !
 ! Changes:
 !   - 2026-11-25: the default has no elastic block; the generic name
 !     `AbstractSmallStrainModelPropsFromInput` no longer exists.
+!   - 2026-11-26: inputs can have several values ([[obj_GetInputSize]]).
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractInfinitesimalStrainModel/examples/PropsFromInput_test_1.F90)
+! - [test 2](|classes|AbstractInfinitesimalStrainModel/examples/PropsFromInput_test_2.F90)
 
 INTERFACE
   MODULE PURE SUBROUTINE obj_PropsFromInput(obj, vals, isGiven, props, &
@@ -900,9 +962,9 @@ INTERFACE
     CLASS(AbstractInfinitesimalStrainModel_), INTENT(IN) :: obj
     !! model
     REAL(DFP), INTENT(IN) :: vals(:)
-    !! values of the inputs at the point, size GetTotalInputs
+    !! values of the inputs at the point, size GetTotalInputValues
     LOGICAL(LGT), INTENT(IN) :: isGiven(:)
-    !! true for the inputs that the material gives
+    !! true for the inputs that the material gives, size GetTotalInputs
     REAL(DFP), INTENT(INOUT) :: props(:)
     !! parameters of the point, size at least GetTotalProps
     LOGICAL(LGT), INTENT(OUT) :: isok

@@ -18,6 +18,10 @@
 ! The option `extraParameter = true` in toml adds a third parameter named
 ! `extra`. The inputs are the defaults of the contract, one per parameter.
 ! `SetBulkShearModulus` writes the default parameters for the tests.
+!
+! `VectorTestModel_` extends it with three more parameters, `vector1` to
+! `vector3`, which come from one input `vector` of three values. It keeps
+! the default `PropsFromInput` of the contract.
 
 MODULE ElasticTestModel_Class
 USE AbstractInfinitesimalStrainModel_Class, ONLY: &
@@ -29,7 +33,6 @@ USE BaseType, ONLY: math => TypeMathOpt
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
-USE LinearElasticModel_Class, ONLY: IsotropicElasticTangent
 USE LinearElasticModel_Class, ONLY: LinearElasticModel_
 USE tomlf, ONLY: toml_table
 USE TomlUtility, ONLY: GetValue
@@ -37,6 +40,7 @@ IMPLICIT NONE
 PRIVATE
 
 PUBLIC :: ElasticTestModel_
+PUBLIC :: VectorTestModel_
 
 TYPE, EXTENDS(AbstractInfinitesimalStrainModel_) :: ElasticTestModel_
   LOGICAL(LGT) :: hasExtra = .FALSE.
@@ -59,6 +63,15 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: SetBulkShearModulus => &
     obj_SetBulkShearModulus
 END TYPE ElasticTestModel_
+
+TYPE, EXTENDS(ElasticTestModel_) :: VectorTestModel_
+CONTAINS
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalProps => vector_GetTotalProps
+  PROCEDURE, PUBLIC, PASS(obj) :: GetPropName => vector_GetPropName
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalInputs => vector_GetTotalInputs
+  PROCEDURE, PUBLIC, PASS(obj) :: GetInputName => vector_GetInputName
+  PROCEDURE, PUBLIC, PASS(obj) :: GetInputSize => vector_GetInputSize
+END TYPE VectorTestModel_
 
 CONTAINS
 
@@ -148,7 +161,9 @@ PURE SUBROUTINE obj_GetElasticTangent(obj, props, Ce)
   CLASS(ElasticTestModel_), INTENT(IN) :: obj
   REAL(DFP), INTENT(IN) :: props(:)
   REAL(DFP), INTENT(INOUT) :: Ce(6, 6)
-  Ce = IsotropicElasticTangent(bulkModulus=props(1), shearModulus=props(2))
+  TYPE(LinearElasticModel_) :: linear
+  ! isotropic tangent of [K, G]
+  CALL linear%GetElasticTangent(props=props(1:2), Ce=Ce)
 END SUBROUTINE obj_GetElasticTangent
 
 PURE SUBROUTINE obj_GetReferenceElasticParam(obj, props, bulkModulus, &
@@ -232,5 +247,66 @@ FUNCTION obj_GetElasticityType(obj) RESULT(ans)
   TYPE(LinearElasticModel_) :: linear
   ans = linear%GetElasticityType()
 END FUNCTION obj_GetElasticityType
+
+! [K, G, vector1, vector2, vector3]
+PURE FUNCTION vector_GetTotalProps(obj) RESULT(ans)
+  CLASS(VectorTestModel_), INTENT(IN) :: obj
+  INTEGER(I4B) :: ans
+  ans = 5
+END FUNCTION vector_GetTotalProps
+
+FUNCTION vector_GetPropName(obj, indx) RESULT(ans)
+  CLASS(VectorTestModel_), INTENT(IN) :: obj
+  INTEGER(I4B), INTENT(IN) :: indx
+  CHARACTER(:), ALLOCATABLE :: ans
+  CHARACTER(1), PARAMETER :: digit(3) = ["1", "2", "3"]
+  SELECT CASE (indx)
+  CASE (1)
+    ans = "bulkModulus"
+  CASE (2)
+    ans = "shearModulus"
+  CASE (3:5)
+    ans = "vector"//digit(indx - 2)
+  CASE DEFAULT
+    ans = ""
+  END SELECT
+END FUNCTION vector_GetPropName
+
+! inputs bulkModulus, shearModulus and vector (three values)
+PURE FUNCTION vector_GetTotalInputs(obj) RESULT(ans)
+  CLASS(VectorTestModel_), INTENT(IN) :: obj
+  INTEGER(I4B) :: ans
+  ans = 3
+END FUNCTION vector_GetTotalInputs
+
+FUNCTION vector_GetInputName(obj, indx) RESULT(ans)
+  CLASS(VectorTestModel_), INTENT(IN) :: obj
+  INTEGER(I4B), INTENT(IN) :: indx
+  CHARACTER(:), ALLOCATABLE :: ans
+  SELECT CASE (indx)
+  CASE (1)
+    ans = "bulkModulus"
+  CASE (2)
+    ans = "shearModulus"
+  CASE (3)
+    ans = "vector"
+  CASE DEFAULT
+    ans = ""
+  END SELECT
+END FUNCTION vector_GetInputName
+
+PURE FUNCTION vector_GetInputSize(obj, indx) RESULT(ans)
+  CLASS(VectorTestModel_), INTENT(IN) :: obj
+  INTEGER(I4B), INTENT(IN) :: indx
+  INTEGER(I4B) :: ans
+  SELECT CASE (indx)
+  CASE (1:2)
+    ans = 1
+  CASE (3)
+    ans = 3
+  CASE DEFAULT
+    ans = 0
+  END SELECT
+END FUNCTION vector_GetInputSize
 
 END MODULE ElasticTestModel_Class
