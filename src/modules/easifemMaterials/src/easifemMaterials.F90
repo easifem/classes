@@ -21,6 +21,7 @@ USE AbstractSolidMechanicsModel_Class
 USE AbstractInfinitesimalStrainModel_Class
 USE AbstractInfinitesimalStrainElasticModel_Class
 USE AbstractAdditiveElastoPlasticModel_Class
+USE AdditiveVonMisesModel_Class
 USE AbstractFluidMechanicsModel_Class
 USE LinearElasticModel_Class
 USE LinearPoroElasticModel_Class

@@ -276,6 +276,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/AbstractInfinitesimalStrainElasticModel/CMakeL
 # AbstractAdditiveElastoPlasticModel
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractAdditiveElastoPlasticModel/CMakeLists.txt)
 
+# AdditiveVonMisesModel
+include(${CMAKE_CURRENT_LIST_DIR}/AdditiveVonMisesModel/CMakeLists.txt)
+
 # ElasticityOpt
 include(${CMAKE_CURRENT_LIST_DIR}/ElasticityOpt/CMakeLists.txt)
 
