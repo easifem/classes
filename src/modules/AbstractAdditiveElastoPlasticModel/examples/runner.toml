@@ -1,0 +1,4 @@
+BuildType = "Debug"
+BuildDir = "/tmp/easifemClasses/AbstractAdditiveElastoPlasticModel/"
+TargetLibs = ["easifemClasses"]
+ExtraFileNames = ["PlasticTestModel_Class.F90"]

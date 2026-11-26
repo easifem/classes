@@ -320,6 +320,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/AbstractInfinitesimalStrainModel/CMakeLists.tx
 # AbstractInfinitesimalStrainElasticModel
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractInfinitesimalStrainElasticModel/CMakeLists.txt)
 
+# AbstractAdditiveElastoPlasticModel
+include(${CMAKE_CURRENT_LIST_DIR}/AbstractAdditiveElastoPlasticModel/CMakeLists.txt)
+
 # AbstractFluidMechanicsModel
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractFluidMechanicsModel/CMakeLists.txt)
 
