@@ -1,0 +1,42 @@
+# Tables of LinearElasticModel_ for its tests. A table names the model,
+# its options and the property of the material for each input. The
+# values are properties of the material, not part of these tables.
+
+# isotropic elasticity (the default)
+[isotropic]
+name = "linearElastic"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+
+# orthotropic elasticity: inputs of three values each
+[orthotropic]
+name = "linearElastic"
+elasticity = "orthotropic"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+shearModulusName = "G"
+
+# transversely isotropic elasticity about z; the names in any case
+[transverse]
+name = "linearElastic"
+elasticity = "TransverselyIsotropic"
+symmetryAxis = "Z"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+shearModulusName = "G"
+
+# transversely isotropic elasticity without symmetryAxis
+[transverseNoAxis]
+name = "linearElastic"
+elasticity = "transverselyIsotropic"
+
+# anisotropic elasticity: the 6x6 stiffness
+[anisotropic]
+name = "linearElastic"
+elasticity = "anisotropic"
+stiffnessName = "C"
+
+# an elasticity that LinearElasticModel_ does not know
+[unknown]
+name = "linearElastic"
+elasticity = "cubic"

@@ -76,6 +76,14 @@ TYPE :: ElasticityOpt_
     !! number of isotropic elastic constants accepted as inputs:
     !! `youngsModulus`, `poissonRatio`, `bulkModulus`, `shearModulus`,
     !! `lambda`
+  INTEGER(I4B) :: nOrthotropicProps = 9
+    !! size of the parameters of orthotropic linear elasticity: three
+    !! Young's moduli, three Poisson's ratios and three shear moduli
+  INTEGER(I4B) :: nTransIsotropicProps = 5
+    !! size of the parameters of transversely isotropic linear elasticity
+  INTEGER(I4B) :: nAnisotropicProps = 21
+    !! size of the parameters of anisotropic linear elasticity, the upper
+    !! triangle of the 6x6 elastic tangent
 
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ToNumber => obj_ToNumber

@@ -24,6 +24,9 @@ USE AbstractInfinitesimalStrainModel_Class, ONLY: &
 USE BaseType, ONLY: math => TypeMathOpt
 USE ElasticityOpt_Class, ONLY: TypeElasticityOpt
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: VoigtFormPlaneStress
+USE InvUtility, ONLY: Inv
+USE MaterialJacobian_Method, ONLY: ReduceVoigtTangent_
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -33,6 +36,36 @@ CHARACTER(*), PARAMETER :: modName = "LinearElasticModel_Class@GetMethods"
 INTEGER(I4B), PARAMETER :: inPlane(3) = [1, 2, 4]
 !! in-plane components [11, 22, 12] of a 3D Voigt vector
 
+INTEGER(I4B), PARAMETER :: orthotropicInputSize = 3
+!! number of values of each orthotropic input
+INTEGER(I4B), PARAMETER :: transIsotropicInputSize(3) = [2, 2, 1]
+!! number of values of each transversely isotropic input
+INTEGER(I4B), PARAMETER :: anisotropicInputSize = 36
+!! number of values of the input stiffness, a 6x6 matrix
+
+CHARACTER(*), PARAMETER :: isotropicPropName(2) = &
+                           [CHARACTER(12) :: "bulkModulus", "shearModulus"]
+CHARACTER(*), PARAMETER :: orthotropicPropName(9) = &
+                           [CHARACTER(14) :: "youngsModulusX", &
+                            "youngsModulusY", "youngsModulusZ", &
+                            "poissonRatioXY", "poissonRatioXZ", &
+                            "poissonRatioYZ", "shearModulusXY", &
+                            "shearModulusXZ", "shearModulusYZ"]
+CHARACTER(*), PARAMETER :: transIsotropicPropName(5) = &
+                           [CHARACTER(23) :: "youngsModulusPlane", &
+                            "youngsModulusNormal", "poissonRatioPlane", &
+                            "poissonRatioPlaneNormal", &
+                            "shearModulusPlaneNormal"]
+CHARACTER(*), PARAMETER :: isotropicInputName(5) = &
+                           [CHARACTER(13) :: "youngsModulus", &
+                            "poissonRatio", "bulkModulus", &
+                            "shearModulus", "lambda"]
+CHARACTER(*), PARAMETER :: symmetryInputName(3) = &
+                           [CHARACTER(13) :: "youngsModulus", &
+                            "poissonRatio", "shearModulus"]
+!! inputs of orthotropic and transversely isotropic elasticity
+CHARACTER(*), PARAMETER :: anisotropicInputName(1) = ["stiffness"]
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -40,7 +73,18 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetTotalProps
-ans = TypeElasticityOpt%nIsotropicProps
+SELECT CASE (obj%elasticityType)
+CASE (TypeElasticityOpt%isotropic)
+  ans = TypeElasticityOpt%nIsotropicProps
+CASE (TypeElasticityOpt%orthotropic)
+  ans = TypeElasticityOpt%nOrthotropicProps
+CASE (TypeElasticityOpt%transIsotropic)
+  ans = TypeElasticityOpt%nTransIsotropicProps
+CASE (TypeElasticityOpt%anisotropic)
+  ans = TypeElasticityOpt%nAnisotropicProps
+CASE DEFAULT
+  ans = math%zero_i
+END SELECT
 END PROCEDURE obj_GetTotalProps
 
 !----------------------------------------------------------------------------
@@ -57,11 +101,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-SELECT CASE (indx)
-CASE (1)
-  ans = "bulkModulus"
-CASE (2)
-  ans = "shearModulus"
+SELECT CASE (obj%elasticityType)
+CASE (TypeElasticityOpt%isotropic)
+  ans = NameOf(isotropicPropName, indx)
+CASE (TypeElasticityOpt%orthotropic)
+  ans = NameOf(orthotropicPropName, indx)
+CASE (TypeElasticityOpt%transIsotropic)
+  ans = NameOf(transIsotropicPropName, indx)
+CASE (TypeElasticityOpt%anisotropic)
+  ans = AnisotropicPropName(indx)
 CASE DEFAULT
   ans = ""
 END SELECT
@@ -77,8 +125,37 @@ END PROCEDURE obj_GetPropName
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetTotalInputs
-ans = TypeElasticityOpt%nIsotropicInput
+SELECT CASE (obj%elasticityType)
+CASE (TypeElasticityOpt%isotropic)
+  ans = SIZE(isotropicInputName)
+CASE (TypeElasticityOpt%orthotropic, TypeElasticityOpt%transIsotropic)
+  ans = SIZE(symmetryInputName)
+CASE (TypeElasticityOpt%anisotropic)
+  ans = SIZE(anisotropicInputName)
+CASE DEFAULT
+  ans = math%zero_i
+END SELECT
 END PROCEDURE obj_GetTotalInputs
+
+!----------------------------------------------------------------------------
+!                                                                GetInputSize
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetInputSize
+ans = math%zero_i
+IF (indx .LT. 1 .OR. indx .GT. obj%GetTotalInputs()) RETURN
+
+SELECT CASE (obj%elasticityType)
+CASE (TypeElasticityOpt%orthotropic)
+  ans = orthotropicInputSize
+CASE (TypeElasticityOpt%transIsotropic)
+  ans = transIsotropicInputSize(indx)
+CASE (TypeElasticityOpt%anisotropic)
+  ans = anisotropicInputSize
+CASE DEFAULT
+  ans = math%one_i
+END SELECT
+END PROCEDURE obj_GetInputSize
 
 !----------------------------------------------------------------------------
 !                                                                GetInputName
@@ -94,17 +171,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-SELECT CASE (indx)
-CASE (1)
-  ans = "youngsModulus"
-CASE (2)
-  ans = "poissonRatio"
-CASE (3)
-  ans = "bulkModulus"
-CASE (4)
-  ans = "shearModulus"
-CASE (5)
-  ans = "lambda"
+SELECT CASE (obj%elasticityType)
+CASE (TypeElasticityOpt%isotropic)
+  ans = NameOf(isotropicInputName, indx)
+CASE (TypeElasticityOpt%orthotropic, TypeElasticityOpt%transIsotropic)
+  ans = NameOf(symmetryInputName, indx)
+CASE (TypeElasticityOpt%anisotropic)
+  ans = NameOf(anisotropicInputName, indx)
 CASE DEFAULT
   ans = ""
 END SELECT
@@ -116,16 +189,29 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetInputName
 
 !----------------------------------------------------------------------------
+!                                                             IsInputRequired
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_IsInputRequired
+ans = obj%elasticityType .NE. TypeElasticityOpt%isotropic
+IF (ans) ans = indx .GE. 1 .AND. indx .LE. obj%GetTotalInputs()
+END PROCEDURE obj_IsInputRequired
+
+!----------------------------------------------------------------------------
 !                                                                 IsInputUsed
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_IsInputUsed
-INTEGER(I4B) :: ii, ngiven
+INTEGER(I4B) :: ngiven
 
 ans = math%no
 IF (indx .LT. 1 .OR. indx .GT. MIN(SIZE(isGiven), &
-                                   TypeElasticityOpt%nIsotropicInput)) RETURN
+                                   obj%GetTotalInputs())) RETURN
 IF (.NOT. isGiven(indx)) RETURN
+
+! the other types read every given input
+ans = math%yes
+IF (obj%elasticityType .NE. TypeElasticityOpt%isotropic) RETURN
 
 ! BulkShearFromInput reads the first two given constants
 ngiven = COUNT(isGiven(1:indx))
@@ -137,52 +223,88 @@ END PROCEDURE obj_IsInputUsed
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_PropsFromInput
-INTEGER(I4B) :: ne
+INTEGER(I4B) :: ne, np
+CHARACTER(:), ALLOCATABLE :: reason
 
-ne = TypeElasticityOpt%nIsotropicInput
+reason = ""
 
-CALL BulkShearFromInput( &
-  vals=vals(1:ne), isGiven=isGiven(1:ne), &
-  bulkModulus=props(TypeElasticityOpt%indxBulkModulus), &
-  shearModulus=props(TypeElasticityOpt%indxShearModulus), isok=isok)
+SELECT CASE (obj%elasticityType)
+CASE (TypeElasticityOpt%isotropic)
+  ne = TypeElasticityOpt%nIsotropicInput
+  CALL BulkShearFromInput( &
+    vals=vals(1:ne), isGiven=isGiven(1:ne), &
+    bulkModulus=props(TypeElasticityOpt%indxBulkModulus), &
+    shearModulus=props(TypeElasticityOpt%indxShearModulus), isok=isok)
+  IF (.NOT. isok) THEN
+    reason = "two of youngsModulus, poissonRatio, bulkModulus, "// &
+             "shearModulus and lambda are needed, with a positive bulk "// &
+             "and shear modulus"
+  END IF
 
-IF (.NOT. PRESENT(msg)) RETURN
-msg = ""
+CASE (TypeElasticityOpt%orthotropic, TypeElasticityOpt%transIsotropic)
+  ! the values of the inputs in order are the parameters
+  np = obj%GetTotalProps()
+  props(1:np) = math%zero
+  isok = ALL(isGiven(1:obj%GetTotalInputs()))
+  IF (isok) THEN
+    props(1:np) = vals(1:np)
+  ELSE
+    reason = "youngsModulus, poissonRatio and shearModulus are needed"
+  END IF
 
-IF (.NOT. isok) THEN
-  msg = "two of youngsModulus, poissonRatio, bulkModulus, shearModulus "// &
-        "and lambda are needed, with a positive bulk and shear modulus"
-END IF
+CASE (TypeElasticityOpt%anisotropic)
+  CALL AnisotropicProps(vals=vals, isGiven=isGiven, props=props, &
+                        isok=isok, reason=reason)
+
+CASE DEFAULT
+  isok = math%no
+  reason = "the elasticity type is not known"
+END SELECT
+
+IF (PRESENT(msg)) msg = reason
 END PROCEDURE obj_PropsFromInput
 
 !----------------------------------------------------------------------------
-!                                                    GetReferenceElasticParam
+!                                                               ValidateModel
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_GetReferenceElasticParam
-bulkModulus = props(TypeElasticityOpt%indxBulkModulus)
-shearModulus = props(TypeElasticityOpt%indxShearModulus)
-END PROCEDURE obj_GetReferenceElasticParam
+MODULE PROCEDURE obj_ValidateModel
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ValidateModel()"
+#endif
 
-!----------------------------------------------------------------------------
-!                                                           GetElasticTangent
-!----------------------------------------------------------------------------
+CHARACTER(:), ALLOCATABLE :: reason
 
-MODULE PROCEDURE obj_GetElasticTangent
-Ce = IsotropicElasticTangent( &
-     bulkModulus=props(TypeElasticityOpt%indxBulkModulus), &
-     shearModulus=props(TypeElasticityOpt%indxShearModulus))
-END PROCEDURE obj_GetElasticTangent
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
-!----------------------------------------------------------------------------
-!                                                        GetElasticCompliance
-!----------------------------------------------------------------------------
+reason = ""
 
-MODULE PROCEDURE obj_GetElasticCompliance
-invCe = IsotropicElasticCompliance( &
-        bulkModulus=props(TypeElasticityOpt%indxBulkModulus), &
-        shearModulus=props(TypeElasticityOpt%indxShearModulus))
-END PROCEDURE obj_GetElasticCompliance
+SELECT CASE (obj%elasticityType)
+CASE (TypeElasticityOpt%isotropic, TypeElasticityOpt%orthotropic, &
+      TypeElasticityOpt%anisotropic)
+  ! nothing to check
+CASE (TypeElasticityOpt%transIsotropic)
+  IF (obj%symmetryAxis .LT. math%one_i .OR. &
+      obj%symmetryAxis .GT. math%three_i) THEN
+    reason = "transversely isotropic elasticity needs symmetryAxis = "// &
+             "x, y or z"
+  END IF
+CASE DEFAULT
+  reason = "the elasticity type is not known; elasticity should be "// &
+           "isotropic, orthotropic, transverselyIsotropic or anisotropic"
+END SELECT
+
+isok = LEN(reason) .EQ. 0
+IF (PRESENT(msg)) msg = reason
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_ValidateModel
 
 !----------------------------------------------------------------------------
 !                                                                      Update
@@ -250,7 +372,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetC()"
 LOGICAL(LGT) :: isok
 #endif
 
-REAL(DFP) :: KK, GG, EE, nu, Ce(6, 6)
+REAL(DFP) :: Ce(6, 6)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -263,26 +385,19 @@ CALL AssertError1(isok, myName, &
                   "plane strain and plane stress are both set.")
 #endif
 
-CALL GetDefaultElastic(obj=obj, KK=KK, GG=GG, EE=EE, nu=nu)
+CALL GetDefaultMatrix(obj=obj, Ce=Ce)
 
 IF (obj%isPlaneStrain()) THEN
   nrow = 3
   ncol = 3
-  Ce = IsotropicElasticTangent(bulkModulus=KK, shearModulus=GG)
   C(1:3, 1:3) = Ce(inPlane, inPlane)
 ELSE IF (obj%isPlaneStress()) THEN
-  nrow = 3
-  ncol = 3
-  C(1:3, 1:3) = math%zero
-  C(1, 1) = EE / (math%one - nu * nu)
-  C(2, 2) = C(1, 1)
-  C(1, 2) = nu * C(1, 1)
-  C(2, 1) = C(1, 2)
-  C(3, 3) = GG
+  CALL ReduceVoigtTangent_(C=Ce, voigtForm=VoigtFormPlaneStress, ans=C, &
+                           nrow=nrow, ncol=ncol)
 ELSE
   nrow = 6
   ncol = 6
-  C(1:6, 1:6) = IsotropicElasticTangent(bulkModulus=KK, shearModulus=GG)
+  C(1:6, 1:6) = Ce
 END IF
 
 #ifdef DEBUG_VER
@@ -301,7 +416,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetInvC()"
 LOGICAL(LGT) :: isok
 #endif
 
-REAL(DFP) :: KK, GG, EE, nu, invCe(6, 6)
+REAL(DFP) :: Ce(6, 6), Se(6, 6)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -314,28 +429,26 @@ CALL AssertError1(isok, myName, &
                   "plane strain and plane stress are both set.")
 #endif
 
-CALL GetDefaultElastic(obj=obj, KK=KK, GG=GG, EE=EE, nu=nu)
+! plane strain inverts the plane strain tangent; the other cases take
+! the compliance
+IF (obj%isPlaneStrain()) THEN
+  CALL GetDefaultMatrix(obj=obj, Ce=Ce)
+ELSE
+  CALL GetDefaultMatrix(obj=obj, Se=Se)
+END IF
 
 IF (obj%isPlaneStress()) THEN
   nrow = 3
   ncol = 3
-  invCe = IsotropicElasticCompliance(bulkModulus=KK, shearModulus=GG)
-  invC(1:3, 1:3) = invCe(inPlane, inPlane)
+  invC(1:3, 1:3) = Se(inPlane, inPlane)
 ELSE IF (obj%isPlaneStrain()) THEN
-  ! inverse of the plane strain tangent
   nrow = 3
   ncol = 3
-  invC(1:3, 1:3) = math%zero
-  invC(1, 1) = (math%one - nu * nu) / EE
-  invC(2, 2) = invC(1, 1)
-  invC(1, 2) = -nu * (math%one + nu) / EE
-  invC(2, 1) = invC(1, 2)
-  invC(3, 3) = math%one / GG
+  CALL Inv(invA=invC(1:3, 1:3), A=Ce(inPlane, inPlane))
 ELSE
   nrow = 6
   ncol = 6
-  invC(1:6, 1:6) = IsotropicElasticCompliance(bulkModulus=KK, &
-                                              shearModulus=GG)
+  invC(1:6, 1:6) = Se
 END IF
 
 #ifdef DEBUG_VER
@@ -349,22 +462,199 @@ END PROCEDURE obj_GetInvC
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetElasticityType
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetElasticityType()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-ans = TypeElasticityOpt%isotropic
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
+ans = obj%elasticityType
 END PROCEDURE obj_GetElasticityType
+
+!----------------------------------------------------------------------------
+!                                                          BulkShearFromInput
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE BulkShearFromInput
+INTEGER(I4B) :: ii, jj, ngiven
+INTEGER(I4B) :: idx(2)
+
+bulkModulus = math%zero
+shearModulus = math%zero
+isok = .FALSE.
+
+ngiven = 0
+idx = 0
+ii_loop: DO ii = 1, TypeElasticityOpt%nIsotropicInput
+  IF (.NOT. isGiven(ii)) CYCLE ii_loop
+  ngiven = ngiven + 1
+  IF (ngiven .LE. 2) idx(ngiven) = ii
+END DO ii_loop
+
+! the first two given constants are used
+IF (ngiven .LT. 2) RETURN
+
+ii = idx(1)
+jj = idx(2)
+IF (ii .EQ. 1) THEN
+  CALL FromYoungsModulus(vals(1), jj, vals(jj), bulkModulus, shearModulus)
+ELSE
+  CALL FromOtherPair(vals, ii, jj, bulkModulus, shearModulus)
+END IF
+
+isok = bulkModulus .GT. math%zero .AND. shearModulus .GT. math%zero
+END PROCEDURE BulkShearFromInput
+
+!----------------------------------------------------------------------------
+!                                                           FromYoungsModulus
+!----------------------------------------------------------------------------
+
+!> Bulk and shear modulus from Young's modulus `EE` and the input `jj` of
+! [[LinearElasticModel_:GetInputName]]: 2 `poissonRatio`, 3 `bulkModulus`,
+! 4 `shearModulus`, 5 `lambda`
+
+PURE SUBROUTINE FromYoungsModulus(EE, jj, vj, KK, GG)
+  REAL(DFP), INTENT(IN) :: EE
+  INTEGER(I4B), INTENT(IN) :: jj
+  REAL(DFP), INTENT(IN) :: vj
+  REAL(DFP), INTENT(OUT) :: KK, GG
+  REAL(DFP) :: rr
+
+  SELECT CASE (jj)
+  CASE (2)
+    ! poissonRatio
+    GG = EE / (math%two * (math%one + vj))
+    KK = EE / (math%three * (math%one - math%two * vj))
+  CASE (3)
+    KK = vj
+    GG = math%three * KK * EE / (9.0_DFP * KK - EE)
+  CASE (4)
+    GG = vj
+    KK = EE * GG / (math%three * (math%three * GG - EE))
+  CASE (5)
+    rr = SQRT(EE**2 + 9.0_DFP * vj**2 + math%two * EE * vj)
+    KK = (EE + math%three * vj + rr) / 6.0_DFP
+    GG = (EE - math%three * vj + rr) / 4.0_DFP
+  CASE DEFAULT
+    KK = math%zero
+    GG = math%zero
+  END SELECT
+END SUBROUTINE FromYoungsModulus
+
+!----------------------------------------------------------------------------
+!                                                               FromOtherPair
+!----------------------------------------------------------------------------
+
+!> Bulk and shear modulus from the inputs `ii` < `jj` of
+! [[LinearElasticModel_:GetInputName]]: 2 `poissonRatio`, 3 `bulkModulus`,
+! 4 `shearModulus`, 5 `lambda`; `vals` are their values
+
+PURE SUBROUTINE FromOtherPair(vals, ii, jj, KK, GG)
+  REAL(DFP), INTENT(IN) :: vals(:)
+  INTEGER(I4B), INTENT(IN) :: ii, jj
+  REAL(DFP), INTENT(OUT) :: KK, GG
+  REAL(DFP) :: vi, vj
+
+  vi = vals(ii)
+  vj = vals(jj)
+  KK = math%zero
+  GG = math%zero
+
+  SELECT CASE (10 * ii + jj)
+  CASE (23)
+    ! poissonRatio, bulkModulus
+    KK = vj
+    GG = math%three * KK * (math%one - math%two * vi) / &
+         (math%two * (math%one + vi))
+  CASE (24)
+    ! poissonRatio, shearModulus
+    GG = vj
+    KK = math%two * GG * (math%one + vi) / &
+         (math%three * (math%one - math%two * vi))
+  CASE (25)
+    ! poissonRatio, lambda
+    GG = vj * (math%one - math%two * vi) / (math%two * vi)
+    KK = vj * (math%one + vi) / (math%three * vi)
+  CASE (34)
+    ! bulkModulus, shearModulus
+    KK = vi
+    GG = vj
+  CASE (35)
+    ! bulkModulus, lambda
+    KK = vi
+    GG = 1.5_DFP * (vi - vj)
+  CASE (45)
+    ! shearModulus, lambda
+    GG = vi
+    KK = vj + math%two * vi / math%three
+  CASE DEFAULT
+    KK = math%zero
+  END SELECT
+END SUBROUTINE FromOtherPair
+
+!----------------------------------------------------------------------------
+!                                                                      NameOf
+!----------------------------------------------------------------------------
+
+!> Name `indx` of the list `names`, empty if `indx` is out of range
+
+PURE FUNCTION NameOf(names, indx) RESULT(ans)
+  CHARACTER(*), INTENT(IN) :: names(:)
+  INTEGER(I4B), INTENT(IN) :: indx
+  CHARACTER(:), ALLOCATABLE :: ans
+
+  ans = ""
+  IF (indx .GE. 1 .AND. indx .LE. SIZE(names)) ans = TRIM(names(indx))
+END FUNCTION NameOf
+
+!----------------------------------------------------------------------------
+!                                                         AnisotropicPropName
+!----------------------------------------------------------------------------
+
+!> Name `stiffnessIJ` of the anisotropic parameter `indx`, the entry
+! `(I, J)` of the tangent; empty if `indx` is out of range
+
+PURE FUNCTION AnisotropicPropName(indx) RESULT(ans)
+  INTEGER(I4B), INTENT(IN) :: indx
+  CHARACTER(:), ALLOCATABLE :: ans
+
+  CHARACTER(*), PARAMETER :: digit = "123456"
+  INTEGER(I4B) :: ii, jj
+
+  ans = ""
+  IF (indx .LT. 1 .OR. indx .GT. SIZE(anisoRow)) RETURN
+
+  ii = anisoRow(indx)
+  jj = anisoCol(indx)
+  ans = "stiffness"//digit(ii:ii)//digit(jj:jj)
+END FUNCTION AnisotropicPropName
+
+!----------------------------------------------------------------------------
+!                                                            AnisotropicProps
+!----------------------------------------------------------------------------
+
+!> Anisotropic parameters, the upper triangle of the input stiffness (the
+! lower triangle is not read); `isok` is false if the stiffness is not
+! given
+
+PURE SUBROUTINE AnisotropicProps(vals, isGiven, props, isok, reason)
+  REAL(DFP), INTENT(IN) :: vals(:)
+  LOGICAL(LGT), INTENT(IN) :: isGiven(:)
+  REAL(DFP), INTENT(INOUT) :: props(:)
+  LOGICAL(LGT), INTENT(OUT) :: isok
+  CHARACTER(:), ALLOCATABLE, INTENT(INOUT) :: reason
+
+  REAL(DFP) :: stiffness(6, 6)
+  INTEGER(I4B) :: kk
+
+  props(1:SIZE(anisoRow)) = math%zero
+
+  isok = isGiven(1)
+  IF (.NOT. isok) THEN
+    reason = "stiffness is needed"
+    RETURN
+  END IF
+
+  stiffness = RESHAPE(vals(1:anisotropicInputSize), [6, 6])
+
+  DO kk = 1, SIZE(anisoRow)
+    props(kk) = stiffness(anisoRow(kk), anisoCol(kk))
+  END DO
+END SUBROUTINE AnisotropicProps
 
 !----------------------------------------------------------------------------
 !                                                           GetDefaultElastic
@@ -396,8 +686,7 @@ SUBROUTINE GetDefaultElastic(obj, KK, GG, EE, nu)
   EE = math%zero
   nu = math%zero
 
-  props = obj%GetDefaultProps()
-  isok = SIZE(props) .EQ. obj%GetTotalProps()
+  CALL GetDefaultPropsIfSet(obj=obj, props=props, isok=isok)
 
   IF (isok) THEN
     CALL obj%GetReferenceElasticParam(props=props, &
@@ -412,6 +701,63 @@ SUBROUTINE GetDefaultElastic(obj, KK, GG, EE, nu)
                           '[END] ')
 #endif
 END SUBROUTINE GetDefaultElastic
+
+!----------------------------------------------------------------------------
+!                                                            GetDefaultMatrix
+!----------------------------------------------------------------------------
+
+!> 3D elastic tangent `Ce` and compliance `Se` of the default parameters,
+! each if present; zero if the default parameters are not set
+
+SUBROUTINE GetDefaultMatrix(obj, Ce, Se)
+  CLASS(LinearElasticModel_), INTENT(IN) :: obj
+  REAL(DFP), OPTIONAL, INTENT(OUT) :: Ce(6, 6), Se(6, 6)
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "GetDefaultMatrix()"
+#endif
+
+  LOGICAL(LGT) :: isok
+  REAL(DFP), ALLOCATABLE :: props(:)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  CALL GetDefaultPropsIfSet(obj=obj, props=props, isok=isok)
+
+  IF (PRESENT(Ce)) THEN
+    Ce = math%zero
+    IF (isok) CALL obj%GetElasticTangent(props=props, Ce=Ce)
+  END IF
+
+  IF (PRESENT(Se)) THEN
+    Se = math%zero
+    IF (isok) CALL obj%GetElasticCompliance(props=props, invCe=Se)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE GetDefaultMatrix
+
+!----------------------------------------------------------------------------
+!                                                        GetDefaultPropsIfSet
+!----------------------------------------------------------------------------
+
+!> Default parameters; `isok` is false if they are not set (their size is
+! not GetTotalProps)
+
+SUBROUTINE GetDefaultPropsIfSet(obj, props, isok)
+  CLASS(LinearElasticModel_), INTENT(IN) :: obj
+  REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: props(:)
+  LOGICAL(LGT), INTENT(OUT) :: isok
+
+  props = obj%GetDefaultProps()
+  isok = SIZE(props) .EQ. obj%GetTotalProps()
+END SUBROUTINE GetDefaultPropsIfSet
 
 !----------------------------------------------------------------------------
 !                                                               Include Error

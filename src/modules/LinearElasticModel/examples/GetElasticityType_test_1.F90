@@ -1,8 +1,8 @@
 !> author: Shion Shimizu
 ! date: 2026-11-23
-! summary: Elasticity type of a small strain model
+! summary: Elasticity type of a linear elastic model
 !
-! Small strain models are isotropic.
+! A linear elastic model is isotropic by default.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

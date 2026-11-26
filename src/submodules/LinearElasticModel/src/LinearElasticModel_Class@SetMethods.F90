@@ -22,6 +22,7 @@ SUBMODULE(LinearElasticModel_Class) SetMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE ElasticityOpt_Class, ONLY: TypeElasticityOpt
 USE ExceptionHandler_Class, ONLY: e
+USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -73,6 +74,7 @@ END PROCEDURE obj_SetElasticParam
 MODULE PROCEDURE obj_SetBulkShearModulus
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetBulkShearModulus()"
+LOGICAL(LGT) :: isok
 #endif
 
 REAL(DFP) :: props(2)
@@ -80,6 +82,11 @@ REAL(DFP) :: props(2)
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%elasticityType .EQ. TypeElasticityOpt%isotropic
+CALL AssertError1(isok, myName, "the elasticity type should be isotropic.")
 #endif
 
 props(TypeElasticityOpt%indxBulkModulus) = bulkModulus
@@ -92,6 +99,40 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_SetBulkShearModulus
+
+!----------------------------------------------------------------------------
+!                                                           SetElasticityType
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetElasticityType
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetElasticityType()"
+#endif
+
+LOGICAL(LGT) :: isNew
+REAL(DFP), ALLOCATABLE :: props(:)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+isNew = elasticityType .NE. obj%elasticityType
+obj%elasticityType = elasticityType
+obj%symmetryAxis = math%zero_i
+IF (PRESENT(symmetryAxis)) obj%symmetryAxis = symmetryAxis
+
+! the parameters of another type have another meaning
+IF (isNew) THEN
+  CALL Reallocate(props, obj%GetTotalProps())
+  CALL obj%SetDefaultProps(props=props)
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_SetElasticityType
 
 !----------------------------------------------------------------------------
 !                                                               Include Error

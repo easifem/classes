@@ -21,4 +21,5 @@ target_sources(
   PRIVATE ${src_path}/LinearElasticModelUtility@Methods.F90
           ${src_path}/LinearElasticModel_Class@GetMethods.F90
           ${src_path}/LinearElasticModel_Class@SetMethods.F90
-          ${src_path}/LinearElasticModel_Class@ElasticMethods.F90)
+          ${src_path}/LinearElasticModel_Class@TomlMethods.F90
+          ${src_path}/LinearElasticModel_Class@TangentMethods.F90)
