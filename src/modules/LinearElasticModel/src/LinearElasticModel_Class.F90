@@ -14,457 +14,475 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Linear elastic material model for solids
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Linear elastic model of infinitesimal strain
 !
-! This module defines `LinearElasticModel_`, the model of a linear
-! elastic solid. It stores the elastic constants, the elastic tensor
-! `C` and its inverse `invC`.
+! [[LinearElasticModel_]] is the linear elastic model of the
+! infinitesimal strain contract. Its stress is
 !
-! The model supports isotropic and anisotropic materials. It also
-! supports the plane-stress and plane-strain cases.
+! $$ \sigma = \sigma_0 + C (\varepsilon - \varepsilon_0) $$
 !
-! The module re-exports `TypeElasticityOpt`, the `Get_*_C_InvC`
-! routines and the `GetYoungsModulus`, `GetShearModulus` and
-! `GetElasticParam` utilities.
+! with the constant elastic tangent `C`. It serves as an elastic model of
+! a material and as the elastic part of an elastoplastic model
+! ([[AbstractAdditiveElastoPlasticModel_]]).
+!
+! Elasticity is isotropic. `props` is `[bulkModulus, shearModulus]`. The
+! inputs are `youngsModulus`, `poissonRatio`, `bulkModulus`,
+! `shearModulus` and `lambda`, and the first two that the material gives
+! define `props`.
+!
+! Changes:
+!   - 2026-11-25: reworked from the linear elastic model of Vikas Sharma
+!     (2021-08-27). It is now a model of the infinitesimal strain
+!     contract, and its parameters are `props`. It stores no `E`, `nu`,
+!     `C` or `invC`. It has no constructor, `GetParam`, `SetParam`, HDF5
+!     methods or toml keys of values, and it does not export the routines
+!     of [[LinearElasticModelUtility]].
 
 MODULE LinearElasticModel_Class
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
-USE tomlf, ONLY: toml_table
-USE TxtFile_Class, ONLY: TxtFile_
-USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
-USE LinearElasticModelUtility, ONLY: GetShearModulus
-USE LinearElasticModelUtility, ONLY: GetYoungsModulus
-USE LinearElasticModelUtility, ONLY: GetElasticParam
-USE LinearElasticModelUtility, ONLY: Get_PlaneStress_C_InvC
-USE LinearElasticModelUtility, ONLY: Get_PlaneStrain_C_InvC
-USE LinearElasticModelUtility, ONLY: Get_3D_C_InvC
-USE ElasticityOpt_Class, ONLY: ElasticityOpt_, TypeElasticityOpt
-USE BaseType, ONLY: math => TypeMathOpt
+USE AbstractInfinitesimalStrainElasticModel_Class, ONLY: &
+  AbstractInfinitesimalStrainElasticModel_
+USE AbstractInfinitesimalStrainModel_Class, ONLY: MaterialPointContext_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 
 IMPLICIT NONE
-
 PRIVATE
 
 PUBLIC :: LinearElasticModel_
-PUBLIC :: TypeLinearElasticModel
 PUBLIC :: LinearElasticModelPointer_
-PUBLIC :: LinearElasticModelInitiate
-! TypeElasticityOpt is defined in ElasticityOpt_Class
-PUBLIC :: TypeElasticityOpt
-! Following methods are coming from LinearElasticModelUtility module
-PUBLIC :: Get_PlaneStress_C_InvC
-PUBLIC :: Get_PlaneStrain_C_InvC
-PUBLIC :: Get_3D_C_InvC
-PUBLIC :: GetYoungsModulus
-PUBLIC :: GetShearModulus
-PUBLIC :: GetElasticParam
+PUBLIC :: BulkShearFromInput
+PUBLIC :: IsotropicElasticTangent
+PUBLIC :: IsotropicElasticCompliance
 
 !----------------------------------------------------------------------------
-!                                                       LinearElasticModel_
+!                                                         LinearElasticModel_
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Linear elastic material model for solids
-!
-! `LinearElasticModel_` extends `AbstractSolidMechanicsModel_`. It
-! stores the elasticity type, the elastic constants and the elastic
-! tensor `C` with its inverse `invC`.
-!
-! `C` and `invC` are always stored as 6-by-6 arrays. The first `nc`
-! rows and columns hold the active part. Here `nc` is 6 in 3D and 3 in
-! the plane-stress and plane-strain cases.
-!
-! An isotropic model fills the constants `nu`, `G`, `E` and `lambda`.
-! For other types they stay zero.
-!
-! Create an object with `Initiate` or `ImportFromToml`. Release it with
-! `Deallocate`.
-!
-! Examples
-!
-! - [test 1](|classes|LinearElasticModel/examples/Initiate_test_1.F90)
-! - [test 2](|classes|LinearElasticModel/examples/Initiate_test_2.F90)
-! - [test 3](|classes|LinearElasticModel/examples/Initiate_test_3.F90)
-!
-! See also: [[AbstractSolidMechanicsModel_]]
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Linear elastic model of infinitesimal strain
 
-TYPE, EXTENDS(AbstractSolidMechanicsModel_) :: LinearElasticModel_
-  PRIVATE
-  INTEGER(I4B) :: elasticityType = 0
-  !! elasticity type, a value of `TypeElasticityOpt`
-  INTEGER(I4B) :: nc = 6
-  !! active size of `C` and `invC`
-  !! it is 3 for plane stress and plane strain, and 6 otherwise
-  REAL(DFP) :: nu = 0.0_DFP
-  !! Poisson ratio
-  REAL(DFP) :: G = 0.0_DFP
-  !! shear modulus
-  REAL(DFP) :: E = 0.0_DFP
-  !! Young's modulus
-  REAL(DFP) :: lambda = 0.0_DFP
-  !! first Lame parameter
-  REAL(DFP) :: C(6, 6) = 0.0_DFP
-  !! elastic tensor, the block `C(1:nc, 1:nc)` is active
-  REAL(DFP) :: invC(6, 6) = 0.0_DFP
-  !! inverse of the elastic tensor, the block `invC(1:nc, 1:nc)` is active
-  REAL(DFP) :: stiffnessPower = 0.0_DFP
-  !! power of the stiffness, used by moving mesh methods based on elasticity
+TYPE, EXTENDS(AbstractInfinitesimalStrainElasticModel_) :: LinearElasticModel_
 
 CONTAINS
-  ! CONSTRUCTOR:
-  ! @ConstructorMethods
 
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiate the model from its elastic constants or tensors
-  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-  !! Deallocate the data and reset the model
-  FINAL :: obj_FINAL
-
-  ! IO:
-  ! @IOMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
-  !! Display the content of the model
-
-  ! IO:
-  ! @HDFMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-  !! Initiate the model from an HDF5 file, not yet implemented
-  PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-  !! Export the model to an HDF5 file
-
-  ! IO:
-  ! @TomlMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
-  !! Initiate the model from a toml table
-
-  ! GET:
-  ! @GetMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticParam => obj_GetElasticParam
-  !! Get the elastic constants and tensors
-  PROCEDURE, PUBLIC, PASS(obj) :: GetC => obj_GetC
-  PROCEDURE, PUBLIC, PASS(obj) :: GetInvC => obj_GetInvC
-  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticityType => obj_GetElasticityType
-  PROCEDURE, PUBLIC, PASS(obj) :: GetParam => obj_GetParam
-  PROCEDURE, PUBLIC, PASS(obj) :: GetDataSize => obj_GetDataSize
-  !! Get size of data
-  PROCEDURE, PUBLIC, PASS(obj) :: GetData => obj_GetData
-  !! Get the data
-
-  ! SET:
   ! @SetMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: SetParam => obj_SetParam
-  PROCEDURE, PUBLIC, PASS(obj) :: SetData => obj_SetData
-  !! Set data
-  PROCEDURE, PUBLIC, PASS(obj) :: UpdateData => obj_UpdateData
-  !! Get updated data
+  PROCEDURE, PUBLIC, PASS(obj) :: SetElasticParam => obj_SetElasticParam
+  !! Set the parameters from Young's modulus and Poisson's ratio
+  PROCEDURE, PUBLIC, PASS(obj) :: SetBulkShearModulus => &
+    obj_SetBulkShearModulus
+  !! Set the parameters from the bulk and shear modulus
+
+  ! @GetMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalProps => obj_GetTotalProps
+  !! Number of parameters, two
+  PROCEDURE, PUBLIC, PASS(obj) :: GetPropName => obj_GetPropName
+  !! Name of a parameter
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalInputs => obj_GetTotalInputs
+  !! Number of inputs, five
+  PROCEDURE, PUBLIC, PASS(obj) :: GetInputName => obj_GetInputName
+  !! Name of an input
+  PROCEDURE, PUBLIC, PASS(obj) :: IsInputUsed => obj_IsInputUsed
+  !! True for the first two given inputs
+  PROCEDURE, PUBLIC, PASS(obj) :: PropsFromInput => obj_PropsFromInput
+  !! Bulk and shear modulus from the first two given inputs
+  PROCEDURE, PUBLIC, PASS(obj) :: GetReferenceElasticParam => &
+    obj_GetReferenceElasticParam
+  !! Bulk and shear modulus of the parameters
+  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticTangent => &
+    obj_GetElasticTangent
+  !! Isotropic elastic tangent of the parameters
+  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticCompliance => &
+    obj_GetElasticCompliance
+  !! Isotropic elastic compliance of the parameters
+  PROCEDURE, PUBLIC, PASS(obj) :: Update => obj_Update
+  !! Stress update and tangent
+  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticParam => obj_GetElasticParam
+  !! Elastic parameters of the default parameters
+  PROCEDURE, PUBLIC, PASS(obj) :: GetC => obj_GetC
+  !! Elastic tangent of the default parameters
+  PROCEDURE, PUBLIC, PASS(obj) :: GetInvC => obj_GetInvC
+  !! Elastic compliance of the default parameters
+  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticityType => &
+    obj_GetElasticityType
+  !! Elasticity type, isotropic
 END TYPE LinearElasticModel_
 
-TYPE(LinearElasticModel_), PARAMETER :: TypeLinearElasticModel = &
-                                        LinearElasticModel_()
-!! a constant `LinearElasticModel_` with default component values
-
 !----------------------------------------------------------------------------
-!                                                   LinearElasticModelPointer_
+!                                                  LinearElasticModelPointer_
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Pointer wrapper of `LinearElasticModel_`
-!
-! Use this type to build arrays of pointers to linear elastic models.
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Pointer to a linear elastic model
 
 TYPE :: LinearElasticModelPointer_
   CLASS(LinearElasticModel_), POINTER :: ptr => NULL()
-  !! pointer to a linear elastic model
+  !! pointer to the model
 END TYPE LinearElasticModelPointer_
 
 !----------------------------------------------------------------------------
-!                                                 Initiate@ConstructorMethods
+!                                                  SetElasticParam@SetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Initiates the linear elastic model
+!> author: Shion Shimizu
+! date: 2026-11-23
+! summary: Set the parameters from Young's modulus and Poisson's ratio
 !
-! This routine first deallocates `obj`, so you can call it on a used
-! object. It then sets the model from the arguments.
+! Converts the two constants to the bulk and shear modulus and calls
+! [[obj_SetBulkShearModulus]]:
 !
-! For an isotropic model, give at least two of `poissonRatio`,
-! `youngsModulus`, `shearModulus` and `lambda`. The routine computes
-! the other constants, `C` and `invC`. It ignores the arguments `C`
-! and `invC`.
+! $$ K = \frac{E}{3 (1 - 2 \nu)}, \quad G = \frac{E}{2 (1 + \nu)} $$
 !
-! For any other elasticity type, give `C` and `invC`. The routine
-! copies their first `nc` rows and columns. The elastic constants are
-! not used and stay zero.
-!
-! Here `nc` is 3 if `isPlaneStress` or `isPlaneStrain` is true. Otherwise
-! `nc` is 6.
-!
-! @note
-! Use a value of `TypeElasticityOpt` for `elasticityType`, for example
-! `TypeElasticityOpt%isotropic`.
-! @endnote
+! Changes:
+!   - 2026-11-25: moved from `AbstractSmallStrainModel_`.
 !
 ! Examples
 !
-! - [test 1](|classes|LinearElasticModel/examples/Initiate_test_1.F90)
-!   isotropic 3D model
-! - [test 2](|classes|LinearElasticModel/examples/Initiate_test_2.F90)
-!   isotropic plane-stress and plane-strain models
-! - [test 3](|classes|LinearElasticModel/examples/Initiate_test_3.F90)
-!   anisotropic model from given `C` and `invC`
-!
-! See also: [[LinearElasticModel_:ImportFromToml1]]
+! - [test 1](|classes|LinearElasticModel/examples/SetElasticParam_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE obj_Initiate( &
-    obj, elasticityType, isPlaneStrain, isPlaneStress, poissonRatio, &
-    youngsModulus, shearModulus, lambda, C, invC, stiffnessPower)
+  MODULE SUBROUTINE obj_SetElasticParam(obj, youngsModulus, poissonRatio)
     CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-    !! the linear elastic model
-    INTEGER(I4B), INTENT(IN) :: elasticityType
-    !! elasticity type, a value of `TypeElasticityOpt`
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isPlaneStress
-    !! if true, the model is for plane stress
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isPlaneStrain
-    !! if true, the model is for plane strain
-    REAL(DFP), OPTIONAL, INTENT(IN) :: poissonRatio
-    !! Poisson ratio, used by isotropic models
-    REAL(DFP), OPTIONAL, INTENT(IN) :: youngsModulus
-    !! Young's modulus, used by isotropic models
-    REAL(DFP), OPTIONAL, INTENT(IN) :: shearModulus
-    !! shear modulus, used by isotropic models
-    REAL(DFP), OPTIONAL, INTENT(IN) :: lambda
-    !! first Lame parameter, used by isotropic models
-    REAL(DFP), OPTIONAL, INTENT(IN) :: C(:, :)
-    !! elastic tensor for non-isotropic types.
-    !! At least 3-by-3 for plane stress and plane strain.
-    !! Otherwise at least 6-by-6.
-    REAL(DFP), OPTIONAL, INTENT(IN) :: invC(:, :)
-    !! inverse of the elastic tensor for non-isotropic types.
-    !! At least 3-by-3 for plane stress and plane strain.
-    !! Otherwise at least 6-by-6.
-    REAL(DFP), OPTIONAL, INTENT(IN) :: stiffnessPower
-    !! power of the stiffness, default is 0
-  END SUBROUTINE obj_Initiate
+    !! model
+    REAL(DFP), INTENT(IN) :: youngsModulus
+    !! Young's modulus, positive
+    REAL(DFP), INTENT(IN) :: poissonRatio
+    !! Poisson's ratio, in (-1, 0.5)
+  END SUBROUTINE obj_SetElasticParam
 END INTERFACE
 
-INTERFACE LinearElasticModelInitiate
-  MODULE PROCEDURE obj_Initiate
-END INTERFACE LinearElasticModelInitiate
-
 !----------------------------------------------------------------------------
-!                                               Deallocate@ConstructorMethods
+!                                              SetBulkShearModulus@SetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Deallocates the data of the model
+!> author: Shion Shimizu
+! date: 2026-11-23
+! summary: Set the parameters from the bulk and shear modulus
 !
-! This routine resets `obj` to its empty state. It sets the elasticity
-! type to -1 and all constants, `C` and `invC` to zero. It sets `nc` to
-! 6. It also deallocates the data of the parent class.
+! Writes `[bulkModulus, shearModulus]` to the default parameters and marks
+! the model as initiated.
+!
+! Changes:
+!   - 2026-11-25: moved from `AbstractSmallStrainModel_`.
 !
 ! Examples
 !
-! - [test 1](|classes|LinearElasticModel/examples/Deallocate_test_1.F90)
-!
-! See also: [[LinearElasticModel_:Initiate]]
+! - [test 1](|classes|LinearElasticModel/examples/SetBulkShearModulus_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE obj_Deallocate(obj)
+  MODULE SUBROUTINE obj_SetBulkShearModulus(obj, bulkModulus, shearModulus)
     CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-    !! the linear elastic model
-  END SUBROUTINE obj_Deallocate
+    !! model
+    REAL(DFP), INTENT(IN) :: bulkModulus
+    !! bulk modulus
+    REAL(DFP), INTENT(IN) :: shearModulus
+    !! shear modulus
+  END SUBROUTINE obj_SetBulkShearModulus
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                    Final@ConstructorMethods
+!                                                    GetTotalProps@GetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Finalizer of the model
-!
-! Fortran calls this routine when an object goes out of scope. It
-! calls `Deallocate`.
-!
-! See also: [[LinearElasticModel_:Deallocate]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_Final(obj)
-    TYPE(LinearElasticModel_), INTENT(INOUT) :: obj
-    !! the linear elastic model to finalize
-  END SUBROUTINE obj_Final
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                            Import@IOMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Initiates the linear elastic model from an HDF5 file
-!
-! This routine is not yet implemented. It does nothing to `obj`.
-! In a debug build it raises an error.
-!
-! @note
-! To read a model from a file, use [[LinearElasticModel_:ImportFromToml1]].
-! @endnote
-!
-! See also: [[LinearElasticModel_:Export]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_Import(obj, hdf5, group)
-    CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-    !! the linear elastic model
-    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
-    !! the HDF5 file
-    CHARACTER(*), INTENT(IN) :: group
-    !! path of the group that holds the model
-  END SUBROUTINE obj_Import
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                            Export@IOMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Exports the linear elastic model to an HDF5 file
-!
-! This routine writes the model as datasets inside `group`. The
-! datasets are:
-!
-! - `name`, `elasticityType`, `isPlaneStrain` and `isPlaneStress`,
-! - `c` and `invC`, both as 6-by-6 arrays,
-! - `stiffnessPower`,
-! - `poissonRatio`, `youngsModulus`, `shearModulus` and `lambda`, for an
-!   isotropic model.
-!
-! @note
-! The file must be open with write permission. The model must be
-! initiated. A debug build checks both.
-! @endnote
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Number of parameters, two
 !
 ! Examples
 !
-! - [test 1](|classes|LinearElasticModel/examples/Export_test_1.F90)
-!
-! See also: [[LinearElasticModel_:Import]]
+! - [test 1](|classes|LinearElasticModel/examples/GetTotalProps_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE obj_Export(obj, hdf5, group)
+  MODULE PURE FUNCTION obj_GetTotalProps(obj) RESULT(ans)
     CLASS(LinearElasticModel_), INTENT(IN) :: obj
-    !! the linear elastic model
-    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
-    !! the HDF5 file
-    CHARACTER(*), INTENT(IN) :: group
-    !! path of the group that receives the datasets
-  END SUBROUTINE obj_Export
+    !! model
+    INTEGER(I4B) :: ans
+    !! number of parameters
+  END FUNCTION obj_GetTotalProps
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                           Display@IOMethods
+!                                                      GetPropName@GetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Displays the content of the linear elastic model
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Name of a parameter
 !
-! This routine prints `msg`, then whether the model is initiated. If
-! the model is not initiated, it stops there.
-!
-! Otherwise it prints the elasticity type, the plane-stress and
-! plane-strain flags and `stiffnessPower`. For an isotropic model it
-! also prints the Poisson ratio, shear modulus, Young's modulus and
-! lambda. It ends with the tangent matrix `C` and the compliance matrix
-! `invC`, both of size `nc`-by-`nc`.
+! Returns `bulkModulus` (1), `shearModulus` (2), and an empty string
+! otherwise.
 !
 ! Examples
 !
-! - [test 1](|classes|LinearElasticModel/examples/Display_test_1.F90)
+! - [test 1](|classes|LinearElasticModel/examples/GetPropName_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-    !! the linear elastic model
-    CHARACTER(*), INTENT(IN) :: msg
-    !! message printed before the content
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
-    !! unit number of the output, default is the standard output
-  END SUBROUTINE obj_Display
+  MODULE FUNCTION obj_GetPropName(obj, indx) RESULT(ans)
+    CLASS(LinearElasticModel_), INTENT(IN) :: obj
+    !! model
+    INTEGER(I4B), INTENT(IN) :: indx
+    !! index of the parameter
+    CHARACTER(:), ALLOCATABLE :: ans
+    !! name of the parameter
+  END FUNCTION obj_GetPropName
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                    ImportFromToml@IOMethods
+!                                                   GetTotalInputs@GetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2023-11-08
-! summary: Initiates the linear elastic model from a toml table
-!
-! This routine reads the keys below from `table` and calls `Initiate`.
-! A missing key gets its default value.
-!
-! - `elasticityType`, a string such as `"ISO"` or `"ANISO"`. The
-!   default is isotropic.
-! - `isPlaneStrain` and `isPlaneStress`, both `false` by default.
-! - `poissonRatio`, 0.33 by default.
-! - `youngsModulus`, 3.0E+6 by default.
-! - `stiffnessPower`, 0 by default.
-! - `c` and `invC`, as nested arrays. The default is the 6-by-6
-!   identity.
-!
-! The routine does not read `shearModulus` and `lambda`. It also
-! ignores the key `name`.
-!
-! @note
-! An isotropic model uses `poissonRatio` and `youngsModulus`. Other
-! types use `c` and `invC`.
-! @endnote
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Number of inputs, five
 !
 ! Examples
 !
-! - [test 1](|classes|LinearElasticModel/examples/ImportFromToml_test_1.F90)
-!
-! See also: [[LinearElasticModel_:Initiate]]
+! - [test 1](|classes|LinearElasticModel/examples/GetTotalInputs_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
-    CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-    !! the linear elastic model
-    TYPE(toml_table), INTENT(INOUT) :: table
-    !! toml table that holds the keys of the model
-  END SUBROUTINE obj_ImportFromToml1
+  MODULE PURE FUNCTION obj_GetTotalInputs(obj) RESULT(ans)
+    CLASS(LinearElasticModel_), INTENT(IN) :: obj
+    !! model
+    INTEGER(I4B) :: ans
+    !! number of inputs
+  END FUNCTION obj_GetTotalInputs
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                     GetInputName@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Name of an input
+!
+! Returns `youngsModulus` (1), `poissonRatio` (2), `bulkModulus` (3),
+! `shearModulus` (4) or `lambda` (5), and an empty string otherwise. It is
+! the order of [[BulkShearFromInput]].
+!
+! Examples
+!
+! - [test 1](|classes|LinearElasticModel/examples/GetInputName_test_1.F90)
+
+INTERFACE
+  MODULE FUNCTION obj_GetInputName(obj, indx) RESULT(ans)
+    CLASS(LinearElasticModel_), INTENT(IN) :: obj
+    !! model
+    INTEGER(I4B), INTENT(IN) :: indx
+    !! index of the input
+    CHARACTER(:), ALLOCATABLE :: ans
+    !! name of the input
+  END FUNCTION obj_GetInputName
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                      IsInputUsed@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: True for the first two given inputs
+!
+! [[BulkShearFromInput]] reads the first two given elastic constants and
+! no other. A third given constant has no effect.
+!
+! Examples
+!
+! - [test 1](|classes|LinearElasticModel/examples/IsInputUsed_test_1.F90)
+
+INTERFACE
+  MODULE PURE FUNCTION obj_IsInputUsed(obj, indx, isGiven) RESULT(ans)
+    CLASS(LinearElasticModel_), INTENT(IN) :: obj
+    !! model
+    INTEGER(I4B), INTENT(IN) :: indx
+    !! index of the input
+    LOGICAL(LGT), INTENT(IN) :: isGiven(:)
+    !! true for the inputs that the material gives, size GetTotalInputs
+    LOGICAL(LGT) :: ans
+    !! true if the material gives the input and the model reads it
+  END FUNCTION obj_IsInputUsed
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                   PropsFromInput@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Bulk and shear modulus from the first two given inputs
+!
+! Calls [[BulkShearFromInput]]. `isok` is false if the material gives
+! fewer than two constants, or if a modulus is not positive.
+!
+! Examples
+!
+! - [test 1](|classes|LinearElasticModel/examples/PropsFromInput_test_1.F90)
+
+INTERFACE
+  MODULE PURE SUBROUTINE obj_PropsFromInput(obj, vals, isGiven, props, &
+                                            isok, msg)
+    CLASS(LinearElasticModel_), INTENT(IN) :: obj
+    !! model
+    REAL(DFP), INTENT(IN) :: vals(:)
+    !! values of the inputs at the point, size GetTotalInputs
+    LOGICAL(LGT), INTENT(IN) :: isGiven(:)
+    !! true for the inputs that the material gives
+    REAL(DFP), INTENT(INOUT) :: props(:)
+    !! parameters of the point, size at least GetTotalProps
+    LOGICAL(LGT), INTENT(OUT) :: isok
+    !! false if the inputs do not define the parameters
+    CHARACTER(:), ALLOCATABLE, OPTIONAL, INTENT(OUT) :: msg
+    !! reason if isok is false, otherwise empty
+  END SUBROUTINE obj_PropsFromInput
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                         GetReferenceElasticParam@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Bulk and shear modulus of the parameters
+!
+! Returns `props(1)` and `props(2)`.
+!
+! Examples
+!
+! - [test 1](|classes|LinearElasticModel/examples/GetReferenceElasticParam_test_1.F90)
+
+INTERFACE
+  MODULE PURE SUBROUTINE obj_GetReferenceElasticParam(obj, props, &
+                                                      bulkModulus, &
+                                                      shearModulus)
+    CLASS(LinearElasticModel_), INTENT(IN) :: obj
+    !! model
+    REAL(DFP), INTENT(IN) :: props(:)
+    !! parameters of the point, size GetTotalProps
+    REAL(DFP), INTENT(OUT) :: bulkModulus
+    !! bulk modulus
+    REAL(DFP), INTENT(OUT) :: shearModulus
+    !! shear modulus
+  END SUBROUTINE obj_GetReferenceElasticParam
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                GetElasticTangent@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Isotropic elastic tangent of the parameters
+!
+! Returns [[IsotropicElasticTangent]] of `props(1)` and `props(2)`.
+!
+! Examples
+!
+! - [test 1](|classes|LinearElasticModel/examples/GetElasticTangent_test_1.F90)
+
+INTERFACE
+  MODULE PURE SUBROUTINE obj_GetElasticTangent(obj, props, Ce)
+    CLASS(LinearElasticModel_), INTENT(IN) :: obj
+    !! model
+    REAL(DFP), INTENT(IN) :: props(:)
+    !! parameters of the point, size GetTotalProps
+    REAL(DFP), INTENT(INOUT) :: Ce(6, 6)
+    !! elastic tangent (3D Voigt, engineering shear strain)
+  END SUBROUTINE obj_GetElasticTangent
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                             GetElasticCompliance@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Isotropic elastic compliance of the parameters
+!
+! Returns [[IsotropicElasticCompliance]] of `props(1)` and `props(2)`.
+!
+! Examples
+!
+! - [test 1](|classes|LinearElasticModel/examples/GetElasticCompliance_test_1.F90)
+
+INTERFACE
+  MODULE PURE SUBROUTINE obj_GetElasticCompliance(obj, props, invCe)
+    CLASS(LinearElasticModel_), INTENT(IN) :: obj
+    !! model
+    REAL(DFP), INTENT(IN) :: props(:)
+    !! parameters of the point, size GetTotalProps
+    REAL(DFP), INTENT(INOUT) :: invCe(6, 6)
+    !! elastic compliance (3D Voigt, engineering shear strain)
+  END SUBROUTINE obj_GetElasticCompliance
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           Update@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Stress update and tangent
+!
+! `stress = stress0 + C (strain - strain0)` and `D = C`, with the tangent
+! of [[obj_GetElasticTangent]]. The plastic strain and the internal
+! variables are not changed. `info` is always elastic.
+!
+! Examples
+!
+! - [test 1](|classes|LinearElasticModel/examples/Update_test_1.F90)
+
+INTERFACE
+  MODULE PURE SUBROUTINE obj_Update(obj, props, strain0, strain, stress0, &
+                                    plasticStrain0, internal0, stress, &
+                                    plasticStrain, internal, D, info, ctx)
+    CLASS(LinearElasticModel_), INTENT(IN) :: obj
+    !! model
+    REAL(DFP), INTENT(IN) :: props(:)
+    !! parameters of the point, size GetTotalProps
+    REAL(DFP), INTENT(IN) :: strain0(6)
+    !! committed total strain (engineering shear)
+    REAL(DFP), INTENT(IN) :: strain(6)
+    !! current total strain (engineering shear)
+    REAL(DFP), INTENT(IN) :: stress0(6)
+    !! committed stress
+    REAL(DFP), INTENT(IN) :: plasticStrain0(:)
+    !! committed plastic strain, size 0
+    REAL(DFP), INTENT(IN) :: internal0(:)
+    !! committed internal variables, not used
+    REAL(DFP), INTENT(OUT) :: stress(6)
+    !! updated stress
+    REAL(DFP), INTENT(INOUT) :: plasticStrain(:)
+    !! updated plastic strain, not changed
+    REAL(DFP), INTENT(INOUT) :: internal(:)
+    !! updated internal variables, not changed
+    REAL(DFP), OPTIONAL, INTENT(INOUT) :: D(6, 6)
+    !! tangent, the elastic tangent
+    INTEGER(I4B), INTENT(OUT) :: info
+    !! elastic
+    TYPE(MaterialPointContext_), OPTIONAL, INTENT(IN) :: ctx
+    !! context of the point, not used
+  END SUBROUTINE obj_Update
 END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                  GetElasticParam@GetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2025-12-25
-! summary: Gets the elastic constants and tensors of the model
+!> author: Shion Shimizu
+! date: 2026-11-23
+! summary: Elastic parameters of the default parameters
 !
-! This routine returns the stored values of the model. Every output is
-! optional, so ask for what you need.
+! Implements the interface of [[AbstractSolidMechanicsModel_]], which has
+! no `props`. The values come from the default parameters. `C` and `invC`
+! are 3x3 matrices in plane strain and plane stress, otherwise 6x6. See
+! [[obj_GetC]] and [[obj_GetInvC]].
 !
-! `C` and `invC` receive the first `nc` rows and columns of the stored
-! tensors. They must be at least `nc`-by-`nc`. The arguments `nrowC`,
-! `ncolC`, `nrowInvC` and `ncolInvC` return `nc`.
-!
-! @note
-! The constants are zero for a model that is not isotropic.
-! @endnote
+! Changes:
+!   - 2026-11-25: moved from `AbstractSmallStrainModel_`.
 !
 ! Examples
 !
@@ -475,102 +493,65 @@ INTERFACE
     obj, poissonRatio, shearModulus, lambda, youngsModulus, stiffnessPower, &
     C, invC, nrowC, ncolC, nrowInvC, ncolInvC)
     CLASS(LinearElasticModel_), INTENT(IN) :: obj
-    !! the linear elastic model
+    !! model
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: poissonRatio
-    !! Poisson ratio
+    !! Poisson's ratio
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: shearModulus
     !! shear modulus
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: lambda
-    !! first Lame parameter
+    !! Lame parameter lambda
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: youngsModulus
     !! Young's modulus
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: stiffnessPower
-    !! power of the stiffness
+    !! stiffness power, always zero
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: C(:, :)
-    !! elastic tensor, at least `nc`-by-`nc`
+    !! elastic tangent, at least 6x6
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: invC(:, :)
-    !! inverse of the elastic tensor, at least `nc`-by-`nc`
-    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nrowC, ncolC, nrowInvC, ncolInvC
-    !! number of rows and columns of the data written in `C` and `invC`
+    !! elastic compliance, at least 6x6
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nrowC
+    !! number of rows written to `C`
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: ncolC
+    !! number of columns written to `C`
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nrowInvC
+    !! number of rows written to `invC`
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: ncolInvC
+    !! number of columns written to `invC`
   END SUBROUTINE obj_GetElasticParam
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                         GetParam@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-22
-! summary:  Gets the stored values of the model
-!
-! This routine returns the stored values of the model. Every output is
-! optional, so ask for what you need.
-!
-! `C` and `invC` receive the leading `nc`-by-`nc` block of the stored
-! tensors. They must be at least that large. Ask for `nc` to get its value.
-!
-! Examples
-!
-! - [test 1](|classes|LinearElasticModel/examples/SetParam_test_1.F90)
-!   uses `GetParam` to read back the values set by `SetParam`.
-!
-! See also: [[obj_SetParam]], [[obj_GetElasticParam]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_GetParam( &
-    obj, elasticityType, nu, G, youngsModulus, lambda, C, invC, &
-    stiffnessPower, nc)
-    CLASS(LinearElasticModel_), INTENT(IN) :: obj
-    !! the linear elastic model
-    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: elasticityType
-    !! elasticity type, see `TypeElasticityOpt`
-    REAL(DFP), OPTIONAL, INTENT(OUT) :: nu
-    !! Poisson ratio
-    REAL(DFP), OPTIONAL, INTENT(OUT) :: G
-    !! shear modulus
-    REAL(DFP), OPTIONAL, INTENT(OUT) :: youngsModulus
-    !! Young's modulus
-    REAL(DFP), OPTIONAL, INTENT(OUT) :: lambda
-    !! first Lame parameter
-    REAL(DFP), OPTIONAL, INTENT(INOUT) :: C(:, :)
-    !! elastic tensor, at least `nc`-by-`nc`
-    REAL(DFP), OPTIONAL, INTENT(INOUT) :: invC(:, :)
-    !! inverse of the elastic tensor, at least `nc`-by-`nc`
-    REAL(DFP), OPTIONAL, INTENT(OUT) :: stiffnessPower
-    !! power of the stiffness
-    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nc
-    !! size of the stored `C` and `invC`
-  END SUBROUTINE obj_GetParam
 END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                             GetC@GetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Gets the elastic tensor of the model
+!> author: Shion Shimizu
+! date: 2026-11-23
+! summary: Elastic tangent of the default parameters
 !
-! This routine copies the stored elastic tensor into the argument `C`.
-! It returns the size of the tensor in `nrow` and `ncol`.
+! In plane strain it is the 3x3 part `[11, 22, 12]` of the 3D tangent. In
+! plane stress it is the 3x3 tangent with zero normal stress out of the
+! plane. Otherwise it is the 6x6 tangent.
 !
-! This routine writes the leading `nrow`-by-`ncol` block of `C`. The rest
-! of `C` stays as it was.
+! @note
+! Do not set plane strain and plane stress together.
+! @endnote
+!
+! Changes:
+!   - 2026-11-25: moved from `AbstractSmallStrainModel_`.
 !
 ! Examples
 !
 ! - [test 1](|classes|LinearElasticModel/examples/GetC_test_1.F90)
-!
-! See also: [[obj_GetInvC]], [[obj_GetElasticParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetC(obj, C, nrow, ncol)
     CLASS(LinearElasticModel_), INTENT(IN) :: obj
-    !! the linear elastic model
+    !! model
     REAL(DFP), INTENT(INOUT) :: C(:, :)
-    !! receives the elastic tensor, at least `nrow`-by-`ncol`
-    INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and columns written in `C`
+    !! elastic tangent, at least 6x6 (3x3 in 2D)
+    INTEGER(I4B), INTENT(OUT) :: nrow
+    !! number of rows written to `C`
+    INTEGER(I4B), INTENT(OUT) :: ncol
+    !! number of columns written to `C`
   END SUBROUTINE obj_GetC
 END INTERFACE
 
@@ -578,30 +559,29 @@ END INTERFACE
 !                                                          GetInvC@GetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Gets the inverse of the elastic tensor of the model
+!> author: Shion Shimizu
+! date: 2026-11-23
+! summary: Elastic compliance of the default parameters
 !
-! This routine copies the stored inverse `invC` of the elastic tensor
-! into `invC`. It returns the size `nc` of the tensor in `nrow` and `ncol`.
+! Returns the inverse of the tangent of [[obj_GetC]], with the same sizes.
 !
-! This routine writes the leading `nrow`-by-`ncol` block of `invC`. The
-! rest of `invC` stays as it was.
+! Changes:
+!   - 2026-11-25: moved from `AbstractSmallStrainModel_`.
 !
 ! Examples
 !
 ! - [test 1](|classes|LinearElasticModel/examples/GetInvC_test_1.F90)
-!
-! See also: [[obj_GetC]], [[obj_GetElasticParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetInvC(obj, invC, nrow, ncol)
     CLASS(LinearElasticModel_), INTENT(IN) :: obj
-    !! the linear elastic model
+    !! model
     REAL(DFP), INTENT(INOUT) :: invC(:, :)
-    !! receives the inverse tensor, at least `nrow`-by-`ncol`
-    INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and columns written in `invC`
+    !! elastic compliance, at least 6x6 (3x3 in 2D)
+    INTEGER(I4B), INTENT(OUT) :: nrow
+    !! number of rows written to `invC`
+    INTEGER(I4B), INTENT(OUT) :: ncol
+    !! number of columns written to `invC`
   END SUBROUTINE obj_GetInvC
 END INTERFACE
 
@@ -609,225 +589,122 @@ END INTERFACE
 !                                                GetElasticityType@GetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Returns the elasticity type of the model
+!> author: Shion Shimizu
+! date: 2026-11-23
+! summary: Elasticity type, isotropic
 !
-! The type is one of the values of `TypeElasticityOpt`, for example
-! `TypeElasticityOpt%isotropic`.
-!
-! Returns:
-!   ans : INTEGER(I4B) - elasticity type
+! Returns `TypeElasticityOpt%isotropic`.
 !
 ! Examples
 !
 ! - [test 1](|classes|LinearElasticModel/examples/GetElasticityType_test_1.F90)
-!
-! See also: [[obj_GetParam]]
 
 INTERFACE
-  MODULE FUNCTION obj_GetElasticityType(obj) RESULT(Ans)
+  MODULE FUNCTION obj_GetElasticityType(obj) RESULT(ans)
     CLASS(LinearElasticModel_), INTENT(IN) :: obj
-    !! the linear elastic model
+    !! model
     INTEGER(I4B) :: ans
     !! elasticity type
   END FUNCTION obj_GetElasticityType
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                      GetDataSize@GetMethods
+!                                           BulkShearFromInput@ElasticMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-30
-! summary:  Returns the number of values in the model data vector
+!> author: Shion Shimizu
+! date: 2026-11-23
+! summary: Bulk and shear modulus from two elastic constants
 !
-! This function returns the size of the vector used by [[obj_GetData]]
-! and [[obj_SetData]]. The size depends on the elasticity type.
+! Entry `i` of `vals` and `isGiven` belongs to the input
+! `GetInputName(i)` of [[LinearElasticModel_]]: `youngsModulus` (1),
+! `poissonRatio` (2), `bulkModulus` (3), `shearModulus` (4) and `lambda`
+! (5). The first two given constants count, in this order. It does not
+! read the others. The pair E and nu gives
 !
-! - Isotropic: 2.
-! - Transversely isotropic: 5.
-! - Orthotropic: 9.
-! - Anisotropic: 21.
+! $$ K = \frac{E}{3 (1 - 2 \nu)}, \quad G = \frac{E}{2 (1 + \nu)} $$
 !
-! For any other type, it returns 0.
+! `isok` is false if `isGiven` marks fewer than two of the five
+! constants, or if a modulus is not positive.
 !
-! Returns:
-!   ans : INTEGER(I4B) - number of values in the data vector
+! Changes:
+!   - 2026-11-24: accepts more than two given constants; the first two
+!     count. The constants come as the arrays `vals` and `isGiven`.
+!   - 2026-11-25: moved from `AbstractSmallStrainModel_Class`.
 !
 ! Examples
 !
-! - [test 1](|classes|LinearElasticModel/examples/GetDataSize_test_1.F90)
-!
-! See also: [[obj_GetData]], [[obj_SetData]]
+! - [test 1](|classes|LinearElasticModel/examples/BulkShearFromInput_test_1.F90)
 
 INTERFACE
-  MODULE FUNCTION obj_GetDataSize(obj) RESULT(ans)
-    CLASS(LinearElasticModel_), INTENT(IN) :: obj
-    !! the linear elastic model
-    INTEGER(I4B) :: ans
-    !! size of the data vector
-  END FUNCTION obj_GetDataSize
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                          GetData@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-30
-! summary:  Copies the model data into a real vector
-!
-! This routine writes the model data into `DATA` and returns the number of
-! values written in `tsize`. The layout of `DATA` depends on the
-! elasticity type.
-!
-! - Isotropic: 2 values, `lambda` and `G`.
-! - Anisotropic: 21 values, the lower triangle of `C` stored column by
-!   column.
-! - Transversely isotropic: 5 values, `C(1,1)`, `C(3,3)`, `C(5,5)`,
-!   `C(1,2)` and `C(1,3)`.
-! - Orthotropic: 9 values, `C(1,1)` to `C(6,6)` on the diagonal, then
-!   `C(1,2)`, `C(2,3)` and `C(1,3)`.
-!
-! Examples
-!
-! - [test 1](|classes|LinearElasticModel/examples/GetData_test_1.F90)
-!
-! See also: [[obj_SetData]], [[obj_GetDataSize]], [[obj_UpdateData]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_GetData(obj, DATA, tsize)
-    CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-    !! the linear elastic model
-    REAL(DFP), INTENT(INOUT) :: DATA(:)
-    !! receives the data, `SIZE(DATA)` at least `obj%GetDataSize()`
-    INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values written in `DATA`
-  END SUBROUTINE obj_GetData
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                         SetParam@SetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-22
-! summary:  Sets the stored values of the model
-!
-! This routine stores the arguments that are present. It leaves the other
-! values unchanged.
-!
-! It does not check the values and does not compute any other value. For
-! example, setting `youngsModulus` does not update `lambda` or `C`.
-!
-! `C` and `invC` store their leading `nc`-by-`nc` block. If `nc` is present
-! in the same call, the new `nc` is used. Otherwise the stored `nc` is used.
-!
-! Examples
-!
-! - [test 1](|classes|LinearElasticModel/examples/SetParam_test_1.F90)
-!
-! See also: [[obj_GetParam]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_SetParam( &
-    obj, elasticityType, nu, G, youngsModulus, lambda, C, invC, &
-    stiffnessPower, nc)
-    CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-    !! the linear elastic model
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: elasticityType
-    !! elasticity type, see `TypeElasticityOpt`
-    REAL(DFP), OPTIONAL, INTENT(IN) :: nu
-    !! Poisson ratio
-    REAL(DFP), OPTIONAL, INTENT(IN) :: G
+  MODULE PURE SUBROUTINE BulkShearFromInput(vals, isGiven, bulkModulus, &
+                                            shearModulus, isok)
+    REAL(DFP), INTENT(IN) :: vals(:)
+    !! values of the constants, size at least 5
+    LOGICAL(LGT), INTENT(IN) :: isGiven(:)
+    !! true for the constants that the user gives, size at least 5
+    REAL(DFP), INTENT(OUT) :: bulkModulus
+    !! bulk modulus
+    REAL(DFP), INTENT(OUT) :: shearModulus
     !! shear modulus
-    REAL(DFP), OPTIONAL, INTENT(IN) :: youngsModulus
-    !! Young's modulus
-    REAL(DFP), OPTIONAL, INTENT(IN) :: lambda
-    !! first Lame parameter
-    REAL(DFP), OPTIONAL, INTENT(IN) :: C(6, 6)
-    !! elastic tensor, only the leading `nc`-by-`nc` block is stored
-    REAL(DFP), OPTIONAL, INTENT(IN) :: invC(6, 6)
-    !! inverse of the elastic tensor, only the leading `nc`-by-`nc`
-    !! block is stored
-    REAL(DFP), OPTIONAL, INTENT(IN) :: stiffnessPower
-    !! power of the stiffness
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: nc
-    !! size of the stored `C` and `invC`
-  END SUBROUTINE obj_SetParam
+    LOGICAL(LGT), INTENT(OUT) :: isok
+    !! true if the first two given constants give positive moduli
+  END SUBROUTINE BulkShearFromInput
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                          SetData@SetMethods
+!                                      IsotropicElasticTangent@ElasticMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-30
-! summary:  Sets the model data from a real vector
+!> author: Shion Shimizu
+! date: 2026-11-23
+! summary: Isotropic elastic tangent in 3D Voigt form
 !
-! This routine reads the model data from `DATA`. The layout of `DATA`
-! depends on the elasticity type. It is the same layout that [[obj_GetData]]
-! writes.
+! Formula:
 !
-! - Isotropic: `DATA(1)` is `lambda` and `DATA(2)` is `G`.
-! - Anisotropic: 21 values, the lower triangle of `C` stored column by
-!   column. The upper triangle is filled by symmetry.
-! - Transversely isotropic: 5 values, `C(1,1)`, `C(3,3)`, `C(5,5)`,
-!   `C(1,2)` and `C(1,3)`. The other entries of `C` follow from them.
-! - Orthotropic: 9 values, `C(1,1)` to `C(6,6)` on the diagonal, then
-!   `C(1,2)`, `C(2,3)` and `C(1,3)`.
-!
-! @note
-! This routine changes only `lambda` and `G` for an isotropic model. It
-! changes only `C` for the other types. It does not update `invC`.
-! @endnote
+! $$ C = K \, I \otimes I + 2 G \, P_{dev} $$
 !
 ! Examples
 !
-! - [test 1](|classes|LinearElasticModel/examples/SetData_test_1.F90)
-!
-! See also: [[obj_GetData]], [[obj_GetDataSize]]
+! - [test 1](|classes|LinearElasticModel/examples/IsotropicElasticTangent_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE obj_SetData(obj, DATA)
-    CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-    !! the linear elastic model
-    REAL(DFP), INTENT(IN) :: DATA(:)
-    !! the data, `SIZE(DATA)` at least `obj%GetDataSize()`
-  END SUBROUTINE obj_SetData
+  MODULE PURE FUNCTION IsotropicElasticTangent(bulkModulus, shearModulus) &
+    RESULT(ans)
+    REAL(DFP), INTENT(IN) :: bulkModulus
+    !! bulk modulus
+    REAL(DFP), INTENT(IN) :: shearModulus
+    !! shear modulus
+    REAL(DFP) :: ans(6, 6)
+    !! elastic tangent (engineering shear strain)
+  END FUNCTION IsotropicElasticTangent
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                       UpdateData@SetMethods
+!                                   IsotropicElasticCompliance@ElasticMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-30
-! summary:  Copies the model data into a real vector
+!> author: Shion Shimizu
+! date: 2026-11-23
+! summary: Isotropic elastic compliance in 3D Voigt form
 !
-! This routine writes the model data into `DATA` and returns the number of
-! values written in `tsize`. It does the same as `GetData`.
+! Returns the inverse of [[IsotropicElasticTangent]], with engineering
+! shear strains.
 !
 ! Examples
 !
-! - [test 1](|classes|LinearElasticModel/examples/UpdateData_test_1.F90)
-!
-! See also: [[obj_GetData]]
+! - [test 1](|classes|LinearElasticModel/examples/IsotropicElasticCompliance_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE obj_UpdateData(obj, DATA, tsize)
-    CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-    !! the linear elastic model
-    REAL(DFP), INTENT(INOUT) :: DATA(:)
-    !! receives the data, `SIZE(DATA)` at least `obj%GetDataSize()`
-    INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values written in `DATA`
-  END SUBROUTINE obj_UpdateData
+  MODULE PURE FUNCTION IsotropicElasticCompliance(bulkModulus, &
+                                                  shearModulus) RESULT(ans)
+    REAL(DFP), INTENT(IN) :: bulkModulus
+    !! bulk modulus
+    REAL(DFP), INTENT(IN) :: shearModulus
+    !! shear modulus
+    REAL(DFP) :: ans(6, 6)
+    !! elastic compliance
+  END FUNCTION IsotropicElasticCompliance
 END INTERFACE
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
 
 END MODULE LinearElasticModel_Class
