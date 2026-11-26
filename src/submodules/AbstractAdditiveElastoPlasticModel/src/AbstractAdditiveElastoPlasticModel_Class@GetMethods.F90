@@ -121,6 +121,23 @@ ans = ElasticInputSize(obj) + obj%GetTotalOwnInputs()
 END PROCEDURE obj_GetTotalInputs
 
 !----------------------------------------------------------------------------
+!                                                                GetInputSize
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetInputSize
+INTEGER(I4B) :: nie
+
+nie = ElasticInputSize(obj)
+IF (indx .GE. 1 .AND. indx .LE. nie) THEN
+  ans = obj%elastic%GetInputSize(indx)
+ELSE IF (indx .GT. nie) THEN
+  ans = obj%GetOwnInputSize(indx - nie)
+ELSE
+  ans = math%zero_i
+END IF
+END PROCEDURE obj_GetInputSize
+
+!----------------------------------------------------------------------------
 !                                                                GetInputName
 !----------------------------------------------------------------------------
 
@@ -190,23 +207,27 @@ END PROCEDURE obj_IsInputUsed
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_PropsFromInput
-INTEGER(I4B) :: ne, nie, np, nip
+INTEGER(I4B) :: ne, nie, nve, np, nip, nvo
 LOGICAL(LGT) :: isokOwn
 CHARACTER(:), ALLOCATABLE :: msgE, msgOwn
 
+! inputs (isGiven) and their values (vals) of the elastic model, then of
+! the model itself
 ne = obj%GetElasticPropsSize()
 nie = ElasticInputSize(obj)
+nve = ElasticInputValues(obj)
 np = obj%GetTotalOwnProps()
 nip = obj%GetTotalOwnInputs()
+nvo = OwnInputValues(obj)
 
 isok = math%yes
 msgE = ""
 IF (ALLOCATED(obj%elastic)) THEN
-  CALL obj%elastic%PropsFromInput(vals=vals(1:nie), isGiven=isGiven(1:nie), &
+  CALL obj%elastic%PropsFromInput(vals=vals(1:nve), isGiven=isGiven(1:nie), &
                                   props=props(1:ne), isok=isok, msg=msgE)
 END IF
 
-CALL obj%OwnPropsFromInput(vals=vals(nie + 1:nie + nip), &
+CALL obj%OwnPropsFromInput(vals=vals(nve + 1:nve + nvo), &
                            isGiven=isGiven(nie + 1:nie + nip), &
                            props=props(ne + 1:ne + np), isok=isokOwn, &
                            msg=msgOwn)
@@ -258,16 +279,7 @@ isok = math%yes
 IF (PRESENT(msg)) msg = ""
 
 IF (obj%UsesElasticModel()) THEN
-  isok = ALLOCATED(obj%elastic)
-  IF (.NOT. isok) THEN
-    IF (PRESENT(msg)) msg = "the elastic model is not set; elasticity "// &
-                            "should be isotropic"
-  ELSE
-    isok = obj%IsElasticModelSupported(obj%elastic)
-    IF (.NOT. isok .AND. PRESENT(msg)) then
-      msg = "the elastic model is not supported by "//obj%GetName()
-    end if
-  END IF
+  CALL ValidateElasticModel(obj=obj, isok=isok, msg=msg)
 END IF
 
 #ifdef DEBUG_VER
@@ -291,6 +303,15 @@ END PROCEDURE obj_IsPlastic
 MODULE PROCEDURE obj_GetTotalOwnInputs
 ans = obj%GetTotalOwnProps()
 END PROCEDURE obj_GetTotalOwnInputs
+
+!----------------------------------------------------------------------------
+!                                                             GetOwnInputSize
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetOwnInputSize
+ans = math%zero_i
+IF (indx .GE. 1 .AND. indx .LE. obj%GetTotalOwnInputs()) ans = math%one_i
+END PROCEDURE obj_GetOwnInputSize
 
 !----------------------------------------------------------------------------
 !                                                             GetOwnInputName
@@ -327,12 +348,20 @@ END PROCEDURE obj_IsOwnInputRequired
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_OwnPropsFromInput
-INTEGER(I4B) :: ii
+INTEGER(I4B) :: ii, jj, np, iv
 
-DO ii = 1, obj%GetTotalOwnProps()
-  props(ii) = math%zero
-  IF (isGiven(ii)) props(ii) = vals(ii)
-END DO
+np = obj%GetTotalOwnProps()
+props(1:np) = math%zero
+
+! the values of the own inputs in order; zeros for an input not given
+iv = 0
+ii_loop: DO ii = 1, obj%GetTotalOwnInputs()
+  DO jj = 1, obj%GetOwnInputSize(ii)
+    iv = iv + 1
+    IF (iv .GT. np) EXIT ii_loop
+    IF (isGiven(ii)) props(iv) = vals(iv)
+  END DO
+END DO ii_loop
 
 isok = math%yes
 IF (PRESENT(msg)) msg = ""
@@ -360,5 +389,83 @@ PURE FUNCTION ElasticInputSize(obj) RESULT(ans)
   ans = 0
   IF (ALLOCATED(obj%elastic)) ans = obj%elastic%GetTotalInputs()
 END FUNCTION ElasticInputSize
+
+!----------------------------------------------------------------------------
+!                                                          ElasticInputValues
+!----------------------------------------------------------------------------
+
+!> Number of values of the inputs of the elastic model, zero without one
+
+PURE FUNCTION ElasticInputValues(obj) RESULT(ans)
+  CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
+  INTEGER(I4B) :: ans
+
+  ans = 0
+  IF (ALLOCATED(obj%elastic)) ans = obj%elastic%GetTotalInputValues()
+END FUNCTION ElasticInputValues
+
+!----------------------------------------------------------------------------
+!                                                              OwnInputValues
+!----------------------------------------------------------------------------
+
+!> Number of values of the inputs of the model itself
+
+PURE FUNCTION OwnInputValues(obj) RESULT(ans)
+  CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
+  INTEGER(I4B) :: ans
+
+  INTEGER(I4B) :: ii
+
+  ans = 0
+  DO ii = 1, obj%GetTotalOwnInputs()
+    ans = ans + obj%GetOwnInputSize(ii)
+  END DO
+END FUNCTION OwnInputValues
+
+!----------------------------------------------------------------------------
+!                                                        ValidateElasticModel
+!----------------------------------------------------------------------------
+
+!> Check the elastic model: it is set, its own `ValidateModel` passes, and
+! the model supports it
+
+SUBROUTINE ValidateElasticModel(obj, isok, msg)
+  CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
+  LOGICAL(LGT), INTENT(OUT) :: isok
+  CHARACTER(:), ALLOCATABLE, OPTIONAL, INTENT(OUT) :: msg
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ValidateElasticModel()"
+#endif
+
+  CHARACTER(:), ALLOCATABLE :: reason
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  reason = ""
+  isok = ALLOCATED(obj%elastic)
+
+  IF (.NOT. isok) THEN
+    reason = "the elastic model is not set"
+  ELSE
+    CALL obj%elastic%ValidateModel(isok=isok, msg=reason)
+    IF (isok) THEN
+      isok = obj%IsElasticModelSupported(obj%elastic)
+      IF (.NOT. isok) THEN
+        reason = "the elastic model is not supported by "//obj%GetName()
+      END IF
+    END IF
+  END IF
+
+  IF (PRESENT(msg)) msg = reason
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ValidateElasticModel
 
 END SUBMODULE GetMethods

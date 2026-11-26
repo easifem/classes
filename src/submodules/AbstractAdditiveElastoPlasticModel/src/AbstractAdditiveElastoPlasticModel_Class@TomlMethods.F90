@@ -19,12 +19,8 @@
 ! summary: Toml methods of AbstractAdditiveElastoPlasticModel_
 
 SUBMODULE(AbstractAdditiveElastoPlasticModel_Class) TomlMethods
-USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
 USE LinearElasticModel_Class, ONLY: LinearElasticModel_
-USE String_Class, ONLY: String
-USE StringUtility, ONLY: UpperCase
-USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -43,36 +39,19 @@ MODULE PROCEDURE obj_ImportOptionFromToml
 CHARACTER(*), PARAMETER :: myName = "obj_ImportOptionFromToml()"
 #endif
 
-TYPE(String) :: astr
 TYPE(LinearElasticModel_) :: linear
-INTEGER(I4B) :: origin, stat
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! the options of the elastic model (elasticity, symmetryAxis) set the
+! size of its parameters, so they come before SetElasticModel; an unknown
+! elasticity is reported by ValidateModel
 IF (obj%UsesElasticModel()) THEN
-  IF (ALLOCATED(obj%elastic)) DEALLOCATE (obj%elastic)
-
-  CALL GetValue(table=table, key="elasticity", VALUE=astr, &
-                default_value="isotropic", origin=origin, stat=stat)
-
-  SELECT CASE (UpperCase(astr%chars()))
-  CASE ("ISOTROPIC")
-    CALL obj%SetElasticModel(linear)
-  CASE DEFAULT
-    ! the elastic model stays unset; ValidateModel reports it
-#ifdef DEBUG_VER
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[CONFIG ERROR] :: elasticity = '//astr%chars()// &
-                      ' is not known; it should be isotropic.')
-#endif
-  END SELECT
-
-  IF (ALLOCATED(obj%elastic)) THEN
-    CALL obj%elastic%ImportOptionFromToml(table=table)
-  END IF
+  CALL linear%ImportOptionFromToml(table=table)
+  CALL obj%SetElasticModel(linear)
 END IF
 
 CALL obj%ImportOwnOptionFromToml(table=table)

@@ -2,9 +2,8 @@
 ! date: 2026-11-25
 ! summary: Import the options of the model
 !
-! The key elasticity selects the elastic model. An unknown name is a
-! configuration error in a Debug build; in a Release build it leaves the
-! model without an elastic model, and ValidateModel reports it.
+! The elastic model is a `LinearElasticModel_`, isotropic without the key
+! `elasticity`.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

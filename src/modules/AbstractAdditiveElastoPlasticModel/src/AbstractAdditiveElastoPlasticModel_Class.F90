@@ -104,6 +104,8 @@ CONTAINS
   !! Name of a parameter
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalInputs => obj_GetTotalInputs
   !! Number of inputs
+  PROCEDURE, PUBLIC, PASS(obj) :: GetInputSize => obj_GetInputSize
+  !! Number of values of an input
   PROCEDURE, PUBLIC, PASS(obj) :: GetInputName => obj_GetInputName
   !! Name of an input
   PROCEDURE, PUBLIC, PASS(obj) :: IsInputRequired => obj_IsInputRequired
@@ -120,6 +122,8 @@ CONTAINS
   !! True, the model has a plastic strain
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalOwnInputs => obj_GetTotalOwnInputs
   !! Number of inputs of the model itself
+  PROCEDURE, PUBLIC, PASS(obj) :: GetOwnInputSize => obj_GetOwnInputSize
+  !! Number of values of an input of the model itself
   PROCEDURE, PUBLIC, PASS(obj) :: GetOwnInputName => obj_GetOwnInputName
   !! Name of an input of the model itself
   PROCEDURE, PUBLIC, PASS(obj) :: IsOwnInputRequired => obj_IsOwnInputRequired
@@ -289,6 +293,8 @@ END INTERFACE
 !
 ! Default: isotropic elasticity with constant moduli, which closed-form
 ! return mappings need. A model with a more general return overrides it.
+! So the default refuses an orthotropic, transversely isotropic or
+! anisotropic [[LinearElasticModel_]].
 !
 ! Examples
 !
@@ -374,6 +380,32 @@ INTERFACE
     INTEGER(I4B) :: ans
     !! number of inputs
   END FUNCTION obj_GetTotalInputs
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                     GetInputSize@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-26
+! summary: Number of values of an input
+!
+! The elastic model answers for its inputs, [[obj_GetOwnInputSize]] for
+! the others.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetInputSize_test_1.F90)
+
+INTERFACE
+  MODULE PURE FUNCTION obj_GetInputSize(obj, indx) RESULT(ans)
+    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
+    !! model
+    INTEGER(I4B), INTENT(IN) :: indx
+    !! index of the input, 1 to GetTotalInputs
+    INTEGER(I4B) :: ans
+    !! number of values of the input
+  END FUNCTION obj_GetInputSize
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -465,11 +497,16 @@ END INTERFACE
 !
 ! The elastic model converts its inputs to the elastic block, then
 ! [[obj_OwnPropsFromInput]] converts the other inputs. `isok` is false if
-! one of them fails; `msg` is the first reason.
+! one of them fails; `msg` is the first reason. `vals` is cut by the
+! numbers of values of the inputs ([[obj_GetInputSize]]).
+!
+! Changes:
+!   - 2026-11-26: inputs can have several values.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/PropsFromInput_test_1.F90)
+! - [test 2](|classes|AbstractAdditiveElastoPlasticModel/examples/PropsFromInput_test_2.F90)
 
 INTERFACE
   MODULE PURE SUBROUTINE obj_PropsFromInput(obj, vals, isGiven, props, &
@@ -477,9 +514,9 @@ INTERFACE
     CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
     !! model
     REAL(DFP), INTENT(IN) :: vals(:)
-    !! values of the inputs at the point, size GetTotalInputs
+    !! values of the inputs at the point, size GetTotalInputValues
     LOGICAL(LGT), INTENT(IN) :: isGiven(:)
-    !! true for the inputs that the material gives
+    !! true for the inputs that the material gives, size GetTotalInputs
     REAL(DFP), INTENT(INOUT) :: props(:)
     !! parameters of the point, size at least GetTotalProps
     LOGICAL(LGT), INTENT(OUT) :: isok
@@ -526,8 +563,12 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: Check the model before use
 !
-! A model that uses an elastic model needs one, and
-! [[obj_IsElasticModelSupported]] must accept it.
+! A model that uses an elastic model needs one, the `ValidateModel` of
+! the elastic model must pass, and [[obj_IsElasticModelSupported]] must
+! accept it.
+!
+! Changes:
+!   - 2026-11-26: checks the elastic model with its own `ValidateModel`.
 !
 ! Examples
 !
@@ -590,6 +631,31 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                  GetOwnInputSize@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-26
+! summary: Number of values of an input of the model itself
+!
+! Default: 1 for every own input, and 0 if `indx` is out of range.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetOwnInputSize_test_1.F90)
+
+INTERFACE
+  MODULE PURE FUNCTION obj_GetOwnInputSize(obj, indx) RESULT(ans)
+    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
+    !! model
+    INTEGER(I4B), INTENT(IN) :: indx
+    !! index of the own input, 1 to GetTotalOwnInputs
+    INTEGER(I4B) :: ans
+    !! number of values of the input
+  END FUNCTION obj_GetOwnInputSize
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                                  GetOwnInputName@GetMethods
 !----------------------------------------------------------------------------
 
@@ -647,14 +713,19 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: Parameters of the model itself from its inputs
 !
-! Default: each own parameter takes the value of its input, or zero if
-! the input is not given. An override can call
+! Default: the own parameters take the values of the own inputs in order
+! ([[obj_GetOwnInputSize]] values each), and zeros for an input that is
+! not given. An override can call
 ! `AbstractAdditiveElastoPlasticModelOwnPropsFromInput` for the default.
 ! `props` here is the own block, indexed from 1.
+!
+! Changes:
+!   - 2026-11-26: own inputs can have several values.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/OwnPropsFromInput_test_1.F90)
+! - [test 2](|classes|AbstractAdditiveElastoPlasticModel/examples/OwnPropsFromInput_test_2.F90)
 
 INTERFACE AbstractAdditiveElastoPlasticModelOwnPropsFromInput
   MODULE PURE SUBROUTINE obj_OwnPropsFromInput(obj, vals, isGiven, props, &
@@ -662,9 +733,10 @@ INTERFACE AbstractAdditiveElastoPlasticModelOwnPropsFromInput
     CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
     !! model
     REAL(DFP), INTENT(IN) :: vals(:)
-    !! values of the own inputs, size GetTotalOwnInputs
+    !! values of the own inputs, one input after another
     LOGICAL(LGT), INTENT(IN) :: isGiven(:)
-    !! true for the own inputs that the material gives
+    !! true for the own inputs that the material gives, size
+    !! GetTotalOwnInputs
     REAL(DFP), INTENT(INOUT) :: props(:)
     !! own parameters of the point, size at least GetTotalOwnProps
     LOGICAL(LGT), INTENT(OUT) :: isok
@@ -968,13 +1040,23 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: Import the options of the model
 !
-! If the model uses an elastic model, the key `elasticity` selects it:
-! `"isotropic"` (default) gives a [[LinearElasticModel_]]. Then
-! [[obj_ImportOwnOptionFromToml]] reads the options of the model itself.
+! If the model uses an elastic model, it is a [[LinearElasticModel_]].
+! Its `ImportOptionFromToml` reads the options `elasticity` and
+! `symmetryAxis` of the table before [[obj_SetElasticModel]], because
+! they set the size of the elastic block. `elasticity` is `isotropic`
+! (default), `orthotropic`, `transverselyIsotropic` or `anisotropic`. An
+! unknown name gives an elastic model of unknown type, which
+! [[obj_ValidateModel]] reports. Then [[obj_ImportOwnOptionFromToml]]
+! reads the options of the model itself.
+!
+! Changes:
+!   - 2026-11-26: the four elasticity types of [[LinearElasticModel_]];
+!     the options of the elastic model come before `SetElasticModel`.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/ImportOptionFromToml_test_1.F90)
+! - [test 2](|classes|AbstractAdditiveElastoPlasticModel/examples/ImportOptionFromToml_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportOptionFromToml(obj, table)

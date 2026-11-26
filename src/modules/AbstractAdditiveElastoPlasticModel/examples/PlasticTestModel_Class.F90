@@ -12,8 +12,9 @@
 !   stress. It has one internal variable, `equivalentPlasticStrain`.
 ! - `OwnElasticTestModel_` has its own elasticity (`UsesElasticModel` is
 !   false), with the parameters `[bulkModulus, shearModulus]`.
-! - `AnisotropicTestElastic_` is a linear elastic model that says it is
-!   anisotropic, so the default `IsElasticModelSupported` refuses it.
+! - `VectorPlasticTestModel_` extends `PlasticTestModel_`: its own inputs
+!   are `yieldStress` and `vector` (three values), for the own parameters
+!   `[yieldStress, vector1, vector2, vector3]`.
 
 MODULE PlasticTestModel_Class
 USE AbstractAdditiveElastoPlasticModel_Class, ONLY: &
@@ -22,11 +23,9 @@ USE AbstractInfinitesimalStrainModel_Class, ONLY: MaterialPointContext_
 USE AbstractInfinitesimalStrainModel_Class, ONLY: &
   TypeInfinitesimalStrainModelOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE ElasticityOpt_Class, ONLY: TypeElasticityOpt
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
-USE LinearElasticModel_Class, ONLY: IsotropicElasticTangent
 USE LinearElasticModel_Class, ONLY: LinearElasticModel_
 USE tomlf, ONLY: toml_table
 USE TomlUtility, ONLY: GetValue
@@ -35,11 +34,11 @@ PRIVATE
 
 PUBLIC :: PlasticTestModel_
 PUBLIC :: OwnElasticTestModel_
-PUBLIC :: AnisotropicTestElastic_
+PUBLIC :: VectorPlasticTestModel_
 
 TYPE, EXTENDS(AbstractAdditiveElastoPlasticModel_) :: PlasticTestModel_
   LOGICAL(LGT) :: hasHardening = .FALSE.
-  !! option `hardening`: a second own parameter, hardeningModulus
+  !! option `hardening`: a second own parameter, `hardeningModulus`
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ImportOwnOptionFromToml => &
     plastic_ImportOwnOptionFromToml
@@ -66,10 +65,15 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Update => own_Update
 END TYPE OwnElasticTestModel_
 
-TYPE, EXTENDS(LinearElasticModel_) :: AnisotropicTestElastic_
+TYPE, EXTENDS(PlasticTestModel_) :: VectorPlasticTestModel_
 CONTAINS
-  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticityType => aniso_GetElasticityType
-END TYPE AnisotropicTestElastic_
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalOwnProps => vector_GetTotalOwnProps
+  PROCEDURE, PUBLIC, PASS(obj) :: GetOwnPropName => vector_GetOwnPropName
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalOwnInputs => &
+    vector_GetTotalOwnInputs
+  PROCEDURE, PUBLIC, PASS(obj) :: GetOwnInputName => vector_GetOwnInputName
+  PROCEDURE, PUBLIC, PASS(obj) :: GetOwnInputSize => vector_GetOwnInputSize
+END TYPE VectorPlasticTestModel_
 
 CONTAINS
 
@@ -199,7 +203,9 @@ PURE SUBROUTINE own_GetElasticTangent(obj, props, Ce)
   CLASS(OwnElasticTestModel_), INTENT(IN) :: obj
   REAL(DFP), INTENT(IN) :: props(:)
   REAL(DFP), INTENT(INOUT) :: Ce(6, 6)
-  Ce = IsotropicElasticTangent(bulkModulus=props(1), shearModulus=props(2))
+  TYPE(LinearElasticModel_) :: linear
+  ! isotropic tangent of [K, G]
+  CALL linear%GetElasticTangent(props=props(1:2), Ce=Ce)
 END SUBROUTINE own_GetElasticTangent
 
 PURE FUNCTION own_GetTotalInternal(obj) RESULT(ans)
@@ -242,10 +248,61 @@ PURE SUBROUTINE own_Update(obj, props, strain0, strain, stress0, &
   info = TypeInfinitesimalStrainModelOpt%elastic
 END SUBROUTINE own_Update
 
-FUNCTION aniso_GetElasticityType(obj) RESULT(ans)
-  CLASS(AnisotropicTestElastic_), INTENT(IN) :: obj
+! [yieldStress, vector1, vector2, vector3]
+PURE FUNCTION vector_GetTotalOwnProps(obj) RESULT(ans)
+  CLASS(VectorPlasticTestModel_), INTENT(IN) :: obj
   INTEGER(I4B) :: ans
-  ans = TypeElasticityOpt%anisotropic
-END FUNCTION aniso_GetElasticityType
+  ans = 4
+END FUNCTION vector_GetTotalOwnProps
+
+FUNCTION vector_GetOwnPropName(obj, indx) RESULT(ans)
+  CLASS(VectorPlasticTestModel_), INTENT(IN) :: obj
+  INTEGER(I4B), INTENT(IN) :: indx
+  CHARACTER(:), ALLOCATABLE :: ans
+  CHARACTER(1), PARAMETER :: digit(3) = ["1", "2", "3"]
+  SELECT CASE (indx)
+  CASE (1)
+    ans = "yieldStress"
+  CASE (2:4)
+    ans = "vector"//digit(indx - 1)
+  CASE DEFAULT
+    ans = ""
+  END SELECT
+END FUNCTION vector_GetOwnPropName
+
+! own inputs yieldStress and vector (three values)
+PURE FUNCTION vector_GetTotalOwnInputs(obj) RESULT(ans)
+  CLASS(VectorPlasticTestModel_), INTENT(IN) :: obj
+  INTEGER(I4B) :: ans
+  ans = 2
+END FUNCTION vector_GetTotalOwnInputs
+
+FUNCTION vector_GetOwnInputName(obj, indx) RESULT(ans)
+  CLASS(VectorPlasticTestModel_), INTENT(IN) :: obj
+  INTEGER(I4B), INTENT(IN) :: indx
+  CHARACTER(:), ALLOCATABLE :: ans
+  SELECT CASE (indx)
+  CASE (1)
+    ans = "yieldStress"
+  CASE (2)
+    ans = "vector"
+  CASE DEFAULT
+    ans = ""
+  END SELECT
+END FUNCTION vector_GetOwnInputName
+
+PURE FUNCTION vector_GetOwnInputSize(obj, indx) RESULT(ans)
+  CLASS(VectorPlasticTestModel_), INTENT(IN) :: obj
+  INTEGER(I4B), INTENT(IN) :: indx
+  INTEGER(I4B) :: ans
+  SELECT CASE (indx)
+  CASE (1)
+    ans = 1
+  CASE (2)
+    ans = 3
+  CASE DEFAULT
+    ans = 0
+  END SELECT
+END FUNCTION vector_GetOwnInputSize
 
 END MODULE PlasticTestModel_Class

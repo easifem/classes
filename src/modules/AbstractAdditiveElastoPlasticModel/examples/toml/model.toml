@@ -18,3 +18,28 @@ bulkModulusName = "K"
 shearModulusName = "G"
 yieldStressName = "sy"
 hardeningModulusName = "H"
+
+# orthotropic elasticity: inputs of three values each
+[orthotropic]
+name = "plasticTest"
+elasticity = "orthotropic"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+shearModulusName = "G"
+yieldStressName = "sy"
+
+# transversely isotropic elasticity about the axis y
+[transverse]
+name = "plasticTest"
+elasticity = "transverselyIsotropic"
+symmetryAxis = "y"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+shearModulusName = "G"
+yieldStressName = "sy"
+
+# an elasticity that LinearElasticModel_ does not know
+[unknown]
+name = "plasticTest"
+elasticity = "cubic"
+yieldStressName = "sy"
