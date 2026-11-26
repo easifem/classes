@@ -1,0 +1,18 @@
+# Tables of ElasticTestModel_ for the tests of AbstractInfinitesimalStrainModel_.
+# A table names the model, its options and the property of the material
+# for each input. The values are properties of the material, not part of
+# these tables. The inputs are the defaults of the contract: one input per
+# parameter, with the name of the parameter.
+
+[kg]
+name = "elasticTest"
+bulkModulusName = "K"
+shearModulusName = "G"
+
+# the option extraParameter adds the parameter extra, and so the input extra
+[extra]
+name = "elasticTest"
+extraParameter = true
+bulkModulusName = "K"
+shearModulusName = "G"
+extraName = "x"

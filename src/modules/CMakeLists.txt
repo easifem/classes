@@ -314,6 +314,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/AbstractMaterialModel/CMakeLists.txt)
 # AbstractSolidMechanicsModel
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractSolidMechanicsModel/CMakeLists.txt)
 
+# AbstractInfinitesimalStrainModel
+include(${CMAKE_CURRENT_LIST_DIR}/AbstractInfinitesimalStrainModel/CMakeLists.txt)
+
 # AbstractFluidMechanicsModel
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractFluidMechanicsModel/CMakeLists.txt)
 
