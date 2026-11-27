@@ -8,7 +8,7 @@ isok = PRESENT(nu); IF (isok) acase(4:4) = 'T'
 SELECT CASE (acase)
 CASE ('TTFF')
   ! isK isE
-  ans = 3.0_DFP * K * E / (9.0_DFP * K - E)
+  ans = math%three * K * E / (math%nine * K - E)
 
 CASE ('TFTF')
   ! isK isLambda
@@ -16,21 +16,21 @@ CASE ('TFTF')
 
 CASE ('TFFT')
   ! isK isNu
-  ans = 1.5_DFP * K * (1.0_DFP - 2.0_DFP * nu) / (1.0_DFP + nu)
+  ans = 1.5_DFP * K * (math%one - math%two * nu) / (math%one + nu)
 
 CASE ('FTTF')
   ! isE isLambda
-  r = E**2 + 9.0_DFP * lambda**2 + 2.0_DFP * E * lambda
+  r = E**2 + math%nine * lambda**2 + math%two * E * lambda
   r = SQRT(r)
-  ans = 0.25_DFP * (E - 3.0_DFP * lambda + r)
+  ans = math%one_by_four * (E - math%three * lambda + r)
 
 CASE ('FTFT')
   ! isE isNu
-  ans = 0.5_DFP * E / (1.0_DFP + nu)
+  ans = math%half * E / (math%one + nu)
 
 CASE ('FFTT')
   ! isLambda isNu
-  ans = lambda * (1.0_DFP - 2.0_DFP * nu) / 2.0_DFP / nu
+  ans = lambda * (math%one - math%two * nu) / math%two / nu
 
 #ifdef DEBUG_VER
 CASE DEFAULT

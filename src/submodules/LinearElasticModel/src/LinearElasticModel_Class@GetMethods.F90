@@ -521,14 +521,14 @@ PURE SUBROUTINE FromYoungsModulus(EE, jj, vj, KK, GG)
     KK = EE / (math%three * (math%one - math%two * vj))
   CASE (3)
     KK = vj
-    GG = math%three * KK * EE / (9.0_DFP * KK - EE)
+    GG = math%three * KK * EE / (math%nine * KK - EE)
   CASE (4)
     GG = vj
     KK = EE * GG / (math%three * (math%three * GG - EE))
   CASE (5)
-    rr = SQRT(EE**2 + 9.0_DFP * vj**2 + math%two * EE * vj)
-    KK = (EE + math%three * vj + rr) / 6.0_DFP
-    GG = (EE - math%three * vj + rr) / 4.0_DFP
+    rr = SQRT(EE**2 + math%nine * vj**2 + math%two * EE * vj)
+    KK = (EE + math%three * vj + rr) / math%six
+    GG = (EE - math%three * vj + rr) / math%four
   CASE DEFAULT
     KK = math%zero
     GG = math%zero
@@ -691,7 +691,7 @@ SUBROUTINE GetDefaultElastic(obj, KK, GG, EE, nu)
   IF (isok) THEN
     CALL obj%GetReferenceElasticParam(props=props, &
                                       bulkModulus=KK, shearModulus=GG)
-    EE = 9.0_DFP * KK * GG / (math%three * KK + GG)
+    EE = math%nine * KK * GG / (math%three * KK + GG)
     nu = (math%three * KK - math%two * GG) / &
          (math%two * (math%three * KK + GG))
   END IF

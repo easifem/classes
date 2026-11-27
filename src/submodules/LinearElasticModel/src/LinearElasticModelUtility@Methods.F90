@@ -521,20 +521,20 @@ CASE ('TTFF')
   ans = lambda * math%half / (lambda + G0)
 CASE ('TFTF')
   ! isLambda and isE
-  r = SQRT(E * E + 9.0_DFP * lambda * lambda + math%two * E * lambda)
+  r = SQRT(E * E + math%nine * lambda * lambda + math%two * E * lambda)
   ans = math%two * lambda / (E + lambda + r)
 CASE ('FTTF')
   ! isG and isE
   ans = (E - math%two * G0) * math%half / G0
 CASE ('TFFT')
   ! isLambda and isK
-  ans = lambda / (3.0_DFP * K - lambda)
+  ans = lambda / (math%three * K - lambda)
 CASE ('FTFT')
   ! isG and isK
-  ans = (3.0_DFP * K - math%two * G0) / (6.0_DFP * K + math%two * G0)
+  ans = (math%three * K - math%two * G0) / (math%six * K + math%two * G0)
 CASE ('FFTT')
   ! isE and isK
-  ans = (3.0_DFP * K - E) / 6.0_DFP * K
+  ans = (math%three * K - E) / math%six * K
 CASE DEFAULT
 #ifdef DEBUG_VER
   CALL AssertError1(math%no, myName, &
@@ -687,9 +687,9 @@ SUBROUTINE LameParam_TFTF(lam, mu, lambda, youngsModulus)
   REAL(DFP), INTENT(IN) :: lambda, youngsModulus
   REAL(DFP) :: r
   lam = lambda
-  r = SQRT(youngsModulus * youngsModulus + 9.0_DFP * lam * lam &
+  r = SQRT(youngsModulus * youngsModulus + math%nine * lam * lam &
            + math%two * youngsModulus * lam)
-  mu = (youngsModulus - 3.0_DFP * lam + r) / 4.0_DFP
+  mu = (youngsModulus - math%three * lam + r) / math%four
 END SUBROUTINE LameParam_TFTF
 
 !----------------------------------------------------------------------------
@@ -928,8 +928,8 @@ CASE ('TTFF')
 
 CASE ('TFTF')
   ! ELSE IF (isLam .AND. isE) THEN
-  r = SQRT(EE * EE + 9.0_DFP * lam * lam + math%two * EE * lam)
-  G = (EE - 3.0_DFP * lam + r) / 4.0_DFP
+  r = SQRT(EE * EE + math%nine * lam * lam + math%two * EE * lam)
+  G = (EE - math%three * lam + r) / math%four
   nu = math%two * lam / (EE + lam + r)
 
 CASE ('TFFT')

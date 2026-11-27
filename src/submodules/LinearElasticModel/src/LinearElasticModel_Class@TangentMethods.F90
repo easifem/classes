@@ -56,7 +56,7 @@ ELSE
   diag = Ce(1, 1) + Ce(2, 2) + Ce(3, 3)
   offDiag = Ce(1, 2) + Ce(2, 3) + Ce(1, 3)
   shear = Ce(4, 4) + Ce(5, 5) + Ce(6, 6)
-  bulkModulus = (diag + math%two * offDiag) / 9.0_DFP
+  bulkModulus = (diag + math%two * offDiag) / math%nine
   shearModulus = (diag - offDiag + math%three * shear) / 15.0_DFP
 END IF
 END PROCEDURE obj_GetReferenceElasticParam
@@ -160,8 +160,8 @@ PURE FUNCTION IsotropicCompliance(bulkModulus, shearModulus) RESULT(ans)
   INTEGER(I4B) :: ii
   REAL(DFP) :: a
 
-  a = math%one / (9.0_DFP * bulkModulus) - &
-      math%one / (6.0_DFP * shearModulus)
+  a = math%one / (math%nine * bulkModulus) - &
+      math%one / (math%six * shearModulus)
   ans = math%zero
   ans(1:3, 1:3) = a
   DO ii = 1, 3

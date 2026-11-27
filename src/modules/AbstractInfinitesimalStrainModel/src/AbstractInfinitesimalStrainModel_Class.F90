@@ -108,7 +108,7 @@ TYPE :: InfinitesimalStrainModelOpt_
   !! index of the equivalent plastic strain in the internal variables
   INTEGER(I4B) :: nPlasticStrain = 6
   !! size of the plastic strain of plastic models (engineering Voigt)
-  REAL(DFP) :: yieldTolerance = 1.0E-10_DFP
+  REAL(DFP) :: yieldTolerance = 1.0D-10
   !! relative tolerance of the yield function
 END TYPE InfinitesimalStrainModelOpt_
 
