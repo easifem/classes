@@ -24,6 +24,7 @@ USE AbstractAdditiveElastoPlasticModel_Class
 USE AdditiveVonMisesModel_Class
 USE AdditiveDruckerPragerModel_Class
 USE AdditiveMohrCoulombModel_Class
+USE AdditiveCamClayModel_Class
 USE AbstractFluidMechanicsModel_Class
 USE LinearElasticModel_Class
 USE LinearPoroElasticModel_Class
