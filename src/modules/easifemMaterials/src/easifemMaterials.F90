@@ -23,6 +23,7 @@ USE AbstractInfinitesimalStrainElasticModel_Class
 USE AbstractAdditiveElastoPlasticModel_Class
 USE AdditiveVonMisesModel_Class
 USE AdditiveDruckerPragerModel_Class
+USE AdditiveMohrCoulombModel_Class
 USE AbstractFluidMechanicsModel_Class
 USE LinearElasticModel_Class
 USE LinearPoroElasticModel_Class
