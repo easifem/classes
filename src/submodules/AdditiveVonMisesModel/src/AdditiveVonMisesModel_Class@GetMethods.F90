@@ -154,8 +154,9 @@ INTEGER(I4B) :: ne
 
 ne = obj%GetElasticPropsSize()
 xi = VoigtDev(stress) - internal(2:7)
-ans = VoigtStressNorm(xi) - sqrt23 * (props(ne + VM_SY) + &
-                                      props(ne + VM_HISO) * internal(1))
+ans = VoigtStressNorm(xi) - math%sqrt_two_by_three * (props(ne + VM_SY) + &
+                                                     props(ne + VM_HISO) * &
+                                                     internal(1))
 END PROCEDURE obj_GetYieldFunction
 
 END SUBMODULE GetMethods

@@ -232,7 +232,7 @@ INTEGER(I4B) :: ne
 
 ne = obj%GetElasticPropsSize()
 CALL GetConeParam(obj%matchType, props(ne + 1:), eta, etaBar, xi)
-ans = VoigtStressNorm(VoigtDev(stress)) / sqrt2 + &
+ans = VoigtStressNorm(VoigtDev(stress)) / math%sqrt_two + &
       eta * VoigtTrace(stress) / math%three - &
       xi * (props(ne + DP_C) + props(ne + DP_H) * internal(1))
 END PROCEDURE obj_GetYieldFunction
@@ -278,15 +278,15 @@ PURE SUBROUTINE ConeParam(angle, matchType, eta, xi)
 
   SELECT CASE (matchType)
   CASE (DP_MATCH_OUTER)
-    denom = sqrt3 * (math%three - sphi)
-    eta = 6.0_DFP * sphi / denom
-    xi = 6.0_DFP * cphi / denom
+    denom = math%sqrt_three * (math%three - sphi)
+    eta = math%six * sphi / denom
+    xi = math%six * cphi / denom
   CASE (DP_MATCH_INNER)
-    denom = sqrt3 * (math%three + sphi)
-    eta = 6.0_DFP * sphi / denom
-    xi = 6.0_DFP * cphi / denom
+    denom = math%sqrt_three * (math%three + sphi)
+    eta = math%six * sphi / denom
+    xi = math%six * cphi / denom
   CASE (DP_MATCH_PLANESTRAIN)
-    denom = SQRT(9.0_DFP + 12.0_DFP * tphi * tphi)
+    denom = SQRT(math%nine + 12.0_DFP * tphi * tphi)
     eta = math%three * tphi / denom
     xi = math%three / denom
   CASE DEFAULT

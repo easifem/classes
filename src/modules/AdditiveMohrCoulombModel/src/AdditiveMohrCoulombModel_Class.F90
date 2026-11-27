@@ -76,6 +76,7 @@ MODULE AdditiveMohrCoulombModel_Class
 USE AbstractAdditiveElastoPlasticModel_Class, ONLY: &
   AbstractAdditiveElastoPlasticModel_
 USE AbstractInfinitesimalStrainModel_Class, ONLY: MaterialPointContext_
+USE BaseType, ONLY: math => TypeMathOpt
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
@@ -97,7 +98,7 @@ INTEGER(I4B), PARAMETER :: MC_PHI = 3
 !! index of the friction angle (degree) in the plastic parameters
 INTEGER(I4B), PARAMETER :: MC_PSI = 4
 !! index of the dilatancy angle (degree) in the plastic parameters
-REAL(DFP), PARAMETER :: deg2rad = 0.01745329251994329576923690768489_DFP
+REAL(DFP), PARAMETER :: deg2rad = math%pi / 180.0_DFP
 !! radians per degree
 
 !----------------------------------------------------------------------------

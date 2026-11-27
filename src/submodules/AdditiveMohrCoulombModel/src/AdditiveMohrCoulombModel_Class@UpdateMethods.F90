@@ -75,8 +75,8 @@ IF (phiA .LE. tol) THEN
   RETURN
 END IF
 
-dd = (math%two * K - 4.0_DFP * G / math%three) * spsi
-h = 4.0_DFP * hh * cphi**2
+dd = (math%two * K - math%four * G / math%three) * spsi
+h = math%four * hh * cphi**2
 ! Ce N of the main plane (principal space)
 CeNa = [math%two * G * (math%one + spsi) + dd, dd, &
         -math%two * G * (math%one - spsi) + dd]
@@ -383,7 +383,7 @@ PURE FUNCTION SpectralTangent(sTr, s, vecs, ghat, scale) RESULT(ans)
 
   loop_pair: DO ii = 1, 2
     DO jj = ii + 1, 3
-      IF (ABS(sTr(ii) - sTr(jj)) .GT. 1.0E-10_DFP * scale) THEN
+      IF (ABS(sTr(ii) - sTr(jj)) .GT. 1.0D-10 * scale) THEN
         ratio = (s(ii) - s(jj)) / (sTr(ii) - sTr(jj))
       ELSE
         ratio = math%half * (ghat(ii, ii) - ghat(ii, jj) - ghat(jj, ii) + &

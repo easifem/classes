@@ -59,11 +59,11 @@ alpha0 = internal0(1)
 sigTr = stress0 + MATMUL(Ce, strain - strain0)
 xi = VoigtDev(sigTr) - internal0(2:7)
 normXi = VoigtStressNorm(xi)
-radius = sqrt23 * (sy + hiso * alpha0)
+radius = math%sqrt_two_by_three * (sy + hiso * alpha0)
 ftr = normXi - radius
 
-IF (ftr .LE. &
-    TypeInfinitesimalStrainModelOpt%yieldTolerance * sqrt23 * sy) THEN
+IF (ftr .LE. TypeInfinitesimalStrainModelOpt%yieldTolerance &
+    * math%sqrt_two_by_three * sy) THEN
   stress = sigTr
   IF (PRESENT(D)) D = Ce
   info = TypeInfinitesimalStrainModelOpt%elastic
@@ -76,7 +76,7 @@ N = xi / normXi
 
 stress = sigTr - math%two * G * dgamma * N
 
-internal(1) = alpha0 + sqrt23 * dgamma
+internal(1) = alpha0 + math%sqrt_two_by_three * dgamma
 plasticStrain(1:3) = plasticStrain0(1:3) + dgamma * N(1:3)
 plasticStrain(4:6) = plasticStrain0(4:6) + math%two * dgamma * N(4:6)
 internal(2:7) = internal0(2:7) + &

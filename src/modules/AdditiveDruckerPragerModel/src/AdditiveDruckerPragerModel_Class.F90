@@ -142,10 +142,6 @@ INTEGER(I4B), PARAMETER :: DP_MATCH_INNER = 2
 !! inner cone of Mohr-Coulomb
 INTEGER(I4B), PARAMETER :: DP_MATCH_PLANESTRAIN = 3
 !! plane strain match of Mohr-Coulomb
-REAL(DFP), PARAMETER :: sqrt2 = 1.41421356237309504880168872420970_DFP
-!! sqrt(2)
-REAL(DFP), PARAMETER :: sqrt3 = 1.73205080756887729352744634150587_DFP
-!! sqrt(3)
 
 !----------------------------------------------------------------------------
 !                                                 AdditiveDruckerPragerModel_

@@ -31,7 +31,7 @@ CHARACTER(*), PARAMETER :: modName = &
   "AdditiveMohrCoulombModel_Class@GetMethods"
 #endif
 
-REAL(DFP), PARAMETER :: angleTol = 1.0E-12_DFP
+REAL(DFP), PARAMETER :: angleTol = 1.0D-12
 !! tolerance of the angles in radian
 
 CONTAINS

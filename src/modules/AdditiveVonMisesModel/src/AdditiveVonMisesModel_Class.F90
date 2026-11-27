@@ -103,8 +103,6 @@ INTEGER(I4B), PARAMETER :: VM_HISO = 2
 !! index of the isotropic hardening modulus in the plastic parameters
 INTEGER(I4B), PARAMETER :: VM_HKIN = 3
 !! index of the kinematic hardening modulus in the plastic parameters
-REAL(DFP), PARAMETER :: sqrt23 = 0.816496580927726032732428024901964_DFP
-!! sqrt(2/3)
 
 !----------------------------------------------------------------------------
 !                                                      AdditiveVonMisesModel_

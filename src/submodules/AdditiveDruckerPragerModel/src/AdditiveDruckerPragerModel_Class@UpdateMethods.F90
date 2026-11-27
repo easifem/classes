@@ -65,7 +65,7 @@ sigTr = stress0 + MATMUL(Ce, deps)
 pTr = VoigtTrace(sigTr) / math%three
 sTr = VoigtDev(sigTr)
 normSTr = VoigtStressNorm(sTr)
-sqrtJ2Tr = normSTr / sqrt2
+sqrtJ2Tr = normSTr / math%sqrt_two
 
 phiTr = sqrtJ2Tr + eta * pTr - xi * coh
 tol = TypeInfinitesimalStrainModelOpt%yieldTolerance * &
@@ -97,8 +97,9 @@ IF (sqrtJ2Tr - G * dgamma .GE. math%zero) THEN
     N = sTr / normSTr
     D = math%two * G * factor * Rank4DeviatoricProjector() &
         + math%two * G * (G * dgamma / sqrtJ2Tr - G * AA) * VoigtOuter(N, N) &
-        - sqrt2 * G * AA * K * (eta * VoigtOuter(N, VoigtIdentity()) + &
-                                etaBar * VoigtOuter(VoigtIdentity(), N)) &
+        - math%sqrt_two * G * AA * K &
+        * (eta * VoigtOuter(N, VoigtIdentity()) + &
+           etaBar * VoigtOuter(VoigtIdentity(), N)) &
         + K * (math%one - K * eta * etaBar * AA) &
         * Rank4IdentityOtimesIdentity()
   END IF
