@@ -49,7 +49,7 @@
 ! The parameters `props` start with the block of the elastic model. The
 ! toml key `elasticity` selects the elastic model. The default is
 ! isotropic. Its block is [`bulkModulus`, `shearModulus`], from the first
-! two given elastic constants. The own parameters follow the block
+! two given elastic constants. The plastic parameters follow the block
 ! (`GetElasticPropsSize` gives the offset):
 !
 ! - 1: `yieldStress`
@@ -96,13 +96,15 @@ PUBLIC :: AdditiveVonMisesModel_
 INTEGER(I4B), PARAMETER :: VONMISES_TOTAL_INTERNAL = 7
 !! number of internal variables
 INTEGER(I4B), PARAMETER :: VONMISES_TOTAL_PROPS = 3
-!! number of own parameters (after the elastic block)
+!! number of plastic parameters (after the elastic block)
 INTEGER(I4B), PARAMETER :: VM_SY = 1
-!! index of the yield stress in the own parameters
+!! index of the yield stress in the plastic parameters
 INTEGER(I4B), PARAMETER :: VM_HISO = 2
-!! index of the isotropic hardening modulus in the own parameters
+!! index of the isotropic hardening modulus in the plastic parameters
 INTEGER(I4B), PARAMETER :: VM_HKIN = 3
-!! index of the kinematic hardening modulus in the own parameters
+!! index of the kinematic hardening modulus in the plastic parameters
+REAL(DFP), PARAMETER :: sqrt23 = 0.816496580927726032732428024901964_DFP
+!! sqrt(2/3)
 
 !----------------------------------------------------------------------------
 !                                                      AdditiveVonMisesModel_
@@ -116,18 +118,20 @@ TYPE, EXTENDS(AbstractAdditiveElastoPlasticModel_) :: AdditiveVonMisesModel_
 CONTAINS
   ! @SetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: SetParam => obj_SetParam
-  !! Set the own default parameters
+  !! Set the default plastic parameters
 
   ! @GetMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: IsOwnInputRequired => &
-    obj_IsOwnInputRequired
+  PROCEDURE, PUBLIC, PASS(obj) :: IsPlasticInputRequired => &
+    obj_IsPlasticInputRequired
   !! True for the yield stress, which the material must give
-  PROCEDURE, PUBLIC, PASS(obj) :: ValidateOwnProps => obj_ValidateOwnProps
+  PROCEDURE, PUBLIC, PASS(obj) :: ValidatePlasticProps => &
+    obj_ValidatePlasticProps
   !! Positive yield stress and no softening
-  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalOwnProps => obj_GetTotalOwnProps
-  !! Number of own parameters, 3
-  PROCEDURE, PUBLIC, PASS(obj) :: GetOwnPropName => obj_GetOwnPropName
-  !! Name of an own parameter
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalPlasticProps => &
+    obj_GetTotalPlasticProps
+  !! Number of plastic parameters, 3
+  PROCEDURE, PUBLIC, PASS(obj) :: GetPlasticPropName => obj_GetPlasticPropName
+  !! Name of a plastic parameter
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalInternal => obj_GetTotalInternal
   !! Number of internal variables, 7
   PROCEDURE, PUBLIC, PASS(obj) :: GetInternalName => obj_GetInternalName
@@ -135,12 +139,12 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: IsStressLikeInternal => &
     obj_IsStressLikeInternal
   !! True for the components of the back stress
+  PROCEDURE, PUBLIC, PASS(obj) :: GetYieldFunction => obj_GetYieldFunction
+  !! Value of the yield function
 
   ! @UpdateMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Update => obj_Update
   !! Radial return and consistent tangent
-  PROCEDURE, PUBLIC, PASS(obj) :: GetYieldFunction => obj_GetYieldFunction
-  !! Value of the yield function
 END TYPE AdditiveVonMisesModel_
 
 !----------------------------------------------------------------------------
@@ -149,11 +153,11 @@ END TYPE AdditiveVonMisesModel_
 
 !> author: Shion Shimizu
 ! date: 2026-11-02
-! summary: Set the own default parameters (after the elastic block)
+! summary: Set the default plastic parameters (after the elastic block)
 !
-! Set the elastic model first, because the own parameters follow its
-! block. The hardening moduli are zero if they are not given. DEBUG
-! builds check for a positive yield stress and no softening.
+! Set the elastic model first, because the plastic parameters follow its
+! block. The hardening moduli are zero if they are not given. A Debug
+! build checks the parameters with [[obj_ValidatePlasticProps]].
 !
 ! Examples
 !
@@ -174,105 +178,105 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                               IsOwnInputRequired@GetMethods
+!                                           IsPlasticInputRequired@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-24
-! summary: True for the own inputs that the material must give
+! summary: True for the plastic inputs that the material must give
 !
 ! The material must give the yield stress; the hardening moduli default
 ! to zero.
 !
 ! Examples
 !
-! - [test 1](|classes|AdditiveVonMisesModel/examples/IsOwnInputRequired_test_1.F90)
+! - [test 1](|classes|AdditiveVonMisesModel/examples/IsPlasticInputRequired_test_1.F90)
 
 INTERFACE
-  MODULE PURE FUNCTION obj_IsOwnInputRequired(obj, indx) RESULT(ans)
+  MODULE PURE FUNCTION obj_IsPlasticInputRequired(obj, indx) RESULT(ans)
     CLASS(AdditiveVonMisesModel_), INTENT(IN) :: obj
     !! model
     INTEGER(I4B), INTENT(IN) :: indx
-    !! index of the own input, 1 to 3
+    !! index of the plastic input, 1 to 3
     LOGICAL(LGT) :: ans
     !! true for the yield stress
-  END FUNCTION obj_IsOwnInputRequired
+  END FUNCTION obj_IsPlasticInputRequired
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                 ValidateOwnProps@GetMethods
+!                                             ValidatePlasticProps@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-24
-! summary: Check the own parameters of a point
+! summary: Check the plastic parameters of a point
 !
 ! The yield stress should be positive, and the sum of the hardening
 ! moduli should not be negative (no softening). The elastic model checks
-! its own block. `props` is the own block, indexed from 1.
+! its plastic block. `props` is the plastic block, indexed from 1.
 !
 ! Examples
 !
-! - [test 1](|classes|AdditiveVonMisesModel/examples/ValidateOwnProps_test_1.F90)
+! - [test 1](|classes|AdditiveVonMisesModel/examples/ValidatePlasticProps_test_1.F90)
 
 INTERFACE
-  MODULE PURE SUBROUTINE obj_ValidateOwnProps(obj, props, isok, msg)
+  MODULE PURE SUBROUTINE obj_ValidatePlasticProps(obj, props, isok, msg)
     CLASS(AdditiveVonMisesModel_), INTENT(IN) :: obj
     !! model
     REAL(DFP), INTENT(IN) :: props(:)
-    !! own parameters of the point
+    !! plastic parameters of the point
     LOGICAL(LGT), INTENT(OUT) :: isok
     !! true if the parameters are valid
     CHARACTER(:), ALLOCATABLE, OPTIONAL, INTENT(OUT) :: msg
     !! reason if not valid, empty otherwise
-  END SUBROUTINE obj_ValidateOwnProps
+  END SUBROUTINE obj_ValidatePlasticProps
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                 GetTotalOwnProps@GetMethods
+!                                             GetTotalPlasticProps@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-02
-! summary: Number of own parameters, 3
+! summary: Number of plastic parameters, 3
 !
 ! Examples
 !
-! - [test 1](|classes|AdditiveVonMisesModel/examples/GetTotalOwnProps_test_1.F90)
+! - [test 1](|classes|AdditiveVonMisesModel/examples/GetTotalPlasticProps_test_1.F90)
 
 INTERFACE
-  MODULE PURE FUNCTION obj_GetTotalOwnProps(obj) RESULT(ans)
+  MODULE PURE FUNCTION obj_GetTotalPlasticProps(obj) RESULT(ans)
     CLASS(AdditiveVonMisesModel_), INTENT(IN) :: obj
     !! model
     INTEGER(I4B) :: ans
-    !! number of own parameters
-  END FUNCTION obj_GetTotalOwnProps
+    !! number of plastic parameters
+  END FUNCTION obj_GetTotalPlasticProps
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                   GetOwnPropName@GetMethods
+!                                               GetPlasticPropName@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-02
-! summary: Name of an own parameter
+! summary: Name of a plastic parameter
 !
 ! The names are `yieldStress`, `hardeningModulus` and
 ! `kinematicHardeningModulus`. Other indices give an empty name.
 !
 ! Examples
 !
-! - [test 1](|classes|AdditiveVonMisesModel/examples/GetOwnPropName_test_1.F90)
+! - [test 1](|classes|AdditiveVonMisesModel/examples/GetPlasticPropName_test_1.F90)
 
 INTERFACE
-  MODULE FUNCTION obj_GetOwnPropName(obj, indx) RESULT(ans)
+  MODULE FUNCTION obj_GetPlasticPropName(obj, indx) RESULT(ans)
     CLASS(AdditiveVonMisesModel_), INTENT(IN) :: obj
     !! model
     INTEGER(I4B), INTENT(IN) :: indx
-    !! index of the own parameter
+    !! index of the plastic parameter
     CHARACTER(:), ALLOCATABLE :: ans
     !! name of the parameter
-  END FUNCTION obj_GetOwnPropName
+  END FUNCTION obj_GetPlasticPropName
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -347,6 +351,36 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                 GetYieldFunction@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-02
+! summary: Value of the yield function
+!
+! `f = ||dev(stress) - beta|| - sqrt(2/3) (sigma_y + H_iso alpha)`.
+!
+! Examples
+!
+! - [test 1](|classes|AdditiveVonMisesModel/examples/GetYieldFunction_test_1.F90)
+
+INTERFACE
+  MODULE PURE FUNCTION obj_GetYieldFunction(obj, props, stress, internal) &
+    RESULT(ans)
+    CLASS(AdditiveVonMisesModel_), INTENT(IN) :: obj
+    !! model
+    REAL(DFP), INTENT(IN) :: props(:)
+    !! parameters of the point, [elastic block | plastic parameters]
+    REAL(DFP), INTENT(IN) :: stress(6)
+    !! stress
+    REAL(DFP), INTENT(IN) :: internal(:)
+    !! internal variables, size 7
+    REAL(DFP) :: ans
+    !! value of the yield function
+  END FUNCTION obj_GetYieldFunction
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                                        Update@UpdateMethods
 !----------------------------------------------------------------------------
 
@@ -375,7 +409,7 @@ INTERFACE
     CLASS(AdditiveVonMisesModel_), INTENT(IN) :: obj
     !! model
     REAL(DFP), INTENT(IN) :: props(:)
-    !! parameters of the point, [elastic block | own parameters]
+    !! parameters of the point, [elastic block | plastic parameters]
     REAL(DFP), INTENT(IN) :: strain0(6)
     !! strain at the start of the step
     REAL(DFP), INTENT(IN) :: strain(6)
@@ -399,36 +433,6 @@ INTERFACE
     TYPE(MaterialPointContext_), OPTIONAL, INTENT(IN) :: ctx
     !! context of the point, not used
   END SUBROUTINE obj_Update
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                              GetYieldFunction@UpdateMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2026-11-02
-! summary: Value of the yield function
-!
-! `f = ||dev(stress) - beta|| - sqrt(2/3) (sigma_y + H_iso alpha)`.
-!
-! Examples
-!
-! - [test 1](|classes|AdditiveVonMisesModel/examples/GetYieldFunction_test_1.F90)
-
-INTERFACE
-  MODULE PURE FUNCTION obj_GetYieldFunction(obj, props, stress, internal) &
-    RESULT(ans)
-    CLASS(AdditiveVonMisesModel_), INTENT(IN) :: obj
-    !! model
-    REAL(DFP), INTENT(IN) :: props(:)
-    !! parameters of the point, [elastic block | own parameters]
-    REAL(DFP), INTENT(IN) :: stress(6)
-    !! stress
-    REAL(DFP), INTENT(IN) :: internal(:)
-    !! internal variables, size 7
-    REAL(DFP) :: ans
-    !! value of the yield function
-  END FUNCTION obj_GetYieldFunction
 END INTERFACE
 
 END MODULE AdditiveVonMisesModel_Class

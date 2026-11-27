@@ -1,8 +1,8 @@
 !> author: Shion Shimizu
 ! date: 2026-11-26
-! summary: Set the own default parameters after the elastic block
+! summary: Set the default plastic parameters after the elastic block
 !
-! E = 150 and nu = 0.25 give K = 100 and G = 60. The own parameters
+! E = 150 and nu = 0.25 give K = 100 and G = 60. The plastic parameters
 ! follow the elastic block; missing hardening moduli are zero.
 
 PROGRAM main
@@ -36,7 +36,7 @@ BLOCK
           ABS(props(2) - 60.0_DFP) .LT. tol * 60.0_DFP, &
           "SetParam: elastic block kept")
   CALL OK(props(3) .EQ. math%two .AND. props(4) .EQ. math%three .AND. &
-          props(5) .EQ. math%zero, "SetParam: own parameters")
+          props(5) .EQ. math%zero, "SetParam: plastic parameters")
 END BLOCK
 
 ! Test 2: kinematic hardening only

@@ -21,6 +21,8 @@
 SUBMODULE(AdditiveVonMisesModel_Class) GetMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
+USE VoigtUtility, ONLY: VoigtDev
+USE VoigtUtility, ONLY: VoigtStressNorm
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -30,48 +32,47 @@ CHARACTER(*), PARAMETER :: modName = "AdditiveVonMisesModel_Class@GetMethods"
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                         IsOwnInputRequired
+!                                                      IsPlasticInputRequired
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_IsOwnInputRequired
+MODULE PROCEDURE obj_IsPlasticInputRequired
 ans = indx .EQ. VM_SY
-END PROCEDURE obj_IsOwnInputRequired
+END PROCEDURE obj_IsPlasticInputRequired
 
 !----------------------------------------------------------------------------
-!                                                           ValidateOwnProps
+!                                                        ValidatePlasticProps
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_ValidateOwnProps
-isok = math%yes
-IF (PRESENT(msg)) msg = ""
+MODULE PROCEDURE obj_ValidatePlasticProps
+CHARACTER(:), ALLOCATABLE :: reason
 
-IF (props(VM_SY) .LE. math%zero) THEN
+reason = ""
+isok = props(VM_SY) .GT. math%zero
+IF (.NOT. isok) THEN
+  reason = "yieldStress should be positive"
+ELSE IF (props(VM_HISO) + props(VM_HKIN) .LT. math%zero) THEN
   isok = math%no
-  IF (PRESENT(msg)) msg = "yieldStress should be positive"
-  RETURN
+  reason = "softening is not supported"
 END IF
 
-IF (props(VM_HISO) + props(VM_HKIN) .LT. math%zero) THEN
-  isok = math%no
-  IF (PRESENT(msg)) msg = "softening is not supported"
-END IF
-END PROCEDURE obj_ValidateOwnProps
+IF (PRESENT(msg)) msg = reason
+END PROCEDURE obj_ValidatePlasticProps
 
 !----------------------------------------------------------------------------
-!                                                           GetTotalOwnProps
+!                                                        GetTotalPlasticProps
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_GetTotalOwnProps
+MODULE PROCEDURE obj_GetTotalPlasticProps
 ans = VONMISES_TOTAL_PROPS
-END PROCEDURE obj_GetTotalOwnProps
+END PROCEDURE obj_GetTotalPlasticProps
 
 !----------------------------------------------------------------------------
-!                                                             GetOwnPropName
+!                                                          GetPlasticPropName
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_GetOwnPropName
+MODULE PROCEDURE obj_GetPlasticPropName
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetOwnPropName()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetPlasticPropName()"
 #endif
 
 #ifdef DEBUG_VER
@@ -94,10 +95,10 @@ END SELECT
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_GetOwnPropName
+END PROCEDURE obj_GetPlasticPropName
 
 !----------------------------------------------------------------------------
-!                                                           GetTotalInternal
+!                                                            GetTotalInternal
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetTotalInternal
@@ -105,7 +106,7 @@ ans = VONMISES_TOTAL_INTERNAL
 END PROCEDURE obj_GetTotalInternal
 
 !----------------------------------------------------------------------------
-!                                                            GetInternalName
+!                                                             GetInternalName
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetInternalName
@@ -136,11 +137,25 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetInternalName
 
 !----------------------------------------------------------------------------
-!                                                       IsStressLikeInternal
+!                                                        IsStressLikeInternal
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_IsStressLikeInternal
 ans = indx .GE. 2 .AND. indx .LE. VONMISES_TOTAL_INTERNAL
 END PROCEDURE obj_IsStressLikeInternal
+
+!----------------------------------------------------------------------------
+!                                                            GetYieldFunction
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetYieldFunction
+REAL(DFP) :: xi(6)
+INTEGER(I4B) :: ne
+
+ne = obj%GetElasticPropsSize()
+xi = VoigtDev(stress) - internal(2:7)
+ans = VoigtStressNorm(xi) - sqrt23 * (props(ne + VM_SY) + &
+                                      props(ne + VM_HISO) * internal(1))
+END PROCEDURE obj_GetYieldFunction
 
 END SUBMODULE GetMethods

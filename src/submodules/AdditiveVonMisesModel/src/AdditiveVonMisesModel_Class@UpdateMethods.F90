@@ -16,7 +16,7 @@
 
 !> author: Shion Shimizu
 ! date: 2026-11-26
-! summary: Stress update and yield function of AdditiveVonMisesModel_
+! summary: Stress update of AdditiveVonMisesModel_
 
 SUBMODULE(AdditiveVonMisesModel_Class) UpdateMethods
 USE AbstractInfinitesimalStrainModel_Class, ONLY: &
@@ -29,13 +29,10 @@ USE VoigtUtility, ONLY: VoigtOuter
 USE VoigtUtility, ONLY: VoigtStressNorm
 IMPLICIT NONE
 
-REAL(DFP), PARAMETER :: sqrt23 = 0.816496580927726032732428024901964_DFP
-!! sqrt(2/3)
-
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                     Update
+!                                                                      Update
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Update
@@ -97,19 +94,5 @@ D = K * Rank4IdentityOtimesIdentity() + &
     math%two * G * theta * Rank4DeviatoricProjector() - &
     math%two * G * thetaBar * VoigtOuter(N, N)
 END PROCEDURE obj_Update
-
-!----------------------------------------------------------------------------
-!                                                           GetYieldFunction
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetYieldFunction
-REAL(DFP) :: xi(6)
-INTEGER(I4B) :: ne
-
-ne = obj%GetElasticPropsSize()
-xi = VoigtDev(stress) - internal(2:7)
-ans = VoigtStressNorm(xi) - sqrt23 * (props(ne + VM_SY) + &
-                                      props(ne + VM_HISO) * internal(1))
-END PROCEDURE obj_GetYieldFunction
 
 END SUBMODULE UpdateMethods

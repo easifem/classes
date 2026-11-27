@@ -30,16 +30,16 @@ CHARACTER(*), PARAMETER :: modName = "AdditiveVonMisesModel_Class@SetMethods"
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                   SetParam
+!                                                                    SetParam
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetParam
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetParam()"
 LOGICAL(LGT) :: isok
+CHARACTER(:), ALLOCATABLE :: msg
 #endif
 
-REAL(DFP) :: hiso, hkin
 REAL(DFP), ALLOCATABLE :: props(:)
 INTEGER(I4B) :: ne
 
@@ -48,26 +48,20 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-hiso = math%zero
-hkin = math%zero
-IF (PRESENT(isoHardening)) hiso = isoHardening
-IF (PRESENT(kinHardening)) hkin = kinHardening
-
-#ifdef DEBUG_VER
-isok = yieldStress .GT. math%zero
-CALL AssertError1(isok, myName, "yieldStress should be positive.")
-
-isok = hiso + hkin .GE. math%zero
-CALL AssertError1(isok, myName, "softening is not supported.")
-#endif
-
 CALL obj%ReallocateDefaultProps()
 props = obj%GetDefaultProps()
 ne = obj%GetElasticPropsSize()
 props(ne + VM_SY) = yieldStress
-props(ne + VM_HISO) = hiso
-props(ne + VM_HKIN) = hkin
+props(ne + VM_HISO) = math%zero
+IF (PRESENT(isoHardening)) props(ne + VM_HISO) = isoHardening
+props(ne + VM_HKIN) = math%zero
+IF (PRESENT(kinHardening)) props(ne + VM_HKIN) = kinHardening
 CALL obj%SetDefaultProps(props=props)
+
+#ifdef DEBUG_VER
+CALL obj%ValidatePlasticProps(props=props(ne + 1:), isok=isok, msg=msg)
+CALL AssertError1(isok, myName, msg//".")
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

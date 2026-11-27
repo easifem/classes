@@ -1,8 +1,8 @@
 !> author: Shion Shimizu
 ! date: 2026-11-26
-! summary: Number of own parameters
+! summary: Number of plastic parameters
 !
-! Three own parameters; with the isotropic elastic block the model has
+! Three plastic parameters; with the isotropic elastic block the model has
 ! five parameters and eight inputs.
 
 PROGRAM main
@@ -16,15 +16,15 @@ IMPLICIT NONE
 
 CALL e%SetQuietMode(math%yes)
 
-! Test 1: own and total counts
+! Test 1: plastic and total counts
 BLOCK
   TYPE(AdditiveVonMisesModel_) :: obj
   TYPE(LinearElasticModel_) :: linear
 
-  CALL OK(obj%GetTotalOwnProps() .EQ. 3, "GetTotalOwnProps: 3")
+  CALL OK(obj%GetTotalPlasticProps() .EQ. 3, "GetTotalPlasticProps: 3")
 
   CALL obj%SetElasticModel(linear)
-  CALL OK(obj%GetTotalProps() .EQ. 5, "GetTotalOwnProps: total 5")
-  CALL OK(obj%GetTotalInputs() .EQ. 8, "GetTotalOwnProps: inputs 8")
+  CALL OK(obj%GetTotalProps() .EQ. 5, "GetTotalPlasticProps: total 5")
+  CALL OK(obj%GetTotalInputs() .EQ. 8, "GetTotalPlasticProps: inputs 8")
 END BLOCK
 END PROGRAM main

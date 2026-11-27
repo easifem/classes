@@ -1,6 +1,6 @@
 !> author: Shion Shimizu
 ! date: 2026-11-26
-! summary: Check the own parameters of a point
+! summary: Check the plastic parameters of a point
 !
 ! A positive yield stress and no softening are valid; the messages name
 ! the reason otherwise.
@@ -22,18 +22,18 @@ BLOCK
   LOGICAL(LGT) :: isok
   CHARACTER(:), ALLOCATABLE :: msg
 
-  CALL obj%ValidateOwnProps(props=[math%two, math%three, math%zero], &
-                            isok=isok, msg=msg)
-  CALL OK(isok .AND. LEN(msg) .EQ. 0, "ValidateOwnProps: valid")
+  CALL obj%ValidatePlasticProps(props=[math%two, math%three, math%zero], &
+                                isok=isok, msg=msg)
+  CALL OK(isok .AND. LEN(msg) .EQ. 0, "ValidatePlasticProps: valid")
 
-  CALL obj%ValidateOwnProps(props=[math%zero, math%zero, math%zero], &
-                            isok=isok, msg=msg)
+  CALL obj%ValidatePlasticProps(props=[math%zero, math%zero, math%zero], &
+                                isok=isok, msg=msg)
   CALL OK(.NOT. isok .AND. INDEX(msg, "yieldStress") .GT. 0, &
-          "ValidateOwnProps: yield stress")
+          "ValidatePlasticProps: yield stress")
 
-  CALL obj%ValidateOwnProps(props=[math%two, -math%three, math%one], &
-                            isok=isok, msg=msg)
+  CALL obj%ValidatePlasticProps(props=[math%two, -math%three, math%one], &
+                                isok=isok, msg=msg)
   CALL OK(.NOT. isok .AND. INDEX(msg, "softening") .GT. 0, &
-          "ValidateOwnProps: softening")
+          "ValidatePlasticProps: softening")
 END BLOCK
 END PROGRAM main
