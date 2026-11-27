@@ -279,6 +279,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/AbstractAdditiveElastoPlasticModel/CMakeLists.
 # AdditiveVonMisesModel
 include(${CMAKE_CURRENT_LIST_DIR}/AdditiveVonMisesModel/CMakeLists.txt)
 
+# AdditiveDruckerPragerModel
+include(${CMAKE_CURRENT_LIST_DIR}/AdditiveDruckerPragerModel/CMakeLists.txt)
+
 # ElasticityOpt
 include(${CMAKE_CURRENT_LIST_DIR}/ElasticityOpt/CMakeLists.txt)
 

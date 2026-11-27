@@ -326,6 +326,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/AbstractAdditiveElastoPlasticModel/CMakeLists.
 # AdditiveVonMisesModel
 include(${CMAKE_CURRENT_LIST_DIR}/AdditiveVonMisesModel/CMakeLists.txt)
 
+# AdditiveDruckerPragerModel
+include(${CMAKE_CURRENT_LIST_DIR}/AdditiveDruckerPragerModel/CMakeLists.txt)
+
 # AbstractFluidMechanicsModel
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractFluidMechanicsModel/CMakeLists.txt)
 
