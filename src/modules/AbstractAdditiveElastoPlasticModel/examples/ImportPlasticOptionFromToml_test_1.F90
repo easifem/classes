@@ -1,6 +1,6 @@
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: Import the options of the model itself
+! summary: Import the plastic options
 !
 ! The test model reads hardening; the default reads nothing.
 
@@ -22,6 +22,6 @@ BLOCK
   CALL OK(obj%GetTotalProps() .EQ. 4 .AND. &
           obj%GetPropName(4) .EQ. "hardeningModulus" .AND. &
           obj%GetInputPropName(7) .EQ. "H", &
-          "ImportOwnOptionFromToml: hardening")
+          "ImportPlasticOptionFromToml: hardening")
 END BLOCK
 END PROGRAM main

@@ -1,8 +1,8 @@
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: Number of inputs of the model itself
+! summary: Number of plastic inputs
 !
-! The default is the number of own parameters.
+! The default is the number of plastic parameters.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -18,8 +18,8 @@ CALL e%SetQuietMode(math%yes)
 BLOCK
   TYPE(PlasticTestModel_) :: obj
 
-  CALL OK(obj%GetTotalOwnInputs() .EQ. 1, "GetTotalOwnInputs: one")
+  CALL OK(obj%GetTotalPlasticInputs() .EQ. 1, "GetTotalPlasticInputs: one")
   obj%hasHardening = .TRUE.
-  CALL OK(obj%GetTotalOwnInputs() .EQ. 2, "GetTotalOwnInputs: two")
+  CALL OK(obj%GetTotalPlasticInputs() .EQ. 2, "GetTotalPlasticInputs: two")
 END BLOCK
 END PROGRAM main

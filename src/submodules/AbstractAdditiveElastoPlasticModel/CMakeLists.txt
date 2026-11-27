@@ -22,5 +22,5 @@ target_sources(
   PRIVATE ${src_path}/AbstractAdditiveElastoPlasticModel_Class@ConstructorMethods.F90
           ${src_path}/AbstractAdditiveElastoPlasticModel_Class@SetMethods.F90
           ${src_path}/AbstractAdditiveElastoPlasticModel_Class@GetMethods.F90
-          ${src_path}/AbstractAdditiveElastoPlasticModel_Class@ElasticMethods.F90
+          ${src_path}/AbstractAdditiveElastoPlasticModel_Class@TangentMethods.F90
           ${src_path}/AbstractAdditiveElastoPlasticModel_Class@TomlMethods.F90)

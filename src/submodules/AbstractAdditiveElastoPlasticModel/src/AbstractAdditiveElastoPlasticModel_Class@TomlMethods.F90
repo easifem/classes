@@ -54,7 +54,7 @@ IF (obj%UsesElasticModel()) THEN
   CALL obj%SetElasticModel(linear)
 END IF
 
-CALL obj%ImportOwnOptionFromToml(table=table)
+CALL obj%ImportPlasticOptionFromToml(table=table)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -63,10 +63,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_ImportOptionFromToml
 
 !----------------------------------------------------------------------------
-!                                                     ImportOwnOptionFromToml
+!                                                 ImportPlasticOptionFromToml
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_ImportOwnOptionFromToml
-END PROCEDURE obj_ImportOwnOptionFromToml
+MODULE PROCEDURE obj_ImportPlasticOptionFromToml
+END PROCEDURE obj_ImportPlasticOptionFromToml
 
 END SUBMODULE TomlMethods

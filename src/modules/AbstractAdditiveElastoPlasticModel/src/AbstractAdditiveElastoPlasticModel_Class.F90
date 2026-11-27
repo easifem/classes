@@ -32,16 +32,16 @@
 ! A model takes its elasticity from an elastic model
 ! ([[AbstractInfinitesimalStrainElasticModel_]]), which the toml key
 ! `elasticity` selects. The parameters of the elastic model form the first
-! block of `props`, and the parameters of the model itself follow:
+! block of `props`, and the plastic parameters follow:
 !
-! `props = [elastic block (GetElasticPropsSize) | own parameters]`
+! `props = [elastic block (GetElasticPropsSize) | plastic parameters]`
 !
 ! The inputs follow the same order. The class joins the two blocks for
 ! the parameters, the inputs and the checks. The elastic methods of the
-! contract go to the elastic model. A model gives its own parameters with
-! `GetTotalOwnProps`, `GetOwnPropName` and the `Own` methods. Its point
-! methods receive the whole `props` and read their own parameters after
-! `GetElasticPropsSize()`.
+! contract go to the elastic model. A model gives its plastic parameters
+! with `GetTotalPlasticProps`, `GetPlasticPropName` and the other `Plastic`
+! methods. Its point methods receive the whole `props` and read their
+! plastic parameters after `GetElasticPropsSize()`.
 !
 ! A model can also keep its own elastic law, for example when the law
 ! depends on its plastic state. It returns false from `UsesElasticModel`
@@ -62,7 +62,8 @@ PRIVATE
 
 PUBLIC :: AbstractAdditiveElastoPlasticModel_
 PUBLIC :: AdditiveElastoPlasticModelPointer_
-PUBLIC :: AbstractAdditiveElastoPlasticModelOwnPropsFromInput
+PUBLIC :: AbstractAdditiveElastoPlasticModelPlasticPropsFromInput
+PUBLIC :: AbstractAdditiveElastoPlasticModelValidateModel
 
 !----------------------------------------------------------------------------
 !                                         AbstractAdditiveElastoPlasticModel_
@@ -120,31 +121,24 @@ CONTAINS
   !! Check the model before use
   PROCEDURE, PUBLIC, PASS(obj) :: IsPlastic => obj_IsPlastic
   !! True, the model has a plastic strain
-  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalOwnInputs => obj_GetTotalOwnInputs
-  !! Number of inputs of the model itself
-  PROCEDURE, PUBLIC, PASS(obj) :: GetOwnInputSize => obj_GetOwnInputSize
-  !! Number of values of an input of the model itself
-  PROCEDURE, PUBLIC, PASS(obj) :: GetOwnInputName => obj_GetOwnInputName
-  !! Name of an input of the model itself
-  PROCEDURE, PUBLIC, PASS(obj) :: IsOwnInputRequired => obj_IsOwnInputRequired
-  !! True if the material must give an own input
-  PROCEDURE, PUBLIC, PASS(obj) :: OwnPropsFromInput => obj_OwnPropsFromInput
-  !! Parameters of the model itself from its inputs
-  PROCEDURE, PUBLIC, PASS(obj) :: ValidateOwnProps => obj_ValidateOwnProps
-  !! Check the parameters of the model itself
-
-  ! @ElasticMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticTangent => obj_GetElasticTangent
-  !! Elastic tangent of the parameters of a point
-  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticCompliance => &
-    obj_GetElasticCompliance
-  !! Elastic compliance of the parameters of a point
-  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticTangentAt => &
-    obj_GetElasticTangentAt
-  !! Elastic tangent at a given state
-  PROCEDURE, PUBLIC, PASS(obj) :: GetReferenceElasticParam => &
-    obj_GetReferenceElasticParam
-  !! Reference bulk and shear modulus
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalPlasticInputs => &
+    obj_GetTotalPlasticInputs
+  !! Number of plastic inputs
+  PROCEDURE, PUBLIC, PASS(obj) :: GetPlasticInputSize => &
+    obj_GetPlasticInputSize
+  !! Number of values of a plastic input
+  PROCEDURE, PUBLIC, PASS(obj) :: GetPlasticInputName => &
+    obj_GetPlasticInputName
+  !! Name of a plastic input
+  PROCEDURE, PUBLIC, PASS(obj) :: IsPlasticInputRequired => &
+    obj_IsPlasticInputRequired
+  !! True if the material must give a plastic input
+  PROCEDURE, PUBLIC, PASS(obj) :: PlasticPropsFromInput => &
+    obj_PlasticPropsFromInput
+  !! Plastic parameters from their inputs
+  PROCEDURE, PUBLIC, PASS(obj) :: ValidatePlasticProps => &
+    obj_ValidatePlasticProps
+  !! Check the plastic parameters
   PROCEDURE, PUBLIC, PASS(obj) :: IsElasticityConstant => &
     obj_IsElasticityConstant
   !! True if the elastic tangent does not depend on the state
@@ -157,21 +151,34 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetElasticityType => obj_GetElasticityType
   !! Elasticity type of the elastic model
 
+  ! @TangentMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticTangent => obj_GetElasticTangent
+  !! Elastic tangent of the parameters of a point
+  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticCompliance => &
+    obj_GetElasticCompliance
+  !! Elastic compliance of the parameters of a point
+  PROCEDURE, PUBLIC, PASS(obj) :: GetElasticTangentAt => &
+    obj_GetElasticTangentAt
+  !! Elastic tangent at a given state
+  PROCEDURE, PUBLIC, PASS(obj) :: GetReferenceElasticParam => &
+    obj_GetReferenceElasticParam
+  !! Reference bulk and shear modulus
+
   ! @TomlMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportOptionFromToml => &
     obj_ImportOptionFromToml
   !! Import the options of the model
-  PROCEDURE, PUBLIC, PASS(obj) :: ImportOwnOptionFromToml => &
-    obj_ImportOwnOptionFromToml
-  !! Import the options of the model itself
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportPlasticOptionFromToml => &
+    obj_ImportPlasticOptionFromToml
+  !! Import the plastic options
 
   ! Deferred methods
-  PROCEDURE(obj_GetTotalOwnProps), DEFERRED, PUBLIC, PASS(obj) :: &
-    GetTotalOwnProps
-  !! Number of parameters of the model itself
-  PROCEDURE(obj_GetOwnPropName), DEFERRED, PUBLIC, PASS(obj) :: &
-    GetOwnPropName
-  !! Name of a parameter of the model itself
+  PROCEDURE(obj_GetTotalPlasticProps), DEFERRED, PUBLIC, PASS(obj) :: &
+    GetTotalPlasticProps
+  !! Number of plastic parameters
+  PROCEDURE(obj_GetPlasticPropName), DEFERRED, PUBLIC, PASS(obj) :: &
+    GetPlasticPropName
+  !! Name of a plastic parameter
 END TYPE AbstractAdditiveElastoPlasticModel_
 
 !----------------------------------------------------------------------------
@@ -218,7 +225,7 @@ END INTERFACE
 !
 ! Copies `elastic` into the model. The default parameters of `elastic`
 ! become the elastic block of the default parameters of the model. Set the
-! elastic model before the parameters of the model itself.
+! elastic model before the plastic parameters.
 !
 ! Examples
 !
@@ -241,9 +248,9 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: True if the model uses an elastic model
 !
-! Default: true. A model with its own elastic law returns false. It then
-! has no elastic block, reads no `elasticity` key and gives the elastic
-! methods itself.
+! By default, it returns true. A model with its own elastic law returns
+! false. It then has no elastic block, reads no `elasticity` key and
+! gives the elastic methods itself.
 !
 ! Examples
 !
@@ -267,7 +274,7 @@ END INTERFACE
 ! summary: Size of the elastic block of props
 !
 ! The parameters of the elastic model come first in `props`. The
-! parameters of the model itself start after this size. Zero without an
+! plastic parameters start after this size. Zero without an
 ! elastic model.
 !
 ! Examples
@@ -291,8 +298,9 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: True if the model supports an elastic model
 !
-! Default: isotropic elasticity with constant moduli, which closed-form
-! return mappings need. A model with a more general return overrides it.
+! By default, it supports isotropic elasticity with constant moduli.
+! Closed-form return mappings need it. A model with a more general
+! return overrides it.
 ! So the default refuses an orthotropic, transversely isotropic or
 ! anisotropic [[LinearElasticModel_]].
 !
@@ -319,7 +327,7 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: Number of parameters
 !
-! The size of the elastic block plus [[obj_GetTotalOwnProps]].
+! The size of the elastic block plus [[obj_GetTotalPlasticProps]].
 !
 ! Examples
 !
@@ -342,7 +350,7 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: Name of a parameter
 !
-! The names of the elastic model first, then [[obj_GetOwnPropName]].
+! The names of the elastic model first, then [[obj_GetPlasticPropName]].
 !
 ! Examples
 !
@@ -367,7 +375,7 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: Number of inputs
 !
-! The inputs of the elastic model plus [[obj_GetTotalOwnInputs]].
+! The inputs of the elastic model plus [[obj_GetTotalPlasticInputs]].
 !
 ! Examples
 !
@@ -390,7 +398,7 @@ END INTERFACE
 ! date: 2026-11-26
 ! summary: Number of values of an input
 !
-! The elastic model answers for its inputs, [[obj_GetOwnInputSize]] for
+! The elastic model answers for its inputs, [[obj_GetPlasticInputSize]] for
 ! the others.
 !
 ! Examples
@@ -416,7 +424,7 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: Name of an input
 !
-! The inputs of the elastic model first, then [[obj_GetOwnInputName]].
+! The inputs of the elastic model first, then [[obj_GetPlasticInputName]].
 !
 ! Examples
 !
@@ -441,7 +449,7 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: True if the material must give an input
 !
-! The elastic model answers for its inputs, [[obj_IsOwnInputRequired]]
+! The elastic model answers for its inputs, [[obj_IsPlasticInputRequired]]
 ! for the others.
 !
 ! Examples
@@ -496,9 +504,9 @@ END INTERFACE
 ! summary: Convert the values of the inputs at a point to props
 !
 ! The elastic model converts its inputs to the elastic block, then
-! [[obj_OwnPropsFromInput]] converts the other inputs. `isok` is false if
-! one of them fails; `msg` is the first reason. `vals` is cut by the
-! numbers of values of the inputs ([[obj_GetInputSize]]).
+! [[obj_PlasticPropsFromInput]] converts the other inputs. `isok` is false if
+! one of them fails; `msg` is the first reason. The numbers of values of
+! the inputs ([[obj_GetInputSize]]) split `vals`.
 !
 ! Changes:
 !   - 2026-11-26: inputs can have several values.
@@ -535,8 +543,8 @@ END INTERFACE
 ! summary: Check the parameters of a point
 !
 ! The elastic model checks the elastic block (without an elastic model,
-! the reference moduli must be positive). Then [[obj_ValidateOwnProps]]
-! checks the parameters of the model itself.
+! the reference moduli must be positive). Then [[obj_ValidatePlasticProps]]
+! checks the plastic parameters.
 !
 ! Examples
 !
@@ -567,14 +575,19 @@ END INTERFACE
 ! the elastic model must pass, and [[obj_IsElasticModelSupported]] must
 ! accept it.
 !
+! An override can call `AbstractAdditiveElastoPlasticModelValidateModel`
+! for this check.
+!
 ! Changes:
 !   - 2026-11-26: checks the elastic model with its own `ValidateModel`.
+!   - 2026-11-27: public as `AbstractAdditiveElastoPlasticModelValidateModel`
+!     for overrides.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/ValidateModel_test_1.F90)
 
-INTERFACE
+INTERFACE AbstractAdditiveElastoPlasticModelValidateModel
   MODULE SUBROUTINE obj_ValidateModel(obj, isok, msg)
     CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
     !! model
@@ -583,7 +596,7 @@ INTERFACE
     CHARACTER(:), ALLOCATABLE, OPTIONAL, INTENT(OUT) :: msg
     !! reason if isok is false, otherwise empty
   END SUBROUTINE obj_ValidateModel
-END INTERFACE
+END INTERFACE AbstractAdditiveElastoPlasticModelValidateModel
 
 !----------------------------------------------------------------------------
 !                                                        IsPlastic@GetMethods
@@ -607,286 +620,176 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                GetTotalOwnInputs@GetMethods
+!                                            GetTotalPlasticInputs@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: Number of inputs of the model itself
+! summary: Number of plastic inputs
 !
 ! Inputs after those of the elastic model. Default:
-! [[obj_GetTotalOwnProps]].
+! [[obj_GetTotalPlasticProps]].
 !
 ! Examples
 !
-! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetTotalOwnInputs_test_1.F90)
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetTotalPlasticInputs_test_1.F90)
 
 INTERFACE
-  MODULE PURE FUNCTION obj_GetTotalOwnInputs(obj) RESULT(ans)
+  MODULE PURE FUNCTION obj_GetTotalPlasticInputs(obj) RESULT(ans)
     CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
     !! model
     INTEGER(I4B) :: ans
-    !! number of inputs of the model itself
-  END FUNCTION obj_GetTotalOwnInputs
+    !! number of plastic inputs
+  END FUNCTION obj_GetTotalPlasticInputs
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                  GetOwnInputSize@GetMethods
+!                                              GetPlasticInputSize@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-26
-! summary: Number of values of an input of the model itself
+! summary: Number of values of a plastic input
 !
-! Default: 1 for every own input, and 0 if `indx` is out of range.
+! By default, it returns 1 for every plastic input. It returns 0 if
+! `indx` is out of range.
 !
 ! Examples
 !
-! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetOwnInputSize_test_1.F90)
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetPlasticInputSize_test_1.F90)
 
 INTERFACE
-  MODULE PURE FUNCTION obj_GetOwnInputSize(obj, indx) RESULT(ans)
+  MODULE PURE FUNCTION obj_GetPlasticInputSize(obj, indx) RESULT(ans)
     CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
     !! model
     INTEGER(I4B), INTENT(IN) :: indx
-    !! index of the own input, 1 to GetTotalOwnInputs
+    !! index of the plastic input, 1 to GetTotalPlasticInputs
     INTEGER(I4B) :: ans
     !! number of values of the input
-  END FUNCTION obj_GetOwnInputSize
+  END FUNCTION obj_GetPlasticInputSize
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                  GetOwnInputName@GetMethods
+!                                              GetPlasticInputName@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: Name of an input of the model itself
+! summary: Name of a plastic input
 !
-! Default: [[obj_GetOwnPropName]].
+! By default, it returns the name of [[obj_GetPlasticPropName]].
 !
 ! Examples
 !
-! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetOwnInputName_test_1.F90)
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetPlasticInputName_test_1.F90)
 
 INTERFACE
-  MODULE FUNCTION obj_GetOwnInputName(obj, indx) RESULT(ans)
+  MODULE FUNCTION obj_GetPlasticInputName(obj, indx) RESULT(ans)
     CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
     !! model
     INTEGER(I4B), INTENT(IN) :: indx
-    !! index of the input, 1 to GetTotalOwnInputs
+    !! index of the input, 1 to GetTotalPlasticInputs
     CHARACTER(:), ALLOCATABLE :: ans
     !! name of the input
-  END FUNCTION obj_GetOwnInputName
+  END FUNCTION obj_GetPlasticInputName
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                               IsOwnInputRequired@GetMethods
+!                                           IsPlasticInputRequired@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: True if the material must give an input of the model itself
+! summary: True if the material must give a plastic input
 !
-! Default: false.
+! By default, it returns false.
 !
 ! Examples
 !
-! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/IsOwnInputRequired_test_1.F90)
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/IsPlasticInputRequired_test_1.F90)
 
 INTERFACE
-  MODULE PURE FUNCTION obj_IsOwnInputRequired(obj, indx) RESULT(ans)
+  MODULE PURE FUNCTION obj_IsPlasticInputRequired(obj, indx) RESULT(ans)
     CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
     !! model
     INTEGER(I4B), INTENT(IN) :: indx
-    !! index of the input, 1 to GetTotalOwnInputs
+    !! index of the input, 1 to GetTotalPlasticInputs
     LOGICAL(LGT) :: ans
     !! true if the material must give the input
-  END FUNCTION obj_IsOwnInputRequired
+  END FUNCTION obj_IsPlasticInputRequired
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                OwnPropsFromInput@GetMethods
+!                                            PlasticPropsFromInput@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: Parameters of the model itself from its inputs
+! summary: Plastic parameters from their inputs
 !
-! Default: the own parameters take the values of the own inputs in order
-! ([[obj_GetOwnInputSize]] values each), and zeros for an input that is
-! not given. An override can call
-! `AbstractAdditiveElastoPlasticModelOwnPropsFromInput` for the default.
-! `props` here is the own block, indexed from 1.
+! By default, the plastic parameters take the values of the plastic
+! inputs in order, [[obj_GetPlasticInputSize]] values each. An input
+! that is not given gives zeros. An override can call
+! `AbstractAdditiveElastoPlasticModelPlasticPropsFromInput` for the default.
+! `props` here is the plastic block, indexed from 1.
 !
 ! Changes:
-!   - 2026-11-26: own inputs can have several values.
+!   - 2026-11-26: plastic inputs can have several values.
 !
 ! Examples
 !
-! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/OwnPropsFromInput_test_1.F90)
-! - [test 2](|classes|AbstractAdditiveElastoPlasticModel/examples/OwnPropsFromInput_test_2.F90)
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/PlasticPropsFromInput_test_1.F90)
+! - [test 2](|classes|AbstractAdditiveElastoPlasticModel/examples/PlasticPropsFromInput_test_2.F90)
 
-INTERFACE AbstractAdditiveElastoPlasticModelOwnPropsFromInput
-  MODULE PURE SUBROUTINE obj_OwnPropsFromInput(obj, vals, isGiven, props, &
-                                               isok, msg)
+INTERFACE AbstractAdditiveElastoPlasticModelPlasticPropsFromInput
+  MODULE PURE SUBROUTINE obj_PlasticPropsFromInput(obj, vals, isGiven, &
+                                                   props, isok, msg)
     CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
     !! model
     REAL(DFP), INTENT(IN) :: vals(:)
-    !! values of the own inputs, one input after another
+    !! values of the plastic inputs, one input after another
     LOGICAL(LGT), INTENT(IN) :: isGiven(:)
-    !! true for the own inputs that the material gives, size
-    !! GetTotalOwnInputs
+    !! true for the plastic inputs that the material gives, size
+    !! GetTotalPlasticInputs
     REAL(DFP), INTENT(INOUT) :: props(:)
-    !! own parameters of the point, size at least GetTotalOwnProps
+    !! plastic parameters of the point, size at least GetTotalPlasticProps
     LOGICAL(LGT), INTENT(OUT) :: isok
     !! false if the inputs do not define the parameters
     CHARACTER(:), ALLOCATABLE, OPTIONAL, INTENT(OUT) :: msg
     !! reason if isok is false, otherwise empty
-  END SUBROUTINE obj_OwnPropsFromInput
-END INTERFACE AbstractAdditiveElastoPlasticModelOwnPropsFromInput
+  END SUBROUTINE obj_PlasticPropsFromInput
+END INTERFACE AbstractAdditiveElastoPlasticModelPlasticPropsFromInput
 
 !----------------------------------------------------------------------------
-!                                                 ValidateOwnProps@GetMethods
+!                                             ValidatePlasticProps@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: Check the parameters of the model itself
+! summary: Check the plastic parameters
 !
-! Default: true. `props` here is the own block, indexed from 1.
+! By default, it returns true. `props` here is the plastic block,
+! indexed from 1.
 !
 ! Examples
 !
-! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/ValidateOwnProps_test_1.F90)
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/ValidatePlasticProps_test_1.F90)
 
 INTERFACE
-  MODULE PURE SUBROUTINE obj_ValidateOwnProps(obj, props, isok, msg)
+  MODULE PURE SUBROUTINE obj_ValidatePlasticProps(obj, props, isok, msg)
     CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
     !! model
     REAL(DFP), INTENT(IN) :: props(:)
-    !! own parameters of the point, size GetTotalOwnProps
+    !! plastic parameters of the point, size GetTotalPlasticProps
     LOGICAL(LGT), INTENT(OUT) :: isok
     !! false if a parameter is not admissible
     CHARACTER(:), ALLOCATABLE, OPTIONAL, INTENT(OUT) :: msg
     !! reason if isok is false, otherwise empty
-  END SUBROUTINE obj_ValidateOwnProps
+  END SUBROUTINE obj_ValidatePlasticProps
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                            GetElasticTangent@ElasticMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2026-11-25
-! summary: Elastic tangent of the parameters of a point
-!
-! The elastic model gives it from the elastic block. Zero without an
-! elastic model; such a model overrides it.
-!
-! Examples
-!
-! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetElasticTangent_test_1.F90)
-
-INTERFACE
-  MODULE PURE SUBROUTINE obj_GetElasticTangent(obj, props, Ce)
-    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
-    !! model
-    REAL(DFP), INTENT(IN) :: props(:)
-    !! parameters of the point, size GetTotalProps
-    REAL(DFP), INTENT(INOUT) :: Ce(6, 6)
-    !! elastic tangent (3D Voigt, engineering shear strain)
-  END SUBROUTINE obj_GetElasticTangent
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                         GetElasticCompliance@ElasticMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2026-11-25
-! summary: Elastic compliance of the parameters of a point
-!
-! The elastic model gives it from the elastic block. Zero without an
-! elastic model.
-!
-! Examples
-!
-! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetElasticCompliance_test_1.F90)
-
-INTERFACE
-  MODULE PURE SUBROUTINE obj_GetElasticCompliance(obj, props, invCe)
-    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
-    !! model
-    REAL(DFP), INTENT(IN) :: props(:)
-    !! parameters of the point, size GetTotalProps
-    REAL(DFP), INTENT(INOUT) :: invCe(6, 6)
-    !! elastic compliance (3D Voigt, engineering shear strain)
-  END SUBROUTINE obj_GetElasticCompliance
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                          GetElasticTangentAt@ElasticMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2026-11-25
-! summary: Elastic tangent at a given state
-!
-! The elastic model gives it from the elastic block and the stress.
-!
-! Examples
-!
-! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetElasticTangentAt_test_1.F90)
-
-INTERFACE
-  MODULE PURE SUBROUTINE obj_GetElasticTangentAt(obj, props, stress, &
-                                                 internal, Ce)
-    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
-    !! model
-    REAL(DFP), INTENT(IN) :: props(:)
-    !! parameters of the point, size GetTotalProps
-    REAL(DFP), INTENT(IN) :: stress(6)
-    !! stress of the state
-    REAL(DFP), INTENT(IN) :: internal(:)
-    !! internal variables of the state
-    REAL(DFP), INTENT(INOUT) :: Ce(6, 6)
-    !! elastic tangent (3D Voigt, engineering shear strain)
-  END SUBROUTINE obj_GetElasticTangentAt
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                     GetReferenceElasticParam@ElasticMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2026-11-25
-! summary: Reference bulk and shear modulus
-!
-! The elastic model gives them from the elastic block. Zero without an
-! elastic model.
-!
-! Examples
-!
-! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetReferenceElasticParam_test_1.F90)
-
-INTERFACE
-  MODULE PURE SUBROUTINE obj_GetReferenceElasticParam(obj, props, &
-                                                      bulkModulus, &
-                                                      shearModulus)
-    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
-    !! model
-    REAL(DFP), INTENT(IN) :: props(:)
-    !! parameters of the point, size GetTotalProps
-    REAL(DFP), INTENT(OUT) :: bulkModulus
-    !! reference bulk modulus
-    REAL(DFP), INTENT(OUT) :: shearModulus
-    !! reference shear modulus
-  END SUBROUTINE obj_GetReferenceElasticParam
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                         IsElasticityConstant@ElasticMethods
+!                                             IsElasticityConstant@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
@@ -909,7 +812,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                              GetElasticParam@ElasticMethods
+!                                                  GetElasticParam@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
@@ -956,7 +859,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                         GetC@ElasticMethods
+!                                                             GetC@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
@@ -983,7 +886,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                      GetInvC@ElasticMethods
+!                                                          GetInvC@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
@@ -1010,7 +913,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                            GetElasticityType@ElasticMethods
+!                                                GetElasticityType@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
@@ -1033,6 +936,118 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                            GetElasticTangent@TangentMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Elastic tangent of the parameters of a point
+!
+! The elastic model gives it from the elastic block. Zero without an
+! elastic model; such a model overrides it.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetElasticTangent_test_1.F90)
+
+INTERFACE
+  MODULE PURE SUBROUTINE obj_GetElasticTangent(obj, props, Ce)
+    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
+    !! model
+    REAL(DFP), INTENT(IN) :: props(:)
+    !! parameters of the point, size GetTotalProps
+    REAL(DFP), INTENT(INOUT) :: Ce(6, 6)
+    !! elastic tangent (3D Voigt, engineering shear strain)
+  END SUBROUTINE obj_GetElasticTangent
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                         GetElasticCompliance@TangentMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Elastic compliance of the parameters of a point
+!
+! The elastic model gives it from the elastic block. Zero without an
+! elastic model.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetElasticCompliance_test_1.F90)
+
+INTERFACE
+  MODULE PURE SUBROUTINE obj_GetElasticCompliance(obj, props, invCe)
+    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
+    !! model
+    REAL(DFP), INTENT(IN) :: props(:)
+    !! parameters of the point, size GetTotalProps
+    REAL(DFP), INTENT(INOUT) :: invCe(6, 6)
+    !! elastic compliance (3D Voigt, engineering shear strain)
+  END SUBROUTINE obj_GetElasticCompliance
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                          GetElasticTangentAt@TangentMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Elastic tangent at a given state
+!
+! The elastic model gives it from the elastic block and the stress.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetElasticTangentAt_test_1.F90)
+
+INTERFACE
+  MODULE PURE SUBROUTINE obj_GetElasticTangentAt(obj, props, stress, &
+                                                 internal, Ce)
+    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
+    !! model
+    REAL(DFP), INTENT(IN) :: props(:)
+    !! parameters of the point, size GetTotalProps
+    REAL(DFP), INTENT(IN) :: stress(6)
+    !! stress of the state
+    REAL(DFP), INTENT(IN) :: internal(:)
+    !! internal variables of the state
+    REAL(DFP), INTENT(INOUT) :: Ce(6, 6)
+    !! elastic tangent (3D Voigt, engineering shear strain)
+  END SUBROUTINE obj_GetElasticTangentAt
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                     GetReferenceElasticParam@TangentMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-11-25
+! summary: Reference bulk and shear modulus
+!
+! The elastic model gives them from the elastic block. Zero without an
+! elastic model.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/GetReferenceElasticParam_test_1.F90)
+
+INTERFACE
+  MODULE PURE SUBROUTINE obj_GetReferenceElasticParam(obj, props, &
+                                                      bulkModulus, &
+                                                      shearModulus)
+    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
+    !! model
+    REAL(DFP), INTENT(IN) :: props(:)
+    !! parameters of the point, size GetTotalProps
+    REAL(DFP), INTENT(OUT) :: bulkModulus
+    !! reference bulk modulus
+    REAL(DFP), INTENT(OUT) :: shearModulus
+    !! reference shear modulus
+  END SUBROUTINE obj_GetReferenceElasticParam
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                            ImportOptionFromToml@TomlMethods
 !----------------------------------------------------------------------------
 
@@ -1046,8 +1061,8 @@ END INTERFACE
 ! they set the size of the elastic block. `elasticity` is `isotropic`
 ! (default), `orthotropic`, `transverselyIsotropic` or `anisotropic`. An
 ! unknown name gives an elastic model of unknown type, which
-! [[obj_ValidateModel]] reports. Then [[obj_ImportOwnOptionFromToml]]
-! reads the options of the model itself.
+! [[obj_ValidateModel]] reports. Then [[obj_ImportPlasticOptionFromToml]]
+! reads the plastic options.
 !
 ! Changes:
 !   - 2026-11-26: the four elasticity types of [[LinearElasticModel_]];
@@ -1068,26 +1083,26 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                         ImportOwnOptionFromToml@TomlMethods
+!                                     ImportPlasticOptionFromToml@TomlMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: Import the options of the model itself
+! summary: Import the plastic options
 !
-! Default: no options.
+! By default, the model has no options.
 !
 ! Examples
 !
-! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/ImportOwnOptionFromToml_test_1.F90)
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/ImportPlasticOptionFromToml_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE obj_ImportOwnOptionFromToml(obj, table)
+  MODULE SUBROUTINE obj_ImportPlasticOptionFromToml(obj, table)
     CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(INOUT) :: obj
     !! model
     TYPE(toml_table), INTENT(INOUT) :: table
     !! toml table of the model
-  END SUBROUTINE obj_ImportOwnOptionFromToml
+  END SUBROUTINE obj_ImportPlasticOptionFromToml
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1095,43 +1110,43 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !----------------------------------------------------------------------------
-!                                                            GetTotalOwnProps
+!                                                        GetTotalPlasticProps
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: Number of parameters of the model itself
+! summary: Number of plastic parameters
 !
 ! The parameters after the elastic block. It may depend on the options.
 
 ABSTRACT INTERFACE
-  PURE FUNCTION obj_GetTotalOwnProps(obj) RESULT(ans)
+  PURE FUNCTION obj_GetTotalPlasticProps(obj) RESULT(ans)
     IMPORT :: AbstractAdditiveElastoPlasticModel_, I4B
     CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
     !! model
     INTEGER(I4B) :: ans
-    !! number of parameters of the model itself
-  END FUNCTION obj_GetTotalOwnProps
+    !! number of plastic parameters
+  END FUNCTION obj_GetTotalPlasticProps
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                              GetOwnPropName
+!                                                          GetPlasticPropName
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: Name of a parameter of the model itself
+! summary: Name of a plastic parameter
 
 ABSTRACT INTERFACE
-  FUNCTION obj_GetOwnPropName(obj, indx) RESULT(ans)
+  FUNCTION obj_GetPlasticPropName(obj, indx) RESULT(ans)
     IMPORT :: AbstractAdditiveElastoPlasticModel_, I4B
     CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
     !! model
     INTEGER(I4B), INTENT(IN) :: indx
-    !! index of the parameter, 1 to GetTotalOwnProps
+    !! index of the parameter, 1 to GetTotalPlasticProps
     CHARACTER(:), ALLOCATABLE :: ans
     !! name of the parameter
-  END FUNCTION obj_GetOwnPropName
+  END FUNCTION obj_GetPlasticPropName
 END INTERFACE
 
 END MODULE AbstractAdditiveElastoPlasticModel_Class

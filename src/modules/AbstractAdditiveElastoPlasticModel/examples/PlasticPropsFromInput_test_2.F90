@@ -1,9 +1,9 @@
 !> author: Shion Shimizu
 ! date: 2026-11-26
-! summary: Parameters of the model itself from its inputs
+! summary: Plastic parameters from their inputs
 !
-! An own input of three values fills three own parameters with the
-! default; an input that is not given gives zeros.
+! With the default, a plastic input of three values fills three plastic
+! parameters. An input that is not given gives zeros.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -24,15 +24,15 @@ BLOCK
   LOGICAL(LGT) :: isok
 
   vals = [math%two, 7.0_DFP, 8.0_DFP, 9.0_DFP]
-  CALL obj%OwnPropsFromInput(vals=vals, isGiven=[.TRUE., .TRUE.], &
-                             props=props, isok=isok)
+  CALL obj%PlasticPropsFromInput(vals=vals, isGiven=[.TRUE., .TRUE.], &
+                                 props=props, isok=isok)
   CALL OK(isok .AND. ALL(props .EQ. vals), &
-          "OwnPropsFromInput: values in order")
+          "PlasticPropsFromInput: values in order")
 
-  CALL obj%OwnPropsFromInput(vals=vals, isGiven=[.TRUE., .FALSE.], &
-                             props=props, isok=isok)
+  CALL obj%PlasticPropsFromInput(vals=vals, isGiven=[.TRUE., .FALSE.], &
+                                 props=props, isok=isok)
   CALL OK(isok .AND. props(1) .EQ. math%two .AND. &
           ALL(props(2:4) .EQ. math%zero), &
-          "OwnPropsFromInput: zeros for the vector not given")
+          "PlasticPropsFromInput: zeros for the vector not given")
 END BLOCK
 END PROGRAM main

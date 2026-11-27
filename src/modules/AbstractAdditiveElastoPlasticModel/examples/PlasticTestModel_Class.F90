@@ -6,14 +6,14 @@
 ! This module is not a test. `runner.toml` compiles it into every test of
 ! this directory (`ExtraFileNames`).
 !
-! - `PlasticTestModel_` uses an elastic model. Its own parameters are
+! - `PlasticTestModel_` uses an elastic model. Its plastic parameters are
 !   `[yieldStress]`, and the option `hardening = true` adds
 !   `hardeningModulus`. Its `Update` caps the stress 11 at the yield
 !   stress. It has one internal variable, `equivalentPlasticStrain`.
 ! - `OwnElasticTestModel_` has its own elasticity (`UsesElasticModel` is
 !   false), with the parameters `[bulkModulus, shearModulus]`.
-! - `VectorPlasticTestModel_` extends `PlasticTestModel_`: its own inputs
-!   are `yieldStress` and `vector` (three values), for the own parameters
+! - `VectorPlasticTestModel_` extends `PlasticTestModel_`: its plastic inputs
+!   are `yieldStress` and `vector` (three values), for the plastic parameters
 !   `[yieldStress, vector1, vector2, vector3]`.
 
 MODULE PlasticTestModel_Class
@@ -38,15 +38,18 @@ PUBLIC :: VectorPlasticTestModel_
 
 TYPE, EXTENDS(AbstractAdditiveElastoPlasticModel_) :: PlasticTestModel_
   LOGICAL(LGT) :: hasHardening = .FALSE.
-  !! option `hardening`: a second own parameter, `hardeningModulus`
+  !! option `hardening`: a second plastic parameter, `hardeningModulus`
 CONTAINS
-  PROCEDURE, PUBLIC, PASS(obj) :: ImportOwnOptionFromToml => &
-    plastic_ImportOwnOptionFromToml
-  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalOwnProps => plastic_GetTotalOwnProps
-  PROCEDURE, PUBLIC, PASS(obj) :: GetOwnPropName => plastic_GetOwnPropName
-  PROCEDURE, PUBLIC, PASS(obj) :: IsOwnInputRequired => &
-    plastic_IsOwnInputRequired
-  PROCEDURE, PUBLIC, PASS(obj) :: ValidateOwnProps => plastic_ValidateOwnProps
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportPlasticOptionFromToml => &
+    plastic_ImportPlasticOptionFromToml
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalPlasticProps => &
+    plastic_GetTotalPlasticProps
+  PROCEDURE, PUBLIC, PASS(obj) :: GetPlasticPropName => &
+    plastic_GetPlasticPropName
+  PROCEDURE, PUBLIC, PASS(obj) :: IsPlasticInputRequired => &
+    plastic_IsPlasticInputRequired
+  PROCEDURE, PUBLIC, PASS(obj) :: ValidatePlasticProps => &
+    plastic_ValidatePlasticProps
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalInternal => plastic_GetTotalInternal
   PROCEDURE, PUBLIC, PASS(obj) :: GetInternalName => plastic_GetInternalName
   PROCEDURE, PUBLIC, PASS(obj) :: Update => plastic_Update
@@ -55,8 +58,9 @@ END TYPE PlasticTestModel_
 TYPE, EXTENDS(AbstractAdditiveElastoPlasticModel_) :: OwnElasticTestModel_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: UsesElasticModel => own_UsesElasticModel
-  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalOwnProps => own_GetTotalOwnProps
-  PROCEDURE, PUBLIC, PASS(obj) :: GetOwnPropName => own_GetOwnPropName
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalPlasticProps => &
+    own_GetTotalPlasticProps
+  PROCEDURE, PUBLIC, PASS(obj) :: GetPlasticPropName => own_GetPlasticPropName
   PROCEDURE, PUBLIC, PASS(obj) :: GetReferenceElasticParam => &
     own_GetReferenceElasticParam
   PROCEDURE, PUBLIC, PASS(obj) :: GetElasticTangent => own_GetElasticTangent
@@ -67,48 +71,52 @@ END TYPE OwnElasticTestModel_
 
 TYPE, EXTENDS(PlasticTestModel_) :: VectorPlasticTestModel_
 CONTAINS
-  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalOwnProps => vector_GetTotalOwnProps
-  PROCEDURE, PUBLIC, PASS(obj) :: GetOwnPropName => vector_GetOwnPropName
-  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalOwnInputs => &
-    vector_GetTotalOwnInputs
-  PROCEDURE, PUBLIC, PASS(obj) :: GetOwnInputName => vector_GetOwnInputName
-  PROCEDURE, PUBLIC, PASS(obj) :: GetOwnInputSize => vector_GetOwnInputSize
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalPlasticProps => &
+    vector_GetTotalPlasticProps
+  PROCEDURE, PUBLIC, PASS(obj) :: GetPlasticPropName => &
+    vector_GetPlasticPropName
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalPlasticInputs => &
+    vector_GetTotalPlasticInputs
+  PROCEDURE, PUBLIC, PASS(obj) :: GetPlasticInputName => &
+    vector_GetPlasticInputName
+  PROCEDURE, PUBLIC, PASS(obj) :: GetPlasticInputSize => &
+    vector_GetPlasticInputSize
 END TYPE VectorPlasticTestModel_
 
 CONTAINS
 
-SUBROUTINE plastic_ImportOwnOptionFromToml(obj, table)
+SUBROUTINE plastic_ImportPlasticOptionFromToml(obj, table)
   CLASS(PlasticTestModel_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
   INTEGER(I4B) :: origin, stat
   CALL GetValue(table=table, key="hardening", VALUE=obj%hasHardening, &
                 default_value=.FALSE., origin=origin, stat=stat)
-END SUBROUTINE plastic_ImportOwnOptionFromToml
+END SUBROUTINE plastic_ImportPlasticOptionFromToml
 
-PURE FUNCTION plastic_GetTotalOwnProps(obj) RESULT(ans)
+PURE FUNCTION plastic_GetTotalPlasticProps(obj) RESULT(ans)
   CLASS(PlasticTestModel_), INTENT(IN) :: obj
   INTEGER(I4B) :: ans
   ans = 1
   IF (obj%hasHardening) ans = 2
-END FUNCTION plastic_GetTotalOwnProps
+END FUNCTION plastic_GetTotalPlasticProps
 
-FUNCTION plastic_GetOwnPropName(obj, indx) RESULT(ans)
+FUNCTION plastic_GetPlasticPropName(obj, indx) RESULT(ans)
   CLASS(PlasticTestModel_), INTENT(IN) :: obj
   INTEGER(I4B), INTENT(IN) :: indx
   CHARACTER(:), ALLOCATABLE :: ans
   ans = ""
   IF (indx .EQ. 1) ans = "yieldStress"
   IF (indx .EQ. 2 .AND. obj%hasHardening) ans = "hardeningModulus"
-END FUNCTION plastic_GetOwnPropName
+END FUNCTION plastic_GetPlasticPropName
 
-PURE FUNCTION plastic_IsOwnInputRequired(obj, indx) RESULT(ans)
+PURE FUNCTION plastic_IsPlasticInputRequired(obj, indx) RESULT(ans)
   CLASS(PlasticTestModel_), INTENT(IN) :: obj
   INTEGER(I4B), INTENT(IN) :: indx
   LOGICAL(LGT) :: ans
   ans = indx .EQ. 1
-END FUNCTION plastic_IsOwnInputRequired
+END FUNCTION plastic_IsPlasticInputRequired
 
-PURE SUBROUTINE plastic_ValidateOwnProps(obj, props, isok, msg)
+PURE SUBROUTINE plastic_ValidatePlasticProps(obj, props, isok, msg)
   CLASS(PlasticTestModel_), INTENT(IN) :: obj
   REAL(DFP), INTENT(IN) :: props(:)
   LOGICAL(LGT), INTENT(OUT) :: isok
@@ -117,7 +125,7 @@ PURE SUBROUTINE plastic_ValidateOwnProps(obj, props, isok, msg)
   IF (.NOT. PRESENT(msg)) RETURN
   msg = ""
   IF (.NOT. isok) msg = "yieldStress should be positive"
-END SUBROUTINE plastic_ValidateOwnProps
+END SUBROUTINE plastic_ValidatePlasticProps
 
 PURE FUNCTION plastic_GetTotalInternal(obj) RESULT(ans)
   CLASS(PlasticTestModel_), INTENT(IN) :: obj
@@ -175,20 +183,20 @@ PURE FUNCTION own_UsesElasticModel(obj) RESULT(ans)
   ans = .FALSE.
 END FUNCTION own_UsesElasticModel
 
-PURE FUNCTION own_GetTotalOwnProps(obj) RESULT(ans)
+PURE FUNCTION own_GetTotalPlasticProps(obj) RESULT(ans)
   CLASS(OwnElasticTestModel_), INTENT(IN) :: obj
   INTEGER(I4B) :: ans
   ans = 2
-END FUNCTION own_GetTotalOwnProps
+END FUNCTION own_GetTotalPlasticProps
 
-FUNCTION own_GetOwnPropName(obj, indx) RESULT(ans)
+FUNCTION own_GetPlasticPropName(obj, indx) RESULT(ans)
   CLASS(OwnElasticTestModel_), INTENT(IN) :: obj
   INTEGER(I4B), INTENT(IN) :: indx
   CHARACTER(:), ALLOCATABLE :: ans
   ans = ""
   IF (indx .EQ. 1) ans = "bulkModulus"
   IF (indx .EQ. 2) ans = "shearModulus"
-END FUNCTION own_GetOwnPropName
+END FUNCTION own_GetPlasticPropName
 
 PURE SUBROUTINE own_GetReferenceElasticParam(obj, props, bulkModulus, &
                                              shearModulus)
@@ -249,13 +257,13 @@ PURE SUBROUTINE own_Update(obj, props, strain0, strain, stress0, &
 END SUBROUTINE own_Update
 
 ! [yieldStress, vector1, vector2, vector3]
-PURE FUNCTION vector_GetTotalOwnProps(obj) RESULT(ans)
+PURE FUNCTION vector_GetTotalPlasticProps(obj) RESULT(ans)
   CLASS(VectorPlasticTestModel_), INTENT(IN) :: obj
   INTEGER(I4B) :: ans
   ans = 4
-END FUNCTION vector_GetTotalOwnProps
+END FUNCTION vector_GetTotalPlasticProps
 
-FUNCTION vector_GetOwnPropName(obj, indx) RESULT(ans)
+FUNCTION vector_GetPlasticPropName(obj, indx) RESULT(ans)
   CLASS(VectorPlasticTestModel_), INTENT(IN) :: obj
   INTEGER(I4B), INTENT(IN) :: indx
   CHARACTER(:), ALLOCATABLE :: ans
@@ -268,16 +276,16 @@ FUNCTION vector_GetOwnPropName(obj, indx) RESULT(ans)
   CASE DEFAULT
     ans = ""
   END SELECT
-END FUNCTION vector_GetOwnPropName
+END FUNCTION vector_GetPlasticPropName
 
-! own inputs yieldStress and vector (three values)
-PURE FUNCTION vector_GetTotalOwnInputs(obj) RESULT(ans)
+! plastic inputs yieldStress and vector (three values)
+PURE FUNCTION vector_GetTotalPlasticInputs(obj) RESULT(ans)
   CLASS(VectorPlasticTestModel_), INTENT(IN) :: obj
   INTEGER(I4B) :: ans
   ans = 2
-END FUNCTION vector_GetTotalOwnInputs
+END FUNCTION vector_GetTotalPlasticInputs
 
-FUNCTION vector_GetOwnInputName(obj, indx) RESULT(ans)
+FUNCTION vector_GetPlasticInputName(obj, indx) RESULT(ans)
   CLASS(VectorPlasticTestModel_), INTENT(IN) :: obj
   INTEGER(I4B), INTENT(IN) :: indx
   CHARACTER(:), ALLOCATABLE :: ans
@@ -289,9 +297,9 @@ FUNCTION vector_GetOwnInputName(obj, indx) RESULT(ans)
   CASE DEFAULT
     ans = ""
   END SELECT
-END FUNCTION vector_GetOwnInputName
+END FUNCTION vector_GetPlasticInputName
 
-PURE FUNCTION vector_GetOwnInputSize(obj, indx) RESULT(ans)
+PURE FUNCTION vector_GetPlasticInputSize(obj, indx) RESULT(ans)
   CLASS(VectorPlasticTestModel_), INTENT(IN) :: obj
   INTEGER(I4B), INTENT(IN) :: indx
   INTEGER(I4B) :: ans
@@ -303,6 +311,6 @@ PURE FUNCTION vector_GetOwnInputSize(obj, indx) RESULT(ans)
   CASE DEFAULT
     ans = 0
   END SELECT
-END FUNCTION vector_GetOwnInputSize
+END FUNCTION vector_GetPlasticInputSize
 
 END MODULE PlasticTestModel_Class

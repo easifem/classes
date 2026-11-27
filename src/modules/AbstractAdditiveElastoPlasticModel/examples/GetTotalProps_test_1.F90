@@ -2,7 +2,7 @@
 ! date: 2026-11-25
 ! summary: Number of parameters
 !
-! The elastic block plus the own parameters.
+! The elastic block plus the plastic parameters.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

@@ -2,7 +2,7 @@
 ! date: 2026-11-25
 ! summary: Name of an input
 !
-! The elastic constants first, then the own inputs.
+! The elastic constants first, then the plastic inputs.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

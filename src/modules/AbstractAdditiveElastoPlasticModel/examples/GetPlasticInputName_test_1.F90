@@ -1,8 +1,8 @@
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: Name of an input of the model itself
+! summary: Name of a plastic input
 !
-! The default is the name of the own parameter.
+! The default is the name of the plastic parameter.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -18,7 +18,7 @@ CALL e%SetQuietMode(math%yes)
 BLOCK
   TYPE(PlasticTestModel_) :: obj
 
-  CALL OK(obj%GetOwnInputName(1) .EQ. "yieldStress", &
-          "GetOwnInputName: yieldStress")
+  CALL OK(obj%GetPlasticInputName(1) .EQ. "yieldStress", &
+          "GetPlasticInputName: yieldStress")
 END BLOCK
 END PROGRAM main

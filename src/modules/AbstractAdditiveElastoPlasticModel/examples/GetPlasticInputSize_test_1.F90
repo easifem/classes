@@ -1,8 +1,8 @@
 !> author: Shion Shimizu
 ! date: 2026-11-26
-! summary: Number of values of an input of the model itself
+! summary: Number of values of a plastic input
 !
-! The default is one value per own input; a model can declare an own
+! The default is one value per plastic input; a model can declare an own
 ! input with several values.
 
 PROGRAM main
@@ -21,8 +21,10 @@ BLOCK
   TYPE(PlasticTestModel_) :: obj
   TYPE(VectorPlasticTestModel_) :: vec
 
-  CALL OK(obj%GetOwnInputSize(1) .EQ. 1, "GetOwnInputSize: default 1")
-  CALL OK(obj%GetOwnInputSize(2) .EQ. 0, "GetOwnInputSize: out of range")
-  CALL OK(vec%GetOwnInputSize(2) .EQ. 3, "GetOwnInputSize: vector input")
+  CALL OK(obj%GetPlasticInputSize(1) .EQ. 1, "GetPlasticInputSize: default 1")
+  CALL OK(obj%GetPlasticInputSize(2) .EQ. 0, &
+          "GetPlasticInputSize: out of range")
+  CALL OK(vec%GetPlasticInputSize(2) .EQ. 3, &
+          "GetPlasticInputSize: vector input")
 END BLOCK
 END PROGRAM main

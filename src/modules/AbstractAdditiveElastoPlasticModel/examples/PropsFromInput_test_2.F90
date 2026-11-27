@@ -3,7 +3,7 @@
 ! summary: Convert the values of the inputs at a point to props
 !
 ! The values are cut by the sizes of the inputs: five elastic inputs of
-! one value, then the own inputs `yieldStress` and `vector` of three
+! one value, then the plastic inputs `yieldStress` and `vector` of three
 ! values.
 
 PROGRAM main
@@ -41,6 +41,6 @@ BLOCK
           "PropsFromInput: elastic block")
   CALL OK(props(3) .EQ. math%two .AND. &
           ALL(props(4:6) .EQ. [7.0_DFP, 8.0_DFP, 9.0_DFP]), &
-          "PropsFromInput: own block with the vector")
+          "PropsFromInput: plastic block with the vector")
 END BLOCK
 END PROGRAM main

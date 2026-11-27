@@ -2,7 +2,7 @@
 ! date: 2026-11-26
 ! summary: Number of values of an input
 !
-! The elastic model answers for its inputs, `GetOwnInputSize` for the
+! The elastic model answers for its inputs, `GetPlasticInputSize` for the
 ! others.
 
 PROGRAM main
@@ -25,7 +25,7 @@ BLOCK
   CALL OK(obj%GetInputSize(1) .EQ. 1 .AND. obj%GetInputSize(5) .EQ. 1, &
           "GetInputSize: elastic inputs")
   CALL OK(obj%GetInputSize(6) .EQ. 1 .AND. obj%GetInputSize(7) .EQ. 3, &
-          "GetInputSize: own inputs")
+          "GetInputSize: plastic inputs")
   CALL OK(obj%GetInputSize(8) .EQ. 0, "GetInputSize: out of range")
   CALL OK(obj%GetTotalInputValues() .EQ. 9, "GetInputSize: total 9")
 END BLOCK

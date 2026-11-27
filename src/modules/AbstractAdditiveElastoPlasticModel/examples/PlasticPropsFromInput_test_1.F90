@@ -1,8 +1,8 @@
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: Own parameters from their inputs
+! summary: Plastic parameters from their inputs
 !
-! Each own parameter takes its given value, or zero.
+! Each plastic parameter takes its given value, or zero.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -25,10 +25,10 @@ BLOCK
   LOGICAL(LGT) :: isok
 
   obj%hasHardening = .TRUE.
-  CALL obj%OwnPropsFromInput(vals=[math%two, 5.0_DFP], &
-                             isGiven=[.TRUE., .FALSE.], props=props, &
-                             isok=isok)
+  CALL obj%PlasticPropsFromInput(vals=[math%two, 5.0_DFP], &
+                                 isGiven=[.TRUE., .FALSE.], props=props, &
+                                 isok=isok)
   CALL OK(isok .AND. ABS(props(1) - math%two) .LT. tol .AND. &
-          ABS(props(2)) .LT. tol, "OwnPropsFromInput: values")
+          ABS(props(2)) .LT. tol, "PlasticPropsFromInput: values")
 END BLOCK
 END PROGRAM main

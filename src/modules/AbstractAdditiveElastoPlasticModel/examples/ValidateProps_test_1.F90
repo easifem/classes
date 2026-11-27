@@ -2,7 +2,7 @@
 ! date: 2026-11-25
 ! summary: Check the parameters of a point
 !
-! The elastic block first, then the own parameters.
+! The elastic block first, then the plastic parameters.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

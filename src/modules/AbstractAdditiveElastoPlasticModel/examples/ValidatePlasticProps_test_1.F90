@@ -1,6 +1,6 @@
 !> author: Shion Shimizu
 ! date: 2026-11-25
-! summary: Check the parameters of the model itself
+! summary: Check the plastic parameters
 !
 ! The default accepts them.
 
@@ -22,7 +22,8 @@ BLOCK
   LOGICAL(LGT) :: isok
   CHARACTER(:), ALLOCATABLE :: msg
 
-  CALL own%ValidateOwnProps(props=[math%one, math%one], isok=isok, msg=msg)
-  CALL OK(isok .AND. LEN(msg) .EQ. 0, "ValidateOwnProps: default")
+  CALL own%ValidatePlasticProps(props=[math%one, math%one], isok=isok, &
+                                msg=msg)
+  CALL OK(isok .AND. LEN(msg) .EQ. 0, "ValidatePlasticProps: default")
 END BLOCK
 END PROGRAM main

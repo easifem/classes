@@ -2,7 +2,7 @@
 ! date: 2026-11-25
 ! summary: Number of inputs
 !
-! Five elastic constants and one own input.
+! Five elastic constants and one plastic input.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
