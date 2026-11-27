@@ -400,8 +400,9 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: Number of inputs of the elasticity type
 !
-! Isotropic: 5. Orthotropic and transversely isotropic: 3. Anisotropic:
-! 1. An unknown type: 0.
+! It returns 5 for isotropic elasticity. It returns 3 for orthotropic
+! and transversely isotropic elasticity, and 1 for anisotropic
+! elasticity. It returns 0 for an unknown type.
 !
 ! Changes:
 !   - 2026-11-26: the number depends on the elasticity type.
@@ -518,9 +519,10 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: True if the model reads a given input
 !
-! Isotropic: true for the first two given inputs. [[BulkShearFromInput]]
-! reads the first two given elastic constants and no other, so a third
-! given constant has no effect. The other types read every given input.
+! For isotropic elasticity, it returns true for the first two given
+! inputs. [[BulkShearFromInput]] reads the first two given elastic
+! constants and no other, so a third given constant has no effect. The
+! other types read every given input.
 !
 ! Changes:
 !   - 2026-11-26: the other elasticity types.
@@ -834,8 +836,9 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: Reference bulk and shear modulus of the parameters
 !
-! Isotropic: `props(1)` and `props(2)`. The other types: the Voigt
-! averages of the tangent `C` of [[obj_GetElasticTangent]],
+! For isotropic elasticity, they are `props(1)` and `props(2)`. For the
+! other types, they are the Voigt averages of the tangent `C` of
+! [[obj_GetElasticTangent]],
 !
 ! $$ K_V = \frac{C_{11} + C_{22} + C_{33} + 2 (C_{12} + C_{23} +
 ! C_{13})}{9} $$

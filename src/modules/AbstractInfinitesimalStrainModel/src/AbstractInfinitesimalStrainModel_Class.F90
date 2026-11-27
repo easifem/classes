@@ -483,8 +483,8 @@ END INTERFACE
 ! date: 2026-11-23
 ! summary: True if the consistent tangent is symmetric
 !
-! Default: true. Models with a non-associative flow rule override it and
-! use the parameters of the point.
+! By default, it returns true. Models with a non-associative flow rule
+! override it and use the parameters of the point.
 !
 ! Changes:
 !   - 2026-11-24: takes `props`. The values of the parameters belong
@@ -513,7 +513,8 @@ END INTERFACE
 ! date: 2026-11-23
 ! summary: True if the elastic tangent does not depend on the state
 !
-! Default: true. Models with pressure dependent elasticity return false.
+! By default, it returns true. Models with pressure dependent elasticity
+! return false.
 ! A kernel then takes the elastic tangent from [[obj_GetElasticTangentAt]].
 !
 ! Examples
@@ -537,9 +538,9 @@ END INTERFACE
 ! date: 2026-11-23
 ! summary: Elastic tangent at a given state
 !
-! Default: [[obj_GetElasticTangent]]. Models with elasticity that depends
-! on the state override it. A kernel uses it for an elastic stiffness at
-! the committed state of a step.
+! By default, it returns [[obj_GetElasticTangent]]. Models with
+! elasticity that depends on the state override it. A kernel uses it for
+! an elastic stiffness at the committed state of a step.
 !
 ! Examples
 !
@@ -601,8 +602,8 @@ END INTERFACE
 ! date: 2026-11-23
 ! summary: True if the model has a plastic strain
 !
-! Default: false. A plastic model returns true. Its `Update` then receives
-! and returns a plastic strain of size 6.
+! By default, it returns false. A plastic model returns true. Its
+! `Update` then receives and returns a plastic strain of size 6.
 !
 ! Examples
 !
@@ -823,9 +824,9 @@ END INTERFACE
 ! date: 2026-11-24
 ! summary: Name of an input
 !
-! Default: the name of the parameter, [[obj_GetPropName]]. In toml the
-! key of an input is this name followed by `Name`, for example
-! `yieldStressName`.
+! By default, it returns the name of the parameter, [[obj_GetPropName]].
+! In toml the key of an input is this name followed by `Name`, for
+! example `yieldStressName`.
 ! Returns an empty string if `indx` is out of range.
 !
 ! Changes:
@@ -854,8 +855,8 @@ END INTERFACE
 ! date: 2026-11-24
 ! summary: True if the material must give an input
 !
-! Default: false. An input that is not required and not given gets a
-! default value in [[obj_PropsFromInput]].
+! By default, it returns false. An input that is not required and not
+! given gets a default value in [[obj_PropsFromInput]].
 !
 ! Examples
 !
@@ -880,9 +881,9 @@ END INTERFACE
 ! date: 2026-11-25
 ! summary: True if a given input is used
 !
-! Default: true if the material gives the input. A model that reads a
-! part of the given inputs overrides it. For example, a linear elastic
-! model reads the first two of five elastic constants. A kernel warns
+! By default, it returns true if the material gives the input. A model
+! that reads a part of the given inputs overrides it. For example, a
+! linear elastic model reads the first two of five elastic constants. A kernel warns
 ! about inputs that the material gives and the model does not read.
 !
 ! Examples
@@ -942,9 +943,9 @@ END INTERFACE
 ! `vals` holds the values of the inputs one after another, each input
 ! with [[obj_GetInputSize]] values; `isGiven` has one entry per input.
 !
-! Default: the parameters take the values of the inputs in order, and
-! zeros for an input that is not given; `isok` is true. A model with other
-! inputs or other defaults overrides it.
+! By default, the parameters take the values of the inputs in order.
+! An input that is not given gives zeros, and `isok` is true. A model
+! with other inputs or other defaults overrides it.
 !
 ! Changes:
 !   - 2026-11-25: the default has no elastic block; the generic name
