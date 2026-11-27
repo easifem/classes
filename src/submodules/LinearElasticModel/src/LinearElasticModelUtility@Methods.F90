@@ -534,7 +534,7 @@ CASE ('FTFT')
   ans = (math%three * K - math%two * G0) / (math%six * K + math%two * G0)
 CASE ('FFTT')
   ! isE and isK
-  ans = (math%three * K - E) / math%six * K
+  ans = (math%three * K - E) / (math%six * K)
 CASE DEFAULT
 #ifdef DEBUG_VER
   CALL AssertError1(math%no, myName, &
