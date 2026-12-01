@@ -65,17 +65,13 @@ CHARACTER(*), PARAMETER :: myName = "obj_Insert1()"
 #endif
 
 INTEGER(I4B) :: iel, tsize, tshape, s(fevaropt%maxRank)
-LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-iel = 1
-isok = obj%fieldType .EQ. TypeField%Constant
-IF (.NOT. isok) iel = obj%mesh%GetLocalElemNumber( &
-                      globalElement=globalElement, islocal=islocal)
+iel = ElementIndex(obj, globalElement, islocal)
 
 tsize = FEVariableSize(fevar)
 CALL FEVariableGetShape(obj=fevar, ans=s, tsize=tshape)
@@ -527,5 +523,6 @@ END PROCEDURE obj_Insert9
 !----------------------------------------------------------------------------
 
 #include "../../include/errors.F90"
+#include "./include/ElementIndex.F90"
 
 END SUBMODULE InsertMethods
