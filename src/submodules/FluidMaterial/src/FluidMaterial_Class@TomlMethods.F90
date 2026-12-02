@@ -77,16 +77,18 @@ node => NULL()
 CALL toml_get(table, astr%chars(), node, &
               origin=origin, requested=.FALSE., stat=stat)
 
-#ifdef DEBUG_VER
-isok = ASSOCIATED(node)
-CALL AssertError1(isok, myName, &
-                  "stressStrainModel"//'='//astr//', but table '// &
-                  astr//' not found.')
-#endif
+IF (.NOT. ASSOCIATED(node)) THEN
+  CALL e%RaiseError('FluidMaterial_Class::obj_ImportFromToml1() - '// &
+                    '[CONFIG ERROR] :: stressStrainModel = '//astr// &
+                    ', but the material has no table '//astr//'.')
+  astr = ""
+  RETURN
+END IF
 
 obj%stressStrainModel => FluidMechanicsModelFactory(astr%chars())
-
-CALL obj%stressStrainModel%ImportFromToml(table=node)
+IF (ASSOCIATED(obj%stressStrainModel)) THEN
+  CALL obj%stressStrainModel%ImportFromToml(table=node)
+END IF
 
 node => NULL()
 astr = ""

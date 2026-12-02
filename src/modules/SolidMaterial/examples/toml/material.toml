@@ -1,0 +1,65 @@
+# Solid materials for the tests of SolidMaterial_. The value of
+# stressStrainModel names the table of the model; its key name selects
+# the model, and the table name is used if there is no key name.
+
+# the key name selects the model
+[byName]
+name = "steel"
+propNames = ["E", "nu"]
+stressStrainModel = "model1"
+
+[byName.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 200.0
+
+[byName.nu]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.3
+
+[byName.model1]
+name = "vonMises"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+
+# no key name: the table name selects the model
+[byTable]
+name = "rubber"
+propNames = ["E", "nu"]
+stressStrainModel = "linearElastic"
+
+[byTable.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 1.0
+
+[byTable.nu]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.45
+
+[byTable.linearElastic]
+youngsModulusName = "E"
+poissonRatioName = "nu"
+
+# stressStrainModel names a table that does not exist
+[noTable]
+name = "glass"
+propNames = ["E"]
+stressStrainModel = "model2"
+
+[noTable.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 70.0
+
+# no stressStrainModel: a material without a model
+[noModel]
+name = "air"
+propNames = ["E"]
+
+[noModel.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.0

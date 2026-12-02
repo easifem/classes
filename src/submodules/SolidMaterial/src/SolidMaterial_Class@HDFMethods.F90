@@ -40,6 +40,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! the material owns its model: free an old one
+CALL SolidMaterialFreeModel(obj)
+
 CALL AbstractMaterialImport(obj=obj, hdf5=hdf5, group=group)
 
 ! stressStrainModel
@@ -61,8 +64,10 @@ CALL AssertError1(isok, myName, &
 
 CALL hdf5%READ(dsetname=dsetname%chars(), vals=strval)
 obj%stressStrainModel => SolidMechanicsModelFactory(strval%chars())
-dsetname = TRIM(group)//"/stressStrainModel"
-CALL obj%stressStrainModel%IMPORT(hdf5=hdf5, group=dsetname%chars())
+IF (ASSOCIATED(obj%stressStrainModel)) THEN
+  dsetname = TRIM(group)//"/stressStrainModel"
+  CALL obj%stressStrainModel%IMPORT(hdf5=hdf5, group=dsetname%chars())
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -80,16 +80,17 @@ IF (isok) THEN
   CALL toml_get(table, astr%chars(), node, &
                 origin=origin, requested=math%no, stat=stat)
 
-#ifdef DEBUG_VER
-  isok = ASSOCIATED(node)
-  CALL AssertError1(isok, myName, &
-                    stressStrainModelKey//'='//astr//', but table '// &
-                    astr//' not found.')
-#endif
+  IF (.NOT. ASSOCIATED(node)) THEN
+    CALL e%RaiseError('PorousMaterial_Class::obj_ImportFromToml1() - '// &
+                      '[CONFIG ERROR] :: '//stressStrainModelKey//' = '// &
+                      astr//', but the material has no table '//astr//'.')
+    RETURN
+  END IF
 
   obj%stressStrainModel => PoroMechanicsModelFactory(astr%chars())
-
-  CALL obj%stressStrainModel%ImportFromToml(table=node)
+  IF (ASSOCIATED(obj%stressStrainModel)) THEN
+    CALL obj%stressStrainModel%ImportFromToml(table=node)
+  END IF
 END IF
 
 node => NULL()
@@ -115,16 +116,17 @@ IF (isok) THEN
   CALL toml_get(table, astr%chars(), node, &
                 origin=origin, requested=math%no, stat=stat)
 
-#ifdef DEBUG_VER
-  isok = ASSOCIATED(node)
-  CALL AssertError1(isok, myName, &
-                    capillaryModelKey//'='//astr//', but table '// &
-                    astr//' not found.')
-#endif
+  IF (.NOT. ASSOCIATED(node)) THEN
+    CALL e%RaiseError('PorousMaterial_Class::obj_ImportFromToml1() - '// &
+                      '[CONFIG ERROR] :: '//capillaryModelKey//' = '// &
+                      astr//', but the material has no table '//astr//'.')
+    RETURN
+  END IF
 
   obj%capillaryModel => CapillaryModelFactory(astr%chars())
-
-  CALL obj%capillaryModel%ImportFromToml(table=node)
+  IF (ASSOCIATED(obj%capillaryModel)) THEN
+    CALL obj%capillaryModel%ImportFromToml(table=node)
+  END IF
 END IF
 
 #ifdef DEBUG_VER

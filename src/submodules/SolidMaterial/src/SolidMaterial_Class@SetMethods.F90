@@ -88,6 +88,21 @@ END IF
 END PROCEDURE obj_AddSolidMaterial
 
 !----------------------------------------------------------------------------
+!                                                       SetStressStrainModel
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetStressStrainModel
+! the material owns its model: free an old one, then take the new one
+IF (ASSOCIATED(obj%stressStrainModel, model)) THEN
+  model => NULL()
+  RETURN
+END IF
+CALL SolidMaterialFreeModel(obj)
+obj%stressStrainModel => model
+model => NULL()
+END PROCEDURE obj_SetStressStrainModel
+
+!----------------------------------------------------------------------------
 !                                                              Include Error
 !----------------------------------------------------------------------------
 
