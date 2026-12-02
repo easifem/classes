@@ -1,0 +1,56 @@
+# Input file for ZeroDirichletBCImportFromToml_test_1.
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements,
+# six nodes 1 (0,0), 2 (10,0), 3 (10,10), 4 (0,10), 5 (5,0), 6 (5,10).
+# Line 1 is the bottom edge (nodes 1, 5, 2), line 2 the right edge
+# (nodes 2, 3).
+#
+# zeroDBC: u = 0 on the bottom edge and on the right edge.
+# Node 2 is on both edges.
+
+[domain]
+filename = "../../ScalarField/examples/meshdata/square_3x2.h5"
+totalMedium = 1
+
+[u]
+name = "u"
+engine = "NATIVE_SERIAL"
+fieldType = "Normal"
+spaceCompo = 1
+timeCompo = 1
+fedofName = "space"
+geofedofName = "geofedof"
+
+[u.geofedof]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+
+[u.space]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+order = 1
+scaleForQuadOrder = 2
+quadOptName = "quadOpt"
+
+[u.space.quadOpt]
+isHomogeneous = true
+quadratureType = "GaussLegendre"
+
+[[zeroDBC]]
+name = "bottom"
+idof = 1
+[zeroDBC.boundary]
+isSelectionByMeshID = true
+[zeroDBC.boundary.meshID]
+line = [1]
+
+[[zeroDBC]]
+name = "right"
+idof = 1
+[zeroDBC.boundary]
+isSelectionByMeshID = true
+[zeroDBC.boundary.meshID]
+line = [2]
