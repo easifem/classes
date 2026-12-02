@@ -14,82 +14,105 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
-
-!> authors: Vikas Sharma, Ph. D.
-! date:         25 Aug 2021
-! summary: This module is a factory modules for the material module
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-25
+! summary: Implementation of the factories of models and materials
 
 SUBMODULE(MaterialFactory) Methods
-USE String_Class
-USE BaseMethod
-USE easifemMaterials
+USE AdditiveCamClayModel_Class, ONLY: AdditiveCamClayModel_
+USE AdditiveDruckerPragerModel_Class, ONLY: AdditiveDruckerPragerModel_
+USE AdditiveMohrCoulombModel_Class, ONLY: AdditiveMohrCoulombModel_
+USE AdditiveVonMisesModel_Class, ONLY: AdditiveVonMisesModel_
+USE ExceptionHandler_Class, ONLY: e
+USE LinearElasticModel_Class, ONLY: LinearElasticModel_
+USE LinearPoroElasticModel_Class, ONLY: LinearPoroElasticModel_
+USE NewtonianFluidModel_Class, ONLY: NewtonianFluidModel_
+USE StringUtility, ONLY: UpperCase
+
 IMPLICIT NONE
+
+CHARACTER(*), PARAMETER :: modName = "MaterialFactory"
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                SolidMechanicsModelFactory
+!                                            InfinitesimalStrainModelFactory
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE InfinitesimalStrainModelFactory
+CHARACTER(*), PARAMETER :: myName = "InfinitesimalStrainModelFactory()"
+
+ans => NULL()
+
+SELECT CASE (UpperCase(TRIM(name)))
+CASE ("LINEARELASTIC", "LINEARELASTICMODEL")
+  ALLOCATE (LinearElasticModel_ :: ans)
+CASE ("VONMISES", "VONMISESMODEL", "J2")
+  ALLOCATE (AdditiveVonMisesModel_ :: ans)
+CASE ("DRUCKERPRAGER", "DRUCKERPRAGERMODEL")
+  ALLOCATE (AdditiveDruckerPragerModel_ :: ans)
+CASE ("MOHRCOULOMB", "MOHRCOULOMBMODEL", "MC")
+  ALLOCATE (AdditiveMohrCoulombModel_ :: ans)
+CASE ("MODIFIEDCAMCLAY", "MCC", "ORIGINALCAMCLAY", "OCC", "CAMCLAY")
+  ALLOCATE (AdditiveCamClayModel_ :: ans)
+CASE ("LINEARPOROELASTIC", "LINEARPOROELASTICMODEL")
+  ALLOCATE (LinearPoroElasticModel_ :: ans)
+CASE DEFAULT
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: unknown infinitesimal strain '// &
+                    'model name = '//TRIM(name)//'. It should be '// &
+                    'linearElastic, vonMises (J2), druckerPrager, '// &
+                    'mohrCoulomb, modifiedCamClay, originalCamClay or '// &
+                    'linearPoroElastic.')
+END SELECT
+END PROCEDURE InfinitesimalStrainModelFactory
+
+!----------------------------------------------------------------------------
+!                                                 SolidMechanicsModelFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE SolidMechanicsModelFactory
-CHARACTER(*), PARAMETER :: myName = "SolidMechanicsModelFactory"
-TYPE(String) :: astr
-astr = uppercase(name)
-SELECT CASE (astr%chars())
-CASE ("LINEARELASTICMODEL")
-  ALLOCATE (LinearElasticModel_ :: ans)
-CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: Currently LinearElasticModel as '//  &
-    & 'SolidMechanicsModel is avaiable, '//  &
-    & 'we are working on others.')
-  ALLOCATE (LinearElasticModel_ :: ans)
-  RETURN
-END SELECT
-astr = ""
+ans => InfinitesimalStrainModelFactory(name)
 END PROCEDURE SolidMechanicsModelFactory
 
 !----------------------------------------------------------------------------
-!                                                FluidMechanicsModelFactory
+!                                                 FluidMechanicsModelFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE FluidMechanicsModelFactory
-CHARACTER(*), PARAMETER :: myName = "FluidMechanicsModelFactory"
-TYPE(String) :: astr
-astr = uppercase(name)
-SELECT CASE (astr%chars())
+CHARACTER(*), PARAMETER :: myName = "FluidMechanicsModelFactory()"
+
+ans => NULL()
+
+SELECT CASE (UpperCase(TRIM(name)))
 CASE ("NEWTONIANFLUIDMODEL", "NEWTONIANFLUID")
   ALLOCATE (NewtonianFluidModel_ :: ans)
 CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: Unknown fluid mechanica model, '//  &
-    & 'currently, easifemMaterials supports only the '//  &
-    & 'NewtonianFluidModel,we are working on others.')
-  ALLOCATE (NewtonianFluidModel_ :: ans)
-  RETURN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: unknown fluid mechanics model '// &
+                    'name = '//TRIM(name)//'. It should be '// &
+                    'newtonianFluidModel.')
 END SELECT
-astr = ""
 END PROCEDURE FluidMechanicsModelFactory
 
 !----------------------------------------------------------------------------
-!                                                PoroMechanicsModelFactory
+!                                                  PoroMechanicsModelFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE PoroMechanicsModelFactory
-CHARACTER(*), PARAMETER :: myName = "PoroMechanicsModelFactory"
-TYPE(String) :: astr
-astr = uppercase(name)
-SELECT CASE (astr%chars())
-CASE ("LINEARPOROELASTICMODEL")
+CHARACTER(*), PARAMETER :: myName = "PoroMechanicsModelFactory()"
+
+ans => NULL()
+
+SELECT CASE (UpperCase(TRIM(name)))
+CASE ("LINEARPOROELASTICMODEL", "LINEARPOROELASTIC")
   ALLOCATE (LinearPoroElasticModel_ :: ans)
 CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: Currently LinearPoroElasticModel '//  &
-    & 'as PoroMechanicsModel_ is avaiable, '//  &
-    & ' we are working on others.')
-  ALLOCATE (LinearPoroElasticModel_ :: ans)
-  RETURN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: unknown poromechanics model '// &
+                    'name = '//TRIM(name)//'. It should be '// &
+                    'linearPoroElasticModel.')
 END SELECT
-astr = ""
 END PROCEDURE PoroMechanicsModelFactory
 
 !----------------------------------------------------------------------------
@@ -97,21 +120,18 @@ END PROCEDURE PoroMechanicsModelFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE SolidMaterialFactory
-CHARACTER(*), PARAMETER :: myName = "SolidMaterialFactory"
-TYPE(String) :: astr
-astr = uppercase(name)
-SELECT CASE (astr%chars())
+CHARACTER(*), PARAMETER :: myName = "SolidMaterialFactory()"
+
+ans => NULL()
+
+SELECT CASE (UpperCase(TRIM(name)))
 CASE ("SOLID", "SOLIDMATERIAL")
   ALLOCATE (SolidMaterial_ :: ans)
 CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: Cannot find the given material name = '//  &
-    & name//'. Currently, only SolidMaterial is avaiable, '//  &
-    & 'we are working on others.')
-  ALLOCATE (SolidMaterial_ :: ans)
-  RETURN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: unknown material type = '// &
+                    TRIM(name)//'. It should be solidMaterial.')
 END SELECT
-astr = ""
 END PROCEDURE SolidMaterialFactory
 
 !----------------------------------------------------------------------------
@@ -119,21 +139,18 @@ END PROCEDURE SolidMaterialFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE FluidMaterialFactory
-CHARACTER(*), PARAMETER :: myName = "FluidMaterialFactory"
-TYPE(String) :: astr
-astr = uppercase(name)
-SELECT CASE (astr%chars())
-CASE ("FLUIDMATERIAL")
+CHARACTER(*), PARAMETER :: myName = "FluidMaterialFactory()"
+
+ans => NULL()
+
+SELECT CASE (UpperCase(TRIM(name)))
+CASE ("FLUIDMATERIAL", "FLUID")
   ALLOCATE (FluidMaterial_ :: ans)
 CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: Cannot find the material name. '//  &
-    & 'Currently, only fluidMaterial is avaiable, '// &
-    & ' we are working on others.')
-  ALLOCATE (FluidMaterial_ :: ans)
-  RETURN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: unknown material type = '// &
+                    TRIM(name)//'. It should be fluidMaterial.')
 END SELECT
-astr = ""
 END PROCEDURE FluidMaterialFactory
 
 !----------------------------------------------------------------------------
@@ -141,19 +158,17 @@ END PROCEDURE FluidMaterialFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE PorousMaterialFactory
-CHARACTER(*), PARAMETER :: myName = "PorousMaterialFactory"
-TYPE(String) :: astr
-astr = uppercase(name)
-SELECT CASE (astr%chars())
-CASE ("POROUSMATERIAL")
+CHARACTER(*), PARAMETER :: myName = "PorousMaterialFactory()"
+
+ans => NULL()
+
+SELECT CASE (UpperCase(TRIM(name)))
+CASE ("POROUSMATERIAL", "POROUS")
   ALLOCATE (PorousMaterial_ :: ans)
 CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: Cannot find the material name. '// &
-    & 'Currently, only porousMaterial is avaiable, '// &
-    & 'we are working on others.')
-  ALLOCATE (PorousMaterial_ :: ans)
-  RETURN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: unknown material type = '// &
+                    TRIM(name)//'. It should be porousMaterial.')
 END SELECT
 END PROCEDURE PorousMaterialFactory
 

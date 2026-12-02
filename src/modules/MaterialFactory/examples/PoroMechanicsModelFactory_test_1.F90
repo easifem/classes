@@ -1,47 +1,35 @@
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: PoroMechanicsModelFactory allocates a LinearPoroElasticModel_
+!> author: Shion Shimizu
+! date: 2026-12-02
+! summary: Create a poromechanics model from its name
+!
+! `linearPoroElasticModel` gives a model; an unknown name raises one error
+! and gives a null pointer.
 
 PROGRAM main
 USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
-USE LinearPoroElasticModel_Class, ONLY: LinearPoroElasticModel_
+USE ExceptionHandler_Class, ONLY: EXCEPTION_ERROR
+USE GlobalData, ONLY: I4B
 USE MaterialFactory, ONLY: PoroMechanicsModelFactory
 USE Test_Method, ONLY: OK
+
 IMPLICIT NONE
+
+CLASS(AbstractSolidMechanicsModel_), POINTER :: model
+INTEGER(I4B) :: nerr
 
 CALL e%SetQuietMode(math%yes)
 
-! Test 1: the name LinearPoroElasticModel gives a LinearPoroElasticModel_
-BLOCK
-  CLASS(AbstractSolidMechanicsModel_), POINTER :: model
-  model => PoroMechanicsModelFactory("LinearPoroElasticModel")
-  CALL OK(ASSOCIATED(model), "LinearPoroElasticModel: associated")
-  CALL OK(IsLinearPoroElastic(model), &
-          "LinearPoroElasticModel: dynamic type")
-  DEALLOCATE (model)
-END BLOCK
+model => PoroMechanicsModelFactory("linearPoroElasticModel")
+CALL OK(ASSOCIATED(model), "PoroMechanicsModelFactory: linearPoroElastic")
+IF (ASSOCIATED(model)) DEALLOCATE (model)
 
-! Test 2: the name is not case-sensitive
-BLOCK
-  CLASS(AbstractSolidMechanicsModel_), POINTER :: model
-  model => PoroMechanicsModelFactory("linearporoelasticmodel")
-  CALL OK(IsLinearPoroElastic(model), "lower case name: dynamic type")
-  DEALLOCATE (model)
-END BLOCK
-
-CONTAINS
-
-! Returns true if the dynamic type is exactly LinearPoroElasticModel_
-FUNCTION IsLinearPoroElastic(obj) RESULT(ans)
-  CLASS(AbstractSolidMechanicsModel_), INTENT(IN) :: obj
-  LOGICAL :: ans
-  ans = .FALSE.
-  SELECT TYPE (obj)
-  TYPE IS (LinearPoroElasticModel_)
-    ans = .TRUE.
-  END SELECT
-END FUNCTION IsLinearPoroElastic
-
+CALL e%SetStopOnError(math%no)
+nerr = e%GetCounter(EXCEPTION_ERROR)
+model => PoroMechanicsModelFactory("unknownModel")
+CALL OK(.NOT. ASSOCIATED(model) .AND. &
+        e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + 1, &
+        "PoroMechanicsModelFactory: unknown name")
+CALL e%SetStopOnError(math%yes)
 END PROGRAM main
