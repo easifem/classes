@@ -112,6 +112,138 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetEngineName
 
 !----------------------------------------------------------------------------
+!                                                                    GetComm
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetComm
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetComm()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%comm
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetComm
+
+!----------------------------------------------------------------------------
+!                                                                  GetMyRank
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetMyRank
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetMyRank()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%myRank
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetMyRank
+
+!----------------------------------------------------------------------------
+!                                                                GetNumProcs
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetNumProcs
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetNumProcs()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%numProcs
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetNumProcs
+
+!----------------------------------------------------------------------------
+!                                                                GetLocal_n
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetLocal_n
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetLocal_n()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%local_n
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetLocal_n
+
+!----------------------------------------------------------------------------
+!                                                               GetGlobal_n
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetGlobal_n
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetGlobal_n()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%global_n
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetGlobal_n
+
+!----------------------------------------------------------------------------
+!                                                                GetFieldType
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetFieldType
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetFieldType()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%fieldType
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetFieldType
+
+!----------------------------------------------------------------------------
 !                                                               GetMeshField
 !----------------------------------------------------------------------------
 
