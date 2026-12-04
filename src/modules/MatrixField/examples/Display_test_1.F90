@@ -5,6 +5,8 @@
 ! Display(msg, unitNo) writes the content of a matrix field to unitNo.
 ! Here unitNo is a scratch file. The test reads the file back and looks
 ! for the message and for the lines of the matrix field data.
+!
+! The generic MatrixFieldDisplay(obj, msg, unitNo) does the same.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -14,6 +16,7 @@ USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE MatrixField_Class, ONLY: MatrixField_
+USE MatrixField_Class, ONLY: MatrixFieldDisplay
 USE ScalarField_Class, ONLY: ScalarField_
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
@@ -46,6 +49,18 @@ BLOCK
   REWIND (unitNo)
   CALL OK(.NOT. HasLine(unitNo, "CSRMatrix_::submat"), &
           "Display: no submat before ApplyDirichletBC")
+END BLOCK
+
+! Test 2: the generic MatrixFieldDisplay
+BLOCK
+  REWIND (unitNo)
+  ENDFILE (unitNo)
+  REWIND (unitNo)
+  CALL MatrixFieldDisplay(obj=obj, msg="Generic display", unitNo=unitNo)
+  REWIND (unitNo)
+  CALL OK(HasLine(unitNo, "Generic display"), "MatrixFieldDisplay: message")
+  REWIND (unitNo)
+  CALL OK(HasLine(unitNo, "CSRMatrix_::mat"), "MatrixFieldDisplay: mat")
 END BLOCK
 
 CLOSE (unitNo)

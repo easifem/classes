@@ -52,6 +52,8 @@ PRIVATE
 PUBLIC :: MatrixField_
 PUBLIC :: MatrixFieldPointer_
 PUBLIC :: MatrixFieldAllocate
+PUBLIC :: MatrixFieldDeallocate
+PUBLIC :: MatrixFieldDisplay
 
 INTEGER(I4B), PARAMETER :: MYSTORAGEFORMAT = TypeFieldOpt%storageFormatDOF
 INTEGER(I4B), PRIVATE, PARAMETER :: IPAR_LENGTH = 14
@@ -418,6 +420,10 @@ END TYPE MatrixFieldPointer_
 ! This routine deallocates the arrays of [[MatrixFieldPrecondition_]]
 ! and resets its scalar components to their default values.
 !
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/Deallocate_test_2.F90)
+!
 ! See also: [[obj_Deallocate]]
 
 INTERFACE MatrixFieldDeallocate
@@ -557,6 +563,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|MatrixField/examples/Deallocate_test_2.F90)
 !
 ! See also: [[obj_Initiate1]]
 
@@ -577,6 +584,10 @@ END INTERFACE MatrixFieldDeallocate
 !
 ! This routine deallocates the matrix field of every pointer and then
 ! the vector obj.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/Deallocate_test_2.F90)
 !
 ! See also: [[obj_MatrixFieldAllocate1]]
 
