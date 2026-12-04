@@ -125,14 +125,6 @@ END TYPE MatrixFieldPrecondition_
 ! summary: Copy a preconditioner
 !
 ! This routine copies all components of obj2 into obj.
-!
-! Examples
-!
-!```fortran
-! CALL MatrixFieldPreconditionCopy(obj=obj%pmat, obj2=obj2%pmat)
-!```
-!
-! This example still needs a matching test.
 
 INTERFACE
   MODULE SUBROUTINE MatrixFieldPreconditionCopy(obj, obj2)
@@ -426,14 +418,6 @@ END TYPE MatrixFieldPointer_
 ! This routine deallocates the arrays of [[MatrixFieldPrecondition_]]
 ! and resets its scalar components to their default values.
 !
-! Examples
-!
-!```fortran
-! CALL MatrixFieldDeallocate(obj%pmat)
-!```
-!
-! This example still needs a matching test.
-!
 ! See also: [[obj_Deallocate]]
 
 INTERFACE MatrixFieldDeallocate
@@ -490,55 +474,12 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE FieldOpt_Class, ONLY: TypeFieldOpt
-! USE MatrixField_Class, ONLY: MatrixField_
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "MatrixField_test.toml"
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(MatrixField_) :: obj
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-!
-! CALL obj%Initiate(obj2=u)
-!
-! CALL OK(obj%IsInitiated(), "IsInitiated")
-! CALL OK(obj%SIZE(1) .EQ. 6, "Size(1) = 6")
-! CALL OK(obj%SIZE(2) .EQ. 6, "Size(2) = 6")
-! CALL OK(obj%SIZE() .EQ. 36, "Size() = 36")
-! CALL OK(ALL(obj%SHAPE() .EQ. [6, 6]), "Shape = [6, 6]")
-! CALL OK(obj%mat%csr%nnz .EQ. 28, "nnz = 28")
-! CALL OK(TRIM(obj%mat%matrixProp) .EQ. "UNSYM", "matrixProp = UNSYM")
-! CALL OK(obj%GetStorageFMT() .EQ. TypeFieldOpt%storageFormatDOF, &
-!         "GetStorageFMT")
-! CALL OK(.NOT. obj%isRectangle, "not rectangle")
-! CALL OK(.NOT. obj%IsSubmatInitiated(), "IsSubmatInitiated is false")
-!
-! CALL obj%DEALLOCATE()
-! CALL OK(.NOT. obj%IsInitiated(), "DEALLOCATE")
-!
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! Initiate from a vector field and copy a matrix field:
-! src/modules/MatrixField/examples/Initiate_test_2.F90
+! - [test 1](|classes|MatrixField/examples/Initiate_test_1.F90)
+!   from a scalar field
+! - [test 2](|classes|MatrixField/examples/Initiate_test_2.F90)
+!   from a vector field, and by copying
+! - [test 3](|classes|MatrixField/examples/Initiate_test_3.F90)
+!   twice, from different node fields
 !
 ! See also: [[obj_Deallocate]], [[AbstractNodeField_]]
 
@@ -587,53 +528,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE MatrixField_Class, ONLY: MatrixField_
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! USE Test_Planning, ONLY: done_testing
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "Initiate_test_4.toml"
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: u1fedof, u2fedof, u1geofedof, u2geofedof
-! TYPE(ScalarField_) :: u1, u2
-! TYPE(MatrixField_) :: obj
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u1%ImportFromToml(fedof=u1fedof, geofedof=u1geofedof, dom=dom, &
-!                        filename=tomlFileName, tomlName="u1")
-!
-! CALL u2%ImportFromToml(fedof=u2fedof, geofedof=u2geofedof, dom=dom, &
-!                        filename=tomlFileName, tomlName="u2")
-!
-! ! Initiate from the row field u1 and the column field u2
-! CALL obj%Initiate(rowObj=u1, colObj=u2)
-! CALL OK(obj%GetName() .EQ. "u", "Initiate2: name")
-! CALL OK(ALL(obj%SHAPE() .EQ. [8, 6]), "Initiate2: shape = [8, 6]")
-! CALL OK(obj%mat%csr%nnz .EQ. 32, "Initiate2: nnz = 32")
-! CALL OK(ASSOCIATED(obj%rowFedof, u1fedof), &
-!         "Initiate2: rowFedof is u1 fedof")
-! CALL OK(ASSOCIATED(obj%colFedof, u2fedof), &
-!         "Initiate2: colFedof is u2 fedof")
-!
-! CALL done_testing()
-! CALL obj%DEALLOCATE()
-! CALL u1%DEALLOCATE()
-! CALL u2%DEALLOCATE()
-! CALL u1geofedof%DEALLOCATE()
-! CALL u2geofedof%DEALLOCATE()
-! CALL u1fedof%DEALLOCATE()
-! CALL u2fedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 4](|classes|MatrixField/examples/Initiate_test_4.F90)
 !
 ! See also: [[obj_Initiate1]], [[FEDOF_]]
 
@@ -661,12 +556,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%DEALLOCATE()
-! CALL OK(.NOT. obj%IsInitiated(), "DEALLOCATE")
-!```
-!
-! Full example: src/modules/MatrixField/examples/Initiate_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Deallocate_test_1.F90)
 !
 ! See also: [[obj_Initiate1]]
 
@@ -687,15 +577,6 @@ END INTERFACE MatrixFieldDeallocate
 !
 ! This routine deallocates the matrix field of every pointer and then
 ! the vector obj.
-!
-! Examples
-!
-!```fortran
-! TYPE(MatrixFieldPointer_), ALLOCATABLE :: mats(:)
-! CALL MatrixFieldDeallocate(mats)
-!```
-!
-! This example still needs a matching test.
 !
 ! See also: [[obj_MatrixFieldAllocate1]]
 
@@ -720,12 +601,7 @@ END INTERFACE MatrixFieldDeallocate
 !
 ! Examples
 !
-!```fortran
-! TYPE(MatrixFieldPointer_), ALLOCATABLE :: mats(:)
-! CALL MatrixFieldAllocate(mats, newsize=2)
-!```
-!
-! This example still needs a matching test.
+! - [test 1](|classes|MatrixField/examples/MatrixFieldAllocate_test_1.F90)
 !
 ! See also: [[obj_Deallocate_ptr_vector]]
 
@@ -752,11 +628,7 @@ END INTERFACE MatrixFieldAllocate
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Display(msg="MatrixField: ")
-!```
-!
-! This example still needs a matching test.
+! - [test 1](|classes|MatrixField/examples/Display_test_1.F90)
 
 INTERFACE MatrixFieldDisplay
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
@@ -801,15 +673,7 @@ END INTERFACE MatrixFieldDisplay
 !
 ! Examples
 !
-!```fortran
-! CALL h5%Initiate(filename=filename, mode="READ")
-! CALL h5%OPEN()
-! CALL obj2%Import(hdf5=h5, group="/K", rowFedof=fedof, &
-!                   rowGeoFedof=geofedof)
-! CALL h5%DEALLOCATE()
-!```
-!
-! Full example: src/modules/MatrixField/examples/Export_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Export_test_1.F90)
 !
 ! See also: [[obj_Export]], [[obj_ImportPmat]]
 
@@ -853,14 +717,6 @@ END INTERFACE
 ! This routine reads the preconditioner pmat from the group `group`
 ! (usually `<field group>/pmat`) and sets isPmatInitiated to true.
 ! [[obj_Import]] calls it when `<field group>/pmat` is present.
-!
-! Examples
-!
-!```fortran
-! CALL obj%ImportPmat(hdf5=h5, group="/K/pmat", fedof=fedof)
-!```
-!
-! This example still needs a matching test.
 !
 ! See also: [[obj_ExportPmat]], [[obj_Import]]
 
@@ -908,70 +764,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE HDF5File_Class, ONLY: HDF5File_
-! USE MatrixField_Class, ONLY: MatrixField_
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "MatrixField_test.toml"
-! CHARACTER(*), PARAMETER :: filename = "./Export_test_1.h5"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(MatrixField_) :: obj, obj2
-! TYPE(HDF5File_) :: h5
-! REAL(DFP) :: val1, val2
-! INTEGER(I4B) :: ii
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL obj%Initiate(obj2=u)
-! DO ii = 1, SIZE(obj%mat%A)
-!   obj%mat%A(ii) = REAL(ii, DFP)
-! END DO
-!
-! CALL h5%Initiate(filename=filename, mode="NEW")
-! CALL h5%OPEN()
-! CALL obj%Export(hdf5=h5, group="/K")
-! CALL h5%DEALLOCATE()
-!
-! CALL h5%Initiate(filename=filename, mode="READ")
-! CALL h5%OPEN()
-! CALL obj2%Import(hdf5=h5, group="/K", rowFedof=fedof, &
-!                   rowGeoFedof=geofedof)
-! CALL h5%DEALLOCATE()
-!
-! CALL OK(obj2%IsInitiated(), "Import: IsInitiated")
-! CALL OK(ALL(obj2%SHAPE() .EQ. [6, 6]), "Import: Shape")
-! CALL OK(obj2%mat%csr%nnz .EQ. 28, "Import: nnz")
-! CALL OK(ALL(obj2%mat%csr%JA .EQ. obj%mat%csr%JA), "Import: sparsity")
-! CALL OK(ALL(ABS(obj2%mat%A - obj%mat%A) .LT. tol), "Import: values")
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, jdof=1, &
-!              VALUE=val1)
-! CALL obj2%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, jdof=1, &
-!               VALUE=val2)
-! CALL OK(ABS(val1 - val2) .LT. tol, "Import: dof, Get(5, 6)")
-!
-! CALL obj2%DEALLOCATE()
-! CALL obj%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|MatrixField/examples/Export_test_1.F90)
 !
 ! See also: [[obj_Import]], [[obj_ExportPmat]]
 
@@ -996,14 +789,6 @@ END INTERFACE
 !
 ! This routine writes the preconditioner pmat to `group/pmat`. It
 ! writes nothing if isPmatInitiated is false. [[obj_Export]] calls it.
-!
-! Examples
-!
-!```fortran
-! CALL obj%ExportPmat(hdf5=h5, group="/K")
-!```
-!
-! This example still needs a matching test.
 !
 ! See also: [[obj_ImportPmat]], [[obj_Export]]
 
@@ -1031,11 +816,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SPY(filename="K", ext="svg")
-!```
-!
-! This example still needs a matching test.
+! - [test 1](|classes|MatrixField/examples/SPY_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SPY(obj, filename, ext)
@@ -1061,14 +842,6 @@ END INTERFACE
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of physical variables
-!
-! Examples
-!
-!```fortran
-! n = obj%GetTotalPhysicalVars()
-!```
-!
-! This example still needs a matching test.
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalPhysicalVars(obj) RESULT(ans)
@@ -1089,15 +862,6 @@ END INTERFACE
 !
 ! This routine implements the deferred method of [[AbstractField_]].
 ! It is under development and raises a "[WIP ERROR]" in debug mode.
-!
-! Examples
-!
-!```fortran
-! CHARACTER(1) :: names(1)
-! CALL obj%GetPhysicalNames(ans=names)
-!```
-!
-! This example still needs a matching test.
 
 INTERFACE
   MODULE SUBROUTINE obj_GetPhysicalNames(obj, ans)
@@ -1121,15 +885,6 @@ END INTERFACE
 !
 ! Returns:
 !   ans : INTEGER(I4B)(tPhysicalVars) - number of space components
-!
-! Examples
-!
-!```fortran
-! INTEGER(I4B) :: sc(1)
-! sc = obj%GetSpaceCompo(tPhysicalVars=1)
-!```
-!
-! This example still needs a matching test.
 
 INTERFACE
   MODULE FUNCTION obj_GetSpaceCompo(obj, tPhysicalVars) RESULT(ans)
@@ -1155,15 +910,6 @@ END INTERFACE
 !
 ! Returns:
 !   ans : INTEGER(I4B)(tPhysicalVars) - number of time components
-!
-! Examples
-!
-!```fortran
-! INTEGER(I4B) :: tc(1)
-! tc = obj%GetTimeCompo(tPhysicalVars=1)
-!```
-!
-! This example still needs a matching test.
 
 INTERFACE
   MODULE FUNCTION obj_GetTimeCompo(obj, tPhysicalVars) RESULT(ans)
@@ -1193,12 +939,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL OK(obj%GetStorageFMT() .EQ. TypeFieldOpt%storageFormatDOF, &
-!         "GetStorageFMT")
-!```
-!
-! Full example: src/modules/MatrixField/examples/Initiate_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Initiate_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetStorageFMT(obj) RESULT(ans)
@@ -1225,13 +966,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%ApplyDirichletBC(dbcPtrs=[1, 2])
-! CALL OK(obj%IsSubmatInitiated(), "IsSubmatInitiated")
-!```
-!
-! Full example:
-! src/modules/MatrixField/examples/ApplyDirichletBC_test_1.F90
+! - [test 1](|classes|MatrixField/examples/ApplyDirichletBC_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_IsSubmatInitiated(obj) RESULT(ans)
@@ -1259,12 +994,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL OK(obj%SIZE(1) .EQ. 6, "SIZE(1)")
-! CALL OK(obj%SIZE() .EQ. 36, "SIZE()")
-!```
-!
-! Full example: src/modules/MatrixField/examples/Initiate_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_Shape]]
 
@@ -1295,11 +1025,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL OK(ALL(obj%SHAPE() .EQ. [6, 6]), "SHAPE")
-!```
-!
-! Full example: src/modules/MatrixField/examples/Initiate_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_Size]]
 
@@ -1331,82 +1057,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE FieldOpt_Class, ONLY: TypeFieldOpt
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE MatrixField_Class, ONLY: MatrixField_
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "MatrixField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! REAL(DFP), PARAMETER :: ax(6) = [14.0_DFP, 4.0_DFP, 4.0_DFP, 4.0_DFP, &
-!                                  8.0_DFP, 8.0_DFP]
-! REAL(DFP), PARAMETER :: atx(6) = [4.0_DFP, 4.0_DFP, 4.0_DFP, 4.0_DFP, &
-!                                   18.0_DFP, 8.0_DFP]
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u, w
-! TYPE(MatrixField_) :: obj
-! REAL(DFP) :: x(6), y(6), ke(4, 4), found(6)
-! INTEGER(I4B) :: ii
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL w%Initiate(NAME="w", engine="NATIVE_SERIAL", fedof=fedof, &
-!                 geofedof=geofedof)
-! CALL obj%Initiate(obj2=u)
-!
-! CALL obj%Set(VALUE=0.0_DFP)
-! ke = 1.0_DFP
-! CALL obj%Set(globalNode=[1, 5, 6, 4], islocal=math%yes, VALUE=ke, &
-!              storageFMT=TypeFieldOpt%storageFormatDOF, &
-!              addContribution=math%yes)
-! CALL obj%Set(globalNode=[5, 2, 3, 6], islocal=math%yes, VALUE=ke, &
-!              storageFMT=TypeFieldOpt%storageFormatDOF, &
-!              addContribution=math%yes)
-! CALL obj%Set(iNodeNum=1, jNodeNum=5, islocal=math%yes, idof=1, jdof=1, &
-!              VALUE=10.0_DFP, addContribution=math%yes)
-! x = 1.0_DFP
-!
-! ! Test 1: y = A x
-! CALL obj%Matvec(x=x, y=y)
-! CALL OK(ALL(ABS(y - ax) .LT. tol), "y = A x")
-!
-! ! Test 2: y = A^T x
-! CALL obj%Matvec(x=x, y=y, isTranspose=math%yes)
-! CALL OK(ALL(ABS(y - atx) .LT. tol), "y = A^T x")
-!
-! ! Test 3: y = y + 2 A x
-! y = 1.0_DFP
-! CALL obj%Matvec(x=x, y=y, addContribution=math%yes, scale=2.0_DFP)
-! CALL OK(ALL(ABS(y - (1.0_DFP + 2.0_DFP * ax)) .LT. tol), "y = y + 2 A x")
-!
-! ! Test 4: node fields, w = A u
-! CALL u%Set(VALUE=1.0_DFP)
-! CALL obj%Matvec(x=u, y=w)
-! DO ii = 1, 6
-!   CALL w%Get(VALUE=found(ii), globalNode=ii, islocal=math%yes)
-! END DO
-! CALL OK(ALL(ABS(found - ax) .LT. tol), "node fields: w = A u")
-!
-! CALL obj%DEALLOCATE()
-! CALL w%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|MatrixField/examples/Matvec_test_1.F90)
 !
 ! See also: [[obj_Matvec2]]
 
@@ -1443,12 +1094,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL u%Set(VALUE=1.0_DFP)
-! CALL obj%Matvec(x=u, y=w)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Matvec_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Matvec_test_1.F90)
 !
 ! See also: [[obj_Matvec1]]
 
@@ -1486,14 +1132,6 @@ END INTERFACE
 ! SIZE(sol) = SIZE(rhs) = number of rows. This routine is available for
 ! the NATIVE_SERIAL engine only.
 !
-! Examples
-!
-!```fortran
-! CALL obj%ILUSOLVE(sol=sol, rhs=rhs)
-!```
-!
-! This example still needs a matching test.
-!
 ! See also: [[obj_ILUSOLVE2]]
 
 INTERFACE
@@ -1520,14 +1158,6 @@ END INTERFACE
 ! This routine is [[obj_ILUSOLVE1]] with node fields for sol and rhs.
 ! It is available for the NATIVE_SERIAL engine only.
 !
-! Examples
-!
-!```fortran
-! CALL obj%ILUSOLVE(sol=u, rhs=f)
-!```
-!
-! This example still needs a matching test.
-!
 ! See also: [[obj_ILUSOLVE1]]
 
 INTERFACE
@@ -1553,14 +1183,6 @@ END INTERFACE
 !
 ! This routine is under development and raises a "[WIP ERROR]" in debug
 ! mode.
-!
-! Examples
-!
-!```fortran
-! CALL obj%GetPrecondition(Pmat=pmat)
-!```
-!
-! This example still needs a matching test.
 
 INTERFACE
   MODULE SUBROUTINE obj_GetPrecondition(obj, pmat)
@@ -1586,14 +1208,6 @@ END INTERFACE
 !
 ! This routine is under development and raises a "[WIP ERROR]" in debug
 ! mode.
-!
-! Examples
-!
-!```fortran
-! CALL obj%ReversePermutation(rhs=f, sol=u)
-!```
-!
-! This example still needs a matching test.
 
 INTERFACE
   MODULE SUBROUTINE obj_ReversePermutation(obj, rhs, sol)
@@ -1619,87 +1233,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE FieldOpt_Class, ONLY: TypeFieldOpt
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE MatrixField_Class, ONLY: MatrixField_
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "MatrixField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(MatrixField_) :: obj
-! REAL(DFP), ALLOCATABLE :: diag(:)
-! REAL(DFP) :: val
-! INTEGER(I4B) :: ii
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL obj%Initiate(obj2=u)
-!
-! ! Test 1: GetDiagonal
-! CALL Assemble(obj)
-! CALL obj%GetDiagonal(diag=diag)
-! CALL OK(SIZE(diag) .EQ. 6, "GetDiagonal: size")
-! CALL OK(ALL(ABS(diag - [1.0_DFP, 1.0_DFP, 1.0_DFP, 1.0_DFP, 2.0_DFP, &
-!                         2.0_DFP]) .LT. tol), "GetDiagonal: values")
-!
-! ! Test 2: symmetric scaling by the own diagonal
-! CALL obj%DiagonalScaling(side="BOTH")
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 1.0_DFP) .LT. tol, "BOTH: (5,6) = 2 / 2")
-! CALL obj%Get(iNodeNum=1, jNodeNum=5, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 1.0_DFP / SQRT(2.0_DFP)) .LT. tol, &
-!         "BOTH: (1,5) = 1 / sqrt(2)")
-!
-! ! Test 3: left scaling by a given diagonal
-! CALL Assemble(obj)
-! diag = [(REAL(ii, DFP), ii=1, 6)]
-! CALL obj%DiagonalScaling(side="LEFT", diag=diag, OPERATOR="NONE")
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 2.0_DFP / 5.0_DFP) .LT. tol, "LEFT: (5,6) = 2 / 5")
-! CALL obj%Get(iNodeNum=6, jNodeNum=5, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 2.0_DFP / 6.0_DFP) .LT. tol, "LEFT: (6,5) = 2 / 6")
-!
-! CALL obj%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-!
-! CONTAINS
-!
-! SUBROUTINE Assemble(mat)
-!   TYPE(MatrixField_), INTENT(INOUT) :: mat
-!   REAL(DFP) :: ke(4, 4)
-!   ke = 1.0_DFP
-!   CALL mat%Set(VALUE=0.0_DFP)
-!   CALL mat%Set(globalNode=[1, 5, 6, 4], islocal=math%yes, VALUE=ke, &
-!                storageFMT=TypeFieldOpt%storageFormatDOF, &
-!                addContribution=math%yes)
-!   CALL mat%Set(globalNode=[5, 2, 3, 6], islocal=math%yes, VALUE=ke, &
-!                storageFMT=TypeFieldOpt%storageFormatDOF, &
-!                addContribution=math%yes)
-! END SUBROUTINE Assemble
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|MatrixField/examples/GetDiagonal_test_1.F90)
 !
 ! See also: [[obj_DiagonalScaling]]
 
@@ -1732,12 +1266,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%DiagonalScaling(side="BOTH")
-! CALL obj%DiagonalScaling(side="LEFT", diag=diag, OPERATOR="NONE")
-!```
-!
-! Full example: src/modules/MatrixField/examples/GetDiagonal_test_1.F90
+! - [test 1](|classes|MatrixField/examples/GetDiagonal_test_1.F90)
 !
 ! See also: [[obj_GetDiagonal]]
 
@@ -1770,15 +1299,6 @@ END INTERFACE
 !
 ! Returns:
 !   ans : REAL(DFP)(nev) - largest eigenvalues
-!
-! Examples
-!
-!```fortran
-! REAL(DFP) :: ev(1)
-! ev = obj%SymSchurLargestEigenVal(B=B, nev=1)
-!```
-!
-! This example still needs a matching test.
 !
 ! See also: [[obj_SymLargestEigenVal]]
 
@@ -1823,12 +1343,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! REAL(DFP) :: ev(2)
-! ev = obj%SymLargestEigenVal(nev=2, which="LM")
-!```
-!
-! This example still needs a matching test.
+! - [test 1](|classes|MatrixField/examples/SymLargestEigenVal_test_1.F90)
 !
 ! See also: [[obj_SymSchurLargestEigenVal]]
 
@@ -1875,16 +1390,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%ApplyDirichletBC(dbcPtrs=[1, 2])
-! CALL obj%ApplyDirichletBCToRHS(x=x, y=y, scale=-1.0_DFP, &
-!                                addContribution=math%yes)
-! ! after a new assembly of obj
-! CALL obj%ApplyDirichletBC()
-!```
-!
-! Full example:
-! src/modules/MatrixField/examples/ApplyDirichletBC_test_1.F90
+! - [test 1](|classes|MatrixField/examples/ApplyDirichletBC_test_1.F90)
 !
 ! See also: [[obj_ApplyDirichletBCToRHS]], [[obj_IsSubmatInitiated]]
 
@@ -1913,13 +1419,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%ApplyDirichletBCToRHS(x=x, y=y, scale=-1.0_DFP, &
-!                                addContribution=math%yes)
-!```
-!
-! Full example:
-! src/modules/MatrixField/examples/ApplyDirichletBC_test_1.F90
+! - [test 1](|classes|MatrixField/examples/ApplyDirichletBC_test_1.F90)
 !
 ! See also: [[obj_ApplyDirichletBC1]]
 
@@ -1951,14 +1451,6 @@ END INTERFACE
 !
 ! This routine is under development and raises a "[WIP ERROR]" in debug
 ! mode.
-!
-! Examples
-!
-!```fortran
-! CALL obj%GetDirichletBCSubMat(submat=submat)
-!```
-!
-! This example still needs a matching test.
 
 INTERFACE
   MODULE SUBROUTINE obj_GetDirichletBCSubMat(obj, submat)
@@ -1989,79 +1481,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE FieldOpt_Class, ONLY: TypeFieldOpt
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE MatrixField_Class, ONLY: MatrixField_
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "MatrixField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! INTEGER(I4B), PARAMETER :: elem1(4) = [1, 5, 6, 4]
-! INTEGER(I4B), PARAMETER :: elem2(4) = [5, 2, 3, 6]
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(MatrixField_) :: obj
-! REAL(DFP) :: ke(4, 4), found(4, 4), val
-! INTEGER(I4B) :: ii, jj, nrow, ncol, fmt
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL obj%Initiate(obj2=u)
-! fmt = TypeFieldOpt%storageFormatDOF
-!
-! ! Test 1: set an element matrix and read it back
-! DO jj = 1, 4
-!   DO ii = 1, 4
-!     ke(ii, jj) = REAL(10 * ii + jj, DFP)
-!   END DO
-! END DO
-! CALL obj%Set(VALUE=0.0_DFP)
-! CALL obj%Set(globalNode=elem1, islocal=math%yes, VALUE=ke, &
-!              storageFMT=fmt)
-! CALL obj%Get(globalNode=elem1, islocal=math%yes, VALUE=found, &
-!              nrow=nrow, ncol=ncol, storageFMT=fmt)
-! CALL OK(nrow .EQ. 4 .AND. ncol .EQ. 4, "Get: nrow, ncol")
-! CALL OK(ALL(ABS(found - ke) .LT. tol), "Set element matrix")
-! CALL obj%Get(iNodeNum=6, jNodeNum=4, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 34.0_DFP) .LT. tol, "Set element matrix: (6,4)")
-!
-! ! Test 2: assemble ke1 = 1 and 2 * ke2 with ke2 = 1
-! CALL obj%Set(VALUE=0.0_DFP)
-! ke = 1.0_DFP
-! CALL obj%Set(globalNode=elem1, islocal=math%yes, VALUE=ke, &
-!              storageFMT=fmt, addContribution=math%yes)
-! CALL obj%Set(globalNode=elem2, islocal=math%yes, VALUE=ke, &
-!              storageFMT=fmt, scale=2.0_DFP, addContribution=math%yes)
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 3.0_DFP) .LT. tol, "assemble: shared (5,6) = 3")
-! CALL obj%Get(iNodeNum=1, jNodeNum=4, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 1.0_DFP) .LT. tol, "assemble: (1,4) = 1")
-! CALL obj%Get(iNodeNum=2, jNodeNum=3, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 2.0_DFP) .LT. tol, "assemble: (2,3) = 2")
-!
-! CALL obj%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 2](|classes|MatrixField/examples/Set_test_2.F90)
 !
 ! See also: [[obj_Get1]], [[obj_Set2]]
 
@@ -2101,85 +1521,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE MatrixField_Class, ONLY: MatrixField_
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "MatrixField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(MatrixField_) :: obj
-! REAL(DFP) :: val
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL obj%Initiate(obj2=u)
-!
-! ! Test 1: set all entries
-! CALL obj%Set(VALUE=1.0_DFP)
-! CALL obj%Get(iNodeNum=1, jNodeNum=5, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 1.0_DFP) .LT. tol, "Set all")
-!
-! ! Test 2: add to all entries
-! CALL obj%Set(VALUE=1.0_DFP, scale=2.0_DFP, addContribution=math%yes)
-! CALL obj%Get(iNodeNum=6, jNodeNum=6, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 3.0_DFP) .LT. tol, "Set all: add 2 * 1")
-!
-! ! Test 3: set a single entry
-! CALL obj%Set(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=7.0_DFP)
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 7.0_DFP) .LT. tol, "Set single")
-! CALL obj%Get(iNodeNum=6, jNodeNum=5, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 3.0_DFP) .LT. tol, "Set single: (6,5) unchanged")
-!
-! ! Test 4: add to a single entry
-! CALL obj%Set(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=1.0_DFP, scale=3.0_DFP, &
-!              addContribution=math%yes)
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 10.0_DFP) .LT. tol, "Set single: add 3 * 1")
-!
-! ! Test 5: set the block obj([1,5], [1,5])
-! CALL obj%Set(VALUE=0.0_DFP, globalNode=[1, 5], islocal=math%yes)
-! CALL obj%Get(iNodeNum=1, jNodeNum=5, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val) .LT. tol, "Set block: (1,5) = 0")
-! CALL obj%Get(iNodeNum=1, jNodeNum=4, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 3.0_DFP) .LT. tol, "Set block: (1,4) unchanged")
-!
-! ! Test 6: add to the block obj([1,5], [1,5])
-! CALL obj%Set(VALUE=2.0_DFP, globalNode=[1, 5], islocal=math%yes, &
-!              scale=0.5_DFP, addContribution=math%yes)
-! CALL obj%Get(iNodeNum=5, jNodeNum=5, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 1.0_DFP) .LT. tol, "Set block: add 0.5 * 2")
-!
-! CALL obj%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|MatrixField/examples/Set_test_1.F90)
 !
 ! See also: [[obj_Set3]], [[obj_Set1]]
 
@@ -2215,15 +1557,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=7.0_DFP)
-! CALL obj%Set(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=1.0_DFP, scale=3.0_DFP, &
-!              addContribution=math%yes)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Set_test_1.F90)
 !
 ! See also: [[obj_Get2]], [[obj_Set2]]
 
@@ -2269,13 +1603,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! REAL(DFP) :: a(4, 4)
-! CALL obj%Set(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=math%yes, &
-!              ivar=1, jvar=1, VALUE=a)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Get3]], [[obj_Set5]]
 
@@ -2319,13 +1647,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! REAL(DFP) :: b(2, 2)
-! CALL obj%Set(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=math%yes, &
-!              ivar=1, jvar=1, idof=2, jdof=2, VALUE=b)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Get4]], [[obj_Set4]]
 
@@ -2373,12 +1695,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=5, jNodeNum=6, islocal=math%yes, ivar=1, &
-!              jvar=1, idof=2, jdof=1, VALUE=4.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Get5]], [[obj_Set3]]
 
@@ -2426,13 +1743,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=5, jNodeNum=6, islocal=math%yes, ivar=1, &
-!              jvar=1, ispacecompo=2, itimecompo=1, jspacecompo=1, &
-!              jtimecompo=1, VALUE=5.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Get6]], [[obj_Set6]]
 
@@ -2483,13 +1794,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=math%yes, &
-!              ivar=1, jvar=1, ispacecompo=1, itimecompo=1, &
-!              jspacecompo=1, jtimecompo=1, VALUE=9.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Get7]], [[obj_Set9]], [[obj_Set10]]
 
@@ -2539,13 +1844,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=math%yes, &
-!              ivar=1, jvar=1, ispacecompo=1, itimecompo=[1], &
-!              jspacecompo=1, jtimecompo=[1], VALUE=6.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Set8]]
 
@@ -2595,13 +1894,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=math%yes, &
-!              ivar=1, jvar=1, ispacecompo=[1, 2], itimecompo=1, &
-!              jspacecompo=[1, 2], jtimecompo=1, VALUE=8.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Set8]]
 
@@ -2655,51 +1948,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE MatrixField_Class, ONLY: MatrixField_
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "MatrixField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(MatrixField_) :: obj, obj2
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL obj%Initiate(obj2=u)
-! CALL obj2%Initiate(obj2=obj)
-!
-! CALL obj%Set(VALUE=1.0_DFP)
-! CALL obj2%Set(VALUE=2.0_DFP)
-!
-! ! Test 1: obj = obj + 3 * obj2
-! CALL obj%Set(VALUE=obj2, scale=3.0_DFP, addContribution=math%yes)
-! CALL OK(ALL(ABS(obj%mat%A - 7.0_DFP) .LT. tol), "add 3 * obj2")
-!
-! ! Test 2: obj = obj2
-! CALL obj%Set(VALUE=obj2)
-! CALL OK(ALL(ABS(obj%mat%A - 2.0_DFP) .LT. tol), "set obj2")
-!
-! CALL obj2%DEALLOCATE()
-! CALL obj%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 4](|classes|MatrixField/examples/Set_test_4.F90)
 !
 ! See also: [[obj_Set2]]
 
@@ -2731,15 +1980,6 @@ END INTERFACE
 !
 ! This routine is under development and raises a "[WIP ERROR]" in debug
 ! mode.
-!
-! Examples
-!
-!```fortran
-! CALL obj%SetFromSTMatrix(VALUE=stmat, itimecompo=1, jtimecompo=2, &
-!                          scale=1.0_DFP, addContribution=math%no)
-!```
-!
-! This example still needs a matching test.
 !
 ! See also: [[obj_SetToSTMatrix]]
 
@@ -2774,15 +2014,6 @@ END INTERFACE
 ! jtimecompo) of obj, or adds scale * VALUE when addContribution is
 ! true. Both matrices must use DOF_FMT. It is not for a rectangle
 ! matrix.
-!
-! Examples
-!
-!```fortran
-! CALL stmat%SetToSTMatrix(VALUE=obj, itimecompo=1, jtimecompo=2, &
-!                          scale=1.0_DFP, addContribution=math%yes)
-!```
-!
-! This example still needs a matching test.
 !
 ! See also: [[obj_SetFromSTMatrix]]
 
@@ -2822,81 +2053,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE MatrixField_Class, ONLY: MatrixField_
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "MatrixField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(MatrixField_) :: obj
-! REAL(DFP) :: row(6), vec(6), found(6)
-! INTEGER(I4B) :: ii
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL obj%Initiate(obj2=u)
-! CALL obj%Set(VALUE=1.0_DFP)
-! vec = [(REAL(ii, DFP), ii=1, 6)]
-!
-! ! Test 1: set a row to a scalar
-! CALL obj%SetRow(globalNode=1, islocal=math%yes, idof=1, scalarVal=2.0_DFP)
-! CALL obj%GetRow(globalNode=1, islocal=math%yes, idof=1, VALUE=row)
-! CALL OK(ALL(ABS(row - [2.0_DFP, 0.0_DFP, 0.0_DFP, 2.0_DFP, 2.0_DFP, &
-!                        2.0_DFP]) .LT. tol), "SetRow scalarVal")
-!
-! ! Test 2: set a row from a vector
-! CALL obj%SetRow(globalNode=5, islocal=math%yes, idof=1, vecVal=vec)
-! CALL obj%GetRow(globalNode=5, islocal=math%yes, idof=1, VALUE=row)
-! CALL OK(ALL(ABS(row - vec) .LT. tol), "SetRow vecVal: full row")
-! CALL obj%SetRow(globalNode=2, islocal=math%yes, idof=1, vecVal=vec)
-! CALL obj%GetRow(globalNode=2, islocal=math%yes, idof=1, VALUE=row)
-! CALL OK(ALL(ABS(row - [0.0_DFP, 2.0_DFP, 3.0_DFP, 0.0_DFP, 5.0_DFP, &
-!                        6.0_DFP]) .LT. tol), "SetRow vecVal: sparsity")
-!
-! ! Test 3: add scale * row to VALUE
-! row = 1.0_DFP
-! CALL obj%GetRow(globalNode=5, islocal=math%yes, idof=1, VALUE=row, &
-!                 scale=2.0_DFP, addContribution=math%yes)
-! CALL OK(ALL(ABS(row - (1.0_DFP + 2.0_DFP * vec)) .LT. tol), &
-!         "GetRow: add 2 * row")
-!
-! ! Test 4: set a row from a node field
-! DO ii = 1, 6
-!   CALL u%Set(globalNode=ii, islocal=math%yes, VALUE=vec(ii))
-! END DO
-! CALL obj%SetRow(globalNode=6, islocal=math%yes, idof=1, nodeFieldVal=u)
-! CALL obj%GetRow(globalNode=6, islocal=math%yes, idof=1, VALUE=row)
-! CALL OK(ALL(ABS(row - vec) .LT. tol), "SetRow nodeFieldVal")
-!
-! ! Test 5: get a row into a node field
-! CALL obj%GetRow(globalNode=1, islocal=math%yes, idof=1, nodeFieldVal=u)
-! DO ii = 1, 6
-!   CALL u%Get(VALUE=found(ii), globalNode=ii, islocal=math%yes)
-! END DO
-! CALL OK(ALL(ABS(found - [2.0_DFP, 0.0_DFP, 0.0_DFP, 2.0_DFP, 2.0_DFP, &
-!                          2.0_DFP]) .LT. tol), "GetRow nodeFieldVal")
-!
-! CALL obj%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|MatrixField/examples/SetRow_test_1.F90)
 !
 ! See also: [[obj_GetRow1]], [[obj_SetColumn1]]
 
@@ -2933,12 +2090,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=5, islocal=math%yes, ivar=1, idof=2, &
-!                 scalarVal=3.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[obj_SetRow1]], [[obj_GetRow2]]
 
@@ -2977,12 +2129,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=1, islocal=math%yes, ivar=1, &
-!                 spacecompo=1, timecompo=1, scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[obj_SetRow1]], [[obj_GetRow3]]
 
@@ -3024,12 +2171,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=1, islocal=math%yes, ivar=1, &
-!                 spacecompo=1, timecompo=[1], scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[obj_SetRow3]], [[obj_GetRow4]]
 
@@ -3071,12 +2213,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=5, islocal=math%yes, ivar=1, &
-!                 spacecompo=[1, 2], timecompo=1, scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[obj_SetRow3]], [[obj_GetRow5]]
 
@@ -3119,12 +2256,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=[5, 6], islocal=math%yes, ivar=1, &
-!                 spacecompo=1, timecompo=[1], vecVal=vec)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[obj_SetRow4]], [[obj_GetRow6]]
 
@@ -3167,12 +2299,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=[5, 6], islocal=math%yes, ivar=1, &
-!                 spacecompo=[1, 2], timecompo=1, scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[obj_SetRow5]], [[obj_GetRow7]]
 
@@ -3219,82 +2346,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE MatrixField_Class, ONLY: MatrixField_
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "MatrixField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(MatrixField_) :: obj
-! REAL(DFP) :: col(6), vec(6), found(6)
-! INTEGER(I4B) :: ii
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL obj%Initiate(obj2=u)
-! CALL obj%Set(VALUE=1.0_DFP)
-! vec = [(REAL(ii, DFP), ii=1, 6)]
-!
-! ! Test 1: set a column to a scalar
-! CALL obj%SetColumn(globalNode=1, islocal=math%yes, idof=1, &
-!                    scalarVal=2.0_DFP)
-! CALL obj%GetColumn(globalNode=1, islocal=math%yes, idof=1, VALUE=col)
-! CALL OK(ALL(ABS(col - [2.0_DFP, 0.0_DFP, 0.0_DFP, 2.0_DFP, 2.0_DFP, &
-!                        2.0_DFP]) .LT. tol), "SetColumn scalarVal")
-!
-! ! Test 2: set a column from a vector
-! CALL obj%SetColumn(globalNode=5, islocal=math%yes, idof=1, vecVal=vec)
-! CALL obj%GetColumn(globalNode=5, islocal=math%yes, idof=1, VALUE=col)
-! CALL OK(ALL(ABS(col - vec) .LT. tol), "SetColumn vecVal: full column")
-! CALL obj%SetColumn(globalNode=2, islocal=math%yes, idof=1, vecVal=vec)
-! CALL obj%GetColumn(globalNode=2, islocal=math%yes, idof=1, VALUE=col)
-! CALL OK(ALL(ABS(col - [0.0_DFP, 2.0_DFP, 3.0_DFP, 0.0_DFP, 5.0_DFP, &
-!                        6.0_DFP]) .LT. tol), "SetColumn vecVal: sparsity")
-!
-! ! Test 3: add scale * column to VALUE
-! col = 1.0_DFP
-! CALL obj%GetColumn(globalNode=5, islocal=math%yes, idof=1, VALUE=col, &
-!                 scale=2.0_DFP, addContribution=math%yes)
-! CALL OK(ALL(ABS(col - (1.0_DFP + 2.0_DFP * vec)) .LT. tol), &
-!         "GetColumn: add 2 * column")
-!
-! ! Test 4: set a column from a node field
-! DO ii = 1, 6
-!   CALL u%Set(globalNode=ii, islocal=math%yes, VALUE=vec(ii))
-! END DO
-! CALL obj%SetColumn(globalNode=6, islocal=math%yes, idof=1, nodeFieldVal=u)
-! CALL obj%GetColumn(globalNode=6, islocal=math%yes, idof=1, VALUE=col)
-! CALL OK(ALL(ABS(col - vec) .LT. tol), "SetColumn nodeFieldVal")
-!
-! ! Test 5: get a column into a node field
-! CALL obj%GetColumn(globalNode=1, islocal=math%yes, idof=1, nodeFieldVal=u)
-! DO ii = 1, 6
-!   CALL u%Get(VALUE=found(ii), globalNode=ii, islocal=math%yes)
-! END DO
-! CALL OK(ALL(ABS(found - [2.0_DFP, 0.0_DFP, 0.0_DFP, 2.0_DFP, 2.0_DFP, &
-!                          2.0_DFP]) .LT. tol), "GetColumn nodeFieldVal")
-!
-! CALL obj%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|MatrixField/examples/SetColumn_test_1.F90)
 !
 ! See also: [[obj_GetColumn1]], [[obj_SetRow1]]
 
@@ -3331,12 +2383,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=5, islocal=math%yes, ivar=1, idof=2, &
-!                    scalarVal=3.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[obj_SetColumn1]], [[obj_GetColumn2]]
 
@@ -3375,12 +2422,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=1, islocal=math%yes, ivar=1, &
-!                    spacecompo=1, timecompo=1, scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[obj_SetColumn1]], [[obj_GetColumn3]]
 
@@ -3423,12 +2465,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=1, islocal=math%yes, ivar=1, &
-!                    spacecompo=1, timecompo=[1], scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[obj_SetColumn3]], [[obj_GetColumn4]]
 
@@ -3471,12 +2508,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=5, islocal=math%yes, ivar=1, &
-!                    spacecompo=[1, 2], timecompo=1, scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[obj_SetColumn3]], [[obj_GetColumn5]]
 
@@ -3519,12 +2551,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=[5, 6], islocal=math%yes, ivar=1, &
-!                    spacecompo=1, timecompo=[1], vecVal=vec)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[obj_SetColumn4]], [[obj_GetColumn6]]
 
@@ -3567,12 +2594,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=[5, 6], islocal=math%yes, ivar=1, &
-!                    spacecompo=[1, 2], timecompo=1, scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[obj_SetColumn5]], [[obj_GetColumn7]]
 
@@ -3615,15 +2637,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! REAL(DFP) :: found(4, 4)
-! INTEGER(I4B) :: nrow, ncol
-! CALL obj%Get(globalNode=[1, 5, 6, 4], islocal=math%yes, VALUE=found, &
-!              nrow=nrow, ncol=ncol, &
-!              storageFMT=TypeFieldOpt%storageFormatDOF)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_2.F90
+! - [test 2](|classes|MatrixField/examples/Set_test_2.F90)
 !
 ! See also: [[obj_Set1]]
 
@@ -3659,12 +2673,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Set_test_1.F90)
 !
 ! See also: [[obj_Set3]]
 
@@ -3700,14 +2709,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! REAL(DFP) :: found(4, 4)
-! INTEGER(I4B) :: nrow, ncol
-! CALL obj%Get(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=math%yes, &
-!              ivar=1, jvar=1, VALUE=found, nrow=nrow, ncol=ncol)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Set4]]
 
@@ -3745,15 +2747,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! REAL(DFP) :: found(2, 2)
-! INTEGER(I4B) :: nrow, ncol
-! CALL obj%Get(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=math%yes, &
-!              ivar=1, jvar=1, idof=2, jdof=2, VALUE=found, nrow=nrow, &
-!              ncol=ncol)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Set5]]
 
@@ -3796,12 +2790,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, ivar=1, &
-!              jvar=1, idof=2, jdof=1, VALUE=val)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Set6]]
 
@@ -3841,13 +2830,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, ivar=1, &
-!              jvar=1, ispacecompo=2, itimecompo=1, jspacecompo=1, &
-!              jtimecompo=1, VALUE=val)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Set7]]
 
@@ -3893,16 +2876,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! REAL(DFP) :: found(2, 2)
-! INTEGER(I4B) :: nrow, ncol
-! CALL obj%Get(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=math%yes, &
-!              ivar=1, jvar=1, ispacecompo=1, itimecompo=1, &
-!              jspacecompo=1, jtimecompo=1, VALUE=found, nrow=nrow, &
-!              ncol=ncol)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Set8]]
 
@@ -3955,15 +2929,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetRow(globalNode=1, islocal=math%yes, idof=1, VALUE=row)
-! CALL obj%GetRow(globalNode=1, islocal=math%yes, idof=1, VALUE=row, &
-!                 scale=2.0_DFP, addContribution=math%yes)
-! CALL obj%GetRow(globalNode=1, islocal=math%yes, idof=1, &
-!                 nodeFieldVal=u)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_1.F90
+! - [test 1](|classes|MatrixField/examples/SetRow_test_1.F90)
 !
 ! See also: [[obj_SetRow1]], [[obj_GetColumn1]]
 
@@ -4003,12 +2969,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetRow(globalNode=5, islocal=math%yes, ivar=1, idof=2, &
-!                 VALUE=row)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[obj_GetRow1]], [[obj_SetRow2]]
 
@@ -4050,12 +3011,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetRow(globalNode=1, islocal=math%yes, ivar=1, &
-!                 spacecompo=1, timecompo=1, VALUE=row)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[obj_GetRow1]], [[obj_SetRow3]]
 
@@ -4100,14 +3056,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! row = 0.0_DFP
-! CALL obj%GetRow(globalNode=1, islocal=math%yes, ivar=1, &
-!                 spacecompo=1, timecompo=[1], VALUE=row, &
-!                 addContribution=math%yes)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[obj_GetRow3]], [[obj_SetRow4]]
 
@@ -4152,14 +3101,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! row = 0.0_DFP
-! CALL obj%GetRow(globalNode=5, islocal=math%yes, ivar=1, &
-!                 spacecompo=[1, 2], timecompo=1, VALUE=row, &
-!                 addContribution=math%yes)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[obj_GetRow3]], [[obj_SetRow5]]
 
@@ -4205,14 +3147,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! row = 0.0_DFP
-! CALL obj%GetRow(globalNode=[5, 6], islocal=math%yes, ivar=1, &
-!                 spacecompo=1, timecompo=[1], VALUE=row, &
-!                 addContribution=math%yes)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[obj_GetRow4]], [[obj_SetRow6]]
 
@@ -4258,14 +3193,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! row = 0.0_DFP
-! CALL obj%GetRow(globalNode=[5, 6], islocal=math%yes, ivar=1, &
-!                 spacecompo=[1, 2], timecompo=1, VALUE=row, &
-!                 addContribution=math%yes)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[obj_GetRow5]], [[obj_SetRow7]]
 
@@ -4314,15 +3242,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetColumn(globalNode=1, islocal=math%yes, idof=1, VALUE=col)
-! CALL obj%GetColumn(globalNode=1, islocal=math%yes, idof=1, &
-!                    VALUE=col, scale=2.0_DFP, addContribution=math%yes)
-! CALL obj%GetColumn(globalNode=1, islocal=math%yes, idof=1, &
-!                    nodeFieldVal=u)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_1.F90
+! - [test 1](|classes|MatrixField/examples/SetColumn_test_1.F90)
 !
 ! See also: [[obj_SetColumn1]], [[obj_GetRow1]]
 
@@ -4362,12 +3282,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetColumn(globalNode=5, islocal=math%yes, ivar=1, idof=2, &
-!                    VALUE=col)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[obj_GetColumn1]], [[obj_SetColumn2]]
 
@@ -4409,12 +3324,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetColumn(globalNode=1, islocal=math%yes, ivar=1, &
-!                    spaceCompo=1, timeCompo=1, VALUE=col)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[obj_GetColumn1]], [[obj_SetColumn3]]
 
@@ -4460,14 +3370,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! col = 0.0_DFP
-! CALL obj%GetColumn(globalNode=1, islocal=math%yes, ivar=1, &
-!                    spaceCompo=1, timeCompo=[1], VALUE=col, &
-!                    addContribution=math%yes)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[obj_GetColumn3]], [[obj_SetColumn4]]
 
@@ -4513,14 +3416,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! col = 0.0_DFP
-! CALL obj%GetColumn(globalNode=5, islocal=math%yes, ivar=1, &
-!                    spaceCompo=[1, 2], timeCompo=1, VALUE=col, &
-!                    addContribution=math%yes)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[obj_GetColumn3]], [[obj_SetColumn5]]
 
@@ -4566,14 +3462,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! col = 0.0_DFP
-! CALL obj%GetColumn(globalNode=[5, 6], islocal=math%yes, ivar=1, &
-!                    spaceCompo=1, timeCompo=[1], VALUE=col, &
-!                    addContribution=math%yes)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[obj_GetColumn4]], [[obj_SetColumn6]]
 
@@ -4619,14 +3508,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! col = 0.0_DFP
-! CALL obj%GetColumn(globalNode=[5, 6], islocal=math%yes, ivar=1, &
-!                    spaceCompo=[1, 2], timeCompo=1, VALUE=col, &
-!                    addContribution=math%yes)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[obj_GetColumn5]], [[obj_SetColumn7]]
 
@@ -4670,46 +3552,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE MatrixField_Class, ONLY: MatrixField_
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "MatrixField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(MatrixField_) :: obj
-! REAL(DFP) :: val
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL obj%Initiate(obj2=u)
-!
-! CALL obj%Set(VALUE=2.0_DFP)
-! CALL obj%Scal(a=3.0_DFP)
-! CALL OK(ALL(ABS(obj%mat%A - 6.0_DFP) .LT. tol), "Scal: all entries")
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=1, &
-!              jdof=1, VALUE=val)
-! CALL OK(ABS(val - 6.0_DFP) .LT. tol, "Scal: (5,6) = 3 * 2")
-!
-! CALL obj%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|MatrixField/examples/Scal_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Scal(obj, a)
