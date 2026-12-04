@@ -20,16 +20,16 @@
 ! summary: An abstract class for solving system of linear equation.
 
 MODULE AbstractLinSolver_Class
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixField_
 USE AbstractNodeField_Class, ONLY: AbstractNodeField_
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP, I4B, LGT
+USE HDF5File_Class, ONLY: HDF5File_
+USE LinSolverOpt_Class, ONLY: LinSolverOpt_, TypeLinSolverOpt
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
-USE LinSolverOpt_Class, ONLY: TypeLinSolverOpt, LinSolverOpt_
-USE BaseType, ONLY: math => TypeMathOpt
 
 IMPLICIT NONE
 
@@ -80,7 +80,7 @@ TYPE, ABSTRACT :: AbstractLinSolver_
   !! norm Residual
   REAL(DFP) :: error0 = 0.0_DFP
   !! initial error res or sol
-  REAL(DFP) :: error = 0.0_DFP
+  REAL(DFP) :: ERROR = 0.0_DFP
   !! final error in res of sol
   TYPE(LinSolverOpt_) :: opt
   !! Linear solver option
@@ -311,7 +311,7 @@ END INTERFACE AbstractLinSolverDeallocate
 INTERFACE
   MODULE SUBROUTINE obj_SetParam( &
     obj, isInitiated, engine, solverName, ierr, preconditionOption, iter, &
-    maxIter, atol, rtol, tol, normRes, error0, error, convergenceIn, &
+    maxIter, atol, rtol, tol, normRes, error0, ERROR, convergenceIn, &
     convergenceType, relativeToRHS, krylovSubspaceSize, globalNumRow, &
     globalNumColumn, localNumRow, localNumColumn, scale, initx_zeros, &
     bicgstab_ell, sor_omega, p_name, p_ilu_lfil, p_ilu_mbloc, p_ilu_droptol, &
@@ -349,7 +349,7 @@ INTERFACE
     !! norm Residual
     REAL(DFP), OPTIONAL, INTENT(IN) :: error0
     !! initial error res or sol
-    REAL(DFP), OPTIONAL, INTENT(IN) :: error
+    REAL(DFP), OPTIONAL, INTENT(IN) :: ERROR
     !! final error in res of sol
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: convergenceIn
     !! convergence in residual or solution
@@ -473,7 +473,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE obj_GetParam( &
     obj, isInitiated, engine, solverName, ierr, preconditionOption, iter, &
-    maxIter, atol, rtol, tol, normRes, error0, error, convergenceIn, &
+    maxIter, atol, rtol, tol, normRes, error0, ERROR, convergenceIn, &
     convergenceType, relativeToRHS, krylovSubspaceSize, globalNumRow, &
     globalNumColumn, localNumRow, localNumColumn, scale, initx_zeros, &
     bicgstab_ell, sor_omega, p_name, p_ilu_lfil, p_ilu_mbloc, p_ilu_droptol, &
@@ -511,7 +511,7 @@ INTERFACE
     !! norm Residual
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: error0
     !! initial error res or sol
-    REAL(DFP), OPTIONAL, INTENT(INOUT) :: error
+    REAL(DFP), OPTIONAL, INTENT(INOUT) :: ERROR
     !! final error in res of sol
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: convergenceIn
     !! convergence in residual or solution

@@ -17,12 +17,10 @@
 !
 
 MODULE LisOmpEngine_Class
-USE GlobalData, ONLY: I4B, DFP, LGT
 USE AbstractEngine_Class, ONLY: AbstractEngine_
 USE ExceptionHandler_Class, ONLY: e
-
+USE GlobalData, ONLY: DFP, I4B, LGT
 IMPLICIT NONE
-
 PRIVATE
 
 #ifdef DEBUG_VER

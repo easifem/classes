@@ -17,12 +17,11 @@
 !
 
 MODULE AbstractEngine_Class
-USE GlobalData, ONLY: I4B, DFP, LGT
 USE ExceptionHandler_Class, ONLY: e
-
+USE GlobalData, ONLY: DFP, I4B, LGT
 IMPLICIT NONE
-
 PRIVATE
+
 PUBLIC :: AbstractEngine_
 
 #ifdef DEBUG_VER

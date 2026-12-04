@@ -20,12 +20,13 @@
 ! summary: Native linear solver
 
 MODULE LinSolver_Class
-USE GlobalData, ONLY: I4B, DFP, LGT
-USE ExceptionHandler_Class, ONLY: e
+USE AbstractLinSolver_Class, ONLY: AbstractLinSolver_
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixField_
 USE AbstractNodeField_Class, ONLY: AbstractNodeField_
-USE AbstractLinSolver_Class, ONLY: AbstractLinSolver_
-
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 
 PRIVATE
