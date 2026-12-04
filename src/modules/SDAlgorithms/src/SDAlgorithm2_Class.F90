@@ -21,7 +21,6 @@ USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP, I4B, LGT
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
-
 IMPLICIT NONE
 
 PRIVATE
@@ -381,7 +380,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_GeneralizedAlphaMethod(obj, rhoInf, alphaM, &
-                                               alphaF, beta, gamma, form)
+                                               alphaF, beta, gamma, FORM)
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     REAL(DFP), OPTIONAL, INTENT(IN) :: rhoInf
@@ -395,7 +394,7 @@ INTERFACE
     !! Default is (1 - alphaM + alphaF)**2/4
     REAL(DFP), OPTIONAL, INTENT(IN) :: gamma
     !! Default is 1/2 - alphaM + alphaF
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: form
+    CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
     !! "U" (default) or "A"
   END SUBROUTINE obj_GeneralizedAlphaMethod
 END INTERFACE

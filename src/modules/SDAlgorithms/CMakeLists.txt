@@ -17,6 +17,8 @@
 
 set(src_path "${CMAKE_CURRENT_LIST_DIR}/src/")
 target_sources(
-  ${PROJECT_NAME}
-  PRIVATE ${src_path}/SDAlgorithms.F90 ${src_path}/SDAlgorithm1_Class.F90
-          ${src_path}/SDAlgorithm2_Class.F90)
+    ${PROJECT_NAME}
+    PRIVATE
+        ${src_path}/SDAlgorithm1_Class.F90
+        ${src_path}/SDAlgorithm2_Class.F90
+)
