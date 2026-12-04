@@ -371,7 +371,14 @@ END INTERFACE
 ! If `dbcPtrs` is present, the routine also makes a LIS matrix for the
 ! submatrix `submat`. It shares `submat%A` and uses the zero-based
 ! arrays `submat_lis_ia` and `submat_lis_ja`.
+! The routine first frees the LIS submatrix of an earlier call.
 ! If `dbcPtrs` is absent, the routine keeps the current LIS submatrix.
+! It still sees the new values, because the parent routine refills
+! `submat%A` in place.
+!
+! Changes:
+!   - 2026-12-04: Free the LIS submatrix of an earlier call before
+!     making a new one.
 !
 ! Examples
 !
@@ -447,7 +454,8 @@ END INTERFACE
 ! date: 2023-12-14
 ! summary: Get the submatrix of the Dirichlet columns
 !
-! This routine is under development. It always raises a "[WIP ERROR]".
+! This routine is under development. It raises a "[WIP ERROR]" in
+! debug mode.
 !
 ! See also: [[obj_ApplyDirichletBC1]]
 

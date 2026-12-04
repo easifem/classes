@@ -14,6 +14,10 @@
 !- Without addContribution it computes y = S x.
 !- With isTranspose = .TRUE. it uses S^T. Only the columns 1 and 2 of S
 !  are nonzero, so S^T x = [16, 16, 0, 0, 0, 0].
+!- After 2 A is assembled again, ApplyDirichletBC() without dbcPtrs
+!  refills S in place, and the LIS submatrix sees the new values.
+!- A second call with dbcPtrs = [1] frees the old LIS submatrix and
+!  makes a new one with the column 1 of A only.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -39,7 +43,6 @@ TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(ScalarFieldLis_) :: x, y
 TYPE(MatrixFieldLis_) :: obj
-REAL(DFP) :: ke(4, 4)
 INTEGER(I4B) :: ii
 
 CALL e%SetQuietMode(math%yes)
@@ -54,14 +57,7 @@ DO ii = 1, 6
   CALL x%Set(globalNode=ii, islocal=math%yes, VALUE=REAL(ii, DFP))
 END DO
 
-CALL obj%Set(VALUE=0.0_DFP)
-ke = 1.0_DFP
-CALL obj%Set(globalNode=[1, 5, 6, 4], islocal=math%yes, VALUE=ke, &
-             storageFMT=TypeFieldOpt%storageFormatDOF, &
-             addContribution=math%yes)
-CALL obj%Set(globalNode=[5, 2, 3, 6], islocal=math%yes, VALUE=ke, &
-             storageFMT=TypeFieldOpt%storageFormatDOF, &
-             addContribution=math%yes)
+CALL Assemble(obj, 1.0_DFP)
 
 ! Test 1: apply DBC to the matrix
 BLOCK
@@ -107,6 +103,30 @@ BLOCK
           "ApplyDirichletBCToRHS: y = 2 S^T x")
 END BLOCK
 
+! Test 5: assemble 2 A again and apply the stored DBC
+BLOCK
+  CALL Assemble(obj, 2.0_DFP)
+  CALL obj%ApplyDirichletBC()
+  CALL y%Set(VALUE=0.0_DFP)
+  CALL obj%ApplyDirichletBCToRHS(x=x, y=y)
+  CALL OK(ALL(ABS(GetValues(y) - 2.0_DFP * rhs) .LT. tol), &
+          "stored DBC: y = S x with S of 2 A")
+END BLOCK
+
+! Test 6: apply DBC again with other dbcPtrs
+BLOCK
+  REAL(DFP), PARAMETER :: col1(6) = [1.0_DFP, 0.0_DFP, 0.0_DFP, &
+                                     1.0_DFP, 1.0_DFP, 1.0_DFP]
+
+  CALL Assemble(obj, 1.0_DFP)
+  CALL obj%ApplyDirichletBC(dbcPtrs=[1])
+  CALL OK(obj%tdbcPtrs .EQ. 1, "new dbcPtrs: tdbcPtrs = 1")
+  CALL y%Set(VALUE=0.0_DFP)
+  CALL obj%ApplyDirichletBCToRHS(x=x, y=y)
+  CALL OK(ALL(ABS(GetValues(y) - col1) .LT. tol), &
+          "new dbcPtrs: y = S x with the column 1 of A")
+END BLOCK
+
 CALL obj%DEALLOCATE()
 CALL y%DEALLOCATE()
 CALL x%DEALLOCATE()
@@ -116,6 +136,23 @@ CALL dom%DEALLOCATE()
 CALL lis%DEALLOCATE()
 
 CONTAINS
+
+! Assemble s times a unit element matrix on both elements
+SUBROUTINE Assemble(mat, s)
+  TYPE(MatrixFieldLis_), INTENT(INOUT) :: mat
+  REAL(DFP), INTENT(IN) :: s
+
+  REAL(DFP) :: ke(4, 4)
+
+  ke = 1.0_DFP
+  CALL mat%Set(VALUE=0.0_DFP)
+  CALL mat%Set(globalNode=[1, 5, 6, 4], islocal=math%yes, VALUE=ke, &
+               storageFMT=TypeFieldOpt%storageFormatDOF, scale=s, &
+               addContribution=math%yes)
+  CALL mat%Set(globalNode=[5, 2, 3, 6], islocal=math%yes, VALUE=ke, &
+               storageFMT=TypeFieldOpt%storageFormatDOF, scale=s, &
+               addContribution=math%yes)
+END SUBROUTINE Assemble
 
 ! Values of a field at the nodes 1, ..., 6
 FUNCTION GetValues(fld) RESULT(ans)

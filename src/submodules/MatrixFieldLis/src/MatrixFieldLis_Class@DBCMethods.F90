@@ -24,7 +24,6 @@ USE CSRMatrix_Method, ONLY: CSRMatrix_GetNNZ => GetNNZ
 USE Display_Method, ONLY: ToString
 USE InputUtility, ONLY: Input
 USE ReallocateUtility, ONLY: Reallocate
-
 IMPLICIT NONE
 
 #include "lisf.h"
@@ -40,7 +39,7 @@ MODULE PROCEDURE obj_ApplyDirichletBC1
 CHARACTER(*), PARAMETER :: myName = "obj_ApplyDirichletBC1()"
 #endif
 
-LOGICAL(LGT) :: isok, isDBCPtrsPresent
+LOGICAL(LGT) :: isDBCPtrsPresent
 INTEGER(I4B) :: ierr, submat_nnz
 
 #ifdef DEBUG_VER
@@ -52,10 +51,8 @@ CALL obj%MatrixField_%ApplyDirichletBC(dbcPtrs=dbcPtrs)
 
 IF (.NOT. obj%isSubmatInit) THEN
 
+  ! no submatrix initialized, returning
 #ifdef DEBUG_VER
-  CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                    'no submatrix initialized, returning')
-
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
@@ -66,10 +63,7 @@ END IF
 isDBCPtrsPresent = PRESENT(dbcPtrs)
 IF (.NOT. isDBCPtrsPresent) THEN
 
-#ifdef DEBUG_VER
-  CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                    'dbcPtrs not present, there is not need to initiate submatrix, returning')
-#endif
+! dbcPtrs not present, there is not need to initiate submatrix, returning
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -79,8 +73,23 @@ IF (.NOT. isDBCPtrsPresent) THEN
   RETURN
 END IF
 
-CALL lis_matrix_create(obj%comm, obj%submat_lis_ptr, ierr)
+! free the LIS submatrix of an earlier call; the parent has rebuilt
+! submat with new arrays
+IF (obj%submat_lis_ptr .NE. 0) THEN
+  CALL lis_matrix_unset(obj%submat_lis_ptr, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
 
+  CALL lis_matrix_destroy(obj%submat_lis_ptr, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+  obj%submat_lis_ptr = 0
+END IF
+
+CALL lis_matrix_create(obj%comm, obj%submat_lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -95,10 +104,8 @@ submat_nnz = CSRMatrix_GetNNZ(obj%submat)
 obj%submat_lis_ia = obj%submat%csr%ia - 1
 obj%submat_lis_ja = obj%submat%csr%ja - 1
 
-CALL lis_matrix_set_csr( &
-  submat_nnz, obj%submat_lis_ia, obj%submat_lis_ja, obj%submat%a, &
-  obj%submat_lis_ptr, ierr)
-
+CALL lis_matrix_set_csr(submat_nnz, obj%submat_lis_ia, obj%submat_lis_ja, &
+                        obj%submat%a, obj%submat_lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -111,7 +118,6 @@ CALL CHKERR(ierr)
 
 CALL lis_matrix_get_range(obj%submat_lis_ptr, obj%submat_is, obj%submat_ie, &
                           ierr)
-
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -127,9 +133,24 @@ END PROCEDURE obj_ApplyDirichletBC1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetDirichletBCSubMat
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetDirichletBCSubMat()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
 CALL e%RaiseError(modName//'::'//myName//' - '// &
                   '[WIP ERROR] :: This routine is under development')
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetDirichletBCSubMat
 
 !----------------------------------------------------------------------------
