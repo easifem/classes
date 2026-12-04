@@ -145,7 +145,6 @@ END PROCEDURE obj_Initiate1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Initiate2
-USE BlockNodeField_Class, ONLY: BlockNodeField_
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
 #endif
@@ -202,9 +201,14 @@ ncol = colObj%SIZE()
 CALL CSRMatrix_Initiate(obj=obj%mat, nrow=nrow, ncol=ncol, idof=rowObj%dof, &
                         jdof=colObj%dof, matrixProp=matrixProp)
 
+obj%isRectangle = nrow .NE. ncol
+
+! the rows of obj are the dofs of rowObj
+obj%local_n = rowObj%local_n
 isok = obj%local_n .EQ. 0
 IF (isok) obj%local_n = nrow
 
+obj%global_n = rowObj%global_n
 isok = obj%global_n .EQ. 0
 IF (isok) obj%global_n = nrow
 

@@ -513,24 +513,32 @@ END INTERFACE
 ! date: 2026-11-11
 ! summary: Initiate a matrix field from a row and a column node field
 !
-! Make the matrix A of y = A * x, where y = rowObj and x = colObj are
-! node fields. A has rowObj%SIZE() rows and colObj%SIZE() columns, and
-! its storage is UNSYM.
+! This routine makes the matrix `A` of `y = A x`.
+! `y = rowObj` and `x = colObj` are node fields.
+! `A` has `rowObj%SIZE()` rows and `colObj%SIZE()` columns.
+! Its storage is `"UNSYM"`.
 !
 ! The steps are:
 !
-! - deallocate obj if it is initiated;
-! - copy the common data (name, engine, fieldType, ...) from colObj;
-! - initiate the CSR matrix with the DOF_ of rowObj (rows) and colObj
-!   (columns);
-! - set local_n and global_n to the number of rows if they are zero;
-! - point rowFedof, rowGeoFedof to the FEDOF of rowObj, and colFedof,
-!   colGeoFedof to the FEDOF of colObj;
-! - set the sparsity pattern with the FEDOF SetSparsity for two FEDOF on
-!   the same mesh, and finish it.
+! 1. Deallocate `obj` if it is initiated.
+! 2. Copy the common data, for example the name and the engine, from
+!    `colObj`.
+! 3. Initiate the CSR matrix with the DOF of `rowObj` for the rows and
+!    the DOF of `colObj` for the columns.
+! 4. Set `isRectangle` to true if the number of rows and columns differ.
+! 5. Take `local_n` and `global_n` from `rowObj`.
+!    If they are zero, use the number of rows.
+! 6. Point `rowFedof` and `rowGeoFedof` to the FEDOF of `rowObj`.
+!    Point `colFedof` and `colGeoFedof` to the FEDOF of `colObj`.
+! 7. Set the sparsity pattern from the two FEDOF on the same mesh.
 !
-! rowObj and colObj must be initiated, have the same engine and the same
-! mesh, and must not be BlockNodeField_.
+! `rowObj` and `colObj` must be initiated.
+! They must have the same engine and the same mesh.
+! They must not be a [[BlockNodeField_]].
+!
+! Changes:
+!   - 2026-12-04: Set `isRectangle`. Take `local_n` and `global_n` from
+!     `rowObj` instead of `colObj`.
 !
 ! Examples
 !

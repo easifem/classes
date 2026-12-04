@@ -18,6 +18,9 @@
 ! neighbour-cell couplings: each element gives a 4 x 4 block, and
 ! nnz = 2 * 4 * 4 = 32. obj takes the name of colObj ("u"), and its row
 ! and column FEDOF pointers point to the fedof of u1 and u2.
+!
+! obj is a rectangle matrix, so isRectangle is true. Its local_n and
+! global_n are the number of rows, 8.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -53,6 +56,9 @@ CALL OK(ASSOCIATED(obj%rowFedof, u1fedof), &
         "Initiate2: rowFedof is u1 fedof")
 CALL OK(ASSOCIATED(obj%colFedof, u2fedof), &
         "Initiate2: colFedof is u2 fedof")
+CALL OK(obj%isRectangle, "Initiate2: isRectangle")
+CALL OK(obj%local_n .EQ. 8, "Initiate2: local_n = 8")
+CALL OK(obj%global_n .EQ. 8, "Initiate2: global_n = 8")
 
 CALL done_testing()
 CALL obj%DEALLOCATE()
