@@ -19,10 +19,9 @@
 ! summary: This module contains matrix vector method for [[MatrixField_]]
 
 SUBMODULE(MatrixFieldLis_Class) MatVecMethods
+USE BaseType, ONLY: math => TypeMathOpt
 USE GlobalData, ONLY: INT64
 USE InputUtility, ONLY: Input
-USE BaseType, ONLY: math => TypeMathOpt
-
 IMPLICIT NONE
 
 #include "lisf.h"
@@ -111,24 +110,33 @@ IF (addContribution0) THEN
   CALL CHKERR(ierr)
 #endif
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 END IF
 
 IF (isTranspose0) THEN
   CALL lis_matvech(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
+ELSE
+  CALL lis_matvec(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
+END IF
+
+#ifdef DEBUG_VER
+CALL CHKERR(ierr)
+#endif
+
+! y = scale * op(A) x
+IF (scale0 .NE. math%one) THEN
+  CALL lis_vector_scale(scale0, y%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
 
-  RETURN
 END IF
-
-CALL lis_matvec(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
-
-#ifdef DEBUG_VER
-CALL CHKERR(ierr)
-#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

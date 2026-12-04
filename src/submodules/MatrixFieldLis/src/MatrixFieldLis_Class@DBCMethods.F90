@@ -141,7 +141,7 @@ MODULE PROCEDURE obj_ApplyDirichletBCToRHS
 CHARACTER(*), PARAMETER :: myName = "obj_ApplyDirichletBCToRHS()"
 #endif
 
-LOGICAL(LGT) :: addContribution0
+LOGICAL(LGT) :: addContribution0, isTranspose0
 INTEGER(I4B) :: ierr
 INTEGER(INT64) :: temp_lis_ptr
 REAL(DFP) :: scale0
@@ -152,6 +152,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 addContribution0 = Input(option=addContribution, default=math%no)
+isTranspose0 = Input(option=isTranspose, default=math%no)
 scale0 = Input(option=scale, default=math%one)
 
 IF (addContribution0) THEN
@@ -162,14 +163,10 @@ IF (addContribution0) THEN
   CALL CHKERR(ierr)
 #endif
 
-  ! computing matvec Ax into temp_lis_ptr
-  CALL lis_matvec(obj%submat_lis_ptr, x%lis_ptr, temp_lis_ptr, ierr)
+  ! temp = op(S) x
+  CALL SubmatMatvec(temp_lis_ptr)
 
-#ifdef DEBUG_VER
-  CALL CHKERR(ierr)
-#endif
-
-  ! y = y + scale * Ax
+  ! y = y + scale * op(S) x
   CALL lis_vector_axpy(scale0, temp_lis_ptr, y%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
@@ -190,16 +187,42 @@ IF (addContribution0) THEN
   RETURN
 END IF
 
-CALL lis_matvec(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
+! y = scale * op(S) x
+CALL SubmatMatvec(y%lis_ptr)
+
+IF (scale0 .NE. math%one) THEN
+  CALL lis_vector_scale(scale0, y%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
-CALL CHKERR(ierr)
+  CALL CHKERR(ierr)
 #endif
+
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
+
+CONTAINS
+
+! ans = op(S) x, where S is the LIS submatrix of the Dirichlet columns
+SUBROUTINE SubmatMatvec(ans)
+  INTEGER(INT64), INTENT(INOUT) :: ans
+  !! LIS vector of the result
+
+  IF (isTranspose0) THEN
+    CALL lis_matvech(obj%submat_lis_ptr, x%lis_ptr, ans, ierr)
+  ELSE
+    CALL lis_matvec(obj%submat_lis_ptr, x%lis_ptr, ans, ierr)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+END SUBROUTINE SubmatMatvec
+
 END PROCEDURE obj_ApplyDirichletBCToRHS
 
 !----------------------------------------------------------------------------
