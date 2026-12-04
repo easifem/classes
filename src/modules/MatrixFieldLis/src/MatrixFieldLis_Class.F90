@@ -84,6 +84,8 @@ CONTAINS
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate1 => obj_Initiate1
   !! Initiate from a node field or a matrix field
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate2 => obj_Initiate2
+  !! Initiate from a row and a column node field
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Deallocate the field
   FINAL :: obj_Final
@@ -172,6 +174,56 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: usePointer
     !! passed to the Initiate method of `MatrixField_`
   END SUBROUTINE obj_Initiate1
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                Initiate@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-04
+! summary: Initiate a LIS matrix field from a row and a column node field
+!
+! This routine makes the matrix `A` of `y = A x`.
+! `y = rowObj` and `x = colObj` are LIS node fields.
+! `A` has `rowObj%SIZE()` rows and `colObj%SIZE()` columns.
+! It can be a rectangle matrix.
+!
+! 1. It initiates the [[MatrixField_]] part of `obj`.
+!    See [[MatrixField_:obj_Initiate2]] for the rules.
+! 2. It creates a LIS matrix with `local_n` rows on this process and
+!    `global_n` rows in total.
+!    These are the rows of `rowObj`.
+! 3. It stores the zero-based CSR arrays in `lis_ia` and `lis_ja`.
+! 4. It gives these arrays and `mat%A` to the LIS matrix and assembles
+!    it.
+! 5. It reads back the sizes and the row range `is`, `ie` from LIS.
+!
+! The LIS matrix shares `mat%A`. Later changes of the values by `Set`
+! also apply to the LIS matrix.
+!
+! @note
+! A LIS matrix stores one size, the number of rows.
+! The column indices of a rectangle matrix go up to the number of
+! columns.
+! This works for the serial and OpenMP engines.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|MatrixFieldLis/examples/Initiate_test_2.F90)
+!
+! See also: [[obj_Initiate1]], [[obj_Deallocate]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Initiate2(obj, rowObj, colObj)
+    CLASS(MatrixFieldLis_), INTENT(INOUT) :: obj
+    !! LIS matrix field A of y = A x
+    CLASS(AbstractNodeField_), INTENT(INOUT) :: rowObj
+    !! LIS node field y; gives the rows of obj
+    CLASS(AbstractNodeField_), INTENT(INOUT) :: colObj
+    !! LIS node field x; gives the columns, the name and the engine
+  END SUBROUTINE obj_Initiate2
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -324,9 +376,20 @@ END INTERFACE
 ! `x` and `y` are node fields with a LIS engine. Initiate both before
 ! the call. The routine uses their LIS vectors.
 !
+! @warning
+! Do not use `isTranspose` with a rectangle matrix.
+! LIS treats the matrix as square in the transpose product.
+! It writes `nrow` entries into `y`, which has `ncol` entries.
+! This gives wrong values or overwrites memory.
+! In debug mode the routine raises an error instead.
+! The product `y = A x` works for a rectangle matrix.
+! @endwarning
+!
 ! Changes:
 !   - 2026-12-04: Without `addContribution`, the routine now multiplies
 !     the product by `scale`, as in [[MatrixField_]].
+!   - 2026-12-04: Raise an error in debug mode for `isTranspose` with a
+!     rectangle matrix.
 !
 ! Formula:
 !   $$ y = \alpha y + s \, \mathrm{op}(A) x $$
@@ -335,6 +398,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MatrixFieldLis/examples/Matvec_test_1.F90)
+! - [test 2](|classes|MatrixFieldLis/examples/Initiate_test_2.F90)
+!   with a rectangle matrix
 !
 ! See also: [[MatrixField_:obj_Matvec2]]
 
@@ -348,7 +413,8 @@ INTERFACE
     CLASS(AbstractNodeField_), INTENT(INOUT) :: y
     !! output LIS node field in y = A x, initiated by the caller
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isTranspose
-    !! if true, use the transpose of A; default false
+    !! if true, use the transpose of A; default false;
+    !! not allowed for a rectangle matrix
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale * A x to y; default false
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale

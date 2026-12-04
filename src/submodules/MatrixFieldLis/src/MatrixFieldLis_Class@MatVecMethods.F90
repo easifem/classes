@@ -75,6 +75,14 @@ isTranspose0 = Input(option=isTranspose, default=math%no)
 addContribution0 = Input(option=addContribution, default=math%no)
 scale0 = Input(option=scale, default=math%one)
 
+! lis_matvech assumes a square matrix: y = A^T x needs y with ncol
+! entries, but LIS writes nrow entries
+#ifdef DEBUG_VER
+isok = .NOT. (obj%isRectangle .AND. isTranspose0)
+CALL AssertError1(isok, myName, &
+                  "isTranspose is not supported for a rectangle matrix")
+#endif
+
 IF (addContribution0) THEN
   CALL lis_vector_duplicate(y%lis_ptr, temp_lis_ptr, ierr)
 
