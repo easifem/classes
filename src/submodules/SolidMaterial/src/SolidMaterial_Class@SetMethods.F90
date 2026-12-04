@@ -100,6 +100,7 @@ END IF
 CALL SolidMaterialFreeModel(obj)
 obj%stressStrainModel => model
 model => NULL()
+CALL obj%CheckModelInputs()
 END PROCEDURE obj_SetStressStrainModel
 
 !----------------------------------------------------------------------------

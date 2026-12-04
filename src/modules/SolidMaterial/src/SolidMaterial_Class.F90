@@ -34,6 +34,10 @@
 ! `GetInfinitesimalStrainModelPointer` give pointers that do not own the
 ! model: do not deallocate them.
 !
+! A material has at most one model. The inputs of the model are properties
+! of the same material. `CheckModelInputs` checks this when the model is
+! imported or handed over.
+!
 !@warning
 ! Do not copy a material with an intrinsic assignment: the copy would
 ! share the model, and both would free it.
@@ -44,18 +48,20 @@
 !     frees it; new `SetStressStrainModel` and
 !     `GetInfinitesimalStrainModelPointer`. In toml the key `name` of the
 !     table of the model selects the model (classes#664).
+!   - 2026-12-04: `CheckModelInputs`; `ImportFromToml` and
+!     `SetStressStrainModel` call it.
 
 MODULE SolidMaterial_Class
-USE GlobalData, ONLY: I4B, LGT, DFP
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
+USE AbstractDomain_Class, ONLY: AbstractDomain_
 USE AbstractInfinitesimalStrainModel_Class, ONLY: &
   AbstractInfinitesimalStrainModel_
 USE AbstractMaterial_Class, ONLY: AbstractMaterial_
 USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
-USE MeshSelection_Class, ONLY: MeshSelectionPointer_, MeshSelection_
-USE AbstractDomain_Class, ONLY: AbstractDomain_
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP, I4B, LGT
+USE HDF5File_Class, ONLY: HDF5File_
+USE MeshSelection_Class, ONLY: MeshSelection_, MeshSelectionPointer_
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 
@@ -84,8 +90,6 @@ PUBLIC :: SolidMaterialNamesFromToml
 !> authors: Vikas Sharma, Ph. D.
 ! date: 1 Oct 2021
 ! summary: SolidMaterial class for material modeling of solids
-!
-!# SolidMaterial_
 !
 ! SolidMaterial class is a child of AbstractMaterial_.
 ! It is used for modeling the behavior of solids.
@@ -123,6 +127,10 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: SetStressStrainModel => &
     obj_SetStressStrainModel
   !! Hand a model over to the material
+
+  ! @ModelMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: CheckModelInputs => obj_CheckModelInputs
+  !! Check that the inputs of the model are properties of the material
 END TYPE SolidMaterial_
 
 !----------------------------------------------------------------------------
@@ -456,6 +464,42 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                            CheckModelInputs@ModelMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-04
+! summary: Check that the inputs of the model are properties of the material
+!
+! The model names a property of the material for each of its inputs. An
+! example is `youngsModulusName = "E"` in the toml table of the model. For
+! each input of the model the method checks that:
+!
+! - a required input has a property name;
+! - the material has a property with this name;
+! - the property gives as many values as the input needs: 1 for a
+!   `Scalar`, `numReturns` for a `Vector`, the product of `returnShape`
+!   for a `Matrix`.
+!
+! Each failure is a `[CONFIG ERROR]`, also in Release builds. A given input
+! that the model does not use gives a warning. The method does nothing if
+! the material has no model or a model outside the infinitesimal strain
+! family. `ImportFromToml` and `SetStressStrainModel` call it. The rules of
+! a kernel, for example the kinds of properties it accepts, stay in the
+! kernel.
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/CheckModelInputs_test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_CheckModelInputs(obj)
+    CLASS(SolidMaterial_), INTENT(INOUT) :: obj
+    !! solid material with its model
+  END SUBROUTINE obj_CheckModelInputs
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                                           Import@HDFMethods
 !----------------------------------------------------------------------------
 
@@ -515,6 +559,28 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
 ! summary:  Initiate SolidMaterial_ from the toml table
+!
+! The value of `stressStrainModel` names a table inside the table of the
+! material. Its key `name` selects the model (default: the name of the
+! table), and the model reads the table. Without `stressStrainModel` the
+! material has no model. After the import `CheckModelInputs` checks that
+! the inputs of the model are properties of the material.
+!
+!```toml
+![solid1]
+!name = "steel"
+!propNames = ["E", "nu"]
+!stressStrainModel = "model1"
+!
+![solid1.model1]
+!name = "vonMises"
+!youngsModulusName = "E"
+!poissonRatioName = "nu"
+!```
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/ImportFromToml_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, region, dom)

@@ -1,0 +1,125 @@
+# Solid materials for CheckModelInputs_test_1: the model of each material
+# names properties of the material for its inputs.
+
+# all inputs are properties of the material
+[good]
+name = "good"
+propNames = ["E", "nu"]
+stressStrainModel = "model"
+
+[good.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 200.0
+
+[good.nu]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.3
+
+[good.model]
+name = "linearElastic"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+
+# the model names nu, the material has no property nu
+[missingProperty]
+name = "missingProperty"
+propNames = ["E"]
+stressStrainModel = "model"
+
+[missingProperty.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 200.0
+
+[missingProperty.model]
+name = "linearElastic"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+
+# von Mises needs the yield stress, the model does not name it
+[missingRequired]
+name = "missingRequired"
+propNames = ["E", "nu"]
+stressStrainModel = "model"
+
+[missingRequired.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 200.0
+
+[missingRequired.nu]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.3
+
+[missingRequired.model]
+name = "vonMises"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+
+# orthotropic elasticity needs 3 values of E, the property gives 1
+[wrongSize]
+name = "wrongSize"
+propNames = ["E", "nu", "G"]
+stressStrainModel = "model"
+
+[wrongSize.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 2.0
+
+[wrongSize.nu]
+returnType = "Vector"
+argType = "Constant"
+value = [0.3, 0.25, 0.15]
+
+[wrongSize.G]
+returnType = "Vector"
+argType = "Constant"
+value = [0.4, 0.8, 0.4]
+
+[wrongSize.model]
+name = "linearElastic"
+elasticity = "orthotropic"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+shearModulusName = "G"
+
+# three elastic constants: the model uses the first two
+[unusedInput]
+name = "unusedInput"
+propNames = ["E", "nu", "K"]
+stressStrainModel = "model"
+
+[unusedInput.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 200.0
+
+[unusedInput.nu]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.3
+
+[unusedInput.K]
+returnType = "Scalar"
+argType = "Constant"
+value = 160.0
+
+[unusedInput.model]
+name = "linearElastic"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+bulkModulusName = "K"
+
+# no stressStrainModel: nothing to check
+[noModel]
+name = "noModel"
+propNames = ["E"]
+
+[noModel.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 1.0

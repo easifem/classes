@@ -92,6 +92,7 @@ CALL GetValue(table=node, key="name", VALUE=modelName, &
 obj%stressStrainModel => SolidMechanicsModelFactory(modelName%chars())
 IF (ASSOCIATED(obj%stressStrainModel)) THEN
   CALL obj%stressStrainModel%ImportFromToml(table=node)
+  CALL obj%CheckModelInputs()
 END IF
 
 node => NULL()
