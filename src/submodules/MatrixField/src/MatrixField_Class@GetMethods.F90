@@ -23,6 +23,11 @@ SUBMODULE(MatrixField_Class) GetMethods
 USE CSRMatrix_Method, ONLY: CSRMatrix_Size => Size
 USE CSRMatrix_Method, ONLY: CSRMatrix_Shape => Shape
 USE CSRMatrix_Method, ONLY: GetValue
+USE Display_Method, ONLY: ToString
+USE DOF_Method, ONLY: OPERATOR(.Names.)
+USE DOF_Method, ONLY: OPERATOR(.spacecomponents.)
+USE DOF_Method, ONLY: OPERATOR(.timecomponents.)
+USE DOF_Method, ONLY: OPERATOR(.tNames.)
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -46,10 +51,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
+! physical variables of the rows
+ans = .tNames. obj%mat%csr%idof
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -58,23 +61,38 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetTotalPhysicalVars
 
 !----------------------------------------------------------------------------
-!                                                        GetTotalPhysicalVars
+!                                                            GetPhysicalNames
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetPhysicalNames
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetPhysicalNames()"
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: aint
 #endif
+CHARACTER(1), ALLOCATABLE :: names(:)
+INTEGER(I4B) :: ii
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! names of the physical variables of the rows
+names = .Names. obj%mat%csr%idof
+
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+aint = SIZE(ans)
+isok = SIZE(names) .EQ. aint
+CALL AssertError1(isok, myName, &
+                  'The size of ans ('//ToString(aint)// &
+                  ') is not same as total physical variables = '// &
+                  ToString(SIZE(names)))
 #endif
+
+DO ii = 1, SIZE(names)
+  ans(ii) = names(ii)
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -89,6 +107,7 @@ END PROCEDURE obj_GetPhysicalNames
 MODULE PROCEDURE obj_GetSpaceCompo
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetSpaceCompo()"
+LOGICAL(LGT) :: isok
 #endif
 
 #ifdef DEBUG_VER
@@ -97,9 +116,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+isok = tPhysicalVars .EQ. (.tNames. obj%mat%csr%idof)
+CALL AssertError1(isok, myName, &
+                  'tPhysicalVars is not same as total physical variables')
 #endif
+
+! space components of the physical variables of the rows
+ans = .spacecomponents. obj%mat%csr%idof
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -114,6 +137,7 @@ END PROCEDURE obj_GetSpaceCompo
 MODULE PROCEDURE obj_GetTimeCompo
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetTimeCompo()"
+LOGICAL(LGT) :: isok
 #endif
 
 #ifdef DEBUG_VER
@@ -122,9 +146,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+isok = tPhysicalVars .EQ. (.tNames. obj%mat%csr%idof)
+CALL AssertError1(isok, myName, &
+                  'tPhysicalVars is not same as total physical variables')
 #endif
+
+! time components of the physical variables of the rows
+ans = .timecomponents. obj%mat%csr%idof
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

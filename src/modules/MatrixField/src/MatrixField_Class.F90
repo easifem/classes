@@ -877,11 +877,24 @@ END INTERFACE
 ! date: 2026-01-07
 ! summary: Get the number of physical variables
 !
-! This function implements the deferred method of [[AbstractField_]].
-! It is under development and raises a "[WIP ERROR]" in debug mode.
+! This function returns the number of physical variables.
+!
+! The physical variables of a matrix field are those of its rows, that
+! is of the row DOF `mat%csr%idof`. For a rectangle matrix they belong
+! to the row field.
+!
+! Changes:
+!   - 2026-12-05: Implemented; the routine no longer raises a WIP error
+!     (easifem/classes#710).
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of physical variables
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/GetTotalPhysicalVars_test_1.F90)
+!
+! See also: [[obj_GetPhysicalNames]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalPhysicalVars(obj) RESULT(ans)
@@ -900,8 +913,23 @@ END INTERFACE
 ! date: 2026-01-07
 ! summary: Get the names of the physical variables
 !
-! This routine implements the deferred method of [[AbstractField_]].
-! It is under development and raises a "[WIP ERROR]" in debug mode.
+! This routine returns the names of the physical variables in `ans`.
+! Each name is one character.
+!
+! The physical variables of a matrix field are those of its rows, that
+! is of the row DOF `mat%csr%idof`. For a rectangle matrix they belong
+! to the row field.
+!
+! `ans` must have one entry per physical variable, see
+! [[obj_GetTotalPhysicalVars]].
+!
+! Changes:
+!   - 2026-12-05: Implemented; the routine no longer raises a WIP error
+!     (easifem/classes#710).
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/GetTotalPhysicalVars_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_GetPhysicalNames(obj, ans)
@@ -920,11 +948,25 @@ END INTERFACE
 ! date: 2026-01-07
 ! summary: Get the space components of the physical variables
 !
-! This function implements the deferred method of [[AbstractField_]].
-! It is under development and raises a "[WIP ERROR]" in debug mode.
+! This function returns the number of space components of each
+! physical variable.
+!
+! The physical variables of a matrix field are those of its rows, that
+! is of the row DOF `mat%csr%idof`. For a rectangle matrix they belong
+! to the row field.
+!
+! Changes:
+!   - 2026-12-05: Implemented; the routine no longer raises a WIP error
+!     (easifem/classes#710).
 !
 ! Returns:
 !   ans : INTEGER(I4B)(tPhysicalVars) - number of space components
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/GetTotalPhysicalVars_test_1.F90)
+!
+! See also: [[obj_GetTimeCompo]]
 
 INTERFACE
   MODULE FUNCTION obj_GetSpaceCompo(obj, tPhysicalVars) RESULT(ans)
@@ -945,11 +987,25 @@ END INTERFACE
 ! date: 2026-01-07
 ! summary: Get the time components of the physical variables
 !
-! This function implements the deferred method of [[AbstractField_]].
-! It is under development and raises a "[WIP ERROR]" in debug mode.
+! This function returns the number of time components of each
+! physical variable.
+!
+! The physical variables of a matrix field are those of its rows, that
+! is of the row DOF `mat%csr%idof`. For a rectangle matrix they belong
+! to the row field.
+!
+! Changes:
+!   - 2026-12-05: Implemented; the routine no longer raises a WIP error
+!     (easifem/classes#710).
 !
 ! Returns:
 !   ans : INTEGER(I4B)(tPhysicalVars) - number of time components
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/GetTotalPhysicalVars_test_1.F90)
+!
+! See also: [[obj_GetSpaceCompo]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTimeCompo(obj, tPhysicalVars) RESULT(ans)
