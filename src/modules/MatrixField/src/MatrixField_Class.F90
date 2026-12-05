@@ -1138,6 +1138,12 @@ END INTERFACE
 ! [[VectorField_]]. Both fields must use the degrees of freedom of the
 ! matrix field.
 !
+! @note
+! `x` and `y` must use the `NATIVE_SERIAL` engine. The routine reads
+! their values directly, and LIS node fields do not give this access.
+! For LIS node fields use [[MatrixFieldLis_]].
+! @endnote
+!
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/Matvec_test_1.F90)
@@ -1202,7 +1208,12 @@ END INTERFACE
 ! summary: Solve (LU) sol = rhs with node fields
 !
 ! This routine is [[obj_ILUSOLVE1]] with node fields for sol and rhs.
-! It is available for the NATIVE_SERIAL engine only.
+! It needs the `NATIVE_SERIAL` engine.
+!
+! @note
+! `sol` and `rhs` must use the `NATIVE_SERIAL` engine. The routine reads
+! their values directly, and LIS node fields do not give this access.
+! @endnote
 !
 ! See also: [[obj_ILUSOLVE1]]
 
@@ -1476,6 +1487,12 @@ END INTERFACE
 ! @note
 ! Use this routine only for a square matrix, see
 ! [[obj_ApplyDirichletBC1]].
+! @endnote
+!
+! @note
+! `x` and `y` must use the `NATIVE_SERIAL` engine. The routine reads
+! their values directly, and LIS node fields do not give this access.
+! For LIS node fields use [[MatrixFieldLis_]].
 ! @endnote
 !
 ! Examples
