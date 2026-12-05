@@ -132,6 +132,11 @@ CLASS IS (MatrixField_)
     obj%subIndices(ii) = obj2%subIndices(ii)
   END DO
 
+  ! Dirichlet state: dbcPtrs and subIndices may be longer than used
+  obj%tdbcPtrs = obj2%tdbcPtrs
+  obj%tsubIndices = obj2%tsubIndices
+  obj%isSubmatInit = obj2%isSubmatInit
+
 END SELECT
 
 #ifdef DEBUG_VER

@@ -469,14 +469,18 @@ END INTERFACE
 !  matrix with one row per degree of freedom of obj2, in DOF_FMT. The
 !  matrix property is "UNSYM" and the sparsity pattern comes from the
 !  FEDOF of obj2. All entries are zero.
-!- If obj2 is a [[MatrixField_]], it copies mat, submat, pmat, dbcPtrs
-!  and subIndices from obj2.
+!- If obj2 is a [[MatrixField_]], it copies `mat`, `submat`, `pmat`,
+!  `dbcPtrs` and `subIndices` from obj2. It also copies the Dirichlet
+!  state `tdbcPtrs`, `tsubIndices` and `isSubmatInit`.
+!  `ApplyDirichletBC()` on the copy then uses the stored `dbcPtrs`.
 !
 ! obj2 must be initiated.
 !
 ! Changes:
 !   - 2026-11-09: The CSR matrix is created with matrixProp "UNSYM".
 !   - 2026-11-11: Set rowFedof and colFedof (square matrix) from obj2.
+!   - 2026-12-04: Copy `tdbcPtrs`, `tsubIndices` and `isSubmatInit`
+!     from a [[MatrixField_]] (easifem/classes#703).
 !
 ! Examples
 !
@@ -486,6 +490,8 @@ END INTERFACE
 !   from a vector field, and by copying
 ! - [test 3](|classes|MatrixField/examples/Initiate_test_3.F90)
 !   twice, from different node fields
+! - [test 5](|classes|MatrixField/examples/Initiate_test_5.F90)
+!   by copying after the Dirichlet boundary condition
 !
 ! See also: [[obj_Deallocate]], [[AbstractNodeField_]]
 

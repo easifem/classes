@@ -150,13 +150,21 @@ END INTERFACE
 ! 4. It gives these arrays and `mat%A` to the LIS matrix and assembles
 !    it.
 ! 5. It reads back the sizes and the row range `is`, `ie` from LIS.
+! 6. If `obj2` is a matrix field with the Dirichlet submatrix, it also
+!    makes the LIS submatrix of `obj`.
 !
 ! The LIS matrix shares `mat%A`. Later changes of the values by `Set`
 ! also apply to the LIS matrix.
 !
+! Changes:
+!   - 2026-12-04: Make the LIS submatrix when the copy has the
+!     Dirichlet submatrix (easifem/classes#703).
+!
 ! Examples
 !
 ! - [test 1](|classes|MatrixFieldLis/examples/Initiate_test_1.F90)
+! - [test 3](|classes|MatrixFieldLis/examples/Initiate_test_3.F90)
+!   by copying after the Dirichlet boundary condition
 !
 ! See also: [[obj_Deallocate]], [[MatrixField_]]
 
@@ -234,7 +242,8 @@ END INTERFACE
 ! date: 2023-03-30
 ! summary: Deallocate a LIS matrix field
 !
-! This routine frees the LIS matrix and the LIS submatrix.
+! This routine frees the LIS matrix and, if it exists, the LIS
+! submatrix.
 ! It deallocates the zero-based index arrays and resets the submatrix
 ! data.
 ! Then it deallocates the [[MatrixField_]] part of `obj`.

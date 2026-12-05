@@ -82,6 +82,42 @@ CALL lis_matrix_get_range(obj%lis_ptr, obj%is, obj%ie, ierr)
 CALL CHKERR(ierr)
 #endif
 
+! A copy of a matrix field with the Dirichlet submatrix also needs
+! its own LIS submatrix
+IF (obj%isSubmatInit) THEN
+  CALL lis_matrix_create(obj%comm, obj%submat_lis_ptr, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+  CALL lis_matrix_set_size(obj%submat_lis_ptr, obj%local_n, &
+                           obj%global_n, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+  nnz = GetNNZ(obj%submat)
+  obj%submat_lis_ia = obj%submat%csr%ia - 1
+  obj%submat_lis_ja = obj%submat%csr%ja - 1
+
+  CALL lis_matrix_set_csr(nnz, obj%submat_lis_ia, obj%submat_lis_ja, &
+                          obj%submat%a, obj%submat_lis_ptr, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+  CALL lis_matrix_assemble(obj%submat_lis_ptr, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+  CALL lis_matrix_get_range(obj%submat_lis_ptr, obj%submat_is, &
+                            obj%submat_ie, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+END IF
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
@@ -185,7 +221,8 @@ IF (isok) THEN
 #endif
 END IF
 
-isok = obj%IsSubmatInitiated()
+! the LIS submatrix exists only if it was made
+isok = obj%submat_lis_ptr .NE. 0
 IF (isok) THEN
   CALL lis_matrix_unset(obj%submat_lis_ptr, ierr)
 
