@@ -527,38 +527,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_Set11
 
 !----------------------------------------------------------------------------
-!                                                          SetFromSTMatrix
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_SetFromSTMatrix
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_SetFromSTMatrix()"
-LOGICAL(LGT) :: isok
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-isok = .NOT. obj%isRectangle
-CALL AssertError1(isok, myName, &
-                  'This routine is not for rectangle matrix.')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_SetFromSTMatrix
-
-!----------------------------------------------------------------------------
 !                                                             SetToSTMatrix
 !----------------------------------------------------------------------------
 

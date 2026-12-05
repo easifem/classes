@@ -129,31 +129,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_ApplyDirichletBC1
 
 !----------------------------------------------------------------------------
-!                                                             GetDBCSubMat
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetDirichletBCSubMat
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetDirichletBCSubMat()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_GetDirichletBCSubMat
-
-!----------------------------------------------------------------------------
 !                                                       ApplyDBCToRHS
 !----------------------------------------------------------------------------
 

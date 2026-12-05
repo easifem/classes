@@ -78,6 +78,8 @@ PUBLIC :: AbstractMatrixFieldSetFEDOF
 !   - 2026-12-05: Added the workspace `tempVec` and `isTempVecInUse`.
 !     GetRow and GetColumn take `obj` with `INTENT(INOUT)`, because
 !     they use `tempVec` (easifem/classes#704).
+!   - 2026-12-05: Removed the deferred method `GetDirichletBCSubMat`
+!     (easifem/classes#710).
 !
 ! See also: [[MatrixField_]], [[AbstractNodeField_]]
 
@@ -195,9 +197,6 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: SymLargestEigenVal => &
     obj_SymLargestEigenVal
   !! Largest eigenvalues of a symmetric matrix
-  PROCEDURE(obj_GetDirichletBCSubMat), DEFERRED, PUBLIC, PASS(obj) :: &
-    GetDirichletBCSubMat
-  !! Get the submatrix of the Dirichlet columns
   PROCEDURE(obj_ApplyDirichletBCToRHS), DEFERRED, PUBLIC, PASS(obj) :: &
     ApplyDirichletBCtoRHS
   !! Add the Dirichlet boundary condition correction to a rhs
@@ -1083,29 +1082,6 @@ INTERFACE
     REAL(DFP) :: ans(nev)
     !! largest eigenvalues
   END FUNCTION obj_SymLargestEigenVal
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                      GetDirichletBCSubMat
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2023-12-14
-! summary: Get the submatrix of the Dirichlet columns
-!
-! This routine returns in submat the columns of the matrix that belong
-! to the Dirichlet degrees of freedom.
-!
-! See also: [[MatrixField_:obj_GetDirichletBCSubMat]]
-
-ABSTRACT INTERFACE
-  SUBROUTINE obj_GetDirichletBCSubMat(obj, submat)
-    IMPORT :: AbstractMatrixField_, I4B
-    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
-    !! matrix field
-    CLASS(AbstractMatrixField_), INTENT(INOUT) :: submat
-    !! submatrix of the Dirichlet columns
-  END SUBROUTINE obj_GetDirichletBCSubMat
 END INTERFACE
 
 !----------------------------------------------------------------------------

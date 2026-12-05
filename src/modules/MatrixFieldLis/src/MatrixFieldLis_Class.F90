@@ -65,6 +65,10 @@ CHARACTER(*), PRIVATE, PARAMETER :: modName = "MatrixFieldLis_Class"
 ! Use node fields with a LIS engine, for example `ScalarFieldLis_`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-05: Removed `GetDirichletBCSubMat`
+!     (easifem/classes#710).
+!
 ! See also: [[MatrixField_]], [[AbstractMatrixField_]]
 
 TYPE, EXTENDS(MatrixField_) :: MatrixFieldLis_
@@ -109,9 +113,6 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ApplyDirichletBCtoRHS => &
     obj_ApplyDirichletBCToRHS
   !! Apply the Dirichlet boundary condition to a rhs
-  PROCEDURE, PUBLIC, PASS(obj) :: GetDirichletBCSubMat => &
-    obj_GetDirichletBCSubMat
-  !! Get the submatrix of the Dirichlet columns
 END TYPE MatrixFieldLis_
 
 !----------------------------------------------------------------------------
@@ -540,28 +541,6 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale * S x to y; default false
   END SUBROUTINE obj_ApplyDirichletBCToRHS
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                            GetDirichletBCSubMat@DBCMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2023-12-14
-! summary: Get the submatrix of the Dirichlet columns
-!
-! This routine is under development. It raises a "[WIP ERROR]" in
-! debug mode.
-!
-! See also: [[obj_ApplyDirichletBC1]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_GetDirichletBCSubMat(obj, submat)
-    CLASS(MatrixFieldLis_), INTENT(INOUT) :: obj
-    !! LIS matrix field
-    CLASS(AbstractMatrixField_), INTENT(INOUT) :: submat
-    !! submatrix of the Dirichlet columns
-  END SUBROUTINE obj_GetDirichletBCSubMat
 END INTERFACE
 
 !----------------------------------------------------------------------------

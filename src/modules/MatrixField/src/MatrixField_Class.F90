@@ -158,6 +158,10 @@ END INTERFACE
 ! columns of `mat` for these degrees of freedom in `submat`. Then
 ! [[obj_ApplyDirichletBCToRHS]] uses `submat` to correct the rhs.
 !
+! Changes:
+!   - 2026-12-05: Removed `GetDirichletBCSubMat` and `SetFromSTMatrix`
+!     (easifem/classes#710).
+!
 ! See also: [[AbstractMatrixField_]], [[CSRMatrix_]]
 
 TYPE, EXTENDS(AbstractMatrixField_) :: MatrixField_
@@ -298,8 +302,6 @@ CONTAINS
   !! Set a block of nodes and space components to a scalar
   PROCEDURE, PUBLIC, PASS(obj) :: Set11 => obj_Set11
   !! Set or add another matrix field
-  PROCEDURE, PUBLIC, PASS(obj) :: SetFromSTMatrix => obj_SetFromSTMatrix
-  !! Set a time block of a space-time matrix into `obj`
   PROCEDURE, PUBLIC, PASS(obj) :: SetToSTMatrix => obj_SetToSTMatrix
   !! Set a space matrix into a time block of `obj`
 
@@ -383,9 +385,6 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ApplyDirichletBCtoRHS => &
     obj_ApplyDirichletBCToRHS
   !! Apply the Dirichlet boundary condition to a rhs
-  PROCEDURE, PUBLIC, PASS(obj) :: GetDirichletBCSubMat => &
-    obj_GetDirichletBCSubMat
-  !! Get the submatrix of the Dirichlet columns
 
   ! @UnaryMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Scal => obj_Scal
@@ -1582,26 +1581,6 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                            GetDirichletBCSubMat@DBCMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2023-12-14
-! summary: Get the submatrix of the Dirichlet columns
-!
-! This routine is under development and raises a "[WIP ERROR]" in debug
-! mode.
-
-INTERFACE
-  MODULE SUBROUTINE obj_GetDirichletBCSubMat(obj, submat)
-    CLASS(MatrixField_), INTENT(INOUT) :: obj
-    !! matrix field
-    CLASS(AbstractMatrixField_), INTENT(INOUT) :: submat
-    !! submatrix of the Dirichlet columns
-  END SUBROUTINE obj_GetDirichletBCSubMat
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                           Set@SetMethod
 !----------------------------------------------------------------------------
 
@@ -2137,42 +2116,6 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-12-16
-! summary: Set a time block of a space-time matrix into obj
-!
-! `obj` is a space matrix and `VALUE` is a space-time matrix with the same
-! space components. This routine takes the block (`itimecompo`,
-! `jtimecompo`) of `VALUE` and sets it in `obj`, or adds scale times it when
-! `addContribution` is true. It is not for a rectangle matrix.
-!
-! This routine is under development and raises a "[WIP ERROR]" in debug
-! mode.
-!
-! See also: [[obj_SetToSTMatrix]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_SetFromSTMatrix( &
-    obj, VALUE, itimecompo, jtimecompo, scale, addContribution)
-    CLASS(MatrixField_), INTENT(INOUT) :: obj
-    !! space matrix field
-    CLASS(MatrixField_), INTENT(INOUT) :: VALUE
-    !! space-time matrix field
-    INTEGER(I4B), INTENT(IN) :: itimecompo
-    !! time component of the rows of the block in `VALUE`
-    INTEGER(I4B), INTENT(IN) :: jtimecompo
-    !! time component of the columns of the block in `VALUE`
-    REAL(DFP), INTENT(IN) :: scale
-    !! scale of the block
-    LOGICAL(LGT), INTENT(IN) :: addContribution
-    !! if true, add scale times the block to `obj`
-  END SUBROUTINE obj_SetFromSTMatrix
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                             Set@SetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2023-12-16
 ! summary: Set a space matrix into a time block of obj
 !
 ! `obj` is a space-time matrix and `VALUE` is a space matrix with the same
@@ -2180,8 +2123,6 @@ END INTERFACE
 ! `jtimecompo`) of `obj`, or adds scale * `VALUE` when `addContribution` is
 ! true. Both matrices must use `DOF_FMT`. It is not for a rectangle
 ! matrix.
-!
-! See also: [[obj_SetFromSTMatrix]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetToSTMatrix( &
