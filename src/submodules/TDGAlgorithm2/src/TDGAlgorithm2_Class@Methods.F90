@@ -36,6 +36,7 @@ USE ProductUtility, ONLY: OuterProd_
 USE QuadraturePoint_Method, ONLY: QuadPoint_Initiate => Initiate
 USE QuadraturePoint_Method, ONLY: Quad_Size => SIZE
 USE QuadraturePoint_Method, ONLY: Quad_Display => Display
+USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 CONTAINS
 
@@ -67,6 +68,7 @@ obj%isInit = math%yes
 
 obj%nrow = elemsd%nns
 obj%ncol = obj%nrow
+CALL obj%AllocateData(nnt=obj%nrow, nips=elemsd%nips)
 
 IF (PRESENT(alpha)) THEN
   obj%alpha = alpha
@@ -215,7 +217,7 @@ END SUBROUTINE GetWt
 SUBROUTINE GetAt(obj, elemsd, facetElemsd)
   CLASS(TDGAlgorithm2_), INTENT(INOUT) :: obj
   TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
-  REAL(DFP) :: temp(MAX_ORDER_TIME), areal
+  REAL(DFP) :: temp(obj%nrow), areal
   INTEGER(I4B) :: nrow, ncol, tsize, ii
 
   nrow = obj%nrow
@@ -257,7 +259,7 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
                subsetRefTime(1, 2), scale
   TYPE(ElemShapeData_) :: linearElemsd, subsetElemsd
   TYPE(QuadraturePoint_) :: quad, subsetQuad
-  CLASS(AbstractOneDimFE_), POINTER :: subfe => NULL()
+  CLASS(AbstractOneDimFE_), POINTER :: subfe
   CHARACTER(:), ALLOCATABLE :: ipType, baseType
 
   nrow = obj%nrow
@@ -326,7 +328,104 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
   obj%bt(1:nrow, 1:ncol) = tmpBt(1:nrow, 1:ncol) + &
                            (1.0_DFP - obj%alpha) * obj%bt(1:nrow, 1:ncol)
 
+  ! subfe is allocated by OneDimFEFactory
+  CALL subfe%DEALLOCATE()
+  DEALLOCATE (subfe)
+  subfe => NULL()
+
 END SUBROUTINE GetBt
+
+!----------------------------------------------------------------------------
+!                                                               AllocateData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_AllocateData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_AllocateData()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL Reallocate(obj%initialGuess, nnt + 3)
+CALL Reallocate(obj%jumpDis, nnt + 3)
+CALL Reallocate(obj%jumpVel, nnt + 3)
+CALL Reallocate(obj%dis, nnt + 3)
+CALL Reallocate(obj%vel, nnt + 3)
+CALL Reallocate(obj%acc, nnt + 3)
+
+CALL Reallocate(obj%initialGuess_zero, nnt + 3)
+CALL Reallocate(obj%jumpDis_zero, nnt + 3)
+CALL Reallocate(obj%jumpVel_zero, nnt + 3)
+CALL Reallocate(obj%dis_zero, nnt + 3)
+CALL Reallocate(obj%vel_zero, nnt + 3)
+CALL Reallocate(obj%acc_zero, nnt + 3)
+
+CALL Reallocate(obj%mt, nnt, nnt)
+CALL Reallocate(obj%ct, nnt, nnt)
+CALL Reallocate(obj%kt, nnt, nnt)
+CALL Reallocate(obj%wt, nnt, nnt)
+CALL Reallocate(obj%wmt, nnt, nnt)
+CALL Reallocate(obj%bt, nnt, nips)
+
+CALL Reallocate(obj%bt_left, nnt)
+CALL Reallocate(obj%bt_right, nnt)
+CALL Reallocate(obj%at, nips)
+CALL Reallocate(obj%tat, nnt)
+obj%at_left = math%zero
+obj%at_right = math%zero
+
+CALL Reallocate(obj%rhs_m_u1, nnt)
+CALL Reallocate(obj%rhs_m_v1, nnt)
+CALL Reallocate(obj%rhs_m_a1, nnt)
+CALL Reallocate(obj%rhs_k_u1, nnt)
+CALL Reallocate(obj%rhs_k_v1, nnt)
+CALL Reallocate(obj%rhs_k_a1, nnt)
+CALL Reallocate(obj%rhs_c_u1, nnt)
+CALL Reallocate(obj%rhs_c_v1, nnt)
+CALL Reallocate(obj%rhs_c_a1, nnt)
+
+CALL Reallocate(obj%rhs_m_u1_zero, nnt)
+CALL Reallocate(obj%rhs_m_v1_zero, nnt)
+CALL Reallocate(obj%rhs_m_a1_zero, nnt)
+CALL Reallocate(obj%rhs_k_u1_zero, nnt)
+CALL Reallocate(obj%rhs_k_v1_zero, nnt)
+CALL Reallocate(obj%rhs_k_a1_zero, nnt)
+CALL Reallocate(obj%rhs_c_u1_zero, nnt)
+CALL Reallocate(obj%rhs_c_v1_zero, nnt)
+CALL Reallocate(obj%rhs_c_a1_zero, nnt)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_AllocateData
+
+!----------------------------------------------------------------------------
+!                                                               SetZeroFlags
+!----------------------------------------------------------------------------
+
+! Sets flag to true where a is zero within a relative tolerance.
+! The first nhead entries are compared with 1. The other entries are
+! compared with the largest absolute value among them.
+
+PURE SUBROUTINE SetZeroFlags(a, flag, nhead)
+  REAL(DFP), INTENT(IN) :: a(:)
+  LOGICAL(LGT), INTENT(INOUT) :: flag(:)
+  INTEGER(I4B), INTENT(IN) :: nhead
+
+  REAL(DFP), PARAMETER :: zeroTol = 1.0E-12_DFP
+  REAL(DFP) :: scale
+  INTEGER(I4B) :: n
+
+  n = SIZE(a)
+  flag(1:nhead) = ABS(a(1:nhead)) .LE. zeroTol
+  IF (n .LE. nhead) RETURN
+  scale = MAXVAL(ABS(a(nhead + 1:n)))
+  flag(nhead + 1:n) = ABS(a(nhead + 1:n)) .LE. zeroTol * scale
+END SUBROUTINE SetZeroFlags
 
 !----------------------------------------------------------------------------
 !                                                                   MakeZeros
@@ -337,28 +436,26 @@ MODULE PROCEDURE obj_MakeZeros
 CHARACTER(*), PARAMETER :: myName = "obj_MakeZeros()"
 #endif
 
-REAL(DFP), PARAMETER :: myzero = 0.0_DFP
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-obj%initialGuess_zero = obj%initialGuess .approxeq. myzero
-obj%jumpDis_zero = obj%jumpDis .approxeq. myzero
-obj%jumpVel_zero = obj%jumpVel .approxeq. myzero
-obj%dis_zero = obj%dis .approxeq. myzero
-obj%vel_zero = obj%vel .approxeq. myzero
-obj%acc_zero = obj%acc .approxeq. myzero
-obj%rhs_m_u1_zero = obj%rhs_m_u1 .approxeq. myzero
-obj%rhs_m_v1_zero = obj%rhs_m_v1 .approxeq. myzero
-obj%rhs_m_a1_zero = obj%rhs_m_a1 .approxeq. myzero
-obj%rhs_c_u1_zero = obj%rhs_c_u1 .approxeq. myzero
-obj%rhs_c_v1_zero = obj%rhs_c_v1 .approxeq. myzero
-obj%rhs_c_a1_zero = obj%rhs_c_a1 .approxeq. myzero
-obj%rhs_k_u1_zero = obj%rhs_k_u1 .approxeq. myzero
-obj%rhs_k_v1_zero = obj%rhs_k_v1 .approxeq. myzero
-obj%rhs_k_a1_zero = obj%rhs_k_a1 .approxeq. myzero
+CALL SetZeroFlags(obj%initialGuess, obj%initialGuess_zero, 3)
+CALL SetZeroFlags(obj%jumpDis, obj%jumpDis_zero, 3)
+CALL SetZeroFlags(obj%jumpVel, obj%jumpVel_zero, 3)
+CALL SetZeroFlags(obj%dis, obj%dis_zero, 3)
+CALL SetZeroFlags(obj%vel, obj%vel_zero, 3)
+CALL SetZeroFlags(obj%acc, obj%acc_zero, 3)
+CALL SetZeroFlags(obj%rhs_m_u1, obj%rhs_m_u1_zero, 0)
+CALL SetZeroFlags(obj%rhs_m_v1, obj%rhs_m_v1_zero, 0)
+CALL SetZeroFlags(obj%rhs_m_a1, obj%rhs_m_a1_zero, 0)
+CALL SetZeroFlags(obj%rhs_c_u1, obj%rhs_c_u1_zero, 0)
+CALL SetZeroFlags(obj%rhs_c_v1, obj%rhs_c_v1_zero, 0)
+CALL SetZeroFlags(obj%rhs_c_a1, obj%rhs_c_a1_zero, 0)
+CALL SetZeroFlags(obj%rhs_k_u1, obj%rhs_k_u1_zero, 0)
+CALL SetZeroFlags(obj%rhs_k_v1, obj%rhs_k_v1_zero, 0)
+CALL SetZeroFlags(obj%rhs_k_a1, obj%rhs_k_a1_zero, 0)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -387,56 +484,48 @@ obj%alpha = math%one
 obj%nrow = math%zero_i
 obj%ncol = math%zero_i
 
-obj%initialGuess = math%zero
-obj%initialGuess_zero = math%yes
-
-obj%jumpDis = math%zero
-obj%jumpDis_zero = math%yes
-
-obj%jumpVel = math%zero
-obj%jumpVel_zero = math%yes
-
-obj%dis = math%zero
-obj%dis_zero = math%yes
-
-obj%vel = math%zero
-obj%vel_zero = math%yes
-
-obj%acc = math%zero
-obj%acc_zero = math%yes
-
-obj%mt = math%zero
-obj%ct = math%zero
-obj%bt = math%zero
-obj%bt_right = math%zero
-obj%bt_left = math%zero
-obj%wt = math%zero
-obj%wmt = math%zero
-obj%at = math%zero
-obj%at_right = math%zero
+IF (ALLOCATED(obj%initialGuess)) DEALLOCATE (obj%initialGuess)
+IF (ALLOCATED(obj%jumpDis)) DEALLOCATE (obj%jumpDis)
+IF (ALLOCATED(obj%jumpVel)) DEALLOCATE (obj%jumpVel)
+IF (ALLOCATED(obj%dis)) DEALLOCATE (obj%dis)
+IF (ALLOCATED(obj%vel)) DEALLOCATE (obj%vel)
+IF (ALLOCATED(obj%acc)) DEALLOCATE (obj%acc)
+IF (ALLOCATED(obj%initialGuess_zero)) DEALLOCATE (obj%initialGuess_zero)
+IF (ALLOCATED(obj%jumpDis_zero)) DEALLOCATE (obj%jumpDis_zero)
+IF (ALLOCATED(obj%jumpVel_zero)) DEALLOCATE (obj%jumpVel_zero)
+IF (ALLOCATED(obj%dis_zero)) DEALLOCATE (obj%dis_zero)
+IF (ALLOCATED(obj%vel_zero)) DEALLOCATE (obj%vel_zero)
+IF (ALLOCATED(obj%acc_zero)) DEALLOCATE (obj%acc_zero)
+IF (ALLOCATED(obj%mt)) DEALLOCATE (obj%mt)
+IF (ALLOCATED(obj%ct)) DEALLOCATE (obj%ct)
+IF (ALLOCATED(obj%kt)) DEALLOCATE (obj%kt)
+IF (ALLOCATED(obj%wt)) DEALLOCATE (obj%wt)
+IF (ALLOCATED(obj%wmt)) DEALLOCATE (obj%wmt)
+IF (ALLOCATED(obj%bt)) DEALLOCATE (obj%bt)
+IF (ALLOCATED(obj%bt_left)) DEALLOCATE (obj%bt_left)
+IF (ALLOCATED(obj%bt_right)) DEALLOCATE (obj%bt_right)
+IF (ALLOCATED(obj%at)) DEALLOCATE (obj%at)
+IF (ALLOCATED(obj%tat)) DEALLOCATE (obj%tat)
+IF (ALLOCATED(obj%rhs_m_u1)) DEALLOCATE (obj%rhs_m_u1)
+IF (ALLOCATED(obj%rhs_m_v1)) DEALLOCATE (obj%rhs_m_v1)
+IF (ALLOCATED(obj%rhs_m_a1)) DEALLOCATE (obj%rhs_m_a1)
+IF (ALLOCATED(obj%rhs_k_u1)) DEALLOCATE (obj%rhs_k_u1)
+IF (ALLOCATED(obj%rhs_k_v1)) DEALLOCATE (obj%rhs_k_v1)
+IF (ALLOCATED(obj%rhs_k_a1)) DEALLOCATE (obj%rhs_k_a1)
+IF (ALLOCATED(obj%rhs_c_u1)) DEALLOCATE (obj%rhs_c_u1)
+IF (ALLOCATED(obj%rhs_c_v1)) DEALLOCATE (obj%rhs_c_v1)
+IF (ALLOCATED(obj%rhs_c_a1)) DEALLOCATE (obj%rhs_c_a1)
+IF (ALLOCATED(obj%rhs_m_u1_zero)) DEALLOCATE (obj%rhs_m_u1_zero)
+IF (ALLOCATED(obj%rhs_m_v1_zero)) DEALLOCATE (obj%rhs_m_v1_zero)
+IF (ALLOCATED(obj%rhs_m_a1_zero)) DEALLOCATE (obj%rhs_m_a1_zero)
+IF (ALLOCATED(obj%rhs_k_u1_zero)) DEALLOCATE (obj%rhs_k_u1_zero)
+IF (ALLOCATED(obj%rhs_k_v1_zero)) DEALLOCATE (obj%rhs_k_v1_zero)
+IF (ALLOCATED(obj%rhs_k_a1_zero)) DEALLOCATE (obj%rhs_k_a1_zero)
+IF (ALLOCATED(obj%rhs_c_u1_zero)) DEALLOCATE (obj%rhs_c_u1_zero)
+IF (ALLOCATED(obj%rhs_c_v1_zero)) DEALLOCATE (obj%rhs_c_v1_zero)
+IF (ALLOCATED(obj%rhs_c_a1_zero)) DEALLOCATE (obj%rhs_c_a1_zero)
 obj%at_left = math%zero
-obj%tat = math%zero
-obj%kt = math%zero
-
-obj%rhs_m_u1 = math%zero
-obj%rhs_m_v1 = math%zero
-obj%rhs_m_a1 = math%zero
-obj%rhs_c_u1 = math%zero
-obj%rhs_c_v1 = math%zero
-obj%rhs_c_a1 = math%zero
-obj%rhs_k_u1 = math%zero
-obj%rhs_k_v1 = math%zero
-obj%rhs_k_a1 = math%zero
-
-obj%rhs_m_u1_zero = math%yes
-obj%rhs_m_v1_zero = math%yes
-obj%rhs_m_a1_zero = math%yes
-obj%rhs_c_u1_zero = math%yes
-obj%rhs_c_v1_zero = math%yes
-obj%rhs_c_a1_zero = math%yes
-obj%rhs_k_u1_zero = math%yes
-obj%rhs_k_v1_zero = math%yes
-obj%rhs_k_a1_zero = math%yes
+obj%at_right = math%zero
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

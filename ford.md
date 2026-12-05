@@ -32,6 +32,10 @@ src_dir: src/modules/H1FE/src/
          src/modules/MatrixFieldLis/src/
          src/modules/BlockMatrixField/src/
          src/modules/BlockNodeField/src/
+         src/modules/SDAlgorithm1/src/
+         src/modules/SDAlgorithm2/src/
+         src/modules/TDGAlgorithm1/src/
+         src/modules/TDGAlgorithm2/src/
 media_dir: docs/media
 page_dir: docs/pages
 output_dir: /tmp/formal/classes
