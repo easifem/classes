@@ -1557,6 +1557,16 @@ END INTERFACE
 ! or NODES_FMT); it is converted to the storage format of obj. This
 ! routine is not for a rectangle matrix.
 !
+! @note
+! `islocal` must be `.TRUE.`. The node numbers are local node numbers.
+! Global node numbers are not supported. In debug mode the routine
+! raises an error for `islocal = .FALSE.`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-05: Document that `islocal` must be true
+!     (easifem/classes#707).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/Set_test_2.F90)
@@ -1569,9 +1579,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers of the element
+    !! local node numbers of the element
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode are local node numbers
+    !! must be true: globalNode are local node numbers;
+    !! global node numbers are not supported
     REAL(DFP), INTENT(IN) :: VALUE(:, :)
     !! element matrix, tdof * SIZE(globalNode) square
     INTEGER(I4B), INTENT(IN) :: storageFMT
@@ -1611,9 +1622,10 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: VALUE
     !! scalar value
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: globalNode(:)
-    !! global or local node numbers; default all nodes
+    !! local node numbers; default all nodes
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! if true, globalNode are local node numbers
+    !! if present, must be true: globalNode are local node numbers;
+    !! global node numbers are not supported
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale of VALUE, used only when addContribution is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -1646,11 +1658,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum
-    !! global or local node number of the row
+    !! local node number of the row
     INTEGER(I4B), INTENT(IN) :: jNodeNum
-    !! global or local node number of the column
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
     !! degree of freedom of the row
     INTEGER(I4B), INTENT(IN) :: jdof
@@ -1692,11 +1705,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
-    !! global or local node numbers of the rows
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
-    !! global or local node numbers of the columns
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(in) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
@@ -1736,11 +1750,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
-    !! global or local node numbers of the rows
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
-    !! global or local node numbers of the columns
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(in) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
@@ -1784,11 +1799,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum
-    !! global or local node number of the row
+    !! local node number of the row
     INTEGER(I4B), INTENT(IN) :: jNodeNum
-    !! global or local node number of the column
+    !! local node number of the column
     LOGICAL(LGT), INTENT(in) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: jvar
@@ -1832,11 +1848,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum
-    !! global or local node number of the row
+    !! local node number of the row
     INTEGER(I4B), INTENT(IN) :: jNodeNum
-    !! global or local node number of the column
+    !! local node number of the column
     LOGICAL(LGT), INTENT(in) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: jvar
@@ -1883,11 +1900,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
-    !! global or local node numbers of the rows
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
-    !! global or local node numbers of the columns
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(in) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
@@ -1933,11 +1951,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
-    !! global or local node numbers of the rows
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
-    !! global or local node numbers of the columns
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(in) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
@@ -1983,11 +2002,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
-    !! global or local node numbers of the rows
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
-    !! global or local node numbers of the columns
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(in) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
@@ -2129,6 +2149,16 @@ END INTERFACE
 !  the entries in the sparsity pattern are written.
 !- nodeFieldVal is a node field, used like vecVal.
 !
+! @note
+! `islocal` must be `.TRUE.`. The node numbers are local node numbers.
+! Global node numbers are not supported. In debug mode the routine
+! raises an error for `islocal = .FALSE.`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-05: Document that `islocal` must be true
+!     (easifem/classes#707).
+!
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/SetRow_test_1.F90)
@@ -2143,9 +2173,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the row
+    !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
     !! degree of freedom of the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
@@ -2180,9 +2211,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the row
+    !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: idof
@@ -2220,9 +2252,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the row
+    !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: spacecompo
@@ -2262,9 +2295,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the rows
+    !! local node number of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo
@@ -2304,9 +2338,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the rows
+    !! local node number of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo(:)
@@ -2347,9 +2382,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers of the rows
+    !! local node numbers of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode are local node numbers
+    !! must be true: globalNode are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo
@@ -2390,9 +2426,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers of the rows
+    !! local node numbers of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode are local node numbers
+    !! must be true: globalNode are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo(:)
@@ -2424,6 +2461,16 @@ END INTERFACE
 !  the entries in the sparsity pattern are written.
 !- nodeFieldVal is a node field, used like vecVal.
 !
+! @note
+! `islocal` must be `.TRUE.`. The node numbers are local node numbers.
+! Global node numbers are not supported. In debug mode the routine
+! raises an error for `islocal = .FALSE.`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-05: Document that `islocal` must be true
+!     (easifem/classes#707).
+!
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/SetColumn_test_1.F90)
@@ -2438,9 +2485,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the column
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
     !! degree of freedom of the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
@@ -2475,9 +2523,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the column
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: idof
@@ -2515,9 +2564,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the column
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: spacecompo
@@ -2558,9 +2608,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the columns
+    !! local node number of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spacecompo
@@ -2601,9 +2652,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the columns
+    !! local node number of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spacecompo(:)
@@ -2644,9 +2696,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers of the columns
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode are local node numbers
+    !! must be true: globalNode are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spacecompo
@@ -2687,9 +2740,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers of the columns
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode are local node numbers
+    !! must be true: globalNode are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spacecompo(:)
@@ -2717,6 +2771,16 @@ END INTERFACE
 ! in the storage format storageFMT. nrow and ncol are the numbers of
 ! rows and columns written in VALUE.
 !
+! @note
+! `islocal` must be `.TRUE.`. The node numbers are local node numbers.
+! Global node numbers are not supported. In debug mode the routine
+! raises an error for `islocal = .FALSE.`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-05: Document that `islocal` must be true
+!     (easifem/classes#707).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/Set_test_2.F90)
@@ -2729,9 +2793,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(IN) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers of the element
+    !! local node numbers of the element
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode are local node numbers
+    !! must be true: globalNode are local node numbers;
+    !! global node numbers are not supported
     REAL(DFP), INTENT(INOUT) :: VALUE(:, :)
     !! element matrix, at least nrow by ncol
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
@@ -2765,11 +2830,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(IN) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum
-    !! global or local node number of the row
+    !! local node number of the row
     INTEGER(I4B), INTENT(IN) :: jNodeNum
-    !! global or local node number of the column
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
     !! degree of freedom of the row
     INTEGER(I4B), INTENT(IN) :: jdof
@@ -2801,11 +2867,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(IN) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
-    !! global or local node numbers of the rows
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
-    !! global or local node numbers of the columns
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
@@ -2840,11 +2907,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(IN) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
-    !! global or local node numbers of the rows
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
-    !! global or local node numbers of the columns
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
@@ -2882,11 +2950,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(IN) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum
-    !! global or local node number of the row
+    !! local node number of the row
     INTEGER(I4B), INTENT(IN) :: jNodeNum
-    !! global or local node number of the column
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: jvar
@@ -2923,11 +2992,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(IN) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum
-    !! global or local node number of the row
+    !! local node number of the row
     INTEGER(I4B), INTENT(IN) :: jNodeNum
-    !! global or local node number of the column
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: jvar
@@ -2969,11 +3039,12 @@ INTERFACE
     CLASS(MatrixField_), INTENT(IN) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
-    !! global or local node numbers of the rows
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
-    !! global or local node numbers of the columns
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, node numbers are local
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
@@ -3028,9 +3099,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the row
+    !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
     !! degree of freedom of the row
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
@@ -3072,9 +3144,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the row
+    !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: idof
@@ -3118,9 +3191,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the row
+    !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: spacecompo
@@ -3167,9 +3241,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the rows
+    !! local node number of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo
@@ -3216,9 +3291,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the rows
+    !! local node number of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo(:)
@@ -3266,9 +3342,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers of the rows
+    !! local node numbers of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode are local node numbers
+    !! must be true: globalNode are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo
@@ -3316,9 +3393,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers of the rows
+    !! local node numbers of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode are local node numbers
+    !! must be true: globalNode are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo(:)
@@ -3371,9 +3449,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the column
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
     !! degree of freedom of the column
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
@@ -3415,9 +3494,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the column
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: idof
@@ -3461,9 +3541,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the column
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: spaceCompo
@@ -3511,9 +3592,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the columns
+    !! local node number of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spaceCompo
@@ -3561,9 +3643,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number of the columns
+    !! local node number of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode is a local node number
+    !! must be true: globalNode is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
@@ -3611,9 +3694,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers of the columns
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode are local node numbers
+    !! must be true: globalNode are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spaceCompo
@@ -3661,9 +3745,10 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers of the columns
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalNode are local node numbers
+    !! must be true: globalNode are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
