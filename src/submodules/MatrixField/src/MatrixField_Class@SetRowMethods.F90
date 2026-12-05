@@ -20,12 +20,12 @@
 ! summary: This module contains constructor method for [[MatrixField_]]
 
 SUBMODULE(MatrixField_Class) SetRowMethods
-USE AbstractNodeField_Class, ONLY: AbstractNodeFieldGetPointer
 USE Basetype, ONLY: DOF_
 USE CSRMatrix_Method, ONLY: SetRow
 USE CSRMatrix_Method, ONLY: GetDOFPointer
 USE Display_Method, ONLY: ToString
 USE DOF_Method, ONLY: GetIDOF
+USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -43,7 +43,6 @@ MODULE PROCEDURE obj_SetRow1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetRow1()"
 #endif
-REAL(DFP), POINTER :: realvec(:)
 INTEGER(I4B) :: ii, tsize
 LOGICAL(LGT) :: isok
 
@@ -80,21 +79,25 @@ END IF
 
 isok = PRESENT(nodeFieldVal)
 IF (isok) THEN
-  realvec => AbstractNodeFieldGetPointer(nodeFieldVal)
+  ii = nodeFieldVal%SIZE()
 
 #ifdef DEBUG_VER
-  isok = ASSOCIATED(realvec)
-  CALL AssertError1(isok, myName, "Cannot get pointer from nodeFieldVal")
+  isok = .NOT. obj%isTempVecInUse
+  CALL AssertError1(isok, myName, "obj%tempVec is already in use")
+  obj%isTempVecInUse = .TRUE.
 #endif
 
-  ii = SIZE(realvec)
+  CALL Reallocate(obj%tempVec, ii, isExpand=math%yes, &
+                  expandFactor=math%two_i)
+  CALL nodeFieldVal%GetMultiple(VALUE=obj%tempVec(1:ii), istart=1, &
+                                iend=ii, stride=1, tsize=tsize)
 
-  CALL nodeFieldVal%GetMultiple(VALUE=realvec, istart=1, iend=ii, &
-                                stride=1, tsize=tsize)
+  CALL SetRow(obj=obj%mat, nodenum=globalNode, idof=idof, &
+              VALUE=obj%tempVec(1:ii))
 
-  CALL SetRow(obj=obj%mat, nodenum=globalNode, idof=idof, VALUE=realvec)
-
-  realvec => NULL()
+#ifdef DEBUG_VER
+  obj%isTempVecInUse = .FALSE.
+#endif
 END IF
 
 #ifdef DEBUG_VER
@@ -169,7 +172,6 @@ MODULE PROCEDURE obj_SetRow4
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetRow4()"
 #endif
-REAL(DFP), POINTER :: realvec(:)
 INTEGER(I4B) :: ii, tsize
 LOGICAL(LGT) :: isok
 
@@ -208,20 +210,25 @@ END IF
 
 isok = PRESENT(nodeFieldVal)
 IF (isok) THEN
-  realvec => AbstractNodeFieldGetPointer(nodeFieldVal)
+  ii = nodeFieldVal%SIZE()
 
 #ifdef DEBUG_VER
-  isok = ASSOCIATED(realvec)
-  CALL AssertError1(isok, myName, "Cannot get pointer from nodeFieldVal")
+  isok = .NOT. obj%isTempVecInUse
+  CALL AssertError1(isok, myName, "obj%tempVec is already in use")
+  obj%isTempVecInUse = .TRUE.
 #endif
 
-  ii = SIZE(realvec)
-  CALL nodeFieldVal%GetMultiple(VALUE=realvec, istart=1, iend=ii, &
-                                stride=1, tsize=tsize)
+  CALL Reallocate(obj%tempVec, ii, isExpand=math%yes, &
+                  expandFactor=math%two_i)
+  CALL nodeFieldVal%GetMultiple(VALUE=obj%tempVec(1:ii), istart=1, &
+                                iend=ii, stride=1, tsize=tsize)
 
   CALL SetRow(obj=obj%mat, nodenum=globalNode, ivar=ivar, &
-              spaceCompo=spaceCompo, timeCompo=timeCompo, VALUE=realvec)
-  realvec => NULL()
+              spaceCompo=spaceCompo, timeCompo=timeCompo, &
+              VALUE=obj%tempVec(1:ii))
+#ifdef DEBUG_VER
+  obj%isTempVecInUse = .FALSE.
+#endif
 END IF
 
 #ifdef DEBUG_VER
@@ -238,7 +245,6 @@ MODULE PROCEDURE obj_SetRow5
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetRow5()"
 #endif
-REAL(DFP), POINTER :: realvec(:)
 INTEGER(I4B) :: ii, tsize
 LOGICAL(LGT) :: isok
 
@@ -277,21 +283,26 @@ END IF
 
 isok = PRESENT(nodeFieldVal)
 IF (isok) THEN
-  realvec => AbstractNodeFieldGetPointer(nodeFieldVal)
+  ii = nodeFieldVal%SIZE()
 
 #ifdef DEBUG_VER
-  isok = ASSOCIATED(realvec)
-  CALL AssertError1(isok, myName, "Cannot get pointer from nodeFieldVal")
+  isok = .NOT. obj%isTempVecInUse
+  CALL AssertError1(isok, myName, "obj%tempVec is already in use")
+  obj%isTempVecInUse = .TRUE.
 #endif
 
-  ii = SIZE(realvec)
-  CALL nodeFieldVal%GetMultiple(VALUE=realvec, istart=1, iend=ii, &
-                                stride=1, tsize=tsize)
+  CALL Reallocate(obj%tempVec, ii, isExpand=math%yes, &
+                  expandFactor=math%two_i)
+  CALL nodeFieldVal%GetMultiple(VALUE=obj%tempVec(1:ii), istart=1, &
+                                iend=ii, stride=1, tsize=tsize)
 
   CALL SetRow(obj=obj%mat, nodenum=globalNode, ivar=ivar, &
-              spaceCompo=spaceCompo, timeCompo=timeCompo, VALUE=realvec)
+              spaceCompo=spaceCompo, timeCompo=timeCompo, &
+              VALUE=obj%tempVec(1:ii))
 
-  realvec => NULL()
+#ifdef DEBUG_VER
+  obj%isTempVecInUse = .FALSE.
+#endif
 END IF
 
 #ifdef DEBUG_VER
@@ -308,7 +319,6 @@ MODULE PROCEDURE obj_SetRow6
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetRow6()"
 #endif
-REAL(DFP), POINTER :: realvec(:)
 INTEGER(I4B) :: ii, tsize
 LOGICAL(LGT) :: isok
 
@@ -347,22 +357,26 @@ END IF
 
 isok = PRESENT(nodeFieldVal)
 IF (isok) THEN
-  realvec => AbstractNodeFieldGetPointer(nodeFieldVal)
+  ii = nodeFieldVal%SIZE()
 
 #ifdef DEBUG_VER
-  isok = ASSOCIATED(realvec)
-  CALL AssertError1(isok, myName, "Cannot get pointer from nodeFieldVal")
+  isok = .NOT. obj%isTempVecInUse
+  CALL AssertError1(isok, myName, "obj%tempVec is already in use")
+  obj%isTempVecInUse = .TRUE.
 #endif
 
-  ii = SIZE(realvec)
-
-  CALL nodeFieldVal%GetMultiple(VALUE=realvec, istart=1, iend=ii, &
-                                stride=1, tsize=tsize)
+  CALL Reallocate(obj%tempVec, ii, isExpand=math%yes, &
+                  expandFactor=math%two_i)
+  CALL nodeFieldVal%GetMultiple(VALUE=obj%tempVec(1:ii), istart=1, &
+                                iend=ii, stride=1, tsize=tsize)
 
   CALL SetRow(obj=obj%mat, nodenum=globalNode, ivar=ivar, &
-              spaceCompo=spaceCompo, timeCompo=timeCompo, VALUE=realvec)
+              spaceCompo=spaceCompo, timeCompo=timeCompo, &
+              VALUE=obj%tempVec(1:ii))
 
-  realvec => NULL()
+#ifdef DEBUG_VER
+  obj%isTempVecInUse = .FALSE.
+#endif
 END IF
 
 #ifdef DEBUG_VER
@@ -379,7 +393,6 @@ MODULE PROCEDURE obj_SetRow7
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetRow7()"
 #endif
-REAL(DFP), POINTER :: realvec(:)
 INTEGER(I4B) :: ii, tsize
 LOGICAL(LGT) :: isok
 
@@ -418,22 +431,26 @@ END IF
 
 isok = PRESENT(nodeFieldVal)
 IF (isok) THEN
-  realvec => AbstractNodeFieldGetPointer(nodeFieldVal)
+  ii = nodeFieldVal%SIZE()
 
 #ifdef DEBUG_VER
-  isok = ASSOCIATED(realvec)
-  CALL AssertError1(isok, myName, "Cannot get pointer from nodeFieldVal")
+  isok = .NOT. obj%isTempVecInUse
+  CALL AssertError1(isok, myName, "obj%tempVec is already in use")
+  obj%isTempVecInUse = .TRUE.
 #endif
 
-  ii = SIZE(realvec)
-
-  CALL nodeFieldVal%GetMultiple(VALUE=realvec, istart=1, iend=ii, &
-                                stride=1, tsize=tsize)
+  CALL Reallocate(obj%tempVec, ii, isExpand=math%yes, &
+                  expandFactor=math%two_i)
+  CALL nodeFieldVal%GetMultiple(VALUE=obj%tempVec(1:ii), istart=1, &
+                                iend=ii, stride=1, tsize=tsize)
 
   CALL SetRow(obj=obj%mat, nodenum=globalNode, ivar=ivar, &
-              spaceCompo=spaceCompo, timeCompo=timeCompo, VALUE=realvec)
+              spaceCompo=spaceCompo, timeCompo=timeCompo, &
+              VALUE=obj%tempVec(1:ii))
 
-  realvec => NULL()
+#ifdef DEBUG_VER
+  obj%isTempVecInUse = .FALSE.
+#endif
 END IF
 
 #ifdef DEBUG_VER

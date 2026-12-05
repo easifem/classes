@@ -2079,6 +2079,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/SetRow_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetRow_test_3.F90)
+!   with a LIS node field
 !
 ! See also: [[obj_GetRow1]], [[obj_SetColumn1]]
 
@@ -2372,6 +2374,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/SetColumn_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetColumn_test_3.F90)
+!   with a LIS node field
 !
 ! See also: [[obj_GetColumn1]], [[obj_SetRow1]]
 
@@ -2952,9 +2956,15 @@ END INTERFACE
 ! addContribution = .TRUE. the routine adds scale times the row to the
 ! output.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/SetRow_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetRow_test_3.F90)
+!   with a LIS node field
 !
 ! See also: [[obj_SetRow1]], [[obj_GetColumn1]]
 
@@ -2962,7 +2972,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetRow1( &
     obj, globalNode, islocal, idof, VALUE, nodeFieldVal, scale, &
     addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the row
@@ -2992,6 +3002,10 @@ END INTERFACE
 ! This routine is [[obj_GetRow1]] with idof counted inside the physical
 ! variable ivar.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
@@ -3002,7 +3016,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetRow2( &
     obj, globalNode, islocal, ivar, idof, VALUE, nodeFieldVal, scale, &
     addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the row
@@ -3034,6 +3048,10 @@ END INTERFACE
 ! This routine is [[obj_GetRow1]] with the degree of freedom given by
 ! the physical variable ivar and its space and time components.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
@@ -3044,7 +3062,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetRow3( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the row
@@ -3079,6 +3097,10 @@ END INTERFACE
 ! of the physical variable ivar. With addContribution = .TRUE. the rows
 ! are summed into the output; without it only the last row is kept.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
@@ -3089,7 +3111,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetRow4( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the rows
@@ -3124,6 +3146,10 @@ END INTERFACE
 ! of the physical variable ivar. With addContribution = .TRUE. the rows
 ! are summed into the output; without it only the last row is kept.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
@@ -3134,7 +3160,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetRow5( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the rows
@@ -3170,6 +3196,10 @@ END INTERFACE
 ! .TRUE. the rows are summed into the output; without it only the last
 ! row is kept.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
@@ -3180,7 +3210,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetRow6( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global or local node numbers of the rows
@@ -3216,6 +3246,10 @@ END INTERFACE
 ! .TRUE. the rows are summed into the output; without it only the last
 ! row is kept.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
@@ -3226,7 +3260,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetRow7( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global or local node numbers of the rows
@@ -3265,9 +3299,15 @@ END INTERFACE
 ! addContribution = .TRUE. the routine adds scale times the column to
 ! the output.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/SetColumn_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetColumn_test_3.F90)
+!   with a LIS node field
 !
 ! See also: [[obj_SetColumn1]], [[obj_GetRow1]]
 
@@ -3275,7 +3315,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetColumn1( &
     obj, globalNode, islocal, idof, VALUE, nodeFieldVal, scale, &
     addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the column
@@ -3305,6 +3345,10 @@ END INTERFACE
 ! This routine is [[obj_GetColumn1]] with idof counted inside the
 ! physical variable ivar.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
@@ -3315,7 +3359,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetColumn2( &
     obj, globalNode, islocal, ivar, idof, VALUE, nodeFieldVal, scale, &
     addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the column
@@ -3347,6 +3391,10 @@ END INTERFACE
 ! This routine is [[obj_GetColumn1]] with the degree of freedom given by
 ! the physical variable ivar and its space and time components.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
@@ -3357,7 +3405,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetColumn3( &
     obj, globalNode, islocal, ivar, spaceCompo, timeCompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the column
@@ -3393,6 +3441,10 @@ END INTERFACE
 ! .TRUE. the columns are summed into the output; without it only the
 ! last column is kept.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
@@ -3403,7 +3455,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetColumn4( &
     obj, globalNode, islocal, ivar, spaceCompo, timeCompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the columns
@@ -3439,6 +3491,10 @@ END INTERFACE
 ! .TRUE. the columns are summed into the output; without it only the
 ! last column is kept.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
@@ -3449,7 +3505,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetColumn5( &
     obj, globalNode, islocal, ivar, spaceCompo, timeCompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the columns
@@ -3485,6 +3541,10 @@ END INTERFACE
 ! .TRUE. the columns are summed into the output; without it only the
 ! last column is kept.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
@@ -3495,7 +3555,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetColumn6( &
     obj, globalNode, islocal, ivar, spaceCompo, timeCompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global or local node numbers of the columns
@@ -3531,6 +3591,10 @@ END INTERFACE
 ! .TRUE. the columns are summed into the output; without it only the
 ! last column is kept.
 !
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
 ! Examples
 !
 ! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
@@ -3541,7 +3605,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetColumn7( &
     obj, globalNode, islocal, ivar, spaceCompo, timeCompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global or local node numbers of the columns

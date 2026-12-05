@@ -93,6 +93,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL AbstractFieldDeallocate(obj)
 obj%isPmatInitiated = math%no
 CALL NullifyFEDOF(obj)
+IF (ALLOCATED(obj%tempVec)) DEALLOCATE (obj%tempVec)
+obj%isTempVecInUse = math%no
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

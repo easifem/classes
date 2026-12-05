@@ -75,6 +75,9 @@ PUBLIC :: AbstractMatrixFieldSetFEDOF
 !     Get, GetRow, GetColumn, Matvec and ILUSOLVE generics are PUBLIC, so
 !     that child types in other modules can override them (a PRIVATE
 !     binding is not overridden from another module). Call the generics.
+!   - 2026-12-05: Added the workspace `tempVec` and `isTempVecInUse`.
+!     GetRow and GetColumn take `obj` with `INTENT(INOUT)`, because
+!     they use `tempVec` (easifem/classes#704).
 !
 ! See also: [[MatrixField_]], [[AbstractNodeField_]]
 
@@ -97,6 +100,26 @@ TYPE, ABSTRACT, EXTENDS(AbstractField_) :: AbstractMatrixField_
   !! Geometric FEDOF of the rows, one for each physical variable
   TYPE(FEDOFPointer_), ALLOCATABLE :: colGeoFedofs(:)
   !! Geometric FEDOF of the columns, one for each physical variable
+  REAL(DFP), ALLOCATABLE :: tempVec(:)
+  !! Workspace that methods reuse instead of a local temporary array.
+  !! For example, SetRow and GetRow copy the values of a node field
+  !! into it.
+  !! It only grows (`Reallocate` with `isExpand`), so its size can be
+  !! larger than the data it holds: always pass `tempVec(1:tsize)`.
+  !! Rules for using it:
+  !!
+  !! - Do not call another method of `obj` that may also use
+  !!   `tempVec` while its data is still needed.
+  !! - In DEBUG mode, set `isTempVecInUse` while it holds data, and
+  !!   check that it is false before filling it.
+  !! - It is not thread safe: do not share one matrix across threads.
+  !! - It is not copied by `Initiate`; `Deallocate` frees it.
+  !!
+  !! note - This variable is only for internal use
+  LOGICAL(LGT) :: isTempVecInUse = .FALSE.
+  !! True while `tempVec` holds data that is still needed.
+  !! It is set and checked only in DEBUG mode, to catch nested use.
+  !! note - This variable is only for internal use
 CONTAINS
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
@@ -349,11 +372,13 @@ END INTERFACE AbstractMatrixFieldDisplay
 !
 ! This routine deallocates the data of [[AbstractField_]] and sets
 ! `isPmatInitiated` to false. It nullifies the row and column FEDOF
-! pointers, but it does not deallocate the FEDOF objects. Child classes
-! call it from their own `DEALLOCATE` method.
+! pointers, but it does not deallocate the FEDOF objects. It also frees
+! the workspace `tempVec`. Child classes call it from their own
+! `DEALLOCATE` method.
 !
 ! Changes:
 !   - 2026-11-11: Nullify the row and column FEDOF pointers.
+!   - 2026-12-05: Free `tempVec` (easifem/classes#704).
 !
 ! Examples
 !
@@ -1638,6 +1663,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/SetRow_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetRow_test_3.F90)
+!   with a LIS node field
 !
 ! See also: [[MatrixField_:obj_SetRow1]], [[obj_GetRow1]]
 
@@ -1933,6 +1960,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/SetColumn_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetColumn_test_3.F90)
+!   with a LIS node field
 !
 ! See also: [[MatrixField_:obj_SetColumn1]], [[obj_GetColumn1]]
 
@@ -2523,6 +2552,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/SetRow_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetRow_test_3.F90)
+!   with a LIS node field
 !
 ! See also: [[MatrixField_:obj_GetRow1]], [[obj_SetRow1]]
 
@@ -2530,7 +2561,7 @@ ABSTRACT INTERFACE
   SUBROUTINE obj_GetRow1(obj, globalNode, islocal, idof, VALUE, &
                          nodeFieldVal, scale, addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the row
@@ -2570,7 +2601,7 @@ ABSTRACT INTERFACE
   SUBROUTINE obj_GetRow2(obj, globalNode, islocal, ivar, idof, VALUE, &
                          nodeFieldVal, scale, addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the row
@@ -2613,7 +2644,7 @@ ABSTRACT INTERFACE
                          timecompo, VALUE, nodeFieldVal, scale, &
                          addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the row
@@ -2659,7 +2690,7 @@ ABSTRACT INTERFACE
                          timecompo, VALUE, nodeFieldVal, scale, &
                          addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the rows
@@ -2705,7 +2736,7 @@ ABSTRACT INTERFACE
                          timecompo, VALUE, nodeFieldVal, scale, &
                          addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the rows
@@ -2752,7 +2783,7 @@ ABSTRACT INTERFACE
                          timecompo, VALUE, nodeFieldVal, scale, &
                          addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global or local node numbers of the rows
@@ -2799,7 +2830,7 @@ ABSTRACT INTERFACE
                          timecompo, VALUE, nodeFieldVal, scale, &
                          addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global or local node numbers of the rows
@@ -2841,6 +2872,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/SetColumn_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetColumn_test_3.F90)
+!   with a LIS node field
 !
 ! See also: [[MatrixField_:obj_GetColumn1]], [[obj_SetColumn1]]
 
@@ -2848,7 +2881,7 @@ ABSTRACT INTERFACE
   SUBROUTINE obj_GetColumn1(obj, globalNode, islocal, idof, VALUE, &
                             nodeFieldVal, scale, addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the column
@@ -2888,7 +2921,7 @@ ABSTRACT INTERFACE
   SUBROUTINE obj_GetColumn2(obj, globalNode, islocal, ivar, idof, &
                             VALUE, nodeFieldVal, scale, addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the column
@@ -2931,7 +2964,7 @@ ABSTRACT INTERFACE
                             timecompo, VALUE, nodeFieldVal, scale, &
                             addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the column
@@ -2978,7 +3011,7 @@ ABSTRACT INTERFACE
                             timecompo, VALUE, nodeFieldVal, scale, &
                             addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the columns
@@ -3025,7 +3058,7 @@ ABSTRACT INTERFACE
                             timecompo, VALUE, nodeFieldVal, scale, &
                             addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the columns
@@ -3072,7 +3105,7 @@ ABSTRACT INTERFACE
                             timecompo, VALUE, nodeFieldVal, scale, &
                             addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global or local node numbers of the columns
@@ -3119,7 +3152,7 @@ ABSTRACT INTERFACE
                             timecompo, VALUE, nodeFieldVal, scale, &
                             addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global or local node numbers of the columns
