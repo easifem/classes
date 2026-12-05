@@ -1076,6 +1076,10 @@ END INTERFACE
 ! to y: y = y + scale * A x. The vectors x and y are REAL(DFP) arrays;
 ! y must be allocated by the caller.
 !
+! Changes:
+!   - 2026-12-05: The debug size check accepts `A^T x` for a rectangle
+!     matrix (easifem/classes#705).
+!
 ! Formula:
 !   $$ y = \alpha y + s \, \mathrm{op}(A) x $$
 !   where alpha is 1 when addContribution is true and 0 otherwise.
@@ -1083,6 +1087,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/Matvec_test_1.F90)
+! - [test 2](|classes|MatrixField/examples/Matvec_test_2.F90)
+!   with a rectangle matrix
 !
 ! See also: [[obj_Matvec2]]
 
