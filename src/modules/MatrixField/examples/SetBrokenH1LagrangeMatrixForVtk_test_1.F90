@@ -1,7 +1,16 @@
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-11-11
-! summary: Initiate a rectangle matrix field from a row and a column field
+! summary: Matrix that maps a field to broken Lagrange VTK dofs
 !
+! colNode is a continuous scalar field.
+! Its space is order 3 Lagrange with equidistant points.
+! rowNode lives on the broken Lagrange FEDOF made by
+! InitiateBrokenLagrangeFedofForVTK from the FEDOF of colNode.
+!
+! SetBrokenLagrangeMatrixForVTK fills obj.
+! Then obj * colNode gives the values of colNode at the VTK points.
+! These points are the Lagrange points of each element, so the values
+! equal the DOF values of colNode, element by element.
 
 PROGRAM main
 USE AbstractFE_Class, ONLY: AbstractFE_

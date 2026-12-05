@@ -14,13 +14,14 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains matrix vector method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Matrix vector multiplication methods of MatrixField_
 
 SUBMODULE(MatrixField_Class) MatVecMethods
 USE CSRMatrix_Method, ONLY: Matvec
 USE Display_Method, ONLY: ToString
+USE InputUtility, ONLY: Input
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -36,32 +37,31 @@ CONTAINS
 
 MODULE PROCEDURE obj_Matvec1
 #ifdef DEBUG_VER
-INTEGER(I4B) :: s(2), y1, x1
-LOGICAL(LGT) :: problem
 CHARACTER(*), PARAMETER :: myName = "obj_Matvec1()"
+INTEGER(I4B) :: s(2), y1, x1
+LOGICAL(LGT) :: isTranspose0
 #endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
+#endif
 
+#ifdef DEBUG_VER
 s = obj%SHAPE()
 y1 = SIZE(y)
 x1 = SIZE(x)
 
-problem = y1 .NE. s(1) .OR. x1 .NE. s(2)
+! y = A x needs SIZE(y) = nrow and SIZE(x) = ncol;
+! y = A^T x needs SIZE(y) = ncol and SIZE(x) = nrow
+isTranspose0 = Input(option=isTranspose, default=math%no)
+IF (isTranspose0) s = s([2, 1])
 
-IF (problem) THEN
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'There is some mismatch in dimension of matrix and vectors'// &
-                    'The shape of MatrixField_ instance is ' &
-                    //ToString(s(1))//", " &
-                    //ToString(s(2))//", " &
-                    //'However, the size of x is ' &
-                    //ToString(x1)//", " &
-                    //'and, the size of y is ' &
-                    //ToString(y1))
-END IF
+CALL AssertError2(y1, s(1), myName, &
+                  "a=size(y), b=rows in A,")
+
+CALL AssertError2(x1, s(2), myName, &
+                  "a=size(x), b=cols in A,")
 #endif
 
 CALL Matvec(obj=obj%mat, y=y, x=x, isTranspose=isTranspose, &
@@ -104,5 +104,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Matvec2
+
+!----------------------------------------------------------------------------
+!                                                             Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE MatVecMethods

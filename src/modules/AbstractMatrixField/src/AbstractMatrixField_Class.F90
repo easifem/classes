@@ -75,6 +75,11 @@ PUBLIC :: AbstractMatrixFieldSetFEDOF
 !     Get, GetRow, GetColumn, Matvec and ILUSOLVE generics are PUBLIC, so
 !     that child types in other modules can override them (a PRIVATE
 !     binding is not overridden from another module). Call the generics.
+!   - 2026-12-05: Added the workspace `tempVec` and `isTempVecInUse`.
+!     GetRow and GetColumn take `obj` with `INTENT(INOUT)`, because
+!     they use `tempVec` (easifem/classes#704).
+!   - 2026-12-05: Removed the deferred method `GetDirichletBCSubMat`
+!     (easifem/classes#710).
 !
 ! See also: [[MatrixField_]], [[AbstractNodeField_]]
 
@@ -97,6 +102,26 @@ TYPE, ABSTRACT, EXTENDS(AbstractField_) :: AbstractMatrixField_
   !! Geometric FEDOF of the rows, one for each physical variable
   TYPE(FEDOFPointer_), ALLOCATABLE :: colGeoFedofs(:)
   !! Geometric FEDOF of the columns, one for each physical variable
+  REAL(DFP), ALLOCATABLE :: tempVec(:)
+  !! Workspace that methods reuse instead of a local temporary array.
+  !! For example, SetRow and GetRow copy the values of a node field
+  !! into it.
+  !! It only grows (`Reallocate` with `isExpand`), so its size can be
+  !! larger than the data it holds: always pass `tempVec(1:tsize)`.
+  !! Rules for using it:
+  !!
+  !! - Do not call another method of `obj` that may also use
+  !!   `tempVec` while its data is still needed.
+  !! - In DEBUG mode, set `isTempVecInUse` while it holds data, and
+  !!   check that it is false before filling it.
+  !! - It is not thread safe: do not share one matrix across threads.
+  !! - It is not copied by `Initiate`; `Deallocate` frees it.
+  !!
+  !! note - This variable is only for internal use
+  LOGICAL(LGT) :: isTempVecInUse = .FALSE.
+  !! True while `tempVec` holds data that is still needed.
+  !! It is set and checked only in DEBUG mode, to catch nested use.
+  !! note - This variable is only for internal use
 CONTAINS
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
@@ -172,9 +197,6 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: SymLargestEigenVal => &
     obj_SymLargestEigenVal
   !! Largest eigenvalues of a symmetric matrix
-  PROCEDURE(obj_GetDirichletBCSubMat), DEFERRED, PUBLIC, PASS(obj) :: &
-    GetDirichletBCSubMat
-  !! Get the submatrix of the Dirichlet columns
   PROCEDURE(obj_ApplyDirichletBCToRHS), DEFERRED, PUBLIC, PASS(obj) :: &
     ApplyDirichletBCtoRHS
   !! Add the Dirichlet boundary condition correction to a rhs
@@ -324,11 +346,7 @@ END TYPE AbstractMatrixField_
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Display(msg="MatrixField: ")
-!```
-!
-! This example still needs a matching test.
+! - [test 1](|classes|MatrixField/examples/Display_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_Display]]
 
@@ -353,20 +371,17 @@ END INTERFACE AbstractMatrixFieldDisplay
 !
 ! This routine deallocates the data of [[AbstractField_]] and sets
 ! `isPmatInitiated` to false. It nullifies the row and column FEDOF
-! pointers, but it does not deallocate the FEDOF objects. Child classes
-! call it from their own `DEALLOCATE` method.
+! pointers, but it does not deallocate the FEDOF objects. It also frees
+! the workspace `tempVec`. Child classes call it from their own
+! `DEALLOCATE` method.
 !
 ! Changes:
 !   - 2026-11-11: Nullify the row and column FEDOF pointers.
+!   - 2026-12-05: Free `tempVec` (easifem/classes#704).
 !
 ! Examples
 !
-!```fortran
-! CALL obj%DEALLOCATE()
-! CALL OK(.NOT. obj%IsInitiated(), "DEALLOCATE")
-!```
-!
-! Full example: src/modules/MatrixField/examples/Initiate_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Deallocate_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_Deallocate]]
 
@@ -391,12 +406,7 @@ END INTERFACE AbstractMatrixFieldDeallocate
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Import(hdf5=h5, group="/K", rowFedof=fedof, &
-!                 rowGeoFedof=geofedof)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Export_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Export_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_Import]]
 
@@ -448,13 +458,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL AbstractMatrixFieldSetFEDOF(obj=obj, rowFedof=fedof, &
-!                                  rowGeoFedof=geofedof)
-! CALL OK(ASSOCIATED(obj%colFedof, fedof), "square: colFedof")
-!```
-!
-! Full example: src/modules/MatrixField/examples/GetRowFEDOFPointer_test_1.F90
+! - [test 1](|classes|MatrixField/examples/GetRowFEDOFPointer_test_1.F90)
 !
 ! See also: [[AbstractMatrixField_:GetRowFEDOFPointer]],
 ! [[AbstractMatrixField_:GetColFEDOFPointer]]
@@ -501,12 +505,7 @@ END INTERFACE AbstractMatrixFieldSetFEDOF
 !
 ! Examples
 !
-!```fortran
-! fedofPtr => obj%GetRowFEDOFPointer()
-! CALL OK(ASSOCIATED(fedofPtr, fedof), "GetRowFEDOFPointer")
-!```
-!
-! Full example: src/modules/MatrixField/examples/GetRowFEDOFPointer_test_1.F90
+! - [test 1](|classes|MatrixField/examples/GetRowFEDOFPointer_test_1.F90)
 !
 ! See also: [[AbstractMatrixField_:GetColFEDOFPointer]]
 
@@ -537,12 +536,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! fedofPtrs = obj%GetRowFEDOFPointer(indx=[1])
-! CALL OK(SIZE(fedofPtrs) .EQ. 1, "GetRowFEDOFPointer: size")
-!```
-!
-! Full example: src/modules/MatrixField/examples/GetRowFEDOFPointer_test_1.F90
+! - [test 1](|classes|MatrixField/examples/GetRowFEDOFPointer_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetRowFEDOFPointer2(obj, indx) RESULT(ans)
@@ -573,12 +567,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! fedofPtr => obj%GetColFEDOFPointer()
-! CALL OK(ASSOCIATED(fedofPtr, fedof), "GetColFEDOFPointer")
-!```
-!
-! Full example: src/modules/MatrixField/examples/GetRowFEDOFPointer_test_1.F90
+! - [test 1](|classes|MatrixField/examples/GetRowFEDOFPointer_test_1.F90)
 !
 ! See also: [[AbstractMatrixField_:GetRowFEDOFPointer]]
 
@@ -609,12 +598,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! fedofPtrs = obj%GetColFEDOFPointer(indx=[1])
-! CALL OK(SIZE(fedofPtrs) .EQ. 1, "GetColFEDOFPointer: size")
-!```
-!
-! Full example: src/modules/MatrixField/examples/GetRowFEDOFPointer_test_1.F90
+! - [test 1](|classes|MatrixField/examples/GetRowFEDOFPointer_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetColFEDOFPointer2(obj, indx) RESULT(ans)
@@ -644,12 +628,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL OK(obj%SIZE(1) .EQ. 6, "SIZE(1)")
-! CALL OK(obj%SIZE() .EQ. 36, "SIZE()")
-!```
-!
-! Full example: src/modules/MatrixField/examples/Initiate_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Initiate_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_Size]]
 
@@ -681,11 +660,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL OK(ALL(obj%SHAPE() .EQ. [6, 6]), "SHAPE")
-!```
-!
-! Full example: src/modules/MatrixField/examples/Initiate_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Initiate_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_Shape]]
 
@@ -743,13 +718,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Matvec(x=x, y=y)
-! CALL obj%Matvec(x=x, y=y, isTranspose=.TRUE.)
-! CALL obj%Matvec(x=x, y=y, addContribution=.TRUE., scale=2.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Matvec_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Matvec_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_Matvec1]], [[obj_Matvec2]]
 
@@ -786,12 +755,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL u%Set(VALUE=1.0_DFP)
-! CALL obj%Matvec(x=u, y=w)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Matvec_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Matvec_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_Matvec2]], [[obj_Matvec1]]
 
@@ -827,14 +791,6 @@ END INTERFACE
 ! must be set first (see [[obj_isPreconditionSet]]). The array sol must
 ! be allocated by the caller with SIZE(sol) = SIZE(rhs).
 !
-! Examples
-!
-!```fortran
-! CALL obj%ILUSOLVE(sol=sol, rhs=rhs)
-!```
-!
-! This example still needs a matching test.
-!
 ! See also: [[MatrixField_:obj_ILUSOLVE1]], [[obj_ILUSOLVE2]]
 
 ABSTRACT INTERFACE
@@ -860,14 +816,6 @@ END INTERFACE
 ! summary: Solve (LU) sol = rhs with node fields
 !
 ! This routine is [[obj_ILUSOLVE1]] with node fields for sol and rhs.
-!
-! Examples
-!
-!```fortran
-! CALL obj%ILUSOLVE(sol=u, rhs=f)
-!```
-!
-! This example still needs a matching test.
 !
 ! See also: [[MatrixField_:obj_ILUSOLVE2]], [[obj_ILUSOLVE1]]
 
@@ -895,14 +843,6 @@ END INTERFACE
 !
 ! This routine copies the preconditioning matrix of obj into Pmat.
 !
-! Examples
-!
-!```fortran
-! CALL obj%GetPrecondition(Pmat=pmat)
-!```
-!
-! This example still needs a matching test.
-!
 ! See also: [[MatrixField_:obj_GetPrecondition]]
 
 ABSTRACT INTERFACE
@@ -927,14 +867,6 @@ END INTERFACE
 ! the sparsity of the factors. After a column permutation the solution
 ! must be permuted back, and after a row permutation the rhs must be
 ! permuted back. This routine does it for rhs and sol.
-!
-! Examples
-!
-!```fortran
-! CALL obj%reversePermutation(rhs=f, sol=u)
-!```
-!
-! This example still needs a matching test.
 !
 ! See also: [[MatrixField_:obj_ReversePermutation]]
 
@@ -962,14 +894,6 @@ END INTERFACE
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the preconditioner is set
-!
-! Examples
-!
-!```fortran
-! CALL OK(.NOT. obj%isPreconditionSet(), "no preconditioner")
-!```
-!
-! This example still needs a matching test.
 
 INTERFACE
   MODULE PURE FUNCTION obj_IsPreconditionSet(obj) RESULT(Ans)
@@ -993,12 +917,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! REAL(DFP), ALLOCATABLE :: diag(:)
-! CALL obj%GetDiagonal(diag=diag)
-!```
-!
-! Full example: src/modules/MatrixField/examples/GetDiagonal_test_1.F90
+! - [test 1](|classes|MatrixField/examples/GetDiagonal_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_GetDiagonal]], [[obj_DiagonalScaling]]
 
@@ -1032,12 +951,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%DiagonalScaling(side="BOTH")
-! CALL obj%DiagonalScaling(side="LEFT", diag=diag, OPERATOR="NONE")
-!```
-!
-! Full example: src/modules/MatrixField/examples/GetDiagonal_test_1.F90
+! - [test 1](|classes|MatrixField/examples/GetDiagonal_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_DiagonalScaling]], [[obj_GetDiagonal]]
 
@@ -1070,11 +984,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SPY(filename="K", ext="svg")
-!```
-!
-! This example still needs a matching test.
+! - [test 1](|classes|MatrixField/examples/SPY_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_SPY]]
 
@@ -1104,15 +1014,6 @@ END INTERFACE
 !
 ! Returns:
 !   ans : REAL(DFP)(nev) - largest eigenvalues
-!
-! Examples
-!
-!```fortran
-! REAL(DFP) :: ev(1)
-! ev = obj%SymSchurLargestEigenVal(B=B, nev=1)
-!```
-!
-! This example still needs a matching test.
 !
 ! See also: [[obj_SymLargestEigenVal]]
 
@@ -1157,12 +1058,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! REAL(DFP) :: ev(2)
-! ev = obj%SymLargestEigenVal(nev=2, which="LM")
-!```
-!
-! This example still needs a matching test.
+! - [test 1](|classes|MatrixField/examples/SymLargestEigenVal_test_1.F90)
 !
 ! See also: [[obj_SymSchurLargestEigenVal]]
 
@@ -1189,37 +1085,6 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                      GetDirichletBCSubMat
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2023-12-14
-! summary: Get the submatrix of the Dirichlet columns
-!
-! This routine returns in submat the columns of the matrix that belong
-! to the Dirichlet degrees of freedom.
-!
-! Examples
-!
-!```fortran
-! CALL obj%GetDirichletBCSubMat(submat=submat)
-!```
-!
-! This example still needs a matching test.
-!
-! See also: [[MatrixField_:obj_GetDirichletBCSubMat]]
-
-ABSTRACT INTERFACE
-  SUBROUTINE obj_GetDirichletBCSubMat(obj, submat)
-    IMPORT :: AbstractMatrixField_, I4B
-    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
-    !! matrix field
-    CLASS(AbstractMatrixField_), INTENT(INOUT) :: submat
-    !! submatrix of the Dirichlet columns
-  END SUBROUTINE obj_GetDirichletBCSubMat
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                     ApplyDirichletBCToRHS
 !----------------------------------------------------------------------------
 
@@ -1234,13 +1099,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%ApplyDirichletBCToRHS(x=x, y=y, scale=-1.0_DFP, &
-!                                addContribution=.TRUE.)
-!```
-!
-! Full example:
-! src/modules/MatrixField/examples/ApplyDirichletBC_test_1.F90
+! - [test 1](|classes|MatrixField/examples/ApplyDirichletBC_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_ApplyDirichletBCToRHS]]
 
@@ -1280,13 +1139,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(globalNode=[1, 5, 6, 4], islocal=.TRUE., VALUE=ke, &
-!              storageFMT=TypeFieldOpt%storageFormatDOF, &
-!              addContribution=.TRUE.)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_2.F90
+! - [test 2](|classes|MatrixField/examples/Set_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_Set1]], [[obj_Get1]]
 
@@ -1326,12 +1179,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(VALUE=1.0_DFP)
-! CALL obj%Set(VALUE=0.0_DFP, globalNode=[1, 5], islocal=.TRUE.)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Set_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_Set2]]
 
@@ -1368,12 +1216,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=5, jNodeNum=6, islocal=.TRUE., idof=1, jdof=1, &
-!              VALUE=7.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Set_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_Set3]], [[obj_Get2]]
 
@@ -1417,12 +1260,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=.TRUE., &
-!              ivar=1, jvar=1, VALUE=a)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[MatrixField_:obj_Set4]], [[obj_Get3]]
 
@@ -1466,12 +1304,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=.TRUE., &
-!              ivar=1, jvar=1, idof=2, jdof=2, VALUE=b)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[MatrixField_:obj_Set5]], [[obj_Get4]]
 
@@ -1517,12 +1350,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=5, jNodeNum=6, islocal=.TRUE., ivar=1, jvar=1, &
-!              idof=2, jdof=1, VALUE=4.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[MatrixField_:obj_Set6]], [[obj_Get5]]
 
@@ -1568,13 +1396,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=5, jNodeNum=6, islocal=.TRUE., ivar=1, jvar=1, &
-!              ispacecompo=2, itimecompo=1, jspacecompo=1, &
-!              jtimecompo=1, VALUE=5.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[MatrixField_:obj_Set7]], [[obj_Get6]]
 
@@ -1626,13 +1448,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=.TRUE., &
-!              ivar=1, jvar=1, ispacecompo=1, itimecompo=1, &
-!              jspacecompo=1, jtimecompo=1, VALUE=9.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[MatrixField_:obj_Set8]], [[obj_Get7]]
 
@@ -1683,13 +1499,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=.TRUE., &
-!              ivar=1, jvar=1, ispacecompo=1, itimecompo=[1], &
-!              jspacecompo=1, jtimecompo=[1], VALUE=6.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[MatrixField_:obj_Set9]], [[obj_Set8]]
 
@@ -1740,13 +1550,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=.TRUE., &
-!              ivar=1, jvar=1, ispacecompo=[1, 2], itimecompo=1, &
-!              jspacecompo=[1, 2], jtimecompo=1, VALUE=8.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[MatrixField_:obj_Set10]], [[obj_Set8]]
 
@@ -1798,11 +1602,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set(VALUE=obj2, scale=3.0_DFP, addContribution=.TRUE.)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_4.F90
+! - [test 4](|classes|MatrixField/examples/Set_test_4.F90)
 !
 ! See also: [[MatrixField_:obj_Set11]]
 
@@ -1838,13 +1638,9 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=1, islocal=.TRUE., idof=1, &
-!                 scalarVal=2.0_DFP)
-! CALL obj%SetRow(globalNode=5, islocal=.TRUE., idof=1, vecVal=vec)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_1.F90
+! - [test 1](|classes|MatrixField/examples/SetRow_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetRow_test_3.F90)
+!   with a LIS node field
 !
 ! See also: [[MatrixField_:obj_SetRow1]], [[obj_GetRow1]]
 
@@ -1882,12 +1678,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=5, islocal=.TRUE., ivar=1, idof=2, &
-!                 scalarVal=3.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_SetRow2]], [[obj_SetRow1]]
 
@@ -1927,12 +1718,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=1, islocal=.TRUE., ivar=1, spacecompo=1, &
-!                 timecompo=1, scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_SetRow3]], [[obj_SetRow1]]
 
@@ -1974,12 +1760,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=1, islocal=.TRUE., ivar=1, spacecompo=1, &
-!                 timecompo=[1], scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_SetRow4]], [[obj_SetRow3]]
 
@@ -2021,12 +1802,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=5, islocal=.TRUE., ivar=1, &
-!                 spacecompo=[1, 2], timecompo=1, scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_SetRow5]], [[obj_SetRow3]]
 
@@ -2069,12 +1845,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=[5, 6], islocal=.TRUE., ivar=1, &
-!                 spacecompo=1, timecompo=[1], vecVal=vec)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_SetRow6]], [[obj_SetRow4]]
 
@@ -2117,12 +1888,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetRow(globalNode=[5, 6], islocal=.TRUE., ivar=1, &
-!                 spacecompo=[1, 2], timecompo=1, scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_SetRow7]], [[obj_SetRow5]]
 
@@ -2169,13 +1935,9 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=1, islocal=.TRUE., idof=1, &
-!                    scalarVal=2.0_DFP)
-! CALL obj%SetColumn(globalNode=5, islocal=.TRUE., idof=1, vecVal=vec)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_1.F90
+! - [test 1](|classes|MatrixField/examples/SetColumn_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetColumn_test_3.F90)
+!   with a LIS node field
 !
 ! See also: [[MatrixField_:obj_SetColumn1]], [[obj_GetColumn1]]
 
@@ -2213,12 +1975,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=5, islocal=.TRUE., ivar=1, idof=2, &
-!                    scalarVal=3.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_SetColumn2]], [[obj_SetColumn1]]
 
@@ -2258,12 +2015,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=1, islocal=.TRUE., ivar=1, &
-!                    spacecompo=1, timecompo=1, scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_SetColumn3]], [[obj_SetColumn1]]
 
@@ -2306,12 +2058,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=1, islocal=.TRUE., ivar=1, &
-!                    spacecompo=1, timecompo=[1], scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_SetColumn4]], [[obj_SetColumn3]]
 
@@ -2354,12 +2101,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=5, islocal=.TRUE., ivar=1, &
-!                    spacecompo=[1, 2], timecompo=1, scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_SetColumn5]], [[obj_SetColumn3]]
 
@@ -2402,12 +2144,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=[5, 6], islocal=.TRUE., ivar=1, &
-!                    spacecompo=1, timecompo=[1], vecVal=vec)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_SetColumn6]], [[obj_SetColumn4]]
 
@@ -2450,12 +2187,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%SetColumn(globalNode=[5, 6], islocal=.TRUE., ivar=1, &
-!                    spacecompo=[1, 2], timecompo=1, scalarVal=1.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_SetColumn7]], [[obj_SetColumn5]]
 
@@ -2498,13 +2230,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Get(globalNode=[1, 5, 6, 4], islocal=.TRUE., VALUE=found, &
-!              nrow=nrow, ncol=ncol, &
-!              storageFMT=TypeFieldOpt%storageFormatDOF)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_2.F90
+! - [test 2](|classes|MatrixField/examples/Set_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_Get1]], [[obj_Set1]]
 
@@ -2541,12 +2267,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=.TRUE., idof=1, jdof=1, &
-!              VALUE=val)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Set_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_Get2]], [[obj_Set3]]
 
@@ -2582,12 +2303,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Get(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=.TRUE., &
-!              ivar=1, jvar=1, VALUE=found, nrow=nrow, ncol=ncol)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[MatrixField_:obj_Get3]], [[obj_Set4]]
 
@@ -2626,13 +2342,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Get(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=.TRUE., &
-!              ivar=1, jvar=1, idof=2, jdof=2, VALUE=found, nrow=nrow, &
-!              ncol=ncol)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[MatrixField_:obj_Get4]], [[obj_Set5]]
 
@@ -2675,12 +2385,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=.TRUE., ivar=1, jvar=1, &
-!              idof=2, jdof=1, VALUE=val)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[MatrixField_:obj_Get5]], [[obj_Set6]]
 
@@ -2721,13 +2426,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=.TRUE., ivar=1, jvar=1, &
-!              ispacecompo=2, itimecompo=1, jspacecompo=1, &
-!              jtimecompo=1, VALUE=val)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[MatrixField_:obj_Get6]], [[obj_Set7]]
 
@@ -2774,14 +2473,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Get(iNodeNum=[1, 5], jNodeNum=[1, 5], islocal=.TRUE., &
-!              ivar=1, jvar=1, ispacecompo=1, itimecompo=1, &
-!              jspacecompo=1, jtimecompo=1, VALUE=found, nrow=nrow, &
-!              ncol=ncol)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Set_test_3.F90
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
 !
 ! See also: [[MatrixField_:obj_Get7]], [[obj_Set8]]
 
@@ -2835,13 +2527,9 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetRow(globalNode=1, islocal=.TRUE., idof=1, VALUE=row)
-! CALL obj%GetRow(globalNode=1, islocal=.TRUE., idof=1, &
-!                 nodeFieldVal=u)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_1.F90
+! - [test 1](|classes|MatrixField/examples/SetRow_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetRow_test_3.F90)
+!   with a LIS node field
 !
 ! See also: [[MatrixField_:obj_GetRow1]], [[obj_SetRow1]]
 
@@ -2849,7 +2537,7 @@ ABSTRACT INTERFACE
   SUBROUTINE obj_GetRow1(obj, globalNode, islocal, idof, VALUE, &
                          nodeFieldVal, scale, addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the row
@@ -2881,12 +2569,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetRow(globalNode=5, islocal=.TRUE., ivar=1, idof=2, &
-!                 VALUE=row)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_GetRow2]], [[obj_GetRow1]]
 
@@ -2894,7 +2577,7 @@ ABSTRACT INTERFACE
   SUBROUTINE obj_GetRow2(obj, globalNode, islocal, ivar, idof, VALUE, &
                          nodeFieldVal, scale, addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the row
@@ -2928,12 +2611,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetRow(globalNode=1, islocal=.TRUE., ivar=1, spacecompo=1, &
-!                 timecompo=1, VALUE=row)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_GetRow3]], [[obj_GetRow1]]
 
@@ -2942,7 +2620,7 @@ ABSTRACT INTERFACE
                          timecompo, VALUE, nodeFieldVal, scale, &
                          addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the row
@@ -2979,13 +2657,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! row = 0.0_DFP
-! CALL obj%GetRow(globalNode=1, islocal=.TRUE., ivar=1, spacecompo=1, &
-!                 timecompo=[1], VALUE=row, addContribution=.TRUE.)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_GetRow4]], [[obj_GetRow3]]
 
@@ -2994,7 +2666,7 @@ ABSTRACT INTERFACE
                          timecompo, VALUE, nodeFieldVal, scale, &
                          addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the rows
@@ -3031,14 +2703,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! row = 0.0_DFP
-! CALL obj%GetRow(globalNode=5, islocal=.TRUE., ivar=1, &
-!                 spacecompo=[1, 2], timecompo=1, VALUE=row, &
-!                 addContribution=.TRUE.)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_GetRow5]], [[obj_GetRow3]]
 
@@ -3047,7 +2712,7 @@ ABSTRACT INTERFACE
                          timecompo, VALUE, nodeFieldVal, scale, &
                          addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the rows
@@ -3085,14 +2750,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! row = 0.0_DFP
-! CALL obj%GetRow(globalNode=[5, 6], islocal=.TRUE., ivar=1, &
-!                 spacecompo=1, timecompo=[1], VALUE=row, &
-!                 addContribution=.TRUE.)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_GetRow6]], [[obj_GetRow4]]
 
@@ -3101,7 +2759,7 @@ ABSTRACT INTERFACE
                          timecompo, VALUE, nodeFieldVal, scale, &
                          addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global or local node numbers of the rows
@@ -3139,14 +2797,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! row = 0.0_DFP
-! CALL obj%GetRow(globalNode=[5, 6], islocal=.TRUE., ivar=1, &
-!                 spacecompo=[1, 2], timecompo=1, VALUE=row, &
-!                 addContribution=.TRUE.)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetRow_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_GetRow7]], [[obj_GetRow5]]
 
@@ -3155,7 +2806,7 @@ ABSTRACT INTERFACE
                          timecompo, VALUE, nodeFieldVal, scale, &
                          addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global or local node numbers of the rows
@@ -3196,13 +2847,9 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetColumn(globalNode=1, islocal=.TRUE., idof=1, VALUE=col)
-! CALL obj%GetColumn(globalNode=1, islocal=.TRUE., idof=1, &
-!                    nodeFieldVal=u)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_1.F90
+! - [test 1](|classes|MatrixField/examples/SetColumn_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetColumn_test_3.F90)
+!   with a LIS node field
 !
 ! See also: [[MatrixField_:obj_GetColumn1]], [[obj_SetColumn1]]
 
@@ -3210,7 +2857,7 @@ ABSTRACT INTERFACE
   SUBROUTINE obj_GetColumn1(obj, globalNode, islocal, idof, VALUE, &
                             nodeFieldVal, scale, addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the column
@@ -3242,12 +2889,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetColumn(globalNode=5, islocal=.TRUE., ivar=1, idof=2, &
-!                    VALUE=col)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_GetColumn2]], [[obj_GetColumn1]]
 
@@ -3255,7 +2897,7 @@ ABSTRACT INTERFACE
   SUBROUTINE obj_GetColumn2(obj, globalNode, islocal, ivar, idof, &
                             VALUE, nodeFieldVal, scale, addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the column
@@ -3289,12 +2931,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetColumn(globalNode=1, islocal=.TRUE., ivar=1, &
-!                    spacecompo=1, timecompo=1, VALUE=col)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_GetColumn3]], [[obj_GetColumn1]]
 
@@ -3303,7 +2940,7 @@ ABSTRACT INTERFACE
                             timecompo, VALUE, nodeFieldVal, scale, &
                             addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the column
@@ -3341,14 +2978,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! col = 0.0_DFP
-! CALL obj%GetColumn(globalNode=1, islocal=.TRUE., ivar=1, &
-!                    spacecompo=1, timecompo=[1], VALUE=col, &
-!                    addContribution=.TRUE.)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_GetColumn4]], [[obj_GetColumn3]]
 
@@ -3357,7 +2987,7 @@ ABSTRACT INTERFACE
                             timecompo, VALUE, nodeFieldVal, scale, &
                             addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the columns
@@ -3395,14 +3025,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! col = 0.0_DFP
-! CALL obj%GetColumn(globalNode=5, islocal=.TRUE., ivar=1, &
-!                    spacecompo=[1, 2], timecompo=1, VALUE=col, &
-!                    addContribution=.TRUE.)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_GetColumn5]], [[obj_GetColumn3]]
 
@@ -3411,7 +3034,7 @@ ABSTRACT INTERFACE
                             timecompo, VALUE, nodeFieldVal, scale, &
                             addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global or local node number of the columns
@@ -3449,14 +3072,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! col = 0.0_DFP
-! CALL obj%GetColumn(globalNode=[5, 6], islocal=.TRUE., ivar=1, &
-!                    spacecompo=1, timecompo=[1], VALUE=col, &
-!                    addContribution=.TRUE.)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_GetColumn6]], [[obj_GetColumn4]]
 
@@ -3465,7 +3081,7 @@ ABSTRACT INTERFACE
                             timecompo, VALUE, nodeFieldVal, scale, &
                             addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global or local node numbers of the columns
@@ -3503,14 +3119,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! col = 0.0_DFP
-! CALL obj%GetColumn(globalNode=[5, 6], islocal=.TRUE., ivar=1, &
-!                    spacecompo=[1, 2], timecompo=1, VALUE=col, &
-!                    addContribution=.TRUE.)
-!```
-!
-! Full example: src/modules/MatrixField/examples/SetColumn_test_2.F90
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
 !
 ! See also: [[MatrixField_:obj_GetColumn7]], [[obj_GetColumn5]]
 
@@ -3519,7 +3128,7 @@ ABSTRACT INTERFACE
                             timecompo, VALUE, nodeFieldVal, scale, &
                             addContribution)
     IMPORT :: AbstractMatrixField_, AbstractNodeField_, I4B, DFP, LGT
-    CLASS(AbstractMatrixField_), INTENT(IN) :: obj
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global or local node numbers of the columns
@@ -3555,11 +3164,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Scal(a=3.0_DFP)
-!```
-!
-! Full example: src/modules/MatrixField/examples/Scal_test_1.F90
+! - [test 1](|classes|MatrixField/examples/Scal_test_1.F90)
 !
 ! See also: [[MatrixField_:obj_Scal]]
 
@@ -3620,6 +3225,11 @@ END INTERFACE
 !
 ! where x_i is the i-th VTK point of an element and N_j is the j-th
 ! shape function of the column FE.
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/SetBrokenH1LagrangeMatrixForVtk_test_1.F90)
+! - [test 2](|classes|MatrixField/examples/SetBrokenH1LagrangeMatrixForVtk_test_2.F90)
 !
 ! See also: [[AbstractMatrixFieldSetFEDOF]],
 ! [[FEDOF_:InitiateBrokenLagrangeFedofForVTK]]

@@ -19,9 +19,9 @@ SUBMODULE(LinSolverLis_Class) ConstructorMethods
 USE BaseType, ONLY: TypePrecondOpt
 USE BaseType, ONLY: TypeSolverNameOpt
 USE BaseType, ONLY: math => TypeMathOpt
+USE Display_Method, ONLY: ToString
 USE LinSolver_Class, ONLY: LinSolverInitiate
 USE LinSolver_Class, ONLY: LinSolverDeallocate
-USE Display_Method, ONLY: ToString
 USE String_Class, ONLY: String
 IMPLICIT NONE
 
@@ -890,11 +890,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL lis_solver_destroy(obj%lis_solver, ierr)
+IF (obj%lis_solver .NE. 0_INT64) THEN
+  CALL lis_solver_destroy(obj%lis_solver, ierr)
+  obj%lis_solver = 0_INT64
 
 #ifdef DEBUG_VER
-CALL CHKERR(ierr)
+  CALL CHKERR(ierr)
 #endif
+END IF
 
 CALL LinSolverDeallocate(obj)
 

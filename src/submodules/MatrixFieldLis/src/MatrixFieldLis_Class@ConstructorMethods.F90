@@ -14,9 +14,9 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains constructor method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Constructor methods of MatrixFieldLis_
 
 SUBMODULE(MatrixFieldLis_Class) ConstructorMethods
 USE CSRMatrix_Method, ONLY: GetNNZ
@@ -82,11 +82,112 @@ CALL lis_matrix_get_range(obj%lis_ptr, obj%is, obj%ie, ierr)
 CALL CHKERR(ierr)
 #endif
 
+! A copy of a matrix field with the Dirichlet submatrix also needs
+! its own LIS submatrix
+IF (obj%isSubmatInit) THEN
+  CALL lis_matrix_create(obj%comm, obj%submat_lis_ptr, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+  CALL lis_matrix_set_size(obj%submat_lis_ptr, obj%local_n, &
+                           obj%global_n, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+  nnz = GetNNZ(obj%submat)
+  obj%submat_lis_ia = obj%submat%csr%ia - 1
+  obj%submat_lis_ja = obj%submat%csr%ja - 1
+
+  CALL lis_matrix_set_csr(nnz, obj%submat_lis_ia, obj%submat_lis_ja, &
+                          obj%submat%a, obj%submat_lis_ptr, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+  CALL lis_matrix_assemble(obj%submat_lis_ptr, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+  CALL lis_matrix_get_range(obj%submat_lis_ptr, obj%submat_is, &
+                            obj%submat_ie, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+END IF
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Initiate1
+
+!----------------------------------------------------------------------------
+!                                                                  Initiate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Initiate2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
+#endif
+
+INTEGER(I4B) :: ierr
+INTEGER(I4B) :: nnz
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%MatrixField_%Initiate(rowObj=rowObj, colObj=colObj)
+
+! The parent copies lis_ptr of colObj (a LIS vector); drop it
+obj%lis_ptr = 0
+
+! LIS matrix with local_n rows; the CSR column indices may go up to
+! the number of columns of obj (rectangle matrix)
+CALL lis_matrix_create(obj%comm, obj%lis_ptr, ierr)
+#ifdef DEBUG_VER
+CALL CHKERR(ierr)
+#endif
+
+CALL lis_matrix_set_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
+#ifdef DEBUG_VER
+CALL CHKERR(ierr)
+#endif
+
+nnz = GetNNZ(obj%mat)
+obj%lis_ia = obj%mat%csr%ia - 1
+obj%lis_ja = obj%mat%csr%ja - 1
+
+CALL lis_matrix_set_csr(nnz, obj%lis_ia, obj%lis_ja, obj%mat%a, obj%lis_ptr, &
+                        ierr)
+#ifdef DEBUG_VER
+CALL CHKERR(ierr)
+#endif
+
+CALL lis_matrix_assemble(obj%lis_ptr, ierr)
+#ifdef DEBUG_VER
+CALL CHKERR(ierr)
+#endif
+
+CALL lis_matrix_get_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
+#ifdef DEBUG_VER
+CALL CHKERR(ierr)
+#endif
+
+CALL lis_matrix_get_range(obj%lis_ptr, obj%is, obj%ie, ierr)
+#ifdef DEBUG_VER
+CALL CHKERR(ierr)
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate2
 
 !----------------------------------------------------------------------------
 !                                                                Deallocate
@@ -120,7 +221,8 @@ IF (isok) THEN
 #endif
 END IF
 
-isok = obj%IsSubmatInitiated()
+! the LIS submatrix exists only if it was made
+isok = obj%submat_lis_ptr .NE. 0
 IF (isok) THEN
   CALL lis_matrix_unset(obj%submat_lis_ptr, ierr)
 

@@ -25,3 +25,7 @@ target_sources(
 target_sources(
   ${PROJECT_NAME} PRIVATE ${src_path}/ConstDirichletBC_Class@Methods.F90
                           ${src_path}/ConstDirichletBC_Class@TomlMethods.F90)
+
+# ZeroDirichletBC
+target_sources(${PROJECT_NAME}
+               PRIVATE ${src_path}/ZeroDirichletBC_Class@TomlMethods.F90)

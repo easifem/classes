@@ -24,7 +24,6 @@ USE CSRMatrix_Method, ONLY: CSRMatrix_GetNNZ => GetNNZ
 USE Display_Method, ONLY: ToString
 USE InputUtility, ONLY: Input
 USE ReallocateUtility, ONLY: Reallocate
-
 IMPLICIT NONE
 
 #include "lisf.h"
@@ -40,7 +39,7 @@ MODULE PROCEDURE obj_ApplyDirichletBC1
 CHARACTER(*), PARAMETER :: myName = "obj_ApplyDirichletBC1()"
 #endif
 
-LOGICAL(LGT) :: isok, isDBCPtrsPresent
+LOGICAL(LGT) :: isDBCPtrsPresent
 INTEGER(I4B) :: ierr, submat_nnz
 
 #ifdef DEBUG_VER
@@ -52,10 +51,8 @@ CALL obj%MatrixField_%ApplyDirichletBC(dbcPtrs=dbcPtrs)
 
 IF (.NOT. obj%isSubmatInit) THEN
 
+  ! no submatrix initialized, returning
 #ifdef DEBUG_VER
-  CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                    'no submatrix initialized, returning')
-
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
@@ -66,10 +63,7 @@ END IF
 isDBCPtrsPresent = PRESENT(dbcPtrs)
 IF (.NOT. isDBCPtrsPresent) THEN
 
-#ifdef DEBUG_VER
-  CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                    'dbcPtrs not present, there is not need to initiate submatrix, returning')
-#endif
+! dbcPtrs not present, there is not need to initiate submatrix, returning
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -79,8 +73,23 @@ IF (.NOT. isDBCPtrsPresent) THEN
   RETURN
 END IF
 
-CALL lis_matrix_create(obj%comm, obj%submat_lis_ptr, ierr)
+! free the LIS submatrix of an earlier call; the parent has rebuilt
+! submat with new arrays
+IF (obj%submat_lis_ptr .NE. 0) THEN
+  CALL lis_matrix_unset(obj%submat_lis_ptr, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
 
+  CALL lis_matrix_destroy(obj%submat_lis_ptr, ierr)
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+  obj%submat_lis_ptr = 0
+END IF
+
+CALL lis_matrix_create(obj%comm, obj%submat_lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -95,10 +104,8 @@ submat_nnz = CSRMatrix_GetNNZ(obj%submat)
 obj%submat_lis_ia = obj%submat%csr%ia - 1
 obj%submat_lis_ja = obj%submat%csr%ja - 1
 
-CALL lis_matrix_set_csr( &
-  submat_nnz, obj%submat_lis_ia, obj%submat_lis_ja, obj%submat%a, &
-  obj%submat_lis_ptr, ierr)
-
+CALL lis_matrix_set_csr(submat_nnz, obj%submat_lis_ia, obj%submat_lis_ja, &
+                        obj%submat%a, obj%submat_lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -111,7 +118,6 @@ CALL CHKERR(ierr)
 
 CALL lis_matrix_get_range(obj%submat_lis_ptr, obj%submat_is, obj%submat_ie, &
                           ierr)
-
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -123,16 +129,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_ApplyDirichletBC1
 
 !----------------------------------------------------------------------------
-!                                                             GetDBCSubMat
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetDirichletBCSubMat
-CHARACTER(*), PARAMETER :: myName = "obj_GetDirichletBCSubMat()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-END PROCEDURE obj_GetDirichletBCSubMat
-
-!----------------------------------------------------------------------------
 !                                                       ApplyDBCToRHS
 !----------------------------------------------------------------------------
 
@@ -141,7 +137,7 @@ MODULE PROCEDURE obj_ApplyDirichletBCToRHS
 CHARACTER(*), PARAMETER :: myName = "obj_ApplyDirichletBCToRHS()"
 #endif
 
-LOGICAL(LGT) :: addContribution0
+LOGICAL(LGT) :: addContribution0, isTranspose0
 INTEGER(I4B) :: ierr
 INTEGER(INT64) :: temp_lis_ptr
 REAL(DFP) :: scale0
@@ -152,6 +148,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 addContribution0 = Input(option=addContribution, default=math%no)
+isTranspose0 = Input(option=isTranspose, default=math%no)
 scale0 = Input(option=scale, default=math%one)
 
 IF (addContribution0) THEN
@@ -162,14 +159,10 @@ IF (addContribution0) THEN
   CALL CHKERR(ierr)
 #endif
 
-  ! computing matvec Ax into temp_lis_ptr
-  CALL lis_matvec(obj%submat_lis_ptr, x%lis_ptr, temp_lis_ptr, ierr)
+  ! temp = op(S) x
+  CALL SubmatMatvec(temp_lis_ptr)
 
-#ifdef DEBUG_VER
-  CALL CHKERR(ierr)
-#endif
-
-  ! y = y + scale * Ax
+  ! y = y + scale * op(S) x
   CALL lis_vector_axpy(scale0, temp_lis_ptr, y%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
@@ -190,16 +183,42 @@ IF (addContribution0) THEN
   RETURN
 END IF
 
-CALL lis_matvec(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
+! y = scale * op(S) x
+CALL SubmatMatvec(y%lis_ptr)
+
+IF (scale0 .NE. math%one) THEN
+  CALL lis_vector_scale(scale0, y%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
-CALL CHKERR(ierr)
+  CALL CHKERR(ierr)
 #endif
+
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
+
+CONTAINS
+
+! ans = op(S) x, where S is the LIS submatrix of the Dirichlet columns
+SUBROUTINE SubmatMatvec(ans)
+  INTEGER(INT64), INTENT(INOUT) :: ans
+  !! LIS vector of the result
+
+  IF (isTranspose0) THEN
+    CALL lis_matvech(obj%submat_lis_ptr, x%lis_ptr, ans, ierr)
+  ELSE
+    CALL lis_matvec(obj%submat_lis_ptr, x%lis_ptr, ans, ierr)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+END SUBROUTINE SubmatMatvec
+
 END PROCEDURE obj_ApplyDirichletBCToRHS
 
 !----------------------------------------------------------------------------

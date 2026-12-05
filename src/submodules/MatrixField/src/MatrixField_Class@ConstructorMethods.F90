@@ -14,9 +14,9 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains constructor method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Constructor methods of MatrixField_
 
 SUBMODULE(MatrixField_Class) ConstructorMethods
 USE AbstractField_Class, ONLY: AbstractFieldInitiate
@@ -132,6 +132,11 @@ CLASS IS (MatrixField_)
     obj%subIndices(ii) = obj2%subIndices(ii)
   END DO
 
+  ! Dirichlet state: dbcPtrs and subIndices may be longer than used
+  obj%tdbcPtrs = obj2%tdbcPtrs
+  obj%tsubIndices = obj2%tsubIndices
+  obj%isSubmatInit = obj2%isSubmatInit
+
 END SELECT
 
 #ifdef DEBUG_VER
@@ -145,7 +150,6 @@ END PROCEDURE obj_Initiate1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Initiate2
-USE BlockNodeField_Class, ONLY: BlockNodeField_
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
 #endif
@@ -202,9 +206,14 @@ ncol = colObj%SIZE()
 CALL CSRMatrix_Initiate(obj=obj%mat, nrow=nrow, ncol=ncol, idof=rowObj%dof, &
                         jdof=colObj%dof, matrixProp=matrixProp)
 
+obj%isRectangle = nrow .NE. ncol
+
+! the rows of obj are the dofs of rowObj
+obj%local_n = rowObj%local_n
 isok = obj%local_n .EQ. 0
 IF (isok) obj%local_n = nrow
 
+obj%global_n = rowObj%global_n
 isok = obj%global_n .EQ. 0
 IF (isok) obj%global_n = nrow
 

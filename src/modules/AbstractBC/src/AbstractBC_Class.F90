@@ -207,6 +207,9 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: ImportConstBCFromToml => &
     obj_ImportConstBCFromToml
   !! Import constant boundary condition from toml
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: ImportZeroBCFromToml => &
+    obj_ImportZeroBCFromToml
+  !! Import zero boundary condition from toml
 
   ! @SetMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Set => obj_Set
@@ -593,6 +596,42 @@ INTERFACE AbstractBCImportConstBCFromToml
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: dom
   END SUBROUTINE obj_ImportConstBCFromToml
 END INTERFACE AbstractBCImportConstBCFromToml
+
+!----------------------------------------------------------------------------
+!                                           ImportZeroBCFromToml@TomlMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-03
+! summary: Import a zero boundary condition from a toml table
+!
+! Imports a boundary condition whose value is zero.
+! It reads `name`, `idof`, `isNormal`, `isTangent` and `boundary` from
+! `table`. It sets the nodal value type to constant and the value to
+! zero. The table has no `value` key.
+!
+! `ZeroDirichletBC_` uses it to import its data.
+!
+! @note
+! The debug build raises an error if `table` has the key `value`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DirichletBC/examples/ZeroDirichletBCImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportConstBCFromToml]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_ImportZeroBCFromToml(obj, table, dom)
+    CLASS(AbstractBC_), INTENT(INOUT) :: obj
+    !! boundary condition, its old data is deallocated
+    TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table of one boundary condition
+    CLASS(AbstractDomain_), TARGET, INTENT(IN) :: dom
+    !! domain, `obj` keeps a pointer to it
+  END SUBROUTINE obj_ImportZeroBCFromToml
+END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                        Display@IOMethods

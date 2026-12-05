@@ -20,14 +20,16 @@
 ! summary: This module defines LIS library based linear solver
 
 MODULE LinSolverLis_Class
-USE GlobalData, ONLY: I4B, DFP, LGT, INT64
-USE FPL, ONLY: ParameterList_
-USE ExceptionHandler_Class, ONLY: e
+USE AbstractLinSolver_Class, ONLY: AbstractLinSolver_
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixField_
 USE AbstractNodeField_Class, ONLY: AbstractNodeField_
-USE AbstractLinSolver_Class, ONLY: AbstractLinSolver_
+USE ExceptionHandler_Class, ONLY: e
+USE FPL, ONLY: ParameterList_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: INT64
+USE GlobalData, ONLY: LGT
 USE LinSolver_Class, ONLY: LinSolver_
-
 IMPLICIT NONE
 
 PRIVATE
@@ -52,10 +54,6 @@ TYPE, EXTENDS(LinSolver_) :: LinSolverLis_
   INTEGER(INT64) :: lis_solver = 0
 
 CONTAINS
-
-  PRIVATE
-
-  ! CONSTRUCTOR:
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Initiate object
@@ -63,12 +61,10 @@ CONTAINS
     !! Deallocate Data
   FINAL :: obj_final
 
-  ! SET:
   ! @SetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Set => obj_Set
     !! Set the matrix and preconditioning matrix
 
-  ! SET:
   ! @SolveMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Solve => obj_solve
     !! Solve the system of linear equation
@@ -117,9 +113,9 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 INTERFACE
-  MODULE SUBROUTINE obj_final(obj)
+  MODULE SUBROUTINE obj_Final(obj)
     TYPE(LinSolverLis_), INTENT(INOUT) :: obj
-  END SUBROUTINE obj_final
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -139,7 +135,7 @@ END INTERFACE
 
 !> authors: Vikas Sharma, Ph. D.
 ! date: 25 Aug 2021
-! summary:         This routine solves the system of linear equation
+! summary: This routine solves the system of linear equation
 !
 !# Introduction
 ! This routine solves the system of linear equation

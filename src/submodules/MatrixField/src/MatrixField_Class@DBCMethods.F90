@@ -47,6 +47,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! rows and columns of a rectangle matrix belong to different fields
+#ifdef DEBUG_VER
+isok = .NOT. obj%isRectangle
+CALL AssertError1(isok, myName, &
+                  "This routine is not for a rectangle matrix")
+#endif
+
 isDBCPtrsPresent = PRESENT(dbcPtrs)
 
 ! If dbcPtrs are present
@@ -104,31 +111,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_ApplyDirichletBC1
-
-!----------------------------------------------------------------------------
-!                                                             GetDBCSubMat
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetDirichletBCSubMat
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetDirichletBCSubMat()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_GetDirichletBCSubMat
 
 !----------------------------------------------------------------------------
 !                                                       ApplyDBCToRHS

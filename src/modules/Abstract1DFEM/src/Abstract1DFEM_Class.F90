@@ -38,7 +38,6 @@ USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE GnuPlot_Class, ONLY: GnuPlot_
 USE ReallocateUtility, ONLY: Reallocate
-USE SDAlgorithms, ONLY: SDAlgoParam_
 USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_array
 USE tomlf, ONLY: toml_get => get_value

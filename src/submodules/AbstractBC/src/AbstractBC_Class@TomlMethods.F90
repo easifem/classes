@@ -718,6 +718,45 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_ImportConstBCFromToml
 
 !----------------------------------------------------------------------------
+!                                                       ImportZeroBCFromToml
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_ImportZeroBCFromToml
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ImportZeroBCFromToml()"
+LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
+
+#ifdef DEBUG_VER
+isok = .NOT. table%has_key("value")
+CALL AssertError1(isok, myName, &
+                  'value should not be given for a zero boundary '// &
+                  'condition.')
+#endif
+
+CALL obj%DEALLOCATE()
+obj%isInit = .TRUE.
+obj%dom => dom
+CALL ReadNameFromToml(obj=obj, table=table)
+CALL ReadIdofFromToml(obj=obj, table=table)
+obj%nodalValueType = TypeFieldOpt%constant
+CALL ReadIsNormalFromToml(obj=obj, table=table)
+CALL ReadIsTangentFromToml(obj=obj, table=table)
+CALL ReadBoundaryFromToml(obj=obj, table=table, dom=dom)
+CALL obj%Set(constantNodalValue=0.0_DFP)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
+END PROCEDURE obj_ImportZeroBCFromToml
+
+!----------------------------------------------------------------------------
 !                                                              Include Error
 !----------------------------------------------------------------------------
 

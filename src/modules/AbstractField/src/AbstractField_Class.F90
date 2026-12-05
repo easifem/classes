@@ -147,8 +147,20 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetEngineName => &
     obj_GetEngineName
   !! Get the engine name
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetComm => obj_GetComm
+  !! Get comm
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetMyRank => obj_GetMyRank
+  !! Get MyRank
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetLocal_n => &
+    obj_GetLocal_n
+  !! Get Local_n
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetGlobal_n => &
+    obj_GetGlobal_n
+  !! Get Global_n
   PROCEDURE, PUBLIC, PASS(obj) :: GetMeshField => obj_GetMeshField
   !! Get the mesh field corresponding to abstract field
+  PROCEDURE, PUBLIC, PASS(obj) :: GetFieldType => obj_GetFieldType
+  !! Get the fieldType corresponding to abstract field
 
   ! @SetMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetName => obj_SetName
@@ -567,6 +579,96 @@ INTERFACE
     CLASS(AbstractField_), INTENT(IN) :: obj
     CHARACTER(:), ALLOCATABLE :: ans
   END FUNCTION obj_GetEngineName
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                         GetComm@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-11-26
+! summary: Get Comm
+
+INTERFACE
+  MODULE FUNCTION obj_GetComm(obj) RESULT(ans)
+    CLASS(AbstractField_), INTENT(IN) :: obj
+    INTEGER(I4B) :: ans
+  END FUNCTION obj_GetComm
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                       GetMyRank@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-11-26
+! summary: Get MyRank
+
+INTERFACE
+  MODULE FUNCTION obj_GetMyRank(obj) RESULT(ans)
+    CLASS(AbstractField_), INTENT(IN) :: obj
+    INTEGER(I4B) :: ans
+  END FUNCTION obj_GetMyRank
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                     GetNumProcs@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-11-26
+! summary: Get NumProcs
+
+INTERFACE
+  MODULE FUNCTION obj_GetNumProcs(obj) RESULT(ans)
+    CLASS(AbstractField_), INTENT(IN) :: obj
+    INTEGER(I4B) :: ans
+  END FUNCTION obj_GetNumProcs
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                      GetLocal_n@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-11-26
+! summary: Get Local_n
+
+INTERFACE
+  MODULE FUNCTION obj_GetLocal_n(obj) RESULT(ans)
+    CLASS(AbstractField_), INTENT(IN) :: obj
+    INTEGER(I4B) :: ans
+  END FUNCTION obj_GetLocal_n
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                     GetGlobal_n@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-11-26
+! summary: Get Global_n
+
+INTERFACE
+  MODULE FUNCTION obj_GetGlobal_n(obj) RESULT(ans)
+    CLASS(AbstractField_), INTENT(IN) :: obj
+    INTEGER(I4B) :: ans
+  END FUNCTION obj_GetGlobal_n
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    GetFieldType@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-11-26
+! summary: Get FieldType
+
+INTERFACE
+  MODULE FUNCTION obj_GetFieldType(obj) RESULT(ans)
+    CLASS(AbstractField_), INTENT(IN) :: obj
+    INTEGER(I4B) :: ans
+  END FUNCTION obj_GetFieldType
 END INTERFACE
 
 !----------------------------------------------------------------------------

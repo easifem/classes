@@ -1068,7 +1068,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL Display(msg, unitno=unitno)
 CALL Display(obj%name, "name: ", unitno=unitno)
-CALL Display(obj%form, "form: ", unitno=unitno)
+CALL Display(obj%FORM, "form: ", unitno=unitno)
 CALL Display(obj%isInit, "isInit: ", unitno=unitno)
 CALL Display(obj%alphaM, "alphaM: ", unitno=unitno)
 CALL Display(obj%alphaF, "alphaF: ", unitno=unitno)

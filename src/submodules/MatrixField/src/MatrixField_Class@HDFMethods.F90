@@ -15,9 +15,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains constructor method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: HDF5 import and export methods of MatrixField_
 
 SUBMODULE(MatrixField_Class) HDFMethods
 USE AbstractField_Class, ONLY: AbstractFieldExport
@@ -25,6 +25,7 @@ USE AbstractField_Class, ONLY: AbstractFieldImport
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixFieldSetFEDOF
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixFieldDisplay
 USE BaseType, ONLY: DOF_
+USE CSRMatrix_Method, ONLY: CSRMatrix_GetSubMatrix => GetSubMatrix
 USE CSRMatrix_Method, ONLY: CSRMatrix_SPY => SPY
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: Tostring
@@ -67,6 +68,18 @@ CALL Export_Header(obj=obj, hdf5=hdf5, group=group, &
 
 ! mat
 CALL ExportCSRMatrix(obj=obj%mat, hdf5=hdf5, group=TRIM(group)//"/mat")
+
+! Dirichlet DOFs and the values of submat; Import rebuilds the
+! structure of submat and subIndices from mat
+IF (obj%isSubmatInit) THEN
+  dname = TRIM(group)//"/IntR1/dbcPtrs"
+  CALL hdf5%WRITE(dsetname=dname%chars(), &
+                  vals=obj%dbcPtrs(1:obj%tdbcPtrs))
+
+  dname = TRIM(group)//"/RealR1/submatA"
+  CALL hdf5%WRITE(dsetname=dname%chars(), &
+                  vals=obj%submat%A(1:obj%tsubIndices))
+END IF
 
 ! pmat
 CALL obj%ExportPmat(hdf5=hdf5, group=group)
@@ -238,6 +251,31 @@ CALL AssertError1(isok, myName, &
 #endif
 
 CALL ImportCSRMatrix(obj=obj%mat, hdf5=hdf5, group=dsetname%chars())
+
+! Dirichlet state, present only if ApplyDirichletBC was called before
+! Export. The structure of submat comes from mat, the values from file.
+dsetname = TRIM(group)//"/IntR1/dbcPtrs"
+isok = hdf5%PathExists(dsetname%chars())
+IF (isok) THEN
+  CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%dbcPtrs)
+  obj%tdbcPtrs = SIZE(obj%dbcPtrs)
+
+  CALL CSRMatrix_GetSubMatrix( &
+    obj=obj%mat, cols=obj%dbcPtrs(1:obj%tdbcPtrs), submat=obj%submat, &
+    subIndices=obj%subIndices)
+  obj%tsubIndices = SIZE(obj%subIndices)
+
+  dsetname = TRIM(group)//"/RealR1/submatA"
+  CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%submat%A)
+
+#ifdef DEBUG_VER
+  isok = SIZE(obj%submat%A) .EQ. obj%tsubIndices
+  CALL AssertError1(isok, myName, &
+                    "size of "//dsetname//" does not match submat")
+#endif
+
+  obj%isSubmatInit = .TRUE.
+END IF
 
 obj%isInit = .TRUE.
 obj%isPmatInitiated = .FALSE.

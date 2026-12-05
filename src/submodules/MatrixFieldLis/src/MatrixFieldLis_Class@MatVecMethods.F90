@@ -14,15 +14,14 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains matrix vector method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Matrix vector multiplication methods of MatrixFieldLis_
 
 SUBMODULE(MatrixFieldLis_Class) MatVecMethods
+USE BaseType, ONLY: math => TypeMathOpt
 USE GlobalData, ONLY: INT64
 USE InputUtility, ONLY: Input
-USE BaseType, ONLY: math => TypeMathOpt
-
 IMPLICIT NONE
 
 #include "lisf.h"
@@ -76,6 +75,14 @@ isTranspose0 = Input(option=isTranspose, default=math%no)
 addContribution0 = Input(option=addContribution, default=math%no)
 scale0 = Input(option=scale, default=math%one)
 
+! lis_matvech assumes a square matrix: y = A^T x needs y with ncol
+! entries, but LIS writes nrow entries
+#ifdef DEBUG_VER
+isok = .NOT. (obj%isRectangle .AND. isTranspose0)
+CALL AssertError1(isok, myName, &
+                  "isTranspose is not supported for a rectangle matrix")
+#endif
+
 IF (addContribution0) THEN
   CALL lis_vector_duplicate(y%lis_ptr, temp_lis_ptr, ierr)
 
@@ -111,24 +118,33 @@ IF (addContribution0) THEN
   CALL CHKERR(ierr)
 #endif
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 END IF
 
 IF (isTranspose0) THEN
   CALL lis_matvech(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
+ELSE
+  CALL lis_matvec(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
+END IF
+
+#ifdef DEBUG_VER
+CALL CHKERR(ierr)
+#endif
+
+! y = scale * op(A) x
+IF (scale0 .NE. math%one) THEN
+  CALL lis_vector_scale(scale0, y%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
 
-  RETURN
 END IF
-
-CALL lis_matvec(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
-
-#ifdef DEBUG_VER
-CALL CHKERR(ierr)
-#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

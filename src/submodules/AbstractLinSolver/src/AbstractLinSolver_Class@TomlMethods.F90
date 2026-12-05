@@ -19,7 +19,6 @@ SUBMODULE(AbstractLinSolver_Class) TomlMethods
 USE Display_Method, ONLY: Display, ToString
 USE tomlf, ONLY: toml_get => get_value
 USE TomlUtility, ONLY: GetValue
-
 IMPLICIT NONE
 
 CONTAINS
@@ -35,7 +34,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml()"
 
 CHARACTER(:), ALLOCATABLE :: key
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: origin, stat
+INTEGER(I4B) :: origin, STAT
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -47,7 +46,7 @@ CALL obj%opt%ImportFromToml(table=table)
 key = "verbosity"
 CALL GetValue(table=table, key=key, VALUE=obj%verbosity, &
               default_value=math%zero_i, isFound=isok, &
-              origin=origin, stat=stat)
+              origin=origin, STAT=STAT)
 CALL obj%Initiate()
 
 key = ""
@@ -70,7 +69,7 @@ LOGICAL(LGT) :: isok
 
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
-INTEGER(I4B) :: origin, stat
+INTEGER(I4B) :: origin, STAT
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -86,7 +85,7 @@ CALL AssertError1(isok, myName, "table is not allocated from GetValue")
 
 node => NULL()
 CALL toml_get(table, tomlName, node, origin=origin, requested=math%no, &
-              stat=stat)
+              STAT=STAT)
 
 #ifdef DEBUG_VER
 isok = ASSOCIATED(node)
