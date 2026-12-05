@@ -301,12 +301,21 @@ END INTERFACE
 ! `group`. See [[MatrixField_:obj_Import]] for the layout.
 ! Then it makes the LIS matrix in the same way as [[obj_Initiate1]].
 !
+! If the file holds the Dirichlet state, the routine also makes the
+! LIS submatrix of `obj`.
+!
 ! The datasets `group/lis_ia` and `group/lis_ja` are not read.
 ! The routine computes these arrays again from the CSR matrix.
+!
+! Changes:
+!   - 2026-12-05: Make the LIS submatrix when the Dirichlet state is
+!     imported (easifem/classes#708).
 !
 ! Examples
 !
 ! - [test 1](|classes|MatrixFieldLis/examples/Export_test_1.F90)
+! - [test 2](|classes|MatrixFieldLis/examples/Export_test_2.F90)
+!   after the Dirichlet boundary condition
 !
 ! See also: [[obj_Export]]
 
@@ -355,6 +364,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MatrixFieldLis/examples/Export_test_1.F90)
+! - [test 2](|classes|MatrixFieldLis/examples/Export_test_2.F90)
+!   after the Dirichlet boundary condition
 !
 ! See also: [[obj_Import]]
 

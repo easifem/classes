@@ -685,6 +685,11 @@ END INTERFACE MatrixFieldDisplay
 !  row value (square matrix).
 !- matrixProp and isRectangle are read from `group`.
 !- The CSR matrix is read from `group/mat`.
+!- If `group/IntR1/dbcPtrs` is present, the Dirichlet state is
+!  restored. The structure of `submat` and `subIndices` comes from the
+!  imported `mat`. The values of `submat` come from
+!  `group/RealR1/submatA`. `ApplyDirichletBC()` and
+!  `ApplyDirichletBCToRHS` then work as before the export.
 !- The preconditioner is read from `group/pmat` if it is present.
 !
 ! Changes:
@@ -695,10 +700,13 @@ END INTERFACE MatrixFieldDisplay
 !     colFedof(s) and colGeoFedof(s) instead of fedof(s), geofedof(s)
 !     and timefedof(s). The DOF of the matrix is read with `group/mat`;
 !     an old `group/DofR0/dof` entry is ignored.
+!   - 2026-12-05: Restore the Dirichlet state (easifem/classes#708).
 !
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/Export_test_1.F90)
+! - [test 2](|classes|MatrixField/examples/Export_test_2.F90)
+!   after the Dirichlet boundary condition
 !
 ! See also: [[obj_Export]], [[obj_ImportPmat]]
 
@@ -781,15 +789,22 @@ END INTERFACE
 !- `group/isPmatInitiated`, `group/isRectangle` and `group/matrixProp`
 !  are written next.
 !- The CSR matrix is written to `group/mat`.
+!- If the Dirichlet submatrix is initiated, the Dirichlet DOFs are
+!  written to `group/IntR1/dbcPtrs`, and the values of `submat` to
+!  `group/RealR1/submatA`.
 !- The preconditioner is written to `group/pmat` if it is initiated.
 !
 ! Changes:
 !   - 2026-11-11: `group/DofR0/dof` is not written; the DOF of the
 !     matrix is written with `group/mat`.
+!   - 2026-12-05: Write the Dirichlet DOFs and the values of `submat`
+!     (easifem/classes#708).
 !
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/Export_test_1.F90)
+! - [test 2](|classes|MatrixField/examples/Export_test_2.F90)
+!   after the Dirichlet boundary condition
 !
 ! See also: [[obj_Import]], [[obj_ExportPmat]]
 
