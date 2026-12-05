@@ -14,16 +14,20 @@
 !
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
-!
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2025-11-06
+! summary: Toml methods of SDAlgorithm1_
 
 SUBMODULE(SDAlgorithm1_Class) TomlMethods
 USE Display_Method, ONLY: Display
+USE GlobalData, ONLY: CHAR_LF
+USE GlobalData, ONLY: stdout
 USE String_Class, ONLY: String
 USE StringUtility, ONLY: UpperCase
 USE tomlf, ONLY: toml_get => get_value
-USE tomlf, ONLY: toml_len => len
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
-USE TomlUtility, ONLY: GetValue_
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -36,15 +40,24 @@ CONTAINS
 !                                                  AlphaMethodImportFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE AlphaMethodImportFromToml(obj, table, astr, origin, STAT)
-  CLASS(SDAlgorithm1_), INTENT(INOUT) :: obj
-  TYPE(toml_table), INTENT(INOUT) :: table
-  TYPE(String), INTENT(INOUT) :: astr
-  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
+! Read the sub table astr (for example [timeIntegration.alphaMethod]) and
+! set the parameters of the alpha method. A missing table or key gives
+! the default alpha = 0.5.
 
-  ! Internal variables
+SUBROUTINE AlphaMethodImportFromToml(obj, table, astr, origin, stat)
+  CLASS(SDAlgorithm1_), INTENT(INOUT) :: obj
+  !! algorithm object
+  TYPE(toml_table), INTENT(INOUT) :: table
+  !! toml table of the algorithm
+  TYPE(String), INTENT(IN) :: astr
+  !! name of the sub table, the value of methodName
+  INTEGER(I4B), INTENT(INOUT) :: origin
+  !! origin of the last value read
+  INTEGER(I4B), INTENT(INOUT) :: stat
+  !! status of the last read
+
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "NewmarkBetaImportFromToml()"
+  CHARACTER(*), PARAMETER :: myName = "AlphaMethodImportFromToml()"
 #endif
   LOGICAL(LGT) :: isok
   TYPE(toml_table), POINTER :: node
@@ -56,15 +69,16 @@ SUBROUTINE AlphaMethodImportFromToml(obj, table, astr, origin, STAT)
                           '[START] ')
 #endif
 
+  node => NULL()
   CALL toml_get(table, astr%chars(), node, origin=origin, &
-                requested=.FALSE., STAT=STAT)
+                requested=math%no, stat=stat)
 
   alpha = default_alpha
 
   isok = ASSOCIATED(node)
   IF (isok) THEN
     CALL GetValue(table=node, key="alpha", VALUE=alpha, &
-                  default_value=default_alpha, origin=origin, STAT=STAT)
+                  default_value=default_alpha, origin=origin, stat=stat)
   END IF
 
   CALL obj%AlphaMethod(alpha=alpha)
@@ -78,143 +92,6 @@ SUBROUTINE AlphaMethodImportFromToml(obj, table, astr, origin, STAT)
 END SUBROUTINE AlphaMethodImportFromToml
 
 !----------------------------------------------------------------------------
-!                                             UserDefinedMethodImportFromToml
-!----------------------------------------------------------------------------
-
-SUBROUTINE UserDefinedMethodImportFromToml(obj, table, astr, origin, STAT)
-  CLASS(SDAlgorithm1_), INTENT(INOUT) :: obj
-  TYPE(toml_table), INTENT(INOUT) :: table
-  TYPE(String), INTENT(INOUT) :: astr
-  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
-
-  ! Internal variables
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "UserDefinedMethodImportFromToml()"
-#endif
-  LOGICAL(LGT) :: isok
-  TYPE(toml_table), POINTER :: node, node2
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-  node => NULL()
-  CALL toml_get(table, astr%chars(), node, origin=origin, requested=.FALSE., &
-                STAT=STAT)
-
-#ifdef DEBUG_VER
-  isok = ASSOCIATED(node)
-  CALL AssertError1(isok, myName, &
-    'following error occured while reading the toml file :: &
-                    &cannot find '//astr%Chars()//" table")
-#endif
-
-  CALL toml_get(node, "tanmat", node2, origin=origin, requested=.FALSE., &
-                STAT=STAT)
-
-  isok = ASSOCIATED(node2)
-  obj%tanmat = 0.0_DFP
-
-  IF (isok) THEN
-    CALL GetValue(table=node2, key="M", VALUE=obj%tanmat(1), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-
-    CALL GetValue(table=node2, key="K", VALUE=obj%tanmat(2), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-  END IF
-
-  CALL toml_get(node, "rhs", node2, origin=origin, requested=.FALSE., &
-                STAT=STAT)
-
-  obj%rhs_u1 = 0.0_DFP
-  obj%rhs_v1 = 0.0_DFP
-  obj%rhs_f1 = 0.0_DFP
-  obj%rhs_f2 = 0.0_DFP
-
-  isok = ASSOCIATED(node2)
-
-  IF (isok) THEN
-
-    CALL GetValue(table=node2, key="MU", VALUE=obj%rhs_u1(1), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-
-    CALL GetValue(table=node2, key="KU", VALUE=obj%rhs_u1(2), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-
-    CALL GetValue(table=node2, key="MV", VALUE=obj%rhs_v1(1), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-
-    CALL GetValue(table=node2, key="KV", VALUE=obj%rhs_v1(2), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-
-    CALL GetValue(table=node2, key="F1", VALUE=obj%rhs_f1, &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-
-    CALL GetValue(table=node2, key="F2", VALUE=obj%rhs_f2, &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-  END IF
-
-  node2 => NULL()
-  CALL toml_get(node, "dis", node2, origin=origin, requested=.FALSE., &
-                STAT=STAT)
-
-  obj%dis = 0.0_DFP
-  isok = ASSOCIATED(node2)
-
-  IF (isok) THEN
-    CALL GetValue(table=node2, key="U1", VALUE=obj%dis(1), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-
-    CALL GetValue(table=node2, key="V1", VALUE=obj%dis(2), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-
-    CALL GetValue(table=node2, key="U2", VALUE=obj%dis(3), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-  END IF
-
-  node2 => NULL()
-  CALL toml_get(node, "vel", node2, origin=origin, requested=.FALSE., &
-                STAT=STAT)
-  obj%vel = 0.0_DFP
-  isok = ASSOCIATED(node2)
-
-  IF (isok) THEN
-    CALL GetValue(table=node2, key="U1", VALUE=obj%vel(1), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-
-    CALL GetValue(table=node2, key="V1", VALUE=obj%vel(2), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-
-    CALL GetValue(table=node2, key="U2", VALUE=obj%vel(3), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-  END IF
-
-  node2 => NULL()
-  CALL toml_get(node, "initialGuess", node2, origin=origin, &
-                requested=.FALSE., STAT=STAT)
-  obj%initialGuess = 0.0_DFP
-  isok = ASSOCIATED(node2)
-
-  IF (isok) THEN
-    CALL GetValue(table=node2, key="U1", VALUE=obj%initialGuess(1), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-
-    CALL GetValue(table=node2, key="V1", VALUE=obj%initialGuess(2), &
-                  default_value=0.0_DFP, origin=origin, STAT=STAT)
-  END IF
-
-  CALL obj%MakeZeros()
-
-  NULLIFY (node, node2)
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-END SUBROUTINE UserDefinedMethodImportFromToml
-
-!----------------------------------------------------------------------------
 !                                                             ImportFromToml
 !----------------------------------------------------------------------------
 
@@ -223,9 +100,10 @@ MODULE PROCEDURE obj_ImportFromToml1
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 #endif
 
-INTEGER(I4B) :: origin, STAT
+INTEGER(I4B) :: origin, stat
 LOGICAL(LGT) :: found
 TYPE(String) :: astr
+REAL(DFP) :: dt
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -235,14 +113,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL obj%DEALLOCATE()
 
 CALL GetValue(table=table, key="methodName", VALUE=astr, &
-              default_value="ALPH", origin=origin, STAT=STAT, &
-              isfound=found)
-
-#ifdef DEBUG_VER
-CALL AssertError1(found, myName, &
-  'Cannot find timeIntegration field in toml table. &
-     &timeIntegration specifies the name of algorithm.')
-#endif
+              default_value="alphaMethod", origin=origin, stat=stat)
 
 obj%name = UpperCase(astr%slice(1, 4))
 
@@ -250,13 +121,25 @@ SELECT CASE (obj%name)
 
 CASE ("ALPH")
   CALL AlphaMethodImportFromToml(obj=obj, table=table, astr=astr, &
-                                 origin=origin, STAT=STAT)
+                                 origin=origin, stat=stat)
 
 CASE DEFAULT
-  CALL UserDefinedMethodImportFromToml(obj=obj, table=table, astr=astr, &
-                                       origin=origin, STAT=STAT)
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    'unknown methodName '//astr%chars()// &
+                    ', it should be alphaMethod')
+#endif
 
 END SELECT
+
+CALL GetValue(table=table, key="forceEvaluation", VALUE=astr, &
+              default_value="interpolate", origin=origin, stat=stat)
+CALL obj%SetForceEvaluation(astr%chars())
+
+CALL GetValue(table=table, key="dt", VALUE=dt, &
+              default_value=math%zero, origin=origin, stat=stat, &
+              isfound=found)
+IF (found) CALL obj%Initiate(dt=dt)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -265,7 +148,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_ImportFromToml1
 
 !----------------------------------------------------------------------------
-!                                                            ImportFromToml
+!                                                             ImportFromToml
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_ImportFromToml2
@@ -276,7 +159,7 @@ LOGICAL(LGT) :: isok
 
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
-INTEGER(I4B) :: origin, STAT
+INTEGER(I4B) :: origin, stat
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -286,17 +169,25 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL GetValue(table=table, afile=afile, filename=filename)
 
 node => NULL()
-CALL toml_get(table, tomlName, node, origin=origin, requested=.FALSE., &
-              STAT=STAT)
+CALL toml_get(table, tomlName, node, origin=origin, requested=math%no, &
+              stat=stat)
 
 #ifdef DEBUG_VER
 isok = ASSOCIATED(node)
 CALL AssertError1(isok, myName, &
-  'following error occured while reading the toml file :: &
+                  'following error occurred while reading the toml file :: &
                   &cannot find ['//tomlName//"] table in config.")
 #endif
 
 CALL obj%ImportFromToml(table=node)
+
+#ifdef DEBUG_VER
+isok = PRESENT(printToml)
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF, &
+               unitNo=stdout)
+END IF
+#endif
 
 node => NULL()
 DEALLOCATE (table)

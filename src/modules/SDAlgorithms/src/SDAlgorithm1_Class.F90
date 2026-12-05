@@ -29,75 +29,197 @@ PRIVATE
 PUBLIC :: SDAlgorithm1_
 
 !----------------------------------------------------------------------------
-!
+!                                                             SDAlgorithm1_
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2023-12-24
-! summary:  Displacement based single step semi discrete algorithm
+! date: 2023-12-24
+! summary: Single step semi discrete algorithm for first order systems
+!
+! The object holds the parameters of a single step method. It also
+! holds the coefficients that a kernel needs to assemble and solve one
+! time step of
+!
+! $$ M \dot{u} + K u = F $$
+!
+! A method routine (`AlphaMethod`) or `ImportFromToml` sets only the
+! parameters. `Initiate(dt)` computes the coefficients, and they already
+! contain the time step size `dt`. Call `Initiate` again whenever `dt`
+! changes. The kernel uses the coefficients as they are:
+!
+! ```
+! T   = tanmat(1) M + tanmat(2) K
+! RHS = M (rhs_u1(1) Un + rhs_v1(1) Vn)
+!     + K (rhs_u1(2) Un + rhs_v1(2) Vn)
+!     + rhs_f2 F(n+1) + rhs_f1 F(n)
+! ```
+!
+! Here `Un` and `Vn` are the solution and its time derivative at `tn`.
+! The coefficient of the force is 1, so `RHS` has the units of force.
+! After solving `T sol = RHS`, the state at `t(n+1)` is
+!
+! ```
+! U = dis(1) Un + dis(2) Vn + dis(3) sol
+! V = vel(1) Un + vel(2) Vn + vel(3) sol
+! ```
+!
+! The initial guess of `sol` is `initialGuess(1) Un + initialGuess(2) Vn`.
+!
+! The alpha method is the generalized trapezoidal method. It writes the
+! balance at the force time `t_f = tn + alpha dt`:
+!
+! $$ M \frac{U_{n+1} - U_n}{\Delta t}
+!    + K \left( \alpha U_{n+1} + (1 - \alpha) U_n \right) = F(t_f) $$
+!
+! `alpha = 1/2` is the Crank-Nicolson method, and `alpha = 1` is the
+! backward Euler method. The method is unconditionally stable for
+! `alpha >= 1/2`.
+!
+! The force of the balance is obtained in one of two ways
+! (`forceEvaluation`):
+!
+! - `"I"`, interpolate (default): `F(t_f) = (1 - alpha) F(n) +
+!   alpha F(n+1)`, so `rhs_f1 = 1 - alpha` and `rhs_f2 = alpha`. The
+!   kernel needs only the forces at `tn` and `t(n+1)`.
+! - `"E"`, evaluate: the kernel evaluates the force at `t_f`, see
+!   [[obj_GetForceTime]], and passes it as `F(n+1)`. Then `rhs_f1 = 0`
+!   and `rhs_f2 = 1`.
+!
+! Both are equal when the force is linear in time inside the step.
+!
+! Changes:
+!   - 2026-12-05: The coefficients contain `dt` and are computed by
+!     `Initiate(dt)`; the method routine only stores parameters. Added
+!     `alpha`, `dt`, `forceEvaluation` and `forceTime`. Removed the user
+!     defined method.
+!
+! See also: [[SDAlgorithm2_]]
 
 TYPE :: SDAlgorithm1_
-  ! chars
-  CHARACTER(4) :: name = "CRAN"
-  !! default name is "CrankNicolson"
-
-  ! logical
+  CHARACTER(4) :: name = "ALPH"
+  !! name of the method: ALPH (alpha method)
   LOGICAL(LGT) :: isInit = math%no
-  LOGICAL(LGT) :: tanmat_zero(2) = math%yes
-  LOGICAL(LGT) :: rhs_u1_zero(2) = math%yes
-  LOGICAL(LGT) :: rhs_v1_zero(2) = math%yes
-  LOGICAL(LGT) :: rhs_f1_zero = math%yes
-  LOGICAL(LGT) :: rhs_f2_zero = math%yes
-  LOGICAL(LGT) :: dis_zero(3) = math%yes
-  LOGICAL(LGT) :: vel_zero(3) = math%yes
-  LOGICAL(LGT) :: initialGuess_zero(2) = math%yes
+  !! true after Initiate, false after a parameter changes
 
-  ! reals
+  REAL(DFP) :: alpha = math%half
+  !! parameter of the alpha method, 0 < alpha <= 1
+  REAL(DFP) :: dt = math%zero
+  !! time step size used in the last Initiate
+  CHARACTER(1) :: forceEvaluation = "I"
+  !! I: interpolate the force, E: evaluate the force at the force time
+  REAL(DFP) :: forceTime = math%one
+  !! force time ratio, `t_f = tn + forceTime * dt`, set by Initiate
+
   REAL(DFP) :: tanmat(2) = math%zero
-  !! tanmat = tanmat(1) * M + tanmat(2) * K *dt
-  !! tanmat(1) : coefficient of mass matrix (M)
-  !! tanmat(2) : coefficient of damping matrix (C*dt)
+  !! coefficients of M and K in the tangent matrix
+  LOGICAL(LGT) :: tanmat_zero(2) = math%yes
+  !! true where `tanmat` is zero
+
   REAL(DFP) :: rhs_u1(2) = math%zero
-  !! coefficient for rhs for displacement at time tn, Un
-  !! rhs += rhs_u1(1) * M + rhs_u1(2) * K * dt
+  !! coefficients of M Un and K Un in the right hand side
+  LOGICAL(LGT) :: rhs_u1_zero(2) = math%yes
+  !! true where `rhs_u1` is zero
+
   REAL(DFP) :: rhs_v1(2) = math%zero
-  !! coefficient for rhs for (velocity*dt) at time tn, Vn
-  !! rhs += rhs_v1(1) *dt * M + rhs_v1(2) * dt * K * dt
+  !! coefficients of M Vn and K Vn in the right hand side
+  LOGICAL(LGT) :: rhs_v1_zero(2) = math%yes
+  !! true where `rhs_v1` is zero
+
   REAL(DFP) :: rhs_f1 = math%zero
-  !! coefficient for rhs for (force*dt) at time tn, Fn
-  !! rhs = rhs + rhs_f1 * force1 * dt
+  !! coefficient of the force at tn in the right hand side
+  LOGICAL(LGT) :: rhs_f1_zero = math%yes
+  !! true if `rhs_f1` is zero
+
   REAL(DFP) :: rhs_f2 = math%zero
-  !! coefficient for rhs for (force*dt) at time tn+1, Fn+1
-  !! rhs = rhs + rhs_f2 *dt * force2
+  !! coefficient of the force at t(n+1) in the right hand side
+  LOGICAL(LGT) :: rhs_f2_zero = math%yes
+  !! true if `rhs_f2` is zero
+
   REAL(DFP) :: dis(3) = math%zero
-  !! dis coefficient for displacement update
-  !! displacement = dis(1)*Un+dis(2)*Vn*dt+dis(3)*sol
-  !! dis(1) coefficient of displacement
-  !! dis(2) coefficient of velocity
-  !! dis(3) coefficient of solution
+  !! coefficients of Un, Vn and sol in the solution at t(n+1)
+  LOGICAL(LGT) :: dis_zero(3) = math%yes
+  !! true where `dis` is zero
+
   REAL(DFP) :: vel(3) = math%zero
-  !! vel coefficient for velocity update
-  !! velocity = vel(1)*Un / dt + vel(2) * Vn  + vel(3)*sol/dt
-  !! vel(1) coefficient of displacement at tn
-  !! vel(2) coefficient of velocity at tn
-  !! vel(3) coefficient of solution at tn+1
+  !! coefficients of Un, Vn and sol in the time derivative at t(n+1)
+  LOGICAL(LGT) :: vel_zero(3) = math%yes
+  !! true where `vel` is zero
+
   REAL(DFP) :: initialGuess(2) = math%zero
-  !! coefficient for initial guess of solution
-  !! u = coeff(1)*Un + coeff(2) * Vn
-  !! coeff(1) coefficient of displacement at tn
-  !! coeff(2) coefficient of velocity at tn
+  !! coefficients of Un and Vn in the initial guess of sol
+  LOGICAL(LGT) :: initialGuess_zero(2) = math%yes
+  !! true where `initialGuess` is zero
 
 CONTAINS
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  PROCEDURE, PUBLIC, PASS(obj) :: IsInitiate => obj_IsInitiated
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
+  !! Reset parameters and coefficients
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
+  !! Display the content
   PROCEDURE, PUBLIC, PASS(obj) :: MakeZeros => obj_MakeZeros
+  !! Set the zero flags from the coefficients
   PROCEDURE, PUBLIC, PASS(obj) :: AlphaMethod => obj_AlphaMethod
+  !! Set the parameters of the alpha method
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Compute the coefficients for a time step size
+  PROCEDURE, PUBLIC, PASS(obj) :: IsInitiated => obj_IsInitiated
+  !! True if the coefficients are computed
+  PROCEDURE, PUBLIC, PASS(obj) :: SetForceEvaluation => &
+    obj_SetForceEvaluation
+  !! Select how the force is obtained, interpolate or evaluate
+  PROCEDURE, PUBLIC, PASS(obj) :: GetForceEvaluation => &
+    obj_GetForceEvaluation
+  !! Get how the force is obtained, I or E
+  PROCEDURE, PUBLIC, PASS(obj) :: GetForceTime => obj_GetForceTime
+  !! Get the time at which the force is evaluated
   PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+  !! Import parameters from a toml table
   PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
+  !! Import parameters from a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
+  !! Import parameters from toml
 END TYPE SDAlgorithm1_
+
+!----------------------------------------------------------------------------
+!                                                         AlphaMethod@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2025-11-06
+! summary: Set the parameters of the alpha method
+!
+! The routine resets the object and stores `alpha`. It does not compute
+! the coefficients; call `Initiate(dt)` afterwards.
+!
+! The alpha method is the generalized trapezoidal method, see
+! [[SDAlgorithm1_]]. `alpha = 1/2` is the Crank-Nicolson method, and
+! `alpha = 1` is the backward Euler method. The method is
+! unconditionally stable for `alpha >= 1/2`.
+!
+! @note
+! `alpha` must satisfy `0 < alpha <= 1`. The update of the time
+! derivative divides by `alpha`, so the forward Euler method
+! (`alpha = 0`) is not available. In debug mode `Initiate` raises an
+! error for other values.
+! @endnote
+!
+! Changes:
+!   - 2026-12-05: Only stores `alpha`; `Initiate(dt)` computes the
+!     coefficients.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithms/examples/AlphaMethod_test_1.F90)
+!
+! See also: [[obj_Initiate]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_AlphaMethod(obj, alpha)
+    CLASS(SDAlgorithm1_), INTENT(INOUT) :: obj
+    !! algorithm object
+    REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
+    !! parameter of the alpha method, 0 < alpha <= 1; default 0.5
+  END SUBROUTINE obj_AlphaMethod
+END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                            Initiate@Methods
@@ -107,15 +229,29 @@ END TYPE SDAlgorithm1_
 ! date: 2026-12-05
 ! summary: Compute the coefficients for a time step size
 !
-! The routine computes all coefficients (tanmat, rhs_*, dis, vel, acc,
-! initialGuess) from the stored parameters, the method name and the
-! form. The coefficients contain dt, so the kernel does not multiply
-! them by dt. Call it again whenever dt or a parameter changes. It also
-! sets forceTime (1 for Newmark, 1-alphaF for HHT and generalized-alpha,
-! theta for collocation) and the force weights rhs_f1, rhs_f2 from
-! forceEvaluation.
+! The routine computes all coefficients from the stored parameters, see
+! [[SDAlgorithm1_]]. The coefficients contain `dt`, so the kernel does
+! not multiply them by `dt`. Call it again whenever `dt` or a parameter
+! changes.
 !
-! See also: [[obj_IsInitiated]]
+! For the alpha method with `h = dt` it gives
+!
+! - `tanmat = [1/h, alpha]` and `rhs_u1 = [1/h, alpha - 1]`;
+! - `rhs_v1 = [0, 0]`;
+! - `rhs_f1 = 1 - alpha` and `rhs_f2 = alpha` (interpolate), or
+!   `rhs_f1 = 0` and `rhs_f2 = 1` (evaluate);
+! - `dis = [0, 0, 1]`, because `sol` is the solution at `t(n+1)`;
+! - `vel = [-1/(alpha h), -(1 - alpha)/alpha, 1/(alpha h)]`;
+! - `initialGuess = [1, (1 - alpha) h]`.
+!
+! It also sets `forceTime = alpha`, stores `dt`, sets the zero flags and
+! marks the object as initiated.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithms/examples/AlphaMethod_test_1.F90)
+!
+! See also: [[obj_IsInitiated]], [[obj_GetForceTime]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, dt)
@@ -135,8 +271,13 @@ END INTERFACE
 ! summary: Returns true if the coefficients are computed
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true after Initiate, false after a method
-!   routine, SetForm or Deallocate
+!   ans : LOGICAL(LGT) - true after `Initiate`; false after
+!   `AlphaMethod`, `SetForceEvaluation`, `ImportFromToml` without `dt`,
+!   or `DEALLOCATE`
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithms/examples/AlphaMethod_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
@@ -148,62 +289,158 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                             NewmarkBeta@ConstructorMethods
+!                                                  SetForceEvaluation@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 2025-11-06
-! summary: Initiate Newmark-Beta method
+! date: 2026-12-05
+! summary: Select how the force of the balance is obtained
+!
+! The routine stores the option, `"interpolate"` or `"evaluate"`. Only
+! the first letter is used, and the case does not matter. It marks the
+! object as not initiated, so call `Initiate(dt)` again.
+!
+! With interpolate, the kernel passes the forces at `tn` and `t(n+1)`,
+! and the weights are `rhs_f1 = 1 - forceTime` and
+! `rhs_f2 = forceTime`. With evaluate, the kernel passes the force at
+! `GetForceTime(tn)` as `F(n+1)`, and the weights are `rhs_f1 = 0` and
+! `rhs_f2 = 1`.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithms/examples/SetForceEvaluation_test_1.F90)
+!
+! See also: [[obj_GetForceTime]], [[obj_GetForceEvaluation]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_AlphaMethod(obj, alpha)
+  MODULE SUBROUTINE obj_SetForceEvaluation(obj, option)
     CLASS(SDAlgorithm1_), INTENT(INOUT) :: obj
-    REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
-    !! Default is 0.5
-  END SUBROUTINE obj_AlphaMethod
+    !! algorithm object
+    CHARACTER(*), INTENT(IN) :: option
+    !! "interpolate" or "evaluate"
+  END SUBROUTINE obj_SetForceEvaluation
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                MakeZeros@ConstructorMethods
+!                                                  GetForceEvaluation@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-05
+! summary: Get how the force of the balance is obtained
+!
+! Returns:
+!   ans : CHARACTER(1) - "I" for interpolate, "E" for evaluate
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithms/examples/SetForceEvaluation_test_1.F90)
+!
+! See also: [[obj_SetForceEvaluation]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetForceEvaluation(obj) RESULT(ans)
+    CLASS(SDAlgorithm1_), INTENT(IN) :: obj
+    !! algorithm object
+    CHARACTER(1) :: ans
+    !! "I" or "E"
+  END FUNCTION obj_GetForceEvaluation
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                        GetForceTime@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-05
+! summary: Get the time at which the force of the balance is evaluated
+!
+! The routine returns `t + forceTime * dt`. Here `t` is the time `tn` at
+! the start of the step, and `dt` is the time step size of the last
+! `Initiate`. For the alpha method `forceTime = alpha`. A kernel that
+! uses `forceEvaluation = "evaluate"` evaluates its loads at this time.
+!
+! @note
+! The object must be initiated. In debug mode the routine raises an
+! error otherwise.
+! @endnote
+!
+! Returns:
+!   ans : REAL(DFP) - force time tn + forceTime dt
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithms/examples/SetForceEvaluation_test_1.F90)
+!
+! See also: [[obj_SetForceEvaluation]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetForceTime(obj, t) RESULT(ans)
+    CLASS(SDAlgorithm1_), INTENT(IN) :: obj
+    !! algorithm object, initiated
+    REAL(DFP), INTENT(IN) :: t
+    !! time tn at the start of the step
+    REAL(DFP) :: ans
+    !! force time `tn + forceTime * dt`
+  END FUNCTION obj_GetForceTime
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           MakeZeros@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Reset the SDAlgorithm1_ object to zero values
+! summary: Set the zero flags from the coefficients
+!
+! The routine sets each `*_zero` flag to true where the matching
+! coefficient is zero. A kernel can skip the terms with a zero
+! coefficient. `Initiate` calls it.
 
 INTERFACE
   MODULE SUBROUTINE obj_MakeZeros(obj)
     CLASS(SDAlgorithm1_), INTENT(INOUT) :: obj
+    !! algorithm object
   END SUBROUTINE obj_MakeZeros
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                  Display@ConstructorMethods
+!                                                             Display@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
 ! summary: Display the content
+!
+! The routine displays the parameters, the coefficients and their zero
+! flags.
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(SDAlgorithm1_), INTENT(INOUT) :: obj
+    !! algorithm object
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed first
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number, default is stdout
   END SUBROUTINE obj_Display
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                               Deallocate@ConstructorMethods
+!                                                          Deallocate@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary:  Deallocate the object
+! summary: Reset parameters and coefficients
+!
+! The routine sets all parameters and coefficients to their default
+! values and marks the object as not initiated.
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(SDAlgorithm1_), INTENT(INOUT) :: obj
+    !! algorithm object
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -213,12 +450,45 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Import data from toml table
+! summary: Import parameters from a toml table
+!
+! The table gives these keys:
+!
+! - `methodName`: the name of the method, default `"alphaMethod"`. Only
+!   the first four letters are used, and the case does not matter.
+! - `forceEvaluation`: `"interpolate"` (default) or `"evaluate"`.
+! - `dt`: optional time step size. If it is given, the routine calls
+!   `Initiate(dt)`; otherwise the kernel must call it.
+! - A sub table named after `methodName` with the parameters of the
+!   method. For the alpha method this is `alpha` (default 0.5).
+!
+! ```toml
+! [timeIntegration]
+! methodName = "alphaMethod"
+! forceEvaluation = "interpolate"
+! dt = 0.1
+! [timeIntegration.alphaMethod]
+! alpha = 0.5
+! ```
+!
+! An unknown `methodName` raises an error in debug mode.
+!
+! Changes:
+!   - 2026-12-05: Added the `forceEvaluation` and `dt` keys. Removed the
+!     user defined coefficient tables.
+!
+! Examples
+!
+! - [test 2](|classes|SDAlgorithms/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[obj_AlphaMethod]], [[obj_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(SDAlgorithm1_), INTENT(INOUT) :: obj
+    !! algorithm object
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table of the algorithm
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -227,17 +497,29 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2023-11-08
-! summary:  Initiate kernel from the toml file
+! date: 2023-11-08
+! summary: Import parameters from a toml file
+!
+! The routine reads the toml file, finds the table `tomlName`, and calls
+! [[obj_ImportFromToml1]] with it.
+!
+! Examples
+!
+! - [test 2](|classes|SDAlgorithms/examples/ImportFromToml_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, &
                                         filename, printToml)
     CLASS(SDAlgorithm1_), INTENT(INOUT) :: obj
+    !! algorithm object
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the toml table of the algorithm
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! toml file, open
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file, used when afile is absent
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! if present, print the table in debug mode
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

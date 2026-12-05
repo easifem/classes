@@ -14,12 +14,16 @@
 !
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
-!
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2025-11-06
+! summary: Methods of SDAlgorithm1_
 
 SUBMODULE(SDAlgorithm1_Class) Methods
 USE ApproxUtility, ONLY: OPERATOR(.APPROXEQ.)
 USE Display_Method, ONLY: Display
 USE InputUtility, ONLY: Input
+USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -29,12 +33,38 @@ CHARACTER(*), PARAMETER :: modName = "SDAlgorithm1_Class@Methods.F90"
 CONTAINS
 
 !----------------------------------------------------------------------------
+!                                                                AlphaMethod
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_AlphaMethod
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_AlphaMethod()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%DEALLOCATE()
+
+obj%name = "ALPH"
+obj%alpha = Input(default=math%half, option=alpha)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_AlphaMethod
+
+!----------------------------------------------------------------------------
 !                                                                  Initiate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Initiate
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
+LOGICAL(LGT) :: isok
 #endif
 
 #ifdef DEBUG_VER
@@ -43,15 +73,102 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+isok = dt .GT. math%zero
+CALL AssertError1(isok, myName, "dt must be positive")
 #endif
+
+#ifdef DEBUG_VER
+isok = obj%name .EQ. "ALPH"
+CALL AssertError1(isok, myName, "unknown method name: "//obj%name)
+#endif
+
+CALL AlphaMethodCoefficients(obj, dt)
+
+! the force of the balance
+IF (obj%forceEvaluation .EQ. "E") THEN
+  ! evaluate at the force time
+  obj%rhs_f1 = math%zero
+  obj%rhs_f2 = math%one
+ELSE
+  ! interpolate the force
+  obj%rhs_f1 = math%one - obj%forceTime
+  obj%rhs_f2 = obj%forceTime
+END IF
+
+obj%dt = dt
+obj%isInit = math%yes
+
+CALL obj%MakeZeros()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Initiate
+
+!----------------------------------------------------------------------------
+!                                                    AlphaMethodCoefficients
+!----------------------------------------------------------------------------
+
+! Alpha method (generalized trapezoidal method). The balance at
+! t_f = tn + alpha dt
+!   M (U(n+1) - Un)/dt + K (alpha U(n+1) + (1 - alpha) Un) = F(t_f)
+! gives, with sol = U(n+1),
+!   [M/dt + alpha K] sol = F(t_f) + M Un/dt - (1 - alpha) K Un
+! The time derivative follows from
+!   U(n+1) = Un + dt ((1 - alpha) Vn + alpha V(n+1))
+
+SUBROUTINE AlphaMethodCoefficients(obj, dt)
+  CLASS(SDAlgorithm1_), INTENT(INOUT) :: obj
+  !! algorithm object
+  REAL(DFP), INTENT(IN) :: dt
+  !! time step size
+
+  REAL(DFP) :: alpha
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "AlphaMethodCoefficients()"
+  LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  alpha = obj%alpha
+
+#ifdef DEBUG_VER
+  isok = (alpha .GT. math%zero) .AND. (alpha .LE. math%one)
+  CALL AssertError1(isok, myName, "alpha must satisfy 0 < alpha <= 1")
+#endif
+
+  obj%tanmat(1) = math%one / dt
+  obj%tanmat(2) = alpha
+
+  obj%rhs_u1(1) = math%one / dt
+  obj%rhs_u1(2) = alpha - math%one
+
+  obj%rhs_v1 = math%zero
+
+  obj%dis(1) = math%zero
+  obj%dis(2) = math%zero
+  obj%dis(3) = math%one
+
+  obj%vel(1) = -math%one / (alpha * dt)
+  obj%vel(2) = -(math%one - alpha) / alpha
+  obj%vel(3) = math%one / (alpha * dt)
+
+  obj%initialGuess(1) = math%one
+  obj%initialGuess(2) = (math%one - alpha) * dt
+
+  obj%forceTime = alpha
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE AlphaMethodCoefficients
 
 !----------------------------------------------------------------------------
 !                                                               IsInitiated
@@ -73,67 +190,90 @@ ans = obj%isInit
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE obj_IsInitiated
 
 !----------------------------------------------------------------------------
-!                                                               NewmarkBeta
+!                                                         SetForceEvaluation
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_AlphaMethod
+MODULE PROCEDURE obj_SetForceEvaluation
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_AlphaMethod()"
+CHARACTER(*), PARAMETER :: myName = "obj_SetForceEvaluation()"
+LOGICAL(LGT) :: isok
 #endif
 
-REAL(DFP) :: alpha0, alpha_inv
+CHARACTER(1) :: aopt
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%DEALLOCATE()
+aopt = UpperCase(option(1:1))
 
-alpha0 = Input(default=math%half, option=alpha)
-alpha_inv = math%one / alpha0
+#ifdef DEBUG_VER
+isok = (aopt .EQ. "I") .OR. (aopt .EQ. "E")
+CALL AssertError1(isok, myName, &
+                  'forceEvaluation must be "interpolate" or "evaluate"')
+#endif
 
-obj%tanmat(1) = math%one
-! coeff of M
-obj%tanmat(2) = alpha0
-! coeff of K
-
-obj%rhs_u1(1) = math%one
-obj%rhs_u1(2) = alpha0 - math%one
-
-obj%rhs_v1(1) = math%zero
-obj%rhs_v1(2) = math%zero
-
-obj%rhs_f1 = math%one - alpha0
-obj%rhs_f2 = alpha0
-
-obj%dis(1:2) = math%zero
-obj%dis(3) = math%one
-
-obj%vel(1) = -alpha_inv
-! coeff of U_n
-obj%vel(2) = -(math%one - alpha0) * alpha_inv
-! coeff of V_n
-obj%vel(3) = alpha_inv
-! coeff of U_n+1
-
-obj%initialGuess(1) = math%one
-obj%initialGuess(2) = math%one - alpha0
-
-CALL obj%MakeZeros()
+obj%forceEvaluation = aopt
+obj%isInit = math%no
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_AlphaMethod
+END PROCEDURE obj_SetForceEvaluation
 
 !----------------------------------------------------------------------------
-!                                                                   MakeZeros
+!                                                         GetForceEvaluation
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetForceEvaluation
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetForceEvaluation()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%forceEvaluation
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetForceEvaluation
+
+!----------------------------------------------------------------------------
+!                                                               GetForceTime
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetForceTime
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetForceTime()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+CALL AssertError1(obj%isInit, myName, &
+                  "the object is not initiated, call Initiate(dt)")
+#endif
+
+ans = t + obj%forceTime * obj%dt
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetForceTime
+
+!----------------------------------------------------------------------------
+!                                                                  MakeZeros
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_MakeZeros
@@ -162,7 +302,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_MakeZeros
 
 !----------------------------------------------------------------------------
-!                                                                  Deallocate
+!                                                                 Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Deallocate
@@ -175,29 +315,34 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-obj%tanmat = 0.0_DFP
-obj%tanmat_zero = .TRUE.
+obj%name = "ALPH"
+obj%isInit = math%no
+obj%alpha = math%half
+obj%dt = math%zero
+obj%forceEvaluation = "I"
+obj%forceTime = math%one
 
-obj%rhs_u1 = 0.0_DFP
-obj%rhs_v1 = 0.0_DFP
+obj%tanmat = math%zero
+obj%tanmat_zero = math%yes
 
-obj%rhs_u1_zero = .TRUE.
-obj%rhs_v1_zero = .TRUE.
+obj%rhs_u1 = math%zero
+obj%rhs_v1 = math%zero
+obj%rhs_u1_zero = math%yes
+obj%rhs_v1_zero = math%yes
 
-obj%rhs_f1 = 0.0_DFP
-obj%rhs_f1_zero = .TRUE.
+obj%rhs_f1 = math%zero
+obj%rhs_f1_zero = math%yes
 
-obj%rhs_f2 = 0.0_DFP
-obj%rhs_f2_zero = .TRUE.
+obj%rhs_f2 = math%zero
+obj%rhs_f2_zero = math%yes
 
-obj%dis = 0.0_DFP
-obj%vel = 0.0_DFP
+obj%dis = math%zero
+obj%vel = math%zero
+obj%dis_zero = math%yes
+obj%vel_zero = math%yes
 
-obj%dis_zero = .TRUE.
-obj%vel_zero = .TRUE.
-
-obj%initialGuess = 0.0_DFP
-obj%initialGuess_zero = .TRUE.
+obj%initialGuess = math%zero
+obj%initialGuess_zero = math%yes
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -221,6 +366,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL Display(msg, unitno=unitno)
 CALL Display(obj%name, "name: ", unitno=unitno)
+CALL Display(obj%isInit, "isInit: ", unitno=unitno)
+CALL Display(obj%alpha, "alpha: ", unitno=unitno)
+CALL Display(obj%dt, "dt: ", unitno=unitno)
+CALL Display(obj%forceEvaluation, "forceEvaluation: ", unitno=unitno)
+CALL Display(obj%forceTime, "forceTime: ", unitno=unitno)
 CALL Display(obj%tanmat, "tanmat: ", unitno=unitno, advance="NO")
 CALL Display(obj%tanmat_zero, "tanmat_zero: ", unitno=unitno)
 CALL Display(obj%rhs_u1, "rhs_u1: ", unitno=unitno, advance="NO")
