@@ -451,6 +451,11 @@ END INTERFACE
 ! It still sees the new values, because the parent routine refills
 ! `submat%A` in place.
 !
+! @note
+! Use this routine only for a square matrix. In debug mode the parent
+! routine raises an error for a rectangle matrix.
+! @endnote
+!
 ! Changes:
 !   - 2026-12-04: Free the LIS submatrix of an earlier call before
 !     making a new one.
@@ -491,6 +496,11 @@ END INTERFACE
 !
 ! `x` and `y` are node fields with a LIS engine. Initiate both before
 ! the call.
+!
+! @note
+! Use this routine only for a square matrix, see
+! [[obj_ApplyDirichletBC1]].
+! @endnote
 !
 ! Changes:
 !   - 2026-12-04: Without `addContribution`, the routine now uses `S`

@@ -1419,6 +1419,16 @@ END INTERFACE
 ! dbcPtrs are row (column) numbers of mat, that is degree of freedom
 ! indices in DOF_FMT.
 !
+! @note
+! Use this routine only for a square matrix. The rows and columns of a
+! rectangle matrix belong to different fields. In debug mode the
+! routine raises an error for a rectangle matrix.
+! @endnote
+!
+! Changes:
+!   - 2026-12-05: Raise an error in debug mode for a rectangle matrix
+!     (easifem/classes#706).
+!
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/ApplyDirichletBC_test_1.F90)
@@ -1447,6 +1457,11 @@ END INTERFACE
 ! addContribution is true. S is submat, the Dirichlet columns of mat
 ! stored by [[obj_ApplyDirichletBC1]]. With x the field of prescribed
 ! values and scale = -1, this is the rhs correction -A(:, dbc) u_dbc.
+!
+! @note
+! Use this routine only for a square matrix, see
+! [[obj_ApplyDirichletBC1]].
+! @endnote
 !
 ! Examples
 !

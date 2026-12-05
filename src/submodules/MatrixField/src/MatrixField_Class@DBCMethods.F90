@@ -47,6 +47,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! rows and columns of a rectangle matrix belong to different fields
+#ifdef DEBUG_VER
+isok = .NOT. obj%isRectangle
+CALL AssertError1(isok, myName, &
+                  "This routine is not for a rectangle matrix")
+#endif
+
 isDBCPtrsPresent = PRESENT(dbcPtrs)
 
 ! If dbcPtrs are present
