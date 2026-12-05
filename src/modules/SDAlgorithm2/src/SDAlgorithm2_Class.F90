@@ -256,6 +256,8 @@ END TYPE SDAlgorithm2Pointer_
 ! END PROGRAM main
 !```
 !
+! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+!
 ! See also: [[obj_Initiate]]
 
 INTERFACE
@@ -308,6 +310,9 @@ END INTERFACE
 !
 ! END PROGRAM main
 !```
+!
+! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 1](|classes|SDAlgorithm2/examples/GeneralizedAlphaMethod_test_1.F90)
 !
 ! See also: [[obj_Initiate]]
 
@@ -376,6 +381,8 @@ END INTERFACE
 ! END PROGRAM main
 !```
 !
+! - [test 1](|classes|SDAlgorithm2/examples/GeneralizedAlphaMethod_test_1.F90)
+!
 ! See also: [[obj_HHTAlphaMethod]], [[obj_Initiate]]
 
 INTERFACE
@@ -434,6 +441,8 @@ END INTERFACE
 ! END PROGRAM main
 !```
 !
+! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+!
 ! See also: [[obj_Initiate]]
 
 INTERFACE
@@ -487,6 +496,8 @@ END INTERFACE
 ! END PROGRAM main
 !```
 !
+! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+!
 ! See also: [[obj_IsInitiated]]
 
 INTERFACE
@@ -529,6 +540,8 @@ END INTERFACE
 ! END PROGRAM main
 !```
 !
+! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+!
 ! See also: [[obj_Initiate]]
 
 INTERFACE
@@ -569,6 +582,8 @@ END INTERFACE
 ! END PROGRAM main
 !```
 !
+! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+!
 ! See also: [[obj_GetForm]]
 
 INTERFACE
@@ -607,6 +622,8 @@ END INTERFACE
 !
 ! END PROGRAM main
 !```
+!
+! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_SetForm]]
 
@@ -659,6 +676,8 @@ END INTERFACE
 ! END PROGRAM main
 !```
 !
+! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+!
 ! See also: [[obj_GetForceTime]], [[obj_GetForceEvaluation]]
 
 INTERFACE
@@ -696,6 +715,9 @@ END INTERFACE
 !
 ! END PROGRAM main
 !```
+!
+! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 1](|classes|SDAlgorithm2/examples/ImportFromToml_test_1.F90)
 !
 ! See also: [[obj_SetForceEvaluation]]
 
@@ -745,6 +767,8 @@ END INTERFACE
 ! END PROGRAM main
 !```
 !
+! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+!
 ! See also: [[obj_SetForceEvaluation]]
 
 INTERFACE
@@ -764,11 +788,14 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Initiate Houbolt method
+! summary: Set the parameters of Houbolt method
+!
+! The routine is under development. In debug mode it raises an error.
 
 INTERFACE
   MODULE SUBROUTINE obj_HouboltMethod(obj)
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
+    !! algorithm object
   END SUBROUTINE obj_HouboltMethod
 END INTERFACE
 
@@ -778,11 +805,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Reset the SDAlgorithm2_ object to zero values
+! summary: Set the zero flags from the coefficients
+!
+! The routine sets each `*_zero` flag to true where the matching
+! coefficient is zero. A kernel can skip the terms with a zero
+! coefficient. `Initiate` calls it.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithm2/examples/MakeZeros_test_1.F90)
+!
+! See also: [[obj_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_MakeZeros(obj)
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
+    !! algorithm object
   END SUBROUTINE obj_MakeZeros
 END INTERFACE
 
@@ -793,12 +831,22 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
 ! summary: Display the content
+!
+! The routine displays the parameters, the coefficients and their zero
+! flags.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithm2/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
+    !! algorithm object
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed first
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number, default is stdout
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -808,11 +856,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary:  Deallocate the object
+! summary: Reset parameters and coefficients
+!
+! The routine sets the parameters to the defaults of the Newmark-beta
+! method. It sets the coefficients to zero and all zero flags to true.
+! It marks the object as not initiated.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithm2/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
+    !! algorithm object
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -853,6 +910,12 @@ END INTERFACE
 !   - 2026-11-12: Added form, forceEvaluation and dt keys. Removed user
 !     defined coefficient tables; an unknown methodName is an error.
 !   - 2026-11-12: Added generalized-alpha method.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithm2/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[obj_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
@@ -868,17 +931,29 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2023-11-08
-! summary:  Initiate kernel from the toml file
+! date: 2023-11-08
+! summary: Import parameters from a toml file
+!
+! The routine reads the toml file, finds the table `tomlName`, and calls
+! [[obj_ImportFromToml1]] with it.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithm2/examples/ImportFromToml_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, tomlName, afile, filename, printToml)
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
+    !! algorithm object
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the toml table of the algorithm
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! toml file, open
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file, used when afile is absent
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! if present, print the table in debug mode
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

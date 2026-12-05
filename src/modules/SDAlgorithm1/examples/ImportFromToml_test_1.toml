@@ -1,17 +1,12 @@
-[timeIntegration]
-methodName = "HHTA"
-form = "A"
+# Input file for ImportFromToml_test_1 (SDAlgorithm1_).
+
+[algo]
+methodName = "alphaMethod"
 forceEvaluation = "evaluate"
-dt = 0.1
-[timeIntegration.HHTA]
-alpha = -0.1
+dt = 0.2
 
-[timeIntegration2]
-methodName = "NEWM"
+[algo.alphaMethod]
+alpha = 1.0
 
-[timeIntegration3]
-methodName = "GeneralizedAlpha"
-dt = 0.1
-[timeIntegration3.GeneralizedAlpha]
-rhoInf = 0.5
-alphaF = 0.4
+# all keys missing: alpha method with alpha = 0.5, no dt
+[algo2]

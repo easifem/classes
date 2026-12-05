@@ -1,51 +1,47 @@
-!> author: Shion Shimizu
-! date: 2026-11-12
-! summary: Testing ImportFromToml of SDAlgorithm2_ with form,
-!   forceEvaluation and dt keys, and the generalized-alpha method
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-05
+! summary: ImportFromToml of SDAlgorithm1_
+!
+! The table [algo] of ImportFromToml_test_1.toml selects the alpha
+! method with alpha = 1, forceEvaluation = "evaluate" and dt = 0.2.
+! Because dt is given, ImportFromToml calls Initiate(dt): the object is
+! initiated with tanmat = [5, 1], rhs_f1 = 0 and rhs_f2 = 1.
+!
+! The table [algo2] is empty. It gives the alpha method with the default
+! alpha = 0.5 and interpolation. There is no dt, so the object is not
+! initiated until Initiate is called.
 
 PROGRAM main
 USE GlobalData, ONLY: DFP
-USE SDAlgorithm2_Class, ONLY: SDAlgorithm2_
+USE SDAlgorithm1_Class, ONLY: SDAlgorithm1_
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
-TYPE(SDAlgorithm2_) :: obj
 CHARACTER(*), PARAMETER :: filename = "ImportFromToml_test_1.toml"
 REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
+TYPE(SDAlgorithm1_) :: obj
 
-CALL obj%ImportFromToml(tomlName="timeIntegration", filename=filename)
+! Test 1: all keys given, with dt
+BLOCK
+  CALL obj%ImportFromToml(tomlName="algo", filename=filename)
+  CALL OK(obj%name .EQ. "ALPH", "algo: name")
+  CALL OK(ABS(obj%alpha - 1.0_DFP) .LT. tol, "algo: alpha = 1")
+  CALL OK(obj%GetForceEvaluation() .EQ. "E", "algo: evaluate")
+  CALL OK(obj%IsInitiated(), "algo: initiated")
+  CALL OK(ABS(obj%tanmat(1) - 5.0_DFP) .LT. tol .AND. &
+          ABS(obj%tanmat(2) - 1.0_DFP) .LT. tol, "algo: tanmat")
+  CALL OK(ABS(obj%rhs_f1) .LT. tol .AND. &
+          ABS(obj%rhs_f2 - 1.0_DFP) .LT. tol, "algo: rhs_f")
+END BLOCK
 
-CALL OK(obj%name .EQ. "HHTA", "name is HHTA")
-CALL OK(obj%GetForm() .EQ. "A", "form is A")
-CALL OK(obj%GetForceEvaluation() .EQ. "E", "forceEvaluation is E")
-CALL OK(ABS(obj%forceTime - 0.9_DFP) .LT. tol, "HHT forceTime = 1+alpha")
-CALL OK(obj%IsInitiated(), "initiated because dt is given")
-CALL OK(ABS(obj%alphaF - 0.1_DFP) .LT. tol, "alphaF = -alpha")
-CALL OK(ABS(obj%alphaM) .LT. tol, "alphaM = 0 for HHT")
-! beta = (1-alpha)^2/4 = 0.3025, tanmat(3) = (1+alpha) beta dt^2
-CALL OK(ABS(obj%beta - 0.3025_DFP) .LT. tol, &
-        "default beta follows the alpha read")
-CALL OK(ABS(obj%tanmat(3) - 0.9_DFP * 0.3025_DFP * 0.01_DFP) .LT. tol, &
-        "a-form tanmat(3)")
-
-CALL obj%ImportFromToml(tomlName="timeIntegration2", filename=filename)
-
-CALL OK(obj%name .EQ. "NEWM", "name is NEWM")
-CALL OK(obj%GetForm() .EQ. "U", "default form is U")
-CALL OK(obj%GetForceEvaluation() .EQ. "I", &
-        "default forceEvaluation is I")
-CALL OK(.NOT. obj%IsInitiated(), "not initiated without dt")
-
-! generalized-alpha: rhoInf = 0.5 gives alphaM = 0, alphaF = 1/3, and
-! alphaF = 0.4 replaces it; beta and gamma follow alphaM = 0, alphaF = 0.4
-CALL obj%ImportFromToml(tomlName="timeIntegration3", filename=filename)
-
-CALL OK(obj%name .EQ. "GENA", "name is GENA")
-CALL OK(ABS(obj%alphaM) .LT. tol, "alphaM from rhoInf")
-CALL OK(ABS(obj%alphaF - 0.4_DFP) .LT. tol, "alphaF from the table")
-CALL OK(ABS(obj%gamma - 0.9_DFP) .LT. tol, "gamma = 1/2 - alphaM + alphaF")
-CALL OK(ABS(obj%beta - 0.49_DFP) .LT. tol, &
-        "beta = (1 - alphaM + alphaF)^2/4")
-CALL OK(ABS(obj%forceTime - 0.6_DFP) .LT. tol, "forceTime = 1 - alphaF")
+! Test 2: empty table, defaults and no dt
+BLOCK
+  CALL obj%ImportFromToml(tomlName="algo2", filename=filename)
+  CALL OK(ABS(obj%alpha - 0.5_DFP) .LT. tol, "algo2: alpha = 0.5")
+  CALL OK(obj%GetForceEvaluation() .EQ. "I", "algo2: interpolate")
+  CALL OK(.NOT. obj%IsInitiated(), "algo2: not initiated")
+  CALL obj%Initiate(dt=0.1_DFP)
+  CALL OK(ABS(obj%rhs_f2 - 0.5_DFP) .LT. tol, "algo2: rhs_f2 = 0.5")
+END BLOCK
 
 END PROGRAM main

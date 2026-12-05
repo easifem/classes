@@ -208,7 +208,7 @@ END TYPE SDAlgorithm1_
 !
 ! Examples
 !
-! - [test 1](|classes|SDAlgorithms/examples/AlphaMethod_test_1.F90)
+! - [test 1](|classes|SDAlgorithm1/examples/AlphaMethod_test_1.F90)
 !
 ! See also: [[obj_Initiate]]
 
@@ -249,7 +249,7 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 1](|classes|SDAlgorithms/examples/AlphaMethod_test_1.F90)
+! - [test 1](|classes|SDAlgorithm1/examples/AlphaMethod_test_1.F90)
 !
 ! See also: [[obj_IsInitiated]], [[obj_GetForceTime]]
 
@@ -277,7 +277,7 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 1](|classes|SDAlgorithms/examples/AlphaMethod_test_1.F90)
+! - [test 1](|classes|SDAlgorithm1/examples/AlphaMethod_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
@@ -308,7 +308,7 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 1](|classes|SDAlgorithms/examples/SetForceEvaluation_test_1.F90)
+! - [test 1](|classes|SDAlgorithm1/examples/SetForceEvaluation_test_1.F90)
 !
 ! See also: [[obj_GetForceTime]], [[obj_GetForceEvaluation]]
 
@@ -334,7 +334,7 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 1](|classes|SDAlgorithms/examples/SetForceEvaluation_test_1.F90)
+! - [test 1](|classes|SDAlgorithm1/examples/SetForceEvaluation_test_1.F90)
 !
 ! See also: [[obj_SetForceEvaluation]]
 
@@ -370,7 +370,7 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 1](|classes|SDAlgorithms/examples/SetForceEvaluation_test_1.F90)
+! - [test 1](|classes|SDAlgorithm1/examples/SetForceEvaluation_test_1.F90)
 !
 ! See also: [[obj_SetForceEvaluation]]
 
@@ -396,6 +396,12 @@ END INTERFACE
 ! The routine sets each `*_zero` flag to true where the matching
 ! coefficient is zero. A kernel can skip the terms with a zero
 ! coefficient. `Initiate` calls it.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithm1/examples/AlphaMethod_test_1.F90)
+!
+! See also: [[obj_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_MakeZeros(obj)
@@ -414,6 +420,10 @@ END INTERFACE
 !
 ! The routine displays the parameters, the coefficients and their zero
 ! flags.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithm1/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
@@ -436,6 +446,10 @@ END INTERFACE
 !
 ! The routine sets all parameters and coefficients to their default
 ! values and marks the object as not initiated.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithm1/examples/AlphaMethod_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -479,7 +493,7 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 2](|classes|SDAlgorithms/examples/ImportFromToml_test_2.F90)
+! - [test 1](|classes|SDAlgorithm1/examples/ImportFromToml_test_1.F90)
 !
 ! See also: [[obj_AlphaMethod]], [[obj_Initiate]]
 
@@ -505,7 +519,7 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 2](|classes|SDAlgorithms/examples/ImportFromToml_test_2.F90)
+! - [test 1](|classes|SDAlgorithm1/examples/ImportFromToml_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, &
