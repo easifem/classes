@@ -18,10 +18,11 @@
 
 SUBMODULE(TDGAlgorithm1_Class) ConstructorMethods
 USE ApproxUtility, ONLY: OPERATOR(.approxeq.)
+USE BaseType, ONLY: math => TypeMathOpt
 USE InputUtility, ONLY: Input
 USE MassMatrix_Method, ONLY: MassMatrix_
 USE ProductUtility, ONLY: OuterProd_
-USE BaseType, ONLY: math => TypeMathOpt
+USE ReallocateUtility, ONLY: Reallocate
 
 IMPLICIT NONE
 CONTAINS
@@ -57,6 +58,7 @@ obj%isInit = .TRUE.
 obj%name(1:4) = "TDG "
 obj%nrow = elemsd%nns
 obj%ncol = obj%nrow
+CALL obj%AllocateData(nnt=obj%nrow)
 CALL MassMatrix_(test=elemsd, trial=elemsd, ans=obj%kt, nrow=obj%nrow, &
                  ncol=obj%ncol)
 
@@ -83,6 +85,47 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Initiate
+
+!----------------------------------------------------------------------------
+!                                                               AllocateData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_AllocateData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_AllocateData()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL Reallocate(obj%initialGuess, nnt + 2)
+CALL Reallocate(obj%dis, nnt + 2)
+CALL Reallocate(obj%vel, nnt + 2)
+
+CALL Reallocate(obj%initialGuess_zero, nnt + 2)
+CALL Reallocate(obj%dis_zero, nnt + 2)
+CALL Reallocate(obj%vel_zero, nnt + 2)
+
+CALL Reallocate(obj%mt, nnt, nnt)
+CALL Reallocate(obj%kt, nnt, nnt)
+
+CALL Reallocate(obj%rhs_m_u1, nnt)
+CALL Reallocate(obj%rhs_m_v1, nnt)
+CALL Reallocate(obj%rhs_k_u1, nnt)
+CALL Reallocate(obj%rhs_k_v1, nnt)
+
+CALL Reallocate(obj%rhs_m_u1_zero, nnt)
+CALL Reallocate(obj%rhs_m_v1_zero, nnt)
+CALL Reallocate(obj%rhs_k_u1_zero, nnt)
+CALL Reallocate(obj%rhs_k_v1_zero, nnt)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_AllocateData
 
 !----------------------------------------------------------------------------
 !                                                                   MakeZeros
@@ -134,27 +177,22 @@ obj%name = "TDG1"
 obj%nrow = 0_I4B
 obj%ncol = 0_I4B
 
-obj%initialGuess = 0.0_DFP
-obj%initialGuess_zero = .TRUE.
-
-obj%dis = 0.0_DFP
-obj%dis_zero = .TRUE.
-
-obj%vel = 0.0_DFP
-obj%vel_zero = .TRUE.
-
-obj%mt = 0.0_DFP
-obj%kt = 0.0_DFP
-
-obj%rhs_m_u1 = 0.0_DFP
-obj%rhs_m_v1 = 0.0_DFP
-obj%rhs_k_u1 = 0.0_DFP
-obj%rhs_k_v1 = 0.0_DFP
-
-obj%rhs_m_u1_zero = .TRUE.
-obj%rhs_m_v1_zero = .TRUE.
-obj%rhs_k_u1_zero = .TRUE.
-obj%rhs_k_v1_zero = .TRUE.
+IF (ALLOCATED(obj%initialGuess)) DEALLOCATE (obj%initialGuess)
+IF (ALLOCATED(obj%initialGuess_zero)) DEALLOCATE (obj%initialGuess_zero)
+IF (ALLOCATED(obj%dis)) DEALLOCATE (obj%dis)
+IF (ALLOCATED(obj%dis_zero)) DEALLOCATE (obj%dis_zero)
+IF (ALLOCATED(obj%vel)) DEALLOCATE (obj%vel)
+IF (ALLOCATED(obj%vel_zero)) DEALLOCATE (obj%vel_zero)
+IF (ALLOCATED(obj%mt)) DEALLOCATE (obj%mt)
+IF (ALLOCATED(obj%kt)) DEALLOCATE (obj%kt)
+IF (ALLOCATED(obj%rhs_m_u1)) DEALLOCATE (obj%rhs_m_u1)
+IF (ALLOCATED(obj%rhs_m_v1)) DEALLOCATE (obj%rhs_m_v1)
+IF (ALLOCATED(obj%rhs_k_u1)) DEALLOCATE (obj%rhs_k_u1)
+IF (ALLOCATED(obj%rhs_k_v1)) DEALLOCATE (obj%rhs_k_v1)
+IF (ALLOCATED(obj%rhs_m_u1_zero)) DEALLOCATE (obj%rhs_m_u1_zero)
+IF (ALLOCATED(obj%rhs_m_v1_zero)) DEALLOCATE (obj%rhs_m_v1_zero)
+IF (ALLOCATED(obj%rhs_k_u1_zero)) DEALLOCATE (obj%rhs_k_u1_zero)
+IF (ALLOCATED(obj%rhs_k_v1_zero)) DEALLOCATE (obj%rhs_k_v1_zero)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

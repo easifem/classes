@@ -1,0 +1,5 @@
+# Input file for ImportFromToml_test_1 (TDGAlgorithm1_).
+# TDGAlgorithm1_ reads no keys; the table must exist.
+
+[timeIntegration]
+methodName = "TDG1"
