@@ -15,9 +15,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains constructor method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Set methods of MatrixField_
 
 SUBMODULE(MatrixField_Class) SetMethods
 USE AbstractMesh_Class, ONLY: AbstractMesh_

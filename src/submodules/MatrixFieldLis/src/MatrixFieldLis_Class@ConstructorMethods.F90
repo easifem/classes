@@ -14,9 +14,9 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains constructor method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Constructor methods of MatrixFieldLis_
 
 SUBMODULE(MatrixFieldLis_Class) ConstructorMethods
 USE CSRMatrix_Method, ONLY: GetNNZ

@@ -78,8 +78,8 @@ INTEGER(I4B), PRIVATE, PARAMETER :: FPAR_LENGTH = 14
 !- A(1:n) contains the diagonal of the matrix.
 !- A(n+2:nnz) contains the off-diagonal entries, stored row by row.
 !- JA(n+2:nnz) contains their column indices.
-!- JA(1:n+1) points to the beginning of each row in A and JA: for
-!  i <= n + 1, JA(i) is the start of row i.
+!- JA(1:n+1) points to the beginning of each row in A and JA.
+!  For i <= n + 1, JA(i) is the start of row i.
 !
 ! See also: [[MatrixField_]]
 
@@ -126,7 +126,7 @@ END TYPE MatrixFieldPrecondition_
 ! date: 2021-07-16
 ! summary: Copy a preconditioner
 !
-! This routine copies all components of obj2 into obj.
+! This routine copies all components of `obj2` into `obj`.
 
 INTERFACE
   MODULE SUBROUTINE MatrixFieldPreconditionCopy(obj, obj2)
@@ -147,7 +147,7 @@ END INTERFACE
 !
 ! [[MatrixField_]] stores a global finite element matrix in the CSR
 ! matrix `mat`. Its rows and columns are the degrees of freedom of a
-! node field, stored in DOF_FMT: the index of node `i` and degree of
+! node field, stored in `DOF_FMT`. The index of node `i` and degree of
 ! freedom `j` is `(j - 1) * tNodes + i`.
 !
 ! An instance is created by [[obj_Initiate1]] from a [[ScalarField_]],
@@ -166,20 +166,20 @@ TYPE, EXTENDS(AbstractMatrixField_) :: MatrixField_
   LOGICAL(LGT) :: isSubmatInit = math%no
   !! True if the submatrix is initiated
   INTEGER(I4B) :: tdbcPtrs = math%zero_i
-  !! Number of Dirichlet degrees of freedom in dbcPtrs
+  !! Number of Dirichlet degrees of freedom in `dbcPtrs`
   INTEGER(I4B) :: tsubIndices = math%zero_i
-  !! Number of entries in subIndices
+  !! Number of entries in `subIndices`
   TYPE(CSRMatrix_) :: mat
   !! Main csr sparse matrix which is formed internally
   TYPE(MatrixFieldPrecondition_) :: pmat
   !! Preconditioner, formed internallly
   TYPE(CSRMatrix_) :: submat
-  !! Columns of mat for the Dirichlet degrees of freedom, used to
+  !! Columns of `mat` for the Dirichlet degrees of freedom, used to
   !! apply the Dirichlet boundary condition to the rhs
   INTEGER(I4B), ALLOCATABLE :: dbcPtrs(:)
-  !! Dirichlet degrees of freedom (columns of mat)
+  !! Dirichlet degrees of freedom (columns of `mat`)
   INTEGER(I4B), ALLOCATABLE :: subIndices(:)
-  !! Indices of the entries of submat in mat
+  !! Indices of the entries of `submat` in `mat`
 
 CONTAINS
   ! @ConstructorMethods
@@ -299,9 +299,9 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Set11 => obj_Set11
   !! Set or add another matrix field
   PROCEDURE, PUBLIC, PASS(obj) :: SetFromSTMatrix => obj_SetFromSTMatrix
-  !! Set a time block of a space-time matrix into obj
+  !! Set a time block of a space-time matrix into `obj`
   PROCEDURE, PUBLIC, PASS(obj) :: SetToSTMatrix => obj_SetToSTMatrix
-  !! Set a space matrix into a time block of obj
+  !! Set a space matrix into a time block of `obj`
 
   ! SET:
   ! @SetRowMethods
@@ -389,7 +389,7 @@ CONTAINS
 
   ! @UnaryMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Scal => obj_Scal
-  !! Scale the matrix, obj = a * obj
+  !! Scale the matrix, `obj` = a * `obj`
 
 END TYPE MatrixField_
 
@@ -460,25 +460,25 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Initiate a matrix field from a node field or a matrix field
 !
-! This routine deallocates obj and initiates it from obj2. First it
+! This routine deallocates `obj` and initiates it from `obj2`. First it
 ! copies the data of [[AbstractField_]] (name, engine, FEDOF pointers)
-! from obj2. Then:
+! from `obj2`. Then:
 !
-!- If obj2 is a node field ([[AbstractNodeField_]], for example a
-!  [[ScalarField_]] or a [[VectorField_]]), it creates a square CSR
-!  matrix with one row per degree of freedom of obj2, in DOF_FMT. The
-!  matrix property is "UNSYM" and the sparsity pattern comes from the
-!  FEDOF of obj2. All entries are zero.
-!- If obj2 is a [[MatrixField_]], it copies `mat`, `submat`, `pmat`,
-!  `dbcPtrs` and `subIndices` from obj2. It also copies the Dirichlet
+!- If `obj2` is a node field, for example a [[ScalarField_]] or a
+!  [[VectorField_]], it creates a square CSR matrix. The matrix has one
+!  row per degree of freedom of `obj2`, in `DOF_FMT`. The matrix
+!  property is `"UNSYM"`, and the sparsity pattern comes from the FEDOF
+!  of `obj2`. All entries are zero.
+!- If `obj2` is a [[MatrixField_]], it copies `mat`, `submat`, `pmat`,
+!  `dbcPtrs` and `subIndices` from `obj2`. It also copies the Dirichlet
 !  state `tdbcPtrs`, `tsubIndices` and `isSubmatInit`.
 !  `ApplyDirichletBC()` on the copy then uses the stored `dbcPtrs`.
 !
-! obj2 must be initiated.
+! `obj2` must be initiated.
 !
 ! Changes:
-!   - 2026-11-09: The CSR matrix is created with matrixProp "UNSYM".
-!   - 2026-11-11: Set rowFedof and colFedof (square matrix) from obj2.
+!   - 2026-11-09: The CSR matrix is created with `matrixProp` "UNSYM".
+!   - 2026-11-11: Set `rowFedof` and `colFedof` (square matrix) from `obj2`.
 !   - 2026-12-04: Copy `tdbcPtrs`, `tsubIndices` and `isSubmatInit`
 !     from a [[MatrixField_]] (easifem/classes#703).
 !
@@ -557,9 +557,9 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field A of y = A * x
     CLASS(AbstractNodeField_), INTENT(INOUT) :: rowObj
-    !! node field y; gives the rows of obj
+    !! node field y; gives the rows of `obj`
     CLASS(AbstractNodeField_), INTENT(INOUT) :: colObj
-    !! node field x; gives the columns, and the name and engine, of obj
+    !! node field x; gives the columns, and the name and engine, of `obj`
   END SUBROUTINE obj_Initiate2
 END INTERFACE
 
@@ -571,8 +571,8 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Deallocate a matrix field
 !
-! This routine deallocates mat, submat, pmat, dbcPtrs and subIndices,
-! and resets the other components to their default values.
+! This routine deallocates `mat`, `submat`, `pmat`, `dbcPtrs` and
+! `subIndices`, and resets the other components to their default values.
 !
 ! Examples
 !
@@ -597,7 +597,7 @@ END INTERFACE MatrixFieldDeallocate
 ! summary: Deallocate a vector of matrix field pointers
 !
 ! This routine deallocates the matrix field of every pointer and then
-! the vector obj.
+! the vector `obj`.
 !
 ! Examples
 !
@@ -620,8 +620,8 @@ END INTERFACE MatrixFieldDeallocate
 ! date: 2024-09-25
 ! summary: Safely allocate a vector of matrix field pointers
 !
-! This routine allocates obj with newsize entries if it is not
-! allocated. If it is allocated with fewer than newsize entries, it is
+! This routine allocates `obj` with `newsize` entries if it is not
+! allocated. If it is allocated with fewer than `newsize` entries, it is
 ! deallocated and allocated again. Otherwise it is left unchanged.
 !
 ! Examples
@@ -635,7 +635,7 @@ INTERFACE MatrixFieldAllocate
     TYPE(MatrixFieldPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! vector of matrix field pointers
     INTEGER(I4B), INTENT(IN) :: newsize
-    !! minimum size of obj
+    !! minimum size of `obj`
   END SUBROUTINE obj_MatrixFieldAllocate1
 END INTERFACE MatrixFieldAllocate
 
@@ -648,8 +648,8 @@ END INTERFACE MatrixFieldAllocate
 ! summary: Display the content of a matrix field
 !
 ! This routine displays the content of [[AbstractMatrixField_]], the
-! Dirichlet data (dbcPtrs, subIndices), the matrix mat and, if it is
-! initiated, the submatrix submat.
+! Dirichlet data (`dbcPtrs`, `subIndices`), the matrix `mat` and, if it is
+! initiated, the submatrix `submat`.
 !
 ! Examples
 !
@@ -675,15 +675,15 @@ END INTERFACE MatrixFieldDisplay
 ! summary: Import a matrix field from an HDF5 file
 !
 ! This routine reads a matrix field written by [[obj_Export]] from the
-! group `group` of an HDF5 file open in read mode. obj must not be
+! group `group` of an HDF5 file open in read mode. `obj` must not be
 ! initiated.
 !
-!- The data of [[AbstractField_]] (name, engine, fieldType, comm and
+!- The data of [[AbstractField_]] (name, engine, `fieldType`, comm and
 !  sizes) is read by AbstractFieldImport.
 !- The row and column FEDOF pointers are set by
 !  [[AbstractMatrixFieldSetFEDOF]]. An absent column argument takes the
 !  row value (square matrix).
-!- matrixProp and isRectangle are read from `group`.
+!- `matrixProp` and `isRectangle` are read from `group`.
 !- The CSR matrix is read from `group/mat`.
 !- If `group/IntR1/dbcPtrs` is present, the Dirichlet state is
 !  restored. The structure of `submat` and `subIndices` comes from the
@@ -693,13 +693,13 @@ END INTERFACE MatrixFieldDisplay
 !- The preconditioner is read from `group/pmat` if it is present.
 !
 ! Changes:
-!   - 2026-11-10: Read the header with AbstractFieldImport, the layout
-!     written by obj_Export. Restore dof. Do not raise an error when
-!     `group/pmat` is absent.
-!   - 2026-11-11: The arguments are rowFedof(s), rowGeoFedof(s),
-!     colFedof(s) and colGeoFedof(s) instead of fedof(s), geofedof(s)
-!     and timefedof(s). The DOF of the matrix is read with `group/mat`;
-!     an old `group/DofR0/dof` entry is ignored.
+!   - 2026-11-10: Read the header with `AbstractFieldImport`, the
+!     layout written by [[obj_Export]]. Restore dof. Do not raise an
+!     error when `group/pmat` is absent.
+!   - 2026-11-11: The arguments are `rowFedof(s)`, `rowGeoFedof(s)`,
+!     `colFedof(s)` and `colGeoFedof(s)` instead of `fedof(s)`,
+!     `geofedof(s)` and `timefedof(s)`. The DOF of the matrix is read
+!     with `group/mat`; an old `group/DofR0/dof` entry is ignored.
 !   - 2026-12-05: Restore the Dirichlet state (easifem/classes#708).
 !
 ! Examples
@@ -729,13 +729,13 @@ INTERFACE
     TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: rowGeoFedofs(:)
     !! geometric FEDOF of the rows, one for each physical variable
     CLASS(FEDOF_), OPTIONAL, TARGET, INTENT(IN) :: colFedof
-    !! FEDOF of the columns, default is rowFedof
+    !! FEDOF of the columns, default is `rowFedof`
     TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: colFedofs(:)
-    !! FEDOF of the columns, default is rowFedofs
+    !! FEDOF of the columns, default is `rowFedofs`
     CLASS(FEDOF_), OPTIONAL, TARGET, INTENT(IN) :: colGeoFedof
-    !! geometric FEDOF of the columns, default is rowGeoFedof
+    !! geometric FEDOF of the columns, default is `rowGeoFedof`
     TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: colGeoFedofs(:)
-    !! geometric FEDOF of the columns, default is rowGeoFedofs
+    !! geometric FEDOF of the columns, default is `rowGeoFedofs`
   END SUBROUTINE obj_Import
 END INTERFACE
 
@@ -747,8 +747,8 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Import the preconditioner from an HDF5 file
 !
-! This routine reads the preconditioner pmat from the group `group`
-! (usually `<field group>/pmat`) and sets isPmatInitiated to true.
+! This routine reads the preconditioner `pmat` from the group `group`
+! (usually `<field group>/pmat`) and sets `isPmatInitiated` to true.
 ! [[obj_Import]] calls it when `<field group>/pmat` is present.
 !
 ! See also: [[obj_ExportPmat]], [[obj_Import]]
@@ -827,8 +827,8 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Export the preconditioner to an HDF5 file
 !
-! This routine writes the preconditioner pmat to `group/pmat`. It
-! writes nothing if isPmatInitiated is false. [[obj_Export]] calls it.
+! This routine writes the preconditioner `pmat` to `group/pmat`. It
+! writes nothing if `isPmatInitiated` is false. [[obj_Export]] calls it.
 !
 ! See also: [[obj_ImportPmat]], [[obj_Export]]
 
@@ -851,7 +851,7 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Plot the sparsity pattern of the matrix
 !
-! This routine writes the sparsity pattern of mat to the file
+! This routine writes the sparsity pattern of `mat` to the file
 ! filename.ext by calling SPY of [[CSRMatrix_]].
 !
 ! Examples
@@ -971,11 +971,11 @@ END INTERFACE
 ! summary: Get the storage format of the matrix field
 !
 ! This function implements the deferred method of [[AbstractField_]].
-! [[MatrixField_]] always uses DOF_FMT
-! (TypeFieldOpt%storageFormatDOF).
+! [[MatrixField_]] always uses `DOF_FMT`
+! (`TypeFieldOpt%storageFormatDOF`).
 !
 ! Returns:
-!   ans : INTEGER(I4B) - storage format, DOF_FMT
+!   ans : INTEGER(I4B) - storage format, `DOF_FMT`
 !
 ! Examples
 !
@@ -998,11 +998,11 @@ END INTERFACE
 ! date: 2025-12-06
 ! summary: True if the Dirichlet submatrix is initiated
 !
-! This function returns isSubmatInit. The submatrix is initiated by
-! [[obj_ApplyDirichletBC1]] when dbcPtrs is given.
+! This function returns `isSubmatInit`. The submatrix is initiated by
+! [[obj_ApplyDirichletBC1]] when `dbcPtrs` is given.
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true if submat is initiated
+!   ans : LOGICAL(LGT) - true if `submat` is initiated
 !
 ! Examples
 !
@@ -1013,7 +1013,7 @@ INTERFACE
     CLASS(MatrixField_), INTENT(IN) :: obj
     !! matrix field
     LOGICAL(LGT) :: ans
-    !! true if submat is initiated
+    !! true if `submat` is initiated
   END FUNCTION obj_IsSubmatInitiated
 END INTERFACE
 
@@ -1025,9 +1025,12 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Size of the matrix
 !
-! This function returns the number of rows (dim = 1), the number of
-! columns (dim = 2), or the number of rows times the number of columns
-! when dim is absent.
+! This function returns a size of the matrix.
+!
+! - `dim = 1` gives the number of rows.
+! - `dim = 2` gives the number of columns.
+! - Without `dim` it gives the number of rows times the number of
+!   columns.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - size of the matrix
@@ -1087,7 +1090,7 @@ END INTERFACE
 ! summary: Matrix vector multiplication with Fortran arrays
 !
 ! This routine computes y = scale * A x, or y = scale * A^T x when
-! isTranspose is true. When addContribution is true the result is added
+! `isTranspose` is true. When `addContribution` is true the result is added
 ! to y: y = y + scale * A x. The vectors x and y are REAL(DFP) arrays;
 ! y must be allocated by the caller.
 !
@@ -1097,7 +1100,7 @@ END INTERFACE
 !
 ! Formula:
 !   $$ y = \alpha y + s \, \mathrm{op}(A) x $$
-!   where alpha is 1 when addContribution is true and 0 otherwise.
+!   where alpha is 1 when `addContribution` is true and 0 otherwise.
 !
 ! Examples
 !
@@ -1177,12 +1180,12 @@ END INTERFACE
 ! summary: Solve (LU) sol = rhs with Fortran arrays
 !
 ! This routine solves (LU) sol = rhs, or (LU)^T sol = rhs when
-! isTranspose is true. The LU factors are the incomplete LU
-! preconditioner pmat, stored in Modified Sparse Row format (see
+! `isTranspose` is true. The LU factors are the incomplete LU
+! preconditioner `pmat`, stored in Modified Sparse Row format (see
 ! [[MatrixFieldPrecondition_]]). The preconditioner must be set first.
 ! The array sol must be allocated by the caller with
 ! SIZE(sol) = SIZE(rhs) = number of rows. This routine is available for
-! the NATIVE_SERIAL engine only.
+! the `NATIVE_SERIAL` engine only.
 !
 ! See also: [[obj_ILUSOLVE2]]
 
@@ -1259,9 +1262,9 @@ END INTERFACE
 ! summary: Undo the permutation of the preconditioner
 !
 ! Incomplete LU preconditioners can permute rows or columns to improve
-! the sparsity of the factors. After a column permutation the solution
-! must be permuted back, and after a row permutation the rhs must be
-! permuted back.
+! the sparsity of the factors. After a column permutation, the caller
+! must permute the solution back. After a row permutation, the caller
+! must permute the rhs back.
 !
 ! This routine is under development and raises a "[WIP ERROR]" in debug
 ! mode.
@@ -1285,7 +1288,7 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get the diagonal of the matrix
 !
-! This routine returns the diagonal entries of mat in diag. The array
+! This routine returns the diagonal entries of `mat` in diag. The array
 ! diag is reallocated to the number of rows.
 !
 ! Examples
@@ -1311,8 +1314,8 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Scale the matrix by a diagonal
 !
-! This routine scales mat by a diagonal d from the left, from the right,
-! or from both sides. If diag is absent, d is the diagonal of mat. The
+! This routine scales `mat` by a diagonal d from the left, from the right,
+! or from both sides. If diag is absent, d is the diagonal of `mat`. The
 ! operator is applied to d before scaling: "SQRT" uses SQRT(|d|) and
 ! "NONE" uses d.
 !
@@ -1335,7 +1338,7 @@ INTERFACE
     !! "LEFT", "RIGHT" or "BOTH"
     REAL(DFP), OPTIONAL, INTENT(IN) :: diag(:)
     !! diagonal d, SIZE(diag) = number of rows; default is the
-    !! diagonal of mat
+    !! diagonal of `mat`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: OPERATOR
     !! "SQRT" or "NONE"; default "SQRT"
   END SUBROUTINE obj_DiagonalScaling
@@ -1350,7 +1353,7 @@ END INTERFACE
 ! summary: Largest eigenvalues of a symmetric Schur complement
 !
 ! This function returns the nev largest eigenvalues of the symmetric
-! Schur complement formed from obj%mat and B%mat. It calls
+! Schur complement formed from `obj%mat` and `B%mat`. It calls
 ! SymSchurLargestEigenVal of [[CSRMatrix_]], which uses the Lanczos
 ! method (ARPACK). B must be a [[MatrixField_]].
 !
@@ -1365,14 +1368,14 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! symmetric matrix field
     CLASS(AbstractMatrixField_), INTENT(INOUT) :: B
-    !! B matrix, a MatrixField_, possibly rectangle
+    !! B matrix, a `MatrixField_`, possibly rectangle
     INTEGER(I4B), INTENT(IN) :: nev
     !! number of eigenvalues requested
     CHARACTER(*), OPTIONAL, INTENT(IN) :: which
     !! "LM" for the largest absolute value, "LA" for the
     !! largest algebraic value; default "LA"
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: NCV
-    !! number of Lanczos vectors, 1 < NCV < n;
+    !! number of Lanczos vectors, 1 < `NCV` < n;
     !! default MIN(n, MAX(2*nev+1, 20))
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: maxIter
     !! maximum number of iterations; default n*10
@@ -1392,7 +1395,7 @@ END INTERFACE
 ! summary: Largest eigenvalues of a symmetric matrix
 !
 ! This function returns the nev largest eigenvalues of the symmetric
-! matrix mat. It calls SymLargestEigenVal of [[CSRMatrix_]], which uses
+! matrix `mat`. It calls SymLargestEigenVal of [[CSRMatrix_]], which uses
 ! the Lanczos method (ARPACK).
 !
 ! Returns:
@@ -1415,7 +1418,7 @@ INTERFACE
     !! "LM" for the largest absolute value, "LA" for the
     !! largest algebraic value; default "LA"
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: NCV
-    !! number of Lanczos vectors, 1 < NCV < n;
+    !! number of Lanczos vectors, 1 < `NCV` < n;
     !! default MIN(n, MAX(2*nev+1, 20))
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: maxIter
     !! maximum number of iterations; default n*10
@@ -1434,16 +1437,19 @@ END INTERFACE
 ! date: 2023-12-14
 ! summary: Apply the Dirichlet boundary condition to the matrix
 !
-! If dbcPtrs is present, this routine stores dbcPtrs in obj, copies the
-! columns dbcPtrs of mat into submat, and then sets the rows and the
-! columns dbcPtrs of mat to zero and their diagonal entries to one.
+! If `dbcPtrs` is present, the routine does three steps:
 !
-! If dbcPtrs is absent, the routine uses the stored dbcPtrs. It copies
-! the columns into submat again (for example after mat is assembled
-! again) and then applies the same row and column operation.
+! 1. It stores `dbcPtrs` in `obj`.
+! 2. It copies the columns `dbcPtrs` of `mat` into `submat`.
+! 3. It sets the rows and columns `dbcPtrs` of `mat` to zero, and their
+!    diagonal entries to one.
 !
-! dbcPtrs are row (column) numbers of mat, that is degree of freedom
-! indices in DOF_FMT.
+! If `dbcPtrs` is absent, the routine uses the stored `dbcPtrs`. It
+! copies the columns into `submat` again and repeats step 3. Use this
+! after you assemble `mat` again.
+!
+! `dbcPtrs` are row (column) numbers of `mat`, that is degree of freedom
+! indices in `DOF_FMT`.
 !
 ! @note
 ! Use this routine only for a square matrix. The rows and columns of a
@@ -1466,8 +1472,8 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: dbcPtrs(:)
-    !! Dirichlet degrees of freedom (columns of mat);
-    !! default the stored dbcPtrs
+    !! Dirichlet degrees of freedom (columns of `mat`);
+    !! default the stored `dbcPtrs`
   END SUBROUTINE obj_ApplyDirichletBC1
 END INTERFACE
 
@@ -1480,9 +1486,9 @@ END INTERFACE
 ! summary: Apply the Dirichlet boundary condition to a rhs
 !
 ! This routine computes y = scale * S x, or y = y + scale * S x when
-! addContribution is true. S is submat, the Dirichlet columns of mat
+! `addContribution` is true. S is `submat`, the Dirichlet columns of `mat`
 ! stored by [[obj_ApplyDirichletBC1]]. With x the field of prescribed
-! values and scale = -1, this is the rhs correction -A(:, dbc) u_dbc.
+! values and scale = -1, this is the rhs correction -A(:, dbc) `u_dbc`.
 !
 ! @note
 ! Use this routine only for a square matrix, see
@@ -1511,7 +1517,7 @@ INTERFACE
     CLASS(AbstractNodeField_), INTENT(INOUT) :: y
     !! rhs node field
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isTranspose
-    !! if true, use the transpose of submat; default .FALSE.
+    !! if true, use the transpose of `submat`; default .FALSE.
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale of S x; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -1547,15 +1553,15 @@ END INTERFACE
 ! date: 2021-07-25
 ! summary: Set an element matrix
 !
-! This routine sets the block obj(globalNode, globalNode) to VALUE, or
-! adds scale * VALUE when addContribution is true. This is how element
-! matrices are assembled.
+! This routine sets the block `obj(globalNode, globalNode)` to `VALUE`.
+! If `addContribution` is true, it adds `scale * VALUE` instead. Use it
+! to assemble element matrices.
 !
-! VALUE is an element matrix of size (tdof * SIZE(globalNode)) by
-! (tdof * SIZE(globalNode)), where tdof is the number of degrees of
-! freedom per node. storageFMT is the storage format of VALUE (DOF_FMT
-! or NODES_FMT); it is converted to the storage format of obj. This
-! routine is not for a rectangle matrix.
+! `VALUE` is an element matrix with `tdof * SIZE(globalNode)` rows and
+! columns. Here `tdof` is the number of degrees of freedom per node.
+! `storageFMT` is the storage format of `VALUE`, `DOF_FMT` or
+! `NODES_FMT`. The routine converts `VALUE` to the storage format of
+! `obj`. This routine is not for a rectangle matrix.
 !
 ! @note
 ! `islocal` must be `.TRUE.`. The node numbers are local node numbers.
@@ -1581,16 +1587,16 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers of the element
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode are local node numbers;
+    !! must be true: `globalNode` are local node numbers;
     !! global node numbers are not supported
     REAL(DFP), INTENT(IN) :: VALUE(:, :)
-    !! element matrix, tdof * SIZE(globalNode) square
+    !! element matrix, tdof * `SIZE(globalNode)` square
     INTEGER(I4B), INTENT(IN) :: storageFMT
-    !! storage format of VALUE, DOF_FMT or NODES_FMT
+    !! storage format of `VALUE`, `DOF_FMT` or `NODES_FMT`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of VALUE, used only when addContribution is true
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE; default .FALSE.
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set1
 END INTERFACE
 
@@ -1602,10 +1608,10 @@ END INTERFACE
 ! date: 2021-07-25
 ! summary: Set all entries, or a block of nodes, to a scalar
 !
-! If globalNode is absent, this routine sets all nonzero entries of mat
-! to VALUE: obj = VALUE. If globalNode is present, it sets only the
-! block obj(globalNode, globalNode). When addContribution is true the
-! routine adds scale * VALUE instead. A block of nodes cannot be used
+! If `globalNode` is absent, this routine sets all nonzero entries of `mat`
+! to `VALUE`: `obj` = `VALUE`. If `globalNode` is present, it sets only the
+! block `obj(globalNode, globalNode)`. When `addContribution` is true the
+! routine adds scale * `VALUE` instead. A block of nodes cannot be used
 ! for a rectangle matrix.
 !
 ! Examples
@@ -1624,12 +1630,12 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: globalNode(:)
     !! local node numbers; default all nodes
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! if present, must be true: globalNode are local node numbers;
+    !! if present, must be true: `globalNode` are local node numbers;
     !! global node numbers are not supported
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of VALUE, used only when addContribution is true
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE; default .FALSE.
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set2
 END INTERFACE
 
@@ -1641,9 +1647,9 @@ END INTERFACE
 ! date: 2021-07-25
 ! summary: Set a single entry by node and dof
 !
-! This routine sets the entry in the row of (iNodeNum, idof) and the
-! column of (jNodeNum, jdof) to VALUE, or adds scale * VALUE when
-! addContribution is true. The entry must be in the sparsity pattern.
+! This routine sets the entry in the row of (`iNodeNum`, `idof`) and the
+! column of (`jNodeNum`, `jdof`) to `VALUE`, or adds scale * `VALUE` when
+! `addContribution` is true. The entry must be in the sparsity pattern.
 !
 ! Examples
 !
@@ -1671,9 +1677,9 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: VALUE
     !! value of the entry
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of VALUE, used only when addContribution is true
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE; default .FALSE.
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set3
 END INTERFACE
 
@@ -1685,12 +1691,15 @@ END INTERFACE
 ! date: 2021-07-25
 ! summary: Set the block of two physical variables
 !
-! This routine sets the block of the rows of physical variable ivar at
-! nodes iNodeNum and the columns of physical variable jvar at nodes
-! jNodeNum. VALUE is in DOF_FMT: the rows run over the nodes of the
-! first degree of freedom, then the nodes of the second one, and so on.
-! For iNodeNum = [1, 5] and two components the row order is (1, c1),
-! (5, c1), (1, c2), (5, c2).
+! This routine sets a block of the matrix to `VALUE`.
+! The rows of the block are physical variable `ivar` at nodes `iNodeNum`.
+! The columns are physical variable `jvar` at nodes `jNodeNum`.
+!
+! `VALUE` is in `DOF_FMT`. Its rows run over the nodes of the first
+! degree of freedom. Then they run over the nodes of the second one,
+! and so on.
+! For `iNodeNum = [1, 5]` and two components, the row order is
+! (1, c1), (5, c1), (1, c2), (5, c2).
 !
 ! Examples
 !
@@ -1716,12 +1725,12 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: jvar
     !! physical variable of the columns
     REAL(DFP), INTENT(IN) :: VALUE(:, :)
-    !! block in DOF_FMT, (idofs * SIZE(iNodeNum)) by
-    !! (jdofs * SIZE(jNodeNum))
+    !! block in `DOF_FMT`, (idofs * `SIZE(iNodeNum)`) by
+    !! (jdofs * `SIZE(jNodeNum)`)
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of VALUE, used only when addContribution is true
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE; default .FALSE.
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set4
 END INTERFACE
 
@@ -1733,9 +1742,10 @@ END INTERFACE
 ! date: 2021-07-25
 ! summary: Set the block of two degrees of freedom
 !
-! This routine sets the block of the rows of degree of freedom idof of
-! physical variable ivar at nodes iNodeNum and the columns of degree of
-! freedom jdof of physical variable jvar at nodes jNodeNum.
+! This routine sets a block of the matrix to `VALUE`.
+! The rows of the block are degree of freedom `idof` of physical
+! variable `ivar` at nodes `iNodeNum`. The columns are degree of
+! freedom `jdof` of physical variable `jvar` at nodes `jNodeNum`.
 !
 ! Examples
 !
@@ -1761,17 +1771,17 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: jvar
     !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: idof
-    !! degree of freedom of ivar for the rows, see
-    !! GetIDOF(ispacecompo, itimecompo, tspacecompo)
+    !! degree of freedom of `ivar` for the rows, see
+    !! `GetIDOF(ispacecompo, itimecompo, tspacecompo)`
     INTEGER(I4B), INTENT(IN) :: jdof
-    !! degree of freedom of jvar for the columns, see
-    !! GetIDOF(jspacecompo, jtimecompo, tspacecompo)
+    !! degree of freedom of `jvar` for the columns, see
+    !! `GetIDOF(jspacecompo, jtimecompo, tspacecompo)`
     REAL(DFP), INTENT(IN) :: VALUE(:, :)
-    !! block, SIZE(iNodeNum) by SIZE(jNodeNum)
+    !! block, `SIZE(iNodeNum)` by `SIZE(jNodeNum)`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of VALUE, used only when addContribution is true
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE; default .FALSE.
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set5
 END INTERFACE
 
@@ -1783,8 +1793,8 @@ END INTERFACE
 ! date: 2021-07-25
 ! summary: Set a single entry by physical variable and dof
 !
-! This routine is [[obj_Set3]] with the degrees of freedom idof and
-! jdof counted inside the physical variables ivar and jvar.
+! This routine is [[obj_Set3]] with the degrees of freedom `idof` and
+! `jdof` counted inside the physical variables `ivar` and `jvar`.
 !
 ! Examples
 !
@@ -1810,17 +1820,17 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: jvar
     !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: idof
-    !! degree of freedom of ivar for the row, see
-    !! GetIDOF(ispacecompo, itimecompo, tspacecompo)
+    !! degree of freedom of `ivar` for the row, see
+    !! `GetIDOF(ispacecompo, itimecompo, tspacecompo)`
     INTEGER(I4B), INTENT(IN) :: jdof
-    !! degree of freedom of jvar for the column, see
-    !! GetIDOF(jspacecompo, jtimecompo, tspacecompo)
+    !! degree of freedom of `jvar` for the column, see
+    !! `GetIDOF(jspacecompo, jtimecompo, tspacecompo)`
     REAL(DFP), INTENT(IN) :: VALUE
     !! value of the entry
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of VALUE, used only when addContribution is true
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE; default .FALSE.
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set6
 END INTERFACE
 
@@ -1869,9 +1879,9 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: VALUE
     !! value of the entry
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of VALUE, used only when addContribution is true
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE; default .FALSE.
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set7
 END INTERFACE
 
@@ -1883,9 +1893,11 @@ END INTERFACE
 ! date: 2021-07-25
 ! summary: Set a block of nodes and components to a scalar
 !
-! This routine sets all entries in the rows of (iNodeNum, ispacecompo,
-! itimecompo) and the columns of (jNodeNum, jspacecompo, jtimecompo) to
-! the scalar VALUE, or adds scale * VALUE when addContribution is true.
+! This routine sets a block of the matrix to the scalar `VALUE`.
+! The rows of the block are given by `iNodeNum`, `ispacecompo` and
+! `itimecompo`. The columns are given by `jNodeNum`, `jspacecompo` and
+! `jtimecompo`. If `addContribution` is true, the routine adds
+! `scale * VALUE` instead.
 !
 ! Examples
 !
@@ -1921,9 +1933,9 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: VALUE
     !! scalar value
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of VALUE, used only when addContribution is true
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE; default .FALSE.
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set8
 END INTERFACE
 
@@ -1936,7 +1948,7 @@ END INTERFACE
 ! summary: Set a block of nodes and time components to a scalar
 !
 ! This routine is [[obj_Set8]] with several time components for the
-! rows (itimecompo) and the columns (jtimecompo).
+! rows (`itimecompo`) and the columns (`jtimecompo`).
 !
 ! Examples
 !
@@ -1972,9 +1984,9 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: VALUE
     !! scalar value
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of VALUE, used only when addContribution is true
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE; default .FALSE.
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set9
 END INTERFACE
 
@@ -1987,7 +1999,7 @@ END INTERFACE
 ! summary: Set a block of nodes and space components to a scalar
 !
 ! This routine is [[obj_Set8]] with several space components for the
-! rows (ispacecompo) and the columns (jspacecompo).
+! rows (`ispacecompo`) and the columns (`jspacecompo`).
 !
 ! Examples
 !
@@ -2023,9 +2035,9 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: VALUE
     !! scalar value
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of VALUE, used only when addContribution is true
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE; default .FALSE.
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set10
 END INTERFACE
 
@@ -2037,9 +2049,9 @@ END INTERFACE
 ! date: 2023-12-16
 ! summary: Set or add another matrix field
 !
-! This routine sets obj%mat = scale * VALUE%mat, or obj%mat = obj%mat +
-! scale * VALUE%mat when addContribution is true. VALUE must be a
-! [[MatrixField_]] with the same sparsity as obj.
+! This routine sets `obj%mat` = scale * `VALUE%mat`, or `obj%mat` = `obj%mat`
+! + scale * `VALUE%mat` when `addContribution` is true. `VALUE` must be a
+! [[MatrixField_]] with the same sparsity as `obj`.
 !
 ! Changes:
 !   - 2026-11-09: scale is applied in set mode too; default scale is 1.
@@ -2055,11 +2067,11 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     CLASS(AbstractMatrixField_), INTENT(INOUT) :: VALUE
-    !! MatrixField_ with the same sparsity as obj
+    !! `MatrixField_` with the same sparsity as `obj`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of VALUE; default 1
+    !! scale of `VALUE`; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, obj = obj + scale * VALUE; default .FALSE.
+    !! if true, `obj` = `obj` + scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set11
 END INTERFACE
 
@@ -2071,10 +2083,10 @@ END INTERFACE
 ! date: 2023-12-16
 ! summary: Set a time block of a space-time matrix into obj
 !
-! obj is a space matrix and VALUE is a space-time matrix with the same
-! space components. This routine takes the block (itimecompo,
-! jtimecompo) of VALUE and sets it in obj, or adds scale times it when
-! addContribution is true. It is not for a rectangle matrix.
+! `obj` is a space matrix and `VALUE` is a space-time matrix with the same
+! space components. This routine takes the block (`itimecompo`,
+! `jtimecompo`) of `VALUE` and sets it in `obj`, or adds scale times it when
+! `addContribution` is true. It is not for a rectangle matrix.
 !
 ! This routine is under development and raises a "[WIP ERROR]" in debug
 ! mode.
@@ -2089,13 +2101,13 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: VALUE
     !! space-time matrix field
     INTEGER(I4B), INTENT(IN) :: itimecompo
-    !! time component of the rows of the block in VALUE
+    !! time component of the rows of the block in `VALUE`
     INTEGER(I4B), INTENT(IN) :: jtimecompo
-    !! time component of the columns of the block in VALUE
+    !! time component of the columns of the block in `VALUE`
     REAL(DFP), INTENT(IN) :: scale
     !! scale of the block
     LOGICAL(LGT), INTENT(IN) :: addContribution
-    !! if true, add scale times the block to obj
+    !! if true, add scale times the block to `obj`
   END SUBROUTINE obj_SetFromSTMatrix
 END INTERFACE
 
@@ -2107,10 +2119,10 @@ END INTERFACE
 ! date: 2023-12-16
 ! summary: Set a space matrix into a time block of obj
 !
-! obj is a space-time matrix and VALUE is a space matrix with the same
-! space components. This routine sets VALUE in the block (itimecompo,
-! jtimecompo) of obj, or adds scale * VALUE when addContribution is
-! true. Both matrices must use DOF_FMT. It is not for a rectangle
+! `obj` is a space-time matrix and `VALUE` is a space matrix with the same
+! space components. This routine sets `VALUE` in the block (`itimecompo`,
+! `jtimecompo`) of `obj`, or adds scale * `VALUE` when `addContribution` is
+! true. Both matrices must use `DOF_FMT`. It is not for a rectangle
 ! matrix.
 !
 ! See also: [[obj_SetFromSTMatrix]]
@@ -2123,13 +2135,13 @@ INTERFACE
     CLASS(MatrixField_), INTENT(INOUT) :: VALUE
     !! space matrix field
     INTEGER(I4B), INTENT(IN) :: itimecompo
-    !! time component of the rows of the block in obj
+    !! time component of the rows of the block in `obj`
     INTEGER(I4B), INTENT(IN) :: jtimecompo
-    !! time component of the columns of the block in obj
+    !! time component of the columns of the block in `obj`
     REAL(DFP), INTENT(IN) :: scale
-    !! scale of VALUE
+    !! scale of `VALUE`
     LOGICAL(LGT), INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE to the block
+    !! if true, add scale * `VALUE` to the block
   END SUBROUTINE obj_SetToSTMatrix
 END INTERFACE
 
@@ -2141,13 +2153,13 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Set a row given by node and dof
 !
-! This routine sets the row of (globalNode, idof). Give exactly one of
+! This routine sets the row of (`globalNode`, `idof`). Give exactly one of
 ! the following values.
 !
-!- scalarVal sets every nonzero entry of the row to scalarVal.
-!- vecVal is a dense row of length equal to the number of columns. Only
+!- `scalarVal` sets every nonzero entry of the row to `scalarVal`.
+!- `vecVal` is a dense row of length equal to the number of columns. Only
 !  the entries in the sparsity pattern are written.
-!- nodeFieldVal is a node field, used like vecVal.
+!- `nodeFieldVal` is a node field, used like `vecVal`.
 !
 ! @note
 ! `islocal` must be `.TRUE.`. The node numbers are local node numbers.
@@ -2175,14 +2187,14 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
     !! degree of freedom of the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense row, SIZE(vecVal) = number of columns
+    !! dense row, `SIZE(vecVal)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the row
   END SUBROUTINE obj_SetRow1
@@ -2196,8 +2208,8 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Set a row given by node, physical variable and dof
 !
-! This routine is [[obj_SetRow1]] with idof counted inside the physical
-! variable ivar.
+! This routine is [[obj_SetRow1]] with `idof` counted inside the physical
+! variable `ivar`.
 !
 ! Examples
 !
@@ -2213,16 +2225,16 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: idof
-    !! degree of freedom of ivar
+    !! degree of freedom of `ivar`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense row, SIZE(vecVal) = number of columns
+    !! dense row, `SIZE(vecVal)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the row
   END SUBROUTINE obj_SetRow2
@@ -2237,7 +2249,7 @@ END INTERFACE
 ! summary: Set a row given by node and components
 !
 ! This routine is [[obj_SetRow1]] with the degree of freedom given by
-! the physical variable ivar and its space and time components.
+! the physical variable `ivar` and its space and time components.
 !
 ! Examples
 !
@@ -2254,7 +2266,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the row
@@ -2265,7 +2277,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense row, SIZE(vecVal) = number of columns
+    !! dense row, `SIZE(vecVal)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the row
   END SUBROUTINE obj_SetRow3
@@ -2279,8 +2291,11 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Set rows of a node for several time components
 !
-! This routine sets the rows of (globalNode, spacecompo, timecompo(:))
-! of the physical variable ivar. Every row gets the same value.
+! This routine sets several rows of the physical variable `ivar`.
+! The rows belong to node `globalNode`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
+! Every selected row gets the same value.
 !
 ! Examples
 !
@@ -2297,7 +2312,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
@@ -2308,7 +2323,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense row, SIZE(vecVal) = number of columns
+    !! dense row, `SIZE(vecVal)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the rows
   END SUBROUTINE obj_SetRow4
@@ -2322,8 +2337,11 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Set rows of a node for several space components
 !
-! This routine sets the rows of (globalNode, spacecompo(:), timecompo)
-! of the physical variable ivar. Every row gets the same value.
+! This routine sets several rows of the physical variable `ivar`.
+! The rows belong to node `globalNode`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
+! Every selected row gets the same value.
 !
 ! Examples
 !
@@ -2340,7 +2358,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
@@ -2351,7 +2369,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense row, SIZE(vecVal) = number of columns
+    !! dense row, `SIZE(vecVal)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the rows
   END SUBROUTINE obj_SetRow5
@@ -2365,9 +2383,11 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Set rows of several nodes and time components
 !
-! This routine sets the rows of (globalNode(:), spacecompo,
-! timecompo(:)) of the physical variable ivar. Every row gets the same
-! value.
+! This routine sets several rows of the physical variable `ivar`.
+! The rows belong to each node in `globalNode(:)`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
+! Every selected row gets the same value.
 !
 ! Examples
 !
@@ -2384,7 +2404,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode are local node numbers;
+    !! must be true: `globalNode` are local node numbers;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
@@ -2395,7 +2415,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense row, SIZE(vecVal) = number of columns
+    !! dense row, `SIZE(vecVal)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the rows
   END SUBROUTINE obj_SetRow6
@@ -2409,9 +2429,11 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Set rows of several nodes and space components
 !
-! This routine sets the rows of (globalNode(:), spacecompo(:),
-! timecompo) of the physical variable ivar. Every row gets the same
-! value.
+! This routine sets several rows of the physical variable `ivar`.
+! The rows belong to each node in `globalNode(:)`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
+! Every selected row gets the same value.
 !
 ! Examples
 !
@@ -2428,7 +2450,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode are local node numbers;
+    !! must be true: `globalNode` are local node numbers;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
@@ -2439,7 +2461,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense row, SIZE(vecVal) = number of columns
+    !! dense row, `SIZE(vecVal)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the rows
   END SUBROUTINE obj_SetRow7
@@ -2453,13 +2475,13 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Set a column given by node and dof
 !
-! This routine sets the column of (globalNode, idof). Give exactly one
+! This routine sets the column of (`globalNode`, `idof`). Give exactly one
 ! of the following values.
 !
-!- scalarVal sets every nonzero entry of the column to scalarVal.
-!- vecVal is a dense column of length equal to the number of rows. Only
+!- `scalarVal` sets every nonzero entry of the column to `scalarVal`.
+!- `vecVal` is a dense column of length equal to the number of rows. Only
 !  the entries in the sparsity pattern are written.
-!- nodeFieldVal is a node field, used like vecVal.
+!- `nodeFieldVal` is a node field, used like `vecVal`.
 !
 ! @note
 ! `islocal` must be `.TRUE.`. The node numbers are local node numbers.
@@ -2487,14 +2509,14 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
     !! degree of freedom of the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense column, SIZE(vecVal) = number of rows
+    !! dense column, `SIZE(vecVal)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the column
   END SUBROUTINE obj_SetColumn1
@@ -2508,8 +2530,8 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Set a column given by node, physical variable and dof
 !
-! This routine is [[obj_SetColumn1]] with idof counted inside the
-! physical variable ivar.
+! This routine is [[obj_SetColumn1]] with `idof` counted inside the
+! physical variable `ivar`.
 !
 ! Examples
 !
@@ -2525,16 +2547,16 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: idof
-    !! degree of freedom of ivar
+    !! degree of freedom of `ivar`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense column, SIZE(vecVal) = number of rows
+    !! dense column, `SIZE(vecVal)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the column
   END SUBROUTINE obj_SetColumn2
@@ -2549,7 +2571,7 @@ END INTERFACE
 ! summary: Set a column given by node and components
 !
 ! This routine is [[obj_SetColumn1]] with the degree of freedom given by
-! the physical variable ivar and its space and time components.
+! the physical variable `ivar` and its space and time components.
 !
 ! Examples
 !
@@ -2566,7 +2588,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the column
@@ -2577,7 +2599,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense column, SIZE(vecVal) = number of rows
+    !! dense column, `SIZE(vecVal)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the column
   END SUBROUTINE obj_SetColumn3
@@ -2591,9 +2613,11 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Set columns of a node for several time components
 !
-! This routine sets the columns of (globalNode, spacecompo,
-! timecompo(:)) of the physical variable ivar. Every column gets the
-! same value.
+! This routine sets several columns of the physical variable `ivar`.
+! The columns belong to node `globalNode`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
+! Every selected column gets the same value.
 !
 ! Examples
 !
@@ -2610,7 +2634,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
@@ -2621,7 +2645,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense column, SIZE(vecVal) = number of rows
+    !! dense column, `SIZE(vecVal)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the columns
   END SUBROUTINE obj_SetColumn4
@@ -2635,9 +2659,11 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Set columns of a node for several space components
 !
-! This routine sets the columns of (globalNode, spacecompo(:),
-! timecompo) of the physical variable ivar. Every column gets the same
-! value.
+! This routine sets several columns of the physical variable `ivar`.
+! The columns belong to node `globalNode`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
+! Every selected column gets the same value.
 !
 ! Examples
 !
@@ -2654,7 +2680,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
@@ -2665,7 +2691,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense column, SIZE(vecVal) = number of rows
+    !! dense column, `SIZE(vecVal)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the columns
   END SUBROUTINE obj_SetColumn5
@@ -2679,9 +2705,11 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Set columns of several nodes and time components
 !
-! This routine sets the columns of (globalNode(:), spacecompo,
-! timecompo(:)) of the physical variable ivar. Every column gets the
-! same value.
+! This routine sets several columns of the physical variable `ivar`.
+! The columns belong to each node in `globalNode(:)`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
+! Every selected column gets the same value.
 !
 ! Examples
 !
@@ -2698,7 +2726,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode are local node numbers;
+    !! must be true: `globalNode` are local node numbers;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
@@ -2709,7 +2737,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense column, SIZE(vecVal) = number of rows
+    !! dense column, `SIZE(vecVal)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the columns
   END SUBROUTINE obj_SetColumn6
@@ -2723,9 +2751,11 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Set columns of several nodes and space components
 !
-! This routine sets the columns of (globalNode(:), spacecompo(:),
-! timecompo) of the physical variable ivar. Every column gets the same
-! value.
+! This routine sets several columns of the physical variable `ivar`.
+! The columns belong to each node in `globalNode(:)`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
+! Every selected column gets the same value.
 !
 ! Examples
 !
@@ -2742,7 +2772,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode are local node numbers;
+    !! must be true: `globalNode` are local node numbers;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
@@ -2753,7 +2783,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
     !! scalar value for all nonzero entries of the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    !! dense column, SIZE(vecVal) = number of rows
+    !! dense column, `SIZE(vecVal)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field with the values of the columns
   END SUBROUTINE obj_SetColumn7
@@ -2767,9 +2797,9 @@ END INTERFACE
 ! date: 2021-07-25
 ! summary: Get an element matrix
 !
-! This routine returns the block obj(globalNode, globalNode) in VALUE,
-! in the storage format storageFMT. nrow and ncol are the numbers of
-! rows and columns written in VALUE.
+! This routine returns the block `obj(globalNode, globalNode)` in `VALUE`,
+! in the storage format `storageFMT`. `nrow` and `ncol` are the numbers of
+! rows and columns written in `VALUE`.
 !
 ! @note
 ! `islocal` must be `.TRUE.`. The node numbers are local node numbers.
@@ -2795,14 +2825,14 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers of the element
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode are local node numbers;
+    !! must be true: `globalNode` are local node numbers;
     !! global node numbers are not supported
     REAL(DFP), INTENT(INOUT) :: VALUE(:, :)
-    !! element matrix, at least nrow by ncol
+    !! element matrix, at least `nrow` by `ncol`
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and columns written in VALUE
+    !! number of rows and columns written in `VALUE`
     INTEGER(I4B), INTENT(IN) :: storageFMT
-    !! storage format of VALUE, DOF_FMT or NODES_FMT
+    !! storage format of `VALUE`, `DOF_FMT` or `NODES_FMT`
   END SUBROUTINE obj_Get1
 END INTERFACE
 
@@ -2814,8 +2844,8 @@ END INTERFACE
 ! date: 2021-07-25
 ! summary: Get a single entry by node and dof
 !
-! This routine returns the entry in the row of (iNodeNum, idof) and the
-! column of (jNodeNum, jdof). An entry outside the sparsity pattern is
+! This routine returns the entry in the row of (`iNodeNum`, `idof`) and the
+! column of (`jNodeNum`, `jdof`). An entry outside the sparsity pattern is
 ! zero.
 !
 ! Examples
@@ -2853,7 +2883,7 @@ END INTERFACE
 ! date: 2021-07-25
 ! summary: Get the block of two physical variables
 !
-! This routine returns the block of [[obj_Set4]] in VALUE, in DOF_FMT.
+! This routine returns the block of [[obj_Set4]] in `VALUE`, in `DOF_FMT`.
 !
 ! Examples
 !
@@ -2878,9 +2908,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: jvar
     !! physical variable of the columns
     REAL(DFP), INTENT(INOUT) :: VALUE(:, :)
-    !! block in DOF_FMT, at least nrow by ncol
+    !! block in `DOF_FMT`, at least `nrow` by `ncol`
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and columns written in VALUE
+    !! number of rows and columns written in `VALUE`
   END SUBROUTINE obj_Get3
 END INTERFACE
 
@@ -2892,7 +2922,7 @@ END INTERFACE
 ! date: 2021-07-25
 ! summary: Get the block of two degrees of freedom
 !
-! This routine returns the block of [[obj_Set5]] in VALUE.
+! This routine returns the block of [[obj_Set5]] in `VALUE`.
 !
 ! Examples
 !
@@ -2918,13 +2948,13 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: jvar
     !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: idof
-    !! degree of freedom of ivar for the rows
+    !! degree of freedom of `ivar` for the rows
     INTEGER(I4B), INTENT(IN) :: jdof
-    !! degree of freedom of jvar for the columns
+    !! degree of freedom of `jvar` for the columns
     REAL(DFP), INTENT(INOUT) :: VALUE(:, :)
-    !! block, at least SIZE(iNodeNum) by SIZE(jNodeNum)
+    !! block, at least `SIZE(iNodeNum)` by `SIZE(jNodeNum)`
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and columns written in VALUE
+    !! number of rows and columns written in `VALUE`
   END SUBROUTINE obj_Get4
 END INTERFACE
 
@@ -2961,9 +2991,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: jvar
     !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: idof
-    !! degree of freedom of ivar for the row
+    !! degree of freedom of `ivar` for the row
     INTEGER(I4B), INTENT(IN) :: jdof
-    !! degree of freedom of jvar for the column
+    !! degree of freedom of `jvar` for the column
     REAL(DFP), INTENT(INOUT) :: VALUE
     !! value of the entry
   END SUBROUTINE obj_Get5
@@ -3023,8 +3053,8 @@ END INTERFACE
 ! date: 2021-07-25
 ! summary: Get a block of nodes and components
 !
-! This routine returns the block of the rows of (iNodeNum, ispacecompo,
-! itimecompo) and the columns of (jNodeNum, jspacecompo, jtimecompo).
+! This routine returns the block of the rows of (`iNodeNum`, `ispacecompo`,
+! `itimecompo`) and the columns of (`jNodeNum`, `jspacecompo`, `jtimecompo`).
 !
 ! Examples
 !
@@ -3058,9 +3088,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: jtimecompo
     !! time component of the columns
     REAL(DFP), INTENT(INOUT) :: VALUE(:, :)
-    !! block, at least SIZE(iNodeNum) by SIZE(jNodeNum)
+    !! block, at least `SIZE(iNodeNum)` by `SIZE(jNodeNum)`
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and columns written in VALUE
+    !! number of rows and columns written in `VALUE`
   END SUBROUTINE obj_Get7
 END INTERFACE
 
@@ -3072,12 +3102,13 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get a row given by node and dof
 !
-! This routine returns the row of (globalNode, idof) as a dense vector
-! of length equal to the number of columns, in VALUE or in
-! nodeFieldVal. Entries outside the sparsity pattern are zero.
+! This routine returns the row of node `globalNode` and degree of
+! freedom `idof` as a dense vector. The vector has one entry per column.
+! The routine writes it to `VALUE` or to `nodeFieldVal`. Entries outside
+! the sparsity pattern are zero.
 !
-! Without addContribution the output is overwritten. With
-! addContribution = .TRUE. the routine adds scale times the row to the
+! Without `addContribution` the output is overwritten. With
+! `addContribution` = .TRUE. the routine adds scale times the row to the
 ! output.
 !
 ! Changes:
@@ -3101,16 +3132,16 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
     !! degree of freedom of the row
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense row, SIZE(VALUE) = number of columns
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the row, used only when addContribution is true
+    !! scale of the row, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the row to the output
   END SUBROUTINE obj_GetRow1
@@ -3124,8 +3155,8 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get a row given by node, physical variable and dof
 !
-! This routine is [[obj_GetRow1]] with idof counted inside the physical
-! variable ivar.
+! This routine is [[obj_GetRow1]] with `idof` counted inside the physical
+! variable `ivar`.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3146,18 +3177,18 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: idof
-    !! degree of freedom of ivar
+    !! degree of freedom of `ivar`
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense row, SIZE(VALUE) = number of columns
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the row, used only when addContribution is true
+    !! scale of the row, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the row to the output
   END SUBROUTINE obj_GetRow2
@@ -3172,7 +3203,7 @@ END INTERFACE
 ! summary: Get a row given by node and components
 !
 ! This routine is [[obj_GetRow1]] with the degree of freedom given by
-! the physical variable ivar and its space and time components.
+! the physical variable `ivar` and its space and time components.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3193,7 +3224,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the row
@@ -3202,11 +3233,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timecompo
     !! time component of the row
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense row, SIZE(VALUE) = number of columns
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the row, used only when addContribution is true
+    !! scale of the row, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the row to the output
   END SUBROUTINE obj_GetRow3
@@ -3220,9 +3251,14 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get rows of a node for several time components
 !
-! This routine gets the rows of (globalNode, spacecompo, timecompo(:))
-! of the physical variable ivar. With addContribution = .TRUE. the rows
-! are summed into the output; without it only the last row is kept.
+! This routine gets several rows of the physical variable `ivar`.
+! The rows belong to node `globalNode`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
+!
+! With `addContribution = .TRUE.`, the routine adds every selected row
+! to the output, so the output holds their sum. Without it, each row
+! overwrites the output, and the output holds only the last row.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3243,7 +3279,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
@@ -3252,11 +3288,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timecompo(:)
     !! time components of the rows
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense row, SIZE(VALUE) = number of columns
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the rows, used only when addContribution is true
+    !! scale of the rows, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the rows to the output
   END SUBROUTINE obj_GetRow4
@@ -3270,9 +3306,14 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get rows of a node for several space components
 !
-! This routine gets the rows of (globalNode, spacecompo(:), timecompo)
-! of the physical variable ivar. With addContribution = .TRUE. the rows
-! are summed into the output; without it only the last row is kept.
+! This routine gets several rows of the physical variable `ivar`.
+! The rows belong to node `globalNode`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
+!
+! With `addContribution = .TRUE.`, the routine adds every selected row
+! to the output, so the output holds their sum. Without it, each row
+! overwrites the output, and the output holds only the last row.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3293,7 +3334,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
@@ -3302,11 +3343,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timecompo
     !! time component of the rows
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense row, SIZE(VALUE) = number of columns
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the rows, used only when addContribution is true
+    !! scale of the rows, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the rows to the output
   END SUBROUTINE obj_GetRow5
@@ -3320,10 +3361,14 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get rows of several nodes and time components
 !
-! This routine gets the rows of (globalNode(:), spacecompo,
-! timecompo(:)) of the physical variable ivar. With addContribution =
-! .TRUE. the rows are summed into the output; without it only the last
-! row is kept.
+! This routine gets several rows of the physical variable `ivar`.
+! The rows belong to each node in `globalNode(:)`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
+!
+! With `addContribution = .TRUE.`, the routine adds every selected row
+! to the output, so the output holds their sum. Without it, each row
+! overwrites the output, and the output holds only the last row.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3344,7 +3389,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode are local node numbers;
+    !! must be true: `globalNode` are local node numbers;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
@@ -3353,11 +3398,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timecompo(:)
     !! time components of the rows
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense row, SIZE(VALUE) = number of columns
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the rows, used only when addContribution is true
+    !! scale of the rows, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the rows to the output
   END SUBROUTINE obj_GetRow6
@@ -3371,10 +3416,14 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get rows of several nodes and space components
 !
-! This routine gets the rows of (globalNode(:), spacecompo(:),
-! timecompo) of the physical variable ivar. With addContribution =
-! .TRUE. the rows are summed into the output; without it only the last
-! row is kept.
+! This routine gets several rows of the physical variable `ivar`.
+! The rows belong to each node in `globalNode(:)`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
+!
+! With `addContribution = .TRUE.`, the routine adds every selected row
+! to the output, so the output holds their sum. Without it, each row
+! overwrites the output, and the output holds only the last row.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3395,7 +3444,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode are local node numbers;
+    !! must be true: `globalNode` are local node numbers;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the rows
@@ -3404,11 +3453,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timecompo
     !! time component of the rows
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense row, SIZE(VALUE) = number of columns
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the rows, used only when addContribution is true
+    !! scale of the rows, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the rows to the output
   END SUBROUTINE obj_GetRow7
@@ -3422,12 +3471,13 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get a column given by node and dof
 !
-! This routine returns the column of (globalNode, idof) as a dense
-! vector of length equal to the number of rows, in VALUE or in
-! nodeFieldVal. Entries outside the sparsity pattern are zero.
+! This routine returns the column of node `globalNode` and degree of
+! freedom `idof` as a dense vector. The vector has one entry per row.
+! The routine writes it to `VALUE` or to `nodeFieldVal`. Entries outside
+! the sparsity pattern are zero.
 !
-! Without addContribution the output is overwritten. With
-! addContribution = .TRUE. the routine adds scale times the column to
+! Without `addContribution` the output is overwritten. With
+! `addContribution` = .TRUE. the routine adds scale times the column to
 ! the output.
 !
 ! Changes:
@@ -3451,16 +3501,16 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
     !! degree of freedom of the column
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense column, SIZE(VALUE) = number of rows
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the column, used only when addContribution is true
+    !! scale of the column, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the column to the output
   END SUBROUTINE obj_GetColumn1
@@ -3474,8 +3524,8 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get a column given by node, physical variable and dof
 !
-! This routine is [[obj_GetColumn1]] with idof counted inside the
-! physical variable ivar.
+! This routine is [[obj_GetColumn1]] with `idof` counted inside the
+! physical variable `ivar`.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3496,18 +3546,18 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: idof
-    !! degree of freedom of ivar
+    !! degree of freedom of `ivar`
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense column, SIZE(VALUE) = number of rows
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the column, used only when addContribution is true
+    !! scale of the column, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the column to the output
   END SUBROUTINE obj_GetColumn2
@@ -3522,7 +3572,7 @@ END INTERFACE
 ! summary: Get a column given by node and components
 !
 ! This routine is [[obj_GetColumn1]] with the degree of freedom given by
-! the physical variable ivar and its space and time components.
+! the physical variable `ivar` and its space and time components.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3543,7 +3593,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the column
@@ -3552,11 +3602,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component of the column
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense column, SIZE(VALUE) = number of rows
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the column, used only when addContribution is true
+    !! scale of the column, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the column to the output
   END SUBROUTINE obj_GetColumn3
@@ -3570,10 +3620,14 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get columns of a node for several time components
 !
-! This routine gets the columns of (globalNode, spaceCompo,
-! timeCompo(:)) of the physical variable ivar. With addContribution =
-! .TRUE. the columns are summed into the output; without it only the
-! last column is kept.
+! This routine gets several columns of the physical variable `ivar`.
+! The columns belong to node `globalNode`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
+!
+! With `addContribution = .TRUE.`, the routine adds every selected column
+! to the output, so the output holds their sum. Without it, each column
+! overwrites the output, and the output holds only the last column.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3594,7 +3648,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
@@ -3603,11 +3657,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
     !! time components of the columns
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense column, SIZE(VALUE) = number of rows
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the columns, used only when addContribution is true
+    !! scale of the columns, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the columns to the output
   END SUBROUTINE obj_GetColumn4
@@ -3621,10 +3675,14 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get columns of a node for several space components
 !
-! This routine gets the columns of (globalNode, spaceCompo(:),
-! timeCompo) of the physical variable ivar. With addContribution =
-! .TRUE. the columns are summed into the output; without it only the
-! last column is kept.
+! This routine gets several columns of the physical variable `ivar`.
+! The columns belong to node `globalNode`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
+!
+! With `addContribution = .TRUE.`, the routine adds every selected column
+! to the output, so the output holds their sum. Without it, each column
+! overwrites the output, and the output holds only the last column.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3645,7 +3703,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode is a local node number;
+    !! must be true: `globalNode` is a local node number;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
@@ -3654,11 +3712,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component of the columns
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense column, SIZE(VALUE) = number of rows
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the columns, used only when addContribution is true
+    !! scale of the columns, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the columns to the output
   END SUBROUTINE obj_GetColumn5
@@ -3672,10 +3730,14 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get columns of several nodes and time components
 !
-! This routine gets the columns of (globalNode(:), spaceCompo,
-! timeCompo(:)) of the physical variable ivar. With addContribution =
-! .TRUE. the columns are summed into the output; without it only the
-! last column is kept.
+! This routine gets several columns of the physical variable `ivar`.
+! The columns belong to each node in `globalNode(:)`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
+!
+! With `addContribution = .TRUE.`, the routine adds every selected column
+! to the output, so the output holds their sum. Without it, each column
+! overwrites the output, and the output holds only the last column.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3696,7 +3758,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode are local node numbers;
+    !! must be true: `globalNode` are local node numbers;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
@@ -3705,11 +3767,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
     !! time components of the columns
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense column, SIZE(VALUE) = number of rows
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the columns, used only when addContribution is true
+    !! scale of the columns, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the columns to the output
   END SUBROUTINE obj_GetColumn6
@@ -3723,10 +3785,14 @@ END INTERFACE
 ! date: 2021-07-24
 ! summary: Get columns of several nodes and space components
 !
-! This routine gets the columns of (globalNode(:), spaceCompo(:),
-! timeCompo) of the physical variable ivar. With addContribution =
-! .TRUE. the columns are summed into the output; without it only the
-! last column is kept.
+! This routine gets several columns of the physical variable `ivar`.
+! The columns belong to each node in `globalNode(:)`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
+!
+! With `addContribution = .TRUE.`, the routine adds every selected column
+! to the output, so the output holds their sum. Without it, each column
+! overwrites the output, and the output holds only the last column.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3747,7 +3813,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true: globalNode are local node numbers;
+    !! must be true: `globalNode` are local node numbers;
     !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable of the columns
@@ -3756,11 +3822,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component of the columns
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
-    !! dense column, SIZE(VALUE) = number of rows
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
     !! node field for the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale of the columns, used only when addContribution is true
+    !! scale of the columns, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add scale times the columns to the output
   END SUBROUTINE obj_GetColumn7
@@ -3774,8 +3840,8 @@ END INTERFACE
 ! date: 2023-12-17
 ! summary: Scale the matrix field
 !
-! This routine multiplies every nonzero entry of mat by a:
-! obj = a * obj.
+! This routine multiplies every nonzero entry of `mat` by a:
+! `obj` = a * `obj`.
 !
 ! Examples
 !

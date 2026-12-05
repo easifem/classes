@@ -14,9 +14,9 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains matrix vector method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Matrix vector multiplication methods of MatrixFieldLis_
 
 SUBMODULE(MatrixFieldLis_Class) MatVecMethods
 USE BaseType, ONLY: math => TypeMathOpt

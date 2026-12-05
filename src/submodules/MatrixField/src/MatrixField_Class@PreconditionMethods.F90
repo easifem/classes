@@ -15,9 +15,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains matrix vector method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Preconditioner methods of MatrixField_
 
 SUBMODULE(MatrixField_Class) PreconditionMethods
 IMPLICIT NONE
