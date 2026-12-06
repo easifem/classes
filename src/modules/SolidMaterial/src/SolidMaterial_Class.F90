@@ -50,6 +50,10 @@
 !     table of the model selects the model (classes#664).
 !   - 2026-12-04: `CheckModelInputs`; `ImportFromToml` and
 !     `SetStressStrainModel` call it.
+!   - 2026-12-06: the material evaluates the parameters of its model at
+!     points: `GetModelProps`, `GetTotalModelProps`,
+!     `HasModelInputArgType`. `CheckModelInputs` keeps the function of
+!     each input.
 
 MODULE SolidMaterial_Class
 USE AbstractDomain_Class, ONLY: AbstractDomain_
@@ -64,6 +68,7 @@ USE MeshSelection_Class, ONLY: MeshSelection_, MeshSelectionPointer_
 USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
+USE UserFunction_Class, ONLY: UserFunctionPointer_
 
 IMPLICIT NONE
 
@@ -97,6 +102,11 @@ PUBLIC :: SolidMaterialNamesFromToml
 TYPE, EXTENDS(AbstractMaterial_) :: SolidMaterial_
   CLASS(AbstractSolidMechanicsModel_), POINTER :: stressStrainModel => NULL()
     !! stress strain behaviour of the solid; the material owns it
+  TYPE(UserFunctionPointer_), ALLOCATABLE, PRIVATE :: modelInput(:)
+    !! function of the property of each input of the model (not owning;
+    !! null for an input without a property); set by `CheckModelInputs`
+  LOGICAL(LGT), ALLOCATABLE, PRIVATE :: isModelInputGiven(:)
+    !! the input has a property of the material
 CONTAINS
   PRIVATE
 
@@ -131,6 +141,14 @@ CONTAINS
   ! @ModelMethods
   PROCEDURE, PUBLIC, PASS(obj) :: CheckModelInputs => obj_CheckModelInputs
   !! Check that the inputs of the model are properties of the material
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalModelProps => &
+    obj_GetTotalModelProps
+  !! Number of parameters of the model
+  PROCEDURE, PUBLIC, PASS(obj) :: HasModelInputArgType => &
+    obj_HasModelInputArgType
+  !! Is an input of the model a function of this kind of argument
+  PROCEDURE, PUBLIC, PASS(obj) :: GetModelProps => obj_GetModelProps
+  !! Parameters of the model at points
 END TYPE SolidMaterial_
 
 !----------------------------------------------------------------------------
@@ -220,7 +238,8 @@ END INTERFACE
 ! summary: Deallocate the model of the material (private)
 !
 ! Calls the `Deallocate` of the model, deallocates it, and nullifies the
-! pointer. It does nothing if the material has no model.
+! pointer. It also forgets the functions of the inputs of the model. It
+! does nothing if the material has no model.
 
 INTERFACE
   MODULE SUBROUTINE SolidMaterialFreeModel(obj)
@@ -482,7 +501,8 @@ END INTERFACE
 !   for a `Matrix`.
 !
 ! Each failure is a `[CONFIG ERROR]`, also in Release builds. A given input
-! that the model does not use gives a warning. The method does nothing if
+! that the model does not use gives a warning. The method keeps the
+! function of each input that passes; `GetModelProps` evaluates them. The method does nothing if
 ! the material has no model or a model outside the infinitesimal strain
 ! family. `ImportFromToml` and `SetStressStrainModel` call it. The rules of
 ! a kernel, for example the kinds of properties it accepts, stay in the
@@ -497,6 +517,102 @@ INTERFACE
     CLASS(SolidMaterial_), INTENT(INOUT) :: obj
     !! solid material with its model
   END SUBROUTINE obj_CheckModelInputs
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                          GetTotalModelProps@ModelMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-06
+! summary: Number of parameters of the model
+!
+! Returns `GetTotalProps` of the model, the size of `props`. It is 0 if the
+! material has no model or a model outside the infinitesimal strain
+! family.
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/GetTotalModelProps_test_1.F90)
+
+INTERFACE
+  MODULE FUNCTION obj_GetTotalModelProps(obj) RESULT(ans)
+    CLASS(SolidMaterial_), INTENT(IN) :: obj
+    !! solid material
+    INTEGER(I4B) :: ans
+    !! number of parameters of the model
+  END FUNCTION obj_GetTotalModelProps
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                        HasModelInputArgType@ModelMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-06
+! summary: Is an input of the model a function of this kind of argument
+!
+! True if a property that the model takes as an input is a function with
+! this `argType`, for example `TypeFieldOpt%space`. A kernel uses it to
+! know whether the parameters vary in space. It also uses it to refuse
+! kinds of functions that it does not support. False before `CheckModelInputs` and
+! for a material without a model.
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/HasModelInputArgType_test_1.F90)
+
+INTERFACE
+  MODULE FUNCTION obj_HasModelInputArgType(obj, argType) RESULT(ans)
+    CLASS(SolidMaterial_), INTENT(IN) :: obj
+    !! solid material
+    INTEGER(I4B), INTENT(IN) :: argType
+    !! kind of argument, a value of `TypeFieldOpt`
+    LOGICAL(LGT) :: ans
+    !! true if an input property has this kind of argument
+  END FUNCTION obj_HasModelInputArgType
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                               GetModelProps@ModelMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-06
+! summary: Parameters of the model at points
+!
+! For each point `xij(:, ip)` the method evaluates the properties of the
+! inputs of the model. It converts them with `PropsFromInput` of the model
+! and checks them with `ValidateProps`. The parameters of point `ip` are
+! `ans(1:nrow, ip)`, with `nrow = GetTotalModelProps()` and `ncol` the
+! number of points.
+!
+! The method raises no error. `nbad` counts the points whose values the
+! model refuses, and `msg` gives the reason at the first of them. The
+! caller decides how to report them. Without a model, or before
+! `CheckModelInputs`, `nrow` is 0.
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/GetModelProps_test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetModelProps(obj, xij, ans, nrow, ncol, nbad, msg)
+    CLASS(SolidMaterial_), INTENT(IN) :: obj
+    !! solid material with its model
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! coordinates of the points, one column per point
+    REAL(DFP), INTENT(INOUT) :: ans(:, :)
+    !! parameters, one column per point; at least nrow x ncol
+    INTEGER(I4B), INTENT(OUT) :: nrow
+    !! number of parameters
+    INTEGER(I4B), INTENT(OUT) :: ncol
+    !! number of points
+    INTEGER(I4B), INTENT(OUT) :: nbad
+    !! number of points whose values the model refuses
+    CHARACTER(:), ALLOCATABLE, INTENT(OUT) :: msg
+    !! reason at the first refused point, empty if none
+  END SUBROUTINE obj_GetModelProps
 END INTERFACE
 
 !----------------------------------------------------------------------------

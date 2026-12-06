@@ -1,0 +1,106 @@
+# Solid materials for the tests of GetModelProps, GetTotalModelProps and
+# HasModelInputArgType. Linear elasticity: K = E / (3 (1 - 2 nu)),
+# G = E / (2 (1 + nu)).
+
+# constant E = 200, nu = 0.25: K = 400/3, G = 80
+[constant]
+name = "constant"
+propNames = ["E", "nu"]
+stressStrainModel = "model"
+
+[constant.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 200.0
+
+[constant.nu]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.25
+
+[constant.model]
+name = "linearElastic"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+
+# E = 100 (1 + x), a function of space
+[spaceE]
+name = "spaceE"
+propNames = ["E", "nu"]
+stressStrainModel = "model"
+
+[spaceE.E]
+returnType = "Scalar"
+numReturns = 1
+argType = "Space"
+numArgs = 3
+luaScript = "./toml/functions.lua"
+luaFunctionName = "youngsModulusX"
+
+[spaceE.nu]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.25
+
+[spaceE.model]
+name = "linearElastic"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+
+# nu = 0.6 is not admissible
+[badNu]
+name = "badNu"
+propNames = ["E", "nu"]
+stressStrainModel = "model"
+
+[badNu.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 200.0
+
+[badNu.nu]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.6
+
+[badNu.model]
+name = "linearElastic"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+
+# von Mises: 5 parameters (K, G, yield stress and two hardening moduli)
+[plastic]
+name = "plastic"
+propNames = ["E", "nu", "sy"]
+stressStrainModel = "model"
+
+[plastic.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 200.0
+
+[plastic.nu]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.25
+
+[plastic.sy]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.25
+
+[plastic.model]
+name = "vonMises"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+yieldStressName = "sy"
+
+# no stressStrainModel
+[noModel]
+name = "noModel"
+propNames = ["E"]
+
+[noModel.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 1.0

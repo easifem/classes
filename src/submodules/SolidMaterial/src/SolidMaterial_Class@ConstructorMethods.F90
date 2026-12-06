@@ -107,11 +107,22 @@ END PROCEDURE obj_Final
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE SolidMaterialFreeModel
+INTEGER(I4B) :: ii
+
 IF (ASSOCIATED(obj%stressStrainModel)) THEN
   CALL obj%stressStrainModel%DEALLOCATE()
   DEALLOCATE (obj%stressStrainModel)
 END IF
 obj%stressStrainModel => NULL()
+
+! the functions of the inputs belong to the material, only the links go
+IF (ALLOCATED(obj%modelInput)) THEN
+  input_loop: DO ii = 1, SIZE(obj%modelInput)
+    obj%modelInput(ii)%ptr => NULL()
+  END DO input_loop
+  DEALLOCATE (obj%modelInput)
+END IF
+IF (ALLOCATED(obj%isModelInputGiven)) DEALLOCATE (obj%isModelInputGiven)
 END PROCEDURE SolidMaterialFreeModel
 
 !----------------------------------------------------------------------------
