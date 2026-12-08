@@ -593,6 +593,15 @@ DO ipt = 1, nipt
       vertexInterpol = vertexInterpol + areal * facetElemsd%N(jj, ips)
     END DO
 
+    ! The vertex-vertex terms ans(ii, jj) N_ii T_jj are in both sums
+    ! above, so they are removed once here
+    DO jj = 1, tTimeVertices
+      DO ii = 1, tSpaceVertices
+        vertexInterpol = vertexInterpol - ans(ii, jj) &
+                         * facetElemsd%N(ii, ips) * timeElemsd%N(jj, ipt)
+      END DO
+    END DO
+
     funcValue(ips, ipt) = funcValue(ips, ipt) - scale * vertexInterpol
 
   END DO
@@ -742,6 +751,15 @@ DO ipt = 1, nipt
     DO jj = 1, tSpaceVertices
       areal = DOT_PRODUCT(timeElemsd%N(1:nnt, ipt), ans(jj, 1:nnt))
       vertexInterpol = vertexInterpol + areal * facetElemsd%N(jj, ips)
+    END DO
+
+    ! The vertex-vertex terms ans(ii, jj) N_ii T_jj are in both sums
+    ! above, so they are removed once here
+    DO jj = 1, tTimeVertices
+      DO ii = 1, tSpaceVertices
+        vertexInterpol = vertexInterpol - ans(ii, jj) &
+                         * facetElemsd%N(ii, ips) * timeElemsd%N(jj, ipt)
+      END DO
     END DO
 
     funcValue(ips, ipt) = funcValue(ips, ipt) - scale * vertexInterpol
