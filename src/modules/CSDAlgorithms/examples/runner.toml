@@ -1,3 +1,0 @@
-BuildType = "Debug"
-BuildDir = "/tmp/easifemClasses/CSDAlgorithms/"
-TargetLibs = ["easifemClasses"]

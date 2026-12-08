@@ -1,0 +1,17 @@
+# Input file for ImportFromToml_test_1 (TDGAlgorithm2_).
+
+[uv]
+methodName = "UV"
+
+[v]
+methodName = "V"
+
+[lcv]
+methodName = "LCV"
+[lcv.LCV]
+alpha = 0.25
+
+[lcvDefault]
+methodName = "LCV"
+
+[empty]

@@ -38,12 +38,15 @@
 ! FortranFile_ will be extended to TxtFile_Class.
 !
 MODULE FortranFile_Class
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e, EXCEPTION_ERROR
 USE AbstractFile_Class, ONLY: AbstractFile_
 USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: fileopt => TypeFileOpt
+USE ExceptionHandler_Class, ONLY: e
+USE ExceptionHandler_Class, ONLY: EXCEPTION_ERROR
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE String_Class, ONLY: String
 IMPLICIT NONE
 PRIVATE
 
@@ -96,7 +99,7 @@ TYPE, EXTENDS(AbstractFile_) :: FortranFile_
   CHARACTER(6) :: posopt = 'ASIS  '
   CHARACTER(1), PUBLIC :: comment = fileopt%hash
   CHARACTER(1), PUBLIC :: separator = fileopt%space
-  CHARACTER(2), PUBLIC :: delimiter = fileopt%newline
+  CHARACTER(2), PUBLIC :: delimiter = fileopt%lf
 
 CONTAINS
   PRIVATE
@@ -151,7 +154,7 @@ END TYPE FortranFilePointer_
 
 INTERFACE FortranFileInitiate
   MODULE SUBROUTINE obj_Initiate( &
-    obj, filename, unit, status, access, form, position, action, pad, &
+    obj, filename, unit, status, access, FORM, position, action, pad, &
     recl, comment, separator, delimiter)
     CLASS(FortranFile_), INTENT(INOUT) :: obj
     CHARACTER(*), INTENT(IN) :: filename
@@ -164,7 +167,7 @@ INTERFACE FortranFileInitiate
     CHARACTER(*), OPTIONAL, INTENT(IN) :: access
     !! DIRECT, SEQUENTIAL, STREAM
     !! Default is SEQUENTIAL
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: form
+    CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
     !! FORMATTED, UNFORMATTED
     !! Default is FORMATTED
     CHARACTER(*), OPTIONAL, INTENT(IN) :: position

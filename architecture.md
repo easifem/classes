@@ -87,8 +87,13 @@ plugin (skill `easifem-conventions`) for the coding rules.
 
 **Top level**
 - `Assemble{Mass,Diffusion,Stiffness}Matrix`: assembly utilities.
-- `SDAlgorithms`, `CSDAlgorithms`, `TDGAlgorithms`: time integration
-  options/coefficients.
+- Time integration options/coefficients, one directory per class:
+  semi-discrete `SDAlgorithm1` (first order in time),
+  `SDAlgorithm2` (second order in time), composite semi-discrete
+  `CSDAlgorithm2`;
+  time-discontinuous Galerkin `TDGAlgorithm1`, `TDGAlgorithm2`;
+  space-time `AbstractStfemAlgorithm2` → `UStfemAlgorithm2`,
+  `VStfemAlgorithm2`, created by name in `StfemAlgorithm2Factory`.
 - `VTKMeshUtility`, `VTKPlot`, `GnuPlot`, `PLPlot`: output and plotting.
 
 ## Dependency direction

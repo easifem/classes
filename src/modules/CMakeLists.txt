@@ -493,13 +493,19 @@ include(${CMAKE_CURRENT_LIST_DIR}/AssembleStiffnessMatrix/CMakeLists.txt)
 # ----------------------------------------------------------------------------
 
 # semi-discrete algorithms
-include(${CMAKE_CURRENT_LIST_DIR}/SDAlgorithms/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/SDAlgorithm1/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/SDAlgorithm2/CMakeLists.txt)
 
 # composite semi-discrete algorithms
-include(${CMAKE_CURRENT_LIST_DIR}/CSDAlgorithms/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/CSDAlgorithm2/CMakeLists.txt)
 
 # time discontinous algorithms
-include(${CMAKE_CURRENT_LIST_DIR}/TDGAlgorithms/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/TDGAlgorithm1/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/TDGAlgorithm2/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/AbstractStfemAlgorithm2/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/UStfemAlgorithm2/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/VStfemAlgorithm2/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/StfemAlgorithm2Factory/CMakeLists.txt)
 
 # ----------------------------------------------------------------------------
 # IterationData
