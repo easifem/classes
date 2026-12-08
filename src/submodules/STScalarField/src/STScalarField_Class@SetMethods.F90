@@ -16,43 +16,31 @@
 !
 
 SUBMODULE(STScalarField_Class) SetMethods
-USE InputUtility, ONLY: Input
 USE AbstractMesh_Class, ONLY: AbstractMesh_
-USE FieldOpt_Class, ONLY: TypeField => TypeFieldOpt
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE VectorField_Class, ONLY: VectorField_
-! USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
-USE RealVector_Method, ONLY: Set, Add, GetPointer
+USE ArangeUtility, ONLY: Arange
 USE Display_Method, ONLY: tostring
-USE GlobalData, ONLY: NONE, SpaceTime, Scalar
-USE DOF_Method, ONLY: GetNodeLoc
-USE DOF_Method, ONLY: OPERATOR(.tNodes.)
 USE DOF_Method, ONLY: GetIDOF
 USE DOF_Method, ONLY: GetIndex_
+USE DOF_Method, ONLY: GetNodeLoc
 USE DOF_Method, ONLY: GetNodeLoc_
-USE ArangeUtility, ONLY: Arange
-USE BaseType, ONLY: TypeFEVariableScalar
-USE BaseType, ONLY: TypeFEVariableSpaceTime
-USE FEVariable_Method, ONLY: Get
-USE ReallocateUtility, ONLY: Reallocate
-USE SafeSizeUtility, ONLY: SafeSize
+USE DOF_Method, ONLY: OPERATOR(.tNodes.)
+USE FieldOpt_Class, ONLY: TypeField => TypeFieldOpt
 USE FieldOpt_Class, ONLY: TypeFieldOpt
-USE BaseType, ONLY: math => TypeMathOpt
-
+USE GlobalData, ONLY: NONE, Scalar, SpaceTime
+USE InputUtility, ONLY: Input
+USE ReallocateUtility, ONLY: Reallocate
+USE RealVector_Method, ONLY: Add, GetPointer, Set
 IMPLICIT NONE
 
-INTEGER(I4B), PARAMETER :: EXPAND_FACTOR = 2
-INTEGER(I4B), PARAMETER :: TEMP_INTVEC_LEN = 128
-INTEGER(I4B) :: TEMP_INTVEC(TEMP_INTVEC_LEN)
-!$OMP THREADPRIVATE(TEMP_INTVEC)
-
-INTEGER(I4B), ALLOCATABLE :: TEMP_DYNA_INTVEC(:)
-!$OMP THREADPRIVATE(TEMP_DYNA_INTVEC)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "STScalarField_Class@SetMethods.F90"
+#endif
 
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                   Set
+!                                                                       Set
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Set1
@@ -87,18 +75,27 @@ CALL AssertError2(myint1, myint2, myName, &
                   "a=SIZE(VALUE), b=obj%timeCompo")
 #endif
 
+#include "./include/localNodeError.F90"
+
 #ifdef DEBUG_VER
-isok = obj%timeCompo .LE. TEMP_INTVEC_LEN
-CALL AssertError1(isok, myName, "size of TEMP_INTVEC is not enough")
+isok = .NOT. obj%isIntTempVecInUse
+CALL AssertError1(isok, myName, "obj%intTempVec is already in use")
+obj%isIntTempVecInUse = .TRUE.
 #endif
 
-#include "./localNodeError.inc"
+tsize = obj%timeCompo
+CALL Reallocate(obj%intTempVec, tsize, isExpand=math%yes, &
+                expandFactor=math%two_i)
 
-CALL GetIndex_(obj=obj%dof, nodenum=globalNode, ans=TEMP_INTVEC, &
+CALL GetIndex_(obj=obj%dof, nodenum=globalNode, ans=obj%intTempVec, &
                tsize=tsize)
 
-CALL obj%SetMultiple(indx=TEMP_INTVEC(1:tsize), VALUE=VALUE, scale=scale, &
-                     addContribution=addContribution)
+CALL obj%SetMultiple(indx=obj%intTempVec(1:tsize), VALUE=VALUE, &
+                     scale=scale, addContribution=addContribution)
+
+#ifdef DEBUG_VER
+obj%isIntTempVecInUse = .FALSE.
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -130,15 +127,21 @@ CALL AssertError1(isok, myName, &
 #endif
 
 #ifdef DEBUG_VER
-isok = obj%fieldType .EQ. TypeField%constant
+isok = obj%fieldType .NE. TypeField%constant
 CALL AssertError1(isok, myName, &
                   'Not callable for constant STScalar field')
+#endif
+
+#ifdef DEBUG_VER
+CALL AssertError2(SIZE(VALUE), obj%timeCompo, myName, &
+                  "a=SIZE(VALUE), b=obj%timeCompo")
 #endif
 
 DO idof = 1, obj%timeCompo
   s = GetNodeLoc(obj=obj%dof, idof=idof)
   CALL obj%SetMultiple(VALUE=VALUE(idof), istart=s(1), iend=s(2), &
-                    stride=s(3), scale=scale, addContribution=addContribution)
+                       stride=s(3), scale=scale, &
+                       addContribution=addContribution)
 END DO
 
 #ifdef DEBUG_VER
@@ -171,9 +174,9 @@ CALL AssertError1(isok, myName, &
 #endif
 
 #ifdef DEBUG_VER
-isok = timeCompo .LE. obj%timeCompo
+isok = (timeCompo .GE. 1) .AND. (timeCompo .LE. obj%timeCompo)
 CALL AssertError1(isok, myName, &
-                  'timeCompo should be less or equal to obj%timeCompo')
+                  'timeCompo should be in [1, obj%timeCompo]')
 #endif
 
 #ifdef DEBUG_VER
@@ -225,9 +228,9 @@ CALL AssertError1(isok, myName, &
 #ifdef DEBUG_VER
 IF (storageFMT .EQ. TypeFieldOpt%storageFormatNodes) THEN
   nrow = obj%timeCompo
-  ncol = obj%dof.tNodes.1
+  ncol = obj%dof .tNodes. 1
 ELSE
-  nrow = obj%dof.tNodes.1
+  nrow = obj%dof .tNodes. 1
   ncol = obj%timeCompo
 END IF
 
@@ -252,13 +255,12 @@ IF (storageFMT .EQ. TypeFieldOpt%storageFormatDOF) THEN
   RETURN
 END IF
 
-ncol = obj%dof.tNodes.1
-!$OMP PARALLEL DO PRIVATE(jj)
+ncol = obj%dof .tNodes. 1
 DO jj = 1, ncol
   CALL obj%Set(VALUE=VALUE(:, jj), scale=scale, &
-               addContribution=addContribution, globalNode=jj, islocal=.TRUE.)
+               addContribution=addContribution, &
+               globalNode=jj, islocal=math%yes)
 END DO
-!$OMP END PARALLEL DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -285,17 +287,16 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-
 CALL AssertError1(obj%IsInitiated(), myName, &
                   'STScalarField_::obj is not initiated')
 
-isok = timeCompo .LE. obj%timeCompo
+isok = (timeCompo .GE. 1) .AND. (timeCompo .LE. obj%timeCompo)
 CALL AssertError1(isok, myName, "timeCompo out of bound")
 
 isok = obj%fieldType .NE. TypeField%constant
 CALL AssertError1(isok, myName, "Not callable for constant field")
 
-tsize = obj%dof.tNodes.timeCompo
+tsize = obj%dof .tNodes. timeCompo
 CALL AssertError2(SIZE(VALUE), tsize, myName, &
                   "a=SIZE(VALUE), b=obj%dof.tNodes.timeCompo")
 #endif
@@ -317,7 +318,10 @@ END PROCEDURE obj_Set5
 MODULE PROCEDURE obj_Set6
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Set6()"
+LOGICAL(LGT) :: isok
 #endif
+
+INTEGER(I4B) :: s(3), vs(3)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -325,12 +329,42 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+isok = obj%IsInitiated()
+CALL AssertError1(isok, myName, &
+                  'STScalarField_::obj is not initiated')
+
+isok = VALUE%IsInitiated()
+CALL AssertError1(isok, myName, &
+                  'STScalarField_::value is not initiated')
+
+isok = obj%fieldType .NE. TypeField%constant
+CALL AssertError1(isok, myName, &
+                  'Not callable for constant STScalar field')
+
+isok = (objTimeCompo .GE. 1) .AND. (objTimeCompo .LE. obj%timeCompo)
+CALL AssertError1(isok, myName, &
+                  'objTimeCompo should be in [1, obj%timeCompo]')
+
+isok = (valueTimeCompo .GE. 1) .AND. &
+       (valueTimeCompo .LE. VALUE%timeCompo)
+CALL AssertError1(isok, myName, &
+                  'valueTimeCompo should be in [1, value%timeCompo]')
 #endif
 
-! CALL obj%Set(ivar=1, idof=timeCompo, VALUE=VALUE, ivar_value=1_I4B, &
-!            idof_value=timeCompo, scale=scale, addContribution=addContribution)
+s = GetNodeLoc(obj=obj%dof, idof=objTimeCompo)
+vs = GetNodeLoc(obj=VALUE%dof, idof=valueTimeCompo)
+
+#ifdef DEBUG_VER
+CALL AssertError2((s(2) - s(1)) / s(3) + 1, (vs(2) - vs(1)) / vs(3) + 1, &
+                  myName, 'a=size of obj time component, '// &
+                  'b=size of value time component')
+#endif
+
+! the engines of obj and VALUE copy the values, see SetMultiple5
+CALL obj%SetMultiple( &
+  istart=s(1), iend=s(2), stride=s(3), VALUE=VALUE, istart_value=vs(1), &
+  iend_value=vs(2), stride_value=vs(3), scale=scale, &
+  addContribution=addContribution)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -343,15 +377,25 @@ END PROCEDURE obj_Set6
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Set7
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Set7()"
+#endif
 INTEGER(I4B) :: ii
 
-!$OMP PARALLEL DO PRIVATE(ii)
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 DO ii = 1, SIZE(globalNode)
   CALL obj%Set(VALUE=VALUE, globalNode=globalNode(ii), &
                islocal=islocal, scale=scale, addContribution=addContribution)
 END DO
-!$OMP END PARALLEL DO
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Set7
 
 !----------------------------------------------------------------------------
@@ -368,7 +412,11 @@ LOGICAL(LGT) :: isok
 INTEGER(I4B) :: ii
 
 #ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
+#ifdef DEBUG_VER
 CALL AssertError1(obj%isInitiated(), myName, &
                   'STSCalarField_::obj is not initiated')
 
@@ -397,6 +445,12 @@ IF (storageFMT .EQ. NODES_FMT) THEN
                  scale=scale, addContribution=addContribution, &
                  islocal=islocal)
   END DO
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 END IF
 
@@ -406,6 +460,10 @@ DO ii = 1, obj%timeCompo
                islocal=islocal, timeCompo=ii)
 END DO
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Set8
 
 !----------------------------------------------------------------------------
@@ -414,53 +472,64 @@ END PROCEDURE obj_Set8
 
 MODULE PROCEDURE obj_Set9
 #ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Set9()"
 LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: tsize
-CHARACTER(*), PARAMETER :: myName = "obj_Set9()"
 
 #ifdef DEBUG_VER
-CALL AssertError1(obj%isInitiated(), myName, &
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+CALL AssertError1(obj%IsInitiated(), myName, &
                   "STScalarField_::obj not initiated")
+#endif
 
-isok = timeCompo .LE. obj%timeCompo
+#ifdef DEBUG_VER
+isok = (timeCompo .GE. 1) .AND. (timeCompo .LE. obj%timeCompo)
 CALL AssertError1(isok, myName, "timeCompo is out of bound")
+#endif
 
+#ifdef DEBUG_VER
 isok = obj%fieldType .NE. TypeField%constant
 CALL AssertError1(isok, myName, &
                   'Not callable for constant STScalar field')
-
-CALL AssertError2(SIZE(VALUE), SIZE(globalNode), &
-                  myName, 'a=SIZE(VALUE), b=size(globalNode)')
-
 #endif
 
-#include "./localNodeError.inc"
+#ifdef DEBUG_VER
+CALL AssertError2(SIZE(VALUE), SIZE(globalNode), &
+                  myName, 'a=SIZE(VALUE), b=size(globalNode)')
+#endif
+
+#include "./include/localNodeError.F90"
+
+#ifdef DEBUG_VER
+isok = .NOT. obj%isIntTempVecInUse
+CALL AssertError1(isok, myName, "obj%intTempVec is already in use")
+obj%isIntTempVecInUse = .TRUE.
+#endif
 
 tsize = SIZE(globalNode)
-
-IF (tsize .LE. TEMP_INTVEC_LEN) THEN
-  CALL GetNodeLoc_(obj=obj%dof, idof=timeCompo, &
-                   nodenum=globalNode, ans=TEMP_INTVEC, tsize=tsize)
-
-  CALL obj%SetMultiple(indx=TEMP_INTVEC(1:tsize), VALUE=VALUE, scale=scale, &
-                       addContribution=addContribution)
-
-  RETURN
-
-END IF
-
-IF (tsize .GT. SafeSize(TEMP_DYNA_INTVEC)) THEN
-  CALL Reallocate(TEMP_DYNA_INTVEC, EXPAND_FACTOR * tsize)
-END IF
+CALL Reallocate(obj%intTempVec, tsize, isExpand=math%yes, &
+                expandFactor=math%two_i)
 
 CALL GetNodeLoc_(obj=obj%dof, idof=timeCompo, nodenum=globalNode, &
-                 ans=TEMP_DYNA_INTVEC, tsize=tsize)
+                 ans=obj%intTempVec, tsize=tsize)
 
-CALL obj%SetMultiple(indx=TEMP_DYNA_INTVEC(1:tsize), VALUE=VALUE, &
+CALL obj%SetMultiple(indx=obj%intTempVec(1:tsize), VALUE=VALUE, &
                      scale=scale, addContribution=addContribution)
 
+#ifdef DEBUG_VER
+obj%isIntTempVecInUse = .FALSE.
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Set9
 
 !----------------------------------------------------------------------------
@@ -469,30 +538,42 @@ END PROCEDURE obj_Set9
 
 MODULE PROCEDURE obj_Set10
 #ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Set10()"
 LOGICAL(LGT) :: isok
 #endif
-
-CHARACTER(*), PARAMETER :: myName = "obj_Set10()"
 INTEGER(I4B) :: indx
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 #ifdef DEBUG_VER
 CALL AssertError1(obj%isInitiated(), myName, &
                   'STScalarField_::obj is not initiated')
+#endif
 
-isok = timeCompo .LE. obj%timeCompo
+#ifdef DEBUG_VER
+isok = (timeCompo .GE. 1) .AND. (timeCompo .LE. obj%timeCompo)
 CALL AssertError1(isok, myName, "timeCompo is out of bound")
+#endif
 
+#ifdef DEBUG_VER
 isok = obj%fieldType .NE. TypeField%constant
 CALL AssertError1(isok, myName, 'Not callable for constant STScalar field')
 #endif
 
-#include "./localNodeError.inc"
+#include "./include/localNodeError.F90"
 
 indx = GetNodeLoc(obj=obj%dof, idof=timeCompo, nodenum=globalNode)
 
 CALL obj%SetSingle(indx=indx, VALUE=VALUE, scale=scale, &
                    addContribution=addContribution)
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Set10
 
 !----------------------------------------------------------------------------
@@ -502,35 +583,63 @@ END PROCEDURE obj_Set10
 MODULE PROCEDURE obj_Set11
 #ifdef DEBUG_VER
 LOGICAL(LGT) :: isok
-#endif
-
 CHARACTER(*), PARAMETER :: myName = "obj_Set11()"
+#endif
+INTEGER(I4B) :: ii, nsize, offset
 
 #ifdef DEBUG_VER
-CALL AssertError1(obj%isInitiated(), myName, &
-                  'STScalarField_::obj is not initiated')
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
+#ifdef DEBUG_VER
+CALL AssertError1(obj%IsInitiated(), myName, &
+                  'STScalarField_::obj is not initiated')
+#endif
+
+#ifdef DEBUG_VER
 isok = obj%fieldType .NE. TypeField%constant
 CALL AssertError1(isok, myName, &
                   'Not callable for constant STScalar field')
 #endif
 
-#include "./localNodeError.inc"
+#include "./include/localNodeError.F90"
 
-SELECT CASE (VALUE%vartype); CASE (SpaceTime)
+SELECT CASE (VALUE%vartype)
 
-  CALL obj%Set(VALUE=GET(VALUE, TypeFEVariableScalar, &
-                         TypeFEVariableSpaceTime), &
-               globalNode=globalNode, scale=scale, &
-               addContribution=addContribution, islocal=islocal, &
-               storageFMT=NODES_FMT)
+CASE (SpaceTime)
+
+#ifdef DEBUG_VER
+  CALL AssertError2(VALUE%s(1), SIZE(globalNode), myName, &
+                    "a=VALUE%s(1), b=SIZE(globalNode)")
+  CALL AssertError2(VALUE%s(2), obj%timeCompo, myName, &
+                    "a=VALUE%s(2), b=obj%timeCompo")
+#endif
+
+  ! VALUE%val is in (J, a) format (node, time component), so the a-th
+  ! block of SIZE(globalNode) values is the a-th time component. Each
+  ! block is set in place (obj_Set9), no copy is made.
+  nsize = SIZE(globalNode)
+  DO ii = 1, obj%timeCompo
+    offset = (ii - 1) * nsize
+    CALL obj%Set(VALUE=VALUE%val(offset + 1:offset + nsize), &
+                 globalNode=globalNode, scale=scale, &
+                 addContribution=addContribution, islocal=islocal, &
+                 timeCompo=ii)
+  END DO
 
 CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[INTERNAL ERROR] :: No case found for Value%vartype')
-  RETURN
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "No case found for value%varType="// &
+                    ToString(VALUE%varType))
+#endif
 END SELECT
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Set11
 
 !----------------------------------------------------------------------------
@@ -538,7 +647,21 @@ END PROCEDURE obj_Set11
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Set12
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Set12()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%SetAll(VALUE=VALUE, scale=scale, addContribution=addContribution)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Set12
 
 !----------------------------------------------------------------------------
@@ -562,13 +685,7 @@ CALL AssertError1(isok, myName, &
                   "STScalarField_::obj is not initiated")
 #endif
 
-#ifdef DEBUG_VER
-isok = VALUE%IsInitiated()
-CALL AssertError1(isok, myName, &
-                  "STScalarField_::value is not initiated")
-#endif
-
-CALL obj%Copy(VALUE)
+CALL obj%Set(VALUE=VALUE, scale=math%one, addContribution=math%no)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -580,82 +697,76 @@ END PROCEDURE obj_Set13
 !                                                                       Set
 !----------------------------------------------------------------------------
 
-! MODULE PROCEDURE obj_Set13
-! #ifdef DEBUG_VER
-! CHARACTER(*), PARAMETER :: myName = "obj_Set13()"
-! LOGICAL(LGT) :: isok
-! #endif
-!
-! INTEGER(I4B) :: s(3), p(3)
-!
-! REAL(DFP), POINTER :: realvec(:)
-!
-! #ifdef DEBUG_VER
-! CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-!                         '[START] ')
-! #endif
-!
-! #ifdef DEBUG_VER
-! isok = obj%IsInitiated()
-! CALL AssertError1(isok, myName, &
-!                   'STScalarField_::obj is not initiated')
-! #endif
-!
-! #ifdef DEBUG_VER
-! isok = VALUE%IsInitiated()
-! CALL AssertError1(isok, myName, &
-!                   'AbstractNodeField_::value is not initiated')
-! #endif
-!
-! s = GetNodeLoc(obj=obj%dof, idof=idof)
-!
-! SELECT TYPE (VALUE)
-!
-! TYPE IS (ScalarField_)
-!
-!   realvec => VALUE%GetPointer()
-!
-!   CALL obj%SetMultiple( &
-!     VALUE=realvec, scale=scale, addContribution=addContribution, &
-!     istart=s(1), iend=s(2), stride=s(3))
-!
-!   realvec => NULL()
-!
-! TYPE IS (STScalarField_)
-!
-!   p = GetNodeLoc(obj=VALUE%dof, idof=idof_value)
-!
-!   realvec => VALUE%GetPointer()
-!   CALL obj%SetMultiple( &
-!     VALUE=realvec, scale=scale, addContribution=addContribution, &
-!     istart=s(1), iend=s(2), stride=s(3), &
-!     istart_value=p(1), iend_value=p(2), stride_value=p(3))
-!   realvec => NULL()
-!
-! TYPE IS (VectorField_)
-!
-!   p = GetNodeLoc(obj=VALUE%dof, idof=idof_value)
-!
-!   realvec => VALUE%GetPointer()
-!   CALL obj%SetMultiple( &
-!     VALUE=realvec, scale=scale, addContribution=addContribution, &
-!     istart=s(1), iend=s(2), stride=s(3), &
-!     istart_value=p(1), iend_value=p(2), stride_value=p(3))
-!   realvec => NULL()
-!
-! #ifdef DEBUG_VER
-! CLASS DEFAULT
-!   CALL AssertError1(.FALSE., myName, &
-!                     'Unknown or unsupported type of VALUE ')
-! #endif
-!
-! END SELECT
-!
-! #ifdef DEBUG_VER
-! CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-!                         '[END] ')
-! #endif
-! END PROCEDURE obj_Set13
+MODULE PROCEDURE obj_Set14
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Set14()"
+LOGICAL(LGT) :: isok
+#endif
+INTEGER(I4B) :: tsize, ii
+LOGICAL(LGT) :: isNative
+REAL(DFP), POINTER :: realvec(:)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%IsInitiated()
+CALL AssertError1(isok, myName, &
+                  "STScalarField_::obj is not initiated")
+#endif
+
+#ifdef DEBUG_VER
+isok = VALUE%IsInitiated()
+CALL AssertError1(isok, myName, &
+                  "STScalarField_::value is not initiated")
+#endif
+
+#ifdef DEBUG_VER
+CALL AssertError2(VALUE%SIZE(), obj%SIZE(), myName, &
+                  "a=VALUE%SIZE(), b=obj%SIZE()")
+#endif
+
+! Native engines store the values in realVec, other engines (LIS) do
+! not: their values are first read into obj%tempVec. VALUE is
+! INTENT(IN), so SetMultiple5 (VALUE INTENT(INOUT)) cannot be used.
+isNative = INDEX(VALUE%GetEngineName(), "NATIVE") .EQ. 1
+tsize = VALUE%SIZE()
+
+IF (isNative) THEN
+  realvec => VALUE%GetPointer()
+  CALL obj%SetMultiple(istart=1_I4B, iend=tsize, stride=1_I4B, &
+                       VALUE=realvec, scale=scale, &
+                       addContribution=addContribution)
+  realvec => NULL()
+ELSE
+
+#ifdef DEBUG_VER
+  isok = .NOT. obj%isTempVecInUse
+  CALL AssertError1(isok, myName, "obj%tempVec is already in use")
+  obj%isTempVecInUse = .TRUE.
+#endif
+
+  CALL Reallocate(obj%tempVec, tsize, isExpand=math%yes, &
+                  expandFactor=math%two_i)
+  CALL VALUE%GetMultiple(istart=1_I4B, iend=tsize, stride=1_I4B, &
+                         VALUE=obj%tempVec, tsize=ii)
+  tsize = ii
+  CALL obj%SetMultiple(istart=1_I4B, iend=tsize, stride=1_I4B, &
+                       VALUE=obj%tempVec(1:tsize), scale=scale, &
+                       addContribution=addContribution)
+
+#ifdef DEBUG_VER
+  obj%isTempVecInUse = .FALSE.
+#endif
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Set14
 
 !----------------------------------------------------------------------------
 !                                                         SetFromScalarField
@@ -668,7 +779,6 @@ LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: s(3)
-REAL(DFP), POINTER :: realvec(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -687,21 +797,22 @@ CALL AssertError1(isok, myName, &
                   'ScalarField_::value is not initiated')
 #endif
 
-s = GetNodeLoc(obj=obj%dof, idof=timeCompo)
-
-realvec => VALUE%GetPointer()
-
 #ifdef DEBUG_VER
-isok = ASSOCIATED(realvec)
+isok = obj%fieldType .NE. TypeField%constant
 CALL AssertError1(isok, myName, &
-                  'realvec obtained from value is not ASSOCIATED')
+                  'Not callable for constant STScalar field')
+
+isok = (timeCompo .GE. 1) .AND. (timeCompo .LE. obj%timeCompo)
+CALL AssertError1(isok, myName, "timeCompo out of bound")
 #endif
 
-CALL obj%SetMultiple( &
-  VALUE=realvec, scale=scale, addContribution=addContribution, &
-  istart=s(1), iend=s(2), stride=s(3))
+s = GetNodeLoc(obj=obj%dof, idof=timeCompo)
 
-realvec => NULL()
+! the engines of obj and VALUE copy the values, see SetMultiple5
+CALL obj%SetMultiple( &
+  istart=s(1), iend=s(2), stride=s(3), VALUE=VALUE, istart_value=1, &
+  iend_value=VALUE%SIZE(), stride_value=1, scale=scale, &
+  addContribution=addContribution)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -720,7 +831,6 @@ LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: s(3), p(3)
-REAL(DFP), POINTER :: realvec(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -739,23 +849,25 @@ CALL AssertError1(isok, myName, &
                   'ScalarField_::value is not initiated')
 #endif
 
+#ifdef DEBUG_VER
+isok = (timeCompo .GE. 1) .AND. (timeCompo .LE. obj%timeCompo)
+CALL AssertError1(isok, myName, "timeCompo out of bound")
+#endif
+
 s = GetNodeLoc(obj=VALUE%dof, idof=math%one_i)
 p = GetNodeLoc(obj=obj%dof, idof=timeCompo)
 
-realvec => obj%GetPointer()
-
+! VALUE must hold one time component of obj (same space FEDOF)
 #ifdef DEBUG_VER
-isok = ASSOCIATED(realvec)
-CALL AssertError1(isok, myName, &
-                  'realvec obtained To value is not ASSOCIATED')
+CALL AssertError2(VALUE%SIZE(), (p(2) - p(1)) / p(3) + 1, myName, &
+                  "a=VALUE%SIZE(), b=size of one time component of obj")
 #endif
 
+! the engines of VALUE and obj copy the values, see SetMultiple5
 CALL VALUE%SetMultiple( &
-  VALUE=realvec, scale=scale, addContribution=addContribution, &
-  istart_value=p(1), iend_value=p(2), stride_value=p(3), &
-  istart=s(1), iend=s(2), stride=s(3))
-
-realvec => NULL()
+  istart=s(1), iend=s(2), stride=s(3), VALUE=obj, istart_value=p(1), &
+  iend_value=p(2), stride_value=p(3), scale=scale, &
+  addContribution=addContribution)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -768,8 +880,10 @@ END PROCEDURE obj_SetToScalarField
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetByFunction
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetByFunction()"
-LOGICAL(LGT) :: istimes, problem
+#endif
+LOGICAL(LGT) :: istimes, isok
 INTEGER(I4B) :: ttime, nsd, tnodes, ii, itime, i1(1), nrow, ncol
 REAL(DFP) :: args(4), VALUE(obj%timeCompo), aval, xij(3, 1)
 ! INTEGER(I4B), PARAMETER :: needed_returnType = Scalar
@@ -783,39 +897,35 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 baseInterpolation = obj%fedof%GetBaseInterpolation()
 
-IF (baseInterpolation(1:3) .NE. "Lag") THEN
-
-  baseInterpolation = ""
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
- '[INTERNAL ERROR] :: This routine is only valid for Lagrange interpolation.')
-  RETURN
-
-END IF
+#ifdef DEBUG_VER
+isok = baseInterpolation .EQ. "LAGR"
+CALL AssertError1(isok, myName, &
+                  'This routine is only valid for Lagrange interpolation.')
+#endif
 
 istimes = PRESENT(times)
-problem = .FALSE.
+isok = math%yes
 
-args = 0.0_DFP
+args = math%zero
 IF (istimes) THEN
   ttime = SIZE(times)
-  problem = ttime .NE. obj%timeCompo
+  isok = ttime .EQ. obj%timeCompo
 END IF
 
-IF (problem) THEN
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-              '[INTERNAL ERROR] :: size of times should be obj%timeCompo='// &
-                    tostring(obj%timeCompo))
-  RETURN
-END IF
+#ifdef DEBUG_VER
+CALL AssertError1(isok, myName, &
+                  'size of times should be obj%timeCompo='// &
+                  tostring(obj%timeCompo))
+#endif
 
 meshptr => NULL()
 meshptr => obj%fedof%GetMeshPointer()
-problem = .NOT. ASSOCIATED(meshptr)
-IF (problem) THEN
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[INTERNAL ERROR] :: meshptrain is not ASSOCIATED.')
-  RETURN
-END IF
+
+#ifdef DEBUG_VER
+isok = ASSOCIATED(meshptr)
+CALL AssertError1(isok, myName, &
+                  "meshptr is not associated.")
+#endif
 
 nsd = meshptr%GetNSD()
 tnodes = meshptr%GetTotalNodes()
@@ -825,7 +935,7 @@ IF (istimes) THEN
   DO ii = 1, tnodes
     i1(1) = ii
     CALL meshptr%GetNodeCoord(globalNode=i1, nodeCoord=xij, &
-                              islocal=.TRUE., nrow=nrow, ncol=ncol)
+                              islocal=math%yes, nrow=nrow, ncol=ncol)
 
     args(1:nsd) = xij(1:nsd, 1)
 
@@ -834,22 +944,26 @@ IF (istimes) THEN
       CALL func%Get(val=VALUE(itime), args=args)
     END DO
 
-    CALL obj%Set(globalNode=ii, VALUE=VALUE, islocal=.TRUE.)
+    CALL obj%Set(globalNode=ii, VALUE=VALUE, islocal=math%yes)
 
   END DO
 
-  RETURN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 
+  RETURN
 END IF
 
 DO ii = 1, tnodes
   i1(1) = ii
   CALL meshptr%GetNodeCoord(globalNode=i1, nodeCoord=xij, &
-                            islocal=.TRUE., nrow=nrow, ncol=ncol)
+                            islocal=math%yes, nrow=nrow, ncol=ncol)
   args(1:nsd) = xij(1:nsd, 1)
   CALL func%Get(val=aval, args=args)
   VALUE = aval
-  CALL obj%Set(globalNode=ii, VALUE=VALUE, islocal=.TRUE.)
+  CALL obj%Set(globalNode=ii, VALUE=VALUE, islocal=math%yes)
 END DO
 
 #ifdef DEBUG_VER
@@ -863,4 +977,5 @@ END PROCEDURE obj_SetByFunction
 !----------------------------------------------------------------------------
 
 #include "../../include/errors.F90"
+
 END SUBMODULE SetMethods

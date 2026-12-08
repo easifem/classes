@@ -20,15 +20,16 @@
 ! summary: An abstract class for solving system of linear equation.
 
 MODULE AbstractLinSolver_Class
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixField_
 USE AbstractNodeField_Class, ONLY: AbstractNodeField_
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP, I4B, LGT
+USE HDF5File_Class, ONLY: HDF5File_
+USE LinSolverOpt_Class, ONLY: LinSolverOpt_, TypeLinSolverOpt
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
-USE LinSolverOpt_Class, ONLY: TypeLinSolverOpt, LinSolverOpt_
 
 IMPLICIT NONE
 
@@ -71,13 +72,15 @@ TYPE, ABSTRACT :: AbstractLinSolver_
   !! Error code returned by the solver
   INTEGER(I4B) :: iter = 0
   !! Current iteration number
+  INTEGER(I4B) :: verbosity = 0
+  !! level of verbosity for checking the performance of linsolver
   REAL(DFP) :: tol = 0.0_DFP
   !! Tolerance for testing convergence
   REAL(DFP) :: normRes = 0.0_DFP
   !! norm Residual
   REAL(DFP) :: error0 = 0.0_DFP
   !! initial error res or sol
-  REAL(DFP) :: error = 0.0_DFP
+  REAL(DFP) :: ERROR = 0.0_DFP
   !! final error in res of sol
   TYPE(LinSolverOpt_) :: opt
   !! Linear solver option
@@ -89,21 +92,18 @@ TYPE, ABSTRACT :: AbstractLinSolver_
 CONTAINS
   PRIVATE
 
-  ! CONSTRUCTOR:
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Initiate the object with arguments
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Deallocate Data
 
-  ! SET:
   ! @SetMethods
   PROCEDURE(obj_Set), PUBLIC, DEFERRED, PASS(obj) :: Set
   !! Set the matrix and preconditioning matrix
   PROCEDURE, PUBLIC, PASS(obj) :: SetParam => obj_SetParam
   !! Set param
 
-  ! GET:
   ! @GetMethods
   PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: IsInitiated => &
     obj_IsInitiated
@@ -116,19 +116,16 @@ CONTAINS
   PROCEDURE(obj_solve), PUBLIC, DEFERRED, PASS(obj) :: Solve
   !! Solve system of linear equation
 
-  ! IO:
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_display
   !! Display the content
 
-  ! IO:
   ! @HDFMethods
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
   !! Importing linsolver from external file
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
   !! Exporting linsolver from external file
 
-  ! IO:
   ! @TomlMethods
   PROCEDURE, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
   PROCEDURE, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
@@ -314,7 +311,7 @@ END INTERFACE AbstractLinSolverDeallocate
 INTERFACE
   MODULE SUBROUTINE obj_SetParam( &
     obj, isInitiated, engine, solverName, ierr, preconditionOption, iter, &
-    maxIter, atol, rtol, tol, normRes, error0, error, convergenceIn, &
+    maxIter, atol, rtol, tol, normRes, error0, ERROR, convergenceIn, &
     convergenceType, relativeToRHS, krylovSubspaceSize, globalNumRow, &
     globalNumColumn, localNumRow, localNumColumn, scale, initx_zeros, &
     bicgstab_ell, sor_omega, p_name, p_ilu_lfil, p_ilu_mbloc, p_ilu_droptol, &
@@ -352,7 +349,7 @@ INTERFACE
     !! norm Residual
     REAL(DFP), OPTIONAL, INTENT(IN) :: error0
     !! initial error res or sol
-    REAL(DFP), OPTIONAL, INTENT(IN) :: error
+    REAL(DFP), OPTIONAL, INTENT(IN) :: ERROR
     !! final error in res of sol
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: convergenceIn
     !! convergence in residual or solution
@@ -476,7 +473,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE obj_GetParam( &
     obj, isInitiated, engine, solverName, ierr, preconditionOption, iter, &
-    maxIter, atol, rtol, tol, normRes, error0, error, convergenceIn, &
+    maxIter, atol, rtol, tol, normRes, error0, ERROR, convergenceIn, &
     convergenceType, relativeToRHS, krylovSubspaceSize, globalNumRow, &
     globalNumColumn, localNumRow, localNumColumn, scale, initx_zeros, &
     bicgstab_ell, sor_omega, p_name, p_ilu_lfil, p_ilu_mbloc, p_ilu_droptol, &
@@ -514,7 +511,7 @@ INTERFACE
     !! norm Residual
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: error0
     !! initial error res or sol
-    REAL(DFP), OPTIONAL, INTENT(INOUT) :: error
+    REAL(DFP), OPTIONAL, INTENT(INOUT) :: ERROR
     !! final error in res of sol
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: convergenceIn
     !! convergence in residual or solution

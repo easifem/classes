@@ -22,16 +22,20 @@ USE BaseType, ONLY: TypePolynomialOpt
 USE BaseType, ONLY: TypeFEVariableOpt
 USE BaseType, ONLY: TypeInterpolationOpt
 USE BaseType, ONLY: math => TypeMathOpt
+USE Display_Method, ONLY: Display, ToString
 USE InputUtility, ONLY: Input
-USE Display_Method, ONLY: ToString, Display
 USE LineInterpolationUtility, ONLY: GetTotalDOF_Line
 USE LineInterpolationUtility, ONLY: InterpolationPoint_Line_
+USE Projection_Method, ONLY: GetL2ProjectionDOFValueFromQuadrature
 USE QuadrangleInterpolationUtility, ONLY: GetTotalDOF_Quadrangle
 USE QuadrangleInterpolationUtility, ONLY: InterpolationPoint_Quadrangle_
 USE QuadrangleInterpolationUtility, ONLY: FacetConnectivity_Quadrangle
-USE Projection_Method, ONLY: GetL2ProjectionDOFValueFromQuadrature
-
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "QuadrangleH1FE_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -182,8 +186,22 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-alpha1 = 0.0_DFP; beta1 = 0.0_DFP; lambda1 = 0.5_DFP
-alpha2 = 0.0_DFP; beta2 = 0.0_DFP; lambda2 = 0.5_DFP
+IF (ALL(order .EQ. 0)) THEN
+  nrow = SIZE(xij, 1)
+  ncol = 1
+  ans(1:nrow, 1) = SUM(xij, DIM=2) / REAL(SIZE(xij, 2), KIND=DFP)
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - [END] ')
+#endif
+  RETURN
+END IF
+
+alpha1 = 0.0_DFP
+beta1 = 0.0_DFP
+lambda1 = 0.5_DFP
+alpha2 = 0.0_DFP
+beta2 = 0.0_DFP
+lambda2 = 0.5_DFP
 
 order1 = order(1)
 order2 = order1
@@ -315,14 +333,13 @@ MODULE PROCEDURE obj_GetFacetDOFValueFromSTFunc
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetFacetDOFValueFromSTFunc()"
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: tReturns, tArgs
 #endif
 
-INTEGER(I4B), PARAMETER :: tVertices = 2
+INTEGER(I4B), PARAMETER :: tVertices = 2, temp_ans_size = 10
 INTEGER(I4B) :: ii, nips, nns, nsd, faceCon(tVertices, 4), &
-                returnType, icompo0
+                returnType, icompo0, tReturns, tArgs
 REAL(DFP) :: args(4), scale, vertexVal(tVertices), xijLine(3, tVertices), &
-             vertexInterpol, temp_ans(10)
+             vertexInterpol, temp_ans(temp_ans_size)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -333,7 +350,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 tArgs = func%GetNumArgs()
 isok = tArgs .GE. 4_I4B
 CALL AssertError1(isok, myName, &
-           "WIP: the user function must have at least 4 arguments, (x,y,z,t)")
+                  "func must have at least 4 arguments, (x,y,z,t)")
 #endif
 
 nips = facetElemsd%nips
@@ -354,7 +371,7 @@ CASE (TypeFEVariableOpt%scalar)
 #ifdef DEBUG_VER
   isok = tReturns .EQ. 1
   CALL AssertError1(isok, myName, &
-                    "WIP: the user function must return a single value")
+                    "user function must return a single value")
 #endif
 
   IF (onlyFaceBubble) THEN
@@ -364,7 +381,7 @@ CASE (TypeFEVariableOpt%scalar)
 
     DO ii = 1, tVertices
       args(1:nsd) = xijLine(1:nsd, ii)
-      CALL func%GetScalarValue(args=args, val=vertexVal(ii))
+      CALL func%Get(args=args, val=vertexVal(ii))
     END DO
 
     scale = 1.0_DFP
@@ -372,7 +389,7 @@ CASE (TypeFEVariableOpt%scalar)
 
   DO ii = 1, nips
     args(1:nsd) = facetElemsd%coord(1:nsd, ii)
-    CALL func%GetScalarValue(args=args, val=funcValue(ii))
+    CALL func%Get(args=args, val=funcValue(ii))
 
     vertexInterpol = DOT_PRODUCT(facetElemsd%N(1:tVertices, ii), &
                                  vertexVal(1:tVertices))
@@ -397,18 +414,16 @@ CASE (TypeFEVariableOpt%vector)
 
     DO ii = 1, tVertices
       args(1:nsd) = xijLine(1:nsd, ii)
-      CALL func%GetVectorValue(args=args, val=temp_ans(1:tReturns), &
-                               n=tReturns)
+      CALL func%Get_(args=args, val=temp_ans, tsize=tReturns)
       vertexVal(ii) = temp_ans(icompo0)
     END DO
 
-    scale = 1.0_DFP
+    scale = math%one
   END IF
 
   DO ii = 1, nips
     args(1:nsd) = facetElemsd%coord(1:nsd, ii)
-    CALL func%GetVectorValue(args=args, val=temp_ans(1:tReturns), &
-                             n=tReturns)
+    CALL func%Get_(args=args, val=temp_ans, tsize=tReturns)
     funcValue(ii) = temp_ans(icompo0)
 
     vertexInterpol = DOT_PRODUCT(facetElemsd%N(1:tVertices, ii), &
@@ -417,6 +432,7 @@ CASE (TypeFEVariableOpt%vector)
     funcValue(ii) = funcValue(ii) - scale * vertexInterpol
   END DO
 
+CASE DEFAULT
 END SELECT
 
 CALL GetL2ProjectionDOFValueFromQuadrature( &
@@ -438,12 +454,11 @@ MODULE PROCEDURE obj_GetSTFacetDOFValueFromSTFunc
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetSTFacetDOFValueFromSTFunc()"
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: tReturns, tArgs
 #endif
 
 INTEGER(I4B), PARAMETER :: tSpaceVertices = 2, tTimeVertices = 2
 INTEGER(I4B) :: ii, jj, kk, nips, nns, nsd, faceCon(tSpaceVertices, 4), &
-                ips, ipt, nipt, in_nns, in_nnt, tsize, nnt
+                ips, ipt, nipt, in_nns, in_nnt, tsize, nnt, tReturns, tArgs
 REAL(DFP) :: args(4), scale, xijLine(3, tSpaceVertices), vertexInterpol, &
              areal
 
@@ -469,14 +484,16 @@ nrowEnd = nns
 ncolStart = 1
 ncolEnd = nnt
 nsd = obj%opt%GetNSD()
-scale = 0.0_DFP
-args = 0.0_DFP
+scale = math%zero
+args = math%zero
 
 #ifdef DEBUG_VER
 tReturns = func%GetNumReturns()
 isok = tReturns .EQ. 1
-CALL AssertError1( &
-  isok, myName, "The user function must return a single value")
+CALL AssertError2( &
+  tReturns, math%one_i, myName, &
+  "The user function must return a single value, "// &
+  "a=tReturns, b=1")
 #endif
 
 ! faceCon contains the facet connectivity of quadrangle element
@@ -484,14 +501,15 @@ faceCon = FacetConnectivity_Quadrangle()
 
 ! xijLine contains the x1 and x2 coordinates of the line (end points)
 xijLine(1:nsd, 1:tSpaceVertices) = xij(1:nsd, &
-                                   faceCon(1:tSpaceVertices, localFaceNumber))
+                                       faceCon(1:tSpaceVertices, &
+                                               localFaceNumber))
 
 ! Now we form space-time vertex values of func
 DO jj = 1, tTimeVertices
   args(4) = times(jj)
   DO ii = 1, tSpaceVertices
     args(1:nsd) = xijLine(1:nsd, ii)
-    CALL func%GetScalarValue(args=args, val=ans(ii, jj))
+    CALL func%Get(args=args, val=ans(ii, jj))
   END DO
 END DO
 
@@ -507,7 +525,7 @@ DO jj = 1, tTimeVertices
   args(4) = times(jj)
   DO ips = 1, nips
     args(1:nsd) = facetElemsd%coord(1:nsd, ips)
-    CALL func%GetScalarValue(args=args, val=funcValue(ips, 1))
+    CALL func%Get(args=args, val=funcValue(ips, 1))
 
     vertexInterpol = DOT_PRODUCT(facetElemsd%N(1:tSpaceVertices, ips), &
                                  ans(1:tSpaceVertices, jj))
@@ -532,7 +550,7 @@ DO jj = 1, tSpaceVertices
 
   DO ipt = 1, nipt
     args(4) = timeElemsd%coord(1, ipt)
-    CALL func%GetScalarValue(args=args, val=funcValue(ipt, 1))
+    CALL func%Get(args=args, val=funcValue(ipt, 1))
 
     vertexInterpol = DOT_PRODUCT(timeElemsd%N(1:tTimeVertices, ipt), &
                                  ans(jj, 1:tTimeVertices))
@@ -557,7 +575,7 @@ DO ipt = 1, nipt
 
   DO ips = 1, nips
     args(1:nsd) = facetElemsd%coord(1:nsd, ips)
-    CALL func%GetScalarValue(args=args, val=funcValue(ips, ipt))
+    CALL func%Get(args=args, val=funcValue(ips, ipt))
 
     vertexInterpol = math%zero
 
@@ -573,6 +591,15 @@ DO ipt = 1, nipt
     DO jj = 1, tSpaceVertices
       areal = DOT_PRODUCT(timeElemsd%N(1:nnt, ipt), ans(jj, 1:nnt))
       vertexInterpol = vertexInterpol + areal * facetElemsd%N(jj, ips)
+    END DO
+
+    ! The vertex-vertex terms ans(ii, jj) N_ii T_jj are in both sums
+    ! above, so they are removed once here
+    DO jj = 1, tTimeVertices
+      DO ii = 1, tSpaceVertices
+        vertexInterpol = vertexInterpol - ans(ii, jj) &
+                         * facetElemsd%N(ii, ips) * timeElemsd%N(jj, ipt)
+      END DO
     END DO
 
     funcValue(ips, ipt) = funcValue(ips, ipt) - scale * vertexInterpol
@@ -647,7 +674,8 @@ faceCon = FacetConnectivity_Quadrangle()
 
 ! xijLine contains the x1 and x2 coordinates of the line (end points)
 xijLine(1:nsd, 1:tSpaceVertices) = xij(1:nsd, &
-                                   faceCon(1:tSpaceVertices, localFaceNumber))
+                                       faceCon(1:tSpaceVertices, &
+                                               localFaceNumber))
 
 ! Now we form space-time vertex values of func
 ans(1:tTimeVertices, 1:tSpaceVertices) = math%one
@@ -725,6 +753,15 @@ DO ipt = 1, nipt
       vertexInterpol = vertexInterpol + areal * facetElemsd%N(jj, ips)
     END DO
 
+    ! The vertex-vertex terms ans(ii, jj) N_ii T_jj are in both sums
+    ! above, so they are removed once here
+    DO jj = 1, tTimeVertices
+      DO ii = 1, tSpaceVertices
+        vertexInterpol = vertexInterpol - ans(ii, jj) &
+                         * facetElemsd%N(ii, ips) * timeElemsd%N(jj, ipt)
+      END DO
+    END DO
+
     funcValue(ips, ipt) = funcValue(ips, ipt) - scale * vertexInterpol
 
   END DO
@@ -758,6 +795,28 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_GetSTFacetDOFValueFromConstant
+
+!----------------------------------------------------------------------------
+!                                                             FixOrientOfNptrs
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_FixOrientOfNptrs
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_FixOrientOfNptrs()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%opt%Quadrangle_FixOrientOfNptrs(nptrs=nptrs, tsize=tsize)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_FixOrientOfNptrs
 
 !----------------------------------------------------------------------------
 !                                                              Include Error

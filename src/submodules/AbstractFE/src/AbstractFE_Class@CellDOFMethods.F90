@@ -25,8 +25,10 @@ USE ForceVector_Method, ONLY: ForceVector_
 USE Lapack_Method, ONLY: GetLU, LUSolve, GetInvMat
 USE InputUtility, ONLY: Input
 USE Projection_Method, ONLY: GetL2ProjectionDOFValueFromQuadrature
-
 IMPLICIT NONE
+
+CHARACTER(*), PARAMETER :: modName = "AbstractFE_Class@CellDOFMethods.F90"
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -61,7 +63,7 @@ DO iface = 1, tFace
     elemsd=elemsd(iface), facetElemsd=facetElemsd(iface), xij=xij, &
     times=times, localFaceNumber=iface, func=func, ans=temp, &
     tsize=tFaceDOF, massMat=massMat, ipiv=ipiv, funcValue=funcValue, &
-    onlyFaceBubble=.TRUE., icompo=icompo)
+    onlyFaceBubble=math%yes, icompo=icompo)
   ans(tsize + 1:tsize + tFaceDOF) = temp(1:tFaceDOF)
   tsize = tsize + tFaceDOF
 END DO
@@ -201,12 +203,12 @@ END PROCEDURE obj_GetDOFValueFromQuadrature
 MODULE PROCEDURE obj_GetVertexDOFValueFromSTFunc
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetVertexDOFValueFromSTFunc()"
-INTEGER(I4B) :: tReturns, tArgs
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: ii, nsd, returnType, icompo0
-REAL(DFP) :: args(4), temp_ans(10)
+INTEGER(I4B), PARAMETER :: temp_ans_size = 10
+INTEGER(I4B) :: ii, nsd, returnType, icompo0, tReturns, tArgs
+REAL(DFP) :: args(4), temp_ans(temp_ans_size)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -220,7 +222,7 @@ tsize = obj%opt%GetTotalVertex()
 tArgs = func%GetNumArgs()
 isok = tArgs .GE. 4_I4B
 CALL AssertError1(isok, myName, &
-           "WIP: the user function must have at least 4 arguments, (x,y,z,t)")
+                  "WIP: func must have at least 4 arguments, (x,y,z,t)")
 #endif
 
 args(1:3) = 0.0_DFP
@@ -240,7 +242,7 @@ CASE (TypeFEVariableOpt%scalar)
 
   DO ii = 1, tsize
     args(1:nsd) = xij(1:nsd, ii)
-    CALL func%GetScalarValue(args=args, val=ans(ii))
+    CALL func%Get(args=args, val=ans(ii))
   END DO
 
 CASE (TypeFEVariableOpt%vector)
@@ -248,7 +250,7 @@ CASE (TypeFEVariableOpt%vector)
   icompo0 = Input(default=1_I4B, option=icompo)
 
 #ifdef DEBUG_VER
-  isok = tReturns .GE. icompo0
+  isok = tReturns >= icompo0
   CALL AssertError1(isok, myName, &
                     "WIP: the user function must return " &
                     //ToString(icompo0)//" values")
@@ -256,14 +258,13 @@ CASE (TypeFEVariableOpt%vector)
 
   DO ii = 1, tsize
     args(1:nsd) = xij(1:nsd, ii)
-    CALL func%GetVectorValue(args=args, val=temp_ans(1:tReturns), &
-                             n=tReturns)
+    CALL func%Get_(args=args, val=temp_ans, tsize=tReturns)
     ans(ii) = temp_ans(icompo0)
   END DO
 
 CASE default
 #ifdef DEBUG_VER
-  CALL AssertError1(.FALSE., myName, &
+  CALL AssertError1(math%no, myName, &
                     "Return type of user function must be scalar or vector")
 #endif
 END SELECT
@@ -314,44 +315,49 @@ SELECT CASE (returnType)
 CASE (TypeFEVariableOpt%scalar)
   DO ii = 1, nips
     args(1:nsd) = cellElemsd%coord(1:nsd, ii)
-    CALL func%GetScalarValue(args=args, val=funcValue(ii))
+    CALL func%Get(args=args, val=funcValue(ii))
 
     ainterpol = DOT_PRODUCT(cellElemsd%N(1:offset, ii), ans(1:offset))
 
     funcValue(ii) = funcValue(ii) - ainterpol
   END DO
+
 CASE (TypeFEVariableOpt%vector)
   icompo0 = Input(default=1_I4B, option=icompo)
   tReturns = func%GetNumReturns()
   DO ii = 1, nips
     args(1:nsd) = cellElemsd%coord(1:nsd, ii)
-    CALL func%GetVectorValue(args=args, val=temp_ans(1:tReturns), &
-                             n=tReturns)
+    CALL func%Get_(args=args, val=temp_ans, tsize=tReturns)
     funcValue(ii) = temp_ans(icompo0)
 
     ainterpol = DOT_PRODUCT(cellElemsd%N(1:offset, ii), ans(1:offset))
 
     funcValue(ii) = funcValue(ii) - ainterpol
   END DO
+
+CASE DEFAULT
+
 END SELECT
 
 #ifdef DEBUG_VER
 mysize = SIZE(temp)
-isok = mysize .GE. cellElemsd%nns
+isok = mysize >= cellElemsd%nns
 CALL AssertError1(isok, myName, &
-      'Size of temp='//ToString(mysize)//' is lesser than cellElemsd%nns='// &
+                  'Size of temp='//ToString(mysize)// &
+                  ' is lesser than cellElemsd%nns='// &
                   ToString(cellElemsd%nns))
 #endif
 
 CALL obj%GetDOFValueFromQuadrature( &
   elemsd=cellElemsd, func=funcValue, ans=temp, tsize=tsize, &
-  massMat=massMat, ipiv=ipiv, onlyInside=.TRUE., tVertices=offset)
+  massMat=massMat, ipiv=ipiv, onlyInside=math%yes, tVertices=offset)
 
 #ifdef DEBUG_VER
 mysize = SIZE(ans)
-isok = mysize .GE. offset + tsize
+isok = mysize >= offset + tsize
 CALL AssertError1(isok, myName, &
-         'Size of ans='//ToString(mysize)//' is lesser than offset+tsize='// &
+                  'Size of ans='//ToString(mysize)// &
+                  ' is lesser than offset+tsize='// &
                   ToString(offset + tsize))
 #endif
 

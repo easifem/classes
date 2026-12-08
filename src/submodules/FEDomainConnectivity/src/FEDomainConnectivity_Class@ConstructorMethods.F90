@@ -17,6 +17,11 @@
 
 SUBMODULE(FEDomainConnectivity_Class) ConstructorMethods
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+  "FEDomainConnectivity_Class@ConstructorMethods.F90"
+#endif
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -24,14 +29,28 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Deallocate1
-obj%isInitiated = .FALSE.
-obj%isFacetToCell = .FALSE.
-obj%isNodeToNode = .FALSE.
-obj%isCellToCell = .FALSE.
-IF (ALLOCATED(obj%nodeToNode)) DEALLOCATE (obj%nodeToNode)
-IF (ALLOCATED(obj%cellToCell)) DEALLOCATE (obj%cellToCell)
-IF (ALLOCATED(obj%facetToCell)) DEALLOCATE (obj%facetToCell)
-IF (ALLOCATED(obj%elemToElem)) DEALLOCATE (obj%elemToElem)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  obj%isInitiated = .FALSE.
+  obj%isFacetToCell = .FALSE.
+  obj%isNodeToNode = .FALSE.
+  obj%isCellToCell = .FALSE.
+  IF (ALLOCATED(obj%nodeToNode)) DEALLOCATE(obj%nodeToNode)
+  IF (ALLOCATED(obj%cellToCell)) DEALLOCATE(obj%cellToCell)
+  IF (ALLOCATED(obj%facetToCell)) DEALLOCATE(obj%facetToCell)
+  IF (ALLOCATED(obj%elemToElem)) DEALLOCATE(obj%elemToElem)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_Deallocate1
 
 !----------------------------------------------------------------------------
@@ -39,42 +58,70 @@ END PROCEDURE obj_Deallocate1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Deallocate2
-INTEGER(I4B) :: ii
-IF (ALLOCATED(obj)) THEN
-  DO ii = 1, SIZE(obj)
-    CALL obj(ii)%DEALLOCATE()
-  END DO
-  DEALLOCATE (obj)
-END IF
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_Deallocate2()"
+#endif
+#include "../../include/deallocate_vector.F90"
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_Deallocate2
 
 !----------------------------------------------------------------------------
-!                                                               Deallocate
+!                                                                 Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Deallocate3
-INTEGER(I4B) :: ii
-IF (ALLOCATED(obj)) THEN
-  DO ii = 1, SIZE(obj)
-    IF (ASSOCIATED(obj(ii)%ptr)) THEN
-      CALL obj(ii)%ptr%DEALLOCATE()
-      obj(ii)%ptr => NULL()
-    END IF
-  END DO
-  DEALLOCATE (obj)
-END IF
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_Deallocate3()"
+#endif
+
+#include "../../include/deallocate_vector_ptr.F90"
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_Deallocate3
 
 !----------------------------------------------------------------------------
-!                                                                 Final
+!                                                                      Final
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Final
-CALL obj%DEALLOCATE()
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_Final()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  CALL obj%DEALLOCATE()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
-!
+!                                                              Include error
 !----------------------------------------------------------------------------
+
+#include  "../../include/errors.F90"
 
 END SUBMODULE ConstructorMethods

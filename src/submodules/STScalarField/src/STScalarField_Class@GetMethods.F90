@@ -16,42 +16,29 @@
 !
 
 SUBMODULE(STScalarField_Class) GetMethods
-USE Display_Method, ONLY: ToString
-
-USE FieldOpt_Class, ONLY: TypeField => TypeFieldOpt
-
-USE RealVector_Method, ONLY: GetValue_
-
 USE ArangeUtility, ONLY: Arange
-
-USE BaseType, ONLY: TypeFEVariableScalar, TypeFEVariableSpaceTime
-
+USE BaseType, ONLY: TypeFEVariableScalar
+USE BaseType, ONLY: TypeFEVariableSpaceTime
+USE Display_Method, ONLY: ToString
+USE DOF_Method, ONLY: GetIDOF
+USE DOF_Method, ONLY: GetNodeLoc
+USE DOF_Method, ONLY: GetNodeLoc_
+USE DOF_Method, ONLY: OPERATOR(.tnodes.)
+USE FEVariable_Method, ONLY: NodalVariable
+USE FieldOpt_Class, ONLY: TypeField => TypeFieldOpt
+USE RealVector_Method, ONLY: GetValue_
 USE ScalarField_Class, ONLY: ScalarField_
 USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
-
 USE STScalarField_Class, ONLY: STScalarField_
 USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
-
 USE VectorField_Class, ONLY: VectorField_
 USE VectorFieldLis_Class, ONLY: VectorFieldLis_
-
-USE FEVariable_Method, ONLY: NodalVariable
-
-USE DOF_Method, ONLY: GetIDOF, &
-                      OPERATOR(.tnodes.), &
-                      GetNodeLoc, &
-                      GetNodeLoc_
-
 IMPLICIT NONE
 
-INTEGER(I4B), PARAMETER :: EXPAND_FACTOR = 2
-
-INTEGER(I4B), PARAMETER :: TEMP_INTVEC_LEN = 128
-INTEGER(I4B) :: TEMP_INTVEC(TEMP_INTVEC_LEN)
-!$OMP THREADPRIVATE(TEMP_INTVEC)
-
-INTEGER(I4B), ALLOCATABLE :: TEMP_DYNA_INTVEC(:)
-!$OMP THREADPRIVATE(TEMP_DYNA_INTVEC)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "STScalarField_Class@GetMethods.F90"
+#endif
 
 CONTAINS
 
@@ -66,7 +53,7 @@ LOGICAL(LGT) :: isok
 #endif
 
 LOGICAL(LGT) :: bool1, bool2
-INTEGER(I4B) :: ierr, ii, s(3), indx(obj%timeCompo)
+INTEGER(I4B) :: s(3), indx(obj%timeCompo)
 
 bool1 = PRESENT(globalNode)
 bool2 = PRESENT(timeCompo)
@@ -88,8 +75,13 @@ IF (bool1) THEN
 END IF
 
 IF (bool2) THEN
-  isok = SIZE(VALUE) .GE. (obj%dof.tNodes.1_I4B)
+  isok = SIZE(VALUE) .GE. (obj%dof .tNodes. 1_I4B)
   CALL AssertError1(isok, myName, "Size of value is not enough")
+END IF
+
+IF (PRESENT(islocal)) THEN
+  CALL AssertError1(islocal, myName, &
+                    "globalNode should be a local node, islocal = true")
 END IF
 
 #endif
@@ -100,15 +92,13 @@ IF (bool1) THEN
                    ans=indx, tsize=tsize)
 
   CALL obj%GetMultiple(indx=indx, VALUE=VALUE, tsize=tsize)
-
   RETURN
-
 END IF
 
 !> Get all values of timeCompo
 ! IF (bool2) THEN
 
-tsize = obj%dof.tNodes.1_I4B
+tsize = obj%dof .tNodes. 1_I4B
 
 s = GetNodeLoc(obj=obj%dof, idof=timeCompo)
 
@@ -116,7 +106,6 @@ CALL obj%GetMultiple(istart=s(1), iend=s(2), stride=s(3), VALUE=VALUE, &
                      tsize=tsize)
 
 ! END IF
-
 END PROCEDURE obj_Get1
 
 !----------------------------------------------------------------------------
@@ -126,22 +115,29 @@ END PROCEDURE obj_Get1
 MODULE PROCEDURE obj_Get2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Get2()"
-LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: s(3), jj, mynrow
 INTEGER(I4B) :: indx(obj%timeCompo)
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
-CALL AssertError1(obj%isInitiated(), myName, &
-                  "STScalarField_:: obj is not initiated")
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
-IF (storageFMT .EQ. DOF_FMT) THEN
-  nrow = obj%dof.tNodes.1
+#ifdef DEBUG_VER
+CALL AssertError1(obj%IsInitiated(), myName, &
+                  "STScalarField_:: obj is not initiated")
+#endif
+
+#ifdef DEBUG_VER
+IF (storageFMT .EQ. TypeFieldOpt%storageFormatDOF) THEN
+  nrow = obj%dof .tNodes. 1
   ncol = obj%timeCompo
 
 ELSE
-  ncol = obj%dof.tNodes.1
+  ncol = obj%dof .tNodes. 1
   nrow = obj%timeCompo
 END IF
 
@@ -152,18 +148,25 @@ isok = SIZE(VALUE, 2) .GE. ncol
 CALL AssertError1(isok, myName, "Number of cols in not enough")
 #endif
 
-IF (obj%engine%chars() .EQ. "NATIVE_SERIAL") THEN
+isok = obj%engine%INDEX("NATIVE") .EQ. math%one_i
+IF (isok) THEN
+
   CALL GetValue_(obj=obj%realVec, dofobj=obj%dof, idof=obj%idofs, &
                  VALUE=VALUE, nrow=nrow, ncol=ncol, storageFMT=storageFMT)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 
   RETURN
 END IF
 
-IF (storageFMT .EQ. DOF_FMT) THEN
-  nrow = obj%dof.tNodes.1
+IF (storageFMT .EQ. TypeFieldOpt%storageFormatDOF) THEN
+  nrow = obj%dof .tNodes. 1
   ncol = obj%timeCompo
 
-  !$OMP PARALLEL DO PRIVATE(jj, mynrow, s)
+!$OMP PARALLEL DO PRIVATE(jj, mynrow, s)
   DO jj = 1, ncol
     s = GetNodeLoc(obj=obj%dof, idof=jj)
 
@@ -171,22 +174,31 @@ IF (storageFMT .EQ. DOF_FMT) THEN
                          VALUE=VALUE(:, jj), tsize=mynrow)
 
   END DO
-  !$OMP END PARALLEL DO
+!$OMP END PARALLEL DO
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 
   RETURN
 END IF
 
 nrow = obj%timeCompo
-ncol = obj%dof.tNodes.1
+ncol = obj%dof .tNodes. 1
 
 !$OMP PARALLEL DO PRIVATE(jj, indx, mynrow)
 DO jj = 1, ncol
   CALL GetNodeLoc_(obj=obj%dof, idof=obj%idofs, nodenum=jj, ans=indx, &
                    tsize=mynrow)
-  CALL obj%GetMultiple(indx=indx, VALUE=VALUE(:, jj), tsize=nrow)
+  CALL obj%GetMultiple(indx=indx, VALUE=VALUE(:, jj), tsize=mynrow)
 END DO
 !$OMP END PARALLEL DO
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Get2
 
 !----------------------------------------------------------------------------
@@ -194,20 +206,17 @@ END PROCEDURE obj_Get2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Get3
-#ifdef DEBUG_VER
-LOGICAL(LGT) :: isok
-#endif
-
 CHARACTER(*), PARAMETER :: myName = "obj_Get3()"
+LOGICAL(LGT) :: isok
 INTEGER(I4B) :: jj, mynrow
 
-#include "./localNodeError.inc"
+#include "./include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 CALL AssertError1(obj%isInitiated(), myName, &
                   "STScalarField_:: obj is not initiated")
 
-IF (storageFMT .EQ. DOF_FMT) THEN
+IF (storageFMT .EQ. TypeFieldOpt%storageFormatDOF) THEN
   nrow = SIZE(globalNode)
   ncol = obj%timeCompo
 
@@ -223,24 +232,30 @@ isok = SIZE(VALUE, 2) .GE. ncol
 CALL AssertError1(isok, myName, "Number of cols in not enough")
 #endif
 
-IF (obj%engine%chars() .EQ. "NATIVE_SERIAL") THEN
+isok = obj%engine%INDEX("NATIVE") .EQ. math%one_i
+IF (isok) THEN
   CALL GetValue_(obj=obj%realVec, dofobj=obj%dof, idof=obj%idofs, &
                  VALUE=VALUE, nrow=nrow, ncol=ncol, storageFMT=storageFMT, &
                  nodenum=globalNode)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 END IF
 
-IF (storageFMT .EQ. DOF_FMT) THEN
+IF (storageFMT .EQ. TypeFieldOpt%storageFormatDOF) THEN
   nrow = SIZE(globalNode)
   ncol = obj%timeCompo
 
-  !$OMP PARALLEL DO PRIVATE(jj, mynrow)
+!$OMP PARALLEL DO PRIVATE(jj, mynrow)
   DO jj = 1, ncol
     CALL obj%Get(globalNode=globalNode, islocal=islocal, VALUE=VALUE(:, jj), &
                  tsize=mynrow, timeCompo=jj)
   END DO
-  !$OMP END PARALLEL DO
+!$OMP END PARALLEL DO
 
   RETURN
 END IF
@@ -263,10 +278,12 @@ END PROCEDURE obj_Get3
 
 MODULE PROCEDURE obj_Get4
 CHARACTER(*), PARAMETER :: myName = "obj_Get4()"
+LOGICAL(LGT) :: isok
 
-#include "./localNodeError.inc"
+#include "./include/localNodeError.F90"
 
-IF (obj%engine%chars() .NE. "NATIVE_SERIAL") THEN
+isok = obj%engine%INDEX("NATIVE") .EQ. math%one_i
+IF (isok) THEN
 
   CALL GetValue_(obj=obj%realVec, dofobj=obj%dof, ivar=1, &
                  idof=timeCompo, VALUE=VALUE, tsize=tsize, &
@@ -297,7 +314,7 @@ MODULE PROCEDURE obj_Get5
 CHARACTER(*), PARAMETER :: myName = "obj_Get5()"
 INTEGER(I4B) :: indx
 
-#include "./localNodeError.inc"
+#include "./include/localNodeError.F90"
 
 indx = GetNodeLoc(obj=obj%dof, nodenum=globalNode, idof=timeCompo)
 CALL obj%GetSingle(indx=indx, VALUE=VALUE)
@@ -313,116 +330,18 @@ CHARACTER(*), PARAMETER :: myName = "obj_Get6()"
 REAL(DFP), ALLOCATABLE :: v(:, :)
 INTEGER(I4B) :: nrow, ncol
 
-nrow = obj%timeCompo
-ncol = SIZE(globalNode)
+! v(j, a): node globalNode(j), time component a (easifemBase layout)
+nrow = SIZE(globalNode)
+ncol = obj%timeCompo
 ALLOCATE (v(nrow, ncol))
 
 CALL obj%Get(VALUE=v, nrow=nrow, ncol=ncol, globalNode=globalNode, &
-             islocal=islocal, storageFMT=NODES_FMT)
+             islocal=islocal, storageFMT=TypeField%storageFormatDOF)
 
 VALUE = NodalVariable(v, TypeFEVariableScalar, TypeFEVariableSpaceTime)
 
 DEALLOCATE (v)
 END PROCEDURE obj_Get6
-
-!----------------------------------------------------------------------------
-!                                                                        Get
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_Get7
-! CALL obj%Get(ivar=1_I4B, idof=timeCompo, VALUE=VALUE, ivar_value=1_I4B, &
-!              idof_value=timeCompo)
-! END PROCEDURE obj_Get7
-
-!----------------------------------------------------------------------------
-!                                                                     Get
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_Get8
-! #ifdef DEBUG_VER
-! CHARACTER(*), PARAMETER :: myName = "obj_Get8()"
-! #endif
-!
-! INTEGER(I4B) :: s(3), tsize, p(3)
-! REAL(DFP), POINTER :: realvec(:)
-!
-! #ifdef DEBUG_VER
-!
-! CALL AssertError1(obj%isInitiated(), myName, &
-!                   "STScalarField_:: obj is not initiated")
-!
-! CALL AssertError1(VALUE%isInitiated(), myName, &
-!                   "STScalarField_:: value is not initiated")
-!
-! #endif
-!
-! s = GetNodeLoc(obj=obj%dof, idof=idof)
-!
-! SELECT TYPE (VALUE)
-!
-! ! TYPE IS (ScalarField_)
-! !
-! !   realvec => VALUE%GetPointer()
-! !   CALL obj%GetMultiple(istart=s(1), iend=s(2), stride=s(3), VALUE=realvec, &
-! !                        tsize=tsize)
-! !   realvec => NULL()
-!
-! TYPE IS (STScalarField_)
-!
-!   p = GetNodeLoc(obj=VALUE%dof, idof=idof_value)
-!   realvec => VALUE%GetPointer()
-!
-!   CALL obj%GetMultiple(istart=s(1), iend=s(2), stride=s(3), VALUE=realvec, &
-!                       istart_value=p(1), iend_value=p(2), stride_value=p(3), &
-!                        tsize=tsize)
-!   realvec => NULL()
-!
-! TYPE IS (VectorField_)
-!
-!   p = GetNodeLoc(obj=VALUE%dof, idof=idof_value)
-!   realvec => VALUE%GetPointer()
-!
-!   CALL obj%GetMultiple(istart=s(1), iend=s(2), stride=s(3), VALUE=realvec, &
-!                       istart_value=p(1), iend_value=p(2), stride_value=p(3), &
-!                        tsize=tsize)
-!   realvec => NULL()
-!
-! ! TYPE IS (STVectorField_)
-!
-!   ! p = GetNodeLoc(obj=VALUE%dof, idof=idof_value)
-!   ! realvec => VALUE%GetPointer()
-!   !
-!   ! CALL obj%GetMultiple(istart=s(1), iend=s(2), stride=s(3), VALUE=realvec, &
-!   !                     istart_value=p(1), iend_value=p(2), stride_value=p(3), &
-!   !                      tsize=tsize)
-!   ! realvec => NULL()
-!
-! ! TYPE IS (ScalarFieldLis_)
-! !   CALL VALUE%Set(ivar=1, idof=1, VALUE=obj, ivar_value=ivar, idof_value=idof)
-!
-! TYPE IS (STScalarFieldLis_)
-!   CALL VALUE%Set(ivar=1, idof=idof_value, VALUE=obj, ivar_value=ivar, &
-!                  idof_value=idof)
-!
-! TYPE IS (VectorFieldLis_)
-!   CALL VALUE%Set(ivar=1, idof=idof_value, VALUE=obj, ivar_value=ivar, &
-!                  idof_value=idof)
-!
-! CLASS DEFAULT
-!   CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                     '[INTENRAL ERROR] :: No case found for the type of value')
-!   RETURN
-! END SELECT
-!
-! END PROCEDURE obj_Get8
-
-!----------------------------------------------------------------------------
-!                                                              GetTimeCompo
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetTimeCompo
-ans = obj%timeCompo
-END PROCEDURE obj_GetTimeCompo
 
 !----------------------------------------------------------------------------
 !                                                           GetFEVariable

@@ -14,115 +14,126 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 15 July 2021
-! summary: This module defines [[MatrixField_]] class
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-15
+! summary: Native serial finite element matrix field
 !
-!# Introduction
+! This module defines [[MatrixField_]], the native implementation of
+! [[AbstractMatrixField_]]. It stores a global finite element matrix
+! (tangent, stiffness, mass) in a CSR matrix and uses the
+! `NATIVE_SERIAL` engine.
 !
-! - This module defines [[MatrixField_]] class
-! - It is designed for handling the tangent matrix in FEM
-!
-!@note
-! [[MatrixField_]] uses `NATIVE_SERIAL` engine for handling the
-! global tangent matrices.
-!@endnote
+! A [[MatrixField_]] is created from a node field, for example a
+! [[ScalarField_]] or a [[VectorField_]]. The degrees of freedom and the
+! sparsity pattern come from the FEDOF of that node field.
 
 MODULE MatrixField_Class
-USE GlobalData, ONLY: I4B, DFP, LGT, DOF_FMT
-USE HDF5File_Class, ONLY: HDF5File_
-USE ExceptionHandler_Class, ONLY: e
 USE AbstractField_Class, ONLY: AbstractField_
-USE AbstractNodeField_Class, ONLY: AbstractNodeField_
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixField_
-USE FEDOF_Class, ONLY: FEDOF_, FEDOFPointer_
-USE DirichletBC_Class, ONLY: DirichletBC_, DirichletBCPointer_
-USE TimeFEDOF_Class, ONLY: TimeFEDOF_, TimeFEDOFPointer_
+USE AbstractNodeField_Class, ONLY: AbstractNodeField_
 USE BaseType, ONLY: CSRMatrix_
-
+USE BaseType, ONLY: math => TypeMathOpt
+USE DirichletBC_Class, ONLY: DirichletBC_
+USE DirichletBC_Class, ONLY: DirichletBCPointer_
+USE ExceptionHandler_Class, ONLY: e
+USE FEDOF_Class, ONLY: FEDOF_
+USE FEDOF_Class, ONLY: FEDOFPointer_
+USE FieldOpt_Class, ONLY: TypeFieldOpt
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: DOF_FMT
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
+USE TimeFEDOF_Class, ONLY: TimeFEDOF_
+USE TimeFEDOF_Class, ONLY: TimeFEDOFPointer_
 IMPLICIT NONE
-
 PRIVATE
-
-CHARACTER(*), PRIVATE, PARAMETER :: modName = "MatrixField_Class"
-INTEGER(I4B), PRIVATE, PARAMETER :: IPAR_LENGTH = 14
-INTEGER(I4B), PRIVATE, PARAMETER :: FPAR_LENGTH = 14
-INTEGER(I4B), PARAMETER :: mystorageformat = DOF_FMT
 
 PUBLIC :: MatrixField_
 PUBLIC :: MatrixFieldPointer_
-PUBLIC :: MatrixFieldInitiate
+PUBLIC :: MatrixFieldAllocate
 PUBLIC :: MatrixFieldDeallocate
 PUBLIC :: MatrixFieldDisplay
-PUBLIC :: MatrixFieldImport
-PUBLIC :: MatrixFieldExport
-PUBLIC :: MatrixFieldAllocate
-PUBLIC :: MatrixFieldApplyDirichletBC
+
+INTEGER(I4B), PARAMETER :: MYSTORAGEFORMAT = TypeFieldOpt%storageFormatDOF
+INTEGER(I4B), PRIVATE, PARAMETER :: IPAR_LENGTH = 14
+INTEGER(I4B), PRIVATE, PARAMETER :: FPAR_LENGTH = 14
 
 !----------------------------------------------------------------------------
-!                                                               MSRSparsity_
+!                                                   MatrixFieldPrecondition_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 13 June 2021
-! summary: User data type for handling the preconditioning of [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-06-13
+! summary: Preconditioning matrix of a matrix field
 !
-!# Introduction
+! This type stores the preconditioning matrix of [[MatrixField_]]. It is
+! meant for internal use. The storage depends on the preconditioner and
+! on the linear solver library. Incomplete LU preconditioners (ILUT and
+! its variants) are stored in the Modified Sparse Row (MSR) format of
+! the Sparsekit library.
 !
-! This is a data type for storing the the precondition matrix.
-! The storage pattern of the precondition matrix depends upon the type of
-! preconditioning. For example, ILU type preconditioners are stored in
-! modified sparse row by sparseKit library. In this way, storage also depends
-! upon the linear solver library. That is why it is better to hide the
-! preconditioner from user. More details about the MSR format is given as
-! follows.
+! In the MSR format, with n rows and nnz = number of nonzeros + 1:
 !
-! We have used Modified Sparse Row, which is used by Sparsekit lib to store
-! the precondition matrix, this data type is meant to be used internally only.
-! The precondition matrix that will be stored inside it is mainly ILUT.
-! User should not worry about this data type.
+!- A(1:n) contains the diagonal of the matrix.
+!- A(n+2:nnz) contains the off-diagonal entries, stored row by row.
+!- JA(n+2:nnz) contains their column indices.
+!- JA(1:n+1) points to the beginning of each row in A and JA.
+!  For i <= n + 1, JA(i) is the start of row i.
 !
-! ```fortran
-! INTEGER :: JA( : )
-! REAL :: A( : )
-! ```
-!
-! - `A(1:n)` contains the diagonal of the matrix.
-! - `A(n+2:nnz)` contains the nondiagonal elements of the matrix, stored
-! ROWWISE.
-! - `JA(n+2:nnz)`  contains their column indices
-! - `JA(1:n+1)` Contains the pointer array for the nondiagonal, elements in
-! A(n+1:nnz) and JA(n+2:nnz), i.e., for `i .LE. n+1` `JA(i)` points to
-! beginning of row i in arrays A, JA.
-! - Here, nnz = number of nonzero elements+1
+! See also: [[MatrixField_]]
 
 TYPE :: MatrixFieldPrecondition_
-  LOGICAL(LGT) :: isInitiated = .FALSE.
-  INTEGER(I4B) :: PmatName = 0
-  INTEGER(I4B) :: nnz = 0
-  INTEGER(I4B) :: ncol = 0
-  INTEGER(I4B) :: nrow = 0
-  INTEGER(I4B) :: lfil = 0
-  INTEGER(I4B) :: mbloc = 0
-  REAL(DFP) :: alpha = 0.0_DFP
-  REAL(DFP) :: droptol = 0.0_DFP
-  REAL(DFP) :: permtol = 0.0_DFP
+  LOGICAL(LGT) :: isInitiated = math%no
+  !! True if the preconditioner is initiated
+  INTEGER(I4B) :: pmatName = math%zero_i
+  !! Name (kind) of the preconditioner
+  INTEGER(I4B) :: nnz = math%zero_i
+  !! Number of entries in A and JA
+  INTEGER(I4B) :: ncol = math%zero_i
+  !! Number of columns
+  INTEGER(I4B) :: nrow = math%zero_i
+  !! Number of rows
+  INTEGER(I4B) :: lfil = math%zero_i
+  !! Fill-in parameter of ILUT and ILUK
+  INTEGER(I4B) :: mbloc = math%zero_i
+  !! Block size for the permutation of ILUTP and ILUDP
+  REAL(DFP) :: alpha = math%zero
+  !! Diagonal compensation parameter of ILUD and ILUDP
+  REAL(DFP) :: droptol = math%zero
+  !! Drop tolerance
+  REAL(DFP) :: permtol = math%zero
+  !! Permutation tolerance
   REAL(DFP), ALLOCATABLE :: A(:)
+  !! Values in MSR format
   INTEGER(I4B), ALLOCATABLE :: JA(:)
+  !! Column indices and row pointers in MSR format
   INTEGER(I4B), ALLOCATABLE :: IA(:)
+  !! Row pointers
   INTEGER(I4B), ALLOCATABLE :: JU(:)
+  !! Pointers to the diagonal of U
   INTEGER(I4B), ALLOCATABLE :: IPERM(:)
+  !! Permutation of the columns
   INTEGER(I4B), ALLOCATABLE :: LEVS(:)
+  !! Fill levels of ILUK
 END TYPE MatrixFieldPrecondition_
 
 !----------------------------------------------------------------------------
 !                                               MatrixFieldPreconditionCopy
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Copy a preconditioner
+!
+! This routine copies all components of `obj2` into `obj`.
+
 INTERFACE
   MODULE SUBROUTINE MatrixFieldPreconditionCopy(obj, obj2)
     TYPE(MatrixFieldPrecondition_), INTENT(INOUT) :: obj
+    !! preconditioner to copy into
     TYPE(MatrixFieldPrecondition_), INTENT(IN) :: obj2
+    !! preconditioner to copy from
   END SUBROUTINE MatrixFieldPreconditionCopy
 END INTERFACE
 
@@ -130,214 +141,254 @@ END INTERFACE
 !                                                              MatrixField_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 15 July 2021
-! summary: This is native implementation of finite element tangent matrices.
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-15
+! summary: Native serial finite element matrix
 !
-!{!pages/docs-api/MatrixField/MatrixField_.md!}
+! [[MatrixField_]] stores a global finite element matrix in the CSR
+! matrix `mat`. Its rows and columns are the degrees of freedom of a
+! node field, stored in `DOF_FMT`. The index of node `i` and degree of
+! freedom `j` is `(j - 1) * tNodes + i`.
+!
+! An instance is created by [[obj_Initiate1]] from a [[ScalarField_]],
+! a [[VectorField_]] or another [[MatrixField_]].
+!
+! Dirichlet boundary conditions are applied by [[obj_ApplyDirichletBC1]].
+! It stores the Dirichlet degrees of freedom in `dbcPtrs` and the
+! columns of `mat` for these degrees of freedom in `submat`. Then
+! [[obj_ApplyDirichletBCToRHS]] uses `submat` to correct the rhs.
+!
+! Changes:
+!   - 2026-12-05: Removed `GetDirichletBCSubMat` and `SetFromSTMatrix`
+!     (easifem/classes#710).
+!
+! See also: [[AbstractMatrixField_]], [[CSRMatrix_]]
 
 TYPE, EXTENDS(AbstractMatrixField_) :: MatrixField_
-  LOGICAL(LGT) :: isRectangle = .FALSE.
+  LOGICAL(LGT) :: isRectangle = math%no
   !! True if the matrix is a rectangle matrix
-  LOGICAL(LGT) :: isSubmatInit = .FALSE.
+  LOGICAL(LGT) :: isSubmatInit = math%no
   !! True if the submatrix is initiated
-  INTEGER(I4B) :: tdbcPtrs = 0
-  !! total size of dbcptrs
-  INTEGER(I4B) :: tsubIndices = 0
-  !! total size of subindices
+  INTEGER(I4B) :: tdbcPtrs = math%zero_i
+  !! Number of Dirichlet degrees of freedom in `dbcPtrs`
+  INTEGER(I4B) :: tsubIndices = math%zero_i
+  !! Number of entries in `subIndices`
   TYPE(CSRMatrix_) :: mat
-  !! main matrix
+  !! Main csr sparse matrix which is formed internally
   TYPE(MatrixFieldPrecondition_) :: pmat
-  !! Preconditioner
+  !! Preconditioner, formed internallly
   TYPE(CSRMatrix_) :: submat
-  !! Submatrix of columns
-  !! this is used to apply Dirichlet boundary condition
-  !! to rhs of the problem
+  !! Columns of `mat` for the Dirichlet degrees of freedom, used to
+  !! apply the Dirichlet boundary condition to the rhs
   INTEGER(I4B), ALLOCATABLE :: dbcPtrs(:)
-  !! Dirichlet nodes numbers
+  !! Dirichlet degrees of freedom (columns of `mat`)
   INTEGER(I4B), ALLOCATABLE :: subIndices(:)
-  !! Indices of dirichlet boundary condition submatrix in
-  !! matrix field
+  !! Indices of the entries of `submat` in `mat`
 
 CONTAINS
-  PRIVATE
-
-  ! CONSTRUCTOR:
   ! @ConstructorMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate1 => obj_Initiate1
+  !! Initiate matrix from a node field or another matrix field
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate2 => obj_Initiate2
-  !! Initiate by copying other object
+  !! Initiate matrix from a row and a column node field
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Deallocate the field
   FINAL :: obj_Final
   !! Deallocate the field
 
-  ! IO:
   !@IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Display the field
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-  !! Import from hdf5 file
+  !! Import from an HDF5 file
   PROCEDURE, PUBLIC, PASS(obj) :: ImportPmat => obj_ImportPmat
-  !! Import from hdf5 file
+  !! Import the preconditioner from an HDF5 file
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-  !! export matrix field in hdf5file_
+  !! Export to an HDF5 file
   PROCEDURE, PUBLIC, PASS(obj) :: ExportPmat => obj_ExportPmat
-  !! export PMat
+  !! Export the preconditioner to an HDF5 file
   PROCEDURE, PUBLIC, PASS(obj) :: SPY => obj_SPY
-  !! Get the sparsity pattern in various file formats
+  !! Plot the sparsity pattern in various file formats
 
-  ! GET:
+  ! Deferred methods from AbstractMatrixField and AbstractField
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalPhysicalVars => &
+    obj_GetTotalPhysicalVars
+  !! Get the number of physical variables
+  PROCEDURE, PUBLIC, PASS(obj) :: GetPhysicalNames => &
+    obj_GetPhysicalNames
+  !! Get the names of the physical variables
+  PROCEDURE, PUBLIC, PASS(obj) :: GetSpaceCompo => obj_GetSpaceCompo
+  !! Get the space components of the physical variables
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTimeCompo => obj_GetTimeCompo
+  !! Get the time components of the physical variables
+  PROCEDURE, PUBLIC, PASS(obj) :: GetStorageFMT => obj_GetStorageFMT
+  !! Get the storage format of the matrix field
+
   !@GetMethods
-
   PROCEDURE, PUBLIC, PASS(obj) :: IsSubmatInitiated => &
     obj_IsSubmatInitiated
-  !! Returns the status of submatrix initiation
+  !! True if the Dirichlet submatrix is initiated
   PROCEDURE, PUBLIC, PASS(obj) :: Size => obj_Size
-  !! Returns the size of the matrix
+  !! Get the size of the matrix
   PROCEDURE, PUBLIC, PASS(obj) :: Shape => obj_Shape
-  !! Returns the shape of the matrix
+  !! Get the shape of the matrix
   PROCEDURE, PUBLIC, PASS(obj) :: Get1 => obj_Get1
-  !! Get the matrix in rank-2 array
-  !! filter: globalNode(:)
+  !! Get an element matrix
   PROCEDURE, PUBLIC, PASS(obj) :: Get2 => obj_Get2
-  !! Get a single value
-  !! filter: idof, jdof, iNodeNum, jNodeNum
+  !! Get a single entry by node and dof
   PROCEDURE, PUBLIC, PASS(obj) :: Get3 => obj_Get3
-  !! Get the multiple values
-  !! Filter: iNodeNum(:), jNodeNum(:), ivar, jvar
+  !! Get the block of two physical variables
   PROCEDURE, PUBLIC, PASS(obj) :: Get4 => obj_Get4
-  !! Get the multiple values
-  !! Filter: iNodeNum(:), jNodeNum(:), ivar, jvar
-  !! idof, jdof
+  !! Get the block of two degrees of freedom
   PROCEDURE, PUBLIC, PASS(obj) :: Get5 => obj_Get5
-  !! Get a single value
+  !! Get a single entry by physical variable and dof
   PROCEDURE, PUBLIC, PASS(obj) :: Get6 => obj_Get6
-  !! Get a single value
+  !! Get a single entry by space and time components
   PROCEDURE, PUBLIC, PASS(obj) :: Get7 => obj_Get7
-  !! Get multiple values
+  !! Get a block of nodes and components
 
-  ! GET:
   ! @GetRowMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow1 => obj_GetRow1
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetRow2 => obj_GetRow2
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetRow3 => obj_GetRow3
+  !! Get a row given by node and dof
+  PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: GetRow2 => obj_GetRow2
+  !! Get a row given by node, physical variable and dof
+  PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: GetRow3 => obj_GetRow3
+  !! Get a row given by node and components
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow4 => obj_GetRow4
+  !! Get rows of a node for several time components
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow5 => obj_GetRow5
+  !! Get rows of a node for several space components
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow6 => obj_GetRow6
+  !! Get rows of several nodes and time components
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow7 => obj_GetRow7
+  !! Get rows of several nodes and space components
 
-  ! GET:
   ! @GetColMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn1 => obj_GetColumn1
+  !! Get a column given by node and dof
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn2 => obj_GetColumn2
+  !! Get a column given by node, physical variable and dof
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn3 => obj_GetColumn3
+  !! Get a column given by node and components
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn4 => obj_GetColumn4
+  !! Get columns of a node for several time components
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn5 => obj_GetColumn5
+  !! Get columns of a node for several space components
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn6 => obj_GetColumn6
+  !! Get columns of several nodes and time components
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn7 => obj_GetColumn7
+  !! Get columns of several nodes and space components
 
-  ! SET:
   ! @SetMethods
-
-  PROCEDURE, PASS(obj) :: Set1 => obj_Set1
-  !! Set multiple value by using a rank-2 matrix
-  PROCEDURE, PASS(obj) :: Set2 => obj_Set2
-  !! Set multiple value by using a constant scalar
-  PROCEDURE, PASS(obj) :: Set3 => obj_Set3
-  !! Set a single value
-  PROCEDURE, PASS(obj) :: Set4 => obj_Set4
-  !! Set multiple values by using rank-2 array
-  PROCEDURE, PASS(obj) :: Set5 => obj_Set5
-  !! Set multiple values by using rank-2 array
-  PROCEDURE, PASS(obj) :: Set6 => obj_Set6
-  !! Set a single value
-  PROCEDURE, PASS(obj) :: Set7 => obj_Set7
-  !! Set a single value
-  PROCEDURE, PASS(obj) :: Set8 => obj_Set8
-  !! Set multiple values by using a scalar value
-  PROCEDURE, PASS(obj) :: Set9 => obj_Set9
-  !! Set multiple values by using a scalar value
-  PROCEDURE, PASS(obj) :: Set10 => obj_Set10
-  !! Set multiple values by using a scalar value
-  PROCEDURE, PASS(obj) :: Set11 => obj_Set11
-  !! Add or set by using a MatrixField_
-  PROCEDURE, PUBLIC, PASS(obj) :: SetFromSTMatrix => obj_SetFromSTMatrix
+  PROCEDURE, PUBLIC, PASS(obj) :: Set1 => obj_Set1
+  !! Set an element matrix
+  PROCEDURE, PUBLIC, PASS(obj) :: Set2 => obj_Set2
+  !! Set all entries, or a block of nodes, to a scalar
+  PROCEDURE, PUBLIC, PASS(obj) :: Set3 => obj_Set3
+  !! Set a single entry by node and dof
+  PROCEDURE, PUBLIC, PASS(obj) :: Set4 => obj_Set4
+  !! Set the block of two physical variables
+  PROCEDURE, PUBLIC, PASS(obj) :: Set5 => obj_Set5
+  !! Set the block of two degrees of freedom
+  PROCEDURE, PUBLIC, PASS(obj) :: Set6 => obj_Set6
+  !! Set a single entry by physical variable and dof
+  PROCEDURE, PUBLIC, PASS(obj) :: Set7 => obj_Set7
+  !! Set a single entry by space and time components
+  PROCEDURE, PUBLIC, PASS(obj) :: Set8 => obj_Set8
+  !! Set a block of nodes and components to a scalar
+  PROCEDURE, PUBLIC, PASS(obj) :: Set9 => obj_Set9
+  !! Set a block of nodes and time components to a scalar
+  PROCEDURE, PUBLIC, PASS(obj) :: Set10 => obj_Set10
+  !! Set a block of nodes and space components to a scalar
+  PROCEDURE, PUBLIC, PASS(obj) :: Set11 => obj_Set11
+  !! Set or add another matrix field
   PROCEDURE, PUBLIC, PASS(obj) :: SetToSTMatrix => obj_SetToSTMatrix
+  !! Set a space matrix into a time block of `obj`
 
   ! SET:
   ! @SetRowMethods
   PROCEDURE, PUBLIC, PASS(obj) :: SetRow1 => obj_SetRow1
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetRow2 => obj_SetRow2
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetRow3 => obj_SetRow3
+  !! Set a row given by node and dof
+  PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: SetRow2 => obj_SetRow2
+  !! Set a row given by node, physical variable and dof
+  PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: SetRow3 => obj_SetRow3
+  !! Set a row given by node and components
   PROCEDURE, PUBLIC, PASS(obj) :: SetRow4 => obj_SetRow4
+  !! Set rows of a node for several time components
   PROCEDURE, PUBLIC, PASS(obj) :: SetRow5 => obj_SetRow5
+  !! Set rows of a node for several space components
   PROCEDURE, PUBLIC, PASS(obj) :: SetRow6 => obj_SetRow6
+  !! Set rows of several nodes and time components
   PROCEDURE, PUBLIC, PASS(obj) :: SetRow7 => obj_SetRow7
+  !! Set rows of several nodes and space components
 
-  ! SET:
   ! @SetColMethods
   PROCEDURE, PUBLIC, PASS(obj) :: SetColumn1 => obj_SetColumn1
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetColumn2 => &
+  !! Set a column given by node and dof
+  PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: SetColumn2 => &
     obj_SetColumn2
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetColumn3 => &
+  !! Set a column given by node, physical variable and dof
+  PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: SetColumn3 => &
     obj_SetColumn3
+  !! Set a column given by node and components
   PROCEDURE, PUBLIC, PASS(obj) :: SetColumn4 => obj_SetColumn4
+  !! Set columns of a node for several time components
   PROCEDURE, PUBLIC, PASS(obj) :: SetColumn5 => obj_SetColumn5
+  !! Set columns of a node for several space components
   PROCEDURE, PUBLIC, PASS(obj) :: SetColumn6 => obj_SetColumn6
+  !! Set columns of several nodes and time components
   PROCEDURE, PUBLIC, PASS(obj) :: SetColumn7 => obj_SetColumn7
+  !! Set columns of several nodes and space components
 
-  ! GET:
   ! @MatvecMethods
-  PROCEDURE, PASS(obj) :: Matvec1 => obj_Matvec1
-  !! Matrix vector multiplication
-  PROCEDURE, PASS(obj) :: Matvec2 => obj_Matvec2
-  !! Matrix vector multiplication
+  PROCEDURE, PUBLIC, PASS(obj) :: Matvec1 => obj_Matvec1
+  !! Matrix vector multiplication with Fortran arrays
+  PROCEDURE, PUBLIC, PASS(obj) :: Matvec2 => obj_Matvec2
+  !! Matrix vector multiplication with node fields
 
-  ! GET:
   ! @LUSolveMethods
-  PROCEDURE, PASS(obj) :: ILUSOLVE1 => obj_ILUSOLVE1
-  !! Solve (LU) sol = rhs
+  PROCEDURE, PUBLIC, PASS(obj) :: ILUSOLVE1 => obj_ILUSOLVE1
+  !! Solve (LU) sol = rhs with Fortran arrays
+  PROCEDURE, PUBLIC, PASS(obj) :: ILUSOLVE2 => obj_ILUSOLVE2
+  !! Solve (LU) sol = rhs with node fields
 
-  PROCEDURE, PASS(obj) :: ILUSOLVE2 => obj_ILUSOLVE2
-  !! Solve (LU) sol = rhs
-
-  ! SET:
   ! @PreconditionMethods
   ! PROCEDURE, PUBLIC, PASS(obj) :: SetPrecondition => obj_SetPrecondition
   !! Building precondition matrix
   PROCEDURE, PUBLIC, PASS(obj) :: GetPrecondition => obj_GetPrecondition
-  !! Get the precondition matrix
-  PROCEDURE, PUBLIC, PASS(obj) :: ReversePermutation => obj_ReversePermutation
+  !! Get the preconditioning matrix
+  PROCEDURE, PUBLIC, PASS(obj) :: ReversePermutation => &
+    obj_ReversePermutation
+  !! Undo the permutation of the preconditioner
 
-  ! GET:
   ! @DiagonalMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetDiagonal => obj_GetDiagonal
+  !! Get the diagonal of the matrix
 
-  ! GET:
   ! @DiagonalScalingMethods
   PROCEDURE, PUBLIC, PASS(obj) :: DiagonalScaling => obj_DiagonalScaling
+  !! Scale the matrix by a diagonal
 
-  ! GET:
   ! @SpectralMethods
   PROCEDURE, PUBLIC, PASS(obj) :: SymSchurLargestEigenVal => &
     obj_SymSchurLargestEigenVal
-
+  !! Largest eigenvalues of a symmetric Schur complement
   PROCEDURE, PUBLIC, PASS(obj) :: SymLargestEigenVal => &
     obj_SymLargestEigenVal
+  !! Largest eigenvalues of a symmetric matrix
 
-  ! SET:
   ! @DBCMethods
-  PROCEDURE, PASS(obj) :: ApplyDirichletBC1 => obj_ApplyDirichletBC1
+  PROCEDURE, PUBLIC, PASS(obj) :: ApplyDirichletBC1 => obj_ApplyDirichletBC1
+  !! Apply the Dirichlet boundary condition to the matrix
   GENERIC, PUBLIC :: ApplyDirichletBC => ApplyDirichletBC1
-
+  !! Generic method to apply the Dirichlet boundary condition
   PROCEDURE, PUBLIC, PASS(obj) :: ApplyDirichletBCtoRHS => &
     obj_ApplyDirichletBCToRHS
-  PROCEDURE, PUBLIC, PASS(obj) :: GetDirichletBCSubMat => &
-    obj_GetDirichletBCSubMat
+  !! Apply the Dirichlet boundary condition to a rhs
 
-  ! GET:
   ! @UnaryMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Scal => obj_Scal
+  !! Scale the matrix, `obj` = a * `obj`
 
 END TYPE MatrixField_
 
@@ -345,160 +396,58 @@ END TYPE MatrixField_
 !                                                     MatrixFieldPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-15
+! summary: Pointer to a matrix field
+!
+! This type holds a pointer to a [[MatrixField_]], so that arrays of
+! matrix fields of different child classes can be built.
+
 TYPE :: MatrixFieldPointer_
   CLASS(MatrixField_), POINTER :: ptr => NULL()
+  !! pointer to a matrix field
 END TYPE MatrixFieldPointer_
-
-!----------------------------------------------------------------------------
-!                                    SetMatrixFieldParam@sConstructorMethods
-!----------------------------------------------------------------------------
-
-!> authors: Vikas Sharma, Ph. D.
-! date: 20 July 2021
-! summary: This routine Sets the parameter for creating MatrixField_
-
-! INTERFACE
-!   MODULE SUBROUTINE SetMatrixFieldParam( &
-!     param, name, matrixProp, engine, spaceCompo, timeCompo, fieldType, &
-!     comm, local_n, global_n)
-!     TYPE(ParameterList_), INTENT(INOUT) :: param
-!     !! Options to create [[MatrixField_]] will be stored in this
-!     CHARACTER(*), INTENT(IN) :: name
-!     !! Name of the matrix field
-!     CHARACTER(*), INTENT(IN) :: matrixProp
-!     !! Matrix property, "SYM" or "UNSYM"
-!     CHARACTER(*), INTENT(IN) :: engine
-!     !! "NATIVE_SERIE"
-!     !! "LIS_OMP"
-!     !! "LIS_MPI"
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: spaceCompo
-!     !! Number of space-components, see [[DOF_]]
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: timeCompo
-!     !! Number of time-components, see [[DOF_]]
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fieldType
-!     !! fieldType can be following
-!     !! FIELD_TYPE_NORMAL
-!     !! FIELD_TYPE_CONSTANT
-!     !! FIELD_TYPE_CONSTANT_SPACE
-!     !! FIELD_TYPE_CONSTANT_TIME
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: comm
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: local_n
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: global_n
-!   END SUBROUTINE SetMatrixFieldParam
-! END INTERFACE
-
-!----------------------------------------------------------------------------
-!                           SetMatrixFieldPrecondParam@sConstructorMethods
-!----------------------------------------------------------------------------
-
-!> authors: Vikas Sharma, Ph. D.
-! date: 20 July 2021
-! summary: This routine Sets the parameter for precondition of MatrixField_
-
-! INTERFACE
-!   MODULE SUBROUTINE SetMatrixFieldPrecondParam( &
-!     param, name, engine, lfil, mbloc, droptol, permtol, alpha, comm, &
-!     local_n, global_n)
-!     TYPE(ParameterList_), INTENT(INOUT) :: param
-!     !! Options to create precondition of [[MatrixField_]]
-!     INTEGER(I4B), INTENT(IN) :: name
-!     !! Name of precondition
-!     CHARACTER(*), INTENT(IN) :: engine
-!     !! "NATIVE_SERIE"
-!     !! "LIS_OMP"
-!     !! "LIS_MPI"
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: lfil
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: mbloc
-!     REAL(DFP), OPTIONAL, INTENT(IN) :: droptol
-!     !! Droptoleranace
-!     REAL(DFP), OPTIONAL, INTENT(IN) :: permtol
-!     !! permutation tolerance
-!     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: comm
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: local_n
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: global_n
-!   END SUBROUTINE SetMatrixFieldPrecondParam
-! END INTERFACE
-
-!----------------------------------------------------------------------------
-!                            SetRectangleMatrixFieldParam@ConstructorMethods
-!----------------------------------------------------------------------------
-
-!> authors: Vikas Sharma, Ph. D.
-! date: 4 Nov 2022
-! summary: This routine Sets the parameter for creating
-! Rectangle [[MatrixField_]]
-!
-!# Introduction
-!
-! - This routine Sets the essential parameter for initiating
-! an instance of [[MatrixField_]], which is rectangle.
-! - Such matrices are used in Mixed finite element formulations
-! - The results will be returned in `param`
-! - After getting `param` user can call initiate method
-!
-!@note
-! The size of `physicalVarNames`, `spaceCompo`, and `timeCompo` should be
-! the same and equal to 2.
-!@endnote
-
-! INTERFACE
-!   MODULE SUBROUTINE SetRectangleMatrixFieldParam( &
-!     param, name, matrixProp, physicalVarNames, spaceCompo, timeCompo, &
-!     engine, fieldType, comm, local_n, global_n)
-!     TYPE(ParameterList_), INTENT(INOUT) :: param
-!     !! Options to create [[BlockMatrixField_]] will be stored in this
-!     CHARACTER(*), INTENT(IN) :: name
-!     !! Name of the matrix field
-!     CHARACTER(*), INTENT(IN) :: matrixProp
-!     !! Matrix property, "SYM" or "UNSYM"
-!     CHARACTER(*), INTENT(IN) :: physicalVarNames(2)
-!     !! Name of physical variables
-!     INTEGER(I4B), INTENT(IN) :: spaceCompo(2)
-!     !! Number of space-components in each physicalVarNames, see [[DOF_]]
-!     INTEGER(I4B), INTENT(IN) :: timeCompo(2)
-!     !! Number of time-components in each physicalVarNames, see [[DOF_]]
-!     CHARACTER(*), OPTIONAL, INTENT(IN) :: engine
-!     !! "NATIVE_SERIE"
-!     !! "LIS_OMP"
-!     !! "LIS_MPI"
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fieldType
-!     !! fieldType can be following
-!     !! FIELD_TYPE_NORMAL <-- DEFAULT
-!     !! FIELD_TYPE_CONSTANT
-!     !! FIELD_TYPE_CONSTANT_SPACE
-!     !! FIELD_TYPE_CONSTANT_TIME
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: comm
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: local_n
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: global_n
-!   END SUBROUTINE SetRectangleMatrixFieldParam
-! END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                              Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 9 Oct 2021
-! summary: Deallocates the data stored inside [[MatrixFieldPrecondition_]]
-
-INTERFACE
-  MODULE SUBROUTINE Pmat_Deallocate(obj)
-    TYPE(MatrixFieldPrecondition_), INTENT(INOUT) :: obj
-  END SUBROUTINE Pmat_Deallocate
-END INTERFACE
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-09
+! summary: Deallocate a preconditioner
+!
+! This routine deallocates the arrays of [[MatrixFieldPrecondition_]]
+! and resets its scalar components to their default values.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/Deallocate_test_2.F90)
+!
+! See also: [[obj_Deallocate]]
 
 INTERFACE MatrixFieldDeallocate
-  MODULE PROCEDURE Pmat_Deallocate
+  MODULE SUBROUTINE Pmat_Deallocate(obj)
+    TYPE(MatrixFieldPrecondition_), INTENT(INOUT) :: obj
+    !! preconditioner
+  END SUBROUTINE Pmat_Deallocate
 END INTERFACE MatrixFieldDeallocate
 
 !----------------------------------------------------------------------------
 !                                                   Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Finalizer of a matrix field
+!
+! This finalizer calls [[obj_Deallocate]].
+!
+! See also: [[obj_Deallocate]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Final(obj)
     TYPE(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
   END SUBROUTINE obj_Final
 END INTERFACE
 
@@ -506,83 +455,160 @@ END INTERFACE
 !                                                Initiate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This routine initiates the Matrix Field
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Initiate a matrix field from a node field or a matrix field
 !
-!# Introduction
+! This routine deallocates `obj` and initiates it from `obj2`. First it
+! copies the data of [[AbstractField_]] (name, engine, FEDOF pointers)
+! from `obj2`. Then:
 !
-! This routine initiates the `obj` [[MatrixField_]] by copying contents
-! from `obj2`, an instance of chid class of [[AbstractField_]].
-! In this way we try to minimize the computation effort.
+!- If `obj2` is a node field, for example a [[ScalarField_]] or a
+!  [[VectorField_]], it creates a square CSR matrix. The matrix has one
+!  row per degree of freedom of `obj2`, in `DOF_FMT`. The matrix
+!  property is `"UNSYM"`, and the sparsity pattern comes from the FEDOF
+!  of `obj2`. All entries are zero.
+!- If `obj2` is a [[MatrixField_]], it copies `mat`, `submat`, `pmat`,
+!  `dbcPtrs` and `subIndices` from `obj2`. It also copies the Dirichlet
+!  state `tdbcPtrs`, `tsubIndices` and `isSubmatInit`.
+!  `ApplyDirichletBC()` on the copy then uses the stored `dbcPtrs`.
 !
-!@note
-! If `copyFull, copyStructure, usePointer` are absent then this subroutine,
-! copies the value of the matrix from obj2 to obj.
-!@endnote
+! `obj2` must be initiated.
 !
-!@note
-! However, in [[MatrixField_:mat]], it will not allocate space for
-! [[CSRSparsity_]] field of
-! [[CSRMatrix_]], that is [[CSRMatrix_:CSR]] field of [[MatrixField_:mat]].
-! Instead, it will use the obj2%mat%csr as the target for the pointer
-! obj%mat%csr.
-! In this way, there is no need to create multiple sparsity patterns
-! for the same domain.
-!@endnote
+! Changes:
+!   - 2026-11-09: The CSR matrix is created with `matrixProp` "UNSYM".
+!   - 2026-11-11: Set `rowFedof` and `colFedof` (square matrix) from `obj2`.
+!   - 2026-12-04: Copy `tdbcPtrs`, `tsubIndices` and `isSubmatInit`
+!     from a [[MatrixField_]] (easifem/classes#703).
 !
-!@todo
-! At present, the routine works for `copyFull=.TRUE., copyStructure=.TRUE.,
-! usePointer=.TRUE.`, which equivalent to the default behavior.
-! Add functionality for other options too.
-!@endtodo
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/Initiate_test_1.F90)
+!   from a scalar field
+! - [test 2](|classes|MatrixField/examples/Initiate_test_2.F90)
+!   from a vector field, and by copying
+! - [test 3](|classes|MatrixField/examples/Initiate_test_3.F90)
+!   twice, from different node fields
+! - [test 5](|classes|MatrixField/examples/Initiate_test_5.F90)
+!   by copying after the Dirichlet boundary condition
+!
+! See also: [[obj_Deallocate]], [[AbstractNodeField_]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Initiate2( &
+  MODULE SUBROUTINE obj_Initiate1( &
     obj, obj2, copyFull, copyStructure, usePointer)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field to initiate
     CLASS(AbstractField_), INTENT(INOUT) :: obj2
-    !! It should be an instance of MatrixField_
+    !! node field or matrix field, it must be initiated
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: copyFull
+    !! passed to AbstractFieldInitiate
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: copyStructure
+    !! passed to AbstractFieldInitiate
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: usePointer
-  END SUBROUTINE obj_Initiate2
+    !! passed to AbstractFieldInitiate
+  END SUBROUTINE obj_Initiate1
 END INTERFACE
 
-INTERFACE MatrixFieldInitiate
-  MODULE PROCEDURE obj_Initiate2
-END INTERFACE MatrixFieldInitiate
+!----------------------------------------------------------------------------
+!                                                Initiate@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-11-11
+! summary: Initiate a matrix field from a row and a column node field
+!
+! This routine makes the matrix `A` of `y = A x`.
+! `y = rowObj` and `x = colObj` are node fields.
+! `A` has `rowObj%SIZE()` rows and `colObj%SIZE()` columns.
+! Its storage is `"UNSYM"`.
+!
+! The steps are:
+!
+! 1. Deallocate `obj` if it is initiated.
+! 2. Copy the common data, for example the name and the engine, from
+!    `colObj`.
+! 3. Initiate the CSR matrix with the DOF of `rowObj` for the rows and
+!    the DOF of `colObj` for the columns.
+! 4. Set `isRectangle` to true if the number of rows and columns differ.
+! 5. Take `local_n` and `global_n` from `rowObj`.
+!    If they are zero, use the number of rows.
+! 6. Point `rowFedof` and `rowGeoFedof` to the FEDOF of `rowObj`.
+!    Point `colFedof` and `colGeoFedof` to the FEDOF of `colObj`.
+! 7. Set the sparsity pattern from the two FEDOF on the same mesh.
+!
+! `rowObj` and `colObj` must be initiated.
+! They must have the same engine and the same mesh.
+! They must not be a [[BlockNodeField_]].
+!
+! Changes:
+!   - 2026-12-04: Set `isRectangle`. Take `local_n` and `global_n` from
+!     `rowObj` instead of `colObj`.
+!
+! Examples
+!
+! - [test 4](|classes|MatrixField/examples/Initiate_test_4.F90)
+!
+! See also: [[obj_Initiate1]], [[FEDOF_]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Initiate2(obj, rowObj, colObj)
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field A of y = A * x
+    CLASS(AbstractNodeField_), INTENT(INOUT) :: rowObj
+    !! node field y; gives the rows of `obj`
+    CLASS(AbstractNodeField_), INTENT(INOUT) :: colObj
+    !! node field x; gives the columns, and the name and engine, of `obj`
+  END SUBROUTINE obj_Initiate2
+END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                              Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This routine deallocates the data stored inside the matrix
-
-INTERFACE
-  MODULE SUBROUTINE obj_Deallocate(obj)
-    CLASS(MatrixField_), INTENT(INOUT) :: obj
-  END SUBROUTINE obj_Deallocate
-END INTERFACE
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Deallocate a matrix field
+!
+! This routine deallocates `mat`, `submat`, `pmat`, `dbcPtrs` and
+! `subIndices`, and resets the other components to their default values.
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|MatrixField/examples/Deallocate_test_2.F90)
+!
+! See also: [[obj_Initiate1]]
 
 INTERFACE MatrixFieldDeallocate
-  MODULE PROCEDURE obj_Deallocate
+  MODULE SUBROUTINE obj_Deallocate(obj)
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
+  END SUBROUTINE obj_Deallocate
 END INTERFACE MatrixFieldDeallocate
 
 !----------------------------------------------------------------------------
 !                                             Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-INTERFACE
-  MODULE SUBROUTINE obj_Deallocate_ptr_vector(obj)
-    TYPE(MatrixFieldPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-  END SUBROUTINE obj_Deallocate_ptr_vector
-END INTERFACE
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Deallocate a vector of matrix field pointers
+!
+! This routine deallocates the matrix field of every pointer and then
+! the vector `obj`.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/Deallocate_test_2.F90)
+!
+! See also: [[obj_MatrixFieldAllocate1]]
 
 INTERFACE MatrixFieldDeallocate
-  MODULE PROCEDURE obj_Deallocate_ptr_vector
+  MODULE SUBROUTINE obj_Deallocate_ptr_vector(obj)
+    TYPE(MatrixFieldPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! vector of matrix field pointers
+  END SUBROUTINE obj_Deallocate_ptr_vector
 END INTERFACE MatrixFieldDeallocate
 
 !----------------------------------------------------------------------------
@@ -590,91 +616,159 @@ END INTERFACE MatrixFieldDeallocate
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2024-09-25
-! summary:  Safely allocate the matrix field
+! date: 2024-09-25
+! summary: Safely allocate a vector of matrix field pointers
 !
-!# Introduction
+! This routine allocates `obj` with `newsize` entries if it is not
+! allocated. If it is allocated with fewer than `newsize` entries, it is
+! deallocated and allocated again. Otherwise it is left unchanged.
 !
-! This routine will allocate obj if it is not allocated
-! It will allocate obj if its current size is less than newsize
-
-INTERFACE
-  MODULE SUBROUTINE obj_MatrixFieldAllocate1(obj, newsize)
-    TYPE(MatrixFieldPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! allocatable Matrix field pointer
-    INTEGER(I4B), INTENT(IN) :: newsize
-    !! new size of obj
-  END SUBROUTINE obj_MatrixFieldAllocate1
-END INTERFACE
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/MatrixFieldAllocate_test_1.F90)
+!
+! See also: [[obj_Deallocate_ptr_vector]]
 
 INTERFACE MatrixFieldAllocate
-  MODULE PROCEDURE obj_MatrixFieldAllocate1
+  MODULE SUBROUTINE obj_MatrixFieldAllocate1(obj, newsize)
+    TYPE(MatrixFieldPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! vector of matrix field pointers
+    INTEGER(I4B), INTENT(IN) :: newsize
+    !! minimum size of `obj`
+  END SUBROUTINE obj_MatrixFieldAllocate1
 END INTERFACE MatrixFieldAllocate
 
 !----------------------------------------------------------------------------
 !                                                          Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This routine displays the content
-
-INTERFACE
-  MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(MatrixField_), INTENT(INOUT) :: obj
-    CHARACTER(*), INTENT(IN) :: msg
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
-  END SUBROUTINE obj_Display
-END INTERFACE
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Display the content of a matrix field
+!
+! This routine displays the content of [[AbstractMatrixField_]], the
+! Dirichlet data (`dbcPtrs`, `subIndices`), the matrix `mat` and, if it is
+! initiated, the submatrix `submat`.
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/Display_test_1.F90)
 
 INTERFACE MatrixFieldDisplay
-  MODULE PROCEDURE obj_Display
+  MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
+    CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the content
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number, default is stdout
+  END SUBROUTINE obj_Display
 END INTERFACE MatrixFieldDisplay
 
 !----------------------------------------------------------------------------
 !                                                          Import@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This routine Imports the content of matrix field from hdf5file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Import a matrix field from an HDF5 file
+!
+! This routine reads a matrix field written by [[obj_Export]] from the
+! group `group` of an HDF5 file open in read mode. `obj` must not be
+! initiated.
+!
+!- The data of [[AbstractField_]] (name, engine, `fieldType`, comm and
+!  sizes) is read by AbstractFieldImport.
+!- The row and column FEDOF pointers are set by
+!  [[AbstractMatrixFieldSetFEDOF]]. An absent column argument takes the
+!  row value (square matrix).
+!- `matrixProp` and `isRectangle` are read from `group`.
+!- The CSR matrix is read from `group/mat`.
+!- If `group/IntR1/dbcPtrs` is present, the Dirichlet state is
+!  restored. The structure of `submat` and `subIndices` comes from the
+!  imported `mat`. The values of `submat` come from
+!  `group/RealR1/submatA`. `ApplyDirichletBC()` and
+!  `ApplyDirichletBCToRHS` then work as before the export.
+!- The preconditioner is read from `group/pmat` if it is present.
+!
+! Changes:
+!   - 2026-11-10: Read the header with `AbstractFieldImport`, the
+!     layout written by [[obj_Export]]. Restore dof. Do not raise an
+!     error when `group/pmat` is absent.
+!   - 2026-11-11: The arguments are `rowFedof(s)`, `rowGeoFedof(s)`,
+!     `colFedof(s)` and `colGeoFedof(s)` instead of `fedof(s)`,
+!     `geofedof(s)` and `timefedof(s)`. The DOF of the matrix is read
+!     with `group/mat`; an old `group/DofR0/dof` entry is ignored.
+!   - 2026-12-05: Restore the Dirichlet state (easifem/classes#708).
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/Export_test_1.F90)
+! - [test 2](|classes|MatrixField/examples/Export_test_2.F90)
+!   after the Dirichlet boundary condition
+!
+! See also: [[obj_Export]], [[obj_ImportPmat]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Import( &
-    obj, hdf5, group, fedof, fedofs, timefedof, timefedofs, geofedof, &
-    geofedofs)
+  MODULE SUBROUTINE obj_Import(obj, hdf5, group, rowFedof, rowFedofs, &
+                               rowGeoFedof, rowGeoFedofs, colFedof, &
+                               colFedofs, colGeoFedof, colGeoFedofs)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field, not initiated
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file open in read mode
     CHARACTER(*), INTENT(IN) :: group
-    CLASS(FEDOF_), TARGET, OPTIONAL, INTENT(IN) :: fedof, geofedof
-    TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: fedofs(:), geofedofs(:)
-    CLASS(TimeFEDOF_), TARGET, OPTIONAL, INTENT(IN) :: timefedof
-    TYPE(TimeFEDOFPointer_), OPTIONAL, INTENT(IN) :: timefedofs(:)
+    !! group of the matrix field in the HDF5 file
+    CLASS(FEDOF_), OPTIONAL, TARGET, INTENT(IN) :: rowFedof
+    !! FEDOF of the rows
+    TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: rowFedofs(:)
+    !! FEDOF of the rows, one for each physical variable
+    CLASS(FEDOF_), OPTIONAL, TARGET, INTENT(IN) :: rowGeoFedof
+    !! geometric FEDOF of the rows
+    TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: rowGeoFedofs(:)
+    !! geometric FEDOF of the rows, one for each physical variable
+    CLASS(FEDOF_), OPTIONAL, TARGET, INTENT(IN) :: colFedof
+    !! FEDOF of the columns, default is `rowFedof`
+    TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: colFedofs(:)
+    !! FEDOF of the columns, default is `rowFedofs`
+    CLASS(FEDOF_), OPTIONAL, TARGET, INTENT(IN) :: colGeoFedof
+    !! geometric FEDOF of the columns, default is `rowGeoFedof`
+    TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: colGeoFedofs(:)
+    !! geometric FEDOF of the columns, default is `rowGeoFedofs`
   END SUBROUTINE obj_Import
 END INTERFACE
-
-INTERFACE MatrixFieldImport
-  MODULE PROCEDURE obj_Import
-END INTERFACE MatrixFieldImport
 
 !----------------------------------------------------------------------------
 !                                                           Import@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This routine Imports the content of matrix field from hdf5file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Import the preconditioner from an HDF5 file
+!
+! This routine reads the preconditioner `pmat` from the group `group`
+! (usually `<field group>/pmat`) and sets `isPmatInitiated` to true.
+! [[obj_Import]] calls it when `<field group>/pmat` is present.
+!
+! See also: [[obj_ExportPmat]], [[obj_Import]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportPmat( &
     obj, hdf5, group, fedof, fedofs, timefedof, timefedofs)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file open in read mode
     CHARACTER(*), INTENT(IN) :: group
+    !! group of the preconditioner in the HDF5 file
     CLASS(FEDOF_), TARGET, OPTIONAL, INTENT(IN) :: fedof
+    !! FEDOF of a square matrix field
     TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: fedofs(:)
+    !! FEDOFs of a rectangle matrix field
     CLASS(TimeFEDOF_), TARGET, OPTIONAL, INTENT(IN) :: timefedof
+    !! time FEDOF
     TYPE(TimeFEDOFPointer_), OPTIONAL, INTENT(IN) :: timefedofs(:)
+    !! time FEDOFs
   END SUBROUTINE obj_ImportPmat
 END INTERFACE
 
@@ -682,35 +776,69 @@ END INTERFACE
 !                                                           Export@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This routine Exports the content of matrixfield_ to hdf5 file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Export a matrix field to an HDF5 file
+!
+! This routine writes the matrix field to the group `group` of an HDF5
+! file open in write mode.
+!
+!- AbstractFieldExport writes the data of [[AbstractField_]], for
+!  example `group/StringR0/name`.
+!- `group/isPmatInitiated`, `group/isRectangle` and `group/matrixProp`
+!  are written next.
+!- The CSR matrix is written to `group/mat`.
+!- If the Dirichlet submatrix is initiated, the Dirichlet DOFs are
+!  written to `group/IntR1/dbcPtrs`, and the values of `submat` to
+!  `group/RealR1/submatA`.
+!- The preconditioner is written to `group/pmat` if it is initiated.
+!
+! Changes:
+!   - 2026-11-11: `group/DofR0/dof` is not written; the DOF of the
+!     matrix is written with `group/mat`.
+!   - 2026-12-05: Write the Dirichlet DOFs and the values of `submat`
+!     (easifem/classes#708).
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/Export_test_1.F90)
+! - [test 2](|classes|MatrixField/examples/Export_test_2.F90)
+!   after the Dirichlet boundary condition
+!
+! See also: [[obj_Import]], [[obj_ExportPmat]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file open in write mode
     CHARACTER(*), INTENT(IN) :: group
+    !! group of the matrix field in the HDF5 file
   END SUBROUTINE obj_Export
 END INTERFACE
-
-INTERFACE MatrixFieldExport
-  MODULE PROCEDURE obj_Export
-END INTERFACE MatrixFieldExport
 
 !----------------------------------------------------------------------------
 !                                                       ExportPmat@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This routine ExportPmats the content of matrixfield_ to hdf5 file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Export the preconditioner to an HDF5 file
+!
+! This routine writes the preconditioner `pmat` to `group/pmat`. It
+! writes nothing if `isPmatInitiated` is false. [[obj_Export]] calls it.
+!
+! See also: [[obj_ImportPmat]], [[obj_Export]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ExportPmat(obj, hdf5, group)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file open in write mode
     CHARACTER(*), INTENT(IN) :: group
+    !! group of the matrix field in the HDF5 file
   END SUBROUTINE obj_ExportPmat
 END INTERFACE
 
@@ -718,16 +846,203 @@ END INTERFACE
 !                                                              SPY@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This routine Exports the content of matrixfield_ to hdf5 file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Plot the sparsity pattern of the matrix
+!
+! This routine writes the sparsity pattern of `mat` to the file
+! filename.ext by calling SPY of [[CSRMatrix_]].
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/SPY_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SPY(obj, filename, ext)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     CHARACTER(*), INTENT(IN) :: filename
+    !! file name without extension
     CHARACTER(*), INTENT(IN) :: ext
+    !! file extension, it selects the file format
   END SUBROUTINE obj_SPY
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                            GetTotalPhysicalVars@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-01-07
+! summary: Get the number of physical variables
+!
+! This function returns the number of physical variables.
+!
+! The physical variables of a matrix field are those of its rows, that
+! is of the row DOF `mat%csr%idof`. For a rectangle matrix they belong
+! to the row field.
+!
+! Changes:
+!   - 2026-12-05: Implemented; the routine no longer raises a WIP error
+!     (easifem/classes#710).
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of physical variables
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/GetTotalPhysicalVars_test_1.F90)
+!
+! See also: [[obj_GetPhysicalNames]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetTotalPhysicalVars(obj) RESULT(ans)
+    CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
+    INTEGER(I4B) :: ans
+    !! number of physical variables
+  END FUNCTION obj_GetTotalPhysicalVars
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                GetPhysicalNames@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-01-07
+! summary: Get the names of the physical variables
+!
+! This routine returns the names of the physical variables in `ans`.
+! Each name is one character.
+!
+! The physical variables of a matrix field are those of its rows, that
+! is of the row DOF `mat%csr%idof`. For a rectangle matrix they belong
+! to the row field.
+!
+! `ans` must have one entry per physical variable, see
+! [[obj_GetTotalPhysicalVars]].
+!
+! Changes:
+!   - 2026-12-05: Implemented; the routine no longer raises a WIP error
+!     (easifem/classes#710).
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/GetTotalPhysicalVars_test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetPhysicalNames(obj, ans)
+    CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
+    CHARACTER(*), INTENT(INOUT) :: ans(:)
+    !! names of the physical variables
+  END SUBROUTINE obj_GetPhysicalNames
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                   GetSpaceCompo@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-01-07
+! summary: Get the space components of the physical variables
+!
+! This function returns the number of space components of each
+! physical variable.
+!
+! The physical variables of a matrix field are those of its rows, that
+! is of the row DOF `mat%csr%idof`. For a rectangle matrix they belong
+! to the row field.
+!
+! Changes:
+!   - 2026-12-05: Implemented; the routine no longer raises a WIP error
+!     (easifem/classes#710).
+!
+! Returns:
+!   ans : INTEGER(I4B)(tPhysicalVars) - number of space components
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/GetTotalPhysicalVars_test_1.F90)
+!
+! See also: [[obj_GetTimeCompo]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetSpaceCompo(obj, tPhysicalVars) RESULT(ans)
+    CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
+    INTEGER(I4B), INTENT(IN) :: tPhysicalVars
+    !! number of physical variables, see GetTotalPhysicalVars
+    INTEGER(I4B) :: ans(tPhysicalVars)
+    !! number of space components of each physical variable
+  END FUNCTION obj_GetSpaceCompo
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    GetTimeCompo@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-01-07
+! summary: Get the time components of the physical variables
+!
+! This function returns the number of time components of each
+! physical variable.
+!
+! The physical variables of a matrix field are those of its rows, that
+! is of the row DOF `mat%csr%idof`. For a rectangle matrix they belong
+! to the row field.
+!
+! Changes:
+!   - 2026-12-05: Implemented; the routine no longer raises a WIP error
+!     (easifem/classes#710).
+!
+! Returns:
+!   ans : INTEGER(I4B)(tPhysicalVars) - number of time components
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/GetTotalPhysicalVars_test_1.F90)
+!
+! See also: [[obj_GetSpaceCompo]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetTimeCompo(obj, tPhysicalVars) RESULT(ans)
+    CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
+    INTEGER(I4B), INTENT(IN) :: tPhysicalVars
+    !! number of physical variables, see GetTotalPhysicalVars
+    INTEGER(I4B) :: ans(tPhysicalVars)
+    !! number of time components of each physical variable
+  END FUNCTION obj_GetTimeCompo
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                   GetStorageFMT@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-01-07
+! summary: Get the storage format of the matrix field
+!
+! This function implements the deferred method of [[AbstractField_]].
+! [[MatrixField_]] always uses `DOF_FMT`
+! (`TypeFieldOpt%storageFormatDOF`).
+!
+! Returns:
+!   ans : INTEGER(I4B) - storage format, `DOF_FMT`
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/Initiate_test_1.F90)
+
+INTERFACE
+  MODULE FUNCTION obj_GetStorageFMT(obj) RESULT(ans)
+    CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
+    INTEGER(I4B) :: ans
+    !! storage format
+  END FUNCTION obj_GetStorageFMT
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -736,12 +1051,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-06
-! summary: This routine returns the status of submatrix initiation
+! summary: True if the Dirichlet submatrix is initiated
+!
+! This function returns `isSubmatInit`. The submatrix is initiated by
+! [[obj_ApplyDirichletBC1]] when `dbcPtrs` is given.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true if `submat` is initiated
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/ApplyDirichletBC_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_IsSubmatInitiated(obj) RESULT(ans)
     CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
     LOGICAL(LGT) :: ans
+    !! true if `submat` is initiated
   END FUNCTION obj_IsSubmatInitiated
 END INTERFACE
 
@@ -749,15 +1076,34 @@ END INTERFACE
 !                                                           Size@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This routine returns the SIZE of the matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Size of the matrix
+!
+! This function returns a size of the matrix.
+!
+! - `dim = 1` gives the number of rows.
+! - `dim = 2` gives the number of columns.
+! - Without `dim` it gives the number of rows times the number of
+!   columns.
+!
+! Returns:
+!   ans : INTEGER(I4B) - size of the matrix
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_Shape]]
 
 INTERFACE
   MODULE FUNCTION obj_Size(obj, dim) RESULT(ans)
     CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: dim
+    !! 1 for rows, 2 for columns; absent for the total size
     INTEGER(I4B) :: ans
+    !! size of the matrix
   END FUNCTION obj_Size
 END INTERFACE
 
@@ -765,14 +1111,28 @@ END INTERFACE
 !                                                          Shape@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This routine returns the shape of the matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Shape of the matrix
+!
+! This function returns the number of rows and the number of columns of
+! the matrix.
+!
+! Returns:
+!   ans : INTEGER(I4B)(2) - [number of rows, number of columns]
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_Size]]
 
 INTERFACE
   MODULE FUNCTION obj_Shape(obj) RESULT(ans)
     CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
     INTEGER(I4B) :: ans(2)
+    !! number of rows and columns
   END FUNCTION obj_Shape
 END INTERFACE
 
@@ -780,28 +1140,46 @@ END INTERFACE
 !                                                       Matvec@MatVecMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 July 2021
-! summary: This routine returns the maxtrix vector multiplication
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-18
+! summary: Matrix vector multiplication with Fortran arrays
 !
-!# Introduction
+! This routine computes y = scale * A x, or y = scale * A^T x when
+! `isTranspose` is true. When `addContribution` is true the result is added
+! to y: y = y + scale * A x. The vectors x and y are REAL(DFP) arrays;
+! y must be allocated by the caller.
 !
-! This routine returns the matrix vector multiplication. Here, input vector
-! is a native fortran vector. The output vector is also a native fortran
-! vector. It should be noted that the output vector should be allocated
-! outside and it should have same length as the input vector.
+! Changes:
+!   - 2026-12-05: The debug size check accepts `A^T x` for a rectangle
+!     matrix (easifem/classes#705).
+!
+! Formula:
+!   $$ y = \alpha y + s \, \mathrm{op}(A) x $$
+!   where alpha is 1 when `addContribution` is true and 0 otherwise.
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/Matvec_test_1.F90)
+! - [test 2](|classes|MatrixField/examples/Matvec_test_2.F90)
+!   with a rectangle matrix
+!
+! See also: [[obj_Matvec2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Matvec1( &
     obj, x, y, isTranspose, addContribution, scale)
     CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field A
     REAL(DFP), INTENT(IN) :: x(:)
-    !! Input vector in y=Ax
+    !! input vector, SIZE(x) = number of columns of op(A)
     REAL(DFP), INTENT(INOUT) :: y(:)
-    !! Output vector y=Ax
+    !! output vector, SIZE(y) = number of rows of op(A)
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isTranspose
+    !! if true, use the transpose of A; default .FALSE.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, y = y + scale * op(A) x; default .FALSE.
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of op(A) x; default 1
   END SUBROUTINE obj_Matvec1
 END INTERFACE
 
@@ -809,29 +1187,42 @@ END INTERFACE
 !                                                     Matvec@MatVecMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 July 2021
-! summary: This routine returns the maxtrix vector multiplication
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-18
+! summary: Matrix vector multiplication with node fields
 !
-!# Introduction
+! This routine computes y = scale * op(A) x, like [[obj_Matvec1]], but x
+! and y are node fields, for example [[ScalarField_]] or
+! [[VectorField_]]. Both fields must use the degrees of freedom of the
+! matrix field.
 !
-! This routine returns the matrix vector multiplication. Here, input vector
-! is an instance of AbstractNodeField.
-! The output vector is also an instance of AbstractNodeField.
-! It should be noted that the output vector should be allocated
-! outside and it should have same length as the input vector.
+! @note
+! `x` and `y` must use the `NATIVE_SERIAL` engine. The routine reads
+! their values directly, and LIS node fields do not give this access.
+! For LIS node fields use [[MatrixFieldLis_]].
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/Matvec_test_1.F90)
+!
+! See also: [[obj_Matvec1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Matvec2( &
     obj, x, y, isTranspose, addContribution, scale)
     CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field A
     CLASS(AbstractNodeField_), INTENT(IN) :: x
-    !! Input vector in y=Ax
+    !! input node field
     CLASS(AbstractNodeField_), INTENT(INOUT) :: y
-    !! Output vector y=Ax
+    !! output node field
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isTranspose
+    !! if true, use the transpose of A; default .FALSE.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, y = y + scale * op(A) x; default .FALSE.
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of op(A) x; default 1
   END SUBROUTINE obj_Matvec2
 END INTERFACE
 
@@ -839,36 +1230,30 @@ END INTERFACE
 !                                                     LUSOLVE@MatVecMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 July 2021
-! summary: This routine solves (LU) sol = rhs
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-18
+! summary: Solve (LU) sol = rhs with Fortran arrays
 !
-!# Introduction
+! This routine solves (LU) sol = rhs, or (LU)^T sol = rhs when
+! `isTranspose` is true. The LU factors are the incomplete LU
+! preconditioner `pmat`, stored in Modified Sparse Row format (see
+! [[MatrixFieldPrecondition_]]). The preconditioner must be set first.
+! The array sol must be allocated by the caller with
+! SIZE(sol) = SIZE(rhs) = number of rows. This routine is available for
+! the `NATIVE_SERIAL` engine only.
 !
-! This routine solves (LU) sol = rhs
-! sol and rhs are fortran real vector
-! The LU decomposition is stored inside the AbstractMatrixField_.
-! Note that sol should be allocated by the user, and size of sol should be
-! same as the size of rhs
-!
-!@note
-! LU matrix is stored inside the object in Modified Sparse Row format
-! This form of matrix is obtained by incomplete LU decomposition type
-! precodnitioners
-!@endnote
-!
-!@note
-! This routine is avaiable for NATIVE_SERIAL
-!@endnote
+! See also: [[obj_ILUSOLVE2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ILUSOLVE1(obj, sol, rhs, isTranspose)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field with the LU preconditioner
     REAL(DFP), INTENT(INOUT) :: sol(:)
-    !! Output vector y=Ax
+    !! solution, SIZE(sol) = SIZE(rhs)
     REAL(DFP), INTENT(IN) :: rhs(:)
-    !! Input vector in y=Ax
+    !! right hand side
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isTranspose
+    !! if true, solve (LU)^T sol = rhs; default .FALSE.
   END SUBROUTINE obj_ILUSOLVE1
 END INTERFACE
 
@@ -876,82 +1261,50 @@ END INTERFACE
 !                                                      LUSOLVE@MatVecMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 July 2021
-! summary: This routine solves (LU) sol = rhs
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-18
+! summary: Solve (LU) sol = rhs with node fields
 !
-!# Introduction
+! This routine is [[obj_ILUSOLVE1]] with node fields for sol and rhs.
+! It needs the `NATIVE_SERIAL` engine.
 !
-! - This routine solves (LU) sol = rhs
-! - sol and rhs are [[AbstractNodeField_]]
-! - The LU decomposition is stored inside the AbstractMatrixField_.
+! @note
+! `sol` and `rhs` must use the `NATIVE_SERIAL` engine. The routine reads
+! their values directly, and LIS node fields do not give this access.
+! @endnote
 !
-!@note
-! LU matrix is stored inside the object in Modified Sparse Row format
-! This form of matrix is obtained by incomplete LU decomposition type
-! precodnitioners
-!@endnote
-!
-!@note
-! This routine is avaiable for NATIVE_SERIAL
-!@endnote
+! See also: [[obj_ILUSOLVE1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ILUSOLVE2(obj, sol, rhs, isTranspose)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field with the LU preconditioner
     CLASS(AbstractNodeField_), INTENT(INOUT) :: sol
-    !! Output vector y=Ax
+    !! solution node field
     CLASS(AbstractNodeField_), INTENT(IN) :: rhs
-    !! Input vector in y=Ax
+    !! right hand side node field
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isTranspose
+    !! if true, solve (LU)^T sol = rhs; default .FALSE.
   END SUBROUTINE obj_ILUSOLVE2
 END INTERFACE
-
-! !----------------------------------------------------------------------------
-! !                                       SetPrecondition@PreconditionMethods
-! !----------------------------------------------------------------------------
-!
-! !> authors: Vikas Sharma, Ph. D.
-! ! date: 18 July 2021
-! ! summary: This routine Sets the precondition
-! !
-! !# Introduction
-! ! This routine Sets the precondition matrix
-! !
-! ! - The information about the precondition is given in `param`
-! ! - The number of parameters defined in `param` actually  depends upon the
-! ! type of precondition matrix
-! !
-! ! Following preconditions has been added.
-! !
-! ! ILUT : preconditionName, droptol, lfil
-! ! ILUTP : preconditionName, droptol, permtol, lfil, mbloc
-! ! ILUD : preconditionName, droptol, alpha
-! ! ILUDP : preconditionName, droptol, permtol, alpha, mbloc
-! ! ILUK : preconditionName, lfil
-! !
-! ! This routine is avaiable for NATIVE_SERIAL only.
-!
-! INTERFACE
-!   MODULE SUBROUTINE obj_SetPrecondition(obj, param, dbcPtrs)
-!     CLASS(MatrixField_), INTENT(INOUT) :: obj
-!     TYPE(ParameterList_), OPTIONAL, INTENT(IN) :: param
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: dbcPtrs(:)
-!   END SUBROUTINE obj_SetPrecondition
-! END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                       GetPrecondition@PreconditionMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 July 2021
-! summary: This routine returns the precondition matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-18
+! summary: Get the preconditioning matrix
+!
+! This routine is under development and raises a "[WIP ERROR]" in debug
+! mode.
 
 INTERFACE
-  MODULE SUBROUTINE obj_GetPrecondition(obj, Pmat)
+  MODULE SUBROUTINE obj_GetPrecondition(obj, pmat)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
-    CLASS(AbstractMatrixField_), INTENT(INOUT) :: Pmat
+    !! matrix field
+    CLASS(AbstractMatrixField_), INTENT(INOUT) :: pmat
+    !! preconditioning matrix
   END SUBROUTINE obj_GetPrecondition
 END INTERFACE
 
@@ -959,53 +1312,90 @@ END INTERFACE
 !                                    ReversePermutation@PreconditionMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 20 July 2021
-! summary: This routine fix the solution
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-20
+! summary: Undo the permutation of the preconditioner
 !
-!# Introduction
-! In sparse solver, it is common to use row or column permutations. This is
-! done to improve the sparsity of ILU decomposition.
-! In case of column permutation, the solution needs to be permutated
-! In case of row permulation, the rhs needs to be permutated
+! Incomplete LU preconditioners can permute rows or columns to improve
+! the sparsity of the factors. After a column permutation, the caller
+! must permute the solution back. After a row permutation, the caller
+! must permute the rhs back.
+!
+! This routine is under development and raises a "[WIP ERROR]" in debug
+! mode.
 
 INTERFACE
   MODULE SUBROUTINE obj_ReversePermutation(obj, rhs, sol)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field with the preconditioner
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: rhs
+    !! right hand side node field
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: sol
+    !! solution node field
   END SUBROUTINE obj_ReversePermutation
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                               getDiagonal@DiagonalMethods
+!                                               GetDiagonal@DiagonalMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: Returns the diagnoal
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get the diagonal of the matrix
+!
+! This routine returns the diagonal entries of `mat` in diag. The array
+! diag is reallocated to the number of rows.
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/GetDiagonal_test_1.F90)
+!
+! See also: [[obj_DiagonalScaling]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetDiagonal(obj, diag)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: diag(:)
+    !! diagonal entries, SIZE(diag) = number of rows
   END SUBROUTINE obj_GetDiagonal
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                         getDiagonal@DiagonalScalingMethods
+!                                       DiagonalScaling@DiagonalScalingMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: REturns the diagnoal
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Scale the matrix by a diagonal
+!
+! This routine scales `mat` by a diagonal d from the left, from the right,
+! or from both sides. If diag is absent, d is the diagonal of `mat`. The
+! operator is applied to d before scaling: "SQRT" uses SQRT(|d|) and
+! "NONE" uses d.
+!
+! Formula:
+!   $$ A_{ij} \leftarrow A_{ij} / d_i $$ (LEFT),
+!   $$ A_{ij} \leftarrow A_{ij} / d_j $$ (RIGHT),
+!   $$ A_{ij} \leftarrow A_{ij} / (d_i d_j) $$ (BOTH)
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/GetDiagonal_test_1.F90)
+!
+! See also: [[obj_GetDiagonal]]
 
 INTERFACE
   MODULE SUBROUTINE obj_DiagonalScaling(obj, side, diag, OPERATOR)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     CHARACTER(*), INTENT(IN) :: side
+    !! "LEFT", "RIGHT" or "BOTH"
     REAL(DFP), OPTIONAL, INTENT(IN) :: diag(:)
+    !! diagonal d, SIZE(diag) = number of rows; default is the
+    !! diagonal of `mat`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: OPERATOR
+    !! "SQRT" or "NONE"; default "SQRT"
   END SUBROUTINE obj_DiagonalScaling
 END INTERFACE
 
@@ -1015,63 +1405,82 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-01-30
-! summary: SymSchurLargestEigenVal
+! summary: Largest eigenvalues of a symmetric Schur complement
+!
+! This function returns the nev largest eigenvalues of the symmetric
+! Schur complement formed from `obj%mat` and `B%mat`. It calls
+! SymSchurLargestEigenVal of [[CSRMatrix_]], which uses the Lanczos
+! method (ARPACK). B must be a [[MatrixField_]].
+!
+! Returns:
+!   ans : REAL(DFP)(nev) - largest eigenvalues
+!
+! See also: [[obj_SymLargestEigenVal]]
 
 INTERFACE
   MODULE FUNCTION obj_SymSchurLargestEigenVal( &
     obj, B, nev, which, NCV, maxIter, tol) RESULT(ans)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
-    !! CSRMatrix, symmetric
+    !! symmetric matrix field
     CLASS(AbstractMatrixField_), INTENT(INOUT) :: B
-    !! B matrix, possibly rectangle
+    !! B matrix, a `MatrixField_`, possibly rectangle
     INTEGER(I4B), INTENT(IN) :: nev
     !! number of eigenvalues requested
     CHARACTER(*), OPTIONAL, INTENT(IN) :: which
-    !! `which = "LM"` ⇨ absolute largest eigenvalue
-    !! `which = "LA"` ⇨ algebraic largest eigenvalue
-    !! default is "LA"
+    !! "LM" for the largest absolute value, "LA" for the
+    !! largest algebraic value; default "LA"
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: NCV
-    !! Number of Lanczos vectors generated
-    !! It must be greater than 1 and smaller than `size(mat,1)`
-    !! Default is `NCV = MIN(n, MAX(2*nev+1, 20))`
+    !! number of Lanczos vectors, 1 < `NCV` < n;
+    !! default MIN(n, MAX(2*nev+1, 20))
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: maxIter
-    !! Maximum number of iteration default = `N*10`
+    !! maximum number of iterations; default n*10
     REAL(DFP), OPTIONAL, INTENT(IN) :: tol
-    !! tolerance, default = 0.0
+    !! tolerance; default 0
     REAL(DFP) :: ans(nev)
-    !! first k, largest eigenvalue
+    !! largest eigenvalues
   END FUNCTION obj_SymSchurLargestEigenVal
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                  SymSchurLargestEigenVal@SpectralMethods
+!                                       SymLargestEigenVal@SpectralMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-01-30
-! summary: SymSchurLargestEigenVal
+! summary: Largest eigenvalues of a symmetric matrix
+!
+! This function returns the nev largest eigenvalues of the symmetric
+! matrix `mat`. It calls SymLargestEigenVal of [[CSRMatrix_]], which uses
+! the Lanczos method (ARPACK).
+!
+! Returns:
+!   ans : REAL(DFP)(nev) - largest eigenvalues
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/SymLargestEigenVal_test_1.F90)
+!
+! See also: [[obj_SymSchurLargestEigenVal]]
 
 INTERFACE
   MODULE FUNCTION obj_SymLargestEigenVal( &
     obj, nev, which, NCV, maxIter, tol) RESULT(ans)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
-    !! CSRMatrix, symmetric
+    !! symmetric matrix field
     INTEGER(I4B), INTENT(IN) :: nev
     !! number of eigenvalues requested
     CHARACTER(*), OPTIONAL, INTENT(IN) :: which
-    !! `which = "LM"` ⇨ absolute largest eigenvalue
-    !! `which = "LA"` ⇨ algebraic largest eigenvalue
-    !! default is "LA"
+    !! "LM" for the largest absolute value, "LA" for the
+    !! largest algebraic value; default "LA"
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: NCV
-    !! Number of Lanczos vectors generated
-    !! It must be greater than 1 and smaller than `size(mat,1)`
-    !! Default is `NCV = MIN(n, MAX(2*nev+1, 20))`
+    !! number of Lanczos vectors, 1 < `NCV` < n;
+    !! default MIN(n, MAX(2*nev+1, 20))
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: maxIter
-    !! Maximum number of iteration default = `N*10`
+    !! maximum number of iterations; default n*10
     REAL(DFP), OPTIONAL, INTENT(IN) :: tol
-    !! tolerance, default = 0.0
+    !! tolerance; default 0
     REAL(DFP) :: ans(nev)
-    !! first k, largest eigenvalue
+    !! largest eigenvalues
   END FUNCTION obj_SymLargestEigenVal
 END INTERFACE
 
@@ -1081,19 +1490,47 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-12-14
-! summary:  Apply dirichlet boundary condition to matrixfield_
+! summary: Apply the Dirichlet boundary condition to the matrix
+!
+! If `dbcPtrs` is present, the routine does three steps:
+!
+! 1. It stores `dbcPtrs` in `obj`.
+! 2. It copies the columns `dbcPtrs` of `mat` into `submat`.
+! 3. It sets the rows and columns `dbcPtrs` of `mat` to zero, and their
+!    diagonal entries to one.
+!
+! If `dbcPtrs` is absent, the routine uses the stored `dbcPtrs`. It
+! copies the columns into `submat` again and repeats step 3. Use this
+! after you assemble `mat` again.
+!
+! `dbcPtrs` are row (column) numbers of `mat`, that is degree of freedom
+! indices in `DOF_FMT`.
+!
+! @note
+! Use this routine only for a square matrix. The rows and columns of a
+! rectangle matrix belong to different fields. In debug mode the
+! routine raises an error for a rectangle matrix.
+! @endnote
+!
+! Changes:
+!   - 2026-12-05: Raise an error in debug mode for a rectangle matrix
+!     (easifem/classes#706).
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/ApplyDirichletBC_test_1.F90)
+!
+! See also: [[obj_ApplyDirichletBCToRHS]], [[obj_IsSubmatInitiated]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ApplyDirichletBC1(obj, dbcPtrs)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: dbcPtrs(:)
-    !! These are column numbers which are local node
+    !! Dirichlet degrees of freedom (columns of `mat`);
+    !! default the stored `dbcPtrs`
   END SUBROUTINE obj_ApplyDirichletBC1
 END INTERFACE
-
-INTERFACE MatrixFieldApplyDirichletBC
-  MODULE PROCEDURE obj_ApplyDirichletBC1
-END INTERFACE MatrixFieldApplyDirichletBC
 
 !----------------------------------------------------------------------------
 !                                            ApplyDirichletBCtoRHS@DBCMethods
@@ -1101,78 +1538,100 @@ END INTERFACE MatrixFieldApplyDirichletBC
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-12-14
-! summary:  Apply dirichlet boundary condition to a node field
+! summary: Apply the Dirichlet boundary condition to a rhs
+!
+! This routine computes y = scale * S x, or y = y + scale * S x when
+! `addContribution` is true. S is `submat`, the Dirichlet columns of `mat`
+! stored by [[obj_ApplyDirichletBC1]]. With x the field of prescribed
+! values and scale = -1, this is the rhs correction -A(:, dbc) `u_dbc`.
+!
+! @note
+! Use this routine only for a square matrix, see
+! [[obj_ApplyDirichletBC1]].
+! @endnote
+!
+! @note
+! `x` and `y` must use the `NATIVE_SERIAL` engine. The routine reads
+! their values directly, and LIS node fields do not give this access.
+! For LIS node fields use [[MatrixFieldLis_]].
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/ApplyDirichletBC_test_1.F90)
+!
+! See also: [[obj_ApplyDirichletBC1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ApplyDirichletBCToRHS( &
     obj, x, y, isTranspose, scale, addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field with the Dirichlet submatrix
     CLASS(AbstractNodeField_), INTENT(IN) :: x
+    !! node field of prescribed values
     CLASS(AbstractNodeField_), INTENT(INOUT) :: y
+    !! rhs node field
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isTranspose
+    !! if true, use the transpose of `submat`; default .FALSE.
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of S x; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, y = y + scale * S x; default .FALSE.
   END SUBROUTINE obj_ApplyDirichletBCToRHS
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                            GetDirichletBCSubMat@DBCMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-12-14
-! summary:  Get submatrix for apply dirichlet boundary condition
-
-INTERFACE
-  MODULE SUBROUTINE obj_GetDirichletBCSubMat(obj, submat)
-    CLASS(MatrixField_), INTENT(INOUT) :: obj
-    CLASS(AbstractMatrixField_), INTENT(INOUT) :: submat
-  END SUBROUTINE obj_GetDirichletBCSubMat
 END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                           Set@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 July 2021
-! summary: This routine Sets data to matrix field
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Set an element matrix
 !
-!# Introduction
+! This routine sets the block `obj(globalNode, globalNode)` to `VALUE`.
+! If `addContribution` is true, it adds `scale * VALUE` instead. Use it
+! to assemble element matrices.
 !
-! IF `addContribution` and `scale` is absent then:
+! `VALUE` is an element matrix with `tdof * SIZE(globalNode)` rows and
+! columns. Here `tdof` is the number of degrees of freedom per node.
+! `storageFMT` is the storage format of `VALUE`, `DOF_FMT` or
+! `NODES_FMT`. The routine converts `VALUE` to the storage format of
+! `obj`. This routine is not for a rectangle matrix.
 !
-! - This subroutine Sets a block of data to matrix.
-! - This block data is contained in `value(:,:)`
-! - The size of value should be tdof * size( globalNode ), where
-! `tdof` is the total degrees of freedom
-! - `globalNode` contains the node number
-! - storageFMT is the storage format of value(:,:), it can be DOF_FMT, or
-! `FMT_NODES`.
+! @note
+! `islocal` must be `.TRUE.`. The node numbers are local node numbers.
+! Global node numbers are not supported. In debug mode the routine
+! raises an error for `islocal = .FALSE.`.
+! @endnote
 !
-! If `addContribution` and `scale` are present  then:
-! This subroutine adds a block of data to matrix.
-! This block data is contained in `value(:,:)`
-! The sized of value should be tdof * size( globalNode )
-! `globalNode` contains the node number
-! storageFMT is the storage format of value(:,:), it can be DOF_FMT, or
-! `FMT_NODES`.
-! scale is scaling used for value.
+! Changes:
+!   - 2026-12-05: Document that `islocal` must be true
+!     (easifem/classes#707).
 !
-!@note
-! This matrix should not be called for rectangle matrix.
-!@endnote
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/Set_test_2.F90)
+!
+! See also: [[obj_Get1]], [[obj_Set2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set1( &
     obj, globalNode, islocal, VALUE, storageFMT, scale, addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
+    !! local node numbers of the element
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` are local node numbers;
+    !! global node numbers are not supported
     REAL(DFP), INTENT(IN) :: VALUE(:, :)
+    !! element matrix, tdof * `SIZE(globalNode)` square
     INTEGER(I4B), INTENT(IN) :: storageFMT
+    !! storage format of `VALUE`, `DOF_FMT` or `NODES_FMT`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set1
 END INTERFACE
 
@@ -1180,50 +1639,38 @@ END INTERFACE
 !                                                           Set@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 July 2021
-! summary: This routine Sets data to matrix field
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Set all entries, or a block of nodes, to a scalar
 !
-!# Introduction
+! If `globalNode` is absent, this routine sets all nonzero entries of `mat`
+! to `VALUE`: `obj` = `VALUE`. If `globalNode` is present, it sets only the
+! block `obj(globalNode, globalNode)`. When `addContribution` is true the
+! routine adds scale * `VALUE` instead. A block of nodes cannot be used
+! for a rectangle matrix.
 !
-! IF `addContribution` and `scale` is absent then:
+! Examples
 !
-!- This subroutine Sets a scalar value `value` to all or selected the
-! entries of the matrix.
-!- If `globalNode` is present then this routine Sets a scalar value `value` to
-! selected the entries of the matrix. These entries are specified by the
-! `globalNode(:)` vector, which denotes the global node numbers. symbolically
-! it does the following: `obj(glocalNode)=value`
-!- If `globalNode` is absent then all entries are Set to the scalar values.
-! Symbolically it does the following: `obj=value`
+! - [test 1](|classes|MatrixField/examples/Set_test_1.F90)
 !
-! IF `addContribution` and `scale` not present:
-!
-! IF globalNode is not present then:
-! This subroutine adds a scalar value `value` to all the entries of the matrix
-! symbolically it does the following: `obj=obj+scale*value`
-! If globalNode is present then:
-! This subroutine adds a scalar value `value` to selected the entries of the
-! matrix. These entries are spacified by the `globalNode(:)` vector, which
-! denotes the global node numbers.
-! symbolically it does the following:
-! `obj(glocalNode)=obj(globalNode)+scale*value`
-!
-!@note
-! This method cannot be called for Rectangle matrix field
-!@endnote
+! See also: [[obj_Set3]], [[obj_Set1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set2( &
     obj, VALUE, globalNode, islocal, scale, addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     REAL(DFP), INTENT(IN) :: VALUE
+    !! scalar value
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: globalNode(:)
-    !! global or local node number
+    !! local node numbers; default all nodes
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! If islocal is present then it is local node number
+    !! if present, must be true: `globalNode` are local node numbers;
+    !! global node numbers are not supported
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set2
 END INTERFACE
 
@@ -1231,39 +1678,43 @@ END INTERFACE
 !                                                           Set@SetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 July 2021
-! summary: This routine Sets data to matrix field
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Set a single entry by node and dof
 !
-!# Introduction
+! This routine sets the entry in the row of (`iNodeNum`, `idof`) and the
+! column of (`jNodeNum`, `jdof`) to `VALUE`, or adds scale * `VALUE` when
+! `addContribution` is true. The entry must be in the sparsity pattern.
 !
-! If addContribution and scale not present then:
+! Examples
 !
-! This subroutine Sets a scalar value `value` to a single entry of the matrix.
-! This entry is specified by the `rowNodeNum` and `colNodeNum`.
-! The exact location of the entry is computed using `rowNodeNum`, `rowDOF`,
-! `colNodeNum` and `colDOF`.
+! - [test 1](|classes|MatrixField/examples/Set_test_1.F90)
 !
-! If addContribution and scale present then:
-!
-! This subroutine adds a scalar value `value` to a single entry of the matrix.
-! This entry is specified by the `rowNodeNum` and `colNodeNum`.
-! The exact location of the entry is computed using `rowNodeNum`, `rowDOF`,
-! `colNodeNum` and `colDOF`.
+! See also: [[obj_Get2]], [[obj_Set2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set3( &
     obj, iNodeNum, jNodeNum, islocal, idof, jdof, VALUE, scale, &
     addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum
+    !! local node number of the row
     INTEGER(I4B), INTENT(IN) :: jNodeNum
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
+    !! degree of freedom of the row
     INTEGER(I4B), INTENT(IN) :: jdof
+    !! degree of freedom of the column
     REAL(DFP), INTENT(IN) :: VALUE
+    !! value of the entry
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set3
 END INTERFACE
 
@@ -1271,25 +1722,50 @@ END INTERFACE
 !                                                           Set@SetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 July 2021
-! summary: This routine Sets data to matrix field
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Set the block of two physical variables
+!
+! This routine sets a block of the matrix to `VALUE`.
+! The rows of the block are physical variable `ivar` at nodes `iNodeNum`.
+! The columns are physical variable `jvar` at nodes `jNodeNum`.
+!
+! `VALUE` is in `DOF_FMT`. Its rows run over the nodes of the first
+! degree of freedom. Then they run over the nodes of the second one,
+! and so on.
+! For `iNodeNum = [1, 5]` and two components, the row order is
+! (1, c1), (5, c1), (1, c2), (5, c2).
+!
+! Examples
+!
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
+!
+! See also: [[obj_Get3]], [[obj_Set5]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set4( &
     obj, iNodeNum, jNodeNum, islocal, ivar, jvar, VALUE, scale, &
     addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(in) :: islocal
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
+    !! physical variable of the columns
     REAL(DFP), INTENT(IN) :: VALUE(:, :)
-    !! Storage format should be FMT_NODES
-    !! This is because MatrixField stores data in FMT_NODES
+    !! block in `DOF_FMT`, (idofs * `SIZE(iNodeNum)`) by
+    !! (jdofs * `SIZE(jNodeNum)`)
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set4
 END INTERFACE
 
@@ -1297,29 +1773,50 @@ END INTERFACE
 !                                                           Set@SetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 July 2021
-! summary: This routine Sets data to matrix field
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Set the block of two degrees of freedom
+!
+! This routine sets a block of the matrix to `VALUE`.
+! The rows of the block are degree of freedom `idof` of physical
+! variable `ivar` at nodes `iNodeNum`. The columns are degree of
+! freedom `jdof` of physical variable `jvar` at nodes `jNodeNum`.
+!
+! Examples
+!
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
+!
+! See also: [[obj_Get4]], [[obj_Set4]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set5( &
     obj, iNodeNum, jNodeNum, islocal, ivar, jvar, idof, jdof, VALUE, &
     scale, addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(in) :: islocal
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: idof
-    !! You can get idof by  using
-    !! GetIDOF(ispacecompo, itimecompo, tspacecompo)
+    !! degree of freedom of `ivar` for the rows, see
+    !! `GetIDOF(ispacecompo, itimecompo, tspacecompo)`
     INTEGER(I4B), INTENT(IN) :: jdof
-    !! You can get idof by  using
-    !! GetIDOF(jspacecompo, jtimecompo, tspacecompo)
+    !! degree of freedom of `jvar` for the columns, see
+    !! `GetIDOF(jspacecompo, jtimecompo, tspacecompo)`
     REAL(DFP), INTENT(IN) :: VALUE(:, :)
+    !! block, `SIZE(iNodeNum)` by `SIZE(jNodeNum)`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set5
 END INTERFACE
 
@@ -1327,43 +1824,48 @@ END INTERFACE
 !                                                           Set@SetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 July 2021
-! summary: This routine Sets data to matrix field
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Set a single entry by physical variable and dof
 !
-!# Introduction
-! If addContribution and scale not present then:
-! This subroutine Sets a scalar value `value` to a single entry of the matrix.
-! This entry is specified by the `rowNodeNum` and `colNodeNum`.
-! The exact location of the entry is computed using `rowNodeNum`, `rowDOF`,
-! `colNodeNum` and `colDOF`.
+! This routine is [[obj_Set3]] with the degrees of freedom `idof` and
+! `jdof` counted inside the physical variables `ivar` and `jvar`.
 !
-! If addContribution and scale present then:
+! Examples
 !
-! This subroutine adds a scalar value `value` to a single entry of the matrix.
-! This entry is specified by the `rowNodeNum` and `colNodeNum`.
-! The exact location of the entry is computed using `rowNodeNum`, `rowDOF`,
-! `colNodeNum` and `colDOF`.
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
+!
+! See also: [[obj_Get5]], [[obj_Set3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set6( &
     obj, iNodeNum, jNodeNum, islocal, ivar, jvar, idof, jdof, VALUE, scale, &
     addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum
+    !! local node number of the row
     INTEGER(I4B), INTENT(IN) :: jNodeNum
+    !! local node number of the column
     LOGICAL(LGT), INTENT(in) :: islocal
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: jvar
+    !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: idof
-    !! You can get idof by  using
-    !! GetIDOF(ispacecompo, itimecompo, tspacecompo)
+    !! degree of freedom of `ivar` for the row, see
+    !! `GetIDOF(ispacecompo, itimecompo, tspacecompo)`
     INTEGER(I4B), INTENT(IN) :: jdof
-    !! You can get idof by  using
-    !! GetIDOF(jspacecompo, jtimecompo, tspacecompo)
+    !! degree of freedom of `jvar` for the column, see
+    !! `GetIDOF(jspacecompo, jtimecompo, tspacecompo)`
     REAL(DFP), INTENT(IN) :: VALUE
+    !! value of the entry
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set6
 END INTERFACE
 
@@ -1371,41 +1873,50 @@ END INTERFACE
 !                                                           Set@SetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 July 2021
-! summary: This routine Sets data to matrix field
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Set a single entry by space and time components
 !
-!# Introduction
-! If addContribution and scale not present then:
-! This subroutine Sets a scalar value `value` to a single entry of the matrix.
-! This entry is specified by the `rowNodeNum` and `colNodeNum`.
-! The exact location of the entry is computed using `rowNodeNum`, `rowDOF`,
-! `colNodeNum` and `colDOF`.
+! This routine is [[obj_Set6]] with the degrees of freedom given by
+! their space and time components.
 !
-! If addContribution and scale present then:
+! Examples
 !
-! This subroutine adds a scalar value `value` to a single entry of the matrix.
-! This entry is specified by the `rowNodeNum` and `colNodeNum`.
-! The exact location of the entry is computed using `rowNodeNum`, `rowDOF`,
-! `colNodeNum` and `colDOF`.
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
+!
+! See also: [[obj_Get6]], [[obj_Set6]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set7( &
     obj, iNodeNum, jNodeNum, islocal, ivar, jvar, ispacecompo, itimecompo, &
     jspacecompo, jtimecompo, VALUE, scale, addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum
+    !! local node number of the row
     INTEGER(I4B), INTENT(IN) :: jNodeNum
+    !! local node number of the column
     LOGICAL(LGT), INTENT(in) :: islocal
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: jvar
+    !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: ispacecompo
+    !! space component of the row
     INTEGER(I4B), INTENT(IN) :: itimecompo
+    !! time component of the row
     INTEGER(I4B), INTENT(IN) :: jspacecompo
+    !! space component of the column
     INTEGER(I4B), INTENT(IN) :: jtimecompo
+    !! time component of the column
     REAL(DFP), INTENT(IN) :: VALUE
+    !! value of the entry
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set7
 END INTERFACE
 
@@ -1413,41 +1924,53 @@ END INTERFACE
 !                                                           Set@SetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 July 2021
-! summary: This routine Sets data to matrix field
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Set a block of nodes and components to a scalar
 !
-!# Introduction
-! If addContribution and scale not present then:
-! This subroutine Sets a scalar value `value` to a single entry of the matrix.
-! This entry is specified by the `rowNodeNum` and `colNodeNum`.
-! The exact location of the entry is computed using `rowNodeNum`, `rowDOF`,
-! `colNodeNum` and `colDOF`.
+! This routine sets a block of the matrix to the scalar `VALUE`.
+! The rows of the block are given by `iNodeNum`, `ispacecompo` and
+! `itimecompo`. The columns are given by `jNodeNum`, `jspacecompo` and
+! `jtimecompo`. If `addContribution` is true, the routine adds
+! `scale * VALUE` instead.
 !
-! If addContribution and scale present then:
+! Examples
 !
-! This subroutine adds a scalar value `value` to a single entry of the matrix.
-! This entry is specified by the `rowNodeNum` and `colNodeNum`.
-! The exact location of the entry is computed using `rowNodeNum`, `rowDOF`,
-! `colNodeNum` and `colDOF`.
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
+!
+! See also: [[obj_Get7]], [[obj_Set9]], [[obj_Set10]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set8( &
     obj, iNodeNum, jNodeNum, islocal, ivar, jvar, ispacecompo, itimecompo, &
     jspacecompo, jtimecompo, VALUE, scale, addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(in) :: islocal
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: ispacecompo
+    !! space component of the rows
     INTEGER(I4B), INTENT(IN) :: itimecompo
+    !! time component of the rows
     INTEGER(I4B), INTENT(IN) :: jspacecompo
+    !! space component of the columns
     INTEGER(I4B), INTENT(IN) :: jtimecompo
+    !! time component of the columns
     REAL(DFP), INTENT(IN) :: VALUE
+    !! scalar value
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set8
 END INTERFACE
 
@@ -1455,41 +1978,50 @@ END INTERFACE
 !                                                           Set@SetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 July 2021
-! summary: This routine Sets data to matrix field
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Set a block of nodes and time components to a scalar
 !
-!# Introduction
-! If addContribution and scale not present then:
-! This subroutine Sets a scalar value `value` to a single entry of the matrix.
-! This entry is specified by the `rowNodeNum` and `colNodeNum`.
-! The exact location of the entry is computed using `rowNodeNum`, `rowDOF`,
-! `colNodeNum` and `colDOF`.
+! This routine is [[obj_Set8]] with several time components for the
+! rows (`itimecompo`) and the columns (`jtimecompo`).
 !
-! If addContribution and scale present then:
+! Examples
 !
-! This subroutine adds a scalar value `value` to a single entry of the matrix.
-! This entry is specified by the `rowNodeNum` and `colNodeNum`.
-! The exact location of the entry is computed using `rowNodeNum`, `rowDOF`,
-! `colNodeNum` and `colDOF`.
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
+!
+! See also: [[obj_Set8]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set9( &
     obj, iNodeNum, jNodeNum, islocal, ivar, jvar, ispacecompo, itimecompo, &
     jspacecompo, jtimecompo, VALUE, scale, addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(in) :: islocal
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: ispacecompo
+    !! space component of the rows
     INTEGER(I4B), INTENT(IN) :: itimecompo(:)
+    !! time components of the rows
     INTEGER(I4B), INTENT(IN) :: jspacecompo
+    !! space component of the columns
     INTEGER(I4B), INTENT(IN) :: jtimecompo(:)
+    !! time components of the columns
     REAL(DFP), INTENT(IN) :: VALUE
+    !! scalar value
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set9
 END INTERFACE
 
@@ -1497,41 +2029,50 @@ END INTERFACE
 !                                                           Set@SetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 July 2021
-! summary: This routine Sets data to matrix field
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Set a block of nodes and space components to a scalar
 !
-!# Introduction
-! If addContribution and scale not present then:
-! This subroutine Sets a scalar value `value` to a single entry of the matrix.
-! This entry is specified by the `rowNodeNum` and `colNodeNum`.
-! The exact location of the entry is computed using `rowNodeNum`, `rowDOF`,
-! `colNodeNum` and `colDOF`.
+! This routine is [[obj_Set8]] with several space components for the
+! rows (`ispacecompo`) and the columns (`jspacecompo`).
 !
-! If addContribution and scale present then:
+! Examples
 !
-! This subroutine adds a scalar value `value` to a single entry of the matrix.
-! This entry is specified by the `rowNodeNum` and `colNodeNum`.
-! The exact location of the entry is computed using `rowNodeNum`, `rowDOF`,
-! `colNodeNum` and `colDOF`.
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
+!
+! See also: [[obj_Set8]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set10( &
     obj, iNodeNum, jNodeNum, islocal, ivar, jvar, ispacecompo, itimecompo, &
     jspacecompo, jtimecompo, VALUE, scale, addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(in) :: islocal
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: ispacecompo(:)
+    !! space components of the rows
     INTEGER(I4B), INTENT(IN) :: itimecompo
+    !! time component of the rows
     INTEGER(I4B), INTENT(IN) :: jspacecompo(:)
+    !! space components of the columns
     INTEGER(I4B), INTENT(IN) :: jtimecompo
+    !! time component of the columns
     REAL(DFP), INTENT(IN) :: VALUE
+    !! scalar value
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of `VALUE`, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set10
 END INTERFACE
 
@@ -1540,15 +2081,32 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2023-12-16
-! summary:  Set method
+! date: 2023-12-16
+! summary: Set or add another matrix field
+!
+! This routine sets `obj%mat` = scale * `VALUE%mat`, or `obj%mat` = `obj%mat`
+! + scale * `VALUE%mat` when `addContribution` is true. `VALUE` must be a
+! [[MatrixField_]] with the same sparsity as `obj`.
+!
+! Changes:
+!   - 2026-11-09: scale is applied in set mode too; default scale is 1.
+!
+! Examples
+!
+! - [test 4](|classes|MatrixField/examples/Set_test_4.F90)
+!
+! See also: [[obj_Set2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set11(obj, VALUE, scale, addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     CLASS(AbstractMatrixField_), INTENT(INOUT) :: VALUE
+    !! `MatrixField_` with the same sparsity as `obj`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of `VALUE`; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, `obj` = `obj` + scale * `VALUE`; default .FALSE.
   END SUBROUTINE obj_Set11
 END INTERFACE
 
@@ -1557,68 +2115,30 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2023-12-16
-! summary:  Set matrix field from space-time matrix field
+! date: 2023-12-16
+! summary: Set a space matrix into a time block of obj
 !
-!# Introduction
-!
-! obj denotes a space matrix
-! value denotes a space time matrix
-!
-! The space components in obj and value should be same
-!
-! This routine takes (a,b) block (a=itimecompo, b=jtimecompo)
-! from value and put it in the obj
-
-INTERFACE
-  MODULE SUBROUTINE obj_SetFromSTMatrix( &
-    obj, VALUE, itimecompo, jtimecompo, scale, addContribution)
-    CLASS(MatrixField_), INTENT(INOUT) :: obj
-    CLASS(MatrixField_), INTENT(INOUT) :: VALUE
-    !! Space-time matrix field
-    INTEGER(I4B), INTENT(IN) :: itimecompo
-    !! itimecompo
-    INTEGER(I4B), INTENT(IN) :: jtimecompo
-    !! jtimecompo
-    REAL(DFP), INTENT(IN) :: scale
-    !! scale
-    LOGICAL(LGT), INTENT(IN) :: addContribution
-    !! addContribution
-  END SUBROUTINE obj_SetFromSTMatrix
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                             Set@SetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-12-16
-! summary:  Set matrix field from space-time matrix field
-!
-!# Introduction
-!
-! obj denotes a space-time matrix
-! value denotes a space matrix
-!
-! The space components in obj and value should be same
-!
-! This routine sets (a,b) block (a=itimecompo, b=jtimecompo)
-! in the obj from the obj
+! `obj` is a space-time matrix and `VALUE` is a space matrix with the same
+! space components. This routine sets `VALUE` in the block (`itimecompo`,
+! `jtimecompo`) of `obj`, or adds scale * `VALUE` when `addContribution` is
+! true. Both matrices must use `DOF_FMT`. It is not for a rectangle
+! matrix.
 
 INTERFACE
   MODULE SUBROUTINE obj_SetToSTMatrix( &
     obj, VALUE, itimecompo, jtimecompo, scale, addContribution)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
-    !! Space-Time matrix
+    !! space-time matrix field
     CLASS(MatrixField_), INTENT(INOUT) :: VALUE
-    !! Space matrix field
+    !! space matrix field
     INTEGER(I4B), INTENT(IN) :: itimecompo
-    !! itimecompo
+    !! time component of the rows of the block in `obj`
     INTEGER(I4B), INTENT(IN) :: jtimecompo
-    !! jtimecompo
+    !! time component of the columns of the block in `obj`
     REAL(DFP), INTENT(IN) :: scale
-    !! scale
+    !! scale of `VALUE`
     LOGICAL(LGT), INTENT(IN) :: addContribution
+    !! if true, add scale * `VALUE` to the block
   END SUBROUTINE obj_SetToSTMatrix
 END INTERFACE
 
@@ -1626,31 +2146,54 @@ END INTERFACE
 !                                                          SetRow@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the row of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set a row given by node and dof
 !
-!# Introduction
-! This routine Sets the row of a sparse matrix. The row index is calculated /
-! using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine sets the row of (`globalNode`, `idof`). Give exactly one of
+! the following values.
+!
+!- `scalarVal` sets every nonzero entry of the row to `scalarVal`.
+!- `vecVal` is a dense row of length equal to the number of columns. Only
+!  the entries in the sparsity pattern are written.
+!- `nodeFieldVal` is a node field, used like `vecVal`.
+!
+! @note
+! `islocal` must be `.TRUE.`. The node numbers are local node numbers.
+! Global node numbers are not supported. In debug mode the routine
+! raises an error for `islocal = .FALSE.`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-05: Document that `islocal` must be true
+!     (easifem/classes#707).
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/SetRow_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetRow_test_3.F90)
+!   with a LIS node field
+!
+! See also: [[obj_GetRow1]], [[obj_SetColumn1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetRow1( &
     obj, globalNode, islocal, idof, scalarVal, vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
+    !! degree of freedom of the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense row, `SIZE(vecVal)` = number of columns
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the row
   END SUBROUTINE obj_SetRow1
 END INTERFACE
 
@@ -1658,32 +2201,39 @@ END INTERFACE
 !                                                          SetRow@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the row of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set a row given by node, physical variable and dof
 !
-!# Introduction
-! This routine Sets the row of a sparse matrix. The row index is calculated /
-! using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine is [[obj_SetRow1]] with `idof` counted inside the physical
+! variable `ivar`.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
+!
+! See also: [[obj_SetRow1]], [[obj_GetRow2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetRow2( &
     obj, globalNode, islocal, ivar, idof, scalarVal, vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: idof
+    !! degree of freedom of `ivar`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense row, `SIZE(vecVal)` = number of columns
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the row
   END SUBROUTINE obj_SetRow2
 END INTERFACE
 
@@ -1691,34 +2241,42 @@ END INTERFACE
 !                                                          SetRow@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the row of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set a row given by node and components
 !
-!# Introduction
-! This routine Sets the row of a sparse matrix. The row index is calculated /
-! using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine is [[obj_SetRow1]] with the degree of freedom given by
+! the physical variable `ivar` and its space and time components.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
+!
+! See also: [[obj_SetRow1]], [[obj_GetRow3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetRow3( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, scalarVal, &
     vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: spacecompo
+    !! space component of the row
     INTEGER(I4B), INTENT(IN) :: timecompo
+    !! time component of the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense row, `SIZE(vecVal)` = number of columns
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the row
   END SUBROUTINE obj_SetRow3
 END INTERFACE
 
@@ -1726,34 +2284,45 @@ END INTERFACE
 !                                                          SetRow@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the row of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set rows of a node for several time components
 !
-!# Introduction
-! This routine Sets the row of a sparse matrix. The row index is calculated /
-! using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine sets several rows of the physical variable `ivar`.
+! The rows belong to node `globalNode`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
+! Every selected row gets the same value.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
+!
+! See also: [[obj_SetRow3]], [[obj_GetRow4]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetRow4( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, scalarVal, &
     vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo
+    !! space component of the rows
     INTEGER(I4B), INTENT(IN) :: timecompo(:)
+    !! time components of the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense row, `SIZE(vecVal)` = number of columns
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the rows
   END SUBROUTINE obj_SetRow4
 END INTERFACE
 
@@ -1761,34 +2330,45 @@ END INTERFACE
 !                                                          SetRow@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the row of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set rows of a node for several space components
 !
-!# Introduction
-! This routine Sets the row of a sparse matrix. The row index is calculated /
-! using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine sets several rows of the physical variable `ivar`.
+! The rows belong to node `globalNode`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
+! Every selected row gets the same value.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
+!
+! See also: [[obj_SetRow3]], [[obj_GetRow5]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetRow5( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, scalarVal, &
     vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo(:)
+    !! space components of the rows
     INTEGER(I4B), INTENT(IN) :: timecompo
+    !! time component of the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense row, `SIZE(vecVal)` = number of columns
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the rows
   END SUBROUTINE obj_SetRow5
 END INTERFACE
 
@@ -1796,34 +2376,45 @@ END INTERFACE
 !                                                          SetRow@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the row of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set rows of several nodes and time components
 !
-!# Introduction
-! This routine Sets the row of a sparse matrix. The row index is calculated /
-! using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine sets several rows of the physical variable `ivar`.
+! The rows belong to each node in `globalNode(:)`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
+! Every selected row gets the same value.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
+!
+! See also: [[obj_SetRow4]], [[obj_GetRow6]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetRow6( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, scalarVal, &
     vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
+    !! local node numbers of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo
+    !! space component of the rows
     INTEGER(I4B), INTENT(IN) :: timecompo(:)
+    !! time components of the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense row, `SIZE(vecVal)` = number of columns
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the rows
   END SUBROUTINE obj_SetRow6
 END INTERFACE
 
@@ -1831,34 +2422,45 @@ END INTERFACE
 !                                                          SetRow@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the row of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set rows of several nodes and space components
 !
-!# Introduction
-! This routine Sets the row of a sparse matrix. The row index is calculated /
-! using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine sets several rows of the physical variable `ivar`.
+! The rows belong to each node in `globalNode(:)`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
+! Every selected row gets the same value.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
+!
+! See also: [[obj_SetRow5]], [[obj_GetRow7]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetRow7( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, scalarVal, &
     vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
+    !! local node numbers of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo(:)
+    !! space components of the rows
     INTEGER(I4B), INTENT(IN) :: timecompo
+    !! time component of the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense row, `SIZE(vecVal)` = number of columns
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the rows
   END SUBROUTINE obj_SetRow7
 END INTERFACE
 
@@ -1866,31 +2468,54 @@ END INTERFACE
 !                                                       SetColumn@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set a column given by node and dof
 !
-!# Introduction
-! This routine Sets the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine sets the column of (`globalNode`, `idof`). Give exactly one
+! of the following values.
+!
+!- `scalarVal` sets every nonzero entry of the column to `scalarVal`.
+!- `vecVal` is a dense column of length equal to the number of rows. Only
+!  the entries in the sparsity pattern are written.
+!- `nodeFieldVal` is a node field, used like `vecVal`.
+!
+! @note
+! `islocal` must be `.TRUE.`. The node numbers are local node numbers.
+! Global node numbers are not supported. In debug mode the routine
+! raises an error for `islocal = .FALSE.`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-05: Document that `islocal` must be true
+!     (easifem/classes#707).
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/SetColumn_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetColumn_test_3.F90)
+!   with a LIS node field
+!
+! See also: [[obj_GetColumn1]], [[obj_SetRow1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetColumn1( &
     obj, globalNode, islocal, idof, scalarVal, vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
+    !! degree of freedom of the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense column, `SIZE(vecVal)` = number of rows
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the column
   END SUBROUTINE obj_SetColumn1
 END INTERFACE
 
@@ -1898,32 +2523,39 @@ END INTERFACE
 !                                                       SetColumn@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set a column given by node, physical variable and dof
 !
-!# Introduction
-! This routine Sets the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine is [[obj_SetColumn1]] with `idof` counted inside the
+! physical variable `ivar`.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
+!
+! See also: [[obj_SetColumn1]], [[obj_GetColumn2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetColumn2( &
     obj, globalNode, islocal, ivar, idof, scalarVal, vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: idof
+    !! degree of freedom of `ivar`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense column, `SIZE(vecVal)` = number of rows
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the column
   END SUBROUTINE obj_SetColumn2
 END INTERFACE
 
@@ -1931,34 +2563,42 @@ END INTERFACE
 !                                                       SetColumn@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set a column given by node and components
 !
-!# Introduction
-! This routine Sets the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine is [[obj_SetColumn1]] with the degree of freedom given by
+! the physical variable `ivar` and its space and time components.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
+!
+! See also: [[obj_SetColumn1]], [[obj_GetColumn3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetColumn3( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, scalarVal, &
     vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: spacecompo
+    !! space component of the column
     INTEGER(I4B), INTENT(IN) :: timecompo
+    !! time component of the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense column, `SIZE(vecVal)` = number of rows
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the column
   END SUBROUTINE obj_SetColumn3
 END INTERFACE
 
@@ -1966,34 +2606,45 @@ END INTERFACE
 !                                                       SetColumn@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set columns of a node for several time components
 !
-!# Introduction
-! This routine Sets the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set
-! to this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine sets several columns of the physical variable `ivar`.
+! The columns belong to node `globalNode`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
+! Every selected column gets the same value.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
+!
+! See also: [[obj_SetColumn3]], [[obj_GetColumn4]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetColumn4( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, scalarVal, &
     vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spacecompo
+    !! space component of the columns
     INTEGER(I4B), INTENT(IN) :: timecompo(:)
+    !! time components of the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense column, `SIZE(vecVal)` = number of rows
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the columns
   END SUBROUTINE obj_SetColumn4
 END INTERFACE
 
@@ -2001,34 +2652,45 @@ END INTERFACE
 !                                                       SetColumn@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set columns of a node for several space components
 !
-!# Introduction
-! This routine Sets the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine sets several columns of the physical variable `ivar`.
+! The columns belong to node `globalNode`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
+! Every selected column gets the same value.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
+!
+! See also: [[obj_SetColumn3]], [[obj_GetColumn5]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetColumn5( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, scalarVal, &
     vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spacecompo(:)
+    !! space components of the columns
     INTEGER(I4B), INTENT(IN) :: timecompo
+    !! time component of the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense column, `SIZE(vecVal)` = number of rows
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the columns
   END SUBROUTINE obj_SetColumn5
 END INTERFACE
 
@@ -2036,34 +2698,45 @@ END INTERFACE
 !                                                       SetColumn@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set columns of several nodes and time components
 !
-!# Introduction
-! This routine Sets the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine sets several columns of the physical variable `ivar`.
+! The columns belong to each node in `globalNode(:)`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
+! Every selected column gets the same value.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
+!
+! See also: [[obj_SetColumn4]], [[obj_GetColumn6]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetColumn6( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, scalarVal, &
     vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spacecompo
+    !! space component of the columns
     INTEGER(I4B), INTENT(IN) :: timecompo(:)
+    !! time components of the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense column, `SIZE(vecVal)` = number of rows
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the columns
   END SUBROUTINE obj_SetColumn6
 END INTERFACE
 
@@ -2071,34 +2744,45 @@ END INTERFACE
 !                                                       SetColumn@SetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine Set the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Set columns of several nodes and space components
 !
-!# Introduction
-! This routine Sets the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! - `globalNode` is global node number.
-! - `idof` is the degree of freedom number
-! - `scalarVal` is the scalar value, if present then the row will be Set to
-! this scalar value
-! - `vectorVal` is the vector value, if present then the row will be Set to
-! this vector value
-! - `nodeFieldVal` is the field of nodal values
+! This routine sets several columns of the physical variable `ivar`.
+! The columns belong to each node in `globalNode(:)`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
+! Every selected column gets the same value.
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
+!
+! See also: [[obj_SetColumn5]], [[obj_GetColumn7]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetColumn7( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, scalarVal, &
     vecVal, nodeFieldVal)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spacecompo(:)
+    !! space components of the columns
     INTEGER(I4B), INTENT(IN) :: timecompo
+    !! time component of the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: scalarVal
+    !! scalar value for all nonzero entries of the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: vecVal(:)
-    CLASS(AbstractNodeField_), OPTIONAL, INTENT(IN) :: nodeFieldVal
+    !! dense column, `SIZE(vecVal)` = number of rows
+    CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field with the values of the columns
   END SUBROUTINE obj_SetColumn7
 END INTERFACE
 
@@ -2106,22 +2790,46 @@ END INTERFACE
 !                                                           Get@GetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Get an element matrix
+!
+! This routine returns the block `obj(globalNode, globalNode)` in `VALUE`,
+! in the storage format `storageFMT`. `nrow` and `ncol` are the numbers of
+! rows and columns written in `VALUE`.
+!
+! @note
+! `islocal` must be `.TRUE.`. The node numbers are local node numbers.
+! Global node numbers are not supported. In debug mode the routine
+! raises an error for `islocal = .FALSE.`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-05: Document that `islocal` must be true
+!     (easifem/classes#707).
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/Set_test_2.F90)
+!
+! See also: [[obj_Set1]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Get1( &
     obj, globalNode, islocal, VALUE, nrow, ncol, storageFMT)
     CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node
+    !! local node numbers of the element
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node are local node
+    !! must be true: `globalNode` are local node numbers;
+    !! global node numbers are not supported
     REAL(DFP), INTENT(INOUT) :: VALUE(:, :)
-    !! returned value
+    !! element matrix, at least `nrow` by `ncol`
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and columns written in value
+    !! number of rows and columns written in `VALUE`
     INTEGER(I4B), INTENT(IN) :: storageFMT
-    !! Storage format of value, if the storageFMT is not
-    !! present then we use same storage format as matrixfield
-    !! Format  can be NODES_FMT or DOF_FMT
+    !! storage format of `VALUE`, `DOF_FMT` or `NODES_FMT`
   END SUBROUTINE obj_Get1
 END INTERFACE
 
@@ -2129,22 +2837,38 @@ END INTERFACE
 !                                                           Get@GetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Get a single entry by node and dof
+!
+! This routine returns the entry in the row of (`iNodeNum`, `idof`) and the
+! column of (`jNodeNum`, `jdof`). An entry outside the sparsity pattern is
+! zero.
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/Set_test_1.F90)
+!
+! See also: [[obj_Set3]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Get2( &
     obj, iNodeNum, jNodeNum, islocal, idof, jdof, VALUE)
     CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum
-    !! global or local node number
+    !! local node number of the row
     INTEGER(I4B), INTENT(IN) :: jNodeNum
-    !! global or local node number
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node are local node
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
-    !! degree of freedom number for row
+    !! degree of freedom of the row
     INTEGER(I4B), INTENT(IN) :: jdof
-    !! degree of freedom number for column
+    !! degree of freedom of the column
     REAL(DFP), INTENT(INOUT) :: VALUE
-    !! returned value
+    !! value of the entry
   END SUBROUTINE obj_Get2
 END INTERFACE
 
@@ -2152,24 +2876,38 @@ END INTERFACE
 !                                                           Get@GetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Get the block of two physical variables
+!
+! This routine returns the block of [[obj_Set4]] in `VALUE`, in `DOF_FMT`.
+!
+! Examples
+!
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
+!
+! See also: [[obj_Set4]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Get3( &
     obj, iNodeNum, jNodeNum, islocal, ivar, jvar, VALUE, nrow, ncol)
     CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
-    !! global or local nodes in row direction
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
-    !! global or local nodes in column direction
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node are local node
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
-    !! physical variable number for row
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
-    !! physical variable number for column
+    !! physical variable of the columns
     REAL(DFP), INTENT(INOUT) :: VALUE(:, :)
-    !! returned values
+    !! block in `DOF_FMT`, at least `nrow` by `ncol`
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and columns written in value
+    !! number of rows and columns written in `VALUE`
   END SUBROUTINE obj_Get3
 END INTERFACE
 
@@ -2177,29 +2915,43 @@ END INTERFACE
 !                                                           Get@GetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Get the block of two degrees of freedom
+!
+! This routine returns the block of [[obj_Set5]] in `VALUE`.
+!
+! Examples
+!
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
+!
+! See also: [[obj_Set5]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Get4( &
     obj, iNodeNum, jNodeNum, islocal, ivar, jvar, idof, jdof, VALUE, &
     nrow, ncol)
     CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
-    !! global node number in row direction
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
-    !! global node number in column direction
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node are local node
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
-    !! physical variable number for row
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
-    !! physical variable number for column
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: idof
-    !! degree of freedom number for row
+    !! degree of freedom of `ivar` for the rows
     INTEGER(I4B), INTENT(IN) :: jdof
-    !! degree of freedom number for column
+    !! degree of freedom of `jvar` for the columns
     REAL(DFP), INTENT(INOUT) :: VALUE(:, :)
-    !! returned values
+    !! block, at least `SIZE(iNodeNum)` by `SIZE(jNodeNum)`
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and columns written in value
+    !! number of rows and columns written in `VALUE`
   END SUBROUTINE obj_Get4
 END INTERFACE
 
@@ -2207,18 +2959,40 @@ END INTERFACE
 !                                                           Get@GetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Get a single entry by physical variable and dof
+!
+! This routine returns the entry of [[obj_Set6]].
+!
+! Examples
+!
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
+!
+! See also: [[obj_Set6]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Get5( &
     obj, iNodeNum, jNodeNum, islocal, ivar, jvar, idof, jdof, VALUE)
     CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum
+    !! local node number of the row
     INTEGER(I4B), INTENT(IN) :: jNodeNum
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: jvar
+    !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: idof
+    !! degree of freedom of `ivar` for the row
     INTEGER(I4B), INTENT(IN) :: jdof
+    !! degree of freedom of `jvar` for the column
     REAL(DFP), INTENT(INOUT) :: VALUE
+    !! value of the entry
   END SUBROUTINE obj_Get5
 END INTERFACE
 
@@ -2226,21 +3000,45 @@ END INTERFACE
 !                                                           Get@GetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Get a single entry by space and time components
+!
+! This routine returns the entry of [[obj_Set7]].
+!
+! Examples
+!
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
+!
+! See also: [[obj_Set7]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Get6( &
     obj, iNodeNum, jNodeNum, islocal, ivar, jvar, ispacecompo, itimecompo, &
     jspacecompo, jtimecompo, VALUE)
     CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum
+    !! local node number of the row
     INTEGER(I4B), INTENT(IN) :: jNodeNum
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: jvar
+    !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: ispacecompo
+    !! space component of the row
     INTEGER(I4B), INTENT(IN) :: itimecompo
+    !! time component of the row
     INTEGER(I4B), INTENT(IN) :: jspacecompo
+    !! space component of the column
     INTEGER(I4B), INTENT(IN) :: jtimecompo
+    !! time component of the column
     REAL(DFP), INTENT(INOUT) :: VALUE
+    !! value of the entry
   END SUBROUTINE obj_Get6
 END INTERFACE
 
@@ -2248,23 +3046,48 @@ END INTERFACE
 !                                                           Get@GetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-25
+! summary: Get a block of nodes and components
+!
+! This routine returns the block of the rows of (`iNodeNum`, `ispacecompo`,
+! `itimecompo`) and the columns of (`jNodeNum`, `jspacecompo`, `jtimecompo`).
+!
+! Examples
+!
+! - [test 3](|classes|MatrixField/examples/Set_test_3.F90)
+!
+! See also: [[obj_Set8]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Get7( &
     obj, iNodeNum, jNodeNum, islocal, ivar, jvar, ispacecompo, itimecompo, &
     jspacecompo, jtimecompo, VALUE, nrow, ncol)
     CLASS(MatrixField_), INTENT(IN) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: iNodeNum(:)
+    !! local node numbers of the rows
     INTEGER(I4B), INTENT(IN) :: jNodeNum(:)
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: the node numbers are local;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: jvar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: ispacecompo
+    !! space component of the rows
     INTEGER(I4B), INTENT(IN) :: itimecompo
+    !! time component of the rows
     INTEGER(I4B), INTENT(IN) :: jspacecompo
+    !! space component of the columns
     INTEGER(I4B), INTENT(IN) :: jtimecompo
+    !! time component of the columns
     REAL(DFP), INTENT(INOUT) :: VALUE(:, :)
+    !! block, at least `SIZE(iNodeNum)` by `SIZE(jNodeNum)`
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and columns written in value
+    !! number of rows and columns written in `VALUE`
   END SUBROUTINE obj_Get7
 END INTERFACE
 
@@ -2272,35 +3095,52 @@ END INTERFACE
 !                                                          GetRow@getMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the row of a sparse matrix in rank1 fortran
-! vector
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get a row given by node and dof
 !
-!# Introduction
-! This routine returns the row of a sparse matrix. The row index is
-! calculated using the `globalNode` and `idof`.
+! This routine returns the row of node `globalNode` and degree of
+! freedom `idof` as a dense vector. The vector has one entry per column.
+! The routine writes it to `VALUE` or to `nodeFieldVal`. Entries outside
+! the sparsity pattern are zero.
 !
-! - `globalNode` is the global node number of mesh
-! - `idof` is the degree of freedom number
+! Without `addContribution` the output is overwritten. With
+! `addContribution` = .TRUE. the routine adds scale times the row to the
+! output.
 !
-! - If `value` is present then the vector is returned inside the rank 1 vec
-! - If `nodeFieldVal` is present then the row is returned inside the
-! node field
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/SetRow_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetRow_test_3.F90)
+!   with a LIS node field
+!
+! See also: [[obj_SetRow1]], [[obj_GetColumn1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetRow1( &
     obj, globalNode, islocal, idof, VALUE, nodeFieldVal, scale, &
     addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
-    !! global degree of freedom number
+    !! degree of freedom of the row
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the row, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the row to the output
   END SUBROUTINE obj_GetRow1
 END INTERFACE
 
@@ -2308,35 +3148,46 @@ END INTERFACE
 !                                                          GetRow@getMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the row of a sparse matrix in rank1 fortran
-! vector
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get a row given by node, physical variable and dof
 !
-!# Introduction
-! This routine returns the row of a sparse matrix. The row index is
-! calculated using the `globalNode` and `idof`.
+! This routine is [[obj_GetRow1]] with `idof` counted inside the physical
+! variable `ivar`.
 !
-! - `globalNode` is the global node number of mesh
-! - `idof` is the degree of freedom number
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
 !
-! - If `value` is present then the vector is returned inside the rank 1 vec
-! - If `nodeFieldVal` is present then the row is returned inside the
-! node field
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
+!
+! See also: [[obj_GetRow1]], [[obj_SetRow2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetRow2( &
     obj, globalNode, islocal, ivar, idof, VALUE, nodeFieldVal, scale, &
     addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: idof
+    !! degree of freedom of `ivar`
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the row, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the row to the output
   END SUBROUTINE obj_GetRow2
 END INTERFACE
 
@@ -2344,36 +3195,48 @@ END INTERFACE
 !                                                          GetRow@getMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the row of a sparse matrix in rank1 fortran
-! vector
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get a row given by node and components
 !
-!# Introduction
-! This routine returns the row of a sparse matrix. The row index is
-! calculated using the `globalNode` and `idof`.
+! This routine is [[obj_GetRow1]] with the degree of freedom given by
+! the physical variable `ivar` and its space and time components.
 !
-! - `globalNode` is the global node number of mesh
-! - `idof` is the degree of freedom number
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
 !
-! - If `value` is present then the vector is returned inside the rank 1 vector
-! - If `nodeFieldVal` is present then the row is returned inside the
-! node field
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
+!
+! See also: [[obj_GetRow1]], [[obj_SetRow3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetRow3( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the row
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the row
     INTEGER(I4B), INTENT(IN) :: spacecompo
+    !! space component of the row
     INTEGER(I4B), INTENT(IN) :: timecompo
+    !! time component of the row
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the row
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the row, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the row to the output
   END SUBROUTINE obj_GetRow3
 END INTERFACE
 
@@ -2381,36 +3244,54 @@ END INTERFACE
 !                                                          GetRow@getMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the row of a sparse matrix in rank1 fortran
-! vector
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get rows of a node for several time components
 !
-!# Introduction
-! This routine returns the row of a sparse matrix. The row index is
-! calculated using the `globalNode` and `idof`.
+! This routine gets several rows of the physical variable `ivar`.
+! The rows belong to node `globalNode`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
 !
-! - `globalNode` is the global node number of mesh
-! - `idof` is the degree of freedom number
+! With `addContribution = .TRUE.`, the routine adds every selected row
+! to the output, so the output holds their sum. Without it, each row
+! overwrites the output, and the output holds only the last row.
 !
-! - If `value` is present then the vector is returned inside the rank 1 vector
-! - If `nodeFieldVal` is present then the row is returned inside the
-! node field
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
+!
+! See also: [[obj_GetRow3]], [[obj_SetRow4]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetRow4( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo
+    !! space component of the rows
     INTEGER(I4B), INTENT(IN) :: timecompo(:)
+    !! time components of the rows
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the rows, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the rows to the output
   END SUBROUTINE obj_GetRow4
 END INTERFACE
 
@@ -2418,36 +3299,54 @@ END INTERFACE
 !                                                          GetRow@getMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the row of a sparse matrix in rank1 fortran
-! vector
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get rows of a node for several space components
 !
-!# Introduction
-! This routine returns the row of a sparse matrix. The row index is
-! calculated using the `globalNode` and `idof`.
+! This routine gets several rows of the physical variable `ivar`.
+! The rows belong to node `globalNode`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
 !
-! - `globalNode` is the global node number of mesh
-! - `idof` is the degree of freedom number
+! With `addContribution = .TRUE.`, the routine adds every selected row
+! to the output, so the output holds their sum. Without it, each row
+! overwrites the output, and the output holds only the last row.
 !
-! - If `value` is present then the vector is returned inside the rank 1 vector
-! - If `nodeFieldVal` is present then the row is returned inside the
-! node field
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
+!
+! See also: [[obj_GetRow3]], [[obj_SetRow5]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetRow5( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo(:)
+    !! space components of the rows
     INTEGER(I4B), INTENT(IN) :: timecompo
+    !! time component of the rows
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the rows, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the rows to the output
   END SUBROUTINE obj_GetRow5
 END INTERFACE
 
@@ -2455,36 +3354,54 @@ END INTERFACE
 !                                                          GetRow@getMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the row of a sparse matrix in rank1 fortran
-! vector
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get rows of several nodes and time components
 !
-!# Introduction
-! This routine returns the row of a sparse matrix. The row index is
-! calculated using the `globalNode` and `idof`.
+! This routine gets several rows of the physical variable `ivar`.
+! The rows belong to each node in `globalNode(:)`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
 !
-! - `globalNode` is the global node number of mesh
-! - `idof` is the degree of freedom number
+! With `addContribution = .TRUE.`, the routine adds every selected row
+! to the output, so the output holds their sum. Without it, each row
+! overwrites the output, and the output holds only the last row.
 !
-! - If `value` is present then the vector is returned inside the rank 1 vector
-! - If `nodeFieldVal` is present then the row is returned inside the
-! node field
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
+!
+! See also: [[obj_GetRow4]], [[obj_SetRow6]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetRow6( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
+    !! local node numbers of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo
+    !! space component of the rows
     INTEGER(I4B), INTENT(IN) :: timecompo(:)
+    !! time components of the rows
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the rows, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the rows to the output
   END SUBROUTINE obj_GetRow6
 END INTERFACE
 
@@ -2492,36 +3409,54 @@ END INTERFACE
 !                                                          GetRow@getMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the row of a sparse matrix in rank1 fortran
-! vector
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get rows of several nodes and space components
 !
-!# Introduction
-! This routine returns the row of a sparse matrix. The row index is
-! calculated using the `globalNode` and `idof`.
+! This routine gets several rows of the physical variable `ivar`.
+! The rows belong to each node in `globalNode(:)`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
 !
-! - `globalNode` is the global node number of mesh
-! - `idof` is the degree of freedom number
+! With `addContribution = .TRUE.`, the routine adds every selected row
+! to the output, so the output holds their sum. Without it, each row
+! overwrites the output, and the output holds only the last row.
 !
-! - If `value` is present then the vector is returned inside the rank 1 vector
-! - If `nodeFieldVal` is present then the row is returned inside the
-! node field
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetRow_test_2.F90)
+!
+! See also: [[obj_GetRow5]], [[obj_SetRow7]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetRow7( &
     obj, globalNode, islocal, ivar, spacecompo, timecompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
+    !! local node numbers of the rows
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the rows
     INTEGER(I4B), INTENT(IN) :: spacecompo(:)
+    !! space components of the rows
     INTEGER(I4B), INTENT(IN) :: timecompo
+    !! time component of the rows
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense row, `SIZE(VALUE)` = number of columns
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the rows
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the rows, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the rows to the output
   END SUBROUTINE obj_GetRow7
 END INTERFACE
 
@@ -2529,32 +3464,52 @@ END INTERFACE
 !                                                       GetColumn@getMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get a column given by node and dof
 !
-!# Introduction
-! This routine returns the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! `globalNode` is the global node number
-! `idof` is the degree of freedom number
+! This routine returns the column of node `globalNode` and degree of
+! freedom `idof` as a dense vector. The vector has one entry per row.
+! The routine writes it to `VALUE` or to `nodeFieldVal`. Entries outside
+! the sparsity pattern are zero.
 !
-! If `value` is present then the vector is returned inside the rank 1 vector
-! If `nodeFieldVal` is present then the column is returned inside the node
-! field
+! Without `addContribution` the output is overwritten. With
+! `addContribution` = .TRUE. the routine adds scale times the column to
+! the output.
+!
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/SetColumn_test_1.F90)
+! - [test 3](|classes|MatrixField/examples/SetColumn_test_3.F90)
+!   with a LIS node field
+!
+! See also: [[obj_SetColumn1]], [[obj_GetRow1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetColumn1( &
     obj, globalNode, islocal, idof, VALUE, nodeFieldVal, scale, &
     addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: idof
+    !! degree of freedom of the column
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the column, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the column to the output
   END SUBROUTINE obj_GetColumn1
 END INTERFACE
 
@@ -2562,33 +3517,46 @@ END INTERFACE
 !                                                       GetColumn@getMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get a column given by node, physical variable and dof
 !
-!# Introduction
-! This routine returns the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! `globalNode` is the global node number
-! `idof` is the degree of freedom number
+! This routine is [[obj_GetColumn1]] with `idof` counted inside the
+! physical variable `ivar`.
 !
-! If `value` is present then the vector is returned inside the rank 1 vector
-! If `nodeFieldVal` is present then the column is returned inside the node
-! field
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
+!
+! See also: [[obj_GetColumn1]], [[obj_SetColumn2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetColumn2( &
     obj, globalNode, islocal, ivar, idof, VALUE, nodeFieldVal, scale, &
     addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: idof
+    !! degree of freedom of `ivar`
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the column, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the column to the output
   END SUBROUTINE obj_GetColumn2
 END INTERFACE
 
@@ -2596,34 +3564,48 @@ END INTERFACE
 !                                                       GetColumn@getMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get a column given by node and components
 !
-!# Introduction
-! This routine returns the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! `globalNode` is the global node number
-! `idof` is the degree of freedom number
+! This routine is [[obj_GetColumn1]] with the degree of freedom given by
+! the physical variable `ivar` and its space and time components.
 !
-! If `value` is present then the vector is returned inside the rank 1 vector
-! If `nodeFieldVal` is present then the column is returned inside the node
-! field
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
+!
+! See also: [[obj_GetColumn1]], [[obj_SetColumn3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetColumn3( &
     obj, globalNode, islocal, ivar, spaceCompo, timeCompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the column
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the column
     INTEGER(I4B), INTENT(IN) :: spaceCompo
+    !! space component of the column
     INTEGER(I4B), INTENT(IN) :: timeCompo
+    !! time component of the column
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the column
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the column, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the column to the output
   END SUBROUTINE obj_GetColumn3
 END INTERFACE
 
@@ -2631,34 +3613,54 @@ END INTERFACE
 !                                                       GetColumn@getMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get columns of a node for several time components
 !
-!# Introduction
-! This routine returns the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! `globalNode` is the global node number
-! `idof` is the degree of freedom number
+! This routine gets several columns of the physical variable `ivar`.
+! The columns belong to node `globalNode`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
 !
-! If `value` is present then the vector is returned inside the rank 1 vector
-! If `nodeFieldVal` is present then the column is returned inside the node
-! field
+! With `addContribution = .TRUE.`, the routine adds every selected column
+! to the output, so the output holds their sum. Without it, each column
+! overwrites the output, and the output holds only the last column.
+!
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
+!
+! See also: [[obj_GetColumn3]], [[obj_SetColumn4]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetColumn4( &
     obj, globalNode, islocal, ivar, spaceCompo, timeCompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spaceCompo
+    !! space component of the columns
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
+    !! time components of the columns
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the columns, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the columns to the output
   END SUBROUTINE obj_GetColumn4
 END INTERFACE
 
@@ -2666,34 +3668,54 @@ END INTERFACE
 !                                                       GetColumn@getMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get columns of a node for several space components
 !
-!# Introduction
-! This routine returns the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! `globalNode` is the global node number
-! `idof` is the degree of freedom number
+! This routine gets several columns of the physical variable `ivar`.
+! The columns belong to node `globalNode`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
 !
-! If `value` is present then the vector is returned inside the rank 1 vector
-! If `nodeFieldVal` is present then the column is returned inside the node
-! field
+! With `addContribution = .TRUE.`, the routine adds every selected column
+! to the output, so the output holds their sum. Without it, each column
+! overwrites the output, and the output holds only the last column.
+!
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
+!
+! See also: [[obj_GetColumn3]], [[obj_SetColumn5]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetColumn5( &
     obj, globalNode, islocal, ivar, spaceCompo, timeCompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! local node number of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` is a local node number;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
+    !! space components of the columns
     INTEGER(I4B), INTENT(IN) :: timeCompo
+    !! time component of the columns
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the columns, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the columns to the output
   END SUBROUTINE obj_GetColumn5
 END INTERFACE
 
@@ -2701,34 +3723,54 @@ END INTERFACE
 !                                                       GetColumn@getMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get columns of several nodes and time components
 !
-!# Introduction
-! This routine returns the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! `globalNode` is the global node number
-! `idof` is the degree of freedom number
+! This routine gets several columns of the physical variable `ivar`.
+! The columns belong to each node in `globalNode(:)`,
+! space component `spaceCompo`, and
+! each time component in `timeCompo(:)`.
 !
-! If `value` is present then the vector is returned inside the rank 1 vector
-! If `nodeFieldVal` is present then the column is returned inside the node
-! field
+! With `addContribution = .TRUE.`, the routine adds every selected column
+! to the output, so the output holds their sum. Without it, each column
+! overwrites the output, and the output holds only the last column.
+!
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
+!
+! See also: [[obj_GetColumn4]], [[obj_SetColumn6]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetColumn6( &
     obj, globalNode, islocal, ivar, spaceCompo, timeCompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spaceCompo
+    !! space component of the columns
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
+    !! time components of the columns
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the columns, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the columns to the output
   END SUBROUTINE obj_GetColumn6
 END INTERFACE
 
@@ -2736,34 +3778,54 @@ END INTERFACE
 !                                                       GetColumn@getMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 July 2021
-! summary: This routine returns the column of a sparse matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-24
+! summary: Get columns of several nodes and space components
 !
-!# Introduction
-! This routine returns the column of a sparse matrix. The column index is
-! calculated using the `globalNode` and `idof`.
-! `globalNode` is the global node number
-! `idof` is the degree of freedom number
+! This routine gets several columns of the physical variable `ivar`.
+! The columns belong to each node in `globalNode(:)`,
+! each space component in `spaceCompo(:)`, and
+! time component `timeCompo`.
 !
-! If `value` is present then the vector is returned inside the rank 1 vector
-! If `nodeFieldVal` is present then the column is returned inside the node
-! field
+! With `addContribution = .TRUE.`, the routine adds every selected column
+! to the output, so the output holds their sum. Without it, each column
+! overwrites the output, and the output holds only the last column.
+!
+! Changes:
+!   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
+!     its workspace `tempVec` (easifem/classes#704).
+!
+! Examples
+!
+! - [test 2](|classes|MatrixField/examples/SetColumn_test_2.F90)
+!
+! See also: [[obj_GetColumn5]], [[obj_SetColumn7]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetColumn7( &
     obj, globalNode, islocal, ivar, spaceCompo, timeCompo, VALUE, &
     nodeFieldVal, scale, addContribution)
-    CLASS(MatrixField_), INTENT(IN) :: obj
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
+    !! local node numbers of the columns
     LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true: `globalNode` are local node numbers;
+    !! global node numbers are not supported
     INTEGER(I4B), INTENT(IN) :: ivar
+    !! physical variable of the columns
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
+    !! space components of the columns
     INTEGER(I4B), INTENT(IN) :: timeCompo
+    !! time component of the columns
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: VALUE(:)
+    !! dense column, `SIZE(VALUE)` = number of rows
     CLASS(AbstractNodeField_), OPTIONAL, INTENT(INOUT) :: nodeFieldVal
+    !! node field for the columns
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! scale of the columns, used only when `addContribution` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! if true, add scale times the columns to the output
   END SUBROUTINE obj_GetColumn7
 END INTERFACE
 
@@ -2772,13 +3834,22 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2023-12-17
-! summary:  Scale the matrix field
+! date: 2023-12-17
+! summary: Scale the matrix field
+!
+! This routine multiplies every nonzero entry of `mat` by a:
+! `obj` = a * `obj`.
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/Scal_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Scal(obj, a)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field
     REAL(DFP), INTENT(IN) :: a
+    !! scale factor
   END SUBROUTINE obj_Scal
 END INTERFACE
 

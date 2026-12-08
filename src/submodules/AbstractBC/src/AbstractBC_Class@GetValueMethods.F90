@@ -15,16 +15,19 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractBC_Class) GetValueMethods
-USE ReallocateUtility, ONLY: Reallocate
-USE Display_Method, ONLY: ToString, Display
-USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE AbstractFE_Class, ONLY: AbstractFE_
+USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
 USE BaseType, ONLY: ElemShapeData_, QuadraturePoint_
 USE BaseType, ONLY: math => TypeMathOpt
+USE Display_Method, ONLY: Display, ToString
 USE ElemShapeData_Method, ONLY: ElemShapeData_Deallocate => DEALLOCATE
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_Deallocate => DEALLOCATE
 USE InputUtility, ONLY: Input
+USE QuadraturePoint_Method, ONLY: QuadraturePoint_Deallocate => DEALLOCATE
+USE ReallocateUtility, ONLY: Reallocate
+#ifdef DEBUG_VER
+USE ElemShapeData_Method, ONLY: ElemShapeData_Display => Display
+#endif
 
 IMPLICIT NONE
 
@@ -63,8 +66,8 @@ iNodeOnNode = 1
 iNodeOnFace = tsize + 1
 
 DO ii = 1, tsize
-  CALL fedof%GetVertexDOF(globalNode=nodenum(ii), ans=indx, islocal=math%no, &
-                          tsize=jj)
+  CALL fedof%GetVertexDOF( &
+    globalNode=nodenum(ii), ans=indx, islocal=math%no, tsize=jj)
   nodenum(ii) = indx(1)
 END DO
 
@@ -234,7 +237,6 @@ SUBROUTINE Get1WithUserFunction(obj, fedof, geofedof, nodeNum, nodalValue, &
 
     CALL obj%func%Get(val=ans(1), args=args)
     nodalValue(ii, 1) = ans(1)
-
   END DO
 
   CALL obj%SetElemToLocalBoundary()
@@ -294,7 +296,8 @@ SUBROUTINE Get1WithUserFunction(obj, fedof, geofedof, nodeNum, nodalValue, &
 #ifdef DEBUG_VER
   isok = obj%tElemToEdge .EQ. 0
   CALL AssertError1(isok, myName, &
-                   "Edge DOF extraction is not implemented for userfunction.")
+    "Edge DOF extraction is not implemented&
+                  & for userfunction.")
 #endif
 
   IF (ALLOCATED(massMat)) DEALLOCATE (massMat)
@@ -322,8 +325,8 @@ END SUBROUTINE Get1WithUserFunction
 !                                                     Get1WithoutUserFunction
 !----------------------------------------------------------------------------
 
-SUBROUTINE Get1WithoutUserFunction(obj, fedof, geofedof, nodeNum, nodalValue, &
-                                   nrow, ncol)
+SUBROUTINE Get1WithoutUserFunction( &
+  obj, fedof, geofedof, nodeNum, nodalValue, nrow, ncol)
   CLASS(AbstractBC_), INTENT(INOUT) :: obj
     !! Abstract boundary condition
   CLASS(FEDOF_), INTENT(INOUT) :: fedof, geofedof
@@ -371,10 +374,12 @@ SUBROUTINE Get1WithoutUserFunction(obj, fedof, geofedof, nodeNum, nodalValue, &
       obj=obj, fedof=fedof, geofedof=geofedof, nodenum=nodenum, &
       nodalvalue=nodalvalue, nrow=nrow, ncol=ncol)
 
-#ifdef DEBUG_VER
   CASE DEFAULT
+
+#ifdef DEBUG_VER
     CALL AssertError1(math%no, myname, &
-             'No case found for nodalValueType'//ToString(obj%nodalValueType))
+                      'No case found for nodalValueType'// &
+                      ToString(obj%nodalValueType))
 #endif
 
   END SELECT
@@ -407,13 +412,13 @@ SUBROUTINE Get1ConstantValue(obj, fedof, geofedof, nodeNum, nodalValue, &
   CHARACTER(*), PARAMETER :: myName = "Get1ConstantValue()"
 #endif
 
+  INTEGER(I4B), PARAMETER :: five = 5, three = 3, eight = 8
   INTEGER(I4B) :: iel, localFaceNumber, localCellNumber, mysize, &
-                  iNodeOnNode, iNodeOnFace, iNodeOnEdge, ii, jj, indx(5), &
-                  localEdgeNumber
-
-  REAL(DFP) :: elemCoord(3, 8), constValue
-  REAL(DFP), ALLOCATABLE :: massMat(:, :), ans(:), funcValue(:)
+                  iNodeOnNode, iNodeOnFace, iNodeOnEdge, ii, jj, &
+                  indx(five), localEdgeNumber
   INTEGER(I4B), ALLOCATABLE :: ipiv(:)
+  REAL(DFP) :: elemCoord(three, eight), constValue
+  REAL(DFP), ALLOCATABLE :: massMat(:, :), ans(:), funcValue(:)
   LOGICAL(LGT) :: isok
   CLASS(AbstractMesh_), POINTER :: cellMesh
   CLASS(AbstractFE_), POINTER :: feptr, geofeptr
@@ -462,11 +467,11 @@ SUBROUTINE Get1ConstantValue(obj, fedof, geofedof, nodeNum, nodalValue, &
 
     CALL fedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
     feptr => fedof%GetFEPointer( &
-             globalElement=localCellNumber, islocal=math%yes)
+      globalElement=localCellNumber, islocal=math%yes)
 
     CALL geofedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
     geofeptr => geofedof%GetFEPointer( &
-                globalElement=localCellNumber, islocal=math%yes)
+      globalElement=localCellNumber, islocal=math%yes)
 
     CALL cellMesh%GetNodeCoord( &
       nodeCoord=elemCoord, nrow=indx(1), ncol=indx(2), &
@@ -497,12 +502,13 @@ SUBROUTINE Get1ConstantValue(obj, fedof, geofedof, nodeNum, nodalValue, &
   ! Edge nodes
   iNodeOnEdge = nrow + 1
   DO ii = 1, obj%tElemToEdge
-    CALL obj%GetElemToEdge(indx=ii, localEdgeNumber=localEdgeNumber, &
-                           localCellNumber=localCellNumber)
+    CALL obj%GetElemToEdge( &
+      indx=ii, localEdgeNumber=localEdgeNumber, &
+      localCellNumber=localCellNumber)
 
     CALL fedof%GetEdgeDOF( &
       globalElement=localCellNumber, localEdgeNumber=localEdgeNumber, &
-      ans=nodenum(nrow + 1:), tsize=mysize, islocal=math%yes)
+      ans=nodeNum(nrow + 1:), tsize=mysize, islocal=math%yes)
 
     nrow = nrow + mysize
   END DO
@@ -510,7 +516,8 @@ SUBROUTINE Get1ConstantValue(obj, fedof, geofedof, nodeNum, nodalValue, &
 #ifdef DEBUG_VER
   isok = obj%tElemToEdge .EQ. 0
   CALL AssertError1(isok, myName, &
-                   "Edge DOF extraction is not implemented for userfunction.")
+    "Edge DOF extraction is not implemented for&
+                  &userfunction.")
 #endif
 
   DEALLOCATE (massMat, ans, ipiv)
@@ -616,7 +623,7 @@ SUBROUTINE Get1TimeValue( &
 
 !   INTEGER(I4B) :: iel, localFaceNumber, localCellNumber, mysize, &
 !                   iNodeOnNode, iNodeOnFace, iNodeOnEdge, ii, jj, indx(1), &
-!                   localEdgeNumber, elemCoord_i, elemCoord_j, max_fedof_con, &
+!                 localEdgeNumber, elemCoord_i, elemCoord_j, max_fedof_con, &
 !                   itimes
 !
 !   REAL(DFP) :: elemCoord(3, 8)
@@ -720,7 +727,7 @@ SUBROUTINE Get1TimeValue( &
 ! #ifdef DEBUG_VER
 !   isok = obj%tElemToEdge .EQ. 0
 !   CALL AssertError1(isok, myName, &
-!                    "Edge DOF extraction is not implemented for userfunction.")
+!                "Edge DOF extraction is not implemented for userfunction.")
 ! #endif
 !
 !   DEALLOCATE (massMat, ans, ipiv)
@@ -822,7 +829,7 @@ SUBROUTINE Get1CheckErrorUserFunction(obj, myName, times)
 #ifdef DEBUG_VER
   isok = ASSOCIATED(obj%func)
   CALL AssertError1(isok, myName, &
-       "When nodalValueType is Space and useFunction is specified, then &
+    "When nodalValueType is Space and useFunction is specified, then &
        &SpaceFunction is needed, but it is not associated")
 #endif
 
@@ -833,23 +840,23 @@ SUBROUTINE Get1CheckErrorUserFunction(obj, myName, times)
                     "Return type of user function should be scalar.")
 #endif
 
-#ifdef DEBUG_VER
-  bool1 = obj%nodalValueType .EQ. TypeFEVariableOpt%time
-  isok = .TRUE.
-  IF (bool1) isok = PRESENT(times)
-  CALL AssertError1(isok, myName, &
-       "When `nodalValueType` is Time `IsUserFunction` is TRUE, then `times`&
-       &is needed in the passing argument, but it is not present")
-#endif
-
-#ifdef DEBUG_VER
-  bool1 = obj%nodalValueType .EQ. TypeFEVariableOpt%spaceTime
-  isok = .TRUE.
-  IF (bool1) isok = PRESENT(times)
-  CALL AssertError1(isok, myName, &
-       "When `nodalValueType` is spaceTime `IsUserFunction` is TRUE, then &
-       &`times` is needed in the passing argument, but it is not present")
-#endif
+! These two conditions are not necessary as we use default time = 0
+! #ifdef DEBUG_VER
+!   bool1 = obj%nodalValueType .EQ. TypeFEVariableOpt%time
+!   isok = .TRUE.
+!   IF (bool1) isok = PRESENT(times)
+!   CALL AssertError1(isok, myName, &
+!     "When `nodalValueType` is Time `IsUserFunction` is TRUE, then `times`&
+!     &is needed in the passing argument, but it is not present")
+! #endif
+! #ifdef DEBUG_VER
+!   bool1 = obj%nodalValueType .EQ. TypeFEVariableOpt%spaceTime
+!   isok = .TRUE.
+!   IF (bool1) isok = PRESENT(times)
+!   CALL AssertError1(isok, myName, &
+!        "When `nodalValueType` is spaceTime `IsUserFunction` is TRUE, then &
+!        &`times` is needed in the passing argument, but it is not present")
+! #endif
 
 #ifdef DEBUG_VER
   aint = obj%func%GetNumArgs()
@@ -863,7 +870,7 @@ SUBROUTINE Get1CheckErrorUserFunction(obj, myName, times)
   aint = obj%func%GetArgType()
   isok = aint .EQ. obj%nodalValueType
   CALL AssertError1(isok, myName, &
-       "argType="//ToString(aint)//" in user function is not same as &
+    "argType="//ToString(aint)//" in user function is not same as &
        &nodalValueType "//ToString(obj%nodalValueType)//" in AbstractBC_")
 #endif
 
@@ -948,7 +955,7 @@ SUBROUTINE Get2CheckErrorUserFunction(obj, myName)
 #ifdef DEBUG_VER
   isok = ASSOCIATED(obj%func)
   CALL AssertError1(isok, myName, &
-       "When nodalValueType is Space and useFunction is specified, then &
+    "When nodalValueType is Space and useFunction is specified, then &
        &SpaceFunction is needed, but it is not associated")
 #endif
 
@@ -971,7 +978,7 @@ SUBROUTINE Get2CheckErrorUserFunction(obj, myName)
   aint = obj%func%GetArgType()
   isok = aint .EQ. obj%nodalValueType
   CALL AssertError1(isok, myName, &
-       "argType="//ToString(aint)//" in user function is not same as &
+    "argType="//ToString(aint)//" in user function is not same as &
        &nodalValueType "//ToString(obj%nodalValueType)//" in AbstractBC_")
 #endif
 
@@ -1101,7 +1108,7 @@ SUBROUTINE Get2WithUserFunction( &
 
     CALL fedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
     feptr => fedof%GetFEPointer( &
-             globalElement=localCellNumber, islocal=math%yes)
+      globalElement=localCellNumber, islocal=math%yes)
 
     CALL geofedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
     geofeptr => geofedof%GetFEPointer(globalElement=localCellNumber, &
@@ -1154,7 +1161,7 @@ SUBROUTINE Get2WithUserFunction( &
 #ifdef DEBUG_VER
   isok = obj%tElemToEdge .EQ. 0
   CALL AssertError1(isok, myName, &
-                   "Edge DOF extraction is not implemented for userfunction.")
+                    "Edge DOF extraction is not implemented for userfunction.")
 #endif
 
   DEALLOCATE (massMat, funcValue, ans, xij, temp, ipiv)
@@ -1242,7 +1249,7 @@ SUBROUTINE Get2WithoutUserFunction( &
 #ifdef DEBUG_VER
   CASE DEFAULT
     CALL AssertError1(math%no, myname, &
-             'No case found for nodalValueType'//ToString(obj%nodalValueType))
+                      'No case found for nodalValueType'//ToString(obj%nodalValueType))
 #endif
 
   END SELECT
@@ -1375,11 +1382,11 @@ SUBROUTINE Get2ConstantValue( &
 
     CALL fedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
     feptr => fedof%GetFEPointer( &
-             globalElement=localCellNumber, islocal=math%yes)
+      globalElement=localCellNumber, islocal=math%yes)
 
     CALL geofedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
     geofeptr => geofedof%GetFEPointer( &
-                globalElement=localCellNumber, islocal=math%yes)
+      globalElement=localCellNumber, islocal=math%yes)
 
     CALL cellMesh%GetNodeCoord( &
       nodeCoord=xij, nrow=indx(1), ncol=indx(2), &
@@ -1428,7 +1435,7 @@ SUBROUTINE Get2ConstantValue( &
 #ifdef DEBUG_VER
   isok = obj%tElemToEdge .EQ. 0
   CALL AssertError1(isok, myName, &
-                   "Edge DOF extraction is not implemented for userfunction.")
+                    "Edge DOF extraction is not implemented for userfunction.")
 #endif
 
   DEALLOCATE (massMat, funcValue, ans, xij, temp, ipiv)

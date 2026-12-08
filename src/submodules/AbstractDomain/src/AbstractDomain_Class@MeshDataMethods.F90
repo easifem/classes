@@ -17,13 +17,18 @@
 
 SUBMODULE(AbstractDomain_Class) MeshDataMethods
 USE GlobalData, ONLY: stdout
-USE Display_Method, ONLY: Display, ToString
-USE DomainConnectivity_Class
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
 USE Kdtree2_Module, ONLY: Kdtree2_create
 USE CPUTime_Class, ONLY: CPUTime_
-USE ElemData_Class, ONLY: BOUNDARY_ELEMENT
-
+USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+  "AbstractDomain_Class@MeshDataMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -31,54 +36,54 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_InitiateKdtree
-INTEGER(I4B) :: nsd
-CHARACTER(*), PARAMETER :: myName = "obj_InitiateKdtree()"
-
 #ifdef DEBUG_VER
-LOGICAL(LGT) :: isok
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateKdtree()"
+  LOGICAL(LGT) :: isok
 #endif
 
-TYPE(CPUTime_) :: TypeCPUTime
-
-IF (obj%showTime) CALL TypeCPUTime%SetStartTime()
+  INTEGER(I4B) :: nsd
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  TYPE(CPUTime_) :: TypeCPUTime
 #endif
-
-CALL obj%DeallocateKdtree()
 
 #ifdef DEBUG_VER
-
-isok = ALLOCATED(obj%nodeCoord)
-IF (.NOT. isok) THEN
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-           '[INTERNAL ERROR] :: AbstractDomain_::obj%nodeCoord not allocated')
-  RETURN
-END IF
-
+  IF (obj%showTime) CALL TypeCPUTime%SetStartTime()
 #endif
-
-nsd = obj%nsd
-! FUNCTION Kdtree2_create(input_data, dim, sort, rearrange) RESULT(mr)
-obj%kdtree => Kdtree2_Create(input_data=obj%nodeCoord(1:nsd, :), &
-                             dim=nsd, sort=.FALSE., rearrange=.TRUE.)
-
-ALLOCATE (obj%kdresult(obj%tNodes))
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-IF (obj%showTime) THEN
-  CALL TypeCPUTime%SetEndTime()
-  CALL Display(modName//" : "//myName// &
-               " : time : "// &
-               ToString(TypeCPUTime%GetTime()), unitno=stdout)
-END IF
+  CALL obj%DeallocateKdtree()
 
+#ifdef DEBUG_VER
+  isok = ALLOCATED(obj%nodeCoord)
+  CALL AssertError1(isok, myName, &
+                    "obj%nodeCoord not allocated")
+#endif
+
+  nsd = obj%nsd
+  obj%kdtree => Kdtree2_Create(input_data=obj%nodeCoord(1:nsd, :), &
+                               DIM=nsd, sort=math%no, &
+                               rearrange=math%yes)
+
+  ALLOCATE(obj%kdresult(obj%tNodes))
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+
+#ifdef DEBUG_VER
+  IF (obj%showTime) THEN
+    CALL TypeCPUTime%SetEndTime()
+    CALL Display(modName // " : " // myName // &
+                 " : time : " // &
+                 ToString(TypeCPUTime%GetTime()), unitno=stdout)
+  END IF
+#endif
 END PROCEDURE obj_InitiateKdtree
 
 !----------------------------------------------------------------------------
@@ -86,10 +91,24 @@ END PROCEDURE obj_InitiateKdtree
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_InitiateNodeToElements
-CHARACTER(*), PARAMETER :: myName = "obj_InitiateNodeToElements()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateNodeToElements()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "This routine should be implemented by child classes.")
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_InitiateNodeToElements
 
 !----------------------------------------------------------------------------
@@ -97,10 +116,24 @@ END PROCEDURE obj_InitiateNodeToElements
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_InitiateNodeToNodes
-CHARACTER(*), PARAMETER :: myName = "obj_InitiateExtraNodeToNodes()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateExtraNodeToNodes()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "This routine should be implemented by child classes.")
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_InitiateNodeToNodes
 
 !----------------------------------------------------------------------------
@@ -108,31 +141,49 @@ END PROCEDURE obj_InitiateNodeToNodes
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_InitiateElementToElements
-CHARACTER(*), PARAMETER :: myName = "obj_InitiateElementToElements()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-  & '[IMPLEMENTATION ERROR] :: This routine should be implemented by '//&
-  & 'child classes')
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateElementToElements()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "This routine should be implemented by child classes.")
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_InitiateElementToElements
-
-!----------------------------------------------------------------------------
-!                                                  InitiateBoundaryData
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_InitiateBoundaryData
-CHARACTER(*), PARAMETER :: myName = "obj_InitiateBoundaryData()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-  & '[WIP ERROR] :: This routine is under development')
-END PROCEDURE obj_InitiateBoundaryData
 
 !----------------------------------------------------------------------------
 !                                                     InitiateFacetElements
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_InitiateFacetElements
-CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetElements()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-  & '[IMPLEMENTATION ERROR] :: This routine should be implemented by '//&
-  & 'child classes')
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetElements()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "This routine should be implemented by child classes.")
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_InitiateFacetElements
 
 !----------------------------------------------------------------------------
@@ -140,93 +191,30 @@ END PROCEDURE obj_InitiateFacetElements
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_InitiateExtraNodeToNodes
-CHARACTER(*), PARAMETER :: myName = "obj_InitiateExtraNodeToNodes()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-  & '[IMPLEMENTATION ERROR] :: This routine should be implemented by '//&
-  & 'child classes')
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateExtraNodeToNodes()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "This routine should be implemented by child classes.")
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_InitiateExtraNodeToNodes
-
-!----------------------------------------------------------------------------
-!                                                        SetFacetElementType
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_SetFacetElementType
-CHARACTER(*), PARAMETER :: myName = "obj_SetFacetElementType()"
-CLASS(AbstractMesh_), POINTER :: masterMesh
-INTEGER(I4B) :: kk, iel, iface, telements
-INTEGER(I4B), ALLOCATABLE :: faceID(:)
-LOGICAL(LGT) :: isok
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[START] ')
-#endif DEBUG_VER
-
-masterMesh => obj%GetMeshPointer(dim=obj%nsd)
-
-CALL masterMesh%GetParam(isBoundaryDataInitiated=isok)
-IF (.NOT. isok) CALL masterMesh%InitiateBoundaryData()
-
-telements = masterMesh%GetTotalElements()
-
-DO iel = 1, telements
-  isok = masterMesh%isBoundaryElement(globalElement=iel, &
-                                      islocal=.TRUE.)
-  IF (.NOT. isok) CYCLE
-
-  faceID = masterMesh%GetBoundaryElementData(globalElement=iel, &
-                                             islocal=.TRUE.)
-
-  DO iface = 1, SIZE(faceID)
-
-    kk = faceID(iface)
-
-    CALL masterMesh%SetFacetElementType(globalElement=iel, &
-      & iface=kk, facetElementType=BOUNDARY_ELEMENT, islocal=.TRUE.)
-
-  END DO
-
-END DO
-
-NULLIFY (masterMesh)
-
-IF (ALLOCATED(faceID)) DEALLOCATE (faceID)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END] ')
-#endif DEBUG_VER
-
-END PROCEDURE obj_SetFacetElementType
-
-!----------------------------------------------------------------------------
-!                                                      SetDomainFacetElement
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_SetDomainFacetElement
-! this routine does nothing at this level
-! because we do not have difference between boundary element and
-! domain boundary element
-END PROCEDURE obj_SetDomainFacetElement
-
-!----------------------------------------------------------------------------
-!                                                                 SetMeshMap
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_SetMeshmap
-! this routine does nothing at abstract level
-END PROCEDURE obj_SetMeshmap
-
-!----------------------------------------------------------------------------
-!                                                       SetMeshFacetElement
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_SetMeshFacetElement
-! this routine does nothing at abstract level
-END PROCEDURE obj_SetMeshFacetElement
 
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE MeshDataMethods

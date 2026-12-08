@@ -15,9 +15,14 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(UserFunction_Class) IOMethods
-USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: Display, ToString
 USE BaseType, ONLY: varopt => TypeFEVariableOpt
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+  "UserFunction_Class@IOMethods.F90"
+#endif
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -25,254 +30,162 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Display
-LOGICAL(LGT) :: bool1
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_Display()"
+#endif
 
-CALL Display(msg, unitNo=unitNo)
-CALL Display(obj%isInit, "isInit: ", unitNo=unitNo)
+  LOGICAL(LGT) :: bool1
+  INTEGER(I4B) :: ii, jj
 
-IF (.NOT. obj%isInit) RETURN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
 
-CALL Display("name: "//obj%name, unitNo=unitNo)
-CALL Display(obj%isUserFunctionSet, "isUserFunctionSet: ", unitNo=unitNo)
-CALL Display(obj%isLuaScript, "isLuaScript: ", unitNo=unitNo)
-IF (obj%isLuaScript) THEN
-  CALL Display(obj%luaScript%chars(), "luaScript: ", unitNo=unitNo)
-  CALL Display(obj%luaFunctionName%chars(), "luaFunctionName: ", &
+  CALL Display(msg, unitNo=unitNo)
+  CALL Display(obj%isInit, "isInit: ", unitNo=unitNo)
+
+  IF (.NOT. obj%isInit) THEN
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                            '[END] ')
+#endif
+    RETURN
+  END IF
+
+  CALL Display("name: " // TRIM(obj%name), unitNo=unitNo)
+  CALL Display(obj%numArgs, "number of arguments: ", unitNo=unitNo)
+  CALL Display(obj%numReturns, "number of returns: ", unitNo=unitNo)
+
+  CALL Display(NAME_RETURN_TYPE(obj%returnType), "returnType: ", &
                unitNo=unitNo)
-END IF
 
-CALL Display(NAME_RETURN_TYPE(obj%returnType), "returnType: ", &
-             unitNo=unitNo)
-IF (obj%returnType .EQ. varopt%matrix) THEN
-  CALL Display(obj%returnShape, "shape of returnType: ", unitNo=unitNo)
-END IF
+  IF (obj%returnType == varopt%matrix) THEN
+    CALL Display(obj%returnShape, "shape of returnType: ", unitNo=unitNo)
+  END IF
 
-CALL Display(NAME_ARG_TYPE(obj%argType), "argType: ", &
-             unitNo=unitNo)
+  CALL Display(NAME_ARG_TYPE(obj%argType), "argType: ", unitNo=unitNo)
 
-CALL Display(obj%numArgs, "number of arguments: ", unitNo=unitNo)
-CALL Display(obj%numReturns, "number of returns: ", unitNo=unitNo)
+  SELECT CASE (obj%engineID)
+  CASE (funcopt%externalEngine)
+    CALL Display("engineID: externalEngine", unitNo=unitNo)
+    CALL Display(obj%isExternalFunc, "isExternalFunc: ", unitNo=unitNo)
+    bool1 = ASSOCIATED(obj%scalarFunction)
+    CALL Display(bool1, msg="scalarFunction ASSOCIATED: ", unitno=unitno)
 
-bool1 = ASSOCIATED(obj%scalarFunction)
-CALL Display(bool1, msg="scalarFunction ASSOCIATED: ", unitno=unitno)
+    bool1 = ASSOCIATED(obj%vectorFunction)
+    CALL Display(bool1, msg="vectorFunction ASSOCIATED: ", unitno=unitno)
 
-bool1 = ASSOCIATED(obj%vectorFunction)
-CALL Display(bool1, msg="vectorFunction ASSOCIATED: ", unitno=unitno)
+    bool1 = ASSOCIATED(obj%matrixFunction)
+    CALL Display(bool1, msg="matrixFunction ASSOCIATED: ", unitno=unitno)
 
-bool1 = ASSOCIATED(obj%matrixFunction)
-CALL Display(bool1, msg="matrixFunction ASSOCIATED: ", unitno=unitno)
+  CASE (funcopt%luaEngine)
+    CALL Display("engineID: luaEngine", unitNo=unitNo)
+    CALL Display(obj%isLuaScript, "isLuaScript: ", unitNo=unitNo)
 
-IF (obj%argType .EQ. varopt%constant) THEN
-  SELECT CASE (obj%returnType)
-  CASE (varopt%Scalar)
-    CALL Display(obj%scalarValue, "scalarValue: ", unitNo=unitNo)
-  CASE (varopt%Vector)
-    IF (ALLOCATED(obj%vectorValue)) THEN
-      CALL Display(obj%vectorValue, "vectorValue: ", unitNo=unitNo)
-    ELSE
-      CALL Display("vectorValue: NOT ALLOCATED", unitNo=unitNo)
+    IF (obj%isLuaScript) THEN
+      CALL Display(TRIM(obj%luaScript), "luaScript: ", unitNo=unitNo)
+      CALL Display(TRIM(obj%luaFunctionName), "luaFunctionName: ", &
+                   unitNo=unitNo)
     END IF
-  CASE (varopt%Matrix)
-    IF (ALLOCATED(obj%matrixValue)) THEN
-      CALL Display(obj%matrixValue, "matrixValue: ", unitNo=unitNo)
-    ELSE
-      CALL Display("matrixValue: NOT ALLOCATED", unitNo=unitNo)
-    END IF
+
+  CASE (funcopt%constEngine)
+    CALL Display("engineID: constEngine", unitNo=unitNo)
+
+    SELECT CASE (obj%returnType)
+
+    CASE (varopt%scalar)
+      CALL Display(obj%scalarValue, "scalarValue: ", unitNo=unitNo)
+
+    CASE (varopt%vector)
+      CALL Display(obj%vectorValue(1:obj%numReturns), "vectorValue: ", &
+                   unitNo=unitNo)
+
+    CASE (varopt%matrix)
+      CALL Display(obj%matrixValue(1:obj%returnShape(1), &
+                                   1:obj%returnShape(2)), "matrixValue: ", &
+                   unitNo=unitNo)
+
+    CASE DEFAULT
+      CALL Display("Unknown returnType", unitNo=unitNo)
+    END SELECT
+
+  CASE (funcopt%equationParserEngine)
+    CALL Display("engineID: equationParserEngine", unitNo=unitNo)
+
+    SELECT CASE (obj%returnType)
+
+    CASE (varopt%scalar)
+      CALL obj%scalarEqParser%Display("scalarEqParser: ", unitNo=unitNo)
+
+    CASE (varopt%vector)
+      DO ii = 1, obj%numReturns
+        bool1 = ASSOCIATED(obj%vectorEqParser(ii)%ptr)
+        CALL Display(bool1, &
+                     "obj%vectorEqParser(" // ToString(ii) // ")%ptr: ", &
+                     unitNo=unitNo)
+
+        IF (bool1) THEN
+          CALL obj%vectorEqParser(ii)%ptr%Display("obj%vectorEqParser(" // &
+                                                  ToString(ii) // ")%ptr: ", &
+                                                  unitNo=unitNo)
+        END IF
+      END DO
+
+    CASE (varopt%matrix)
+
+      DO jj = 1, obj%returnShape(2)
+        DO ii = 1, obj%returnShape(1)
+          bool1 = ASSOCIATED(obj%matrixEqParser(ii, jj)%ptr)
+          CALL Display(bool1, &
+                       "obj%matrixEqParser(" // ToString(ii) // "," // &
+                       ToString(jj) // ")%ptr ASSOCIATED: ", unitNo=unitNo)
+
+          IF (bool1) THEN
+            CALL obj%matrixEqParser(ii, &
+                                    jj)%ptr%Display("obj%matrixEqParser(" // &
+                                                    ToString(ii) // "," // &
+                                                    ToString(jj) // &
+                                                    ")%ptr: ", unitNo=unitNo)
+          END IF
+        END DO
+      END DO
+
+    CASE DEFAULT
+      CALL Display("Unknown returnType", unitNo=unitNo)
+    END SELECT
+
+  CASE DEFAULT
+    CALL Display("engineID: NOT FOUND", unitNo=unitNo)
   END SELECT
-END IF
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_Display
 
 !----------------------------------------------------------------------------
-!
+!                                                                     Display
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Import
-CHARACTER(*), PARAMETER :: myName = "obj_Import()"
-TYPE(String) :: dsetname, strval
-
+MODULE PROCEDURE obj_Display_Vector
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//"::"//myName//" - "// &
-                        "[START]")
+  CHARACTER(*), PARAMETER :: myName = "obj_Display_Vector()"
 #endif
-
-IF (.NOT. hdf5%isOpen()) THEN
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    '[INTERNAL ERROR] :: HDF5 file is not opened')
-END IF
-
-IF (.NOT. hdf5%isRead()) THEN
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                '[INTERNAL ERROR] :: HDF5 file does not have read permission')
-END IF
-
-!> name
-dsetname = TRIM(group)//"/name"
-IF (hdf5%pathExists(dsetname%chars())) THEN
-  CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%name)
-ELSE
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[CONFIG ERROR] :: name should be present.')
-END IF
-
-!> isUserFunctionSet
-dsetname = TRIM(group)//"/isUserFunctionSet"
-IF (hdf5%pathExists(dsetname%chars())) THEN
-  CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%isUserFunctionSet)
-ELSE
-  obj%isUserFunctionSet = .FALSE.
-END IF
-
-!> isUserFunctionSet
-IF (obj%isUserFunctionSet) THEN
-  ! dsetname = TRIM(group)//"/userFunction"
-  ! ALLOCATE (obj%userFunction)
-  ! CALL obj%userFunction%IMPORT(hdf5=hdf5, group=dsetname%chars())
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-              '[WIP ERROR] :: currently import does not work for useFunction')
-END IF
-
-IF (.NOT. obj%isUserFunctionSet) THEN
-  !> returnType
-  dsetname = TRIM(group)//"/returnType"
-  IF (.NOT. hdf5%pathExists(dsetname%chars())) THEN
-    CALL e%RaiseError(modName//'::'//myName//" - "// &
-                  'dsetname '//dsetname%chars()//'is not present in HDFFile_')
-  ELSE
-    CALL hdf5%READ(dsetname=dsetname%chars(), vals=strval)
-    obj%returnType = UserFunctionGetReturnType(strval%chars())
-  END IF
-
-  !> argType
-  dsetname = TRIM(group)//"/argType"
-  IF (.NOT. hdf5%pathExists(dsetname%chars())) THEN
-    CALL e%RaiseError(modName//'::'//myName//" - "// &
-                  'dsetname '//dsetname%chars()//'is not present in HDFFile_')
-  ELSE
-    CALL hdf5%READ(dsetname=dsetname%chars(), vals=strval)
-    obj%argType = UserFunctionGetArgType(strval%chars())
-  END IF
-
-  !> check the argType, and decide the importer
-  IF (obj%argType .EQ. varopt%constant) THEN
-    !> scalarValue, vectorValue, matrixValue
-    SELECT CASE (obj%returnType)
-    CASE (varopt%scalar)
-      !> scalarValue
-      dsetname = TRIM(group)//"/scalarValue"
-      IF (hdf5%pathExists(dsetname%chars())) THEN
-        CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%scalarValue)
-      END IF
-    CASE (varopt%vector)
-      !> vectorValue
-      dsetname = TRIM(group)//"/vectorValue"
-      IF (hdf5%pathExists(dsetname%chars())) THEN
-        CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%vectorValue)
-      END IF
-    CASE (varopt%matrix)
-      !> matrixValue
-      dsetname = TRIM(group)//"/matrixValue"
-      IF (hdf5%pathExists(dsetname%chars())) THEN
-        CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%matrixValue)
-      END IF
-    END SELECT
-  ELSE
-    CALL e%RaiseError(modName//'::'//myName//" - "// &
-               'Currently, EASIFEM Supports import of constant userFunction.')
-  END IF
-END IF
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END]')
-#endif
-END PROCEDURE obj_Import
+#include "../../include/display_vector.F90"
+END PROCEDURE obj_Display_Vector
 
 !----------------------------------------------------------------------------
-!
+!                                                                     Display
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Export
-CHARACTER(*), PARAMETER :: myName = "obj_Export"
-TYPE(String) :: dsetname, strval
-
+MODULE PROCEDURE obj_Display_Ptr_Vector
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] Export()')
+  CHARACTER(*), PARAMETER :: myName = "obj_Display_Ptr_Vector()"
 #endif
-
-!> check
-IF (.NOT. hdf5%isOpen()) THEN
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    '[INTERNAL ERROR] :: HDF5 file is not opened')
-END IF
-
-!> check
-IF (.NOT. hdf5%isWrite()) THEN
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-               '[INTERNAL ERROR] :: HDF5 file does not have write permission')
-END IF
-
-!> name
-dsetname = TRIM(group)//"/name"
-CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%name)
-
-!> isUserFunctionSet
-IF (obj%isUserFunctionSet) THEN
-  !> isUserFunctionSet
-  ! dsetname = TRIM(group)//"/isUserFunctionSet"
-  ! CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%isUserFunctionSet)
-  ! !> returnType
-  ! dsetname = TRIM(group)//"/userFunction"
-  ! CALL obj%userFunction%Export(hdf5=hdf5, group=dsetname%chars())
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                 '[WIP ERROR] :: Currently export function does not work '// &
-                    ' for UserFunction.')
-END IF
-
-IF (.NOT. obj%isUserFunctionSet) THEN
-  !> isUserFunctionSet
-  dsetname = TRIM(group)//"/isUserFunctionSet"
-  CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%isUserFunctionSet)
-
-  !> returnType
-  dsetname = TRIM(group)//"/returnType"
-  strval = NAME_RETURN_TYPE(obj%returnType)
-  CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=strval)
-
-  !> argType
-  dsetname = TRIM(group)//"/argType"
-  strval = NAME_ARG_TYPE(obj%argType)
-  CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=strval)
-  !>
-  IF (obj%argType .EQ. varopt%constant) THEN
-    SELECT CASE (obj%returnType)
-    CASE (varopt%Scalar)
-      !> scalarValue
-      dsetname = TRIM(group)//"/scalarValue"
-      CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%scalarValue)
-    CASE (varopt%vector)
-      !> vectorValue
-      dsetname = TRIM(group)//"/vectorValue"
-      IF (ALLOCATED(obj%vectorValue)) &
-        CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%vectorValue)
-    CASE (varopt%matrix)
-      !> matrixValue
-      dsetname = TRIM(group)//"/matrixValue"
-      IF (ALLOCATED(obj%matrixValue)) &
-        CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%matrixValue)
-    END SELECT
-  ELSE
-    CALL e%RaiseError(modName//'::'//myName//" - "// &
-               'Currently, EASIFEM Supports import of constant userFunction.')
-  END IF
-END IF
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END]')
-#endif
-END PROCEDURE obj_Export
+#include "../../include/display_vector_ptr.F90"
+END PROCEDURE obj_Display_Ptr_Vector
 
 !----------------------------------------------------------------------------
 !

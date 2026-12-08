@@ -15,16 +15,158 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains constructor method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Get methods of MatrixField_
 
 SUBMODULE(MatrixField_Class) GetMethods
-USE CSRMatrix_Method, ONLY: CSRMatrix_Size => Size, &
-                            CSRMatrix_Shape => Shape, &
-                            GetValue
+USE CSRMatrix_Method, ONLY: CSRMatrix_Size => Size
+USE CSRMatrix_Method, ONLY: CSRMatrix_Shape => Shape
+USE CSRMatrix_Method, ONLY: GetValue
+USE Display_Method, ONLY: ToString
+USE DOF_Method, ONLY: OPERATOR(.Names.)
+USE DOF_Method, ONLY: OPERATOR(.spacecomponents.)
+USE DOF_Method, ONLY: OPERATOR(.timecomponents.)
+USE DOF_Method, ONLY: OPERATOR(.tNames.)
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "MatrixField_Class@GetMethods.F90"
+#endif
+
 CONTAINS
+
+!----------------------------------------------------------------------------
+!                                                        GetTotalPhysicalVars
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetTotalPhysicalVars
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetTotalPhysicalVars()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! physical variables of the rows
+ans = .tNames. obj%mat%csr%idof
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetTotalPhysicalVars
+
+!----------------------------------------------------------------------------
+!                                                            GetPhysicalNames
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetPhysicalNames
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetPhysicalNames()"
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: aint
+#endif
+CHARACTER(1), ALLOCATABLE :: names(:)
+INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! names of the physical variables of the rows
+names = .Names. obj%mat%csr%idof
+
+#ifdef DEBUG_VER
+aint = SIZE(ans)
+isok = SIZE(names) .EQ. aint
+CALL AssertError1(isok, myName, &
+                  'The size of ans ('//ToString(aint)// &
+                  ') is not same as total physical variables = '// &
+                  ToString(SIZE(names)))
+#endif
+
+DO ii = 1, SIZE(names)
+  ans(ii) = names(ii)
+END DO
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetPhysicalNames
+
+!----------------------------------------------------------------------------
+!                                                            GetSpaceCompo
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetSpaceCompo
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetSpaceCompo()"
+LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = tPhysicalVars .EQ. (.tNames. obj%mat%csr%idof)
+CALL AssertError1(isok, myName, &
+                  'tPhysicalVars is not same as total physical variables')
+#endif
+
+! space components of the physical variables of the rows
+ans = .spacecomponents. obj%mat%csr%idof
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetSpaceCompo
+
+!----------------------------------------------------------------------------
+!                                                            GetTimeCompo
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetTimeCompo
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetTimeCompo()"
+LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = tPhysicalVars .EQ. (.tNames. obj%mat%csr%idof)
+CALL AssertError1(isok, myName, &
+                  'tPhysicalVars is not same as total physical variables')
+#endif
+
+! time components of the physical variables of the rows
+ans = .timecomponents. obj%mat%csr%idof
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetTimeCompo
+
+!----------------------------------------------------------------------------
+!                                                               GetStorageFMT
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetStorageFMT
+ans = MYSTORAGEFORMAT
+END PROCEDURE obj_GetStorageFMT
 
 !----------------------------------------------------------------------------
 !                                                           IsSubmatInitiated
@@ -190,7 +332,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL GetValue(obj=obj%mat, VALUE=VALUE, ivar=ivar, jvar=jvar, &
               iNodeNum=iNodeNum, jNodeNum=jNodeNum, ispacecompo=ispacecompo, &
-        jspacecompo=jspacecompo, itimecompo=itimecompo, jtimecompo=jtimecompo)
+              jspacecompo=jspacecompo, itimecompo=itimecompo, &
+              jtimecompo=jtimecompo)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -217,7 +360,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL GetValue(obj=obj%mat, VALUE=VALUE, ivar=ivar, jvar=jvar, &
               iNodeNum=iNodeNum, jNodeNum=jNodeNum, ispacecompo=ispacecompo, &
-      jspacecompo=jspacecompo, itimecompo=itimecompo, jtimecompo=jtimecompo, &
+              jspacecompo=jspacecompo, itimecompo=itimecompo, &
+              jtimecompo=jtimecompo, &
               nrow=nrow, ncol=ncol)
 
 #ifdef DEBUG_VER
@@ -230,5 +374,7 @@ END PROCEDURE obj_Get7
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE GetMethods

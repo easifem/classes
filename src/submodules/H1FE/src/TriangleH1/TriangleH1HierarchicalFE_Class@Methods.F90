@@ -17,15 +17,22 @@
 !
 
 SUBMODULE(TriangleH1HierarchicalFE_Class) Methods
-USE BaseType, ONLY: TypeElemNameOpt, TypePolynomialOpt, &
-                    TypeFEVariableOpt, TypeInterpolationOpt
-USE InputUtility, ONLY: Input
+USE BaseType, ONLY: TypeElemNameOpt
+USE BaseType, ONLY: TypeFEVariableOpt
+USE BaseType, ONLY: TypeInterpolationOpt
+USE BaseType, ONLY: TypePolynomialOpt
 USE Display_Method, ONLY: ToString
-USE TriangleInterpolationUtility, ONLY: GetTotalDOF_Triangle, &
-                                        InterpolationPoint_Triangle_, &
-                                        GetHierarchicalDOF_Triangle
-
+USE Display_Method, ONLY: Display
+USE InputUtility, ONLY: Input
+USE TriangleInterpolationUtility, ONLY: GetHierarchicalDOF_Triangle
+USE TriangleInterpolationUtility, ONLY: GetTotalDOF_Triangle
+USE TriangleInterpolationUtility, ONLY: InterpolationPoint_Triangle_
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "TriangleH1HierarchicalFE_Class@Methods.F90"
+#endif
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -52,37 +59,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_TriangleH1HierarchicalFEPointer1
 
 !----------------------------------------------------------------------------
-!                                             TriangleH1HierarchicalFEPointer
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_TriangleH1HierarchicalFEPointer2
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_TriangleH1HierarchicalFEPointer2()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-ALLOCATE (ans)
-
-CALL ans%Initiate( &
-  elemType=TypeElemNameOpt%Triangle, nsd=nsd, baseContinuity="H1", &
-  baseInterpolation="Hierarchical", fetype=TypeFEVariableOpt%scalar, &
-  cellOrder=cellOrder, faceOrder=faceOrder, cellOrient=cellOrient, &
-  faceOrient=faceOrient, tCell=3_I4B, tFace=3_I4B, &
-  quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
-  quadratureOrder=quadratureOrder, quadratureType=quadratureType)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-END PROCEDURE obj_TriangleH1HierarchicalFEPointer2
-
-!----------------------------------------------------------------------------
 !                                                                    SetOrder
 !----------------------------------------------------------------------------
 
@@ -99,7 +75,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-isok = PRESENT(order)
+! cellOrder and faceOrder take precedence, they can vary from face to face
+isok = PRESENT(order) .AND. &
+       .NOT. (PRESENT(cellOrder) .AND. PRESENT(faceOrder))
 IF (isok) THEN
   cellOrder0 = order
   faceOrder0 = order
@@ -125,12 +103,14 @@ CALL AssertError1(isok, myName, &
 
 isok = PRESENT(cellOrder)
 IF (isok) THEN
-CALL obj%opt%SetCellOrder(cellOrder=cellOrder, tCell=tCell, errCheck=errCheck)
+  CALL obj%opt%SetCellOrder(cellOrder=cellOrder, tCell=tCell, &
+                            errCheck=errCheck)
 END IF
 
 isok = PRESENT(faceOrder)
 IF (isok) THEN
-CALL obj%opt%SetFaceOrder(faceOrder=faceOrder, tFace=tFace, errCheck=errCheck)
+  CALL obj%opt%SetFaceOrder(faceOrder=faceOrder, tFace=tFace, &
+                            errCheck=errCheck)
 END IF
 
 CALL obj%opt%GetCellOrder(ans=cellOrder0, tsize=ii)
@@ -146,7 +126,6 @@ CALL obj%opt%SetTotalDOF(tdof)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE obj_SetOrder
 
 !----------------------------------------------------------------------------
@@ -185,7 +164,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%opt%TriangleH1LagFE_GetLocalFacetElemShapeData( &
+CALL obj%opt%TriangleH1HieFE_GetLocalFacetElemShapeData( &
   elemsd=elemsd, facetElemsd=facetElemsd, quad=quad, facetQuad=facetQuad, &
   localFaceNumber=localFaceNumber)
 
@@ -193,7 +172,6 @@ CALL obj%opt%TriangleH1LagFE_GetLocalFacetElemShapeData( &
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE obj_GetLocalFacetElemShapeData
 
 !----------------------------------------------------------------------------

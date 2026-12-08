@@ -17,6 +17,11 @@
 
 SUBMODULE(UserFunction_Class) GetMethods
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "UserFunction_Class@GetMethods.F90"
+#endif
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -24,7 +29,7 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetName
-ans = obj%name%chars()
+ans = TRIM(obj%name)
 END PROCEDURE obj_GetName
 
 !----------------------------------------------------------------------------

@@ -15,13 +15,17 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractDomain_Class) TomlMethods
-USE GlobalData, ONLY: stdout, CHAR_LF
-USE Display_Method, ONLY: Display, ToString
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
 USE StringUtility, ONLY: GetExtension
-USE tomlf, ONLY: toml_serialize, toml_get => get_value
+USE tomlf, ONLY: toml_get => get_value
 USE TomlUtility, ONLY: GetValue
-
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractDomain_Class@TomlMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -157,19 +161,11 @@ CALL toml_get(table, tomlName, node, origin=origin, requested=.FALSE., &
 #ifdef DEBUG_VER
 isok = ASSOCIATED(node)
 CALL AssertError1(isok, myName, &
-       'following error occured while reading the toml file :: cannot find ' &
-                  //tomlName//" table in config.")
+                  'cannot find '// &
+                  tomlName//" table in config.")
 #endif
 
 CALL obj%ImportFromToml(table=node)
-
-#ifdef DEBUG_VER
-isok = PRESENT(printToml)
-IF (isok) THEN
- CALL Display(toml_serialize(node), "AbstractDomain toml config: "//CHAR_LF, &
-               unitno=stdout)
-END IF
-#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

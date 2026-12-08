@@ -19,285 +19,297 @@ SUBMODULE(UserFunction_Class) GetVectorValueMethods
 USE BaseType, ONLY: varopt => TypeFEVariableOpt
 USE GlobalData, ONLY: CHAR_LF
 USE Display_Method, ONLY: ToString
-USE ISO_C_BINDING, ONLY: C_PTR
-USE LuaInterface
 USE ReallocateUtility, ONLY: Reallocate
-
+USE LuaInterface, ONLY: lual_newstate
+USE LuaInterface, ONLY: lual_openlibs
+USE LuaInterface, ONLY: lual_dofile
+USE LuaInterface, ONLY: lua_getglobal
+USE LuaInterface, ONLY: lua_isfunction
+USE LuaInterface, ONLY: lua_close
+USE LuaInterface, ONLY: lua_pushnumber
+USE LuaInterface, ONLY: lua_pcall
+USE LuaInterface, ONLY: lua_ok
+USE LuaInterface, ONLY: lua_tonumber
+USE LuaInterface, ONLY: lua_pop
+USE LuaInterface, ONLY: lua_close
+USE LuaInterface, ONLY: lua_number
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+  "UserFunction_Class@GetVectorValueMethods.F90"
+#endif
+
 CONTAINS
-
-!----------------------------------------------------------------------------
-!                                                                 checkerror
-!----------------------------------------------------------------------------
-
-SUBROUTINE checkerror(obj, n, val, args, myname)
-  CLASS(UserFunction_), INTENT(INOUT) :: obj
-  INTEGER(I4B), INTENT(IN) :: n
-    !! number of return values
-    !! it should be equal to obj%numReturns
-  REAL(DFP), INTENT(INOUT) :: val(n)
-    !! returned value
-  REAL(DFP), OPTIONAL, INTENT(IN) :: args(:)
-  CHARACTER(*), INTENT(IN) :: myname
-
-  LOGICAL(LGT) :: isok
-
-  isok = obj%returnType .EQ. varopt%vector
-  IF (.NOT. isok) THEN
-    CALL e%RaiseError(modName//'::'//myname//' - '// &
-              '[CONFIG ERROR] :: The user function is not configured for '// &
-                      ' returnType = Vector')
-    RETURN
-  END IF
-
-  isok = obj%numReturns .EQ. n
-  IF (.NOT. isok) THEN
-    CALL e%RaiseError(modName//'::'//myname//' - '// &
-                      '[CONFIG ERROR] :: error in numReturns.')
-    RETURN
-  END IF
-
-  isok = ALLOCATED(obj%vectorValue)
-  IF (isok) THEN
-    isok = n .LE. SIZE(obj%vectorValue)
-    IF (.NOT. isok) THEN
-      CALL e%RaiseError(modName//'::'//myname//' - '// &
-                '[INTERNAL ERROR] :: n should be <= size of obj%vectorValue.')
-      RETURN
-    END IF
-  END IF
-
-  IF (obj%isUserFunctionSet) THEN
-
-    isok = ASSOCIATED(obj%vectorFunction)
-    IF (.NOT. isok) THEN
-      CALL e%RaiseError(modName//'::'//myname//' - '// &
-         '[CONFIG ERROR] :: UserFunction_::obj%isUserFunctionSet is true '// &
-                        CHAR_LF//' but obj%vectorFunction is not ASSOCIATED.')
-      RETURN
-    END IF
-
-  END IF
-
-  IF (obj%isLuaScript) THEN
-    CALL checkerror_lua(obj=obj, n=n, val=val, args=args, myname=myname)
-  END IF
-
-END SUBROUTINE checkerror
-
-!----------------------------------------------------------------------------
-!                                                           checkerror
-!----------------------------------------------------------------------------
-
-#ifdef USE_LUA
-SUBROUTINE checkerror_lua(obj, n, val, args, myname)
-  CLASS(UserFunction_), INTENT(INOUT) :: obj
-  INTEGER(I4B), INTENT(IN) :: n
-    !! number of return values
-    !! it should be equal to obj%numReturns
-  REAL(DFP), INTENT(INOUT) :: val(n)
-    !! returned value
-  REAL(DFP), OPTIONAL, INTENT(IN) :: args(:)
-  CHARACTER(*), INTENT(IN) :: myname
-
-  LOGICAL(LGT) :: isok
-  INTEGER(I4B) :: nargs, nresults
-
-  nargs = obj%numArgs
-  nresults = obj%numReturns
-
-  IF (PRESENT(args)) THEN
-
-    isok = nargs .EQ. SIZE(args)
-    IF (.NOT. isok) THEN
-      CALL e%RaiseError(modName//'::'//myname//' - '// &
-                        '[CONFIG ERROR] :: UserFunction_::numArgs( '// &
-                        CHAR_LF//ToString(obj%numArgs)// &
-                        ' ) should be same as size of args ('// &
-                        CHAR_LF//ToString(SIZE(args))//').')
-      RETURN
-    END IF
-
-  ELSE
-
-    isok = nargs .EQ. 0_I4B
-    IF (.NOT. isok) THEN
-      CALL e%RaiseError(modName//'::'//myname//' - '// &
-                     '[CONFIG ERROR] :: UserFunction_::numArgs( '//CHAR_LF// &
-                    ToString(obj%numArgs)//' ) should be equal to 0 when '// &
-                        CHAR_LF//'args is not present.')
-      RETURN
-    END IF
-
-  END IF
-
-END SUBROUTINE checkerror_lua
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
-#else
-
-SUBROUTINE checkerror_lua(obj, n, val, args, myname)
-  CLASS(UserFunction_), INTENT(INOUT) :: obj
-  INTEGER(I4B), INTENT(IN) :: n
-    !! number of return values
-    !! it should be equal to obj%numReturns
-  REAL(DFP), INTENT(INOUT) :: val(n)
-    !! returned value
-  REAL(DFP), OPTIONAL, INTENT(IN) :: args(:)
-  CHARACTER(*), INTENT(IN) :: myname
-
-  LOGICAL(LGT) :: isok
-  INTEGER(I4B) :: nargs, nresults
-
-  CALL e%RaiseError(modName//'::'//myname//' - '// &
-                '[WIP ERROR] :: Currently  lua script cannot be used for '// &
-                    ' UserFunction. ')
-  RETURN
-
-END SUBROUTINE checkerror_lua
-#endif
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
-#ifdef USE_LUA
-
-SUBROUTINE getvalue_lua(obj, n, val, args, myname)
-  CLASS(UserFunction_), INTENT(INOUT) :: obj
-  INTEGER(I4B), INTENT(IN) :: n
-    !! number of return values
-    !! it should be equal to obj%numReturns
-  REAL(DFP), INTENT(INOUT) :: val(n)
-    !! returned value
-  REAL(DFP), OPTIONAL, INTENT(IN) :: args(:)
-  CHARACTER(*), INTENT(IN) :: myname
-
-  LOGICAL(LGT) :: isok
-  TYPE(C_PTR) :: l
-  INTEGER(I4B) :: rc, nargs, nresults, iarg
-
-  nargs = obj%numArgs
-  nresults = obj%numReturns
-  ! CALL Reallocate(val, obj%numReturns)
-
-  l = lual_newstate()
-  CALL lual_openlibs(l)
-  rc = lual_dofile(l, obj%luaScript%chars())
-  rc = lua_getglobal(l, obj%luaFunctionName%chars())
-  isok = lua_isfunction(l, -1) .EQ. 1
-
-  IF (.NOT. isok) THEN
-    CALL lua_close(l)
-    CALL e%RaiseError(modName//'::'//myname//' - '// &
-                '[CONFIG ERROR] :: UserFunction_::obj%isLuaScript is TRUE'// &
-                      CHAR_LF//'In the lua script'//obj%luaScript%chars()// &
-               CHAR_LF//'lua function named '//obj%luaFunctionName%chars()// &
-                      CHAR_LF//' is not a function.')
-    RETURN
-  END IF
-
-  DO iarg = 1, nargs
-    CALL lua_pushnumber(l, REAL(args(iarg), kind=lua_number))
-  END DO
-
-  rc = lua_pcall(l, nargs, nresults, 0)
-
-  IF (rc .NE. lua_ok) THEN
-    CALL e%RaiseError(modName//'::'//myname//' - '// &
-                '[CONFIG ERROR] :: UserFunction_::obj%isLuaScript is TRUE'// &
-                 CHAR_LF//'Some error occured while calling lua_pcall(); '// &
-                      CHAR_LF//ToString(rc))
-    RETURN
-  END IF
-
-  DO iarg = 1, nresults
-    val(iarg) = REAL(lua_tonumber(l, iarg), kind=DFP)
-  END DO
-
-  CALL lua_pop(l, nresults)
-  CALL lua_close(l)
-
-END SUBROUTINE getvalue_lua
-
-!----------------------------------------------------------------------------
-! getvalue_lua
-!----------------------------------------------------------------------------
-
-#else
-
-SUBROUTINE getvalue_lua(obj, n, val, args, myname)
-  CLASS(UserFunction_), INTENT(INOUT) :: obj
-  INTEGER(I4B), INTENT(IN) :: n
-    !! number of return values
-    !! it should be equal to obj%numReturns
-  REAL(DFP), INTENT(INOUT) :: val(n)
-    !! returned value
-  REAL(DFP), OPTIONAL, INTENT(IN) :: args(:)
-  CHARACTER(*), INTENT(IN) :: myname
-
-END SUBROUTINE getvalue_lua
-
-#endif
 
 !----------------------------------------------------------------------------
 !                                                                        Get
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_GetVectorValue1
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myname = "obj_GetVectorValue1()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myname//' - '// &
-                        '[START] ')
-#endif
-
-CALL Reallocate(val, obj%numReturns)
-CALL obj%GetVectorValue(n=obj%numReturns, val=val, args=args)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myname//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_GetVectorValue1
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
 MODULE PROCEDURE obj_GetVectorValue
-LOGICAL(LGT) :: isok
-CHARACTER(*), PARAMETER :: myname = "obj_GetVectorValue()"
-
 #ifdef DEBUG_VER
-CALL checkerror(obj=obj, n=n, val=val, args=args, myname=myname)
+  CHARACTER(*), PARAMETER :: myname = "obj_GetVectorValue()"
 #endif
 
-isok = ALLOCATED(obj%vectorValue)
-IF (isok) THEN
-  val(1:n) = obj%vectorValue(1:n)
-  RETURN
-END IF
+  INTEGER(I4B) :: tsize
 
-IF (obj%isUserFunctionSet) THEN
-  val(1:n) = obj%vectorFunction(x=args)
-  RETURN
-END IF
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myname // ' - ' // &
+                          '[START] ')
+#endif
 
-IF (obj%isLuaScript) THEN
-  CALL getvalue_lua(obj=obj, n=n, val=val, args=args, myname=myname)
-  RETURN
-END IF
+  CALL Reallocate(val, obj%numReturns)
+  CALL obj%Get_(tsize=tsize, val=val, args=args)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myname // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetVectorValue
 
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetVectorValue_1
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetVectorValue_1()"
+#endif
+  INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  tsize = obj%numReturns
+
+#ifdef DEBUG_VER
+  CALL CheckError(obj=obj, val=val, args=args)
+#endif
+
+  SELECT CASE (obj%engineID)
+
+  CASE (funcopt%constEngine)
+    val(1:tsize) = obj%vectorValue(1:tsize)
+
+  CASE (funcopt%externalEngine)
+
+#ifdef DEBUG_VER
+    CALL CheckError_ExternalEngine(obj=obj)
+#endif
+
+    CALL obj%vectorFunction(args=args, nargs=obj%numArgs, ans=val, &
+                            tsize=tsize)
+
+  CASE (funcopt%specialFuncEngine)
+
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, "specialFuncEngine Not supported yet.")
+#endif
+
+  CASE (funcopt%luaEngine)
+    !! tsize is read only in the following
+    !! so make sure tsize is set
+    CALL GetVectorValue_Lua1(obj=obj, val=val, tsize=tsize, args=args)
+
+  CASE (funcopt%equationParserEngine)
+
+#ifdef DEBUG_VER
+    CALL CheckError_EquationParserEngine(obj=obj)
+#endif
+
+    DO ii = 1, obj%numReturns
+      val(ii) = obj%vectorEqParser(ii)%ptr%Evaluate(val=args(1:obj%numArgs))
+    END DO
+
+  CASE (funcopt%symengineEngine)
+
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, "specialFuncEngine Not supported yet.")
+#endif
+
+  CASE DEFAULT
+
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, "No case found for engineID.")
+#endif
+
+  END SELECT
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_GetVectorValue_1
+
+!----------------------------------------------------------------------------
+!                                                            GetVectorValue_
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetVectorValue_2
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetVectorValue_2()"
+#endif
+
+  INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ncol = SIZE(args, 2)
+
+  IF (obj%engineID .NE. funcopt%luaEngine) THEN
+    DO ii = 1, ncol
+      CALL obj%GetVectorValue_(val=val(:, ii), tsize=nrow, args=args(:, ii))
+    END DO
+  ELSE
+    nrow = obj%numReturns
+    CALL GetVectorValue_Lua2(obj=obj, val=val, ncol=ncol, args=args)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_GetVectorValue_2
+
+!----------------------------------------------------------------------------
+!                                                                 CheckError
+!----------------------------------------------------------------------------
+
+SUBROUTINE CheckError(obj, val, args)
+  CLASS(UserFunction_), INTENT(INOUT) :: obj
+  !! User function
+  REAL(DFP), INTENT(INOUT) :: val(:)
+  !! Returned value
+  REAL(DFP), INTENT(IN), OPTIONAL :: args(:)
+  !! Arguments
+
+  ! Internal variables
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "CheckError()"
+  LOGICAL(LGT) :: isok
+  INTEGER(I4B) :: tsize
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  CALL AssertError2(obj%returnType, varopt%vector, myName, &
+                    'a=obj%returnType, b=vector')
+#endif
+
+#ifdef DEBUG_VER
+  tsize = SIZE(val)
+  CALL AssertError3(obj%numReturns, tsize, myName, &
+                    'a=obj%numReturns, b=SIZE(val)')
+#endif
+
+#ifdef DEBUG_VER
+  tsize = SIZE(obj%vectorValue)
+  CALL AssertError3(obj%numReturns, tsize, myName, &
+                    'a=obj%numReturns, b=SIZE(obj%vectorValue)')
+#endif
+
+#ifdef DEBUG_VER
+  isok = PRESENT(args)
+  IF (isok) THEN
+    tsize = SIZE(args)
+    CALL AssertError3(obj%numArgs, tsize, myName, &
+                      'a=obj%numArgs, b=SIZE(args)')
+
+  ELSE
+
+    CALL AssertError2(obj%numArgs, math%zero_i, myName, &
+                      'a=obj%numArgs, b=0')
+  END IF
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END SUBROUTINE CheckError
+
+!----------------------------------------------------------------------------
+!                                                     CheckError_ConstEngine
+!----------------------------------------------------------------------------
+
+SUBROUTINE CheckError_ExternalEngine(obj)
+  CLASS(UserFunction_), INTENT(INOUT) :: obj
+  !! User function
+
+  ! Internal variables
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "CheckError_ExternalEngine()"
+  LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  IF (obj%isExternalFunc) THEN
+    isok = ASSOCIATED(obj%vectorFunction)
+    CALL AssertError1(isok, myName, &
+                      'UserFunction_::obj%isExternalSet is true but &
+    &obj%vectorFunction is not ASSOCIATED.')
+  END IF
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END SUBROUTINE CheckError_ExternalEngine
+
+!----------------------------------------------------------------------------
+!                                            CheckError_EquationParserEngine
+!----------------------------------------------------------------------------
+
+SUBROUTINE CheckError_EquationParserEngine(obj)
+  CLASS(UserFunction_), INTENT(INOUT) :: obj
+  !! User function
+
+  ! Internal variables
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "CheckError_EquationParserEngine()"
+  LOGICAL(LGT) :: isok
+  INTEGER(I4B) :: ii
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  DO ii = 1, obj%numReturns
+    isok = ASSOCIATED(obj%vectorEqParser(ii)%ptr)
+    CALL AssertError1(isok, myName, &
+                      "vectorEqParser(" // ToString(ii) // &
+                      ") is not ASSOCIATED.")
+  END DO
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END SUBROUTINE CheckError_EquationParserEngine
+
+!----------------------------------------------------------------------------
+!                                                               Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE GetVectorValueMethods

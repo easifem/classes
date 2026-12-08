@@ -15,30 +15,27 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE DirichletBC_Class
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE ExceptionHandler_Class, ONLY: e
-USE MeshSelection_Class, ONLY: MeshSelection_
-USE AbstractDomain_Class, ONLY: AbstractDomain_
-USE FPL, ONLY: ParameterList_
 USE AbstractBC_Class, ONLY: AbstractBC_
+USE AbstractDomain_Class, ONLY: AbstractDomain_
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP, I4B, LGT
+USE MeshSelection_Class, ONLY: MeshSelection_
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 
 IMPLICIT NONE
 PRIVATE
 
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = "DirichletBC_Class"
-CHARACTER(*), PARAMETER :: myprefix = "DirichletBC"
+#endif
 
 PUBLIC :: DirichletBCDeallocate
 PUBLIC :: DirichletBCDisplay
 PUBLIC :: DirichletBC_
 PUBLIC :: DirichletBCPointer_
-PUBLIC :: AddDirichletBC
-PUBLIC :: AppendDirichletBC
 PUBLIC :: GetDirichletBCPointer
 PUBLIC :: DirichletBCImportFromToml
-PUBLIC :: TypeDirichletBC
 
 !----------------------------------------------------------------------------
 !                                                               DirichletBC_
@@ -46,20 +43,12 @@ PUBLIC :: TypeDirichletBC
 
 !> authors: Vikas Sharma, Ph. D.
 ! date: 1 Sept 2021
-! summary: This is an abstract data type for boundary conditions
+! summary: Dirichlet boundary condition class
 
 TYPE, EXTENDS(AbstractBC_) :: DirichletBC_
 CONTAINS
-  PRIVATE
-  PROCEDURE, PUBLIC, PASS(obj) :: GetPrefix => obj_GetPrefix
   FINAL :: obj_Final
 END TYPE DirichletBC_
-
-!----------------------------------------------------------------------------
-!                                                             TypeDirichletBC
-!----------------------------------------------------------------------------
-
-TYPE(DirichletBC_), PARAMETER :: TypeDirichletBC = DirichletBC_()
 
 !----------------------------------------------------------------------------
 !
@@ -75,16 +64,12 @@ END TYPE DirichletBCPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary:  Deallocate the vector of NeumannBC_
-
-INTERFACE
-  MODULE SUBROUTINE obj_Deallocate_Vector(obj)
-    TYPE(DirichletBC_), ALLOCATABLE :: obj(:)
-  END SUBROUTINE obj_Deallocate_Vector
-END INTERFACE
+! summary: Deallocate a vector of DirichletBC_
 
 INTERFACE DirichletBCDeallocate
-  MODULE PROCEDURE obj_Deallocate_Vector
+  MODULE SUBROUTINE obj_Deallocate_Vector(obj)
+    TYPE(DirichletBC_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+  END SUBROUTINE obj_Deallocate_Vector
 END INTERFACE DirichletBCDeallocate
 
 !----------------------------------------------------------------------------
@@ -93,16 +78,12 @@ END INTERFACE DirichletBCDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary:  Deallocate the vector of NeumannBC_
-
-INTERFACE
-  MODULE SUBROUTINE obj_Deallocate_Ptr_Vector(obj)
-    TYPE(DirichletBCPointer_), ALLOCATABLE :: obj(:)
-  END SUBROUTINE obj_Deallocate_Ptr_Vector
-END INTERFACE
+! summary: Deallocate a vector of DirichletBCPointer_
 
 INTERFACE DirichletBCDeallocate
-  MODULE PROCEDURE obj_Deallocate_Ptr_Vector
+  MODULE SUBROUTINE obj_Deallocate_Ptr_Vector(obj)
+    TYPE(DirichletBCPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+  END SUBROUTINE obj_Deallocate_Ptr_Vector
 END INTERFACE DirichletBCDeallocate
 
 !----------------------------------------------------------------------------
@@ -116,95 +97,21 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                  AddDirichletBC@SetMethods
-!----------------------------------------------------------------------------
-
-!> authors: Vikas Sharma, Ph. D.
-! date: 2022-04-27
-! update: 2023-09-10
-! summary: Add dirichlet boundary conditions to the vector of pointer
-
-INTERFACE
-  MODULE SUBROUTINE obj_AddDirichletBC(dbc, dbcNo, param, boundary, dom)
-    TYPE(DirichletBCPointer_), INTENT(INOUT) :: dbc(:)
-    !! Dirichlet boundary to form
-    INTEGER(I4B), INTENT(IN) :: dbcNo
-    !! Dirichlet boundary number
-    TYPE(ParameterList_), INTENT(IN) :: param
-    !! parameter for constructing [[DirichletBC_]].
-    TYPE(MeshSelection_), INTENT(IN) :: boundary
-    !! Boundary region
-    CLASS(AbstractDomain_), INTENT(IN) :: dom
-  END SUBROUTINE obj_AddDirichletBC
-END INTERFACE
-
-INTERFACE AddDirichletBC
-  MODULE PROCEDURE obj_AddDirichletBC
-END INTERFACE AddDirichletBC
-
-!----------------------------------------------------------------------------
-!                                                AppendDirichletBC@SetMethods
-!----------------------------------------------------------------------------
-
-!> authors: Vikas Sharma, Ph. D.
-! date: 2022-04-27
-! update: 2023-09-10
-! summary: Add Dirichlet boundary conditions to the vector of pointer
-
-INTERFACE
-  MODULE SUBROUTINE obj_AppendDirichletBC(dbc, param, boundary, dom, dbcNo)
-    TYPE(DirichletBCPointer_), ALLOCATABLE, INTENT(INOUT) :: dbc(:)
-    !! Dirichlet boundary to form
-    TYPE(ParameterList_), INTENT(IN) :: param
-    !! parameter for constructing [[DirichletBC_]].
-    TYPE(MeshSelection_), INTENT(IN) :: boundary
-    !! Boundary region
-    CLASS(AbstractDomain_), INTENT(IN) :: dom
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: dbcNo
-    !! Dirichlet boundary number
-  END SUBROUTINE obj_AppendDirichletBC
-END INTERFACE
-
-INTERFACE AppendDirichletBC
-  MODULE PROCEDURE obj_AppendDirichletBC
-END INTERFACE AppendDirichletBC
-
-!----------------------------------------------------------------------------
 !                                                   GetDirichletBC@GetMethods
 !----------------------------------------------------------------------------
 
 !> authors: Vikas Sharma, Ph. D.
 ! date: 2022-04-27
-! update: 2023-09-10
-! summary: Get dirichlet boundary conditions to the vector of pointer
+! summary: Get a pointer to DirichletBC from vector of DirichletBCPointer_
 
-INTERFACE
-  MODULE FUNCTION obj_GetDirichletBCPointer(dbc, dbcNo) RESULT(ans)
-    CLASS(DirichletBCPointer_), INTENT(IN) :: dbc(:)
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: dbcNo
+INTERFACE GetDirichletBCPointer
+  MODULE FUNCTION obj_GetDirichletBCPointer(bc, bcNo) RESULT(ans)
+    CLASS(DirichletBCPointer_), INTENT(IN) :: bc(:)
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: bcNo
     !! Dirichlet boundary nunber
     CLASS(DirichletBC_), POINTER :: ans
   END FUNCTION obj_GetDirichletBCPointer
-END INTERFACE
-
-INTERFACE GetDirichletBCPointer
-  MODULE PROCEDURE obj_GetDirichletBCPointer
 END INTERFACE GetDirichletBCPointer
-
-!----------------------------------------------------------------------------
-!                                                        GetPrefix@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-14
-! summary:  Get the prefix
-
-INTERFACE
-  MODULE FUNCTION obj_GetPrefix(obj) RESULT(ans)
-    CLASS(DirichletBC_), INTENT(IN) :: obj
-    CHARACTER(:), ALLOCATABLE :: ans
-  END FUNCTION obj_GetPrefix
-END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                    ImportFromToml@IOMethods
@@ -212,9 +119,9 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate param from the toml file
+! summary: Initiate a vector of DirichletBCPointer_ from the toml table
 
-INTERFACE
+INTERFACE DirichletBCImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, dom, tomlName)
     TYPE(DirichletBCPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! Should be allocated outside
@@ -224,10 +131,6 @@ INTERFACE
     !! domain
     CHARACTER(*), INTENT(IN) :: tomlName
   END SUBROUTINE obj_ImportFromToml1
-END INTERFACE
-
-INTERFACE DirichletBCImportFromToml
-  MODULE PROCEDURE obj_ImportFromToml1
 END INTERFACE DirichletBCImportFromToml
 
 !----------------------------------------------------------------------------
@@ -236,11 +139,11 @@ END INTERFACE DirichletBCImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate kernel from the toml file
+! summary: Initiate a vector of DirichletBCPointer_ from the toml file
 
-INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml2(obj, dom, tomlName, afile, filename, &
-                                        printToml)
+INTERFACE DirichletBCImportFromToml
+  MODULE SUBROUTINE obj_ImportFromToml2( &
+    obj, dom, tomlName, afile, filename, printToml)
     TYPE(DirichletBCPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: dom
     CHARACTER(*), INTENT(IN) :: tomlName
@@ -248,10 +151,6 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
   END SUBROUTINE obj_ImportFromToml2
-END INTERFACE
-
-INTERFACE DirichletBCImportFromToml
-  MODULE PROCEDURE obj_ImportFromToml2
 END INTERFACE DirichletBCImportFromToml
 
 !----------------------------------------------------------------------------
@@ -260,18 +159,14 @@ END INTERFACE DirichletBCImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary:  Display the vector of NeumannBC_
+! summary: Display the vector of DirichletBC_
 
-INTERFACE
+INTERFACE DirichletBCDisplay
   MODULE SUBROUTINE obj_Display_Vector(obj, msg, unitNo)
-    TYPE(DirichletBC_) :: obj(:)
+    TYPE(DirichletBC_), INTENT(IN) :: obj(:)
     CHARACTER(*), INTENT(IN) :: msg
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
   END SUBROUTINE obj_Display_Vector
-END INTERFACE
-
-INTERFACE DirichletBCDisplay
-  MODULE PROCEDURE obj_Display_Vector
 END INTERFACE DirichletBCDisplay
 
 !----------------------------------------------------------------------------
@@ -280,18 +175,14 @@ END INTERFACE DirichletBCDisplay
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary: Display the vector of NeumannBC_
+! summary: Display the vector of DirichletBCPointer_
 
-INTERFACE
+INTERFACE DirichletBCDisplay
   MODULE SUBROUTINE obj_Display_Ptr_Vector(obj, msg, unitNo)
-    TYPE(DirichletBCPointer_) :: obj(:)
+    TYPE(DirichletBCPointer_), INTENT(INOUT) :: obj(:)
     CHARACTER(*), INTENT(IN) :: msg
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
   END SUBROUTINE obj_Display_Ptr_Vector
-END INTERFACE
-
-INTERFACE DirichletBCDisplay
-  MODULE PROCEDURE obj_Display_Ptr_Vector
 END INTERFACE DirichletBCDisplay
 
 !----------------------------------------------------------------------------

@@ -19,14 +19,19 @@ SUBMODULE(STVectorField_Class) ConstructorMethods
 USE Display_Method, ONLY: ToString
 USE FPL_Method, ONLY: Set, GetValue
 USE String_Class, ONLY: String
-USE AbstractNodeField_Class, ONLY: AbstractNodeFieldSetParam, &
-                                   AbstractNodeFieldInitiate, &
-                                   AbstractNodeFieldDeallocate
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldSetParam
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldInitiate
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldDeallocate
 USE ReallocateUtility, ONLY: Reallocate
 USE SafeSizeUtility, ONLY: SafeSize
 USE ArangeUtility, ONLY: Arange
-
+USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "STVectorField_Class@ConstructorMethods.F90"
+#endif
 
 CONTAINS
 
@@ -34,8 +39,16 @@ CONTAINS
 !                                                             Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Initiate2
+MODULE PROCEDURE obj_Initiate1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate1()"
+#endif
 INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 CALL AbstractNodeFieldInitiate( &
   obj=obj, obj2=obj2, copyFull=copyFull, copyStructure=copyStructure, &
@@ -63,15 +76,20 @@ SELECT TYPE (obj2); CLASS IS (STVectorField_)
     obj%time_idofs(ii) = obj2%time_idofs(ii)
   END DO
 END SELECT
-END PROCEDURE obj_Initiate2
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate1
 
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Initiate4
+MODULE PROCEDURE obj_Initiate2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Initiate4()"
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
 #endif
 
 CHARACTER(1) :: dof_names(1)
@@ -86,7 +104,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL obj%DEALLOCATE()
 
-timeCompoMade = .FALSE.
+timeCompoMade = math%no
 istimefedof = PRESENT(timefedof)
 IF (istimefedof) THEN
   timeCompoMade = timefedof%IsInitiated()
@@ -98,14 +116,11 @@ IF (.NOT. timeCompoMade) THEN
   isok = PRESENT(timeCompo)
   CALL AssertError1(isok, myName, "timeCompo is not present")
 #endif
-  dof_timeCompo(1) = timeCompo(1)
-  timeCompoMade = .TRUE.
+  dof_timeCompo(1) = timeCompo
+  timeCompoMade = math%yes
 END IF
 
-isok = PRESENT(spaceCompo)
-CALL AssertError1(isok, myName, "spaceCompo is not present")
-
-dof_spaceCompo(1) = spaceCompo(1)
+dof_spaceCompo(1) = spaceCompo
 
 obj%timeCompo = dof_timeCompo(1)
 obj%spaceCompo = dof_spaceCompo(1)
@@ -127,19 +142,20 @@ dof_tPhysicalVarNames = 1_I4B
 CALL AbstractNodeFieldInitiate( &
   obj=obj, name=name, engine=engine, fieldType=fieldType, comm=comm, &
   local_n=local_n, global_n=global_n, fedof=fedof, timefedof=timefedof, &
-  storageFMT=MYSTORAGEFORMAT, spaceCompo=dof_spaceCompo, &
-  isSpaceCompo=.TRUE., isSpaceCompoScalar=.TRUE., timeCompo=dof_timeCompo, &
-  isTimeCompo=.TRUE., isTimeCompoScalar=.TRUE., &
+  storageFMT=obj%GetStorageFMT(), spaceCompo=dof_spaceCompo, &
+  isSpaceCompo=math%yes, isSpaceCompoScalar=math%yes, &
+  timeCompo=dof_timeCompo, &
+  isTimeCompo=math%yes, isTimeCompoScalar=math%yes, &
   tPhysicalVarNames=dof_tPhysicalVarNames, physicalVarNames=dof_names, &
-  isPhysicalVarNames=.TRUE., isPhysicalVarNamesScalar=.TRUE., &
-  tSize=dof_tsize, tNodes=dof_tNodes, isTNodes=.TRUE., &
-  isTNodesScalar=.TRUE., geofedof=geofedof)
+  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%yes, &
+  tSize=dof_tsize, tNodes=dof_tNodes, isTNodes=math%yes, &
+  isTNodesScalar=math%yes, geofedof=geofedof)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_Initiate4
+END PROCEDURE obj_Initiate2
 
 !----------------------------------------------------------------------------
 !                                                             Deallocate

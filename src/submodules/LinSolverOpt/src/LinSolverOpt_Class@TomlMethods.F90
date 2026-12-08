@@ -17,14 +17,14 @@
 !
 
 SUBMODULE(LinSolverOpt_Class) TomlMethods
-USE GlobalData, ONLY: CHAR_LF, stdout
 USE Display_Method, ONLY: Display, ToString
-USE tomlf, ONLY: toml_get => get_value, &
-                 toml_serialize
-USE TomlUtility, ONLY: GetValue, GetValue_
-USE StringUtility, ONLY: LowerCase, UpperCase
+USE GlobalData, ONLY: CHAR_LF
+USE GlobalData, ONLY: stdout
 USE String_Class, ONLY: String
-
+USE StringUtility, ONLY: LowerCase, UpperCase
+USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
+USE TomlUtility, ONLY: GetValue, GetValue_
 IMPLICIT NONE
 CONTAINS
 
@@ -37,7 +37,7 @@ MODULE PROCEDURE obj_ImportFromToml1
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 #endif
 
-INTEGER(I4B) :: origin, stat
+INTEGER(I4B) :: origin, STAT
 LOGICAL(LGT) :: isok
 TYPE(toml_table), POINTER :: node, child
 CHARACTER(:), ALLOCATABLE :: astr
@@ -49,48 +49,50 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL obj%DEALLOCATE()
 
+obj%isInit = .TRUE.
+
 CALL ImportEngineFromToml(obj=obj, table=table, origin=origin, &
-                          stat=stat)
+                          STAT=STAT)
 
 CALL ImportSolverNameFromToml(obj=obj, table=table, origin=origin, &
-                              stat=stat)
+                              STAT=STAT)
 
 CALL ImportConvergenceInFromToml(obj=obj, table=table, origin=origin, &
-                                 stat=stat)
+                                 STAT=STAT)
 
 CALL ImportConvergenceTypeFromToml(obj=obj, table=table, origin=origin, &
-                                   stat=stat)
+                                   STAT=STAT)
 
 CALL ImportScaleFromToml(obj=obj, table=table, origin=origin, &
-                         stat=stat)
+                         STAT=STAT)
 
 CALL ImportMaxIterFromToml(obj=obj, table=table, origin=origin, &
-                           stat=stat)
+                           STAT=STAT)
 
 CALL ImportKrylovSubspaceSizeFromToml(obj=obj, table=table, &
-                                      origin=origin, stat=stat)
+                                      origin=origin, STAT=STAT)
 
 CALL ImportBicgstabEllFromToml(obj=obj, table=table, &
-                               origin=origin, stat=stat)
+                               origin=origin, STAT=STAT)
 
 CALL ImportRtolFromToml(obj=obj, table=table, origin=origin, &
-                        stat=stat)
+                        STAT=STAT)
 
 CALL ImportAtolFromToml(obj=obj, table=table, origin=origin, &
-                        stat=stat)
+                        STAT=STAT)
 
 CALL ImportRelativeToRHSFromToml(obj=obj, table=table, &
-                                 origin=origin, stat=stat)
+                                 origin=origin, STAT=STAT)
 
 CALL ImportInitXZerosFromToml(obj=obj, table=table, &
-                              origin=origin, stat=stat)
+                              origin=origin, STAT=STAT)
 
 CALL ImportSorOmegaFromToml(obj=obj, table=table, &
-                            origin=origin, stat=stat)
+                            origin=origin, STAT=STAT)
 
 node => NULL()
 CALL toml_get(table, "precondition", node, origin=origin, &
-              stat=stat, requested=.FALSE.)
+              STAT=STAT, requested=.FALSE.)
 
 isok = ASSOCIATED(node)
 IF (.NOT. isok) THEN
@@ -103,14 +105,14 @@ IF (.NOT. isok) THEN
 END IF
 
 CALL ImportPreconditionOptionFromToml(obj=obj, table=node, &
-                                      origin=origin, stat=stat)
+                                      origin=origin, STAT=STAT)
 
 CALL ImportPreconditionNameFromToml(obj=obj, table=node, &
-                                    origin=origin, stat=stat)
+                                    origin=origin, STAT=STAT)
 
 astr = TRIM(obj%p_name_char)
 child => NULL()
-CALL toml_get(node, astr, child, origin=origin, stat=stat, &
+CALL toml_get(node, astr, child, origin=origin, STAT=STAT, &
               requested=.FALSE.)
 
 isok = ASSOCIATED(child)
@@ -128,28 +130,28 @@ SELECT CASE (astr)
 CASE ("NONE")
   ! do nothing
 CASE ("ILU")
-  CALL ilu_import_from_toml(obj=obj, table=child, origin=origin, stat=stat)
+  CALL ilu_import_from_toml(obj=obj, table=child, origin=origin, STAT=STAT)
 
 CASE ("HYBRID")
-  CALL hybrid_import_from_toml(obj=obj, table=child, origin=origin, stat=stat)
+  CALL hybrid_import_from_toml(obj=obj, table=child, origin=origin, STAT=STAT)
 
 CASE ("IS")
-  CALL is_import_from_toml(obj=obj, table=child, origin=origin, stat=stat)
+  CALL is_import_from_toml(obj=obj, table=child, origin=origin, STAT=STAT)
 
 CASE ("ADDS")
-  CALL adds_import_from_toml(obj=obj, table=child, origin=origin, stat=stat)
+  CALL adds_import_from_toml(obj=obj, table=child, origin=origin, STAT=STAT)
 
 CASE ("SSOR")
-  CALL ssor_import_from_toml(obj=obj, table=child, origin=origin, stat=stat)
+  CALL ssor_import_from_toml(obj=obj, table=child, origin=origin, STAT=STAT)
 
 CASE ("SAINV")
-  CALL sainv_import_from_toml(obj=obj, table=child, origin=origin, stat=stat)
+  CALL sainv_import_from_toml(obj=obj, table=child, origin=origin, STAT=STAT)
 
 CASE ("SAAMG")
-  CALL saamg_import_from_toml(obj=obj, table=child, origin=origin, stat=stat)
+  CALL saamg_import_from_toml(obj=obj, table=child, origin=origin, STAT=STAT)
 
 CASE ("ILUC")
-  CALL iluc_import_from_toml(obj=obj, table=child, origin=origin, stat=stat)
+  CALL iluc_import_from_toml(obj=obj, table=child, origin=origin, STAT=STAT)
 
 END SELECT
 
@@ -171,7 +173,7 @@ LOGICAL(LGT) :: isok
 
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
-INTEGER(I4B) :: origin, stat
+INTEGER(I4B) :: origin, STAT
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -187,7 +189,7 @@ CALL AssertError1(isok, myName, "table is not allocated from GetValue")
 
 node => NULL()
 CALL toml_get(table, tomlName, node, origin=origin, requested=.FALSE., &
-              stat=stat)
+              STAT=STAT)
 
 #ifdef DEBUG_VER
 isok = ASSOCIATED(node)
@@ -209,10 +211,10 @@ END PROCEDURE obj_ImportFromToml2
 !                                                        ImportEngineFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportEngineFromToml(obj, table, origin, stat)
+SUBROUTINE ImportEngineFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportEngineFromToml()"
@@ -226,7 +228,8 @@ SUBROUTINE ImportEngineFromToml(obj, table, origin, stat)
 #endif
 
   CALL GetValue(table=table, key="engine", VALUE=engine, &
-              default_value=TypeLinSolverOpt%engine, origin=origin, stat=stat)
+                default_value=TypeLinSolverOpt%engine, &
+                origin=origin, STAT=STAT)
 
   obj%engine = engine%chars()
 
@@ -242,10 +245,10 @@ END SUBROUTINE ImportEngineFromToml
 !                                                   ImportSolverNameFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportSolverNameFromToml(obj, table, origin, stat)
+SUBROUTINE ImportSolverNameFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportSolverNameFromToml()"
@@ -260,7 +263,7 @@ SUBROUTINE ImportSolverNameFromToml(obj, table, origin, stat)
 
   CALL GetValue( &
     table=table, key="solverName", VALUE=astr, &
-    default_value=TypeLinSolverOpt%solverName_char, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%solverName_char, origin=origin, STAT=STAT)
 
   obj%solverName = TypeLinSolverOpt%SolverNameToInteger(astr%chars())
   obj%solverName_char = astr%chars()
@@ -277,10 +280,10 @@ END SUBROUTINE ImportSolverNameFromToml
 !                                                 ImportConvergenceInFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportConvergenceInFromToml(obj, table, origin, stat)
+SUBROUTINE ImportConvergenceInFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportConvergenceInFromToml()"
@@ -296,7 +299,7 @@ SUBROUTINE ImportConvergenceInFromToml(obj, table, origin, stat)
   CALL GetValue( &
     table=table, key="convergenceIn", VALUE=astr, &
     default_value=TypeLinSolverOpt%convergenceIn_char, &
-    origin=origin, stat=stat)
+    origin=origin, STAT=STAT)
 
   obj%convergenceIn = TypeLinSolverOpt%ConvergenceInToInteger( &
                       astr%chars())
@@ -315,10 +318,10 @@ END SUBROUTINE ImportConvergenceInFromToml
 !                                               ImportConvergenceTypeFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportConvergenceTypeFromToml(obj, table, origin, stat)
+SUBROUTINE ImportConvergenceTypeFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportConvergenceTypeFromToml()"
@@ -334,7 +337,7 @@ SUBROUTINE ImportConvergenceTypeFromToml(obj, table, origin, stat)
   CALL GetValue( &
     table=table, key="convergenceType", VALUE=astr, &
     default_value=TypeLinSolverOpt%convergenceType_char, &
-    origin=origin, stat=stat)
+    origin=origin, STAT=STAT)
 
   obj%convergenceType = TypeLinSolverOpt%ConvergenceTypeToInteger( &
                         astr%chars())
@@ -352,10 +355,10 @@ END SUBROUTINE ImportconvergenceTypeFromToml
 !                                                         ImportScaleFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportScaleFromToml(obj, table, origin, stat)
+SUBROUTINE ImportScaleFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportScaleFromToml()"
@@ -370,7 +373,7 @@ SUBROUTINE ImportScaleFromToml(obj, table, origin, stat)
 
   CALL GetValue(table=table, key="scale", VALUE=astr, &
                 default_value=TypeLinSolverOpt%scale_char, &
-                origin=origin, stat=stat)
+                origin=origin, STAT=STAT)
 
   obj%scale = TypeLinSolverOpt%ScaleToInteger(astr%chars())
   obj%scale_char = astr%chars()
@@ -387,10 +390,10 @@ END SUBROUTINE ImportScaleFromToml
 !                                                      ImportMaxIterFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportMaxIterFromToml(obj, table, origin, stat)
+SUBROUTINE ImportMaxIterFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportMaxIterFromToml()"
@@ -403,7 +406,7 @@ SUBROUTINE ImportMaxIterFromToml(obj, table, origin, stat)
 
   CALL GetValue(table=table, key="maxIter", VALUE=obj%maxIter, &
                 default_value=TypeLinSolverOpt%maxIter, &
-                origin=origin, stat=stat)
+                origin=origin, STAT=STAT)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -415,10 +418,10 @@ END SUBROUTINE ImportMaxIterFromToml
 !                                            ImportKrylovSubspaceSizeFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportKrylovSubspaceSizeFromToml(obj, table, origin, stat)
+SUBROUTINE ImportKrylovSubspaceSizeFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportKrylovSubspaceSizeFromToml()"
@@ -432,7 +435,7 @@ SUBROUTINE ImportKrylovSubspaceSizeFromToml(obj, table, origin, stat)
   CALL GetValue( &
     table=table, key="krylovSubspaceSize", VALUE=obj%krylovSubspaceSize, &
     default_value=TypeLinSolverOpt%krylovSubspaceSize, origin=origin, &
-    stat=stat)
+    STAT=STAT)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -444,10 +447,10 @@ END SUBROUTINE ImportKrylovSubspaceSizeFromToml
 !                                                  ImportBicgstabEllFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportBicgstabEllFromToml(obj, table, origin, stat)
+SUBROUTINE ImportBicgstabEllFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportBicgstabEllFromToml()"
@@ -461,7 +464,7 @@ SUBROUTINE ImportBicgstabEllFromToml(obj, table, origin, stat)
   CALL GetValue( &
     table=table, key="bicgstab_ell", VALUE=obj%bicgstab_ell, &
     default_value=TypeLinSolverOpt%bicgstab_ell, origin=origin, &
-    stat=stat)
+    STAT=STAT)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -473,10 +476,10 @@ END SUBROUTINE ImportBicgstabEllFromToml
 !                                                          ImportRtolFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportRtolFromToml(obj, table, origin, stat)
+SUBROUTINE ImportRtolFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportRtolFromToml()"
@@ -489,7 +492,7 @@ SUBROUTINE ImportRtolFromToml(obj, table, origin, stat)
 
   CALL GetValue( &
     table=table, key="rtol", VALUE=obj%rtol, &
-    default_value=TypeLinSolverOpt%rtol, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%rtol, origin=origin, STAT=STAT)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -501,10 +504,10 @@ END SUBROUTINE ImportRtolFromToml
 !                                                          ImportAtolFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportAtolFromToml(obj, table, origin, stat)
+SUBROUTINE ImportAtolFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportAtolFromToml()"
@@ -517,7 +520,7 @@ SUBROUTINE ImportAtolFromToml(obj, table, origin, stat)
 
   CALL GetValue( &
     table=table, key="atol", VALUE=obj%atol, &
-    default_value=TypeLinSolverOpt%atol, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%atol, origin=origin, STAT=STAT)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -529,10 +532,10 @@ END SUBROUTINE ImportAtolFromToml
 !                                                 ImportRelativeToRHSFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportRelativeToRHSFromToml(obj, table, origin, stat)
+SUBROUTINE ImportRelativeToRHSFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportRelativeToRHSFromToml()"
@@ -545,7 +548,7 @@ SUBROUTINE ImportRelativeToRHSFromToml(obj, table, origin, stat)
 
   CALL GetValue( &
     table=table, key="relativeToRHS", VALUE=obj%relativeToRHS, &
-    default_value=TypeLinSolverOpt%relativeToRHS, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%relativeToRHS, origin=origin, STAT=STAT)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -557,10 +560,10 @@ END SUBROUTINE ImportRelativeToRHSFromToml
 !                                                    ImportInitXZerosFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportInitXZerosFromToml(obj, table, origin, stat)
+SUBROUTINE ImportInitXZerosFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportInitZerosFromToml()"
@@ -573,7 +576,7 @@ SUBROUTINE ImportInitXZerosFromToml(obj, table, origin, stat)
 
   CALL GetValue( &
     table=table, key="initx_zeros", VALUE=obj%initx_zeros, &
-    default_value=TypeLinSolverOpt%initx_zeros, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%initx_zeros, origin=origin, STAT=STAT)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -585,10 +588,10 @@ END SUBROUTINE ImportInitXZerosFromToml
 !                                                     ImportSorOmegaFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportSorOmegaFromToml(obj, table, origin, stat)
+SUBROUTINE ImportSorOmegaFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportSorOmegaFromToml()"
@@ -601,7 +604,7 @@ SUBROUTINE ImportSorOmegaFromToml(obj, table, origin, stat)
 
   CALL GetValue( &
     table=table, key="sor_omega", VALUE=obj%sor_omega, &
-    default_value=TypeLinSolverOpt%sor_omega, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%sor_omega, origin=origin, STAT=STAT)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -613,10 +616,10 @@ END SUBROUTINE ImportSorOmegaFromToml
 !                                            ImportPreconditionOptionFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportPreconditionOptionFromToml(obj, table, origin, stat)
+SUBROUTINE ImportPreconditionOptionFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportPreconditionOptionFromToml()"
@@ -632,7 +635,7 @@ SUBROUTINE ImportPreconditionOptionFromToml(obj, table, origin, stat)
   CALL GetValue( &
     table=table, key="option", VALUE=astr, &
     default_value=TypeLinSolverOpt%preconditionOption_char, origin=origin, &
-    stat=stat)
+    STAT=STAT)
 
   obj%preconditionOption_char = astr%chars()
   obj%preconditionOption = TypeLinSolverOpt%PrecondOptToInteger(astr%chars())
@@ -649,10 +652,10 @@ END SUBROUTINE ImportPreconditionOptionFromToml
 !                                            ImportPreconditionNameFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportPreconditionNameFromToml(obj, table, origin, stat)
+SUBROUTINE ImportPreconditionNameFromToml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportPreconditionNameFromToml()"
@@ -668,7 +671,7 @@ SUBROUTINE ImportPreconditionNameFromToml(obj, table, origin, stat)
   CALL GetValue( &
     table=table, key="name", VALUE=astr, &
     default_value=TypeLinSolverOpt%p_name_char, origin=origin, &
-    stat=stat)
+    STAT=STAT)
 
   obj%p_name_char = astr%chars()
   obj%p_name = TypeLinSolverOpt%PrecondNameToInteger(astr%chars())
@@ -685,10 +688,10 @@ END SUBROUTINE ImportPreconditionNameFromToml
 !                                                       ilu_import_from_toml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ilu_import_from_toml(obj, table, origin, stat)
+SUBROUTINE ilu_import_from_toml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ilu_import_from_toml()"
@@ -702,22 +705,28 @@ SUBROUTINE ilu_import_from_toml(obj, table, origin, stat)
 #endif
 
   CALL GetValue(table=table, key="lfil", VALUE=p_ilu_lfil, &
-            default_value=TypeLinSolverOpt%ilu_lfil, origin=origin, stat=stat)
+                default_value=TypeLinSolverOpt%ilu_lfil, &
+                origin=origin, STAT=STAT)
 
   CALL GetValue(table=table, key="mbloc", VALUE=p_ilu_mbloc, &
-           default_value=TypeLinSolverOpt%ilu_mbloc, origin=origin, stat=stat)
+                default_value=TypeLinSolverOpt%ilu_mbloc, &
+                origin=origin, STAT=STAT)
 
   CALL GetValue(table=table, key="fill", VALUE=p_ilu_fill, &
-            default_value=TypeLinSolverOpt%ilu_fill, origin=origin, stat=stat)
+                default_value=TypeLinSolverOpt%ilu_fill, &
+                origin=origin, STAT=STAT)
 
   CALL GetValue(table=table, key="droptol", VALUE=p_ilu_droptol, &
-         default_value=TypeLinSolverOpt%ilu_droptol, origin=origin, stat=stat)
+                default_value=TypeLinSolverOpt%ilu_droptol, &
+                origin=origin, STAT=STAT)
 
   CALL GetValue(table=table, key="permtol", VALUE=p_ilu_permtol, &
-         default_value=TypeLinSolverOpt%ilu_permtol, origin=origin, stat=stat)
+                default_value=TypeLinSolverOpt%ilu_permtol, &
+                origin=origin, STAT=STAT)
 
   CALL GetValue(table=table, key="alpha", VALUE=p_ilu_alpha, &
-           default_value=TypeLinSolverOpt%ilu_alpha, origin=origin, stat=stat)
+                default_value=TypeLinSolverOpt%ilu_alpha, &
+                origin=origin, STAT=STAT)
 
   CALL obj%SetPrecondIlu( &
     p_ilu_lfil=p_ilu_lfil, p_ilu_mbloc=p_ilu_mbloc, &
@@ -734,10 +743,10 @@ END SUBROUTINE ilu_import_from_toml
 !                                                    hybrid_import_from_toml
 !----------------------------------------------------------------------------
 
-SUBROUTINE hybrid_import_from_toml(obj, table, stat, origin)
+SUBROUTINE hybrid_import_from_toml(obj, table, STAT, origin)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
   ! Internal variables
 #ifdef DEBUG_VER
@@ -755,26 +764,30 @@ SUBROUTINE hybrid_import_from_toml(obj, table, stat, origin)
 
   CALL GetValue( &
     table=table, key="name", VALUE=p_hybrid_i_char, &
-    default_value=TypeLinSolverOpt%hybrid_i_char, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%hybrid_i_char, origin=origin, STAT=STAT)
 
   p_hybrid_i = obj%SolverNameToInteger(p_hybrid_i_char%chars())
   ! tempint = obj%solverName_ToInteger(p_hybrid_i%chars())
 
   CALL GetValue( &
     table=table, key="maxIter", VALUE=p_hybrid_maxiter, &
-    default_value=TypeLinSolverOpt%hybrid_maxiter, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%hybrid_maxiter, origin=origin, STAT=STAT)
 
   CALL GetValue(table=table, key="ell", VALUE=p_hybrid_ell, &
-          default_value=TypeLinSolverOpt%hybrid_ell, origin=origin, stat=stat)
+                default_value=TypeLinSolverOpt%hybrid_ell, &
+                origin=origin, STAT=STAT)
 
   CALL GetValue(table=table, key="restart", VALUE=p_hybrid_restart, &
-      default_value=TypeLinSolverOpt%hybrid_restart, origin=origin, stat=stat)
+                default_value=TypeLinSolverOpt%hybrid_restart, &
+                origin=origin, STAT=STAT)
 
   CALL GetValue(table=table, key="tol", VALUE=p_hybrid_tol, &
-          default_value=TypeLinSolverOpt%hybrid_tol, origin=origin, stat=stat)
+                default_value=TypeLinSolverOpt%hybrid_tol, &
+                origin=origin, STAT=STAT)
 
   CALL GetValue(table=table, key="omega", VALUE=p_hybrid_omega, &
-        default_value=TypeLinSolverOpt%hybrid_omega, origin=origin, stat=stat)
+                default_value=TypeLinSolverOpt%hybrid_omega, &
+                origin=origin, STAT=STAT)
 
   CALL obj%SetPrecondHybrid( &
     p_hybrid_i=p_hybrid_i, p_hybrid_maxiter=p_hybrid_maxiter, &
@@ -791,10 +804,10 @@ END SUBROUTINE hybrid_import_from_toml
 !                                                        is_import_from_toml
 !----------------------------------------------------------------------------
 
-SUBROUTINE is_import_from_toml(obj, table, origin, stat)
+SUBROUTINE is_import_from_toml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
   ! Internal variables
 #ifdef DEBUG_VER
@@ -811,11 +824,11 @@ SUBROUTINE is_import_from_toml(obj, table, origin, stat)
 
   CALL GetValue( &
     table=table, key="m", VALUE=p_is_m, &
-    default_value=TypeLinSolverOpt%is_m, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%is_m, origin=origin, STAT=STAT)
 
   CALL GetValue( &
     table=table, key="alpha", VALUE=p_is_alpha, &
-    default_value=TypeLinSolverOpt%is_alpha, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%is_alpha, origin=origin, STAT=STAT)
 
   CALL obj%SetPrecondIS(p_is_m=p_is_m, p_is_alpha=p_is_alpha)
 
@@ -829,10 +842,10 @@ END SUBROUTINE is_import_from_toml
 !                                                      adds_import_from_toml
 !----------------------------------------------------------------------------
 
-SUBROUTINE adds_import_from_toml(obj, table, origin, stat)
+SUBROUTINE adds_import_from_toml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
   ! Internal variables
 #ifdef DEBUG_VER
@@ -849,11 +862,11 @@ SUBROUTINE adds_import_from_toml(obj, table, origin, stat)
 
   CALL GetValue( &
     table=table, key="iter", VALUE=p_adds_iter, &
-    default_value=TypeLinSolverOpt%adds_iter, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%adds_iter, origin=origin, STAT=STAT)
 
   CALL GetValue( &
     table=table, key="isAdditiveSchwarz", VALUE=p_adds, &
-    default_value=TypeLinSolverOpt%adds, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%adds, origin=origin, STAT=STAT)
 
   CALL obj%SetPrecondADDS(p_adds_iter=p_adds_iter, p_adds=p_adds)
 
@@ -868,10 +881,10 @@ END SUBROUTINE adds_import_from_toml
 !                                                       ssor_import_from_toml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ssor_import_from_toml(obj, table, origin, stat)
+SUBROUTINE ssor_import_from_toml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
   ! Internal variables
 #ifdef DEBUG_VER
@@ -887,7 +900,7 @@ SUBROUTINE ssor_import_from_toml(obj, table, origin, stat)
 
   CALL GetValue( &
     table=table, key="omega", VALUE=p_ssor_omega, &
-    default_value=TypeLinSolverOpt%ssor_omega, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%ssor_omega, origin=origin, STAT=STAT)
 
   CALL obj%SetPrecondSSOR(p_ssor_omega=p_ssor_omega)
 
@@ -901,10 +914,10 @@ END SUBROUTINE ssor_import_from_toml
 !                                                       sainv_import_from_tom
 !----------------------------------------------------------------------------
 
-SUBROUTINE sainv_import_from_toml(obj, table, origin, stat)
+SUBROUTINE sainv_import_from_toml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
   ! Internal variables
 #ifdef DEBUG_VER
@@ -920,7 +933,7 @@ SUBROUTINE sainv_import_from_toml(obj, table, origin, stat)
 
   CALL GetValue( &
     table=table, key="drop", VALUE=p_sainv_drop, &
-    default_value=TypeLinSolverOpt%sainv_drop, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%sainv_drop, origin=origin, STAT=STAT)
 
   CALL obj%SetPrecondSAINV(p_sainv_drop=p_sainv_drop)
 
@@ -934,10 +947,10 @@ END SUBROUTINE sainv_import_from_toml
 !                                                      saamg_import_from_toml
 !----------------------------------------------------------------------------
 
-SUBROUTINE saamg_import_from_toml(obj, table, origin, stat)
+SUBROUTINE saamg_import_from_toml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
   ! Internal variables
 #ifdef DEBUG_VER
@@ -954,11 +967,11 @@ SUBROUTINE saamg_import_from_toml(obj, table, origin, stat)
 
   CALL GetValue( &
     table=table, key="theta", VALUE=p_saamg_theta, &
-    default_value=TypeLinSolverOpt%saamg_theta, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%saamg_theta, origin=origin, STAT=STAT)
 
   CALL GetValue( &
     table=table, key="unsym", VALUE=p_saamg_unsym, &
-    default_value=TypeLinSolverOpt%saamg_unsym, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%saamg_unsym, origin=origin, STAT=STAT)
 
   CALL obj%SetPrecondSAAMG(p_saamg_theta=p_saamg_theta, &
                            p_saamg_unsym=p_saamg_unsym)
@@ -973,10 +986,10 @@ END SUBROUTINE saamg_import_from_toml
 !                                                       iluc_import_from_toml
 !----------------------------------------------------------------------------
 
-SUBROUTINE iluc_import_from_toml(obj, table, origin, stat)
+SUBROUTINE iluc_import_from_toml(obj, table, origin, STAT)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
 
   ! Internal variables
 #ifdef DEBUG_VER
@@ -991,11 +1004,11 @@ SUBROUTINE iluc_import_from_toml(obj, table, origin, stat)
 
   CALL GetValue( &
     table=table, key="drop", VALUE=p_iluc_drop, &
-    default_value=TypeLinSolverOpt%iluc_drop, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%iluc_drop, origin=origin, STAT=STAT)
 
   CALL GetValue( &
     table=table, key="rate", VALUE=p_iluc_rate, &
-    default_value=TypeLinSolverOpt%iluc_rate, origin=origin, stat=stat)
+    default_value=TypeLinSolverOpt%iluc_rate, origin=origin, STAT=STAT)
 
   CALL obj%SetPrecondILUC(p_iluc_rate=p_iluc_rate, p_iluc_drop=p_iluc_drop)
 

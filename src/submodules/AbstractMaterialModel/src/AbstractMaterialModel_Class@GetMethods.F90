@@ -17,26 +17,20 @@
 
 SUBMODULE(AbstractMaterialModel_Class) GetMethods
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: &
+  modName = "AbstractMaterialModel_Class@GetMethods.F90"
+#endif
+
 CONTAINS
-
-!----------------------------------------------------------------------------
-!                                                                 GetPrefix
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetPrefix
-CHARACTER(*), PARAMETER :: myName = "obj_GetPrefix()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-  & '[WIP ERROR] :: This routine should be implemented by child of '//  &
-  & 'AbstractSolidMechanicsModel_')
-ans = ""
-END PROCEDURE obj_GetPrefix
 
 !----------------------------------------------------------------------------
 !                                                                   GetName
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetName
-ans = obj%name%chars()
+ans = obj%name(1:obj%nameSize)
 END PROCEDURE obj_GetName
 
 !----------------------------------------------------------------------------
@@ -48,24 +42,7 @@ ans = obj%isInit
 END PROCEDURE obj_isInitiated
 
 !----------------------------------------------------------------------------
-!                                                               GetDataSize
+!
 !----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetDataSize
-CHARACTER(*), PARAMETER :: myName = "obj_GetDataSize()"
-ans = 0
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-  & '[WIP ERROR] :: This routine must be implemented by subclass.')
-END PROCEDURE obj_GetDataSize
-
-!----------------------------------------------------------------------------
-!                                                                    GetData
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetData
-CHARACTER(*), PARAMETER :: myName = "obj_GetData()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-  & '[WIP ERROR] :: This routine must be implemented by subclass.')
-END PROCEDURE obj_GetData
 
 END SUBMODULE GetMethods

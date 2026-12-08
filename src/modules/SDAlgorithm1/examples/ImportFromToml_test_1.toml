@@ -1,0 +1,12 @@
+# Input file for ImportFromToml_test_1 (SDAlgorithm1_).
+
+[algo]
+methodName = "alphaMethod"
+forceEvaluation = "evaluate"
+dt = 0.2
+
+[algo.alphaMethod]
+alpha = 1.0
+
+# all keys missing: alpha method with alpha = 0.5, no dt
+[algo2]

@@ -16,41 +16,35 @@
 !
 
 SUBMODULE(AbstractMesh_Class) HDFMethods
-USE ReallocateUtility, ONLY: Reallocate
-
-USE HDF5File_Method, ONLY: HDF5GetEntities, &
-                           HDF5ReadScalar, &
-                           HDF5ReadVector, &
-                           HDF5ReadMatrix
-
 USE ArangeUtility, ONLY: Arange
-
-USE InputUtility, ONLY: Input
-
-USE ReferenceElement_Method, ONLY: GetElementIndex, &
-                                   GetTotalNodes, &
-                                   ReferenceElementInfo, &
-                                   GetVTKelementType_
-
-USE Display_Method, ONLY: Display, &
-                          EqualLine, &
-                          ToString
-
 USE AssertUtility, ONLY: Assert
-
-USE NodeData_Class, ONLY: INTERNAL_NODE, &
-                          BOUNDARY_NODE, &
-                          NodeData_Set, &
-                          NodeData_SetNodeCoord
-
-USE ElemData_Class, ONLY: ElemData_Set, &
-                          ElemData_Deallocate
-
-USE GlobalData, ONLY: stdout, INT8
-
-USE StringUtility, ONLY: PathJoin, PathBase
-
+USE BaseType, ONLY: ReferenceElementInfo => TypeRefelemOpt
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: EqualLine
+USE Display_Method, ONLY: ToString
+USE ElemData_Class, ONLY: ElemData_Set
+USE ElemData_Class, ONLY: ElemData_Deallocate
+USE GlobalData, ONLY: INT8, stdout
+USE HDF5FileUtility, ONLY: HDF5GetEntities
+USE HDF5FileUtility, ONLY: HDF5ReadScalar
+USE HDF5FileUtility, ONLY: HDF5ReadVector
+USE HDF5FileUtility, ONLY: HDF5ReadMatrix
+USE InputUtility, ONLY: Input
+USE NodeData_Class, ONLY: INTERNAL_NODE
+USE NodeData_Class, ONLY: BOUNDARY_NODE
+USE NodeData_Class, ONLY: NodeData_Set
+USE NodeData_Class, ONLY: NodeData_SetNodeCoord
+USE ReallocateUtility, ONLY: Reallocate
+USE ReferenceElement_Method, ONLY: GetElementIndex
+USE ReferenceElement_Method, ONLY: GetTotalNodes
+USE ReferenceElement_Method, ONLY: GetVTKelementType_
+USE StringUtility, ONLY: PathJoin
+USE StringUtility, ONLY: PathDir
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractMesh_Class@HDFMethods.F90"
+#endif
 
 CONTAINS
 
@@ -59,7 +53,9 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Import
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Import()"
+#endif
 LOGICAL(LGT) :: cases(3), isArg(3)
 INTEGER(I4B), ALLOCATABLE :: entities0(:)
 CHARACTER(:), ALLOCATABLE :: group0
@@ -70,9 +66,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-group0 = Input(option=group, default="")
+group0 = Input(option=group, DEFAULT="")
 
-isArg = [PRESENT(group), PRESENT(dim), PRESENT(entities)]
+isArg = [PRESENT(group), PRESENT(DIM), PRESENT(entities)]
 
 cases(1) = (.NOT. isArg(2)) .AND. (.NOT. isArg(3))
 cases(2) = ALL(isArg(2:3))
@@ -84,32 +80,34 @@ IF (cases(1)) THEN
   ! entities absent
   CALL MeshImportFromGroup(obj, hdf5, group0)
 
-ELSEIF (cases(2)) THEN
+ELSE IF (cases(2)) THEN
   ! group present
   ! dim present
   ! entities present
-  CALL MeshImportFromDim(obj, hdf5, group0, dim, entities, SIZE(entities))
+  CALL MeshImportFromDim(obj, hdf5, group0, DIM, entities, SIZE(entities))
 
-ELSEIF (cases(3)) THEN
+ELSE IF (cases(3)) THEN
 
-  CALL HDF5GetEntities(hdf5=hdf5, group=group0, dim=dim, &
-                       tEntities=tEntities, myName=myName, modName=modName)
+  CALL HDF5GetEntities(hdf5=hdf5, group=group0, DIM=DIM, &
+                       tEntities=tEntities)
 
   IF (tEntities .GT. 0_I4B) THEN
     entities0 = Arange(1_I4B, tEntities)
-    CALL MeshImportFromDim(obj, hdf5, group0, dim, entities0, tEntities)
+    CALL MeshImportFromDim(obj, hdf5, group0, DIM, entities0, tEntities)
 
   ELSE
-    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                            'tEntities is zero')
+#ifdef DEBUG_VER
+    CALL e%RaiseDebug(modName//'::'//myName//' - '// &
+                      'tEntities is zero')
+#endif
   END IF
 
 ELSE
 
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[INTERNAL ERROR] :: No case found')
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, "No case found.")
+#endif
 
-  RETURN
 END IF
 
 CALL obj%InitiateElementToElements()
@@ -121,7 +119,6 @@ group0 = ""
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE obj_Import
 
 !----------------------------------------------------------------------------
@@ -138,7 +135,9 @@ FUNCTION LocateNodeCoord(hdf5, group, isok) RESULT(dsetname)
 
   IF (dsetname == "") dsetname = "/"
 
+  ! group itself can be the nodeCoord dataset, but not a group
   isok = hdf5%pathExists(dsetname)
+  IF (isok) isok = .NOT. hdf5%IsGroup(dsetname)
 
   IF (.NOT. isok) THEN
     dsetname = PathJoin(group, "nodeCoord")
@@ -146,7 +145,8 @@ FUNCTION LocateNodeCoord(hdf5, group, isok) RESULT(dsetname)
   END IF
 
   IF (.NOT. isok) THEN
-    dsetname = PathBase(group)//"/nodeCoord"
+    ! nodeCoord in the parent group of group
+    dsetname = PathJoin(PathDir(group), "nodeCoord")
     isok = hdf5%pathExists(dsetname)
   END IF
 
@@ -157,7 +157,9 @@ END FUNCTION LocateNodeCoord
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNodeCoord1
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoord1()"
+#endif
 CHARACTER(:), ALLOCATABLE :: dsetname
 INTEGER(I4B) :: ii, jj
 REAL(DFP), ALLOCATABLE :: xij(:, :)
@@ -168,23 +170,20 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-IF (.NOT. hdf5%isOpen()) THEN
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    '[INTERNAL ERROR] :: HDF5 file is not opened')
-END IF
+#ifdef DEBUG_VER
+CALL AssertError1(hdf5%IsOpen(), myName, "HDF5 file is not opened.")
+#endif
 
-IF (.NOT. hdf5%isRead()) THEN
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                '[INTERNAL ERROR] :: HDF5 file does not have read permission')
-END IF
+#ifdef DEBUG_VER
+CALL AssertError1(hdf5%IsRead(), myName, &
+                  "HDF5 file does not have read access.")
+#endif
 
 dsetname = LocateNodeCoord(hdf5, group, isok)
 
-IF (.NOT. isok) THEN
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    '[INTERNAL ERROR] :: cannot locate nodeCoord in the path')
-  RETURN
-END IF
+#ifdef DEBUG_VER
+CALL AssertError1(isok, myName, 'cannot locate nodeCoord in path')
+#endif
 
 ! build nodeCoord
 CALL hdf5%READ(dsetname, xij)
@@ -200,7 +199,6 @@ IF (ALLOCATED(xij)) DEALLOCATE (xij)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE obj_GetNodeCoord1
 
 !----------------------------------------------------------------------------
@@ -208,9 +206,24 @@ END PROCEDURE obj_GetNodeCoord1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Export
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Export()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
 CALL e%RaiseError(modName//"::"//myName//" - "// &
                   "[WIP]: This routine has not been implemented yet.")
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Export
 
 !----------------------------------------------------------------------------
@@ -221,8 +234,10 @@ SUBROUTINE MeshImportScalar(obj, hdf5, group)
   CLASS(AbstractMesh_), INTENT(INOUT) :: obj
   CLASS(HDF5File_), INTENT(INOUT) :: hdf5
   CHARACTER(*), INTENT(IN) :: group
-
+  ! Define internal variables
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "MeshImportScalar()"
+#endif
   CHARACTER(:), ALLOCATABLE :: dsetname
 
 #ifdef DEBUG_VER
@@ -233,49 +248,48 @@ SUBROUTINE MeshImportScalar(obj, hdf5, group)
   dsetname = TRIM(group)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%uid, group=dsetname, &
-                fieldname="uid", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="uid", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%nsd, group=dsetname, &
-                fieldname="nsd", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="nsd", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%xidim, group=dsetname, &
-              fieldname="xidim", myname=myname, modname=modname, check=.TRUE.)
+                      fieldname="xidim", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%tElements, group=dsetname, &
-          fieldname="tElements", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="tElements", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%minX, group=dsetname, &
-               fieldname="minX", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="minX", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%minY, group=dsetname, &
-               fieldname="minY", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="minY", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%minZ, group=dsetname, &
-               fieldname="minZ", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="minZ", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%maxX, group=dsetname, &
-               fieldname="maxX", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="maxX", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%maxY, group=dsetname, &
-               fieldname="maxY", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="maxY", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%maxZ, group=dsetname, &
-               fieldname="maxZ", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="maxZ", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%x, group=dsetname, &
-                  fieldname="x", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="x", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%y, group=dsetname, &
-                  fieldname="y", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="y", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%z, group=dsetname, &
-                  fieldname="z", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="z", check=.TRUE.)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-
 END SUBROUTINE MeshImportScalar
 
 !----------------------------------------------------------------------------
@@ -289,10 +303,12 @@ SUBROUTINE MeshImportVector(obj, hdf5, group, connectivity, elemNumber, &
   CHARACTER(*), INTENT(IN) :: group
   INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: connectivity(:, :)
   INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: elemNumber(:)
-  INTEGER(I4B), OPTIONAL, ALLOCATABLE, INTENT(INOUT) :: internalNptrs(:)
+  INTEGER(I4B), ALLOCATABLE, INTENT(INOUT), OPTIONAL :: internalNptrs(:)
 
   ! Internal variables
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "MeshImportVector()"
+#endif
   CHARACTER(:), ALLOCATABLE :: dsetname
   LOGICAL(LGT) :: isok
 
@@ -304,8 +320,7 @@ SUBROUTINE MeshImportVector(obj, hdf5, group, connectivity, elemNumber, &
   dsetname = TRIM(group)
 
   CALL HDF5ReadVector(hdf5=hdf5, VALUE=obj%boundingEntity, group=dsetname, &
-                 fieldname="boundingEntity", myname=myname, modName=modName, &
-                      check=.FALSE.)
+                      fieldname="boundingEntity", check=.FALSE.)
 
   ! If boundingEntity is not initiated then we initiate it with size=0
   ! Bounding entity will not be initiated for point type
@@ -314,42 +329,37 @@ SUBROUTINE MeshImportVector(obj, hdf5, group, connectivity, elemNumber, &
   END IF
 
   CALL HDF5ReadVector(hdf5=hdf5, VALUE=elemNumber, group=dsetname, &
-         fieldname="elemNumber", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="elemNumber", check=.TRUE.)
 
   isok = .FALSE.
   IF (ALLOCATED(elemNumber)) THEN
     isok = SIZE(elemNumber) .NE. 0
   END IF
 
-  IF (.NOT. isok) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[INTERNAL ERROR] :: either elemNumber not ALLOCATED '// &
-                      'or size of elemNumber is zero')
-    RETURN
-  END IF
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, &
+                    "either elemNumber not allocated or size of "// &
+                    "elemNumber is zero")
+#endif
 
   CALL HDF5ReadMatrix(hdf5=hdf5, VALUE=connectivity, group=dsetname, &
-       fieldname="connectivity", myname=myname, modName=modName, check=.TRUE.)
+                      fieldname="connectivity", check=.TRUE.)
 
   isok = ALLOCATED(connectivity)
   IF (isok) THEN
     isok = SIZE(connectivity, 1) .NE. 0 .AND. SIZE(connectivity, 2) .NE. 0
   END IF
 
-  IF (.NOT. isok) THEN
-    CALL Display(dsetname, "dsetname: ", unitno=stdout)
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-      '[INTERNAL ERROR] :: either connectivity not allocated,&
-      & or its size is zero')
-    RETURN
-  END IF
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, &
+                    'either connectivity not allocated, or its size is zero')
+#endif
 
   obj%maxNNE = SIZE(connectivity, 1)
 
   IF (PRESENT(internalNptrs)) THEN
     CALL HDF5ReadVector(hdf5=hdf5, VALUE=internalNptrs, group=dsetname, &
-                  fieldname="intNodeNumber", myname=myname, modName=modName, &
-                        check=.TRUE.)
+                        fieldname="intNodeNumber", check=.TRUE.)
   END IF
 
   obj%maxElemNum = MAXVAL(elemNumber)
@@ -363,7 +373,6 @@ SUBROUTINE MeshImportVector(obj, hdf5, group, connectivity, elemNumber, &
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-
 END SUBROUTINE MeshImportVector
 
 !----------------------------------------------------------------------------
@@ -374,7 +383,10 @@ SUBROUTINE MeshImportCheckError(hdf5, group)
   CLASS(HDF5File_), INTENT(INOUT) :: hdf5
   CHARACTER(*), INTENT(IN) :: group
 
+! Define internal variables
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "MeshImportCheckError()"
+#endif
   CHARACTER(:), ALLOCATABLE :: dsetname
   LOGICAL(LGT) :: isok
 
@@ -385,34 +397,29 @@ SUBROUTINE MeshImportCheckError(hdf5, group)
 
   dsetname = TRIM(group)
 
-  isok = hdf5%isOpen()
-  IF (.NOT. isok) THEN
-    CALL e%RaiseError(modName//'::'//myName//" - "// &
-                      '[INTERNAL ERROR]:: HDF5 file is not opened')
-    RETURN
-  END IF
+#ifdef DEBUG_VER
+  isok = hdf5%IsOpen()
+  CALL AssertError1(isok, myName, "file not opened.")
+#endif
 
-  isok = hdf5%isRead()
-  IF (.NOT. isok) THEN
-    CALL e%RaiseError(modName//'::'//myName//" - "// &
-                 '[INTERNAL ERROR]:: HDF5 file does not have read permission')
-    RETURN
-  END IF
+#ifdef DEBUG_VER
+  isok = hdf5%IsRead()
+  CALL AssertError1(isok, myName, "file does not have read access.")
+#endif
 
   isok = hdf5%isGroup(dsetname)
-  IF (.NOT. isok) THEN
-    CALL e%RaiseError(modName//'::'//myName//" - "// &
-                      '[INTERNAL ERROR]:: '//dsetname// &
-        ' is not a group; it should be a group which contains the meshEntity')
-    RETURN
-  END IF
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, &
+                    dsetname//' is not a group; it should be a group which '// &
+                    'contains the meshEntity')
+#endif
 
-  isok = hdf5%pathExists(dsetname)
-  IF (.NOT. isok) THEN
-    CALL e%RaiseError(modName//'::'//myName//" - "// &
-                     '[INTERNAL ERROR]:: '//dsetname//' path does not exists')
-    RETURN
-  END IF
+  isok = hdf5%PathExists(dsetname)
+
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, &
+                    dsetname//' path does not exists')
+#endif
 
   dsetname = ""
 
@@ -420,7 +427,6 @@ SUBROUTINE MeshImportCheckError(hdf5, group)
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-
 END SUBROUTINE MeshImportCheckError
 
 !----------------------------------------------------------------------------
@@ -435,9 +441,11 @@ SUBROUTINE MeshImportElementData(obj, hdf5, group, connectivity, elemNumber)
   INTEGER(I4B), INTENT(IN) :: elemNumber(:)
 
   ! Internal variables
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "MeshImportElementData()"
+#endif
   INTEGER(I4B) :: ii, elemType, meshID
   CHARACTER(:), ALLOCATABLE :: dsetname
-  CHARACTER(*), PARAMETER :: myName = "MeshImportElementData()"
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -451,12 +459,12 @@ SUBROUTINE MeshImportElementData(obj, hdf5, group, connectivity, elemNumber)
   CALL Reallocate(obj%local_elemNumber, obj%maxElemNum)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=elemType, group=dsetname, &
-           fieldname="elemType", myname=myname, modname=modname, check=.TRUE.)
+                      fieldname="elemType", check=.TRUE.)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=meshID, group=dsetname, &
-                fieldname="uid", myname=myname, modname=modname, check=.TRUE.)
+                      fieldname="uid", check=.TRUE.)
 
-  !$OMP PARALLEL DO PRIVATE(ii)
+!$OMP PARALLEL DO PRIVATE(ii)
   DO ii = 1, obj%tElements
     obj%local_elemNumber(elemNumber(ii)) = ii
 
@@ -467,25 +475,24 @@ SUBROUTINE MeshImportElementData(obj, hdf5, group, connectivity, elemNumber)
                       globalElemNum=elemNumber(ii), &
                       localElemNum=ii, &
                       globalNodes=connectivity(:, ii), &
-                      name=elemType, &
+                      NAME=elemType, &
                       isActive=.TRUE., &
                       meshID=meshID)
   END DO
-  !$OMP END PARALLEL DO
+!$OMP END PARALLEL DO
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-
 END SUBROUTINE MeshImportElementData
 
 !----------------------------------------------------------------------------
 !                                                   MeshImportElementData
 !----------------------------------------------------------------------------
 
-SUBROUTINE MeshImportElementDataFromDim(obj, elemType, meshID, &
-                                  connectivity, elemNumber, istart, iend, nne)
+SUBROUTINE MeshImportElementDataFromDim(obj, elemType, meshID, connectivity, &
+                                        elemNumber, istart, iend, nne)
   CLASS(AbstractMesh_), INTENT(INOUT) :: obj
   INTEGER(I4B), INTENT(IN) :: elemType
   INTEGER(I4B), INTENT(IN) :: meshID
@@ -497,14 +504,16 @@ SUBROUTINE MeshImportElementDataFromDim(obj, elemType, meshID, &
 
   ! Internal variables
   INTEGER(I4B) :: ii
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "MeshImportElementDataFromDim()"
+#endif
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
 #endif
 
-  !$OMP PARALLEL DO PRIVATE(ii)
+!$OMP PARALLEL DO PRIVATE(ii)
   DO ii = istart, iend
     obj%local_elemNumber(elemNumber(ii)) = ii
 
@@ -515,12 +524,12 @@ SUBROUTINE MeshImportElementDataFromDim(obj, elemType, meshID, &
                       globalElemNum=elemNumber(ii), &
                       localElemNum=ii, &
                       globalNodes=connectivity(1:nne, ii), &
-                      name=elemType, &
+                      NAME=elemType, &
                       isActive=.TRUE., &
                       meshID=meshID)
 
   END DO
-  !$OMP END PARALLEL DO
+!$OMP END PARALLEL DO
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -539,9 +548,11 @@ SUBROUTINE MeshImportNodeData(obj, connectivity, internalNptrs)
   INTEGER(I4B), INTENT(IN) :: internalNptrs(:)
 
   ! Internal veriables
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "MeshImportNodeData()"
+#endif
   INTEGER(I4B) :: ii, jj, aint, dummy
   LOGICAL(LGT), ALLOCATABLE :: mask(:)
-  CHARACTER(*), PARAMETER :: myName = "MeshImportNodeData()"
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -564,8 +575,8 @@ SUBROUTINE MeshImportNodeData(obj, connectivity, internalNptrs)
   mask(internalNptrs) = .TRUE.
 
   dummy = 0
-  DO ii = 1, obj%maxNptrs
-    IF (obj%local_nptrs(ii) .EQ. 0) CYCLE
+  loop1: DO ii = 1, obj%maxNptrs
+    IF (obj%local_nptrs(ii) .EQ. 0) CYCLE loop1
 
     dummy = dummy + 1
 
@@ -583,7 +594,7 @@ SUBROUTINE MeshImportNodeData(obj, connectivity, internalNptrs)
                       nodeType=aint)
 
     obj%local_nptrs(ii) = dummy
-  END DO
+  END DO loop1
 
   IF (ALLOCATED(mask)) DEALLOCATE (mask)
 
@@ -603,9 +614,11 @@ SUBROUTINE MeshImportNodeDataFromDim(obj, connectivity)
   INTEGER(I4B), INTENT(IN) :: connectivity(:, :)
 
   ! Internal veriables
-  INTEGER(I4B) :: ii, jj, aint, dummy
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "MeshImportNodeDataFromDim()"
-  LOGICAL(LGT) :: problem
+#endif
+  INTEGER(I4B) :: ii, jj, aint, dummy
+  LOGICAL(LGT) :: problem, isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -628,19 +641,16 @@ SUBROUTINE MeshImportNodeDataFromDim(obj, connectivity)
   ALLOCATE (obj%nodeData(obj%tNodes))
 
   dummy = 0
-  DO ii = 1, obj%maxNptrs
-    IF (obj%local_nptrs(ii) .EQ. 0) CYCLE
+  loop1: DO ii = 1, obj%maxNptrs
+    IF (obj%local_nptrs(ii) .EQ. 0) CYCLE loop1
 
     dummy = dummy + 1
 
 #ifdef DEBUG_VER
-    problem = ASSOCIATED(obj%nodeData(dummy)%ptr)
-    IF (problem) THEN
-      CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[INTERNAL ERROR] :: obj%nodeData('//tostring(dummy)// &
-                        ')%ptr is already associated')
-      RETURN
-    END IF
+    isok = .NOT. ASSOCIATED(obj%nodeData(dummy)%ptr)
+    CALL AssertError1(isok, myName, &
+                      'obj%nodeData('//ToString(dummy)// &
+                      ')%ptr is already associated')
 #endif
 
     ALLOCATE (obj%nodeData(dummy)%ptr)
@@ -651,13 +661,12 @@ SUBROUTINE MeshImportNodeDataFromDim(obj, connectivity)
                       nodeType=INTERNAL_NODE)
 
     obj%local_nptrs(ii) = dummy
-  END DO
+  END DO loop1
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-
 END SUBROUTINE MeshImportNodeDataFromDim
 
 !----------------------------------------------------------------------------
@@ -670,7 +679,9 @@ SUBROUTINE MeshImportFromGroup(obj, hdf5, group)
   CHARACTER(*), INTENT(IN) :: group
 
   ! internal variables
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "MeshImportFromGroup()"
+#endif
   INTEGER(I4B), ALLOCATABLE :: connectivity(:, :), elemNumber(:), &
                                internalNptrs(:)
   TYPE(CPUTime_) :: TypeCPUTime
@@ -697,6 +708,7 @@ SUBROUTINE MeshImportFromGroup(obj, hdf5, group)
 
   CALL MeshImportScalar(obj, hdf5, group)
 
+#ifdef DEBUG_VER
   IF (obj%showTime) THEN
     CALL TypeCPUTime%SetEndTime()
     CALL Display(modName//" : "//myName// &
@@ -704,10 +716,12 @@ SUBROUTINE MeshImportFromGroup(obj, hdf5, group)
                  ToString(TypeCPUTime%GetTime()), unitno=stdout)
     CALL TypeCPUTime%SetStartTime()
   END IF
+#endif
 
   CALL MeshImportVector(obj, hdf5, group, connectivity, elemNumber, &
                         internalNptrs)
 
+#ifdef DEBUG_VER
   IF (obj%showTime) THEN
     CALL TypeCPUTime%SetEndTime()
     CALL Display(modName//" : "//myName// &
@@ -715,19 +729,24 @@ SUBROUTINE MeshImportFromGroup(obj, hdf5, group)
                  ToString(TypeCPUTime%GetTime()), unitno=stdout)
     CALL TypeCPUTime%SetStartTime()
   END IF
+#endif
 
   CALL MeshImportElementData(obj, hdf5, group, connectivity, elemNumber)
 
+#ifdef DEBUG_VER
   IF (obj%showTime) THEN
     CALL TypeCPUTime%SetEndTime()
     CALL Display(modName//" : "//myName// &
-            " : time in importing element data [MeshImportElementData] : "// &
+                 " : time in importing element data "// &
+                 "[MeshImportElementData] : "// &
                  ToString(TypeCPUTime%GetTime()), unitno=stdout)
     CALL TypeCPUTime%SetStartTime()
   END IF
+#endif
 
   CALL MeshImportNodeData(obj, connectivity, internalNptrs)
 
+#ifdef DEBUG_VER
   IF (obj%showTime) THEN
     CALL TypeCPUTime%SetEndTime()
     CALL Display(modName//" : "//myName// &
@@ -735,18 +754,17 @@ SUBROUTINE MeshImportFromGroup(obj, hdf5, group)
                  ToString(TypeCPUTime%GetTime()), unitno=stdout)
     CALL TypeCPUTime%SetStartTime()
   END IF
+#endif
 
   dsetname = LocateNodeCoord(hdf5, group, isok)
-  IF (.NOT. isok) THEN
-    CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    '[INTERNAL ERROR] :: cannot locate nodeCoord in the path')
-    RETURN
-  END IF
+
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, 'cannot locate nodeCoord in path.')
+#endif
 
   ! INFO: HDf5ReadMatrix is defined in HDF5File_Method
   CALL HDF5ReadMatrix(hdf5=hdf5, check=.TRUE., group=dsetname, &
-                      VALUE=xij, fieldname="", myName=myName, &
-                      modName=modName)
+                      VALUE=xij, fieldname="")
   jj = SIZE(xij, 1)
   tsize = obj%GetTotalNodes()
   x = 0.0_DFP
@@ -765,7 +783,6 @@ SUBROUTINE MeshImportFromGroup(obj, hdf5, group)
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-
 END SUBROUTINE MeshImportFromGroup
 
 !----------------------------------------------------------------------------
@@ -781,9 +798,12 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
   INTEGER(I4B), INTENT(IN) :: tEntities
 
   ! internal variables
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "MeshImportFromDim()"
+#endif
   INTEGER(I4B), ALLOCATABLE :: connectivity(:, :), elemNumber(:), &
-                          temp_int_2d(:, :), temp_int_1d(:), boundingEntity(:)
+                               temp_int_2d(:, :), temp_int_1d(:), &
+                               boundingEntity(:)
   INTEGER(I4B) :: ii, jj, kk, tElements(tEntities), tsize, &
                   nsd(tEntities), uid(tEntities), elemType(tEntities), &
                   nne(tEntities), aint, bint, maxBoundingEntities, &
@@ -820,6 +840,10 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
     prefix = group//"/surfaceEntities_"
   CASE (3_I4B)
     prefix = group//"/volumeEntities_"
+  CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, "No case found for dim")
+#endif
   END SELECT
 
   DO ii = 1, tEntities
@@ -827,7 +851,7 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
     CALL MeshImportCheckError(hdf5, dsetname)
     CALL MeshImportScalar(obj, hdf5, dsetname)
     CALL HDF5ReadScalar(hdf5=hdf5, VALUE=elemType(ii), group=dsetname, &
-           fieldname="elemType", myname=myname, modname=modname, check=.TRUE.)
+                        fieldname="elemType", check=.TRUE.)
 
     nne(ii) = GetTotalNodes(elemType(ii))
 
@@ -851,6 +875,7 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
 
   END DO
 
+#ifdef DEBUG_VER
   IF (obj%showTime) THEN
     CALL TypeCPUTime%SetEndTime()
     CALL Display(modName//" : "//myName// &
@@ -858,19 +883,17 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
                  ToString(TypeCPUTime%GetTime()), unitno=stdout)
     CALL TypeCPUTime%SetStartTime()
   END IF
+#endif
 
 #ifdef DEBUG_VER
   CALL Assert(nn=nsd, &
-             msg="[INTERNAL ERROR] :: nsd of all entities is not the same.", &
-              file=__FILE__, &
-              line=__LINE__, &
-              routine=myName)
+              msg= &
+              "[INTERNAL ERROR] :: nsd of all entities is not the same.", &
+              FILE=__FILE__, line=__LINE__, routine=myName)
 
   CALL Assert(nn=xidim, &
-           msg="[INTERNAL ERROR] :: xidim of all entities is not the same.", &
-              file=__FILE__, &
-              line=__LINE__, &
-              routine=myName)
+              msg="[INTERNAL ERROR] :: xidim of all entities is not the "// &
+              "same.", FILE=__FILE__, line=__LINE__, routine=myName)
 #endif
 
   DO ii = 1, SIZE(obj%tElements_topology_wise)
@@ -886,18 +909,17 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
   obj%tElements = SUM(tElements)
 
   isok = obj%maxNNE .NE. 0 .AND. obj%tElements .NE. 0
-  IF (.NOT. isok) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[INTERNAL ERROR] :: maxNNE or tElements are zero')
-    RETURN
-  END IF
+
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, "maxNNE or tElements are zero.")
+#endif
 
   CALL Reallocate(connectivity, obj%maxNNE, obj%tElements)
   CALL Reallocate(elemNumber, obj%tElements)
 
   IF (dim .GT. 0) THEN
     CALL HDF5GetEntities(hdf5=hdf5, group=group, dim=dim - 1, &
-                tEntities=maxBoundingEntities, myName=myName, modName=modName)
+                         tEntities=maxBoundingEntities)
   ELSE
     maxBoundingEntities = 0
   END IF
@@ -941,6 +963,7 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
   obj%maxNptrs = MAXVAL(connectivity)
   obj%minNptrs = MINVAL(connectivity)
 
+#ifdef DEBUG_VER
   IF (obj%showTime) THEN
     CALL TypeCPUTime%SetEndTime()
     CALL Display(modName//" : "//myName// &
@@ -948,6 +971,7 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
                  ToString(TypeCPUTime%GetTime()), unitno=stdout)
     CALL TypeCPUTime%SetStartTime()
   END IF
+#endif
 
   ALLOCATE (obj%elementData(obj%tElements))
 
@@ -966,16 +990,20 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
                                       nne=nne(ii))
   END DO
 
+#ifdef DEBUG_VER
   IF (obj%showTime) THEN
     CALL TypeCPUTime%SetEndTime()
     CALL Display(modName//" : "//myName// &
-            " : time in importing element data [MeshImportElementData] : "// &
+                 " : time in importing element data "// &
+                 "[MeshImportElementData] : "// &
                  ToString(TypeCPUTime%GetTime()), unitno=stdout)
     CALL TypeCPUTime%SetStartTime()
   END IF
+#endif
 
   CALL MeshImportNodeDataFromDim(obj, connectivity)
 
+#ifdef DEBUG_VER
   IF (obj%showTime) THEN
     CALL TypeCPUTime%SetEndTime()
     CALL Display(modName//" : "//myName// &
@@ -983,18 +1011,17 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
                  ToString(TypeCPUTime%GetTime()), unitno=stdout)
     CALL TypeCPUTime%SetStartTime()
   END IF
+#endif
 
   dsetname = LocateNodeCoord(hdf5, group, isok)
-  IF (.NOT. isok) THEN
-    CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    '[INTERNAL ERROR] :: cannot locate nodeCoord in the path')
-    RETURN
-  END IF
+
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, 'cannot locate nodeCoord in path.')
+#endif
 
   ! INFO: HDf5ReadMatrix is defined in HDF5File_Method
   CALL HDF5ReadMatrix(hdf5=hdf5, check=.TRUE., group=dsetname, &
-                      VALUE=xij, fieldname="", myName=myName, &
-                      modName=modName)
+                      VALUE=xij, fieldname="")
   jj = SIZE(xij, 1)
   tsize = obj%GetTotalNodes()
   x = 0.0_DFP
@@ -1017,7 +1044,6 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-
 END SUBROUTINE MeshImportFromDim
 
 !----------------------------------------------------------------------------

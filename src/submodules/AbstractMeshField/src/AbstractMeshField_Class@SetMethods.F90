@@ -16,19 +16,23 @@
 
 SUBMODULE(AbstractMeshField_Class) SetMethods
 USE Display_Method, ONLY: ToString
-USE FEVariable_Method, ONLY: FEVariable_Deallocate => DEALLOCATE, &
-                             FEVariable_SIZE => Size, &
-                             FEVariable_Shape => Shape
+USE FEVariable_Method, ONLY: FEVariable_Deallocate => DEALLOCATE
+USE FEVariable_Method, ONLY: FEVariable_SIZE => Size
+USE FEVariable_Method, ONLY: FEVariable_Shape => Shape
 USE ReallocateUtility, ONLY: Reallocate
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
+USE BaseType, ONLY: math => TypeMathOpt
 USE UserFunction_Class, ONLY: UserFunctionPointer_
-
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractMeshField_Class@SetMethods"
+#endif
 
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                             MasterSet
+!                                                                   MasterSet
 !----------------------------------------------------------------------------
 
 SUBROUTINE MasterSet(val, indxVal, set_val, indx, tsize, ss, indxShape, s, &
@@ -57,27 +61,45 @@ SUBROUTINE MasterSet(val, indxVal, set_val, indx, tsize, ss, indxShape, s, &
 #ifdef DEBUG_VER
   myint1 = indxVal(indx + 1) - indxVal(indx)
   isok = myint1 .EQ. tsize
-  CALL AssertError1(isok, myName, &
-                 "Size mismatch in val array assignment: Expected size = "// &
-                    ToString(tsize)//", Actual size = "//ToString(myint1))
+  CALL AssertError2(myint1, tsize, myName, &
+                    "Size mismatch in val array assignment, "// &
+                    "a=actualSize, b=expectedSize,")
 #endif
 
 #ifdef DEBUG_VER
   myint1 = indxShape(indx + 1) - indxShape(indx)
   isok = myint1 .EQ. tshape
-  CALL AssertError1(isok, myName, &
-                  "Size mismatch in ss array assignment: Expected size = "// &
-                    ToString(tshape)//", Actual size = "//ToString(myint1))
+  CALL AssertError2(myint1, tshape, myName, &
+                    "Size mismatch in ss array assignment, "// &
+                    " a=actualSize,b=expectedSize")
+#endif
+
+#ifdef DEBUG_VER
+  myint1 = SIZE(val)
+  CALL AssertError3(indxVal(indx), myint1, myName, &
+                    "error in val, a=indxVal(indx), b=size(val)")
+
+  CALL AssertError3(indxVal(indx + 1) - 1, myint1, myName, &
+                    "error in val, a=indxVal(indx+1)-1, b=size(val)")
 #endif
 
   val(indxVal(indx):indxVal(indx + 1) - 1) = set_val(1:tsize)
+
+#ifdef DEBUG_VER
+  myint1 = SIZE(ss)
+  CALL AssertError3(indxShape(indx), myint1, myName, &
+                    "error in ss, a=indxShape(indx), b=size(ss)")
+
+  CALL AssertError3(indxShape(indx + 1) - 1, myint1, myName, &
+                    "error in ss, a=indxShape(indx+1)-1, b=size(ss)")
+#endif
+
   ss(indxShape(indx):indxShape(indx + 1) - 1) = s(1:tshape)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-
 END SUBROUTINE MasterSet
 
 !----------------------------------------------------------------------------
@@ -99,8 +121,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 iel = 1
 isok = obj%fieldType .EQ. typefield%Constant
-IF (.NOT. isok) iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
-                                            islocal=islocal)
+IF (.NOT. isok) iel = obj%mesh%GetLocalElemNumber( &
+                      globalElement=globalElement, &
+                      islocal=islocal)
 
 tsize = FEVariable_SIZE(fevar)
 tshape = GetTotalRow(rank=obj%rank, varType=obj%varType)
@@ -108,7 +131,8 @@ tshape = GetTotalRow(rank=obj%rank, varType=obj%varType)
 #ifdef DEBUG_VER
 isok = tshape .NE. 0
 CALL AssertError1(isok, myName, &
-        "tshape is zero from GetTotalRow(rank=obj%rank, varType=obj%varType)")
+        "tshape is zero from GetTotalRow(&
+        &rank=obj%rank, varType=obj%varType)")
 #endif
 
 s(1:tshape) = FEVariable_Shape(fevar)
@@ -147,7 +171,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 bool1 = obj%fieldType .EQ. typefield%Constant
 IF (bool1) THEN
   CALL func%Get(fevar=fevar)
-  CALL obj%Set(fevar=fevar, globalElement=1, islocal=.TRUE.)
+  CALL obj%Set(fevar=fevar, globalElement=1, islocal=math%yes)
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
@@ -162,19 +186,18 @@ nns = mesh%GetMaxNNE()
 nsd = mesh%GetNSD()
 ALLOCATE (nptrs(nns), xij(nsd, nns))
 
-!$OMP PARALLEL DO PRIVATE(iel, tsize, nptrs, xij, fevar)
 DO iel = 1, telem
-  CALL mesh%GetConnectivity_(globalElement=iel, islocal=.TRUE., &
+  CALL mesh%GetConnectivity_(globalElement=iel, islocal=math%yes, &
                              ans=nptrs, tsize=tsize)
 
-  CALL mesh%GetNodeCoord(nodeCoord=xij(1:nsd, 1:tsize), nrow=nrow, &
-                        ncol=ncol, globalNode=nptrs(1:tsize), islocal=.FALSE.)
+  CALL mesh%GetNodeCoord( &
+    nodeCoord=xij(1:nsd, 1:tsize), nrow=nrow, &
+    ncol=ncol, globalNode=nptrs(1:tsize), islocal=math%no)
 
   CALL func%Get(fevar=fevar, xij=xij(1:nsd, 1:tsize), times=times)
 
-  CALL obj%Set(fevar=fevar, globalElement=iel, islocal=.TRUE.)
+  CALL obj%Set(fevar=fevar, globalElement=iel, islocal=math%yes)
 END DO
-!$OMP END PARALLEL DO
 
 IF (ALLOCATED(xij)) DEALLOCATE (xij)
 IF (ALLOCATED(nptrs)) DEALLOCATE (nptrs)
@@ -185,11 +208,11 @@ mesh => NULL()
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
-#endif DEBUG_VER
+#endif
 END PROCEDURE obj_Set2
 
 !----------------------------------------------------------------------------
-!                                                               Set
+!                                                                         Set
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Set3
@@ -255,7 +278,7 @@ ELSE
 END IF
 
 DO iel = 1, telem
-  CALL obj%Set(globalElement=iel, islocal=.TRUE., fevar=fevar)
+  CALL obj%Set(globalElement=iel, islocal=math%yes, fevar=fevar)
 END DO
 
 #ifdef DEBUG_VER
@@ -272,8 +295,6 @@ MODULE PROCEDURE obj_Set5
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Set5()"
 #endif
-
-LOGICAL(LGT), PARAMETER :: yes = .TRUE., no = .FALSE.
 
 INTEGER(I4B) :: iel, nns, nsd, tsize, nrow, ncol
 
@@ -296,7 +317,7 @@ IF (isok) THEN
 #endif
 
   CALL func%Get(fevar=fevar)
-  CALL obj%Set(fevar=fevar, globalElement=1, islocal=.TRUE.)
+  CALL obj%Set(fevar=fevar, globalElement=1, islocal=math%yes)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -315,15 +336,15 @@ ALLOCATE (nptrs(nns), xij(nsd, nns))
 
 iel = mesh%GetLocalElemNumber(globalElement=globalElement, islocal=islocal)
 
-CALL mesh%GetConnectivity_(globalElement=iel, islocal=yes, ans=nptrs, &
+CALL mesh%GetConnectivity_(globalElement=iel, islocal=math%yes, ans=nptrs, &
                            tsize=tsize)
 
 CALL mesh%GetNodeCoord(nodeCoord=xij(1:nsd, 1:tsize), nrow=nrow, &
-                       ncol=ncol, globalNode=nptrs(1:tsize), islocal=no)
+                       ncol=ncol, globalNode=nptrs(1:tsize), islocal=math%no)
 
 CALL func%Get(fevar=fevar, xij=xij(1:nsd, 1:tsize), times=times)
 
-CALL obj%Set(fevar=fevar, globalElement=iel, islocal=yes)
+CALL obj%Set(fevar=fevar, globalElement=iel, islocal=math%yes)
 
 CALL FEVariable_Deallocate(fevar)
 DEALLOCATE (xij, nptrs)
@@ -402,7 +423,6 @@ CHARACTER(*), PARAMETER :: myName = "obj_Set7()"
 LOGICAL(LGT) :: isok
 #endif
 
-LOGICAL(LGT), PARAMETER :: yes = .TRUE.
 INTEGER(I4B) :: tsize, ii, telements, jj
 
 #ifdef DEBUG_VER
@@ -424,7 +444,7 @@ END DO
 telements = obj%mesh%GetTotalElements()
 
 DO ii = 1, telements
-  jj = obj%mesh%GetMaterial(globalElement=ii, islocal=yes, &
+  jj = obj%mesh%GetMaterial(globalElement=ii, islocal=math%yes, &
                             medium=medium)
 
   ! Check if material index is out of bound or not
@@ -437,7 +457,7 @@ DO ii = 1, telements
                     ToString(ii))
 #endif
 
-  CALL obj%Set(func=func(jj)%ptr, globalElement=ii, islocal=yes, &
+  CALL obj%Set(func=func(jj)%ptr, globalElement=ii, islocal=math%yes, &
                times=times)
 END DO
 
@@ -446,6 +466,59 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Set7
+
+!----------------------------------------------------------------------------
+!                                                                  CopyValue
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_CopyValue
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_CopyValue()"
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: n1, nshape
+#endif
+
+INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isInit .AND. obj2%isInit
+CALL AssertError1(isok, myName, "obj or obj2 is not initiated.")
+
+IF (isok) THEN
+  isok = obj%tSize .EQ. obj2%tSize
+  CALL AssertError1(isok, myName, &
+                    "obj and obj2 have different numbers of elements.")
+END IF
+
+IF (isok) THEN
+  n1 = obj2%tSize + 1
+  isok = ALL(obj%indxVal(1:n1) .EQ. obj2%indxVal(1:n1))
+  IF (isok) isok = ALL(obj%indxShape(1:n1) .EQ. obj2%indxShape(1:n1))
+  IF (isok) THEN
+    nshape = obj2%indxShape(n1) - 1
+    isok = ALL(obj%ss(1:nshape) .EQ. obj2%ss(1:nshape))
+  END IF
+  CALL AssertError1(isok, myName, &
+                    "obj and obj2 have different blocks.")
+END IF
+#endif
+
+tsize = obj2%indxVal(obj2%tSize + 1) - 1
+
+DO CONCURRENT(ii=1:tsize)
+  obj%val(ii) = obj2%val(ii)
+END DO
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_CopyValue
 
 !----------------------------------------------------------------------------
 !                                                             Include Errors

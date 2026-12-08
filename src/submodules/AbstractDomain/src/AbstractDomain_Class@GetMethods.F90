@@ -21,13 +21,22 @@
 SUBMODULE(AbstractDomain_Class) GetMethods
 USE ReallocateUtility, ONLY: Reallocate
 USE InputUtility, ONLY: Input
-USE BoundingBox_Method, ONLY: Center, GetRadiusSqr, isInside, &
-                              BoundingBox_Initiate => Initiate
+USE BoundingBox_Method, ONLY: Center
+USE BoundingBox_Method, ONLY: GetRadiusSqr
+USE BoundingBox_Method, ONLY: isInside
+USE BoundingBox_Method, ONLY: BoundingBox_Initiate => Initiate
 USE F95_BLAS, ONLY: Copy
 USE Kdtree2_Module, ONLY: Kdtree2_r_nearest, Kdtree2_n_nearest
 USE Display_Method, ONLY: Display, ToString
-USE IntegerUtility, ONLY: RemoveDuplicates
+USE BaseType, ONLY: math => TypeMathOpt
+USE ElemData_Class, ONLY: Elemdata_meshID
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+  "AbstractDomain_Class@GetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -36,19 +45,19 @@ CONTAINS
 
 MODULE PROCEDURE obj_IsInitiated
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_IsInitiated()"
+  CHARACTER(*), PARAMETER :: myName = "obj_IsInitiated()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-ans = obj%isInit
+  ans = obj%isInit
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_IsInitiated
 
@@ -57,23 +66,40 @@ END PROCEDURE obj_IsInitiated
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_IsNodePresent
-LOGICAL(LGT) :: islocal0
-INTEGER(I4B) :: aint
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_IsNodePresent()"
+#endif
+  LOGICAL(LGT) :: islocal0
+  INTEGER(I4B) :: aint
 
-islocal0 = Input(default=.FALSE., option=islocal)
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
 
-IF (islocal0) THEN
-  ans = (globalNode .GT. 0) .AND. (globalNode .LE. obj%tNodes)
-  RETURN
-END IF
+  islocal0 = Input(DEFAULT=math%no, option=islocal)
 
-ans = (globalNode .GE. obj%minNptrs) .AND. (globalNode .LE. obj%maxNptrs)
+  IF (islocal0) THEN
+    ans = (globalNode .GT. math%zero_i) .AND. (globalNode .LE. obj%tNodes)
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                            '[END] ')
+#endif
 
-IF (ans) THEN
-  aint = obj%GetLocalNodeNumber(globalNode)
-  ans = aint .NE. 0_I4B
-END IF
+    RETURN
+  END IF
 
+  ans = (globalNode .GE. obj%minNptrs) .AND. (globalNode .LE. obj%maxNptrs)
+
+  IF (ans) THEN
+    aint = obj%GetLocalNodeNumber(globalNode)
+    ans = aint .NE. math%zero_i
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_IsNodePresent
 
 !----------------------------------------------------------------------------
@@ -81,10 +107,24 @@ END PROCEDURE obj_IsNodePresent
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_IsElementPresent
-CLASS(AbstractMesh_), POINTER :: meshptr
-meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
-ans = meshptr%IsElementPresent(globalElement=globalElement, islocal=islocal)
-meshptr => NULL()
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_IsElementPresent()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  meshptr => obj%GetMeshPointer(DIM=DIM)
+  ans = meshptr%IsElementPresent(globalElement=globalElement, islocal=islocal)
+  meshptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_IsElementPresent
 
 !----------------------------------------------------------------------------
@@ -92,11 +132,24 @@ END PROCEDURE obj_IsElementPresent
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetConnectivity
-CLASS(AbstractMesh_), POINTER :: meshptr
-meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum, &
-                              globalElement=globalElement, islocal=islocal)
-ans = meshptr%GetConnectivity(globalElement=globalElement, islocal=islocal)
-meshptr => NULL()
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetConnectivity()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  meshptr => obj%GetMeshPointer(DIM=DIM)
+  ans = meshptr%GetConnectivity(globalElement=globalElement, islocal=islocal)
+  meshptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetConnectivity
 
 !----------------------------------------------------------------------------
@@ -104,12 +157,23 @@ END PROCEDURE obj_GetConnectivity
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNNE
-CLASS(AbstractMesh_), POINTER :: meshptr
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNNE()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
-meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum, &
-                              globalElement=globalElement, islocal=islocal)
-ans = meshptr%GetNNE(globalElement=globalElement, islocal=islocal)
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
 
+  meshptr => obj%GetMeshPointer(DIM=DIM)
+  ans = meshptr%GetNNE(globalElement=globalElement, islocal=islocal)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNNE
 
 !----------------------------------------------------------------------------
@@ -117,10 +181,24 @@ END PROCEDURE obj_GetNNE
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNodeToElements1
-CLASS(AbstractMesh_), POINTER :: meshptr
-meshptr => obj%GetMeshPointer()
-ans = meshptr%GetNodeToElements(globalNode=globalNode, islocal=islocal)
-meshptr => NULL()
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNodeToElements1()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  meshptr => obj%GetMeshPointer()
+  ans = meshptr%GetNodeToElements(globalNode=globalNode, islocal=islocal)
+  meshptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNodeToElements1
 
 !----------------------------------------------------------------------------
@@ -128,10 +206,24 @@ END PROCEDURE obj_GetNodeToElements1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNodeToElements2
-CLASS(AbstractMesh_), POINTER :: meshptr
-meshptr => obj%GetMeshPointer()
-ans = meshptr%GetNodeToElements(globalNode=globalNode, islocal=islocal)
-meshptr => NULL()
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNodeToElements2()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  meshptr => obj%GetMeshPointer()
+  ans = meshptr%GetNodeToElements(globalNode=globalNode, islocal=islocal)
+  meshptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNodeToElements2
 
 !----------------------------------------------------------------------------
@@ -139,11 +231,25 @@ END PROCEDURE obj_GetNodeToElements2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNodeToElements1_
-CLASS(AbstractMesh_), POINTER :: meshptr
-meshptr => obj%GetMeshPointer()
-CALL meshptr%GetNodeToElements_(globalNode=globalNode,  &
-  & islocal=islocal, ans=ans, tsize=tsize)
-meshptr => NULL()
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNodeToElements1_()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  meshptr => obj%GetMeshPointer()
+  CALL meshptr%GetNodeToElements_(globalNode=globalNode, &
+                                  islocal=islocal, ans=ans, tsize=tsize)
+  meshptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNodeToElements1_
 
 !----------------------------------------------------------------------------
@@ -151,11 +257,25 @@ END PROCEDURE obj_GetNodeToElements1_
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNodeToElements2_
-CLASS(AbstractMesh_), POINTER :: meshptr
-meshptr => obj%GetMeshPointer()
-CALL meshptr%GetNodeToElements_(globalNode=globalNode,  &
-  & islocal=islocal, ans=ans, tsize=tsize)
-meshptr => NULL()
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNodeToElements2_()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  meshptr => obj%GetMeshPointer()
+  CALL meshptr%GetNodeToElements_(globalNode=globalNode, &
+                                  islocal=islocal, ans=ans, tsize=tsize)
+  meshptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNodeToElements2_
 
 !----------------------------------------------------------------------------
@@ -163,24 +283,49 @@ END PROCEDURE obj_GetNodeToElements2_
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetTotalNodes
-CLASS(AbstractMesh_), POINTER :: meshptr
-LOGICAL(LGT) :: case1, problem
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetTotalNodes()"
+#endif
 
-ans = 0
-case1 = (.NOT. PRESENT(dim)) .AND. (.NOT. PRESENT(entityNum))
-IF (case1) THEN
-  ans = obj%tNodes
-  RETURN
-END IF
+  CLASS(AbstractMesh_), POINTER :: meshptr
+  LOGICAL(LGT) :: case1, problem
 
-meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
 
-problem = .NOT. ASSOCIATED(meshptr)
-IF (problem) RETURN
+  ans = 0
+  case1 = .NOT. PRESENT(DIM)
+  IF (case1) THEN
+    ans = obj%tNodes
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                            '[END] ')
+#endif
 
-ans = meshptr%GetTotalNodes()
-NULLIFY (meshptr)
+    RETURN
+  END IF
 
+  meshptr => obj%GetMeshPointer(DIM=DIM)
+
+  problem = .NOT. ASSOCIATED(meshptr)
+  IF (problem) THEN
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                            '[END] ')
+#endif
+
+    RETURN
+  END IF
+
+  ans = meshptr%GetTotalNodes()
+  NULLIFY(meshptr)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetTotalNodes
 
 !----------------------------------------------------------------------------
@@ -188,7 +333,21 @@ END PROCEDURE obj_GetTotalNodes
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_tNodes1
-ans = obj%GetTotalNodes(dim=dim)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_tNodes1()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans = obj%GetTotalNodes(DIM=DIM)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_tNodes1
 
 !----------------------------------------------------------------------------
@@ -196,16 +355,22 @@ END PROCEDURE obj_tNodes1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_tNodes2
-ans = obj%GetTotalNodes()
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_tNodes2()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans = obj%GetTotalNodes()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_tNodes2
-
-!----------------------------------------------------------------------------
-!                                                           GetMaxNodeNumber
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_tNodes3
-ans = obj%GetTotalNodes(dim=opt(1), entityNum=opt(2))
-END PROCEDURE obj_tNodes3
 
 !----------------------------------------------------------------------------
 !                                                           GetTotalElements
@@ -213,31 +378,31 @@ END PROCEDURE obj_tNodes3
 
 MODULE PROCEDURE obj_GetTotalElements
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTotalElements()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetTotalElements()"
 #endif
 
-CLASS(AbstractMesh_), POINTER :: meshptr
-LOGICAL(LGT) :: isok
+  CLASS(AbstractMesh_), POINTER :: meshptr
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
-isok = PRESENT(entityNum)
+  meshptr => obj%GetMeshPointer(DIM=DIM)
+  isok = PRESENT(entityNum)
 
-IF (isok) THEN
-  ans = meshptr%GetTotalElements(meshid=entityNum)
-ELSE
-  ans = meshptr%GetTotalElements()
-END IF
+  IF (isok) THEN
+    ans = meshptr%GetTotalElements(meshid=entityNum)
+  ELSE
+    ans = meshptr%GetTotalElements()
+  END IF
 
-meshptr => NULL()
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetTotalElements
 
@@ -246,7 +411,21 @@ END PROCEDURE obj_GetTotalElements
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_tElements1
-ans = obj%GetTotalElements()
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_tElements1()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans = obj%GetTotalElements()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_tElements1
 
 !----------------------------------------------------------------------------
@@ -254,7 +433,21 @@ END PROCEDURE obj_tElements1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_tElements2
-ans = obj%GetTotalElements(dim=dim)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_tElements2()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans = obj%GetTotalElements(DIM=DIM)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_tElements2
 
 !----------------------------------------------------------------------------
@@ -262,7 +455,21 @@ END PROCEDURE obj_tElements2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_tElements3
-ans = obj%GetTotalElements(dim=opt(1), entityNum=opt(2))
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_tElements3()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans = obj%GetTotalElements(DIM=opt(1), entityNum=opt(2))
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_tElements3
 
 !----------------------------------------------------------------------------
@@ -270,7 +477,21 @@ END PROCEDURE obj_tElements3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetLocalNodeNumber1
-ans = globalNode
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetLocalNodeNumber1()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans = globalNode
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetLocalNodeNumber1
 
 !----------------------------------------------------------------------------
@@ -278,23 +499,39 @@ END PROCEDURE obj_GetLocalNodeNumber1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetLocalNodeNumber2
-ans = globalNode
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetLocalNodeNumber2()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans = globalNode
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetLocalNodeNumber2
 
 !----------------------------------------------------------------------------
 !                                                       GetGlobalNodeNumber
 !----------------------------------------------------------------------------
 
+! this is a pure method
 MODULE PROCEDURE obj_GetGlobalNodeNumber1
-ans = localNode
+  ans = localNode
 END PROCEDURE obj_GetGlobalNodeNumber1
 
 !----------------------------------------------------------------------------
 !                                                         GetGlobalNodeNumber
 !----------------------------------------------------------------------------
 
+! this is a pure method
 MODULE PROCEDURE obj_GetGlobalNodeNumber2
-ans = localNode
+  ans = localNode
 END PROCEDURE obj_GetGlobalNodeNumber2
 
 !----------------------------------------------------------------------------
@@ -303,19 +540,19 @@ END PROCEDURE obj_GetGlobalNodeNumber2
 
 MODULE PROCEDURE obj_GetTotalEntities
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTotalEntities()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetTotalEntities()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-ans = obj%tEntities(dim)
+  ans = obj%tEntities(DIM)
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetTotalEntities
 
@@ -325,21 +562,22 @@ END PROCEDURE obj_GetTotalEntities
 
 MODULE PROCEDURE obj_GetTotalEntitiesList
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTotalEntitiesList()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetTotalEntitiesList()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "this method should be implemented by child class.")
+#endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetTotalEntitiesList
 
@@ -348,29 +586,48 @@ END PROCEDURE obj_GetTotalEntitiesList
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetDimEntityNum
-INTEGER(I4B) :: dim, entityNum, tsize
-CLASS(AbstractMesh_), POINTER :: meshptr
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetDimEntityNum()"
+#endif
 
-! main
-ans = 0
-dimloop: DO dim = 0, obj%nsd
+  INTEGER(I4B) :: dim
+  CLASS(AbstractMesh_), POINTER :: meshptr
+  TYPE(ElemData_), POINTER :: elemptr
+  LOGICAL(LGT) :: isok
 
-  tsize = obj%GetTotalEntities(dim=dim)
-  DO entityNum = 1, tsize
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
 
-    meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
+  ans = 0
+  elemptr => NULL()
 
-    IF (meshptr%IsElementPresent(globalElement=globalElement, &
-                                 islocal=islocal)) THEN
-      ans = [dim, entityNum]
-      EXIT dimloop
-    END IF
+  ! one mesh per dimension holds all entities of that dimension; the
+  ! entity of an element is its mesh id
+  dimloop: DO dim = 0, obj%nsd
 
-  END DO
+    meshptr => obj%GetMeshPointer(dim=dim)
+    IF (.NOT. ASSOCIATED(meshptr)) CYCLE dimloop
 
-END DO dimloop
+    isok = meshptr%IsElementPresent(globalElement=globalElement, &
+                                    islocal=islocal)
+    IF (.NOT. isok) CYCLE dimloop
 
-meshptr => NULL()
+    elemptr => meshptr%GetElemDataPointer(globalElement=globalElement, &
+                                          islocal=islocal)
+    ans = [dim, Elemdata_meshID(elemptr)]
+    EXIT dimloop
+
+  END DO dimloop
+
+  meshptr => NULL()
+  elemptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetDimEntityNum
 
 !----------------------------------------------------------------------------
@@ -378,61 +635,79 @@ END PROCEDURE obj_GetDimEntityNum
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNodeCoord1
-INTEGER(I4B) :: ii, tsize, nsd, jj
-CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoord1()"
-LOGICAL(LGT) :: isok
-CLASS(AbstractMesh_), POINTER :: meshptr
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoord1()"
+  LOGICAL(LGT) :: isok
+#endif
 
-isok = ALLOCATED(obj%nodeCoord)
-IF (.NOT. isok) THEN
-  CALL e%RaiseError(modName//"::"//myName//" - "// &
-                    "[INTERNAL ERROR] :: Nodecoord is not allocated.")
-  RETURN
-END IF
+  INTEGER(I4B) :: nrow, ncol
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
-isok = (.NOT. PRESENT(dim)) .AND. (.NOT. PRESENT(entityNum))
-IF (isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
 
-  tsize = SIZE(obj%nodeCoord, 2)
-  nsd = SIZE(obj%nodeCoord, 1)
-  CALL Reallocate(nodeCoord, nsd, tsize)
+#ifdef DEBUG_VER
+  isok = ALLOCATED(obj%nodeCoord)
+  CALL AssertError1(isok, myName, &
+                    "obj%nodeCoord is not allocated.")
+#endif
 
-  DO CONCURRENT(ii=1:tsize)
-    nodeCoord(1:nsd, ii) = obj%nodeCoord(1:nsd, ii)
-  END DO
+  nrow = obj%nsd
 
-  RETURN
-END IF
+  IF (PRESENT(DIM)) THEN
+    meshptr => obj%GetMeshPointer(DIM=DIM)
+#ifdef DEBUG_VER
+    isok = ASSOCIATED(meshptr)
+    CALL AssertError1(isok, myName, &
+                      "the domain has no mesh of dimension dim.")
+#endif
+    ncol = meshptr%GetTotalNodes()
+    meshptr => NULL()
+  ELSE
+    ncol = SIZE(obj%nodeCoord, 2)
+  END IF
 
-meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
-tsize = meshptr%GetTotalNodes()
-CALL Reallocate(nodeCoord, 3_I4B, tsize)
-nsd = SIZE(obj%nodeCoord, 1)
-DO ii = 1, tsize
-  jj = meshptr%GetGlobalNodeNumber(localNode=ii)
-  jj = obj%GetLocalNodeNumber(globalNode=jj)
-  nodeCoord(1:nsd, ii) = obj%nodeCoord(1:nsd, jj)
-END DO
+  CALL Reallocate(nodeCoord, nrow, ncol)
 
-NULLIFY (meshptr)
+  CALL obj%GetNodeCoord(nodeCoord=nodeCoord, nrow=nrow, ncol=ncol, &
+                        DIM=DIM)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNodeCoord1
 
 !----------------------------------------------------------------------------
-!                                                       GetNodeCoord
+!                                                               GetNodeCoord
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNodeCoord2
-INTEGER(I4B) :: ii, localnode
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoord2()"
+#endif
+  INTEGER(I4B) :: ii, localnode
 
-ncol = SIZE(globalNode)
-nrow = obj%nsd
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
 
-DO ii = 1, ncol
-  localnode = obj%GetLocalNodeNumber(globalNode=globalNode(ii), &
-                                     islocal=islocal)
-  nodeCoord(1:nrow, ii) = obj%nodeCoord(1:nrow, localNode)
-END DO
+  ncol = SIZE(globalNode)
+  nrow = obj%nsd
+
+  DO ii = 1, ncol
+    localnode = obj%GetLocalNodeNumber(globalNode=globalNode(ii), &
+                                       islocal=islocal)
+    nodeCoord(1:nrow, ii) = obj%nodeCoord(1:nrow, localnode)
+  END DO
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNodeCoord2
 
 !----------------------------------------------------------------------------
@@ -440,18 +715,124 @@ END PROCEDURE obj_GetNodeCoord2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNodeCoord3
-INTEGER(I4B) :: localNode
-tsize = obj%nsd
-localNode = obj%GetLocalNodeNumber(globalNode=globalNode, islocal=islocal)
-nodeCoord(1:tsize) = obj%nodeCoord(1:tsize, localNode)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoord3()"
+#endif
+  INTEGER(I4B) :: localNode
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  tsize = obj%nsd
+  localNode = obj%GetLocalNodeNumber(globalNode=globalNode, islocal=islocal)
+  nodeCoord(1:tsize) = obj%nodeCoord(1:tsize, localNode)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNodeCoord3
+
+!----------------------------------------------------------------------------
+!                                                               GetNodeCoord
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetNodeCoord4
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoord4()"
+  LOGICAL(LGT) :: isok
+#endif
+  INTEGER(I4B) :: ii, localNode
+  CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  isok = ALLOCATED(obj%nodeCoord)
+  CALL AssertError1(isok, myName, &
+                    "obj%nodeCoord is not allocated.")
+#endif
+
+  nrow = obj%nsd
+
+  IF (.NOT. PRESENT(DIM)) THEN
+    ncol = SIZE(obj%nodeCoord, 2)
+
+#ifdef DEBUG_VER
+    CALL AssertError3(nrow, SIZE(nodeCoord, 1), myName, &
+                      "rows of nodeCoord are not enough, a=nsd, " // &
+                      "b=SIZE(nodeCoord, 1)")
+    CALL AssertError3(ncol, SIZE(nodeCoord, 2), myName, &
+                      "columns of nodeCoord are not enough, a=tNodes, " // &
+                      "b=SIZE(nodeCoord, 2)")
+#endif
+
+    DO CONCURRENT(ii=1:ncol)
+      nodeCoord(1:nrow, ii) = obj%nodeCoord(1:nrow, ii)
+    END DO
+
+  ELSE
+
+    meshptr => obj%GetMeshPointer(DIM=DIM)
+
+#ifdef DEBUG_VER
+    isok = ASSOCIATED(meshptr)
+    CALL AssertError1(isok, myName, &
+                      "the domain has no mesh of dimension dim.")
+#endif
+
+    ncol = meshptr%GetTotalNodes()
+
+#ifdef DEBUG_VER
+    CALL AssertError3(nrow, SIZE(nodeCoord, 1), myName, &
+                      "rows of nodeCoord are not enough, a=nsd, " // &
+                      "b=SIZE(nodeCoord, 1)")
+    CALL AssertError3(ncol, SIZE(nodeCoord, 2), myName, &
+                      "columns of nodeCoord are not enough, a=tNodes " // &
+                      "of mesh, b=SIZE(nodeCoord, 2)")
+#endif
+
+    DO ii = 1, ncol
+      localNode = meshptr%GetGlobalNodeNumber(localNode=ii)
+      localNode = obj%GetLocalNodeNumber(globalNode=localNode)
+      nodeCoord(1:nrow, ii) = obj%nodeCoord(1:nrow, localNode)
+    END DO
+
+    NULLIFY(meshptr)
+
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_GetNodeCoord4
 
 !----------------------------------------------------------------------------
 !                                                        GetNodeCoordPointer
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNodeCoordPointer
-ans => obj%nodeCoord
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoordPointer()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans => obj%nodeCoord
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNodeCoordPointer
 
 !----------------------------------------------------------------------------
@@ -460,32 +841,38 @@ END PROCEDURE obj_GetNodeCoordPointer
 
 MODULE PROCEDURE obj_GetNearestNode1
 #ifdef DEBUG_VER
-LOGICAL(LGT), PARAMETER :: debug = .TRUE.
-CHARACTER(*), PARAMETER :: myName = "obj_GetNearestNode1()"
-#else
-LOGICAL(LGT), PARAMETER :: debug = .FALSE.
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNearestNode1()"
 #endif
 
-LOGICAL(LGT) :: isok
+  LOGICAL(LGT) :: isok
 
-isok = ALLOCATED(obj%kdresult) .AND. (ASSOCIATED(obj%kdtree))
-IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
 
-  IF (debug) THEN
-    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                 'AbstractDomain_::obj%kdtree is not initiating, initing it.')
+  isok = ALLOCATED(obj%kdresult) .AND. (ASSOCIATED(obj%kdtree))
+  IF (.NOT. isok) THEN
+
+#ifdef DEBUG_VER
+    CALL e%RaiseDebug(modName // '::' // myName // ' - ' // &
+                      'obj%kdtree is not initiated, initiating it.')
+#endif
+
+    CALL obj%InitiateKdtree()
   END IF
 
-  CALL obj%InitiateKdtree()
-END IF
+  CALL Kdtree2_n_nearest(tp=obj%kdtree, qv=qv(1:obj%nsd), nn=1, &
+                         results=obj%kdresult)
 
-CALL Kdtree2_n_nearest(tp=obj%kdtree, qv=qv(1:obj%nsd), nn=1, &
-                       results=obj%kdresult)
+  globalNode = obj%kdresult(1)%idx
+  x(1:obj%nsd) = obj%nodeCoord(1:obj%nsd, globalNode)
+  globalNode = obj%GetGlobalNodeNumber(localnode=globalNode)
 
-globalNode = obj%kdresult(1)%idx
-x(1:obj%nsd) = obj%nodeCoord(1:obj%nsd, globalNode)
-globalNode = obj%GetGlobalNodeNumber(localnode=globalNode)
-
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNearestNode1
 
 !----------------------------------------------------------------------------
@@ -494,35 +881,41 @@ END PROCEDURE obj_GetNearestNode1
 
 MODULE PROCEDURE obj_GetNearestNode2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetNearestNode2()"
-LOGICAL(LGT), PARAMETER :: debug = .TRUE.
-#else
-LOGICAL(LGT), PARAMETER :: debug = .FALSE.
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNearestNode2()"
 #endif
 
-LOGICAL(LGT) :: isok
-INTEGER(I4B) :: ii
+  LOGICAL(LGT) :: isok
+  INTEGER(I4B) :: ii
 
-isok = ALLOCATED(obj%kdresult) .AND. (ASSOCIATED(obj%kdtree))
-IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
 
-  IF (debug) THEN
-    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                 'AbstractDomain_::obj%kdtree is not initiating, initing it.')
+  isok = ALLOCATED(obj%kdresult) .AND. (ASSOCIATED(obj%kdtree))
+  IF (.NOT. isok) THEN
+
+#ifdef DEBUG_VER
+    CALL e%RaiseDebug(modName // '::' // myName // ' - ' // &
+                      'obj%kdtree is not initiated, initiating it.')
+#endif
+
+    CALL obj%InitiateKdtree()
   END IF
 
-  CALL obj%InitiateKdtree()
-END IF
+  CALL Kdtree2_n_nearest(tp=obj%kdtree, qv=qv(1:obj%nsd), nn=nn, &
+                         results=obj%kdresult)
 
-CALL Kdtree2_n_nearest(tp=obj%kdtree, qv=qv(1:obj%nsd), nn=nn, &
-                       results=obj%kdresult)
+  DO ii = 1, nn
+    globalNode(ii) = obj%kdresult(ii)%idx
+    x(1:obj%nsd, ii) = obj%nodeCoord(1:obj%nsd, globalNode(ii))
+    globalNode(ii) = obj%GetGlobalNodeNumber(localnode=globalNode(ii))
+  END DO
 
-DO ii = 1, nn
-  globalNode(ii) = obj%kdresult(ii)%idx
-  x(1:obj%nsd, ii) = obj%nodeCoord(1:obj%nsd, globalNode(ii))
-  globalNode(ii) = obj%GetGlobalNodeNumber(localnode=globalNode(ii))
-END DO
-
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNearestNode2
 
 !----------------------------------------------------------------------------
@@ -530,10 +923,24 @@ END PROCEDURE obj_GetNearestNode2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNptrs
-CLASS(AbstractMesh_), POINTER :: meshptr
-meshptr => obj%GetMeshPointer(dim=dim)
-ans = meshptr%GetNptrs()
-meshptr => NULL()
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNptrs()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  meshptr => obj%GetMeshPointer(DIM=DIM)
+  ans = meshptr%GetNptrs()
+  meshptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNptrs
 
 !----------------------------------------------------------------------------
@@ -541,13 +948,26 @@ END PROCEDURE obj_GetNptrs
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNptrs_
-INTEGER(I4B) :: jj
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNptrs_()"
+#endif
+  INTEGER(I4B) :: jj
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
-CLASS(AbstractMesh_), POINTER :: meshptr
-meshptr => obj%GetMeshPointer(dim=dim)
-CALL meshptr%GetNptrs_(ans=nptrs, tsize=jj)
-IF (PRESENT(tsize)) tsize = jj
-meshptr => NULL()
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  meshptr => obj%GetMeshPointer(DIM=DIM)
+  CALL meshptr%GetNptrs_(ans=nptrs, tsize=jj)
+  IF (PRESENT(tsize)) tsize = jj
+  meshptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNptrs_
 
 !----------------------------------------------------------------------------
@@ -555,10 +975,24 @@ END PROCEDURE obj_GetNptrs_
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetInternalNptrs
-CLASS(AbstractMesh_), POINTER :: meshptr
-meshptr => obj%GetMeshPointer(dim=dim)
-ans = meshptr%GetInternalNptrs()
-meshptr => NULL()
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetInternalNptrs()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  meshptr => obj%GetMeshPointer(DIM=DIM)
+  ans = meshptr%GetInternalNptrs()
+  meshptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetInternalNptrs
 
 !----------------------------------------------------------------------------
@@ -566,19 +1000,33 @@ END PROCEDURE obj_GetInternalNptrs
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNptrsInBox
-INTEGER(I4B) :: tnodes, ii
-INTEGER(I4B), ALLOCATABLE :: nptrs0(:)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNptrsInBox()"
+#endif
+  INTEGER(I4B) :: tnodes, ii
+  INTEGER(I4B), ALLOCATABLE :: nptrs0(:)
 
-tnodes = obj%GetTotalNodes()
-ALLOCATE (nptrs0(tnodes))
-CALL obj%GetNptrsInBox_(box=box, nptrs=nptrs0, tnodes=tnodes, &
-                        isStrict=isStrict)
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
 
-ALLOCATE (nptrs(tnodes))
-DO CONCURRENT(ii=1:tnodes)
-  nptrs(ii) = nptrs0(ii)
-END DO
-DEALLOCATE (nptrs0)
+  tnodes = obj%GetTotalNodes()
+  ALLOCATE(nptrs0(tnodes))
+  CALL obj%GetNptrsInBox_(box=box, nptrs=nptrs0, tnodes=tnodes, &
+                          isStrict=isStrict)
+
+  IF (ALLOCATED(nptrs)) DEALLOCATE(nptrs)
+  ALLOCATE(nptrs(tnodes))
+  DO CONCURRENT(ii=1:tnodes)
+    nptrs(ii) = nptrs0(ii)
+  END DO
+  DEALLOCATE(nptrs0)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNptrsInBox
 
 !----------------------------------------------------------------------------
@@ -587,69 +1035,77 @@ END PROCEDURE obj_GetNptrsInBox
 
 MODULE PROCEDURE obj_GetNptrsInBox_
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetNptrsInBox_()"
-LOGICAL(LGT), PARAMETER :: debug = .TRUE.
-#else
-LOGICAL(LGT), PARAMETER :: debug = .FALSE.
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNptrsInBox_()"
 #endif
 
 ! nptrs = box.Nptrs.obj%nodeCoord
-REAL(DFP) :: qv(3), r2
-INTEGER(I4B) :: ii, jj, kk, nsd
-LOGICAL(LGT) :: isok, abool
-
-isok = (.NOT. ASSOCIATED(obj%kdtree)) .OR. (.NOT. ALLOCATED(obj%kdresult))
-IF (isok) THEN
-
-  IF (debug) THEN
-    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                'AbstractDomain_::obj%kdtree not initiated, initiating it...')
-  END IF
-
-  CALL obj%InitiateKdtree()
-END IF
-
-qv = Center(box)
-r2 = GetRadiusSqr(box)
-nsd = obj%nsd
-
-CALL Kdtree2_r_nearest(tp=obj%kdtree, qv=qv(1:nsd), r2=r2, &
-               nfound=tnodes, nalloc=SIZE(obj%kdresult), results=obj%kdresult)
+  REAL(DFP) :: qv(3), r2
+  INTEGER(I4B) :: ii, jj, kk, nsd
+  LOGICAL(LGT) :: isok, abool
 
 #ifdef DEBUG_VER
-isok = SIZE(nptrs) .LT. tnodes
-IF (isok) THEN
-
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[INTERNAL ERROR] :: size of nptrs is not enough')
-  RETURN
-
-END IF
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-isok = Input(default=.TRUE., option=isStrict)
+  isok = (.NOT. ASSOCIATED(obj%kdtree)) .OR. (.NOT. ALLOCATED(obj%kdresult))
+  IF (isok) THEN
 
-IF (.NOT. isok) THEN
-  DO CONCURRENT(ii=1:tnodes)
-    nptrs(ii) = obj%kdresult(ii)%idx
-  END DO
-  RETURN
-END IF
+#ifdef DEBUG_VER
+    CALL e%RaiseDebug(modName // '::' // myName // ' - ' // &
+                      'obj%kdtree not initiated, initiating it...')
+#endif
 
-jj = 0
-DO ii = 1, tnodes
-
-  kk = obj%kdresult(ii)%idx
-  abool = isInside(box, obj%nodeCoord(1:nsd, kk))
-  IF (abool) THEN
-    jj = jj + 1
-    nptrs(jj) = kk
+    CALL obj%InitiateKdtree()
   END IF
 
-END DO
+  qv = Center(box)
+  r2 = GetRadiusSqr(box)
+  nsd = obj%nsd
 
-tnodes = jj
+  CALL Kdtree2_r_nearest(tp=obj%kdtree, qv=qv(1:nsd), r2=r2, &
+                         nfound=tnodes, nalloc=SIZE(obj%kdresult), &
+                         results=obj%kdresult)
 
+#ifdef DEBUG_VER
+  ii = SIZE(nptrs)
+  CALL AssertError3(tnodes, ii, myName, &
+                    "size of nptrs is not enough, a=tnodes, b=size(nptrs)")
+#endif
+
+  isok = Input(DEFAULT=math%yes, option=isStrict)
+
+  IF (.NOT. isok) THEN
+    DO CONCURRENT(ii=1:tnodes)
+      nptrs(ii) = obj%kdresult(ii)%idx
+    END DO
+
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                            '[END] ')
+#endif
+
+    RETURN
+  END IF
+
+  jj = 0
+  DO ii = 1, tnodes
+
+    kk = obj%kdresult(ii)%idx
+    abool = isInside(box, obj%nodeCoord(1:nsd, kk))
+    IF (abool) THEN
+      jj = jj + 1
+      nptrs(jj) = kk
+    END IF
+
+  END DO
+
+  tnodes = jj
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNptrsInBox_
 
 !----------------------------------------------------------------------------
@@ -658,45 +1114,56 @@ END PROCEDURE obj_GetNptrsInBox_
 
 MODULE PROCEDURE obj_GetBoundingBox
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetBoundingBox()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetBoundingBox()"
+#endif
+  LOGICAL(LGT) :: acase
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-LOGICAL(LGT) :: acase
+  acase = .NOT. PRESENT(DIM)
 
-acase = (.NOT. PRESENT(entityNum)) .AND. (.NOT. PRESENT(dim))
-IF (acase) THEN; CALL case1; ELSE; CALL case2; END IF
+  IF (acase) THEN
+    CALL case1
+  ELSE
+    CALL case2
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 
 CONTAINS
 
-SUBROUTINE case1
-  REAL(DFP) :: lim(6)
-  INTEGER(I4B) :: nsd
-  !> main
-  lim = 0.0_DFP
-  nsd = SIZE(obj%nodeCoord, 1)
-  lim(1:nsd * 2:2) = MINVAL(obj%nodeCoord(1:nsd, :), dim=2)
-  lim(2:nsd * 2:2) = MAXVAL(obj%nodeCoord(1:nsd, :), dim=2)
-  CALL BoundingBox_Initiate(obj=ans, nsd=3_I4B, lim=lim)
-END SUBROUTINE case1
+  SUBROUTINE case1
+    REAL(DFP) :: lim(6)
+    INTEGER(I4B) :: nsd
+    !> main
+    lim = 0.0_DFP
+    nsd = SIZE(obj%nodeCoord, 1)
+    lim(1:nsd * 2:2) = MINVAL(obj%nodeCoord(1:nsd, :), DIM=2)
+    lim(2:nsd * 2:2) = MAXVAL(obj%nodeCoord(1:nsd, :), DIM=2)
+    CALL BoundingBox_Initiate(obj=ans, nsd=3_I4B, lim=lim)
+  END SUBROUTINE case1
 
-SUBROUTINE case2
-  CLASS(AbstractMesh_), POINTER :: meshptr
-  LOGICAL(LGT) :: isok
+  SUBROUTINE case2
+    CLASS(AbstractMesh_), POINTER :: meshptr
+    LOGICAL(LGT) :: isok
 
-  meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
+    meshptr => obj%GetMeshPointer(DIM=DIM)
 
 #ifdef DEBUG_VER
-  isok = ASSOCIATED(meshptr)
-  IF (.NOT. isok) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      'meshptr is not initiated.')
-    RETURN
-  END IF
+    isok = ASSOCIATED(meshptr)
+    CALL AssertError1(isok, myName, &
+                      "meshptr is not initiated.")
 #endif
 
-  ans = meshptr%GetBoundingBox(nodes=obj%nodeCoord)
-  meshptr => NULL()
-END SUBROUTINE case2
+    ans = meshptr%GetBoundingBox(nodes=obj%nodeCoord)
+    meshptr => NULL()
+  END SUBROUTINE case2
 
 END PROCEDURE obj_GetBoundingBox
 
@@ -705,95 +1172,108 @@ END PROCEDURE obj_GetBoundingBox
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNSD
-ans = obj%nsd
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNSD()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans = obj%nsd
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetNSD
 
 !----------------------------------------------------------------------------
-!                                                             GetOrder
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetOrder
-CHARACTER(*), PARAMETER :: myName = "obj_GetOrder()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
-ans = 0
-END PROCEDURE obj_GetOrder
-
-!----------------------------------------------------------------------------
-!                                                     GetTotalMeshFacetData
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetTotalMeshFacetData
-CHARACTER(*), PARAMETER :: myName = "obj_GetTotalMeshFacetData()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[DEPRECATED] :: We are working on alternative')
-ans = 0
-END PROCEDURE obj_GetTotalMeshFacetData
-
-!----------------------------------------------------------------------------
-!                                                          GetTotalMaterial
+!                                                           GetTotalMaterial
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetTotalMaterial
-CLASS(AbstractMesh_), POINTER :: meshptr
-LOGICAL(LGT) :: isok
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetTotalMaterial()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
+  LOGICAL(LGT) :: isok
 
-ans = 0
-meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
-isok = ASSOCIATED(meshptr)
-IF (.NOT. isok) THEN
-  CALL e%RaiseError(modName//'::obj_GetTotalMaterial - '// &
-                    '[INTERNAL ERROR] :: meshptr is not initiated.')
-  RETURN
-END IF
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
 
-ans = meshptr%GetTotalMaterial(globalElement=globalElement, islocal=islocal)
-meshptr => NULL()
+  ans = 0
+  meshptr => obj%GetMeshPointer(DIM=DIM)
+
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, &
+                    "meshptr is not initiated...")
+#endif
+
+  ans = meshptr%GetTotalMaterial(globalElement=globalElement, islocal=islocal)
+  meshptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetTotalMaterial
-
-!----------------------------------------------------------------------------
-!                                                               GetElemType
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetElemType
-CHARACTER(*), PARAMETER :: myName = "obj_GetElemType()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-END PROCEDURE obj_GetElemType
-
-!----------------------------------------------------------------------------
-!                                                         GetUniqueElemType
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetUniqueElemType
-ans = obj%GetElemType(dim=dim)
-CALL RemoveDuplicates(ans)
-END PROCEDURE obj_GetUniqueElemType
 
 !----------------------------------------------------------------------------
 !                                                                  GetParam
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetParam
-IF (PRESENT(isInitiated)) isInitiated = obj%isInit
-IF (PRESENT(engine)) engine = obj%engine%chars()
-IF (PRESENT(majorVersion)) majorVersion = obj%majorVersion
-IF (PRESENT(minorVersion)) minorVersion = obj%minorVersion
-IF (PRESENT(version)) version = obj%version
-IF (PRESENT(nsd)) nsd = obj%nsd
-IF (PRESENT(maxNptrs)) maxNptrs = obj%maxNptrs
-IF (PRESENT(minNptrs)) minNptrs = obj%minNptrs
-IF (PRESENT(tNodes)) tNodes = obj%tNodes
-IF (PRESENT(isNodeNumberSparse)) isNodeNumberSparse = obj%isNodeNumberSparse
-IF (PRESENT(maxElemNum)) maxElemNum = obj%maxElemNum
-IF (PRESENT(minElemNum)) minElemNum = obj%minElemNum
-IF (PRESENT(isElemNumberSparse)) isElemNumberSparse = obj%isElemNumberSparse
-IF (PRESENT(tEntitiesForElements)) tEntitiesForElements = obj%tEntitiesForElements
-IF (PRESENT(tEntitiesForNodes)) tEntitiesForNodes = obj%tEntitiesForNodes
-IF (PRESENT(tElements)) tElements = obj%tElements
-IF (PRESENT(tEntities)) tEntities = obj%tEntities
-IF (PRESENT(nodeCoord)) nodeCoord = obj%nodeCoord
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetParam()"
+#endif
+
+  INTEGER(I4B) :: ii, jj
+  CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  IF (PRESENT(isInitiated)) isInitiated = obj%isInit
+  IF (PRESENT(engine)) engine = obj%engine%chars()
+  IF (PRESENT(majorVersion)) majorVersion = obj%majorVersion
+  IF (PRESENT(minorVersion)) minorVersion = obj%minorVersion
+  IF (PRESENT(version)) version = obj%version
+  IF (PRESENT(nsd)) nsd = obj%nsd
+  IF (PRESENT(maxNptrs)) maxNptrs = obj%maxNptrs
+  IF (PRESENT(minNptrs)) minNptrs = obj%minNptrs
+  IF (PRESENT(tNodes)) tNodes = obj%tNodes
+  IF (PRESENT(isNodeNumberSparse)) isNodeNumberSparse = obj%isNodeNumberSparse
+  IF (PRESENT(maxElemNum)) maxElemNum = obj%maxElemNum
+  IF (PRESENT(minElemNum)) minElemNum = obj%minElemNum
+  IF (PRESENT(isElemNumberSparse)) isElemNumberSparse = obj%isElemNumberSparse
+  IF (PRESENT(tEntitiesForElements)) tEntitiesForElements = &
+    obj%tEntitiesForElements
+  IF (PRESENT(tEntitiesForNodes)) tEntitiesForNodes = obj%tEntitiesForNodes
+  ! number of elements of each dimension, from the meshes
+  IF (PRESENT(tElements)) THEN
+    tElements = 0
+    DO ii = 0, MIN(obj%nsd, 3_I4B)
+      meshptr => obj%GetMeshPointer(DIM=ii)
+      IF (ASSOCIATED(meshptr)) tElements(ii) = meshptr%GetTotalElements()
+    END DO
+    meshptr => NULL()
+  END IF
+  IF (PRESENT(tEntities)) tEntities = obj%tEntities
+  IF (PRESENT(nodeCoord)) THEN
+    CALL obj%GetNodeCoord(nodeCoord=nodeCoord, nrow=ii, ncol=jj)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetParam
 
 !----------------------------------------------------------------------------
@@ -801,7 +1281,21 @@ END PROCEDURE obj_GetParam
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetMinElemNumber
-ans = obj%minElemNum
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetMinElemNumber()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans = obj%minElemNum
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetMinElemNumber
 
 !----------------------------------------------------------------------------
@@ -809,7 +1303,21 @@ END PROCEDURE obj_GetMinElemNumber
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetMaxElemNumber
-ans = obj%maxElemNum
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetMaxElemNumber()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans = obj%maxElemNum
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetMaxElemNumber
 
 !----------------------------------------------------------------------------
@@ -817,7 +1325,21 @@ END PROCEDURE obj_GetMaxElemNumber
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetMinNodeNumber
-ans = obj%minNptrs
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetMinNodeNumber()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans = obj%minNptrs
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetMinNodeNumber
 
 !----------------------------------------------------------------------------
@@ -825,7 +1347,21 @@ END PROCEDURE obj_GetMinNodeNumber
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetMaxNodeNumber
-ans = obj%maxNptrs
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetMaxNodeNumber()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ans = obj%maxNptrs
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetMaxNodeNumber
 
 !----------------------------------------------------------------------------
@@ -834,21 +1370,22 @@ END PROCEDURE obj_GetMaxNodeNumber
 
 MODULE PROCEDURE obj_GetGlobalEdgeNumber
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalEdgeNumber()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalEdgeNumber()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "this routine should be implemented by child classes.")
+#endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetGlobalEdgeNumber
 
@@ -858,21 +1395,22 @@ END PROCEDURE obj_GetGlobalEdgeNumber
 
 MODULE PROCEDURE obj_GetGlobalFaceNumber
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalFaceNumber()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalFaceNumber()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "this routine should be implemeneted by child classes.")
+#endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetGlobalFaceNumber
 
@@ -882,21 +1420,22 @@ END PROCEDURE obj_GetGlobalFaceNumber
 
 MODULE PROCEDURE obj_GetLocalElemNumber1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetLocalElemNumber1()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetLocalElemNumber1()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "this routine should be implemeneted by child classes.")
+#endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetLocalElemNumber1
 
@@ -906,21 +1445,22 @@ END PROCEDURE obj_GetLocalElemNumber1
 
 MODULE PROCEDURE obj_GetLocalElemNumber2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetLocalElemNumber2()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetLocalElemNumber2()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "this routine should be implemeneted by child classes.")
+#endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetLocalElemNumber2
 
@@ -930,21 +1470,22 @@ END PROCEDURE obj_GetLocalElemNumber2
 
 MODULE PROCEDURE obj_GetElemData
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetElemData()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetElemData()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "this routine should be implemeneted by child classes.")
+#endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetElemData
 
@@ -954,21 +1495,22 @@ END PROCEDURE obj_GetElemData
 
 MODULE PROCEDURE obj_GetElemDataPointer
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetElemDataPointer()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetElemDataPointer()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "this routine should be implemeneted by child classes.")
+#endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetElemDataPointer
 
@@ -978,21 +1520,22 @@ END PROCEDURE obj_GetElemDataPointer
 
 MODULE PROCEDURE obj_GetConnectivity1_
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetConnectivity1_()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetConnectivity1_()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "this routine should be implemeneted by child classes.")
+#endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetConnectivity1_
 
@@ -1002,21 +1545,22 @@ END PROCEDURE obj_GetConnectivity1_
 
 MODULE PROCEDURE obj_Getconnectivity2_
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Getconnectivity2_()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Getconnectivity2_()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "this routine should be implemeneted by child classes.")
+#endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_Getconnectivity2_
 
@@ -1026,21 +1570,22 @@ END PROCEDURE obj_Getconnectivity2_
 
 MODULE PROCEDURE obj_GetTotalVertexNodes1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTotalVertexNodes1()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetTotalVertexNodes1()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "this routine should be implemeneted by child classes.")
+#endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetTotalVertexNodes1
 
@@ -1050,21 +1595,22 @@ END PROCEDURE obj_GetTotalVertexNodes1
 
 MODULE PROCEDURE obj_GetTotalVertexNodes2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTotalVertexNodes2()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetTotalVertexNodes2()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-        '[IMPLEMENTATION ERROR] :: This routine should be implemented by '// &
-                  'child classes')
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "this routine should be implemeneted by child classes.")
+#endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetTotalVertexNodes2
 
@@ -1074,30 +1620,30 @@ END PROCEDURE obj_GetTotalVertexNodes2
 
 MODULE PROCEDURE obj_GetOrientation
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetOrientation()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetOrientation()"
 #endif
 
-CLASS(AbstractMesh_), POINTER :: meshptr
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
-CALL meshptr%GetOrientation(cellOrient=cellOrient, &
-                            faceOrient=faceOrient, &
-                            edgeOrient=edgeOrient, &
-                            tCellOrient=tCellOrient, &
-                            tFaceOrient=tFaceOrient, &
-                            tEdgeOrient=tEdgeOrient, &
-                            globalElement=globalElement, &
-                            islocal=islocal)
-meshptr => NULL()
+  meshptr => obj%GetMeshPointer(DIM=DIM)
+  CALL meshptr%GetOrientation(cellOrient=cellOrient, &
+                              faceOrient=faceOrient, &
+                              edgeOrient=edgeOrient, &
+                              tCellOrient=tCellOrient, &
+                              tFaceOrient=tFaceOrient, &
+                              tEdgeOrient=tEdgeOrient, &
+                              globalElement=globalElement, &
+                              islocal=islocal)
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetOrientation
 
@@ -1107,26 +1653,26 @@ END PROCEDURE obj_GetOrientation
 
 MODULE PROCEDURE obj_GetElemTopologyIndx
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetElemTopologyIndx()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetElemTopologyIndx()"
 #endif
 
-CLASS(AbstractMesh_), POINTER :: meshptr
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
+  meshptr => obj%GetMeshPointer(DIM=DIM)
 
-ans = meshptr%GetElemTopologyIndx(globalElement=globalElement, &
-                                  islocal=islocal)
+  ans = meshptr%GetElemTopologyIndx(globalElement=globalElement, &
+                                    islocal=islocal)
 
-meshptr => NULL()
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_GetElemTopologyIndx
 
@@ -1136,29 +1682,31 @@ END PROCEDURE obj_GetElemTopologyIndx
 
 MODULE PROCEDURE obj_IsElementActive
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_IsElementActive()"
+  CHARACTER(*), PARAMETER :: myName = "obj_IsElementActive()"
 #endif
 
-CLASS(AbstractMesh_), POINTER :: meshptr
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
-ans = meshptr%IsElementActive(globalElement=globalElement, &
-                              islocal=islocal)
-meshptr => NULL()
+  meshptr => obj%GetMeshPointer(DIM=DIM)
+  ans = meshptr%IsElementActive(globalElement=globalElement, &
+                                islocal=islocal)
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 END PROCEDURE obj_IsElementActive
 
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE GetMethods

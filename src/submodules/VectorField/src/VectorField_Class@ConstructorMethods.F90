@@ -17,25 +17,28 @@
 
 SUBMODULE(VectorField_Class) ConstructorMethods
 USE Display_Method, ONLY: ToString
-USE FPL_Method, ONLY: Set, GetValue
 USE String_Class, ONLY: String
-USE AbstractNodeField_Class, ONLY: AbstractNodeFieldSetParam, &
-                                   AbstractNodeFieldInitiate, &
-                                   AbstractNodeFieldDeallocate
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldSetParam
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldInitiate
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldDeallocate
 USE ReallocateUtility, ONLY: Reallocate
 USE SafeSizeUtility, ONLY: SafeSize
 USE ArangeUtility, ONLY: Arange
-
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "VectorField_Class@ConstructorMethods.F90"
+#endif
 CONTAINS
 
 !----------------------------------------------------------------------------
 !                                                                 Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Initiate2
+MODULE PROCEDURE obj_Initiate1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate1()"
 #endif
 INTEGER(I4B) :: ii, tsize
 
@@ -62,16 +65,15 @@ END SELECT
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_Initiate2
+END PROCEDURE obj_Initiate1
 
 !----------------------------------------------------------------------------
 !                                                                   Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Initiate4
+MODULE PROCEDURE obj_Initiate2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Initiate4()"
-LOGICAL(LGT) :: isok
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
 #endif
 
 CHARACTER(1) :: dof_names(1)
@@ -83,16 +85,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-isok = PRESENT(spaceCompo)
-CALL AssertError1(isok, myName, "spaceCompo should be present.")
-
-#endif
-
 CALL obj%DEALLOCATE()
 dof_names(1) = name(1:1)
 dof_tNodes(1) = fedof%GetTotalDOF()
-dof_spaceCompo(1) = spaceCompo(1)
+dof_spaceCompo(1) = spaceCompo
 dof_tsize = dof_tNodes(1) * dof_spaceCompo(1)
 dof_timeCompo(1) = 1_I4B
 dof_tPhysicalVarNames = 1_I4B
@@ -100,14 +96,14 @@ dof_tPhysicalVarNames = 1_I4B
 CALL AbstractNodeFieldInitiate( &
   obj=obj, name=name, engine=engine, fieldType=fieldType, comm=comm, &
   local_n=local_n, global_n=global_n, fedof=fedof, geofedof=geofedof, &
-  timefedof=timefedof, storageFMT=MYSTORAGEFORMAT, &
+  storageFMT=obj%GetStorageFMT(), &
   spaceCompo=dof_spaceCompo, isSpaceCompo=.TRUE., isSpaceCompoScalar=.TRUE., &
   timeCompo=dof_timeCompo, isTimeCompo=.TRUE., isTimeCompoScalar=.TRUE., &
   tPhysicalVarNames=dof_tPhysicalVarNames, physicalVarNames=dof_names, &
   isPhysicalVarNames=.TRUE., isPhysicalVarNamesScalar=.TRUE., &
   tSize=dof_tsize, tNodes=dof_tNodes, isTNodes=.TRUE., isTNodesScalar=.TRUE.)
 
-obj%spaceCompo = spaceCompo(1)
+obj%spaceCompo = spaceCompo
 CALL Reallocate(obj%idofs, obj%spaceCompo)
 obj%idofs = Arange(1_I4B, obj%spaceCompo)
 
@@ -115,7 +111,7 @@ obj%idofs = Arange(1_I4B, obj%spaceCompo)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_Initiate4
+END PROCEDURE obj_Initiate2
 
 !----------------------------------------------------------------------------
 !                                                                  Deallocate
@@ -140,16 +136,10 @@ END PROCEDURE obj_Final
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Deallocate_ptr_vector
-INTEGER(I4B) :: ii
-IF (ALLOCATED(obj)) THEN
-  DO ii = 1, SIZE(obj)
-    IF (ASSOCIATED(obj(ii)%ptr)) THEN
-      CALL obj(ii)%ptr%DEALLOCATE()
-      obj(ii)%ptr => NULL()
-    END IF
-  END DO
-  DEALLOCATE (obj)
-END IF
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate_ptr_vector()"
+#endif
+#include "../../include/deallocate_vector_ptr.F90"
 END PROCEDURE obj_Deallocate_ptr_vector
 
 !----------------------------------------------------------------------------

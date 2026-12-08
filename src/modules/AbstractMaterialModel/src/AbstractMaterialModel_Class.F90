@@ -20,32 +20,37 @@
 ! summary: Abstract class for Material Model
 
 MODULE AbstractMaterialModel_Class
-USE GlobalData
-USE BaseType
-USE String_Class
+USE GlobalData, ONLY: I4B, LGT, DFP
+USE String_Class, ONLY: String
 USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class
-USE TxtFile_Class
-USE FPL, ONLY: ParameterList_
+USE HDF5File_Class, ONLY: HDF5File_
+USE TxtFile_Class, ONLY: TxtFile_
 USE tomlf, ONLY: toml_table
+USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
+
 PRIVATE
-CHARACTER(*), PARAMETER :: modName = "AbstractMaterialModel_Class"
+
 PUBLIC :: AbstractMaterialModel_
 PUBLIC :: AbstractMaterialModelPointer_
 PUBLIC :: AbstractMaterialModelDeallocate
-PUBLIC :: TypeMaterialModel
+PUBLIC :: AbstractMaterialModelDisplay
+PUBLIC :: TypeMaterialModelOpt
+
+INTEGER(I4B), PARAMETER :: MAX_MATERIAL_MODEL_NAME_LENGTH = 128
 
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 
-TYPE :: TypeMaterialModel_
+TYPE :: MaterialModelOpt_
+  INTEGER(I4B) :: maxNameSize = MAX_MATERIAL_MODEL_NAME_LENGTH
   CHARACTER(18) :: linearElastic = "LINEARELASTICMODEL"
   CHARACTER(19) :: newtonianFluid = "NEWTONIANFLUIDMODEL"
-END TYPE TypeMaterialModel_
+END TYPE MaterialModelOpt_
 
-TYPE(TypeMaterialModel_), PARAMETER :: TypeMaterialModel=TypeMaterialModel_()
+TYPE(MaterialModelOpt_), PARAMETER :: &
+  TypeMaterialModelOpt = MaterialModelOpt_()
 
 !----------------------------------------------------------------------------
 !                                                   AbstractMaterialModel_
@@ -56,38 +61,43 @@ TYPE(TypeMaterialModel_), PARAMETER :: TypeMaterialModel=TypeMaterialModel_()
 ! summary: abstract class for modelling the behaviour of materials
 
 TYPE, ABSTRACT :: AbstractMaterialModel_
+  PRIVATE
   LOGICAL(LGT) :: isInit = .FALSE.
-  TYPE(String) :: name
+  CHARACTER(MAX_MATERIAL_MODEL_NAME_LENGTH) :: name = ""
+  INTEGER(I4B) :: nameSize = 0
 CONTAINS
   PRIVATE
 
   ! CONSTRUCTOR:
   ! @ConstructorMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: CheckEssentialParam =>  &
-    & obj_CheckEssentialParam
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
 
   ! IO:
   ! @IOMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
+
+  ! IO:
+  ! @HDFMethods
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
-  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+
+  ! IO:
+  ! @TomlMethods
+  !TODO: Convert ImportFromToml1 to Deferred
+  PROCEDURE(obj_ImportFromToml1), DEFERRED, PUBLIC, PASS(obj) :: &
+    ImportFromToml1
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
 
   ! GET:
   ! @GetMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: GetPrefix => obj_GetPrefix
-  !! Get the prefix
   PROCEDURE, PUBLIC, PASS(obj) :: GetName => obj_GetName
   !! Returns the name
   PROCEDURE, PUBLIC, PASS(obj) :: isInitiated => obj_isInitiated
   !! Returns the init status
-  PROCEDURE, PUBLIC, PASS(obj) :: GetDataSize => obj_GetDataSize
+  PROCEDURE(obj_GetDataSize), DEFERRED, PUBLIC, PASS(obj) :: GetDataSize
   !! Get size of data
-  PROCEDURE, PUBLIC, PASS(obj) :: GetData => obj_GetData
+  PROCEDURE(obj_GetData), DEFERRED, PUBLIC, PASS(obj) :: GetData
   !! Get the data
 
   ! SET:
@@ -96,9 +106,9 @@ CONTAINS
   !! Set the status of AbstractMaterialModel
   PROCEDURE, PUBLIC, PASS(obj) :: SetName => obj_SetName
   !! Set name of AbstractMaterialModel_
-  PROCEDURE, PUBLIC, PASS(obj) :: SetData => obj_SetData
+  PROCEDURE(obj_SetData), DEFERRED, PUBLIC, PASS(obj) :: SetData
   !! Set data
-  PROCEDURE, PUBLIC, PASS(obj) :: UpdateData => obj_UpdateData
+  PROCEDURE(obj_UpdateData), DEFERRED, PUBLIC, PASS(obj) :: UpdateData
   !! Get updated data
 END TYPE AbstractMaterialModel_
 
@@ -111,51 +121,25 @@ TYPE :: AbstractMaterialModelPointer_
 END TYPE AbstractMaterialModelPointer_
 
 !----------------------------------------------------------------------------
-!                                     CheckEssentialParam@ConstructorMethods
+!                                               Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2023-11-30
-! summary:  Check the essential parameters
+! date: 2023-11-30
+! summary: Deallocate the data stored in AbstractMaterialModel_
 
 INTERFACE
-  MODULE SUBROUTINE obj_CheckEssentialParam(obj, param)
-    CLASS(AbstractMaterialModel_), INTENT(IN) :: obj
-    TYPE(ParameterList_), INTENT(IN) :: param
-  END SUBROUTINE obj_CheckEssentialParam
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                               Initiate
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-30
-! summary:  Initiate an instance of AbstractMaterialModel_
-
-INTERFACE
-  MODULE SUBROUTINE obj_Initiate(obj, param)
-    CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
-    TYPE(ParameterList_), INTENT(IN) :: param
-  END SUBROUTINE obj_Initiate
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                            Deallocate
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-30
-! summary:  Deallocate the data stored in AbstractMaterialModel_
-
-INTERFACE AbstractMaterialModelDeallocate
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
   END SUBROUTINE obj_Deallocate
+END INTERFACE
+
+INTERFACE AbstractMaterialModelDeallocate
+  MODULE PROCEDURE obj_Deallocate
 END INTERFACE AbstractMaterialModelDeallocate
 
 !----------------------------------------------------------------------------
-!                                                                    Import
+!                                                           Import@HDFMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -171,7 +155,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                                    Export
+!                                                           Export@HDFMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -187,7 +171,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                                   Display
+!                                                           Display@IOMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -202,23 +186,28 @@ INTERFACE
   END SUBROUTINE obj_Display
 END INTERFACE
 
+INTERFACE AbstractMaterialModelDisplay
+  MODULE PROCEDURE obj_Display
+END INTERFACE AbstractMaterialModelDisplay
+
 !----------------------------------------------------------------------------
-!                                                   ImportFromToml@IOMethods
+!                                                 ImportFromToml@TomlMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
 ! summary:  Initiate param from the toml file
 
-INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
+ABSTRACT INTERFACE
+  SUBROUTINE obj_ImportFromToml1(obj, table)
+    IMPORT :: AbstractMaterialModel_, toml_table
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
     TYPE(toml_table), INTENT(INOUT) :: table
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                   ImportFromToml@IOMethods
+!                                                  ImportFromToml@TomlMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -226,8 +215,8 @@ END INTERFACE
 ! summary:  Initiate kernel from the toml file
 
 INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename,  &
-    & printToml)
+  MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
+                                        printToml)
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
     CHARACTER(*), INTENT(IN) :: tomlName
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
@@ -237,7 +226,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                 SetIsInitiated@SetMethods
+!                                                   SetIsInitiated@SetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -252,7 +241,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                         SetName@SetMethods
+!                                                          SetName@SetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -267,52 +256,41 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                        SetData@SetMethods
+!                                                          SetData@SetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
 ! summary:  Set data
 
-INTERFACE
-  MODULE SUBROUTINE obj_SetData(obj, DATA)
+ABSTRACT INTERFACE
+  SUBROUTINE obj_SetData(obj, DATA)
+    IMPORT :: AbstractMaterialModel_, DFP
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
     REAL(DFP), INTENT(IN) :: DATA(:)
   END SUBROUTINE obj_SetData
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                     UpdateData@SetMethods
+!                                                       UpdateData@SetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
 ! summary:  Update data
 
-INTERFACE
-  MODULE SUBROUTINE obj_UpdateData(obj, DATA)
+ABSTRACT INTERFACE
+  SUBROUTINE obj_UpdateData(obj, DATA, tsize)
+    IMPORT :: AbstractMaterialModel_, DFP, I4B
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
     REAL(DFP), INTENT(INOUT) :: DATA(:)
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! Size of data written in data
   END SUBROUTINE obj_UpdateData
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                       GetPrefix@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-30
-! summary:  Get prefix
-
-INTERFACE
-  MODULE FUNCTION obj_GetPrefix(obj) RESULT(ans)
-    CLASS(AbstractMaterialModel_), INTENT(IN) :: obj
-    CHARACTER(:), ALLOCATABLE :: ans
-  END FUNCTION obj_GetPrefix
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                         GetName@GetMethods
+!                                                          GetName@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -342,32 +320,36 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                     GetDataSize@GetMethods
+!                                                      GetDataSize@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
 ! summary:  Get the size of data needed by obj
 
-INTERFACE
-  MODULE FUNCTION obj_GetDataSize(obj) RESULT(ans)
+ABSTRACT INTERFACE
+  FUNCTION obj_GetDataSize(obj) RESULT(ans)
+    IMPORT :: AbstractMaterialModel_, I4B
     CLASS(AbstractMaterialModel_), INTENT(IN) :: obj
     INTEGER(I4B) :: ans
   END FUNCTION obj_GetDataSize
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                         GetData@GetMethods
+!                                                          GetData@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
 ! summary:  Get the  data from the model
 
-INTERFACE
-  MODULE SUBROUTINE obj_GetData(obj, DATA)
+ABSTRACT INTERFACE
+  SUBROUTINE obj_GetData(obj, DATA, tsize)
+    IMPORT :: AbstractMaterialModel_, DFP, I4B
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
     REAL(DFP), INTENT(INOUT) :: DATA(:)
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! size of data written in data
   END SUBROUTINE obj_GetData
 END INTERFACE
 

@@ -156,12 +156,34 @@ END INTERFACE
 
 !> authors: Vikas Sharma, Ph. D.
 ! date: 26 Aug 2021
-! summary: This function returns child of [[AbstractNodeField_]]
+! summary: Allocate a [[VectorField_]] or a child of it for an engine
+!
+! The type of the result depends on `engine`:
+!
+! - `"NATIVE_SERIAL"`: [[VectorField_]]
+! - `"LIS_OMP"`: [[VectorFieldLis_]]
+!
+! Other engines raise an error. The result is allocated but not
+! initiated. The caller deallocates it.
+!
+! @note
+! With `"LIS_OMP"` the program must initialize LIS before it uses the
+! field, see [[LisOmpEngine_]].
+! @endnote
+!
+! Changes:
+!   - 2026-12-08: `"LIS_OMP"` is supported, see easifem/classes#717.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/VectorFieldFactory_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION VectorFieldFactory(engine) RESULT(Ans)
     CHARACTER(*), INTENT(IN) :: engine
+    !! name of the engine, for example "NATIVE_SERIAL" or "LIS_OMP"
     CLASS(VectorField_), POINTER :: ans
+    !! allocated field, not initiated
   END FUNCTION VectorFieldFactory
 END INTERFACE
 
@@ -171,12 +193,34 @@ END INTERFACE
 
 !> authors: Vikas Sharma, Ph. D.
 ! date: 26 Aug 2021
-! summary: Returns child of [[STScalarField_]] based on engine
+! summary: Allocate a [[STScalarField_]] or a child of it for an engine
+!
+! The type of the result depends on `engine`:
+!
+! - `"NATIVE_SERIAL"`: [[STScalarField_]]
+! - `"LIS_OMP"`: [[STScalarFieldLis_]]
+!
+! Other engines raise an error. The result is allocated but not
+! initiated. The caller deallocates it.
+!
+! @note
+! With `"LIS_OMP"` the program must initialize LIS before it uses the
+! field, see [[LisOmpEngine_]].
+! @endnote
+!
+! Changes:
+!   - 2026-12-08: `"LIS_OMP"` is supported, see easifem/classes#717.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/STScalarFieldFactory_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION STScalarFieldFactory(engine) RESULT(Ans)
     CHARACTER(*), INTENT(IN) :: engine
+    !! name of the engine, for example "NATIVE_SERIAL" or "LIS_OMP"
     CLASS(STScalarField_), POINTER :: ans
+    !! allocated field, not initiated
   END FUNCTION STScalarFieldFactory
 END INTERFACE
 
@@ -186,12 +230,34 @@ END INTERFACE
 
 !> authors: Vikas Sharma, Ph. D.
 ! date: 26 Aug 2021
-! summary: Returns child of [[STVectorField_]] based on engine
+! summary: Allocate a [[STVectorField_]] or a child of it for an engine
+!
+! The type of the result depends on `engine`:
+!
+! - `"NATIVE_SERIAL"`: [[STVectorField_]]
+! - `"LIS_OMP"`: [[STVectorFieldLis_]]
+!
+! Other engines raise an error. The result is allocated but not
+! initiated. The caller deallocates it.
+!
+! @note
+! With `"LIS_OMP"` the program must initialize LIS before it uses the
+! field, see [[LisOmpEngine_]].
+! @endnote
+!
+! Changes:
+!   - 2026-12-08: `"LIS_OMP"` is supported, see easifem/classes#717.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/STVectorFieldFactory_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION STVectorFieldFactory(engine) RESULT(Ans)
     CHARACTER(*), INTENT(IN) :: engine
+    !! name of the engine, for example "NATIVE_SERIAL" or "LIS_OMP"
     CLASS(STVectorField_), POINTER :: ans
+    !! allocated field, not initiated
   END FUNCTION STVectorFieldFactory
 END INTERFACE
 

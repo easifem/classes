@@ -24,8 +24,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/ExceptionHandler/CMakeLists.txt)
 # CPUTime
 include(${CMAKE_CURRENT_LIST_DIR}/CPUTime/CMakeLists.txt)
 
-# CommandLineArg
-include(${CMAKE_CURRENT_LIST_DIR}/CommandLineArg/CMakeLists.txt)
+# MarkdownData
+include(${CMAKE_CURRENT_LIST_DIR}/MarkdownData/CMakeLists.txt)
 
 # AbstractFile
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractFile/CMakeLists.txt)
@@ -36,14 +36,23 @@ include(${CMAKE_CURRENT_LIST_DIR}/FortranFile/CMakeLists.txt)
 # TxtFile
 include(${CMAKE_CURRENT_LIST_DIR}/TxtFile/CMakeLists.txt)
 
+# MarkdownFile
+include(${CMAKE_CURRENT_LIST_DIR}/MarkdownFile/CMakeLists.txt)
+
+# UserTypeData
+include(${CMAKE_CURRENT_LIST_DIR}/UserTypeData/CMakeLists.txt)
+
+# ProcedureData
+include(${CMAKE_CURRENT_LIST_DIR}/ProcedureData/CMakeLists.txt)
+
+# FortranModuleFile
+include(${CMAKE_CURRENT_LIST_DIR}/FortranModuleFile/CMakeLists.txt)
+
 # CSVFile
 include(${CMAKE_CURRENT_LIST_DIR}/CSVFile/CMakeLists.txt)
 
 # InputFile
 include(${CMAKE_CURRENT_LIST_DIR}/InputFile/CMakeLists.txt)
-
-# HDF5File
-include(${CMAKE_CURRENT_LIST_DIR}/HDF5File/CMakeLists.txt)
 
 # XMLFile
 include(${CMAKE_CURRENT_LIST_DIR}/XMLFile/CMakeLists.txt)
@@ -51,8 +60,17 @@ include(${CMAKE_CURRENT_LIST_DIR}/XMLFile/CMakeLists.txt)
 # VTKFile
 include(${CMAKE_CURRENT_LIST_DIR}/VTKFile/CMakeLists.txt)
 
+# VTKMeshUtility
+include(${CMAKE_CURRENT_LIST_DIR}/VTKMeshUtility/CMakeLists.txt)
+
 # PVDFile
 include(${CMAKE_CURRENT_LIST_DIR}/PVDFile/CMakeLists.txt)
+
+# HDF5File
+include(${CMAKE_CURRENT_LIST_DIR}/HDF5File/CMakeLists.txt)
+
+# VtkHDF5File
+include(${CMAKE_CURRENT_LIST_DIR}/VtkHDF5File/CMakeLists.txt)
 
 # Files
 include(${CMAKE_CURRENT_LIST_DIR}/Files/CMakeLists.txt)
@@ -93,9 +111,6 @@ include(${CMAKE_CURRENT_LIST_DIR}/AbstractMesh/CMakeLists.txt)
 # FEMesh
 include(${CMAKE_CURRENT_LIST_DIR}/FEMesh/CMakeLists.txt)
 
-# Mesh
-include(${CMAKE_CURRENT_LIST_DIR}/Mesh/CMakeLists.txt)
-
 # MeshPointerVector
 include(${CMAKE_CURRENT_LIST_DIR}/MeshPointerVector/CMakeLists.txt)
 
@@ -114,9 +129,6 @@ include(${CMAKE_CURRENT_LIST_DIR}/FEDomain/CMakeLists.txt)
 # FEDomainConnectivity
 include(${CMAKE_CURRENT_LIST_DIR}/FEDomainConnectivity/CMakeLists.txt)
 
-# Domain
-include(${CMAKE_CURRENT_LIST_DIR}/Domain/CMakeLists.txt)
-
 # DomainConnectivity
 include(${CMAKE_CURRENT_LIST_DIR}/DomainConnectivity/CMakeLists.txt)
 
@@ -134,6 +146,27 @@ include(${CMAKE_CURRENT_LIST_DIR}/FEDOF/CMakeLists.txt)
 
 # GmshAPI
 include(${CMAKE_CURRENT_LIST_DIR}/GmshAPI/CMakeLists.txt)
+
+# GmshPoint
+include(${CMAKE_CURRENT_LIST_DIR}/GmshPoint/CMakeLists.txt)
+
+# GmshLine
+include(${CMAKE_CURRENT_LIST_DIR}/GmshLine/CMakeLists.txt)
+
+# GmshCurveLoop
+include(${CMAKE_CURRENT_LIST_DIR}/GmshCurveLoop/CMakeLists.txt)
+
+# GmshPlaneSurface
+include(${CMAKE_CURRENT_LIST_DIR}/GmshPlaneSurface/CMakeLists.txt)
+
+# GmshPhysicalGroup
+include(${CMAKE_CURRENT_LIST_DIR}/GmshPhysicalGroup/CMakeLists.txt)
+
+# GmshEarthenDamMesh2
+include(${CMAKE_CURRENT_LIST_DIR}/GmshEarthenDamMesh2/CMakeLists.txt)
+
+# GmshStructuredMesh2
+include(${CMAKE_CURRENT_LIST_DIR}/GmshStructuredMesh2/CMakeLists.txt)
 
 # MSHFile
 include(${CMAKE_CURRENT_LIST_DIR}/MSHFile/CMakeLists.txt)
@@ -246,6 +279,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/FEFactory/CMakeLists.txt)
 # Tree3R
 include(${CMAKE_CURRENT_LIST_DIR}/Tree3R/CMakeLists.txt)
 
+# EquationParser
+include(${CMAKE_CURRENT_LIST_DIR}/EquationParser/CMakeLists.txt)
+
 # UserFunction
 include(${CMAKE_CURRENT_LIST_DIR}/UserFunction/CMakeLists.txt)
 
@@ -278,9 +314,6 @@ include(${CMAKE_CURRENT_LIST_DIR}/AbstractMaterialModel/CMakeLists.txt)
 # AbstractSolidMechanicsModel
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractSolidMechanicsModel/CMakeLists.txt)
 
-# AbstractPoroMechanicsModel
-include(${CMAKE_CURRENT_LIST_DIR}/AbstractPoroMechanicsModel/CMakeLists.txt)
-
 # AbstractFluidMechanicsModel
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractFluidMechanicsModel/CMakeLists.txt)
 
@@ -296,16 +329,19 @@ include(${CMAKE_CURRENT_LIST_DIR}/LinearPoroElasticModel/CMakeLists.txt)
 # NewtonianFluidModel
 include(${CMAKE_CURRENT_LIST_DIR}/NewtonianFluidModel/CMakeLists.txt)
 
+# CapillaryModel
+include(${CMAKE_CURRENT_LIST_DIR}/CapillaryModel/CMakeLists.txt)
+
 # AbstractMaterial
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractMaterial/CMakeLists.txt)
 
 # SolidMaterial
 include(${CMAKE_CURRENT_LIST_DIR}/SolidMaterial/CMakeLists.txt)
 
-# fluidMaterial
+# FluidMaterial
 include(${CMAKE_CURRENT_LIST_DIR}/FluidMaterial/CMakeLists.txt)
 
-# porousMaterial
+# PorousMaterial
 include(${CMAKE_CURRENT_LIST_DIR}/PorousMaterial/CMakeLists.txt)
 
 # SolidMechanicsModel
@@ -421,6 +457,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/LinSolverFactory/CMakeLists.txt)
 # AbstractPlot
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractPlot/CMakeLists.txt)
 
+# GnuPlotOpt
+include(${CMAKE_CURRENT_LIST_DIR}/GnuPlotOpt/CMakeLists.txt)
+
 # GnuPlot
 include(${CMAKE_CURRENT_LIST_DIR}/GnuPlot/CMakeLists.txt)
 
@@ -454,10 +493,26 @@ include(${CMAKE_CURRENT_LIST_DIR}/AssembleStiffnessMatrix/CMakeLists.txt)
 # ----------------------------------------------------------------------------
 
 # semi-discrete algorithms
-include(${CMAKE_CURRENT_LIST_DIR}/SDAlgorithms/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/SDAlgorithm1/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/SDAlgorithm2/CMakeLists.txt)
 
 # composite semi-discrete algorithms
-include(${CMAKE_CURRENT_LIST_DIR}/CSDAlgorithms/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/CSDAlgorithm2/CMakeLists.txt)
 
 # time discontinous algorithms
-include(${CMAKE_CURRENT_LIST_DIR}/TDGAlgorithms/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/TDGAlgorithm1/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/TDGAlgorithm2/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/AbstractStfemAlgorithm2/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/UStfemAlgorithm2/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/VStfemAlgorithm2/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/StfemAlgorithm2Factory/CMakeLists.txt)
+
+# ----------------------------------------------------------------------------
+# IterationData
+# ----------------------------------------------------------------------------
+
+# IterationData
+include(${CMAKE_CURRENT_LIST_DIR}/IterationData/CMakeLists.txt)
+
+# CatalystAdaptor
+include(${CMAKE_CURRENT_LIST_DIR}/CatalystAdaptor/CMakeLists.txt)

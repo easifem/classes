@@ -17,29 +17,19 @@
 !
 
 SUBMODULE(ScalarField_Class) TomlMethods
-USE TomlUtility, ONLY: GetValue
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldReadBCFromToml
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldReadFEDOFFromToml
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldReadOptsFromToml
 USE tomlf, ONLY: toml_get => get_value
-
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "ScalarField_Class@TomlMethods.F90"
+#endif
+
 CONTAINS
-
-! [kernel.initialCondition]
-! name = "initialCondition"
-! nodalValueType = "Constant"
-! value = 0.0
-
-! [kernel.initialCondition]
-! name = "initialCondition"
-! nodalValueType = "Space"
-! isUserFunction = true
-! [kernel.initialCondition.function]
-! name = "Function3"
-! returnType = "Scalar"
-! numReturns = 1
-! argType = "Space"
-! numArgs = 4
-! luaScript = "./functions.lua"
-! luaFunctionName = "Function3"
 
 !----------------------------------------------------------------------------
 !                                                ImportNodalValueTypeFromToml
@@ -161,7 +151,8 @@ SUBROUTINE ImportIsUserFunctionFromToml(obj, table, isUserFunction)
 #endif
 
   CALL GetValue(table=table, key="isUserFunction", VALUE=isUserFunction, &
-               default_value=default_isUserFunction, origin=origin, stat=stat)
+                default_value=default_isUserFunction, origin=origin, &
+                stat=stat)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -196,8 +187,9 @@ SUBROUTINE ImportUserFunctionValueFromToml(obj, table)
 
 #ifdef DEBUG_VER
   isok = ASSOCIATED(node)
-  CALL AssertError1(isok, myName, 'following error occured while reading &
-                   &the toml file :: cannot find [function] table in config.')
+  CALL AssertError1(isok, myName, &
+                    'following error occured while reading the toml file &
+                    &:: cannot find [function] table in config.')
 #endif
 
   CALL func%ImportFromToml(table=node)
@@ -210,6 +202,43 @@ SUBROUTINE ImportUserFunctionValueFromToml(obj, table)
                           '[END] ')
 #endif
 END SUBROUTINE ImportUserFunctionValueFromToml
+
+!----------------------------------------------------------------------------
+!                                                            ImportFromToml
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_ImportFromToml1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
+#endif
+
+CHARACTER(:), ALLOCATABLE :: name, engine
+INTEGER(I4B) :: fieldType, spaceCompo, timeCompo
+LOGICAL(LGT) :: isSpaceCompo, isTimeCompo
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL AbstractNodeFieldReadOptsFromToml( &
+  table=table, name=name, engine=engine, fieldType=fieldType, &
+  spaceCompo=spaceCompo, isSpaceCompo=isSpaceCompo, timeCompo=timeCompo, &
+  isTimeCompo=isTimeCompo)
+
+CALL AbstractNodeFieldReadFEDOFFromToml(table=table, fedof=fedof, &
+                                        geofedof=geofedof, dom=dom)
+
+CALL obj%Initiate(name=name, engine=engine, fedof=fedof, &
+                  geofedof=geofedof, fieldType=fieldType)
+
+CALL AbstractNodeFieldReadBCFromToml(obj=obj, table=table)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_ImportFromToml1
 
 !----------------------------------------------------------------------------
 !                                                           SetFromToml
@@ -235,11 +264,6 @@ CALL e%RaiseDebug(modName//'::'//myName//' - '// &
 
 CALL ImportIsUserFunctionFromToml(obj=obj, table=table, &
                                   isUserFunction=isUserFunction)
-
-#ifdef DEBUG_VER
-CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                  'calling ImportUserFunctionValueFromToml() ...')
-#endif
 
 IF (isUserFunction) THEN
 
@@ -285,8 +309,9 @@ CASE (TypeFieldOpt%space)
 
   CALL ImportSpaceValueFromToml(obj=obj, table=table)
 
-#ifdef DEBUG_VER
 CASE DEFAULT
+
+#ifdef DEBUG_VER
   CALL AssertError1(.FALSE., myName, &
                     'No case found for nodalValueType')
 #endif

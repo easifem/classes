@@ -14,243 +14,80 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains constructor method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Constructor methods of MatrixField_
 
 SUBMODULE(MatrixField_Class) ConstructorMethods
-USE InputUtility, ONLY: INPUT
-USE String_Class, ONLY: String
-USE Display_Method, ONLY: ToString
+USE AbstractField_Class, ONLY: AbstractFieldInitiate
+USE AbstractMatrixField_Class, ONLY: AbstractMatrixFieldDeallocate
+USE AbstractMatrixField_Class, ONLY: AbstractMatrixFieldSetFEDOF
 USE AbstractMesh_Class, ONLY: AbstractMesh_
+USE BaseType, ONLY: DOF_
 USE BaseType, ONLY: TypePrecondOpt
+USE BlockNodeField_Class, ONLY: BlockNodeField_
+USE CSRMatrix_Method, ONLY: ASSIGNMENT(=)
 USE CSRMatrix_Method, ONLY: CSRMatrix_Deallocate => DEALLOCATE
 USE CSRMatrix_Method, ONLY: CSRMatrix_Initiate => Initiate
-USE CSRMatrix_Method, ONLY: ASSIGNMENT(=)
-USE AbstractMatrixField_Class, ONLY: AbstractMatrixFieldDeallocate
-USE AbstractField_Class, ONLY: AbstractFieldInitiate
-USE BaseType, ONLY: DOF_
-USE DOF_Method, ONLY: DOF_Initiate => Initiate
+USE CSRMatrix_Method, ONLY: CSRMatrix_SetSparsity => SetSparsity
+USE Display_Method, ONLY: ToString
 USE DOF_Method, ONLY: DOF_Deallocate => DEALLOCATE
+USE DOF_Method, ONLY: DOF_Initiate => Initiate
 USE DOF_Method, ONLY: OPERATOR(.tNodes.)
-USE SafeSizeUtility, ONLY: SafeSize
-USE ReallocateUtility, ONLY: Reallocate
 USE FEDOF_Class, ONLY: FEDOFSetSparsity
-
+USE InputUtility, ONLY: INPUT
+USE ReallocateUtility, ONLY: Reallocate
+USE SafeSizeUtility, ONLY: SafeSize
+USE String_Class, ONLY: String
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "MatrixField_Class@ConstructorMethods.F90"
+#endif
+
 CONTAINS
-
-!----------------------------------------------------------------------------
-!                                                 SetMatrixFieldPrecondParam
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE SetMatrixFieldPrecondParam
-! CHARACTER(*), PARAMETER :: myName = "SetMatrixFieldPrecondParam()"
-! CHARACTER(*), PARAMETER :: prefix = "Precond"
-! LOGICAL(LGT) :: abool, isSublist
-! INTEGER(I4B) :: ierr
-! TYPE(ParameterList_), POINTER :: sublist
-!
-! sublist => NULL()
-!
-! ! Create a new sublist
-! isSublist = param%isSubList(prefix)
-!
-! IF (isSublist) THEN
-!
-!   ierr = param%GetSubList(key=prefix, sublist=sublist)
-!   IF (ierr .NE. 0) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                '[INTERNAL ERROR] :: some error occured in getting sublist(1)')
-!     RETURN
-!   END IF
-!
-! ELSE
-!
-!   sublist => param%NewSubList(key=prefix)
-!
-! END IF
-!
-! IF (.NOT. ASSOCIATED(sublist)) THEN
-!   CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                '[INTERNAL ERROR] :: some error occured in getting sublist(2)')
-!   RETURN
-! END IF
-!
-! CALL Set(obj=sublist, datatype=1_I4B, prefix=prefix, key="name", VALUE=name)
-! CALL Set(obj=sublist, datatype="Char", prefix=prefix, key="engine", VALUE=engine)
-! CALL Set(obj=sublist, datatype=1_I4B, prefix=prefix, key="comm", &
-!          VALUE=INPUT(option=comm, default=0_I4B))
-! CALL Set(obj=sublist, datatype=1_I4B, prefix=prefix, key="local_n", &
-!          VALUE=INPUT(option=local_n, default=0_I4B))
-! CALL Set(obj=sublist, datatype=1_I4B, prefix=prefix, key="global_n", &
-!          VALUE=INPUT(option=global_n, default=0_I4B))
-!
-! SELECT CASE (name)
-! CASE (PRECOND_ILUT)
-!
-!   abool = (.NOT. PRESENT(droptol)) .OR. (.NOT. PRESENT(lfil))
-!
-!   IF (abool) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                       '[INTERNAL ERROR] :: for PRECOND_ILUT '// &
-!                       'droptol and lfil should be present!!!')
-!     RETURN
-!   END IF
-!
-!   CALL Set(obj=sublist, datatype=1.0_DFP, prefix=prefix, key="droptol", &
-!            VALUE=droptol)
-!
-!   CALL Set(obj=sublist, datatype=1_I4B, prefix=prefix, key="lfil", &
-!            VALUE=lfil)
-!
-! CASE (PRECOND_ILUTP)
-!
-!   abool = (.NOT. PRESENT(droptol)) &
-!           .OR. (.NOT. PRESENT(lfil)) &
-!           .OR. (.NOT. PRESENT(permtol)) &
-!           .OR. (.NOT. PRESENT(mbloc))
-!
-!   IF (abool) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                    '[INTERNAL ERROR] :: for PRECOND_ILUTP droptol, lfil, '// &
-!                       ' permtol, mbloc should be present!!!')
-!     RETURN
-!   END IF
-!
-!   CALL Set(obj=sublist, datatype=1.0_DFP, prefix=prefix, key="droptol", &
-!            VALUE=droptol)
-!
-!   CALL Set(obj=sublist, datatype=1_I4B, prefix=prefix, key="lfil", &
-!            VALUE=lfil)
-!
-!   CALL Set(obj=sublist, datatype=1.0_DFP, prefix=prefix, key="permtol", &
-!            VALUE=permtol)
-!
-!   CALL Set(obj=sublist, datatype=1_I4B, prefix=prefix, key="mbloc", &
-!            VALUE=mbloc)
-!
-! CASE (PRECOND_ILUD)
-!
-!   abool = (.NOT. PRESENT(droptol)) .OR. (.NOT. PRESENT(alpha))
-!
-!   IF (abool) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                       '[INTERNAL ERROR] :: for PRECOND_ILUTP droptol '// &
-!                       ' and alpha should be present!!!')
-!     RETURN
-!   END IF
-!
-!   CALL Set(obj=sublist, datatype=1.0_DFP, prefix=prefix, key="droptol", &
-!            VALUE=droptol)
-!   CALL Set(obj=sublist, datatype=1.0_DFP, prefix=prefix, key="alpha", &
-!            VALUE=alpha)
-!
-! CASE (PRECOND_ILUDP)
-!
-!   abool = (.NOT. PRESENT(droptol)) &
-!           .OR. (.NOT. PRESENT(alpha)) &
-!           .OR. (.NOT. PRESENT(permtol)) &
-!           .OR. (.NOT. PRESENT(mbloc))
-!
-!   IF (abool) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                       '[INTERNAL ERROR] :: for PRECOND_ILUTP droptol, '// &
-!                       ' alpha, permtol, mbloc should be present!!!')
-!     RETURN
-!   END IF
-!
-!   CALL Set(obj=sublist, datatype=1.0_DFP, prefix=prefix, key="droptol", &
-!            VALUE=droptol)
-!   CALL Set(obj=sublist, datatype=1.0_DFP, prefix=prefix, key="alpha", &
-!            VALUE=alpha)
-!   CALL Set(obj=sublist, datatype=1.0_DFP, prefix=prefix, key="permtol", &
-!            VALUE=permtol)
-!   CALL Set(obj=sublist, datatype=1_I4B, prefix=prefix, key="mbloc", &
-!            VALUE=mbloc)
-!
-! CASE (PRECOND_ILUK)
-!
-!   abool = .NOT. PRESENT(lfil)
-!   IF (abool) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!              '[INTERNAL ERROR] :: for PRECOND_ILUK lfil should be present!!!')
-!     RETURN
-!   END IF
-!
-!   CALL Set(obj=sublist, datatype=1_I4B, prefix=prefix, key="lfil", &
-!            VALUE=lfil)
-!
-! CASE DEFAULT
-!   CALL e%RaiseError(modName//'::'//myName//' - '// &
-!               '[INTERNAL ERROR] :: No case found for given precondition name')
-!   RETURN
-! END SELECT
-!
-! sublist => NULL()
-!
-! END PROCEDURE SetMatrixFieldPrecondParam
 
 !----------------------------------------------------------------------------
 !                                                                  Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Initiate2
+MODULE PROCEDURE obj_Initiate1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate1()"
 #endif
 
-TYPE(DOF_) :: dofobj
-LOGICAL(LGT) :: isok
-INTEGER(I4B) :: ii, tsize, tNodes(1), timeCompo(1), spaceCompo(1), &
-                storageFMT, nrow, ncol
 CHARACTER(*), PARAMETER :: matrixProp = "UNSYM"
-TYPE(String) :: astr
-CHARACTER(1) :: names_char(1)
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: ii, tsize, nrow, ncol
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%DEALLOCATE()
+IF (obj%IsInitiated()) THEN
+  CALL obj%DEALLOCATE()
+END IF
 
 #ifdef DEBUG_VER
 isok = obj2%IsInitiated()
 CALL AssertError1(isok, myName, "obj2 is not initiated")
 #endif
 
-CALL AbstractFieldInitiate( &
-  obj=obj, obj2=obj2, copyFull=copyFull, copyStructure=copyStructure, &
-  usePointer=usePointer)
+CALL AbstractFieldInitiate(obj=obj, obj2=obj2, copyFull=copyFull, &
+                           copyStructure=copyStructure, &
+                           usePointer=usePointer)
 
 SELECT TYPE (obj2)
 CLASS IS (AbstractNodeField_)
-  ! Initiate dof object
-  tNodes = obj2%GetTotalDOF(tPhysicalVars=1)
-  spaceCompo = obj2%GetSpaceCompo(tPhysicalVars=1)
-  timeCompo = obj2%GetTimeCompo(tPhysicalVars=1)
-  astr = obj2%GetName()
-  storageFMT = mystorageformat
-  names_char(1) (1:1) = astr%Slice(1, 1)
-  CALL DOF_Initiate( &
-    obj=dofobj, tNodes=tNodes, names=names_char, spaceCompo=spaceCompo, &
-    timeCompo=timeCompo, storageFMT=storageFMT)
-
   ! Get nrow and ncol from obj2
   nrow = obj2%SIZE()
   ncol = nrow
 
-#ifdef DEBUG_VER
-  isok = nrow .EQ. (tNodes(1) * spaceCompo(1) * timeCompo(1))
-  CALL AssertError1(isok, myName, &
-            "nrow should be same as tNodes(1) * spaceCompo(1) * timeCompo(1)")
-#endif
-
   ! Initiate CSRMatrix
-  CALL CSRMatrix_Initiate( &
-    obj=obj%mat, nrow=nrow, ncol=ncol, idof=dofobj, jdof=dofobj, &
-    matrixProp=astr%chars())
+  CALL CSRMatrix_Initiate(obj=obj%mat, nrow=nrow, ncol=ncol, idof=obj2%dof, &
+                          jdof=obj2%dof, matrixProp=matrixProp)
 
   isok = obj%local_n .EQ. 0
   IF (isok) obj%local_n = nrow
@@ -258,15 +95,28 @@ CLASS IS (AbstractNodeField_)
   isok = obj%global_n .EQ. 0
   IF (isok) obj%global_n = nrow
 
-  CALL obj%fedof%SetSparsity(mat=obj%mat)
+  ! square matrix: the columns use the FEDOF of the rows
+  CALL AbstractMatrixFieldSetFEDOF(obj=obj, rowFedof=obj2%fedof, &
+                                   rowFedofs=obj2%fedofs, &
+                                   rowGeoFedof=obj2%geofedof, &
+                                   rowGeoFedofs=obj2%geofedofs, &
+                                   colFedofs=obj2%fedofs, &
+                                   colGeoFedof=obj2%geofedof, &
+                                   colGeoFedofs=obj2%geofedofs)
 
-  CALL DOF_Deallocate(dofobj)
+  CALL obj%rowFedof%SetSparsity(mat=obj%mat)
 
 CLASS IS (MatrixField_)
   obj%mat = obj2%mat
   obj%submat = obj2%submat
   obj%isPmatInitiated = obj2%isPMatInitiated
   obj%isRectangle = obj2%isRectangle
+
+  CALL AbstractMatrixFieldSetFEDOF( &
+    obj=obj, rowFedof=obj2%rowFedof, rowFedofs=obj2%rowFedofs, &
+    rowGeoFedof=obj2%rowGeoFedof, rowGeoFedofs=obj2%rowGeoFedofs, &
+    colFedof=obj2%colFedof, colFedofs=obj2%colFedofs, &
+    colGeoFedof=obj2%colGeoFedof, colGeoFedofs=obj2%colGeoFedofs)
 
   CALL MatrixFieldPreconditionCopy(obj=obj%pmat, obj2=obj2%pmat)
 
@@ -282,12 +132,104 @@ CLASS IS (MatrixField_)
     obj%subIndices(ii) = obj2%subIndices(ii)
   END DO
 
-#ifdef DEBUG_VER
-CLASS DEFAULT
-  CALL AssertError1(.FALSE., myName, &
-                    'obj2 should an instance of MatrixField_ or its child')
-#endif
+  ! Dirichlet state: dbcPtrs and subIndices may be longer than used
+  obj%tdbcPtrs = obj2%tdbcPtrs
+  obj%tsubIndices = obj2%tsubIndices
+  obj%isSubmatInit = obj2%isSubmatInit
+
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate1
+
+!----------------------------------------------------------------------------
+!
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Initiate2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
+#endif
+CHARACTER(*), PARAMETER :: matrixProp = "UNSYM"
+INTEGER(I4B) :: nrow, ncol
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (obj%IsInitiated()) THEN
+  CALL obj%DEALLOCATE()
+END IF
+
+#ifdef DEBUG_VER
+isok = rowObj%IsInitiated()
+CALL AssertError1(isok, myName, "rowObj is not initiated")
+#endif
+
+#ifdef DEBUG_VER
+isok = colObj%IsInitiated()
+CALL AssertError1(isok, myName, "colObj is not initiated")
+#endif
+
+#ifdef DEBUG_VER
+isok = rowObj%GetEngineName() .EQ. colObj%GetEngineName()
+CALL AssertError1(isok, myName, &
+                  "rowObj and colObj do not engine name")
+#endif
+
+#ifdef DEBUG_VER
+SELECT TYPE (rowObj)
+CLASS IS (BlockNodeField_)
+  CALL AssertError1(math%no, myName, &
+                    "This method should not be called for blockNodeField_")
+END SELECT
+#endif
+
+#ifdef DEBUG_VER
+SELECT TYPE (colObj)
+CLASS IS (BlockNodeField_)
+  CALL AssertError1(math%no, myName, &
+                    "This method should not be called for blockNodeField_")
+END SELECT
+#endif
+
+CALL AbstractFieldInitiate(obj=obj, obj2=colObj, copyFull=math%yes)
+
+nrow = rowObj%SIZE()
+ncol = colObj%SIZE()
+
+CALL CSRMatrix_Initiate(obj=obj%mat, nrow=nrow, ncol=ncol, idof=rowObj%dof, &
+                        jdof=colObj%dof, matrixProp=matrixProp)
+
+obj%isRectangle = nrow .NE. ncol
+
+! the rows of obj are the dofs of rowObj
+obj%local_n = rowObj%local_n
+isok = obj%local_n .EQ. 0
+IF (isok) obj%local_n = nrow
+
+obj%global_n = rowObj%global_n
+isok = obj%global_n .EQ. 0
+IF (isok) obj%global_n = nrow
+
+! set fedofs
+CALL AbstractMatrixFieldSetFEDOF(obj=obj, rowFedof=rowObj%fedof, &
+                                 rowGeoFedof=rowObj%geofedof, &
+                                 colFedof=colObj%fedof, &
+                                 colGeoFedof=colObj%geofedof)
+
+! Set sparsity
+CALL obj%rowFedof%SetSparsity(mat=obj%mat, col_fedof=obj%colFedof, &
+                              ivar=math%one_i, &
+                              jvar=math%one_i)
+
+! Set final sparsity
+CALL CSRMatrix_SetSparsity(obj=obj%mat)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -493,135 +435,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_MatrixFieldAllocate1
-
-!----------------------------------------------------------------------------
-!                                                                   Initiate
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_Initiate3
-! CHARACTER(*), PARAMETER :: myName = "obj_Initiate3()"
-! INTEGER(I4B), PARAMETER :: tVar = 2
-!
-! INTEGER(I4B) :: ierr, nrow, ncol, nnz, storageFMT, tNodes(tVar), &
-!                 timeCompo(tVar), spaceCompo(tVar), ii
-! CHARACTER(1) :: physicalVarNames(tVar)
-! TYPE(DOF_) :: idofobj, jdofobj
-! ! CLASS( AbstractMesh_ ), POINTER :: dom(tVar)
-! TYPE(ParameterList_), POINTER :: sublist
-! LOGICAL(LGT) :: isok
-! TYPE(String) :: astr, matrixProp
-!
-! #ifdef DEBUG_VER
-! CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-!                         '[START] ')
-! #endif
-!
-! sublist => NULL()
-! ierr = param%GetSubList(key=myprefix, sublist=sublist)
-! isok = ierr .EQ. 0_I4B
-! CALL AssertError1(isok, myName, "Some error occured in getting sublist(1)")
-!
-! isok = ASSOCIATED(sublist)
-! CALL AssertError1(isok, myName, "sublist is not associated")
-!
-! CALL RectangleMatrixFieldCheckEssentialParam(obj=obj, param=sublist)
-! CALL obj%DEALLOCATE()
-!
-! ! matrixProp
-! CALL GetValue(obj=sublist, prefix=myprefix, key="matrixProp", &
-!               VALUE=matrixProp)
-! isok = matrixProp%chars() == "RECTANGLE"
-! CALL AssertError1(isok, myName, "matrixProp should be RECTANGLE")
-!
-! ! engine
-! CALL GetValue(obj=sublist, prefix=myprefix, key="engine", &
-!               VALUE=obj%engine)
-!
-! ! name
-! CALL GetValue(obj=sublist, prefix=myprefix, key="name", &
-!               VALUE=obj%name)
-!
-! ! fieldType
-! CALL GetValue(obj=sublist, prefix=myprefix, key="fieldType", &
-!               VALUE=obj%fieldType)
-!
-! ! check domain
-! isok = SIZE(fedof) .EQ. tVar
-! CALL AssertError1(isok, myName, &
-!                   "Size of dom should be equal to 2, that is two domains.")
-!
-! DO ii = 1, tVar
-!   isok = ASSOCIATED(fedof(ii)%ptr)
-!   CALL AssertError1(isok, myName, &
-!                     "fedof("//TOSTRING(ii)//")%ptr is not associated")
-! END DO
-!
-! ! physicalVarName
-! DO ii = 1, tVar
-!   CALL GetValue(obj=sublist, prefix=myprefix, &
-!                 key="physicalVarName"//tostring(ii), VALUE=astr)
-!
-!   physicalVarNames(ii) (1:1) = astr%Slice(1, 1)
-!   astr = ""
-!
-! END DO
-!
-! ! spaceCompo
-! CALL GetValue(obj=sublist, prefix=myprefix, key="spaceCompo", &
-!               VALUE=spaceCompo)
-!
-! ! timeCompo
-! CALL GetValue(obj=sublist, prefix=myprefix, key="timeCompo", VALUE=timeCompo)
-!
-! ! storage format
-! storageFMT = mystorageformat
-!
-! ! domains
-! ALLOCATE (obj%fedofs(tvar))
-! DO ii = 1, tVar
-!   obj%fedofs(ii)%ptr => fedof(ii)%ptr
-!   tNodes(ii) = obj%fedofs(ii)%ptr%GetTotalDOF()
-! END DO
-!
-! ! make [[DOF_]]
-! CALL DOF_Initiate( &
-!   obj=idofobj, tNodes=tNodes(1:1), names=physicalVarNames(1:1), &
-!   spaceCompo=spaceCompo(1:1), timeCompo=timeCompo(1:1), &
-!   storageFMT=storageFMT)
-!
-! CALL DOF_Initiate( &
-!   obj=jdofobj, tNodes=tNodes(2:2), names=physicalVarNames(2:2), &
-!   spaceCompo=spaceCompo(2:2), timeCompo=timeCompo(2:2), &
-!   storageFMT=storageFMT)
-!
-! ! CSRMatrix/Initiate
-! nrow = .tNodes.idofobj
-! ncol = .tNodes.jdofobj
-!
-! CALL CSRMatrix_Initiate( &
-!   obj=obj%mat, nrow=nrow, ncol=ncol, idof=idofobj, jdof=jdofobj, &
-!   matrixProp=matrixProp%chars())
-!
-! matrixProp = ""
-!
-! obj%isInit = .TRUE.
-! obj%isPmatInitiated = .FALSE.
-! obj%isRectangle = .TRUE.
-!
-! ! setting the sparsity
-! CALL FEDOFSetSparsity(mat=obj%mat, fedofs=obj%fedofs)
-!
-! ! comm
-! CALL GetValue(obj=sublist, prefix=myprefix, key="comm", VALUE=obj%comm)
-! CALL GetValue(obj=sublist, prefix=myprefix, key="global_n", VALUE=obj%global_n)
-! CALL GetValue(obj=sublist, prefix=myprefix, key="local_n", VALUE=obj%local_n)
-!
-! IF (obj%local_n .EQ. 0) obj%local_n = nrow
-! IF (obj%global_n .EQ. 0) obj%global_n = nrow
-!
-! CALL DOF_Deallocate(idofobj)
-! CALL DOF_Deallocate(jdofobj)
-! END PROCEDURE obj_Initiate3
 
 !----------------------------------------------------------------------------
 !

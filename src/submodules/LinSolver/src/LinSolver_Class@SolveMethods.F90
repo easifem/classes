@@ -15,14 +15,19 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(LinSolver_Class) SolveMethods
-USE Display_Method, ONLY: Display, EqualLine, Blanklines, ToString
-USE MatrixField_Class, ONLY: MatrixField_
 USE BaseType, ONLY: TypeSolverNameOpt
+USE BaseType, ONLY: math => TypeMathOpt
 USE CSRMatrix_Method, ONLY: LinSolve
-USE SuperLU_Types, ONLY: yes_no_t
+USE Display_Method, ONLY: Blanklines
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: EqualLine
+USE Display_Method, ONLY: ToString
 USE GlobalData, ONLY: stdout
-
+USE MatrixField_Class, ONLY: MatrixField_
+USE SuperLU_Types, ONLY: yes_no_t
 IMPLICIT NONE
+
+CHARACTER(*), PARAMETER :: modName = "LinSolver_Class@SolveMethods.F90"
 
 CONTAINS
 
@@ -49,24 +54,27 @@ SUBROUTINE PERFORM_TASK(amat, y, x, ierr)
   SELECT CASE (ierr)
 
   CASE (1)
-
-    CALL amat%Matvec(y=y, x=x, isTranspose=.FALSE.)
+    CALL amat%Matvec(y=y, x=x, isTranspose=math%no)
 
   CASE (2)
-
-    CALL amat%Matvec(y=y, x=x, isTranspose=.TRUE.)
+    CALL amat%Matvec(y=y, x=x, isTranspose=math%yes)
 
   CASE (3, 5)
-
     ! LEFT/RIGHT PRECONDITIONER SOLVER
     ! The preconditioners are inside the Amat
-    CALL amat%ILUSOLVE(sol=y, rhs=x, isTranspose=.FALSE.)
+    CALL amat%ILUSOLVE(sol=y, rhs=x, isTranspose=math%no)
 
   CASE (4, 6)
-
     ! LEFT/RIGHT PRECONDITIONER SOLVER
     ! The preconditioners are inside the Amat
-    CALL amat%ILUSOLVE(sol=y, rhs=x, isTranspose=.TRUE.)
+    CALL amat%ILUSOLVE(sol=y, rhs=x, isTranspose=math%yes)
+
+  CASE DEFAULT
+
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "no case found for ierr")
+#endif
 
   END SELECT
 
@@ -74,7 +82,6 @@ SUBROUTINE PERFORM_TASK(amat, y, x, ierr)
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-
 END SUBROUTINE PERFORM_TASK
 
 !----------------------------------------------------------------------------
@@ -85,6 +92,7 @@ SUBROUTINE CHECKERROR(IPAR, FPAR, myName)
   INTEGER(I4B), INTENT(IN) :: IPAR(:)
   REAL(DFP), INTENT(IN) :: FPAR(:)
   CHARACTER(*), INTENT(IN) :: myName
+
   ! internal variable
   INTEGER(I4B) :: ierr, unitNo
 
@@ -101,81 +109,77 @@ SUBROUTINE CHECKERROR(IPAR, FPAR, myName)
     END IF
 
     CALL EqualLine(unitNo=unitNo)
-
     CALL Display(IPAR(7), "Number of Matrix-Vector Multiplication: ", &
                  unitNo=unitNo)
-
-    CALL Display(FPAR(3), "Initial residual/error norm: ", &
-                 unitNo=unitNo)
-
-    CALL Display(FPAR(4), "Target residual/error norm: ", &
-                 unitNo=unitNo)
-
-    CALL Display(FPAR(6), "Current residual/error norm: ", &
-                 unitNo=unitNo)
-
-    CALL Display(FPAR(5), "Current residual norm: ", &
-                 unitNo=unitNo)
-
-    CALL Display(FPAR(7), "Convergence rate: ", &
-                 unitNo=unitNo)
-
+    CALL Display(FPAR(3), "Initial residual/error norm: ", unitNo=unitNo)
+    CALL Display(FPAR(4), "Target residual/error norm: ", unitNo=unitNo)
+    CALL Display(FPAR(6), "Current residual/error norm: ", unitNo=unitNo)
+    CALL Display(FPAR(5), "Current residual norm: ", unitNo=unitNo)
+    CALL Display(FPAR(7), "Convergence rate: ", unitNo=unitNo)
     CALL EqualLine(unitNo=unitNo)
 
     CALL e%RaiseError(modName//'::'//myName//" - "// &
-                      "[INTERNAL ERROR] :: Termination because iteration "// &
+                      "Termination because iteration "// &
                       "number exceeds the limit")
-    RETURN
 
   CASE (-2)
     CALL e%RaiseError(modName//'::'//myName//" - "// &
-                  "[INTERNAL ERROR] :: Return due to insufficient work space")
-    RETURN
+                      "Return due to insufficient work space")
 
   CASE (-3)
     CALL e%RaiseError(modName//'::'//myName//" - "// &
                       "[INTERNAL ERROR] :: Return due to anticipated &
                       & break-down / divide by zero")
-    RETURN
 
   CASE (-4)
     CALL e%RaiseError(modName//'::'//myName//" - "// &
        "[INTERNAL ERROR] :: values of `fpar(1)` and `fpar(2)` &
       & are both <= 0,valid ranges are `0<=fpar(1)<1`, `0<=fpar(2)`, &
       & and they can not be zero at the same time")
-    RETURN
 
   CASE (-9)
     CALL e%RaiseError(modName//'::'//myName//" - "// &
        "[INTERNAL ERROR] :: While trying to detect a break-down, &
       & an abnormal number is detected")
-    RETURN
 
   CASE (-10)
     CALL e%RaiseError(modName//'::'//myName//" - "// &
        "[INTERNAL ERROR] :: Return due to some non-numerical reasons, &
       & e.g. invalid floating-point numbers etc")
-    RETURN
 
   CASE DEFAULT
-    CALL e%RaiseError(modName//'::'//myName//" - "// &
-       "[INTERNAL ERROR] :: Unknown error encountered. &
-       & Cannot read the error message")
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "Unknown error encountered")
+#endif
+
   END SELECT
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE CHECKERROR
 
 !----------------------------------------------------------------------------
 !                                                        DisplayConvergence
 !----------------------------------------------------------------------------
 
-SUBROUTINE DisplayConvergence(myName, iter, FPAR)
-  CHARACTER(*), INTENT(IN) :: myName
+SUBROUTINE DisplayConvergence(iter, FPAR, verbosity)
   INTEGER(I4B), INTENT(IN) :: iter
   REAL(DFP), INTENT(IN) :: FPAR(:)
+  INTEGER(I4B), INTENT(IN) :: verbosity
 
   ! internal variable
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "DisplayConvergence()"
+#endif
   INTEGER(I4B) :: unitno
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
 
   IF (e%isLogActive()) THEN
     unitno = e%getLogFileUnit()
@@ -183,25 +187,34 @@ SUBROUTINE DisplayConvergence(myName, iter, FPAR)
     unitno = stdout
   END IF
 
-  CALL e%RaiseInformation(modName//'::'//myName//" - "// &
-                          'Convergence is achieved')
+#ifdef DEBUG_VER
+  CALL e%RaiseDebug(modName//'::'//myName//" - "// &
+                    'Convergence is achieved')
+#endif
 
-  CALL Blanklines(nol=2, unitno=unitno)
-  CALL EqualLine(unitNo=unitNo)
+  IF (verbosity .NE. 0) THEN
+    CALL Blanklines(nol=2, unitno=unitno)
+    CALL EqualLine(unitno=unitno)
 
-  CALL Display(iter, "Number of Matrix-Vector Multiplication: ", &
-               unitno=unitno)
-  CALL Display(fpar(3), "Initial residual/error norm: ", &
-               unitno=unitno)
-  CALL Display(fpar(4), "Target residual/error norm: ", &
-               unitno=unitno)
-  CALL Display(fpar(6), "Current residual/error norm: ", &
-               unitno=unitno)
-  CALL Display(fpar(5), "Current residual norm: ", &
-               unitno=unitno)
-  CALL Display(fpar(7), "Convergence rate: ", &
-               unitno=unitno)
-  CALL EqualLine(unitNo=unitNo)
+    CALL Display(iter, "Number of Matrix-Vector Multiplication: ", &
+                 unitno=unitno)
+    CALL Display(fpar(3), "Initial residual/error norm: ", &
+                 unitno=unitno)
+    CALL Display(fpar(4), "Target residual/error norm: ", &
+                 unitno=unitno)
+    CALL Display(fpar(6), "Current residual/error norm: ", &
+                 unitno=unitno)
+    CALL Display(fpar(5), "Current residual norm: ", &
+                 unitno=unitno)
+    CALL Display(fpar(7), "Convergence rate: ", &
+                 unitno=unitno)
+    CALL EqualLine(unitNo=unitNo)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE DisplayConvergence
 
 !----------------------------------------------------------------------------
@@ -216,12 +229,21 @@ INTEGER(I4B) :: solverName
 LOGICAL(LGT) :: isok
 CLASS(AbstractMatrixField_), POINTER :: amat
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%GetParam(isInitiated=isok, solverName=solverName, amat=amat)
 
+#ifdef DEBUG_VER
 CALL AssertError1(isok, myname, 'Linear solver is not initiated!')
+#endif
 
+#ifdef DEBUG_VER
 isok = ASSOCIATED(amat)
 CALL AssertError1(isok, myname, 'Amat is not associated')
+#endif
 
 SELECT CASE (solverName)
 
@@ -244,56 +266,64 @@ CASE (TypeSolverNameOpt%CGNR)
   rhsvar => rhs%GetPointer()
   solvar => sol%GetPointer()
   CALL LS_SOLVE_CGNR(obj=obj, sol=solvar, rhs=rhsvar)
-  rhsvar => NULL(); solvar => NULL()
+  rhsvar => NULL()
+  solvar => NULL()
 
 CASE (TypeSolverNameOpt%BCG)
 
   rhsvar => rhs%GetPointer()
   solvar => sol%GetPointer()
   CALL LS_SOLVE_BCG(obj=obj, sol=solvar, rhs=rhsvar)
-  rhsvar => NULL(); solvar => NULL()
+  rhsvar => NULL()
+  solvar => NULL()
 
 CASE (TypeSolverNameOpt%DBCG)
 
   rhsvar => rhs%GetPointer()
   solvar => sol%GetPointer()
   CALL LS_SOLVE_DBCG(obj=obj, sol=solvar, rhs=rhsvar)
-  rhsvar => NULL(); solvar => NULL()
+  rhsvar => NULL()
+  solvar => NULL()
 
 CASE (TypeSolverNameOpt%BCGSTAB)
 
   rhsvar => rhs%GetPointer()
   solvar => sol%GetPointer()
   CALL LS_SOLVE_BCGSTAB(obj=obj, sol=solvar, rhs=rhsvar)
-  rhsvar => NULL(); solvar => NULL()
+  rhsvar => NULL()
+  solvar => NULL()
 
 CASE (TypeSolverNameOpt%TFQMR)
 
   rhsvar => rhs%GetPointer()
   solvar => sol%GetPointer()
   CALL LS_SOLVE_TFQMR(obj=obj, sol=solvar, rhs=rhsvar)
-  rhsvar => NULL(); solvar => NULL()
+  rhsvar => NULL()
+  solvar => NULL()
 
 CASE (TypeSolverNameOpt%FOM)
 
   rhsvar => rhs%GetPointer()
   solvar => sol%GetPointer()
   CALL LS_SOLVE_FOM(obj=obj, sol=solvar, rhs=rhsvar)
-  rhsvar => NULL(); solvar => NULL()
+  rhsvar => NULL()
+  solvar => NULL()
 
 CASE (TypeSolverNameOpt%FGMRES)
 
   rhsvar => rhs%GetPointer()
   solvar => sol%GetPointer()
   CALL LS_SOLVE_FGMRES(obj=obj, sol=solvar, rhs=rhsvar)
-  rhsvar => NULL(); solvar => NULL()
+  rhsvar => NULL()
+  solvar => NULL()
 
 CASE (TypeSolverNameOpt%DQGMRES)
 
   rhsvar => rhs%GetPointer()
   solvar => sol%GetPointer()
   CALL LS_SOLVE_DQGMRES(obj=obj, sol=solvar, rhs=rhsvar)
-  rhsvar => NULL(); solvar => NULL()
+  rhsvar => NULL()
+  solvar => NULL()
 
 CASE (TypeSolverNameOpt%SUPERLU)
 
@@ -304,119 +334,218 @@ CASE (TypeSolverNameOpt%SUPERLU)
     rhsvar => rhs%GetPointer()
     solvar => sol%GetPointer()
 
-    CALL LinSolve(A=amat%mat, B=rhsvar, X=solvar, isTranspose=.FALSE., &
-                  isFactored=.FALSE., PrintStat=yes_no_t%YES, info=info)
+    CALL LinSolve(A=amat%mat, B=rhsvar, X=solvar, isTranspose=math%no, &
+                  isFactored=math%no, PrintStat=yes_no_t%yes, info=info)
 
     NULLIFY (rhsvar, solvar)
 
+#ifdef DEBUG_VER
     isok = info .EQ. 0
     CALL AssertError1(isok, myName, 'Failure in LinSolve()')
+#endif
 
+#ifdef DEBUG_VER
   CLASS DEFAULT
-
-    CALL AssertError1(.FALSE., myName, 'No case found for obj%Amat type')
-    RETURN
+    CALL AssertError1(math%no, myName, 'No case found for obj%Amat type')
+#endif
 
   END SELECT
 
 CASE DEFAULT
 
-  CALL AssertError1(.FALSE., myName, 'No case found for linear solver')
-  RETURN
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, 'No case found for linear solver')
+#endif
+
 END SELECT
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Solve
 
 !----------------------------------------------------------------------------
 !                                                               LS_SOLVE_CG
 !----------------------------------------------------------------------------
 
-#define _SUBROUTINE_NAME LS_SOLVE_CG
-#define _LIS_NAME CG
-#define _MY_NAME "LS_SOLVE_CG"
-#include "./LIS_SOLVE.F90"
+#define _SUBROUTINE_NAME_ LS_SOLVE_CG
+#define _LIS_NAME_ CG
+#define _MY_NAME_ "LS_SOLVE_CG"
+! #include "./include/LIS_SOLVE.F90"
+
+SUBROUTINE _SUBROUTINE_NAME_(obj, sol, rhs)
+  CLASS(LinSolver_), TARGET, INTENT(INOUT) :: obj
+  REAL(DFP), INTENT(INOUT) :: sol(:)
+  REAL(DFP), INTENT(INOUT) :: rhs(:)
+
+  ! Internal variables
+  CHARACTER(*), PARAMETER :: myName = _MY_NAME_
+  INTEGER(I4B) :: n
+  CLASS(AbstractMatrixField_), POINTER :: amat
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  obj%IPAR(1) = math%zero_i
+  obj%FPAR(11) = math%zero
+  CALL obj%GetParam(globalNumRow=n, amat=amat)
+  obj%IPAR(7) = math%one_i
+
+  main_loop: DO
+
+    CALL _LIS_NAME_(n, rhs, sol, obj%ipar, obj%fpar, obj%w)
+
+    IF (obj%IPAR(1) .GT. math%zero_i) THEN
+
+      CALL PERFORM_TASK(amat=amat, &
+                        y=obj%W(obj%IPAR(9):obj%IPAR(9) + n - 1), &
+                        x=obj%W(obj%IPAR(8):obj%IPAR(8) + n - 1), &
+                        ierr=obj%IPAR(1))
+
+    ELSE IF (obj%IPAR(1) .LT. math%zero_i) THEN
+
+      IF (obj%fpar(6) .LE. obj%fpar(4)) EXIT main_loop
+
+      CALL CHECKERROR(IPAR=obj%ipar, FPAR=obj%fpar, myName=myName)
+      EXIT main_loop
+
+    ELSE IF (obj%ipar(1) .EQ. math%zero_i) THEN
+
+      CALL obj%SetParam(ierr=obj%ipar(1), iter=obj%ipar(7))
+
+      CALL DisplayConvergence(iter=obj%ipar(7), fpar=obj%FPAR, &
+                              verbosity=obj%verbosity)
+      EXIT main_loop
+
+    END IF
+
+  END DO main_loop
+
+  ! Initial residual/error norm
+  CALL obj%SetParam(error0=obj%fpar(3), tol=obj%fpar(4), &
+                    error=obj%fpar(6), normRes=obj%fpar(5))
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
+END SUBROUTINE _SUBROUTINE_NAME_
+
+#undef _SUBROUTINE_NAME_
+#undef _LIS_NAME_
+#undef _MY_NAME_
 
 !----------------------------------------------------------------------------
 !                                                               LS_SOLVE_CGNR
 !----------------------------------------------------------------------------
 
-#define _SUBROUTINE_NAME LS_SOLVE_CGNR
-#define _LIS_NAME CGNR
-#define _MY_NAME "LS_SOLVE_CGNR"
-#include "./LIS_SOLVE.F90"
+#define _SUBROUTINE_NAME_ LS_SOLVE_CGNR
+#define _LIS_NAME_ CGNR
+#define _MY_NAME_ "LS_SOLVE_CGNR"
+#include "./include/LIS_SOLVE.F90"
+#undef _SUBROUTINE_NAME_
+#undef _LIS_NAME_
+#undef _MY_NAME_
 
 !----------------------------------------------------------------------------
 !                                                               LS_SOLVE_BCG
 !----------------------------------------------------------------------------
 
-#define _SUBROUTINE_NAME LS_SOLVE_BCG
-#define _LIS_NAME BCG
-#define _MY_NAME "LS_SOLVE_BCG"
-#include "./LIS_SOLVE.F90"
+#define _SUBROUTINE_NAME_ LS_SOLVE_BCG
+#define _LIS_NAME_ BCG
+#define _MY_NAME_ "LS_SOLVE_BCG"
+#include "./include/LIS_SOLVE.F90"
+#undef _SUBROUTINE_NAME_
+#undef _LIS_NAME_
+#undef _MY_NAME_
 
 !----------------------------------------------------------------------------
 !                                                               LS_SOLVE_DBCG
 !----------------------------------------------------------------------------
 
-#define _SUBROUTINE_NAME LS_SOLVE_DBCG
-#define _LIS_NAME DBCG
-#define _MY_NAME "LS_SOLVE_DBCG"
-#include "./LIS_SOLVE.F90"
+#define _SUBROUTINE_NAME_ LS_SOLVE_DBCG
+#define _LIS_NAME_ DBCG
+#define _MY_NAME_ "LS_SOLVE_DBCG"
+#include "./include/LIS_SOLVE.F90"
+#undef _SUBROUTINE_NAME_
+#undef _LIS_NAME_
+#undef _MY_NAME_
 
 !----------------------------------------------------------------------------
 !                                                          LS_SOLVE_BCGSTAB
 !----------------------------------------------------------------------------
 
-#define _SUBROUTINE_NAME LS_SOLVE_BCGSTAB
-#define _LIS_NAME BCGSTAB
-#define _MY_NAME "LS_SOLVE_BCGSTAB"
-#include "./LIS_SOLVE.F90"
+#define _SUBROUTINE_NAME_ LS_SOLVE_BCGSTAB
+#define _LIS_NAME_ BCGSTAB
+#define _MY_NAME_ "LS_SOLVE_BCGSTAB"
+#include "./include/LIS_SOLVE.F90"
+#undef _SUBROUTINE_NAME_
+#undef _LIS_NAME_
+#undef _MY_NAME_
 
 !----------------------------------------------------------------------------
 !                                                          LS_SOLVE_TFQMR
 !----------------------------------------------------------------------------
 
-#define _SUBROUTINE_NAME LS_SOLVE_TFQMR
-#define _LIS_NAME TFQMR
-#define _MY_NAME "LS_SOLVE_TFQMR"
-#include "./LIS_SOLVE.F90"
+#define _SUBROUTINE_NAME_ LS_SOLVE_TFQMR
+#define _LIS_NAME_ TFQMR
+#define _MY_NAME_ "LS_SOLVE_TFQMR"
+#include "./include/LIS_SOLVE.F90"
+#undef _SUBROUTINE_NAME_
+#undef _LIS_NAME_
+#undef _MY_NAME_
 
 !----------------------------------------------------------------------------
 !                                                              LS_SOLVE_FOM
 !----------------------------------------------------------------------------
 
-#define _SUBROUTINE_NAME LS_SOLVE_FOM
-#define _LIS_NAME FOM
-#define _MY_NAME "LS_SOLVE_FOM"
-#include "./LIS_SOLVE.F90"
+#define _SUBROUTINE_NAME_ LS_SOLVE_FOM
+#define _LIS_NAME_ FOM
+#define _MY_NAME_ "LS_SOLVE_FOM"
+#include "./include/LIS_SOLVE.F90"
+#undef _SUBROUTINE_NAME_
+#undef _LIS_NAME_
+#undef _MY_NAME_
 
 !----------------------------------------------------------------------------
 !                                                              LS_SOLVE_GMRES
 !----------------------------------------------------------------------------
 
-#define _SUBROUTINE_NAME LS_SOLVE_GMRES
-#define _LIS_NAME GMRES
-#define _MY_NAME "LS_SOLVE_GMRES"
-
-#include "./LIS_SOLVE.F90"
+#define _SUBROUTINE_NAME_ LS_SOLVE_GMRES
+#define _LIS_NAME_ GMRES
+#define _MY_NAME_ "LS_SOLVE_GMRES"
+#include "./include/LIS_SOLVE.F90"
+#undef _SUBROUTINE_NAME_
+#undef _LIS_NAME_
+#undef _MY_NAME_
 
 !----------------------------------------------------------------------------
 !                                                           LS_SOLVE_FGMRES
 !----------------------------------------------------------------------------
 
-#define _SUBROUTINE_NAME LS_SOLVE_FGMRES
-#define _LIS_NAME FGMRES
-#define _MY_NAME "LS_SOLVE_FGMRES"
-#include "./LIS_SOLVE.F90"
+#define _SUBROUTINE_NAME_ LS_SOLVE_FGMRES
+#define _LIS_NAME_ FGMRES
+#define _MY_NAME_ "LS_SOLVE_FGMRES"
+#include "./include/LIS_SOLVE.F90"
+#undef _SUBROUTINE_NAME_
+#undef _LIS_NAME_
+#undef _MY_NAME_
 
 !----------------------------------------------------------------------------
 !                                                           LS_SOLVE_DQGMRES
 !----------------------------------------------------------------------------
 
-#define _SUBROUTINE_NAME LS_SOLVE_DQGMRES
-#define _LIS_NAME DQGMRES
-#define _MY_NAME "LS_SOLVE_DQGMRES"
-#include "./LIS_SOLVE.F90"
+#define _SUBROUTINE_NAME_ LS_SOLVE_DQGMRES
+#define _LIS_NAME_ DQGMRES
+#define _MY_NAME_ "LS_SOLVE_DQGMRES"
+#include "./include/LIS_SOLVE.F90"
+#undef _SUBROUTINE_NAME_
+#undef _LIS_NAME_
+#undef _MY_NAME_
 
 !----------------------------------------------------------------------------
 !

@@ -15,11 +15,18 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractNodeField_Class) SetMethods
+USE HDF5FileUtility, ONLY: ImportRealVector
 USE InputUtility, ONLY: Input
-USE RealVector_Method, ONLY: Set, Add
-USE BaseType, ONLY: math => TypeMathOpt
-
+USE RealVector_Method, ONLY: RealVectorSet => Set
+USE RealVector_Method, ONLY: RealVectorAdd => Add
+USE String_Class, ONLY: String
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: &
+  modName = "AbstractNodeField_Class@SetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -32,21 +39,36 @@ CHARACTER(*), PARAMETER :: myName = "obj_SetParam()"
 #endif
 
 INTEGER(I4B) :: ii, tsize1
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-IF (PRESENT(dof_tPhysicalVars)) obj%dof_tPhysicalVars = dof_tPhysicalVars
-IF (PRESENT(dof_storageFMT)) obj%dof_storageFMT = dof_storageFMT
-IF (PRESENT(dof_spaceCompo)) obj%dof_spaceCompo = dof_spaceCompo
-IF (PRESENT(dof_timeCompo)) obj%dof_timeCompo = dof_timeCompo
-IF (PRESENT(dof_tNodes)) obj%dof_tNodes = dof_tNodes
-IF (PRESENT(tSize)) obj%tSize = tSize
+isok = PRESENT(dof_tPhysicalVars)
+IF (isok) obj%dof_tPhysicalVars = dof_tPhysicalVars
 
-IF (PRESENT(dof_names_char)) THEN
-  IF (ALLOCATED(obj%dof_names_char)) DEALLOCATE (obj%dof_names_char)
+isok = PRESENT(dof_storageFMT)
+IF (isok) obj%dof_storageFMT = dof_storageFMT
+
+isok = PRESENT(dof_spaceCompo)
+IF (isok) obj%dof_spaceCompo = dof_spaceCompo
+
+isok = PRESENT(dof_timeCompo)
+IF (isok) obj%dof_timeCompo = dof_timeCompo
+
+isok = PRESENT(dof_tNodes)
+IF (isok) obj%dof_tNodes = dof_tNodes
+
+isok = PRESENT(tSize)
+IF (isok) obj%tSize = tSize
+
+isok = PRESENT(dof_names_char)
+IF (isok) THEN
+  isok = ALLOCATED(obj%dof_names_char)
+  IF (isok) DEALLOCATE (obj%dof_names_char)
+
   tsize1 = SIZE(dof_names_char)
   ALLOCATE (obj%dof_names_char(tsize1))
 
@@ -59,7 +81,6 @@ END IF
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE obj_SetParam
 
 !----------------------------------------------------------------------------
@@ -83,10 +104,10 @@ abool = Input(option=addContribution, default=math%no)
 areal = Input(option=scale, default=math%one)
 
 IF (abool) THEN
-  CALL Add(obj%realVec, nodenum=indx, VALUE=VALUE, scale=areal)
+  CALL RealVectorAdd(obj%realVec, nodenum=indx, VALUE=VALUE, scale=areal)
 ELSE
   areal = areal * VALUE
-  CALL Set(obj%realVec, nodenum=indx, VALUE=areal)
+  CALL RealVectorSet(obj%realVec, nodenum=indx, VALUE=areal)
 END IF
 
 #ifdef DEBUG_VER
@@ -112,12 +133,19 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 abool = Input(option=addContribution, default=math%no)
+areal = Input(option=scale, default=math%one)
+
+! obj = scale * VALUE without a temporary array: the entries are set
+! to zero, then scale * VALUE is added
+IF ((.NOT. abool) .AND. (areal .NE. math%one)) THEN
+  CALL RealVectorSet(obj%realVec, VALUE=math%zero, nodenum=indx)
+  abool = math%yes
+END IF
 
 IF (abool) THEN
-  areal = Input(option=scale, default=1.0_DFP)
-  CALL Add(obj%realVec, VALUE=VALUE, scale=areal, nodenum=indx)
+  CALL RealVectorAdd(obj%realVec, VALUE=VALUE, scale=areal, nodenum=indx)
 ELSE
-  CALL Set(obj%realVec, VALUE=VALUE, nodenum=indx)
+  CALL RealVectorSet(obj%realVec, VALUE=VALUE, nodenum=indx)
 END IF
 
 #ifdef DEBUG_VER
@@ -133,6 +161,7 @@ END PROCEDURE obj_SetMultiple1
 MODULE PROCEDURE obj_SetMultiple2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetMultiple2()"
+LOGICAL(LGT) :: isok
 #endif
 LOGICAL(LGT) :: abool
 REAL(DFP) :: areal
@@ -142,15 +171,30 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-abool = Input(option=addContribution, default=.FALSE.)
+#ifdef DEBUG_VER
+isok = (istart .GE. 1) .AND. (istart .LE. obj%tSize) .AND. &
+       (iend .GE. 1) .AND. (iend .LE. obj%tSize)
+CALL AssertError1(isok, myName, &
+                  "istart or iend out of bound [1, tSize]")
+#endif
+
+abool = Input(option=addContribution, default=math%no)
+areal = Input(option=scale, default=math%one)
+
+! obj = scale * VALUE without a temporary array: the entries are set
+! to zero, then scale * VALUE is added
+IF ((.NOT. abool) .AND. (areal .NE. math%one)) THEN
+  CALL RealVectorSet(obj%realVec, VALUE=math%zero, istart=istart, &
+                     iend=iend, stride=stride)
+  abool = math%yes
+END IF
 
 IF (abool) THEN
-  areal = Input(option=scale, default=1.0_DFP)
-  CALL Add( &
+  CALL RealVectorAdd( &
     obj%realVec, VALUE=VALUE, scale=areal, istart=istart, iend=iend, &
     stride=stride)
 ELSE
-  CALL Set( &
+  CALL RealVectorSet( &
     obj%realVec, VALUE=VALUE, istart=istart, iend=iend, stride=stride)
 END IF
 
@@ -177,15 +221,23 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 abool = Input(option=addContribution, default=math%no)
+areal = Input(option=scale, default=math%one)
+
+! obj = scale * VALUE without a temporary array: the entries are set
+! to zero, then scale * VALUE is added
+IF ((.NOT. abool) .AND. (areal .NE. math%one)) THEN
+  CALL RealVectorSet(obj%realVec, VALUE=math%zero, istart=istart, &
+                     iend=iend, stride=stride)
+  abool = math%yes
+END IF
 
 IF (abool) THEN
-  areal = Input(option=scale, default=math%one)
-  CALL Add( &
+  CALL RealVectorAdd( &
     obj=obj%realVec, VALUE=VALUE, scale=areal, istart=istart, &
     iend=iend, stride=stride, istart_value=istart_value, &
     iend_value=iend_value, stride_value=stride_value)
 ELSE
-  CALL Set( &
+  CALL RealVectorSet( &
     obj=obj%realVec, VALUE=VALUE, istart=istart, &
     iend=iend, stride=stride, istart_value=istart_value, &
     iend_value=iend_value, stride_value=stride_value)
@@ -214,15 +266,16 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 abool = Input(option=addContribution, default=math%no)
+areal = Input(option=scale, default=math%one)
 
 IF (abool) THEN
-  areal = Input(option=scale, default=math%one)
-  CALL Add( &
+  CALL RealVectorAdd( &
     obj%realVec, VALUE=VALUE, scale=areal, istart=istart, iend=iend, &
     stride=stride)
 ELSE
-  CALL Set( &
-    obj%realVec, VALUE=VALUE, istart=istart, iend=iend, stride=stride)
+  areal = areal * VALUE
+  CALL RealVectorSet( &
+    obj%realVec, VALUE=areal, istart=istart, iend=iend, stride=stride)
 END IF
 
 #ifdef DEBUG_VER
@@ -230,6 +283,48 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_SetMultiple4
+
+!----------------------------------------------------------------------------
+!                                                                 SetMultiple
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetMultiple5
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetMultiple5()"
+LOGICAL(LGT) :: isok
+#endif
+INTEGER(I4B) :: tsize
+REAL(DFP), POINTER :: realvec(:)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+tsize = (iend - istart) / stride + 1
+
+! the values of obj are in realVec: VALUE writes into them, so the
+! engine of VALUE reads its own values and no temporary is needed
+realvec => obj%GetPointer()
+
+#ifdef DEBUG_VER
+isok = ASSOCIATED(realvec)
+CALL AssertError1(isok, myName, &
+                  'realvec obtained from obj is not ASSOCIATED')
+#endif
+
+CALL VALUE%GetMultiple4( &
+  istart=istart_value, iend=istart_value + (tsize - 1) * stride_value, &
+  stride=stride_value, VALUE=realvec, istart_value=istart, iend_value=iend, &
+  stride_value=stride, scale=scale, addContribution=addContribution)
+
+realvec => NULL()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_SetMultiple5
 
 !----------------------------------------------------------------------------
 !                                                                 SetAll
@@ -251,10 +346,10 @@ abool = Input(option=AddContribution, default=math%no)
 areal = Input(option=scale, default=math%one)
 
 IF (abool) THEN
-  CALL Add(obj%realVec, VALUE=VALUE, scale=areal)
+  CALL RealVectorAdd(obj%realVec, VALUE=VALUE, scale=areal)
 ELSE
   areal = areal * VALUE
-  CALL Set(obj%realVec, VALUE=areal)
+  CALL RealVectorSet(obj%realVec, VALUE=areal)
 END IF
 
 #ifdef DEBUG_VER
@@ -262,6 +357,70 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_SetAll
+
+!----------------------------------------------------------------------------
+!                                                                  SetLocal_n
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetLocal_n
+obj%local_n = local_n
+END PROCEDURE obj_SetLocal_n
+
+!----------------------------------------------------------------------------
+!                                                                 SetGlobal_n
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetGlobal_n
+obj%global_n = global_n
+END PROCEDURE obj_SetGlobal_n
+
+!----------------------------------------------------------------------------
+!                                                                SetFromHDF5
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetFromHDF5
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetFromHDF5()"
+#endif
+
+LOGICAL(LGT) :: isok
+TYPE(String) :: dsetname
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = hdf5%IsInitiated()
+CALL AssertError1(isok, myName, "hdf5 not initiated.")
+#endif
+
+#ifdef DEBUG_VER
+isok = hdf5%IsOpen()
+CALL AssertError1(isok, myName, "hdf5 not open.")
+#endif
+
+#ifdef DEBUG_VER
+isok = hdf5%IsRead()
+CALL AssertError1(isok, myName, "hdf5 does not have read access.")
+#endif
+
+! realVec
+dsetname = TRIM(group)//"/RealVectorR0/realVec"
+isok = hdf5%pathExists(dsetname%chars())
+#ifdef DEBUG_VER
+CALL AssertError1(isok, myName, dsetname//" not found.")
+#endif
+IF (isok) THEN
+  CALL ImportRealVector(obj=obj%realvec, hdf5=hdf5, group=dsetname%chars())
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_SetFromHDF5
 
 !----------------------------------------------------------------------------
 !                                                              Include error

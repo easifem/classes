@@ -15,11 +15,15 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractMeshField_Class) GetMethods
-USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
+USE BaseType, ONLY: math => TypeMathOpt
 USE Display_Method, ONLY: ToString
 USE ReallocateUtility, ONLY: Reallocate
-
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractMeshField_Class@GetMethods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -63,9 +67,10 @@ CASE (fevaropt%scalar)
     ans(1) = obj%ss(obj%indxShape(iel))
     ans(2) = obj%ss(obj%indxShape(iel) + 1)
 
-#ifdef DEBUG_VER
   CASE DEFAULT
-    CALL AssertError1(.FALSE., myName, &
+
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
                       "No case found for vartype="//ToString(obj%vartype))
 #endif
 
@@ -93,10 +98,12 @@ CASE (fevaropt%vector)
     ans(2) = obj%ss(obj%indxShape(iel) + 1)
     ans(3) = obj%ss(obj%indxShape(iel) + 2)
 
-#ifdef DEBUG_VER
   CASE DEFAULT
-    CALL AssertError1(.FALSE., myName, &
-                      "No case found for vartype="//ToString(obj%vartype))
+
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "No case found for vartype="// &
+                      ToString(obj%vartype))
 #endif
 
   END SELECT
@@ -126,18 +133,22 @@ CASE (fevaropt%matrix)
     ans(3) = obj%ss(obj%indxShape(iel) + 2)
     ans(4) = obj%ss(obj%indxShape(iel) + 3)
 
-#ifdef DEBUG_VER
   CASE DEFAULT
-    CALL AssertError1(.FALSE., myName, &
-                      "No case found for vartype="//ToString(obj%vartype))
+
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "No case found for vartype="// &
+                      ToString(obj%vartype))
 #endif
 
   END SELECT
 
-#ifdef DEBUG_VER
 CASE DEFAULT
-  CALL AssertError1(.FALSE., myName, &
-                    "No case found for rank="//ToString(obj%rank))
+
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "No case found for rank="// &
+                    ToString(obj%rank))
 #endif
 
 END SELECT
@@ -199,31 +210,74 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_Get
 
 !----------------------------------------------------------------------------
-!                                                                  GetPrefix
+!                                                                       Get
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_GetPrefix
+MODULE PROCEDURE obj_Get_
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetPrefix()"
+CHARACTER(*), PARAMETER :: myName = "obj_Get_()"
 #endif
+INTEGER(I4B) :: iel, ii, a, b
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-ans = ""
+! fevar%defineOn = obj%defineOn
+#ifdef DEBUG_VER
+CALL AssertError2(fevar%defineOn, obj%defineOn, myName, &
+                  "a=fevar%defineOn, b=obj%defineOn.")
+#endif
+
+! #ifdef DEBUG_VER
+! CALL AssertError2(fevar%varType, obj%varType, myName, &
+!                   "a=fevar%varType, b=obj%varType.")
+! #endif
+fevar%varType = obj%varType
+
+! fevar%rank = obj%rank
+#ifdef DEBUG_VER
+CALL AssertError2(fevar%rank, obj%rank, myName, &
+                  "a=fevar%rank, b=obj%rank")
+#endif
+
+isok = obj%fieldType .EQ. TypeField%constant
+IF (isok) THEN
+  iel = 1
+ELSE
+  iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
+                                    islocal=islocal)
+END IF
+
+a = obj%indxVal(iel)
+b = obj%indxVal(iel + 1)
+
+fevar%len = b - a
 
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+CALL AssertError3(fevar%len, fevar%capacity, myName, &
+                  "a=fevar%len, b=fevar%capacity")
 #endif
+
+! CALL Reallocate(fevar%val, fevar%capacity)
+
+DO ii = a, b - 1
+  fevar%val(ii - a + 1) = obj%val(ii)
+END DO
+
+a = obj%indxShape(iel)
+b = obj%indxShape(iel + 1) - 1
+DO ii = a, b
+  fevar%s(ii - a + 1) = obj%ss(ii)
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_GetPrefix
+END PROCEDURE obj_Get_
 
 !----------------------------------------------------------------------------
 !                                              ScalarMeshFieldGetShapeAndSize
@@ -231,7 +285,7 @@ END PROCEDURE obj_GetPrefix
 
 MODULE PROCEDURE ScalarMeshFieldGetShapeAndSize
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "ScalarMeshFieldGetShapeAndSize"
+CHARACTER(*), PARAMETER :: myName = "ScalarMeshFieldGetShapeAndSize()"
 LOGICAL(LGT) :: isok
 #endif
 
@@ -282,9 +336,9 @@ CASE (typefield%spaceTime)
   s(1) = nns
   s(2) = nnt
 
-#ifdef DEBUG_VER
 CASE DEFAULT
-  CALL AssertError1(.FALSE., myName, &
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
                     'No case found for varType: '//ToString(varType))
 #endif
 END SELECT
@@ -361,8 +415,8 @@ CASE (typefield%spaceTime)
   s(2) = nns
   s(3) = nnt
 
-#ifdef DEBUG_VER
 CASE DEFAULT
+#ifdef DEBUG_VER
   CALL AssertError1(.FALSE., myName, &
                     'No case found for varType: '//ToString(varType))
 #endif
@@ -448,11 +502,13 @@ CASE (typefield%spaceTime)
   s(3) = nns
   s(4) = nnt
 
-#ifdef DEBUG_VER
 CASE DEFAULT
+
+#ifdef DEBUG_VER
   CALL AssertError1(.FALSE., myName, &
                     'No case found for varType: '//ToString(varType))
 #endif
+
 END SELECT
 
 #ifdef DEBUG_VER
@@ -485,16 +541,18 @@ CASE (typefield%scalar)
 
 CASE (typefield%vector)
 
-  CALL VectorMeshFieldGetShapeAndSize(varType=varType, s=s, tsize=tsize, &
-                                      spaceCompo=spaceCompo, nns=nns, nnt=nnt)
+  CALL VectorMeshFieldGetShapeAndSize( &
+    varType=varType, s=s, tsize=tsize, spaceCompo=spaceCompo, nns=nns, &
+    nnt=nnt)
 
 CASE (typefield%matrix)
 
   CALL TensorMeshFieldGetShapeAndSize(varType=varType, s=s, tsize=tsize, &
                                       dim1=dim1, dim2=dim2, nns=nns, nnt=nnt)
 
-#ifdef DEBUG_VER
 CASE DEFAULT
+
+#ifdef DEBUG_VER
   CALL AssertError1(.FALSE., myName, &
                     'No case found for rank: '//ToString(rank))
 #endif
@@ -528,6 +586,438 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_IsInitiated
+
+!----------------------------------------------------------------------------
+!                                                             GetMeshPointer
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetMeshPointer
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetMeshPointer()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans => obj%mesh
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetMeshPointer
+
+!----------------------------------------------------------------------------
+!                                                                   GetMaxNNE
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetMaxNNE
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetMaxNNE()"
+#endif
+
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+isok = (obj%varType .EQ. fevaropt%constant) &
+       .OR. (obj%varType .EQ. fevaropt%time)
+
+IF (isok) THEN
+  ans = 1
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
+  RETURN
+END IF
+
+SELECT CASE (obj%rank)
+CASE (fevaropt%scalar)
+
+  SELECT CASE (obj%varType)
+  CASE (fevaropt%space, fevaropt%spaceTime)
+    ans = obj%maxShape(1)
+  CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, "no case found for obj%varType")
+#endif
+  END SELECT
+
+CASE (fevaropt%vector)
+
+  SELECT CASE (obj%varType)
+  CASE (fevaropt%space, fevaropt%spaceTime)
+    ans = obj%maxShape(2)
+  CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, "no case found for obj%varType")
+#endif
+  END SELECT
+
+CASE (fevaropt%matrix)
+
+  SELECT CASE (obj%varType)
+  CASE (fevaropt%space, fevaropt%spaceTime)
+    ans = obj%maxShape(3)
+  CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, "no case found for obj%varType")
+#endif
+  END SELECT
+
+CASE DEFAULT
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, "no case found for obj%rank")
+#endif
+END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetMaxNNE
+
+!----------------------------------------------------------------------------
+!                                                        GetSpaceVectorField
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetSpaceVectorField_
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetSpaceVectorField_()"
+#endif
+INTEGER(I4B) :: iel, ii, a, b, s(fevaropt%maxRank)
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = fevaropt%vector .EQ. obj%rank
+CALL AssertError1(isok, myName, &
+                  "obj%rank is not vector.")
+#endif
+
+#ifdef DEBUG_VER
+isok = fevaropt%space .EQ. obj%varType
+CALL AssertError1(isok, myName, &
+                  "obj%varType is not space.")
+#endif
+
+isok = obj%fieldType .EQ. TypeField%constant
+IF (isok) THEN
+  iel = 1
+ELSE
+  iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
+                                    islocal=islocal)
+END IF
+
+a = obj%indxShape(iel)
+b = obj%indxShape(iel + 1) - 1
+
+#ifdef DEBUG_VER
+isok = (b - a + 1 .EQ. math%two_i)
+CALL AssertError1(isok, myName, &
+                  "error in getting shape of data")
+#endif
+
+DO ii = a, b
+  s(ii - a + 1) = obj%ss(ii)
+END DO
+
+nrow = s(1)
+ncol = s(2)
+
+a = obj%indxVal(iel)
+b = obj%indxVal(iel + 1) - 1
+
+ans(1:nrow, 1:ncol) = RESHAPE(obj%val(a:b), s(1:2))
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetSpaceVectorField_
+
+!----------------------------------------------------------------------------
+!                                                        GetSpaceScalarField
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetSpaceScalarField_
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetSpaceScalarField_()"
+#endif
+INTEGER(I4B) :: iel, a, b
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = fevaropt%scalar .EQ. obj%rank
+CALL AssertError1(isok, myName, &
+                  "obj%rank is not Scalar.")
+#endif
+
+#ifdef DEBUG_VER
+isok = fevaropt%space .EQ. obj%varType
+CALL AssertError1(isok, myName, &
+                  "obj%varType is not space.")
+#endif
+
+isok = obj%fieldType .EQ. TypeField%constant
+IF (isok) THEN
+  iel = 1
+ELSE
+  iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
+                                    islocal=islocal)
+END IF
+
+#ifdef DEBUG_VER
+a = obj%indxShape(iel)
+b = obj%indxShape(iel + 1) - 1
+
+isok = (b - a + 1 .EQ. math%one_i)
+CALL AssertError1(isok, myName, &
+                  "error in getting shape of data")
+#endif
+
+a = obj%indxVal(iel)
+b = obj%indxVal(iel + 1) - 1
+tsize = b - a + 1
+
+ans(1:tsize) = obj%val(a:b)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetSpaceScalarField_
+
+!----------------------------------------------------------------------------
+!                                                     GetConstantScalarField
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetConstantScalarField_
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetConstantScalarField_()"
+INTEGER(I4B) :: b, tsize
+#endif
+
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: iel, a
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = fevaropt%scalar .EQ. obj%rank
+CALL AssertError1(isok, myName, &
+                  "obj%rank is not Scalar.")
+#endif
+
+#ifdef DEBUG_VER
+isok = fevaropt%constant .EQ. obj%varType
+CALL AssertError1(isok, myName, &
+                  "obj%varType is not Constant.")
+#endif
+
+isok = obj%fieldType .EQ. TypeField%constant
+IF (isok) THEN
+  iel = 1
+ELSE
+  iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
+                                    islocal=islocal)
+END IF
+
+#ifdef DEBUG_VER
+a = obj%indxShape(iel)
+b = obj%indxShape(iel + 1) - 1
+
+isok = (b - a + 1 .EQ. math%one_i)
+CALL AssertError1(isok, myName, &
+                  "error in getting shape of data")
+#endif
+
+a = obj%indxVal(iel)
+
+#ifdef DEBUG_VER
+b = obj%indxVal(iel + 1) - 1
+tsize = b - a + 1
+CALL AssertError2(tsize, math%one_i, myName, &
+                  "error in getting size of data, a=tsize, b=1")
+#endif
+
+ans = obj%val(a)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetConstantScalarField_
+
+!----------------------------------------------------------------------------
+!                                                                    GetRank
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetRank
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetRank()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%rank
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetRank
+
+!----------------------------------------------------------------------------
+!                                                           GetTotalElements
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetTotalElements
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetTotalElements()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%tSize
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetTotalElements
+
+!----------------------------------------------------------------------------
+!                                                                 GetVarType
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetVarType
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetVarType()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%varType
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetVarType
+
+!----------------------------------------------------------------------------
+!                                                                GetDefineOn
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetDefineOn
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetDefineOn()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%defineOn
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetDefineOn
+
+!----------------------------------------------------------------------------
+!                                                              GetTotalShape
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetTotalShape
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetTotalShape()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%totalShape
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetTotalShape
+
+!----------------------------------------------------------------------------
+!                                                              GetShape
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetShape
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetShape()"
+#endif
+
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: iel, ii
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+#endif
+
+isok = obj%fieldType .EQ. TypeField%constant
+IF (isok) THEN
+  iel = 1
+ELSE
+  iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
+                                    islocal=islocal)
+END IF
+
+tsize = 0
+DO ii = obj%indxShape(iel), obj%indxShape(iel + 1) - 1
+  tsize = tsize + 1
+  ans(tsize) = obj%ss(ii)
+END DO
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetShape
 
 !----------------------------------------------------------------------------
 !

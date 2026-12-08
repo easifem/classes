@@ -19,257 +19,165 @@ SUBMODULE(UserFunction_Class) GetScalarValueMethods
 USE BaseType, ONLY: varopt => TypeFEVariableOpt
 USE GlobalData, ONLY: CHAR_LF
 USE Display_Method, ONLY: ToString
-USE ISO_C_BINDING, ONLY: C_PTR
-USE LuaInterface
-
+USE Display_Method, ONLY: Display
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+  "UserFunction_Class@GetScalarValueMethods.F90"
+#endif
 CONTAINS
 
 !----------------------------------------------------------------------------
 !                                                                CheckError
 !----------------------------------------------------------------------------
 
-SUBROUTINE checkerror(obj, args)
+SUBROUTINE CheckError(obj, args)
   CLASS(UserFunction_), INTENT(INOUT) :: obj
-  REAL(DFP), OPTIONAL, INTENT(IN) :: args(:)
+  REAL(DFP), INTENT(IN), OPTIONAL :: args(:)
 
 #ifdef DEBUG_VER
   LOGICAL(LGT) :: isok
-  CHARACTER(*), PARAMETER :: myName = "checkerror()"
+  CHARACTER(*), PARAMETER :: myName = "CheckError()"
 #endif
 
 #ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
 #ifdef DEBUG_VER
-  isok = obj%returnType .EQ. varopt%Scalar
-  CALL AssertError1(isok, myName, &
-                'The user function is not configured for returnType = Scalar')
+  CALL AssertError2(obj%returnType, varopt%scalar, myName, &
+                    'a=obj%returnType, b=scalar')
 #endif
 
 #ifdef DEBUG_VER
-  IF (obj%isUserFunctionSet) THEN
+  IF (obj%isExternalFunc) THEN
     isok = ASSOCIATED(obj%scalarFunction)
     CALL AssertError1(isok, myName, &
-       'UserFunction_::obj%isUserFunctionSet is true but obj%scalarFunction &
-       &is not ASSOCIATED.')
+                      'UserFunction_::obj%isUserFunctionSet is true but ' // &
+                      'obj%scalarFunction is not ASSOCIATED.')
   END IF
 #endif
 
+#ifdef DEBUG_VER
   IF (obj%isLuaScript) THEN
-    CALL checkerror_lua(obj=obj, args=args)
+    ! numReturns must be 1
+    CALL AssertError2(obj%numReturns, math%one_i, myName, &
+                      'a=obj%numReturns, b=1')
+
   END IF
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-END SUBROUTINE checkerror
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
-#ifdef USE_LUA
-
-SUBROUTINE checkerror_lua(obj, args)
-  CLASS(UserFunction_), INTENT(INOUT) :: obj
-  REAL(DFP), OPTIONAL, INTENT(IN) :: args(:)
-
-#ifdef DEBUG_VER
-  LOGICAL(LGT) :: isok, isargs
-  INTEGER(I4B) :: nargs, nresults
-  CHARACTER(*), PARAMETER :: myName = "checkerror_lua()"
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  nargs = obj%numArgs
-  nresults = obj%numReturns
-#endif
-
-#ifdef DEBUG_VER
-  isok = nresults .EQ. 1_I4B
-  CALL AssertError1(isok, myName, &
-                    'UserFunction_::obj%numReturns should be 1 but it is '// &
-                    ToString(nresults))
-#endif
-
-#ifdef DEBUG_VER
-  isargs = PRESENT(args)
-  IF (isargs) THEN
-    isok = nargs .LE. SIZE(args)
-    CALL AssertError1(isok, myName, &
-                      'UserFunction_::numArgs('//ToString(obj%numArgs)// &
-                     ') should be <= size of args ('//ToString(SIZE(args))// &
-                      ').')
+  isok = PRESENT(args)
+  IF (isok) THEN
+    ! if args present make sure args has sufficient size
+    CALL AssertError3(obj%numArgs, SIZE(args), myName, &
+                      'a=obj%numArgs and b=size(args)')
+  ELSE
+    ! if args not present make sure numArgs is set to zero
+    CALL AssertError2(obj%numArgs, math%zero_i, myName, &
+                      'a=obj%numArgs and b=0')
   END IF
+
 #endif
 
 #ifdef DEBUG_VER
-  IF (.NOT. isargs) THEN
-
-    isok = nargs .EQ. 0_I4B
-    CALL AssertError1(isok, myName, &
-                      'UserFunction_::numArgs('//ToString(obj%numArgs)// &
-                      ') should be equal to 0 when args is not present.')
-  END IF
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END SUBROUTINE checkerror_lua
-
-!----------------------------------------------------------------------------
-!                                                           checkerror_lua
-!----------------------------------------------------------------------------
-
-#else
-
-SUBROUTINE checkerror_lua(obj, args)
-  CLASS(UserFunction_), INTENT(INOUT) :: obj
-  REAL(DFP), OPTIONAL, INTENT(IN) :: args(:)
-
-#ifdef DEBUG_VER
-  LOGICAL(LGT), PARAMETER :: isok = .FALSE.
-  CHARACTER(*), PARAMETER :: myName = "checkerror_lua()"
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, &
-                    'Currently  lua script cannot be used for UserFunction. ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-END SUBROUTINE checkerror_lua
-
-#endif
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
-#ifdef USE_LUA
-
-SUBROUTINE getvalue_lua(obj, val, args)
-  CLASS(UserFunction_), INTENT(INOUT) :: obj
-  REAL(DFP), INTENT(INOUT) :: val
-  REAL(DFP), OPTIONAL, INTENT(IN) :: args(:)
-
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "getvalue_lua()"
-#endif
-
-  LOGICAL(LGT) :: isok
-  TYPE(C_PTR) :: l
-  INTEGER(I4B) :: nargs, nresults, iarg, rc
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-  nargs = obj%numArgs
-  nresults = obj%numReturns
-
-  l = lual_newstate()
-  CALL lual_openlibs(l)
-  rc = lual_dofile(l, obj%luaScript%chars())
-  rc = lua_getglobal(l, obj%luaFunctionName%chars())
-  isok = lua_isfunction(l, -1) .EQ. 1
-
-#ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, &
-                'UserFunction_::obj%isLuaScript is TRUE In the lua script'// &
-                    obj%luaScript%chars()//'lua function named '// &
-                    obj%luaFunctionName%chars()//' is not a function.')
-#endif
-
-  DO iarg = 1, nargs
-    CALL lua_pushnumber(l, REAL(args(iarg), kind=lua_number))
-  END DO
-
-  rc = lua_pcall(l, nargs, nresults, 0)
-
-#ifdef DEBUG_VER
-  isok = rc .EQ. lua_ok
-  CALL AssertError1(isok, myName, &
-                    'UserFunction_::obj%isLuaScript is TRUE Some error &
-                    &occured while calling lua_pcall(); '//ToString(rc))
-#endif
-
-  val = REAL(lua_tonumber(l, -1), kind=DFP)
-  CALL lua_pop(l, 1)
-  CALL lua_close(l)
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-END SUBROUTINE getvalue_lua
-
-#else
-
-SUBROUTINE getvalue_lua(obj, val, args)
-  CLASS(UserFunction_), INTENT(INOUT) :: obj
-  REAL(DFP), INTENT(INOUT) :: val
-  REAL(DFP), OPTIONAL, INTENT(IN) :: args(:)
-END SUBROUTINE getvalue_lua
-
-#endif
+END SUBROUTINE CheckError
 
 !----------------------------------------------------------------------------
 !                                                                        Get
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_GetScalarValue
+MODULE PROCEDURE obj_GetScalarValue_1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetScalarValue()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetScalarValue_1()"
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
 #ifdef DEBUG_VER
-CALL checkerror(obj=obj, args=args)
+  CALL CheckError(obj=obj, args=args)
 #endif
 
-val = obj%scalarValue
+  SELECT CASE (obj%engineID)
+  CASE (funcopt%constEngine)
+    val = obj%scalarValue
 
-IF (obj%isUserFunctionSet) THEN
-  val = obj%scalarFunction(x=args)
-  RETURN
-END IF
+  CASE (funcopt%externalEngine)
+    CALL obj%scalarFunction(args=args, nargs=obj%numArgs, ans=val)
 
-IF (obj%isLuaScript) THEN
-  CALL getvalue_lua(obj=obj, val=val, args=args)
-END IF
+  CASE (funcopt%specialFuncEngine)
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "engineID=specialFuncEngine is notsupported yet")
+#endif
+
+  CASE (funcopt%luaEngine)
+    CALL GetScalarValue_Lua1(obj=obj, val=val, args=args)
+
+  CASE (funcopt%equationParserEngine)
+    val = obj%scalarEqParser%Evaluate(val=args(1:obj%numArgs))
+
+  CASE (funcopt%symengineEngine)
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "engineID=specialFuncEngine is notsupported yet")
+#endif
+
+  CASE DEFAULT
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+    CALL AssertError1(math%no, myName, &
+                      "No case found for given engineID")
 #endif
-END PROCEDURE obj_GetScalarValue
+
+  END SELECT
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_GetScalarValue_1
+
+!----------------------------------------------------------------------------
+!                                                             GetScalarValue
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetScalarValue_2
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetScalarValue_2()"
+#endif
+
+  INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  tsize = SIZE(args, 2)
+
+  IF (obj%engineID .NE. funcopt%luaEngine) THEN
+    DO ii = 1, tsize
+      CALL obj%GetScalarValue_(val=val(ii), args=args(:, ii))
+    END DO
+  ELSE
+    ! In the following call tsize is read only;
+    ! so make sure tsize is set, above
+    CALL GetScalarValue_Lua2(obj=obj, val=val, tsize=tsize, args=args)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_GetScalarValue_2
 
 !----------------------------------------------------------------------------
 !                                                               Include Error

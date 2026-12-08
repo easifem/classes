@@ -20,10 +20,12 @@
 ! summary: This modules is a factory for linear solvers
 
 SUBMODULE(FieldFactory) NodeFieldFactoryMethods
-! USE AssertUtility, ONLY: Assert
-USE StringUtility, ONLY: UpperCase
-USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
 USE BaseType, ONLY: math => TypeMathOpt
+USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
+USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
+USE StringUtility, ONLY: UpperCase
+USE STVectorFieldLis_Class, ONLY: STVectorFieldLis_
+USE VectorFieldLis_Class, ONLY: VectorFieldLis_
 
 IMPLICIT NONE
 CONTAINS
@@ -230,8 +232,7 @@ CASE ("PETSC")
                     'PETSC engine is not available currently!!')
 
 CASE ("LIS_OMP")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'LIS_OMP engine is not available currently!!')
+  ALLOCATE (VectorFieldLis_ :: ans)
 
 CASE ("LIS_MPI")
   CALL e%RaiseError(modName//'::'//myName//" - "// &
@@ -280,8 +281,7 @@ CASE ("PETSC")
               '[INTERNAL ERROR] :: PETSC engine is not available currently!!')
 
 CASE ("LIS_OMP")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-            '[INTERNAL ERROR] :: LIS_OMP engine is not available currently!!')
+  ALLOCATE (STVectorFieldLis_ :: ans)
 
 CASE ("LIS_MPI")
   CALL e%RaiseError(modName//'::'//myName//" - "// &
@@ -330,8 +330,7 @@ CASE ("PETSC")
                     'PETSC engine is not available currently!!')
 
 CASE ("LIS_OMP")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'LIS_OMP engine is not available currently!!')
+  ALLOCATE (STScalarFieldLis_ :: ans)
 
 CASE ("LIS_MPI")
   CALL e%RaiseError(modName//'::'//myName//" - "// &

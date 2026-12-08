@@ -16,7 +16,14 @@
 !
 
 SUBMODULE(AbstractMaterialModel_Class) SetMethods
+USE Display_Method, ONLY: ToString
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: &
+  modName = "AbstractMaterialModel_Class@SetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -32,27 +39,38 @@ END PROCEDURE obj_SetIsInitiated
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetName
-obj%name = VALUE
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetName()"
+LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+obj%nameSize = LEN(VALUE)
+
+#ifdef DEBUG_VER
+isok = obj%nameSize .LE. TypeMaterialModelOpt%maxNameSize
+CALL AssertError1(isok, myName, &
+  "the size of value exceeds the maximum allowed size &
+  &size of value is "//ToString(obj%nameSize)//" max allowed &
+  &size is "//ToString(TypeMaterialModelOpt%maxNameSize))
+#endif
+
+obj%name(1:obj%nameSize) = VALUE
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetName
 
 !----------------------------------------------------------------------------
-!                                                                 SetData
+!                                                              Include error
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_SetData
-CHARACTER(*), PARAMETER :: myName = "obj_SetData()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-  & '[WIP ERROR] :: This routine should be implemented by subclass.')
-END PROCEDURE obj_SetData
-
-!----------------------------------------------------------------------------
-!                                                                 UpdateData
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_UpdateData
-CHARACTER(*), PARAMETER :: myName = "obj_UpdateData()"
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-  & '[WIP ERROR] :: This routine should be implemented by subclass.')
-END PROCEDURE obj_UpdateData
+#include "../../include/errors.F90"
 
 END SUBMODULE SetMethods

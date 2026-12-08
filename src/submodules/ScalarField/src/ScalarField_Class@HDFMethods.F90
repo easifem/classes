@@ -17,9 +17,37 @@
 
 SUBMODULE(ScalarField_Class) HDFMethods
 USE AbstractNodeField_Class, ONLY: AbstractNodeFieldImport
-
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldExport
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "ScalarField_Class@HDFMethods.F90"
+#endif
+
 CONTAINS
+
+!----------------------------------------------------------------------------
+!                                                                     Export
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Export
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Export()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL AbstractNodeFieldExport(obj=obj, hdf5=hdf5, group=group)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Export
 
 !----------------------------------------------------------------------------
 !                                                                    Import
@@ -30,45 +58,23 @@ MODULE PROCEDURE obj_Import
 CHARACTER(*), PARAMETER :: myName = "obj_Import()"
 #endif
 
-TYPE(String) :: dsetname
-LOGICAL(LGT) :: bools(3)
-! TYPE(ParameterList_) :: param
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+IF (obj%IsInitiated()) THEN
+  CALL obj%DEALLOCATE()
+END IF
+
 CALL AbstractNodeFieldImport(obj=obj, hdf5=hdf5, group=group, &
                              fedof=fedof, fedofs=fedofs, geofedof=geofedof, &
                              geofedofs=geofedofs)
-
-dsetname = TRIM(group)//"/tSize"
-bools(1) = hdf5%pathExists(dsetname%chars())
-dsetname = TRIM(group)//"/dof"
-bools(2) = hdf5%pathExists(dsetname%chars())
-dsetname = TRIM(group)//"/realVec"
-bools(3) = hdf5%pathExists(dsetname%chars())
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
-
-! IF (.NOT. ALL(bools)) THEN
-!   CALL param%initiate()
-!   CALL SetScalarFieldParam(param=param, name=obj%name%chars(), &
-!                            engine=obj%engine%chars(), fieldType=obj%fieldType)
-!   obj%isInit = .FALSE.
-!   CALL obj%Initiate(param=param, fedof=fedof, geofedof=geofedof)
-!   CALL param%DEALLOCATE()
-! END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE obj_Import
 
 !----------------------------------------------------------------------------

@@ -16,31 +16,33 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(BasisOpt_Class) TriangleH1HierarchicalFEMethods
-USE Display_Method, ONLY: ToString, Display
-USE ElemshapeData_Method, ONLY: HierarchicalElemShapeData, &
-                                Elemsd_Set => Set, &
-                                HierarchicalFacetElemShapeData, &
-                                Elemsd_Allocate => ALLOCATE, &
-                                Elemsd_SetNormal => SetNormal
-
-USE TriangleInterpolationUtility, ONLY: LagrangeDOF_Triangle, &
-                                        InterpolationPoint_Triangle_, &
-                                        FacetConnectivity_Triangle, &
-                                        HeirarchicalBasis_Triangle_, &
-                                        HeirarchicalBasisGradient_Triangle_
-
-USE LineInterpolationUtility, ONLY: LagrangeDOF_Line, &
-                                    InterpolationPoint_Line_, &
-                                    HeirarchicalBasis_Line_, &
-                                    HeirarchicalBasisGradient_Line_
-
-USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints, &
-                                  GetQuadratureWeights_
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
+USE ElemshapeData_Method, ONLY: Elemsd_Allocate => ALLOCATE
+USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
+USE ElemshapeData_Method, ONLY: Elemsd_SetNormal => SetNormal
+USE ElemshapeData_Method, ONLY: HierarchicalElemShapeData
+USE ElemshapeData_Method, ONLY: HierarchicalFacetElemShapeData
+USE LineInterpolationUtility, ONLY: HeirarchicalBasis_Line_
+USE LineInterpolationUtility, ONLY: HeirarchicalBasisGradient_Line_
+USE LineInterpolationUtility, ONLY: InterpolationPoint_Line_
+USE LineInterpolationUtility, ONLY: LagrangeDOF_Line
+USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
+USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
-USE SwapUtility, ONLY: SWAP_
 USE ReverseUtility, ONLY: Reverse
-
+USE SwapUtility, ONLY: SWAP_
+USE TriangleInterpolationUtility, ONLY: FacetConnectivity_Triangle
+USE TriangleInterpolationUtility, ONLY: HeirarchicalBasis_Triangle_
+USE TriangleInterpolationUtility, ONLY: HeirarchicalBasisGradient_Triangle_
+USE TriangleInterpolationUtility, ONLY: InterpolationPoint_Triangle_
+USE TriangleInterpolationUtility, ONLY: LagrangeDOF_Triangle
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "BasisOpt_Class@TriangleH1HierarchicalFEMethods.F90"
+#endif
 
 CONTAINS
 
@@ -51,9 +53,11 @@ CONTAINS
 MODULE PROCEDURE TriangleH1HieFE_GetLocalElemShapeData
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "TriangleH1HieFE_GetLocalElemShapeData()"
+LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: nips, tdof, indx(10), ii, jj
+INTEGER(I4B), PARAMETER :: indxSize = 10
+INTEGER(I4B) :: nips, tdof, indx(indxSize), ii, jj
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -68,11 +72,15 @@ CALL Elemsd_Allocate(obj=elemsd, nsd=obj%nsd, xidim=obj%xidim, &
 
 CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
 
-CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
+CALL Reallocate(obj%temp, nips, tdof, math%three_i, &
+                isExpand=math%yes, expandFactor=math%two_i)
 
-! HeirarchicalBasis_Triangle3_(&
-! order, pe1, pe2, pe3, xij, refTriangle, edgeOrient1, edgeOrient2, &
-! edgeOrient3, faceOrient, ans, nrow, ncol)
+#ifdef DEBUG_VER
+isok = quad%txi .NE. math%zero_i
+CALL AssertError1(isok, myName, &
+                  "quad%txi is zero.")
+#endif
+
 CALL HeirarchicalBasis_Triangle_( &
   order=obj%cellOrder(1), pe1=obj%faceOrder(1, 1), pe2=obj%faceOrder(1, 2), &
   pe3=obj%faceOrder(1, 3), xij=quad%points(1:quad%txi, 1:nips), &
@@ -81,12 +89,19 @@ CALL HeirarchicalBasis_Triangle_( &
   faceOrient=obj%cellOrient, ans=obj%temp(:, :, 1), &
   nrow=indx(3), ncol=indx(4))
 
+#ifdef DEBUG_VER
+CALL e%RaiseDebug(modName//'::'//myName//' - '// &
+                  'Setting elemsd%N')
+#endif
+
 DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
   elemsd%N(ii, jj) = obj%temp(jj, ii, 1)
 END DO
 
-! order, pe1, pe2, pe3, xij, edgeOrient1, edgeOrient2, edgeOrient3, &
-! faceOrient, refTriangle, ans, tsize1, tsize2, tsize3)
+#ifdef DEBUG_VER
+CALL e%RaiseDebug(modName//'::'//myName//' - '// &
+                  'Calling HeirarchicalBasisGradient_Triangle_()')
+#endif
 CALL HeirarchicalBasisGradient_Triangle_( &
   order=obj%cellOrder(1), pe1=obj%faceOrder(1, 1), pe2=obj%faceOrder(1, 2), &
   pe3=obj%faceOrder(1, 3), xij=quad%points(1:quad%txi, 1:nips), &
@@ -220,7 +235,7 @@ nns = geoFacetElemsd%nns
 #ifdef DEBUG_VER
 isok = nns .EQ. 2_I4B
 CALL AssertError1(isok, myName, &
-        "WIP, this routine currently works for nns .eq. 2 for geoFacetElemsd")
+                  "WIP, this routine currently works for nns .eq. 2 for geoFacetElemsd")
 #endif
 
 nips = geoFacetElemsd%nips

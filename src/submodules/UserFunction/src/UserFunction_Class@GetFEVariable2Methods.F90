@@ -16,23 +16,26 @@
 !
 
 SUBMODULE(UserFunction_Class) GetFEVariable2Methods
-USE BaseType, ONLY: varopt => TypeFEVariableOpt, &
-                    TypeFEVariableScalar, &
-                    TypeFEVariableVector, &
-                    TypeFEVariableMatrix, &
-                    TypeFEVariableSpace, &
-                    TypeFEVariableTime, &
-                    TypeFEVariableSpaceTime, &
-                    TypeFEVariableConstant
+USE BaseType, ONLY: varopt => TypeFEVariableOpt
+USE BaseType, ONLY: TypeFEVariableScalar
+USE BaseType, ONLY: TypeFEVariableVector
+USE BaseType, ONLY: TypeFEVariableMatrix
+USE BaseType, ONLY: TypeFEVariableSpace
+USE BaseType, ONLY: TypeFEVariableTime
+USE BaseType, ONLY: TypeFEVariableSpaceTime
+USE BaseType, ONLY: TypeFEVariableConstant
 USE GlobalData, ONLY: CHAR_LF
 USE Display_Method, ONLY: ToString
 USE ReallocateUtility, ONLY: Reallocate
-USE FEVariable_Method, ONLY: NodalVariable, Fevar_Set => Set
+USE FEVariable_Method, ONLY: NodalVariable
+USE FEVariable_Method, ONLY: FEVariableSet => Set
 
 IMPLICIT NONE
 
-REAL(DFP), PARAMETER :: one = 1.0_DFP
-LOGICAL(LGT), PARAMETER :: no = .FALSE.
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "UserFunction_Class@GetFEVariable2Methods.F90"
+#endif
 
 CONTAINS
 
@@ -62,6 +65,7 @@ CASE (varopt%Constant)
     CALL Vector_Constant_GetVariable(obj=obj, fevar=fevar)
   CASE (varopt%Matrix)
     CALL Matrix_Constant_GetVariable(obj=obj, fevar=fevar)
+  CASE DEFAULT
   END SELECT
 
 CASE (varopt%Space)
@@ -73,6 +77,7 @@ CASE (varopt%Space)
     CALL Vector_Space_GetVariable(obj=obj, fevar=fevar, xij=xij)
   CASE (varopt%Matrix)
     CALL Matrix_Space_GetVariable(obj=obj, fevar=fevar, xij=xij)
+  CASE DEFAULT
   END SELECT
 
 CASE (varopt%Time)
@@ -84,6 +89,7 @@ CASE (varopt%Time)
     CALL Vector_Time_GetVariable(obj=obj, fevar=fevar, timeVec=times)
   CASE (varopt%Matrix)
     CALL Matrix_Time_GetVariable(obj=obj, fevar=fevar, timeVec=times)
+  CASE DEFAULT
   END SELECT
 
 CASE (varopt%SpaceTime)
@@ -98,15 +104,16 @@ CASE (varopt%SpaceTime)
   CASE (varopt%Matrix)
     CALL Matrix_SpaceTime_GetVariable(obj=obj, fevar=fevar, xij=xij, &
                                       timeVec=times)
+  CASE DEFAULT
   END SELECT
 
+CASE DEFAULT
 END SELECT
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE obj_GetFEVariable_
 
 !----------------------------------------------------------------------------
@@ -131,9 +138,9 @@ SUBROUTINE Scalar_Constant_GetVariable(obj, fevar)
   CALL obj%Get(val=val)
 
   ! fevar = NodalVariable(val, TypeFEVariableScalar, TypeFEVariableConstant)
-  CALL Fevar_Set( &
-    obj=fevar, val=val, rank=TypeFEVariableScalar, scale=one, &
-    vartype=TypeFEVariableConstant, addContribution=no)
+  CALL FEVariableSet( &
+    obj=fevar, val=val, rank=TypeFEVariableScalar, scale=math%one, &
+    vartype=TypeFEVariableConstant, addContribution=math%no)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -177,9 +184,9 @@ SUBROUTINE Scalar_Space_GetVariable(obj, fevar, xij)
   END DO
 
   ! fevar = NodalVariable(val, TypeFEVariableScalar, TypeFEVariableSpace)
-  CALL Fevar_Set( &
+  CALL FEVariableSet( &
     obj=fevar, val=val, rank=TypeFEVariableScalar, &
-    vartype=TypeFEVariableSpace, scale=one, addContribution=no)
+    vartype=TypeFEVariableSpace, scale=math%one, addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
 
@@ -226,9 +233,9 @@ SUBROUTINE Scalar_Time_GetVariable(obj, fevar, timeVec)
   END DO
 
   ! fevar = NodalVariable(val, TypeFEVariableScalar, TypeFEVariableTime)
-  CALL Fevar_Set(obj=fevar, val=val, rank=TypeFEVariableScalar, &
-                 vartype=TypeFEVariableTime, scale=one, &
-                 addContribution=no)
+  CALL FEVariableSet(obj=fevar, val=val, rank=TypeFEVariableScalar, &
+                     vartype=TypeFEVariableTime, scale=math%one, &
+                     addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
 
@@ -286,9 +293,9 @@ SUBROUTINE Scalar_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
   END DO
 
   ! fevar = NodalVariable(val, TypeFEVariableScalar, TypeFEVariableSpaceTime)
-  CALL Fevar_Set(obj=fevar, val=val, rank=TypeFEVariableScalar, &
-                 vartype=TypeFEVariableSpaceTime, scale=one, &
-                 addContribution=no)
+  CALL FEVariableSet(obj=fevar, val=val, rank=TypeFEVariableScalar, &
+                     vartype=TypeFEVariableSpaceTime, scale=math%one, &
+                     addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
 
@@ -320,9 +327,9 @@ SUBROUTINE Vector_Constant_GetVariable(obj, fevar)
   CALL obj%Get(val=val)
 
   ! fevar = NodalVariable(val, TypeFEVariableVector, TypeFEVariableConstant)
-  CALL Fevar_Set( &
-    obj=fevar, val=val, rank=TypeFEVariableVector, scale=one, &
-    vartype=TypeFEVariableConstant, addContribution=no)
+  CALL FEVariableSet( &
+    obj=fevar, val=val, rank=TypeFEVariableVector, scale=math%one, &
+    vartype=TypeFEVariableConstant, addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
 
@@ -370,9 +377,9 @@ SUBROUTINE Vector_Space_GetVariable(obj, fevar, xij)
   END DO
 
   ! fevar = NodalVariable(val, TypeFEVariableVector, TypeFEVariableSpace)
-  CALL Fevar_Set( &
+  CALL FEVariableSet( &
     obj=fevar, val=val, rank=TypeFEVariableVector, &
-    vartype=TypeFEVariableSpace, scale=one, addContribution=no)
+    vartype=TypeFEVariableSpace, scale=math%one, addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
   IF (ALLOCATED(r1)) DEALLOCATE (r1)
@@ -418,9 +425,9 @@ SUBROUTINE Vector_Time_GetVariable(obj, fevar, timeVec)
   END DO
 
   ! fevar = NodalVariable(val, TypeFEVariableVector, TypeFEVariableTime)
-  CALL Fevar_Set( &
+  CALL FEVariableSet( &
     obj=fevar, val=val, rank=TypeFEVariableVector, &
-    vartype=TypeFEVariableTime, scale=one, addContribution=no)
+    vartype=TypeFEVariableTime, scale=math%one, addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
   IF (ALLOCATED(r1)) DEALLOCATE (r1)
@@ -477,9 +484,9 @@ SUBROUTINE Vector_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
   END DO
 
   ! fevar = NodalVariable(val, TypeFEVariableVector, TypeFEVariableSpaceTime)
-  CALL Fevar_Set(obj=fevar, val=val, rank=TypeFEVariableVector, &
-                 vartype=TypeFEVariableSpaceTime, scale=one, &
-                 addContribution=no)
+  CALL FEVariableSet(obj=fevar, val=val, rank=TypeFEVariableVector, &
+                     vartype=TypeFEVariableSpaceTime, scale=math%one, &
+                     addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
   IF (ALLOCATED(r1)) DEALLOCATE (r1)
@@ -514,9 +521,9 @@ SUBROUTINE Matrix_Constant_GetVariable(obj, fevar)
   CALL obj%Get(val=val)
 
   ! fevar = NodalVariable(val, TypeFEVariableMatrix, TypeFEVariableConstant)
-  CALL Fevar_Set( &
-    obj=fevar, val=val, rank=TypeFEVariableMatrix, scale=one, &
-    vartype=TypeFEVariableConstant, addContribution=no)
+  CALL FEVariableSet( &
+    obj=fevar, val=val, rank=TypeFEVariableMatrix, scale=math%one, &
+    vartype=TypeFEVariableConstant, addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
 
@@ -568,9 +575,9 @@ SUBROUTINE Matrix_Space_GetVariable(obj, fevar, xij)
   END DO
 
   ! fevar = NodalVariable(val, TypeFEVariableMatrix, TypeFEVariableSpace)
-  CALL Fevar_Set( &
+  CALL FEVariableSet( &
     obj=fevar, val=val, rank=TypeFEVariableMatrix, &
-    vartype=TypeFEVariableSpace, scale=one, addContribution=no)
+    vartype=TypeFEVariableSpace, scale=math%one, addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
   IF (ALLOCATED(r2)) DEALLOCATE (r2)
@@ -621,9 +628,9 @@ SUBROUTINE Matrix_Time_GetVariable(obj, fevar, timeVec)
   END DO
 
   ! fevar = NodalVariable(val, TypeFEVariableMatrix, TypeFEVariableTime)
-  CALL Fevar_Set( &
+  CALL FEVariableSet( &
     obj=fevar, val=val, rank=TypeFEVariableMatrix, &
-    vartype=TypeFEVariableTime, scale=one, addContribution=no)
+    vartype=TypeFEVariableTime, scale=math%one, addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
   IF (ALLOCATED(r2)) DEALLOCATE (r2)
@@ -683,9 +690,10 @@ SUBROUTINE Matrix_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
   END DO
 
   ! fevar = NodalVariable(val, TypeFEVariableMatrix, TypeFEVariableSpaceTime)
-  CALL Fevar_Set( &
+  CALL FEVariableSet( &
     obj=fevar, val=val, rank=TypeFEVariableMatrix, &
-    vartype=TypeFEVariableSpaceTime, scale=one, addContribution=no)
+    vartype=TypeFEVariableSpaceTime, scale=math%one, &
+    addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
   IF (ALLOCATED(r2)) DEALLOCATE (r2)

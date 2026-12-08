@@ -1,8 +1,17 @@
 [check]
-select = []
-ignore = []
+preview = false
+select = ["C", "S"]
+ignore = [
+  "superfluous-implicit-none",
+  "implicit-external-procedures",
+  "interface-implicit-typing",
+  "bad-quote-string",
+  "trailing-backslash",
+  "magic-number-in-array-size",
+  "mixed-scalar-array-declaration",
+  "assumed-size-character-intent",
+  "incorrect-keyword-case",
+]
+file-extensions = ["f90", "F90"]
 line-length = 78
-fix = false
-# output-format =  "full"
-# show-fixes = false
-# unsafe-fixes = true
+fix = true

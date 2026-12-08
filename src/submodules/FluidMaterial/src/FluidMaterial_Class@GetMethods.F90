@@ -16,15 +16,71 @@
 !
 
 SUBMODULE(FluidMaterial_Class) GetMethods
+USE Display_Method, ONLY: ToString
 IMPLICIT NONE
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                             GetPrefix
+!                                                   GetFluidMaterialPointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE fluid_GetPrefix
-ans = myprefix
-END PROCEDURE fluid_GetPrefix
+MODULE PROCEDURE obj_GetFluidMaterialPointer
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetFluidMaterialPointer()"
+#endif
+
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: tsize
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+tsize = SIZE(obj)
+
+#ifdef DEBUG_VER
+isok = materialNo .LE. tsize
+CALL AssertError1(isok, myName, &
+     'materialNo = '//Tostring(materialNo)//' is greater than total &
+     &materials = '//Tostring(tsize))
+#endif
+
+ans => NULL()
+ans => obj(materialNo)%ptr
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetFluidMaterialPointer
+
+!----------------------------------------------------------------------------
+!                                                GetStressStrainModelPointer
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetStressStrainModelPointer
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetStressStrainModelPointer()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans => obj%stressStrainModel
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetStressStrainModelPointer
+
+!----------------------------------------------------------------------------
+!                                                            Include Error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE GetMethods

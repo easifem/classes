@@ -1,0 +1,38 @@
+# Common input file for the MatrixFieldLis_ tests (engine LIS_OMP).
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements
+# {1, 5, 6, 4} and {5, 2, 3, 6}, six nodes.
+# u: scalar field, order 1 Lagrange, 6 DOFs -> 6 x 6 matrix.
+
+[domain]
+filename = "./meshdata/square_3x2.h5"
+totalMedium = 1
+
+[u]
+name = "u"
+engine = "LIS_OMP"
+fieldType = "Normal"
+spaceCompo = 1
+timeCompo = 1
+fedofName = "space"
+geofedofName = "geofedof"
+
+[u.geofedof]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+brokenSpace = false
+ipType = "Equidistance"
+basisType = "Monomial"
+
+[u.space]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+brokenSpace = false
+ipType = "Equidistance"
+basisType = "Monomial"
+order = 1
+scaleForQuadOrder = 2
+quadOptName = "quadOpt"
+
+[u.space.quadOpt]
+isHomogeneous = true
+quadratureType = "GaussLegendre"

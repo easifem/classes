@@ -16,31 +16,28 @@
 !
 
 SUBMODULE(STScalarField_Class) SurfaceNBCMethods
-USE BaseType, ONLY: QuadraturePoint_
+USE AbstractFE_Class, ONLY: AbstractFE_
+USE AbstractMesh_Class, ONLY: AbstractMesh_
+USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
 USE BaseType, ONLY: ElemShapeData_
+USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: TypeFEVariableScalar
 USE BaseType, ONLY: TypeFEVariableSpaceTime
-USE BaseType, ONLY: math => TypeMathOpt
-USE ReallocateUtility, ONLY: Reallocate
-USE FEVariable_Method, ONLY: NodalVariable
-USE FEVariable_Method, ONLY: FEVariable_Set => Set
-USE FEVariable_Method, ONLY: FEVariable_Deallocate => DEALLOCATE
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_Deallocate => DEALLOCATE
 USE ElemshapeData_Method, ONLY: ElemShapeData_Deallocate => DEALLOCATE
-USE AbstractFE_Class, ONLY: AbstractFE_
-USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
-USE STForceVector_Method, ONLY: STForceVector_
-USE NeumannBC_Class, ONLY: NeumannBC_
-USE AbstractMesh_Class, ONLY: AbstractMesh_
+USE FEVariable_Method, ONLY: FEVariable_Deallocate => DEALLOCATE
+USE FEVariable_Method, ONLY: FEVariable_Set => Set
+USE FEVariable_Method, ONLY: NodalVariable
 USE FieldOpt_Class, ONLY: TypeFieldOpt
+USE NeumannBC_Class, ONLY: NeumannBC_
+USE QuadraturePoint_Method, ONLY: QuadraturePoint_Deallocate => DEALLOCATE
+USE ReallocateUtility, ONLY: Reallocate
+USE STForceVector_Method, ONLY: STForceVector_
+IMPLICIT NONE
 
 #ifdef DEBUG_VER
-USE Display_Method, ONLY: Display
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_Display => Display
-USE ElemshapeData_Method, ONLY: ElemshapeData_Display => Display
+CHARACTER(*), PARAMETER :: modName = &
+                           "STScalarField_Class@SurfaceNBCMethods.F90"
 #endif
-
-IMPLICIT NONE
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -53,19 +50,16 @@ CHARACTER(*), PARAMETER :: myName = "obj_ApplySurfaceNeumannBC()"
 #endif
 
 LOGICAL(LGT) :: isok
-
-CLASS(NeumannBC_), POINTER :: nbc
-CLASS(AbstractMesh_), POINTER :: mesh
-CLASS(AbstractOneDimFE_), POINTER :: timefeptr
-
 INTEGER(I4B) :: tbc, ibc, maxNNSGeo, maxNNS, maxNNT
 INTEGER(I4B), ALLOCATABLE :: facetCon(:)
 REAL(DFP), ALLOCATABLE :: xij(:, :), nbcValue(:, :), forceVec(:, :)
-
 TYPE(FEVariable_) :: forceVar
 TYPE(QuadraturePoint_) :: quad, facetQuad, timeQuad
 TYPE(ElemShapeData_) :: elemsd, facetElemsd, geoElemsd, geoFacetElemsd, &
-                        timeelemsd, timegeoelemsd
+                        timeElemsd, timeGeoElemsd
+CLASS(NeumannBC_), POINTER :: nbc
+CLASS(AbstractMesh_), POINTER :: mesh
+CLASS(AbstractOneDimFE_), POINTER :: timefeptr
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -83,21 +77,11 @@ IF (.NOT. isok) THEN
   RETURN
 END IF
 
-CALL nbcField%SetAll(VALUE=math%zero)
-
-DO ibc = 1, tbc
-  nbc => obj%GetNBCPointer(ibc)
-  isok = ASSOCIATED(nbc)
-  IF (.NOT. isok) CYCLE
-  CALL nbcField%ApplyDirichletBC(dbc=nbc, times=times)
-END DO
-nbc => NULL()
-
 mesh => obj%fedof%GetMeshPointer()
 CALL obj%timefedof%SetFE()
 timefeptr => obj%timefedof%GetFEPointer()
 CALL timefeptr%GetGlobalTimeElemShapeData( &
-  elemsd=timeelemsd, geoelemsd=timegeoelemsd, quad=timeQuad, times=times)
+  elemsd=timeElemsd, geoelemsd=timeGeoElemsd, quad=timeQuad, times=times)
 
 maxNNSGeo = obj%geofedof%GetMaxTotalConnectivity()
 maxNNS = obj%fedof%GetMaxTotalConnectivity()
@@ -109,14 +93,18 @@ CALL Reallocate(forceVec, maxNNS, maxNNT)
 CALL Reallocate(nbcValue, maxNNS, maxNNT)
 
 forceVar = NodalVariable( &
-           nrow=maxNNS, ncol=maxNNT, rank=TypeFEVariableScalar, &
+           nrow=maxNNS, ncol=maxNNT, RANK=TypeFEVariableScalar, &
            vartype=TypeFEVariableSpaceTime)
 
 DO ibc = 1, tbc
   nbc => obj%GetNBCPointer(ibc)
-
   isok = ASSOCIATED(nbc)
   IF (.NOT. isok) CYCLE
+
+  ! nbcField keeps only the data of this boundary condition, so that
+  ! the other boundaries add nothing.
+  CALL nbcField%SetAll(VALUE=math%zero)
+  CALL nbcField%ApplyDirichletBC(dbc=nbc, times=times)
 
   CALL STScalarFieldAssembleSurfaceSource( &
     obj=obj, nbc=nbc, fedof=obj%fedof, geofedof=obj%geofedof, &
@@ -124,7 +112,7 @@ DO ibc = 1, tbc
     forceVec=forceVec, nbcValue=nbcValue, forceVar=forceVar, quad=quad, &
     facetQuad=facetQuad, elemsd=elemsd, facetElemsd=facetElemsd, &
     geoElemsd=geoElemsd, geoFacetElemsd=geoFacetElemsd, &
-    facetCon=facetCon, timeelemsd=timeelemsd)
+    facetCon=facetCon, timeElemsd=timeElemsd)
 END DO
 
 DEALLOCATE (xij, nbcValue, forceVec, facetCon)
@@ -137,8 +125,8 @@ CALL ElemshapeData_Deallocate(elemsd)
 CALL ElemshapeData_Deallocate(facetElemsd)
 CALL ElemshapeData_Deallocate(geoElemsd)
 CALL ElemshapeData_Deallocate(geoFacetElemsd)
-CALL ElemshapeData_Deallocate(timeelemsd)
-CALL ElemshapeData_Deallocate(timegeoelemsd)
+CALL ElemshapeData_Deallocate(timeElemsd)
+CALL ElemshapeData_Deallocate(timeGeoElemsd)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -147,14 +135,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_ApplySurfaceNeumannBC
 
 !----------------------------------------------------------------------------
-!                        STScalarFieldAssembleSurfaceSource@ScalarFieldMethods
+!                                          STScalarFieldAssembleSurfaceSource
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-09-05
 ! summary: Assemble surface source into RHS
 !
-!# Introduction
+!# STScalarFieldAssembleSurfaceSource
 !
 ! This is an internal routine that assemble surface source (Neumann BC)
 ! into the right-hand side (RHS) vector of a scalar field.
@@ -162,7 +150,7 @@ END PROCEDURE obj_ApplySurfaceNeumannBC
 SUBROUTINE STScalarFieldAssembleSurfaceSource( &
   obj, nbc, fedof, geofedof, mesh, nbcField, scale, xij, forceVec, &
   nbcValue, forceVar, quad, facetQuad, elemsd, facetElemsd, geoElemsd, &
-  geoFacetElemsd, facetCon, timeelemsd)
+  geoFacetElemsd, facetCon, timeElemsd)
   CLASS(STScalarField_), INTENT(INOUT) :: obj
   CLASS(NeumannBC_), INTENT(INOUT) :: nbc
   CLASS(FEDOF_), INTENT(INOUT) :: fedof
@@ -172,9 +160,6 @@ SUBROUTINE STScalarFieldAssembleSurfaceSource( &
   REAL(DFP), INTENT(IN) :: scale
   INTEGER(I4B), INTENT(INOUT) :: facetCon(:)
   !! Working arrays for connectivity
-  !! geoCellCon: connectivity of the geometry
-  !! geoFacetCon: connectivity of the geometry facet element
-  !! cellCon: connectivity of the call
   REAL(DFP), INTENT(INOUT) :: xij(:, :), forceVec(:, :), nbcValue(:, :)
   !! Working arrays for element vectors and matrix
   TYPE(FEVariable_), INTENT(INOUT) :: forceVar
@@ -182,7 +167,7 @@ SUBROUTINE STScalarFieldAssembleSurfaceSource( &
   TYPE(QuadraturePoint_), INTENT(INOUT) :: quad, facetQuad
   !! Working variables
   TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd, facetElemsd, geoElemsd, &
-                                         geoFacetElemsd, timeelemsd
+                                         geoFacetElemsd, timeElemsd
   !! Working variables for containing shape function data
 
 #ifdef DEBUG_VER
@@ -205,8 +190,11 @@ SUBROUTINE STScalarFieldAssembleSurfaceSource( &
 
   isok = isElemToEdge .OR. isElemToFace
   IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
     CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-          'isElemToEdge and isElemToFace are both .false. So, nothing to do.')
+                      'isElemToEdge and isElemToFace are both .false. '// &
+                      "So, nothing to do.")
+#endif
 
 #ifdef DEBUG_VER
     CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -251,11 +239,11 @@ SUBROUTINE STScalarFieldAssembleSurfaceSource( &
 
     CALL FEVariable_Set( &
       obj=forceVar, val=nbcValue(1:nbcValue_i, 1:nbcValue_j), &
-      rank=TypeFEVariableScalar, vartype=TypeFEVariableSpaceTime, &
+      RANK=TypeFEVariableScalar, vartype=TypeFEVariableSpaceTime, &
       scale=math%one, addContribution=math%no)
 
     CALL STForceVector_( &
-      testSpace=facetElemsd, testTime=timeelemsd, c=forceVar, &
+      testSpace=facetElemsd, testTime=timeElemsd, c=forceVar, &
       crank=TypeFEVariableScalar, ans=forceVec, nrow=forceVec_i, &
       ncol=forceVec_j)
 

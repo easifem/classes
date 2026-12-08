@@ -17,11 +17,18 @@
 
 SUBMODULE(AbstractDomain_Class) SetMethods
 USE FEDomainConnectivity_Class, ONLY: FEDomainConnectivity_
-USE CSRMatrix_Method, ONLY: CSRMatrix_SetSparsity => SetSparsity, &
-                            CSRMatrix_GetMatrixProp => GetMatrixProp
+USE CSRMatrix_Method, ONLY: CSRMatrix_SetSparsity => SetSparsity
+USE CSRMatrix_Method, ONLY: CSRMatrix_GetMatrixProp => GetMatrixProp
 USE Display_Method, ONLY: ToString, Display
 USE InputUtility, ONLY: Input
+USE ReallocateUtility, ONLY: Reallocate
+USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractDomain_Class@SetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -29,7 +36,21 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetShowTime
-obj%showTime = VALUE
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_SetShowTime()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  obj%showTime = VALUE
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_SetShowTime
 
 !----------------------------------------------------------------------------
@@ -38,34 +59,29 @@ END PROCEDURE obj_SetShowTime
 
 MODULE PROCEDURE obj_SetSparsity1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_SetSparsity1()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetSparsity1()"
 #endif
 
-CLASS(AbstractMesh_), POINTER :: meshptr
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
 #ifdef DEBUG_VER
-IF (.NOT. obj%isInit) THEN
-  CALL e%RaiseError(modName//"::"//myName//" - "// &
-                "[INTERNAL ERROR] :: Domain is not initiated, first initiate")
-  RETURN
-END IF
+  CALL AssertError1(obj%isInit, myName, "obj is not initiated.")
 #endif
 
-meshptr => obj%GetMeshPointer()
-CALL meshptr%SetSparsity(mat)
-CALL CSRMatrix_SetSparsity(mat)
-meshptr => NULL()
+  meshptr => obj%GetMeshPointer()
+  CALL meshptr%SetSparsity(mat)
+  CALL CSRMatrix_SetSparsity(mat)
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
-
 END PROCEDURE obj_SetSparsity1
 
 !----------------------------------------------------------------------------
@@ -74,64 +90,59 @@ END PROCEDURE obj_SetSparsity1
 
 MODULE PROCEDURE obj_SetSparsity2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_SetSparsity2()"
-INTEGER(I4B) :: ivar, nsd(SIZE(domains))
-LOGICAL(LGT) :: problem
+  CHARACTER(*), PARAMETER :: myName = "obj_SetSparsity2()"
+  INTEGER(I4B) :: ivar, tsize
+  INTEGER(I4B), ALLOCATABLE :: nsd(:)
+  LOGICAL(LGT) :: isok
 #endif
 
-CHARACTER(:), ALLOCATABLE :: matProp
+  CHARACTER(:), ALLOCATABLE :: matProp
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-#ifdef DEBUG_VER
 ! Check if domains are associated and initiated
+#ifdef DEBUG_VER
+  tsize = SIZE(domains)
+  CALL Reallocate(nsd, tsize)
 
-DO ivar = 1, SIZE(domains)
+  DO ivar = 1, tsize
 
-  problem = .NOT. ASSOCIATED(domains(ivar)%ptr)
-  IF (problem) THEN
-    CALL e%RaiseError(modName//"::"//myName//" - "// &
-           '[INTERNAL ERROR] :: domains('//Tostring(ivar)//') NOT ASSOCIATED')
-    RETURN
-  END IF
+    isok = ASSOCIATED(domains(ivar)%ptr)
+    CALL AssertError1(isok, myName, &
+                      'domains(' // Tostring(ivar) // ') NOT ASSOCIATED')
 
-  problem = .NOT. domains(ivar)%ptr%isInit
-  IF (problem) THEN
-    CALL e%RaiseError(modName//"::"//myName//" - "// &
-        '[INTERNAL ERROR] :: domains('//Tostring(ivar)//')%ptr NOT INITIATED')
-    RETURN
-  END IF
+    isok = domains(ivar)%ptr%isInit
+    CALL AssertError1(isok, myName, &
+                      'domains(' // Tostring(ivar) // ') NOT Initiated.')
 
-  nsd(ivar) = domains(ivar)%ptr%GetNSD()
+    nsd(ivar) = domains(ivar)%ptr%GetNSD()
 
-END DO
+  END DO
 
 ! NSD of all domains should be identical
-problem = ANY(nsd .NE. nsd(1))
-IF (problem) THEN
-  CALL e%RaiseError(modName//"::"//myName//" - "// &
-        '[INTERNAL ERROR] :: It seems that NSD of domains are not identical.')
-  RETURN
-END IF
+  isok = ALL(nsd .EQ. nsd(1))
+  CALL AssertError1(isok, myName, &
+                    'It seems that nsd of domains are not same.')
 
+  DEALLOCATE(nsd)
 #endif
 
-matProp = CSRMatrix_GetMatrixProp(mat)
+  matProp = CSRMatrix_GetMatrixProp(mat)
 
-IF (matProp .EQ. "RECTANGLE") THEN
-  CALL part2_obj_Set_sparsity2(domains=domains, mat=mat)
-ELSE
-  CALL part1_obj_Set_sparsity2(domains=domains, mat=mat)
-END IF
+  IF (matProp .EQ. "RECTANGLE") THEN
+    CALL part2_obj_Set_sparsity2(domains=domains, mat=mat)
+  ELSE
+    CALL part1_obj_Set_sparsity2(domains=domains, mat=mat)
+  END IF
 
-matProp = ""
+  matProp = ""
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
 
 END PROCEDURE obj_SetSparsity2
@@ -145,20 +156,19 @@ SUBROUTINE part1_obj_Set_sparsity2(domains, mat)
   TYPE(CSRMatrix_), INTENT(INOUT) :: mat
 
   ! internal variables
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "part1_obj_Set_sparsity2()"
+#endif
   INTEGER(I4B) :: ivar, jvar
   CLASS(AbstractDomain_), POINTER :: rowDomain, colDomain
   CLASS(AbstractMesh_), POINTER :: rowMesh, colMesh
   TYPE(FEDomainConnectivity_) :: domainConn
   INTEGER(I4B), POINTER :: nodeToNode(:)
-  LOGICAL(LGT) :: isdebug
-
-  isdebug = .FALSE.
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
-  CALL e%raiseInformation(modName//'::'//myName//' - '// &
-                          '[START]')
-  isdebug = .TRUE.
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
   ! nullify first for safety
@@ -169,24 +179,24 @@ SUBROUTINE part1_obj_Set_sparsity2(domains, mat)
 
   DO ivar = 1, SIZE(domains)
 
-    IF (isdebug) CALL Display("row domain = "//ToString(ivar))
-
     rowDomain => domains(ivar)%ptr
-    IF (.NOT. ASSOCIATED(rowDomain)) CYCLE
+    isok = ASSOCIATED(rowDomain)
+    IF (.NOT. isok) CYCLE
 
-    rowMesh => rowDomain%GetMeshPointer(dim=rowDomain%GetNSD())
-    IF (.NOT. ASSOCIATED(rowMesh)) CYCLE
+    rowMesh => rowDomain%GetMeshPointer(DIM=rowDomain%GetNSD())
+    isok = ASSOCIATED(rowMesh)
+    IF (.NOT. isok) CYCLE
     IF (rowMesh%isEmpty()) CYCLE
 
     DO jvar = 1, SIZE(domains)
 
-      IF (isdebug) CALL Display("col domain = "//ToString(jvar))
-
       colDomain => domains(jvar)%ptr
-      IF (.NOT. ASSOCIATED(colDomain)) CYCLE
+      isok = ASSOCIATED(colDomain)
+      IF (.NOT. isok) CYCLE
 
-      colMesh => colDomain%GetMeshPointer(dim=colDomain%GetNSD())
-      IF (.NOT. ASSOCIATED(colMesh)) CYCLE
+      colMesh => colDomain%GetMeshPointer(DIM=colDomain%GetNSD())
+      isok = ASSOCIATED(colMesh)
+      IF (.NOT. isok) CYCLE
       IF (colMesh%isEmpty()) CYCLE
 
       CALL domainConn%DEALLOCATE()
@@ -196,18 +206,20 @@ SUBROUTINE part1_obj_Set_sparsity2(domains, mat)
 
       CALL rowMesh%SetSparsity(mat=mat, colMesh=colMesh, &
                                nodeToNode=nodeToNode, ivar=ivar, jvar=jvar)
+
     END DO
   END DO
 
   CALL CSRMatrix_SetSparsity(mat)
-  NULLIFY (rowMesh, colMesh, rowDomain, colDomain, nodeToNode)
+
+  NULLIFY(rowMesh, colMesh, rowDomain, colDomain, nodeToNode)
+
   CALL domainConn%DEALLOCATE()
 
 #ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-
 END SUBROUTINE part1_obj_Set_sparsity2
 
 !----------------------------------------------------------------------------
@@ -219,17 +231,19 @@ SUBROUTINE part2_obj_Set_sparsity2(domains, mat)
   TYPE(CSRMatrix_), INTENT(INOUT) :: mat
 
   ! internal variables
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "part2_obj_Set_sparsity2()"
+#endif
   INTEGER(I4B), PARAMETER :: tvar = 2, ivar = 1, jvar = 1
   INTEGER(I4B) :: nsd(tvar), ii
   CLASS(AbstractMesh_), POINTER :: rowMesh, colMesh
   CLASS(AbstractDomain_), POINTER :: rowDomain, colDomain
   TYPE(FEDomainConnectivity_) :: domainConn
   INTEGER(I4B), POINTER :: nodeToNode(:)
-  LOGICAL(LGT) :: problem
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
@@ -243,32 +257,28 @@ SUBROUTINE part2_obj_Set_sparsity2(domains, mat)
   colDomain => domains(2)%ptr
 
 #ifdef DEBUG_VER
+  isok = ASSOCIATED(rowDomain)
+  CALL AssertError1(isok, myName, &
+                    "rowDomain is not associated.")
 
-  problem = (.NOT. ASSOCIATED(rowDomain)) .OR. (.NOT. ASSOCIATED(colDomain))
-
-  IF (problem) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[INTERNAL ERROR] :: rowMesh not ASSOCIATED')
-    RETURN
-  END IF
-
+  isok = ASSOCIATED(colDomain)
+  CALL AssertError1(isok, myName, &
+                    "colDomain is not associated.")
 #endif
 
   rowMesh => NULL()
   colMesh => NULL()
-  rowMesh => rowDomain%GetMeshPointer(dim=nsd(1))
-  colMesh => colDomain%GetMeshPointer(dim=nsd(2))
+  rowMesh => rowDomain%GetMeshPointer(DIM=nsd(1))
+  colMesh => colDomain%GetMeshPointer(DIM=nsd(2))
 
 #ifdef DEBUG_VER
+  isok = ASSOCIATED(rowMesh)
+  CALL AssertError1(isok, myName, &
+                    "rowMesh is not associated.")
 
-  problem = (.NOT. ASSOCIATED(rowMesh)) .OR. (.NOT. ASSOCIATED(colMesh))
-
-  IF (problem) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[INTERNAL ERROR] :: rowMesh or colMesh not ASSOCIATED')
-    RETURN
-  END IF
-
+  isok = ASSOCIATED(colMesh)
+  CALL AssertError1(isok, myName, &
+                    "colMesh is not associated.")
 #endif
 
   CALL domainConn%InitiateNodeToNodeData(domain1=rowDomain, &
@@ -276,19 +286,19 @@ SUBROUTINE part2_obj_Set_sparsity2(domains, mat)
   nodeToNode => domainConn%GetNodeToNodePointer()
 
   CALL rowMesh%SetSparsity(mat=mat, colMesh=colMesh, &
-                           nodeToNode=nodeToNode, ivar=ivar, jvar=jvar)
+                           nodeToNode=nodeToNode, ivar=ivar, &
+                           jvar=jvar)
 
   CALL CSRMatrix_SetSparsity(mat)
 
-  NULLIFY (rowMesh, colMesh, rowDomain, colDomain, nodeToNode)
+  NULLIFY(rowMesh, colMesh, rowDomain, colDomain, nodeToNode)
 
   CALL domainConn%DEALLOCATE()
 
 #ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-
 END SUBROUTINE part2_obj_Set_sparsity2
 
 !----------------------------------------------------------------------------
@@ -297,25 +307,24 @@ END SUBROUTINE part2_obj_Set_sparsity2
 
 MODULE PROCEDURE obj_SetTotalMedium
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_SetTotalMedium()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetTotalMedium()"
 #endif
 
-CLASS(AbstractMesh_), POINTER :: meshptr
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
-CALL meshptr%SetTotalMedium(n)
-meshptr => NULL()
+  meshptr => obj%GetMeshPointer(DIM=DIM)
+  CALL meshptr%SetTotalMedium(n)
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
-
 END PROCEDURE obj_SetTotalMedium
 
 !----------------------------------------------------------------------------
@@ -324,37 +333,33 @@ END PROCEDURE obj_SetTotalMedium
 
 MODULE PROCEDURE obj_SetMaterial
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_SetMaterial()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetMaterial()"
 #endif
 
-CLASS(AbstractMesh_), POINTER :: meshptr
-LOGICAL(LGT) :: isok
+  CLASS(AbstractMesh_), POINTER :: meshptr
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
-meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
+  meshptr => obj%GetMeshPointer(DIM=DIM)
 
 #ifdef DEBUG_VER
-isok = ASSOCIATED(meshptr)
-IF (.NOT. isok) THEN
-  CALL e%RaiseError(modName//'::obj_SetMaterial - '// &
-                    '[INTERNAL ERROR] :: meshptr not associated')
-  RETURN
-END IF
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, &
+                    "meshptr is not associated.")
 #endif
 
-CALL meshptr%SetMaterial(medium=medium, material=material, &
-                         entityNum=entityNum)
-meshptr => NULL()
+  CALL meshptr%SetMaterial(medium=medium, material=material, &
+                           entityNum=entityNum)
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
-
 END PROCEDURE obj_SetMaterial
 
 !----------------------------------------------------------------------------
@@ -363,168 +368,60 @@ END PROCEDURE obj_SetMaterial
 
 MODULE PROCEDURE obj_SetNodeCoord
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_SetNodeCoord1()"
-LOGICAL(LGT) :: problem
+  CHARACTER(*), PARAMETER :: myName = "obj_SetNodeCoord1()"
+  LOGICAL(LGT) :: problem, isok
 #endif
 
-REAL(DFP) :: scale0
-LOGICAL(LGT) :: add0
-INTEGER(I4B) :: ii, tnodes, nsd
+  REAL(DFP) :: scale0
+  LOGICAL(LGT) :: add0
+  INTEGER(I4B) :: ii, tnodes, nsd
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
 
 #ifdef DEBUG_VER
-problem = .NOT. ALLOCATED(obj%nodeCoord)
-IF (problem) THEN
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-           '[INTERNAL ERROR] :: AbstractDomain_::obj%nodeCoord not allocated')
-  RETURN
-END IF
+  isok = ALLOCATED(obj%nodeCoord)
+  CALL AssertError1(isok, myName, &
+                    "obj%nodeCoord not allocated.")
 
-problem = ALL(SHAPE(nodeCoord) .NE. SHAPE(obj%nodeCoord))
-IF (problem) THEN
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[INTERNAL ERROR] :: Shape of nodeCoord does not match '// &
-                    'with obj_::obj%nodeCoord')
-  RETURN
-END IF
+  CALL AssertError2(SIZE(nodeCoord, 1), SIZE(obj%nodeCoord, 1), myName, &
+                    "a=nrow in nodeCoord, b=nrow in obj%nodeCoord")
+
+  CALL AssertError2(SIZE(nodeCoord, 2), SIZE(obj%nodeCoord, 2), myName, &
+                    "a=ncol in nodeCoord, b=ncol in obj%nodeCoord")
 #endif
 
-scale0 = Input(option=scale, default=1.0_DFP)
-add0 = Input(option=addContribution, default=.FALSE.)
-tnodes = SIZE(nodeCoord, 2)
-nsd = obj%nsd
+  scale0 = Input(option=scale, DEFAULT=math%one)
+  add0 = Input(option=addContribution, DEFAULT=math%no)
+  tnodes = SIZE(nodeCoord, 2)
+  nsd = obj%nsd
 
-IF (add0) THEN
-  DO CONCURRENT(ii=1:tnodes)
-    obj%nodeCoord(1:nsd, ii) = nodeCoord(1:nsd, ii) * scale0 &
-                               + obj%nodeCoord(1:nsd, ii)
-  END DO
-  RETURN
-END IF
+  IF (add0) THEN
+    DO CONCURRENT(ii=1:tnodes)
+      obj%nodeCoord(1:nsd, ii) = nodeCoord(1:nsd, ii) * scale0 &
+        + obj%nodeCoord(1:nsd, ii)
+    END DO
+
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                            '[END] ')
+#endif
+
+    RETURN
+  END IF
 
 ! make do concurrent loop for setting obj%nodeCoord to nodeCoord
-DO CONCURRENT(ii=1:tnodes)
-  obj%nodeCoord(1:nsd, ii) = nodeCoord(1:nsd, ii)
-END DO
+  DO CONCURRENT(ii=1:tnodes)
+    obj%nodeCoord(1:nsd, ii) = nodeCoord(1:nsd, ii)
+  END DO
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
-
 END PROCEDURE obj_SetNodeCoord
-
-!----------------------------------------------------------------------------
-!                                                                 SetQuality
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_SetQuality
-CHARACTER(*), PARAMETER :: myName = "obj_SetQuality()"
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-! CLASS(Mesh_), POINTER :: meshptr
-! CHARACTER(*), PARAMETER :: myName = "obj_SetQuality"
-! REAL(DFP), ALLOCATABLE :: max_(:, :), min_(:, :)
-! INTEGER(I4B) :: tmesh, imesh, dim0
-!
-!
-! dim0 = Input(default=obj%nsd, option=dim)
-!
-! IF (PRESENT(dim) .AND. PRESENT(entityNum)) THEN
-!   meshptr => obj%GetMeshPointer(dim=dim, entityNum=entityNum)
-!   IF (meshptr%GetTotalElements() .EQ. 0) THEN
-!     CALL e%RaiseWarning(modName//'::'//myName//' - '// &
-!     & 'mesh if empty')
-!   ELSE
-!     CALL meshptr%SetQuality(&
-!       & measures=measures, &
-!       & max_measures=max_measures, &
-!       & min_measures=min_measures, &
-!       & nodeCoord=obj%nodeCoord, &
-!       & local_nptrs=obj%local_nptrs &
-!       & )
-!   END IF
-!   NULLIFY (meshptr)
-!   RETURN
-! END IF
-!
-! IF (PRESENT(dim) .AND. .NOT. PRESENT(entityNum)) THEN
-!   tmesh = obj%GetTotalMesh(dim=dim)
-!   CALL Reallocate(max_, SIZE(measures), tmesh)
-!   min_ = max_
-!
-!   DO imesh = 1, tmesh
-!     meshptr => obj%GetMeshPointer(dim=dim, entityNum=imesh)
-!     IF (meshptr%GetTotalElements() .EQ. 0) THEN
-!       max_(:, imesh) = -1 * MaxDFP
-!       min_(:, imesh) = MaxDFP
-!     ELSE
-!       CALL meshptr%SetQuality(&
-!         & measures=measures, &
-!         & max_measures=max_(:, imesh), &
-!         & min_measures=min_(:, imesh), &
-!         & nodeCoord=obj%nodeCoord, &
-!         & local_nptrs=obj%local_nptrs &
-!         & )
-!     END IF
-!   END DO
-!
-!   max_measures = MAXVAL(max_, dim=2)
-!   min_measures = MINVAL(min_, dim=2)
-!   NULLIFY (meshptr)
-!   DEALLOCATE (max_, min_)
-!   RETURN
-! END IF
-!
-! CALL e%RaiseError(modName//'::'//myName//' - '// &
-!   & 'No case found')
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-END PROCEDURE obj_SetQuality
-
-!----------------------------------------------------------------------------
-!                                                           SetTotalElements
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_SetTotalElements
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_SetTotalElements()"
-LOGICAL(LGT) :: isok
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-isok = indx .LT. SIZE(obj%tElements)
-CALL AssertError1(isok, myName, &
-                  "indx is out of bound, it should be between 0,1,2,3")
-#endif
-
-obj%tElements(indx) = VALUE
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-END PROCEDURE obj_SetTotalElements
 
 !----------------------------------------------------------------------------
 !

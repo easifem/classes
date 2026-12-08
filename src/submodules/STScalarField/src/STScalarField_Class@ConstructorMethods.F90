@@ -16,22 +16,20 @@
 !
 
 SUBMODULE(STScalarField_Class) ConstructorMethods
-USE FPL_Method, ONLY: GetValue, Set
-USE String_Class, ONLY: String
-USE AbstractNodeField_Class, ONLY: AbstractNodeFieldSetParam, &
-                                   AbstractNodeFieldInitiate, &
-                                   AbstractNodeFieldDeallocate
-
-USE ReallocateUtility, ONLY: Reallocate
-USE SafeSizeUtility, ONLY: SafeSize
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldDeallocate
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldInitiate
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldSetParam
 USE ArangeUtility, ONLY: Arange
 USE Display_Method, ONLY: ToString
+USE ReallocateUtility, ONLY: Reallocate
+USE SafeSizeUtility, ONLY: SafeSize
+USE String_Class, ONLY: String
+IMPLICIT NONE
 
 #ifdef DEBUG_VER
-USE Display_Method, ONLY: Display
+CHARACTER(*), PARAMETER :: modName = &
+                           "STScalarField_Class@ConstructorMethods.F90"
 #endif
-
-IMPLICIT NONE
 
 CONTAINS
 
@@ -39,9 +37,48 @@ CONTAINS
 !                                                                   Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Initiate4
+MODULE PROCEDURE obj_Initiate1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Initiate4()"
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate1()"
+#endif
+INTEGER(I4B) :: tsize, ii
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (obj%IsInitiated()) THEN
+  CALL obj%DEALLOCATE()
+END IF
+
+CALL AbstractNodeFieldInitiate( &
+  obj=obj, obj2=obj2, copyFull=copyFull, copyStructure=copyStructure, &
+  usePointer=usePointer)
+
+SELECT TYPE (obj2); CLASS IS (STScalarField_)
+  obj%timeCompo = obj2%timeCompo
+
+  tsize = SafeSize(obj2%idofs)
+  CALL Reallocate(obj%idofs, tsize)
+  DO ii = 1, tsize
+    obj%idofs(ii) = obj2%idofs(ii)
+  END DO
+END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate1
+
+!----------------------------------------------------------------------------
+!                                                                   Initiate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Initiate2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
 #endif
 
 CHARACTER(1) :: dof_names(1)
@@ -72,7 +109,7 @@ IF (.NOT. timeCompoMade) THEN
   isok = PRESENT(timeCompo)
   CALL AssertError1(isok, myName, "timeCompo is not present")
 #endif
-  dof_timeCompo(1) = timeCompo(1)
+  dof_timeCompo(1) = timeCompo
   timeCompoMade = .TRUE.
 END IF
 
@@ -90,48 +127,13 @@ dof_tPhysicalVarNames = 1_I4B
 CALL AbstractNodeFieldInitiate( &
   obj=obj, name=name, engine=engine, fieldType=fieldType, comm=comm, &
   local_n=local_n, global_n=global_n, fedof=fedof, timefedof=timefedof, &
-  storageFMT=MYSTORAGEFORMAT, spaceCompo=dof_spaceCompo, &
+  storageFMT=obj%GetStorageFMT(), spaceCompo=dof_spaceCompo, &
   isSpaceCompo=.TRUE., isSpaceCompoScalar=.TRUE., timeCompo=dof_timeCompo, &
   isTimeCompo=.TRUE., isTimeCompoScalar=.TRUE., &
   tPhysicalVarNames=dof_tPhysicalVarNames, physicalVarNames=dof_names, &
   isPhysicalVarNames=.TRUE., isPhysicalVarNamesScalar=.TRUE., &
   tSize=dof_tsize, tNodes=dof_tNodes, isTNodes=.TRUE., &
   isTNodesScalar=.TRUE., geofedof=geofedof)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_Initiate4
-
-!----------------------------------------------------------------------------
-!                                                                   Initiate
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_Initiate2
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
-#endif
-INTEGER(I4B) :: tsize, ii
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-CALL AbstractNodeFieldInitiate( &
-  obj=obj, obj2=obj2, copyFull=copyFull, copyStructure=copyStructure, &
-  usePointer=usePointer)
-
-SELECT TYPE (obj2); CLASS IS (STScalarField_)
-  obj%timeCompo = obj2%timeCompo
-
-  tsize = SafeSize(obj2%idofs)
-  CALL Reallocate(obj%idofs, tsize)
-  DO ii = 1, tsize
-    obj%idofs(ii) = obj2%idofs(ii)
-  END DO
-END SELECT
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -144,9 +146,23 @@ END PROCEDURE obj_Initiate2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Deallocate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%timeCompo = 0_I4B
 IF (ALLOCATED(obj%idofs)) DEALLOCATE (obj%idofs)
 CALL AbstractNodeFieldDeallocate(obj)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------
@@ -162,16 +178,10 @@ END PROCEDURE obj_Final
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Deallocate_Ptr_Vector
-INTEGER(I4B) :: ii
-IF (ALLOCATED(obj)) THEN
-  DO ii = 1, SIZE(obj)
-    IF (ASSOCIATED(obj(ii)%ptr)) THEN
-      CALL obj(ii)%ptr%DEALLOCATE()
-      obj(ii)%ptr => NULL()
-    END IF
-  END DO
-  DEALLOCATE (obj)
-END IF
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate_Ptr_Vector()"
+#endif
+#include "../../include/deallocate_vector_ptr.F90"
 END PROCEDURE obj_Deallocate_Ptr_Vector
 
 !----------------------------------------------------------------------------

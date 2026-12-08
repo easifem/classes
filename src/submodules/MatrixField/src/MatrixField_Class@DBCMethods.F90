@@ -15,14 +15,18 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(MatrixField_Class) DBCMethods
-USE ReallocateUtility, ONLY: Reallocate
 USE CSRMatrix_Method, ONLY: CSRMatrix_GetSubMatrix => GetSubMatrix
 USE CSRMatrix_Method, ONLY: CSRMatrix_Matvec => Matvec
 USE CSRMatrix_Method, ONLY: CSRMatrix_ApplyDBC => ApplyDBC
 USE Display_Method, ONLY: ToString
-USE BaseType, ONLY: math => TypeMathOpt
-
+USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "MatrixField_Class@DBCMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -41,6 +45,13 @@ LOGICAL(LGT), PARAMETER :: isExpand = .TRUE.
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
+#endif
+
+! rows and columns of a rectangle matrix belong to different fields
+#ifdef DEBUG_VER
+isok = .NOT. obj%isRectangle
+CALL AssertError1(isok, myName, &
+                  "This routine is not for a rectangle matrix")
 #endif
 
 isDBCPtrsPresent = PRESENT(dbcPtrs)
@@ -100,31 +111,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_ApplyDirichletBC1
-
-!----------------------------------------------------------------------------
-!                                                             GetDBCSubMat
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetDirichletBCSubMat
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetDirichletBCSubMat()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_GetDirichletBCSubMat
 
 !----------------------------------------------------------------------------
 !                                                       ApplyDBCToRHS
