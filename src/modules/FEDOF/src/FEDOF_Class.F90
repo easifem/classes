@@ -318,6 +318,8 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalActiveCells => &
     obj_GetTotalActiveCells
   !! Returns the total number of active cells in the mesh.
+  PROCEDURE, PUBLIC, PASS(obj) :: GetIsBrokenSpace => obj_GetIsBrokenSpace
+  !! Get isBrokenSpace
 
   !@SetSparsityMethods
   PROCEDURE, PRIVATE, PASS(obj) :: SetSparsity1 => obj_SetSparsity1
@@ -4050,6 +4052,23 @@ INTERFACE
     INTEGER(I4B) :: ans
     !! total number of active cells in fedof.
   END FUNCTION obj_GetTotalActiveCells
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                GetIsBrokenSpace@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-11
+! summary: Get IsBrokenSpace
+
+INTERFACE
+  MODULE FUNCTION obj_GetIsBrokenSpace(obj) RESULT(ans)
+    CLASS(FEDOF_), INTENT(IN) :: obj
+    !! FEDOF object
+    LOGICAL(LGT) :: ans
+    !! Is broken space.
+  END FUNCTION obj_GetIsBrokenSpace
 END INTERFACE
 
 !----------------------------------------------------------------------------

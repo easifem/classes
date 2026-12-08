@@ -20,6 +20,7 @@ USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
 USE BaseType, ONLY: ElemShapeData_, QuadraturePoint_
 USE BaseType, ONLY: math => TypeMathOpt
+USE BaseType, ONLY: TypeMeshOpt
 USE Display_Method, ONLY: Display, ToString
 USE ElemShapeData_Method, ONLY: ElemShapeData_Deallocate => DEALLOCATE
 USE InputUtility, ONLY: Input
@@ -42,9 +43,12 @@ MODULE PROCEDURE obj_GetNodeNumber
 CHARACTER(*), PARAMETER :: myName = "obj_GetNodeNumber()"
 #endif
 
-INTEGER(I4B) :: mysize, localCellNumber, localFaceNumber, ii, &
-                localEdgeNumber, jj, indx(1)
+#ifdef DEBUG_VER
 LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: mysize, localCellNumber, localFaceNumber, ii, &
+                localEdgeNumber
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -57,30 +61,21 @@ CALL AssertError1(isok, myName, &
                   'AbstractBC_::obj%dom is not associated!')
 #endif
 
-! Vertex nodes
-tsize = 0
-CALL obj%boundary%GetNodeNum(dom=obj%dom, ans=nodenum, tsize=mysize)
-tsize = tsize + mysize
+CALL obj%SetElemToLocalBoundary()
 
+! Vertex nodes
+CALL GetBoundaryVertexDOF(obj=obj, fedof=fedof, nodeNum=nodeNum, tsize=tsize)
 iNodeOnNode = 1
 iNodeOnFace = tsize + 1
-
-DO ii = 1, tsize
-  CALL fedof%GetVertexDOF( &
-    globalNode=nodenum(ii), ans=indx, islocal=math%no, tsize=jj)
-  nodenum(ii) = indx(1)
-END DO
-
-CALL obj%SetElemToLocalBoundary()
 
 ! Face nodes
 DO ii = 1, obj%tElemToFace
   CALL obj%GetElemToFace(indx=ii, localFaceNumber=localFaceNumber, &
                          localCellNumber=localCellNumber)
 
-  CALL fedof%GetFaceDOF( &
-    globalElement=localCellNumber, localFaceNumber=localFaceNumber, &
-    ans=nodenum(tsize + 1:), tsize=mysize, islocal=math%yes)
+  CALL GetBoundaryFaceDOF( &
+    fedof=fedof, localCellNumber=localCellNumber, &
+    localFaceNumber=localFaceNumber, ans=nodeNum(tsize + 1:), tsize=mysize)
 
   tsize = tsize + mysize
 END DO
@@ -182,13 +177,13 @@ SUBROUTINE Get1WithUserFunction(obj, fedof, geofedof, nodeNum, nodalValue, &
 #endif
 
   INTEGER(I4B) :: iel, localFaceNumber, localCellNumber, mysize, &
-                  iNodeOnNode, iNodeOnFace, iNodeOnEdge, ii, jj, indx(1), &
+                  iNodeOnNode, iNodeOnFace, iNodeOnEdge, ii, jj, &
                   localEdgeNumber, xij_i, xij_j, max_fedof_con, &
                   max_fedof_quad, max_geofedof_con
 
   REAL(DFP) :: args(4), times0
   REAL(DFP), ALLOCATABLE :: massMat(:, :), funcValue(:), ans(:), xij(:, :)
-  INTEGER(I4B), ALLOCATABLE :: ipiv(:)
+  INTEGER(I4B), ALLOCATABLE :: ipiv(:), localNode(:)
 
   LOGICAL(LGT) :: isok
   CLASS(AbstractMesh_), POINTER :: cellMesh
@@ -201,7 +196,6 @@ SUBROUTINE Get1WithUserFunction(obj, fedof, geofedof, nodeNum, nodalValue, &
                           '[START] ')
 #endif
 
-  nrow = 0
   ncol = 1
   max_geofedof_con = geofedof%GetMaxTotalConnectivity()
   max_fedof_con = fedof%GetMaxTotalConnectivity()
@@ -215,17 +209,13 @@ SUBROUTINE Get1WithUserFunction(obj, fedof, geofedof, nodeNum, nodalValue, &
   CALL Reallocate(ans, max_fedof_con)
   CALL Reallocate(xij, 3, max_geofedof_con)
 
+  CALL obj%SetElemToLocalBoundary()
+
   ! Vertex nodes and values
-  CALL obj%boundary%GetnodeNum(dom=obj%dom, ans=nodeNum, tsize=mysize)
-  nrow = nrow + mysize
+  CALL GetBoundaryVertexDOF(obj=obj, fedof=fedof, nodeNum=nodeNum, &
+                            tsize=nrow, localNode=localNode)
   iNodeOnNode = 1
   iNodeOnFace = nrow + 1
-
-  DO ii = 1, nrow
-    CALL fedof%GetVertexDOF( &
-      globalNode=nodeNum(ii), ans=indx, islocal=math%no, tsize=jj)
-    nodeNum(ii) = indx(1)
-  END DO
 
   cellMesh => obj%dom%GetMeshPointer()
 
@@ -233,19 +223,24 @@ SUBROUTINE Get1WithUserFunction(obj, fedof, geofedof, nodeNum, nodalValue, &
   args(4) = times0
   DO ii = 1, nrow
     CALL cellMesh%GetNodeCoord( &
-      nodeCoord=args, tsize=jj, globalNode=nodeNum(ii), islocal=math%yes)
+      nodeCoord=args, tsize=jj, globalNode=localNode(ii), islocal=math%yes)
 
     CALL obj%func%Get(val=ans(1), args=args)
     nodalValue(ii, 1) = ans(1)
   END DO
 
-  CALL obj%SetElemToLocalBoundary()
-
   ! Face nodes and values
-  DO iel = 1, obj%tElemToFace
+  faceLoop: DO iel = 1, obj%tElemToFace
 
     CALL obj%GetElemToFace(indx=iel, localFaceNumber=localFaceNumber, &
                            localCellNumber=localCellNumber)
+
+    CALL GetBoundaryFaceDOF( &
+      fedof=fedof, localCellNumber=localCellNumber, &
+      localFaceNumber=localFaceNumber, ans=nodeNum(nrow + 1:), tsize=mysize)
+
+    ! no values to compute when the face has no interior DOF
+    IF (mysize .EQ. 0) CYCLE faceLoop
 
     CALL fedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
     feptr => fedof%GetFEPointer(globalElement=localCellNumber, &
@@ -273,12 +268,8 @@ SUBROUTINE Get1WithUserFunction(obj, fedof, geofedof, nodeNum, nodalValue, &
 
     nodalValue(nrow + 1:nrow + jj, 1) = ans(1:jj)
 
-    CALL fedof%GetFaceDOF( &
-      globalElement=localCellNumber, localFaceNumber=localFaceNumber, &
-      ans=nodeNum(nrow + 1:), tsize=mysize, islocal=math%yes)
-
     nrow = nrow + mysize
-  END DO
+  END DO faceLoop
 
   ! Edge nodes
   iNodeOnEdge = nrow + 1
@@ -437,33 +428,36 @@ SUBROUTINE Get1ConstantValue(obj, fedof, geofedof, nodeNum, nodalValue, &
   CALL Reallocate(ans, indx(1))
   CALL Reallocate(funcValue, indx(2))
 
-  nrow = 0
   ncol = 1
 
   constValue = obj%nodalValue(1, 1)
 
+  CALL obj%SetElemToLocalBoundary()
+
   ! Vertex nodes and values
-  CALL obj%boundary%GetNodeNum(dom=obj%dom, ans=nodeNum, tsize=mysize)
-  nrow = nrow + mysize
+  CALL GetBoundaryVertexDOF(obj=obj, fedof=fedof, nodeNum=nodeNum, &
+                            tsize=nrow)
   iNodeOnNode = 1
   iNodeOnFace = nrow + 1
 
   DO ii = 1, nrow
-    CALL fedof%GetVertexDOF( &
-      globalNode=nodeNum(ii), ans=indx, islocal=math%no, tsize=jj)
-    nodeNum(ii) = indx(1)
     nodalValue(ii, 1) = constValue
   END DO
 
   cellMesh => obj%dom%GetMeshPointer()
 
-  CALL obj%SetElemToLocalBoundary()
-
   ! Face nodes and values
-  DO iel = 1, obj%tElemToFace
+  faceLoop: DO iel = 1, obj%tElemToFace
     CALL obj%GetElemToFace( &
       indx=iel, localFaceNumber=localFaceNumber, &
       localCellNumber=localCellNumber)
+
+    CALL GetBoundaryFaceDOF(fedof=fedof, localCellNumber=localCellNumber, &
+                            localFaceNumber=localFaceNumber, &
+                            ans=nodeNum(nrow + 1:), tsize=mysize)
+
+    ! no values to compute when the face has no interior DOF
+    IF (mysize .EQ. 0) CYCLE faceLoop
 
     CALL fedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
     feptr => fedof%GetFEPointer( &
@@ -492,12 +486,8 @@ SUBROUTINE Get1ConstantValue(obj, fedof, geofedof, nodeNum, nodalValue, &
       nodalValue(nrow + ii, 1) = constValue * ans(ii)
     END DO
 
-    CALL fedof%GetFaceDOF( &
-      globalElement=localCellNumber, localFaceNumber=localFaceNumber, &
-      ans=nodeNum(nrow + 1:), tsize=mysize, islocal=math%yes)
-
     nrow = nrow + mysize
-  END DO
+  END DO faceLoop
 
   ! Edge nodes
   iNodeOnEdge = nrow + 1
@@ -598,8 +588,8 @@ END SUBROUTINE Get1SpaceValue
 !                                                               Get1TimeValue
 !----------------------------------------------------------------------------
 
-SUBROUTINE Get1TimeValue( &
-  obj, fedof, geofedof, nodeNum, nodalValue, nrow, ncol)
+SUBROUTINE Get1TimeValue(obj, fedof, geofedof, nodeNum, nodalValue, &
+                         nrow, ncol)
   CLASS(AbstractBC_), INTENT(INOUT) :: obj
   !! Boundary condition
   CLASS(FEDOF_), INTENT(INOUT) :: fedof, geofedof
@@ -1022,7 +1012,7 @@ SUBROUTINE Get2WithUserFunction( &
   REAL(DFP) :: args(4)
   REAL(DFP), ALLOCATABLE :: massMat(:, :), funcValue(:, :), ans(:, :), &
                             xij(:, :), temp(:)
-  INTEGER(I4B), ALLOCATABLE :: ipiv(:)
+  INTEGER(I4B), ALLOCATABLE :: ipiv(:), localNode(:)
   LOGICAL(LGT) :: isok
   CLASS(AbstractMesh_), POINTER :: cellMesh
   CLASS(AbstractFE_), POINTER :: feptr, geofeptr
@@ -1036,7 +1026,6 @@ SUBROUTINE Get2WithUserFunction( &
                           '[START] ')
 #endif
 
-  nrow = 0
   ncol = timefedof%GetTotalDOF()
   tTimes = SIZE(times)
   indx(1) = geofedof%GetMaxTotalConnectivity() ! max_geofedof_con
@@ -1056,17 +1045,13 @@ SUBROUTINE Get2WithUserFunction( &
   jj = indx(5)
   CALL Reallocate(funcValue, ii, jj)
 
+  CALL obj%SetElemToLocalBoundary()
+
   ! Vertex nodes and values
-  CALL obj%boundary%GetnodeNum(dom=obj%dom, ans=nodeNum, tsize=mysize)
-  nrow = nrow + mysize
+  CALL GetBoundaryVertexDOF(obj=obj, fedof=fedof, nodeNum=nodeNum, &
+                            tsize=nrow, localNode=localNode)
   iNodeOnNode = 1
   iNodeOnFace = nrow + 1
-
-  DO ii = 1, nrow
-    CALL fedof%GetVertexDOF( &
-      globalNode=nodeNum(ii), ans=indx, islocal=math%no, tsize=jj)
-    nodeNum(ii) = indx(1)
-  END DO
 
   cellMesh => obj%dom%GetMeshPointer()
 
@@ -1079,7 +1064,7 @@ SUBROUTINE Get2WithUserFunction( &
   args = 0.0_DFP
   DO ii = 1, nrow
     CALL cellMesh%GetNodeCoord( &
-      nodeCoord=args, tsize=jj, globalNode=nodeNum(ii), islocal=math%yes)
+      nodeCoord=args, tsize=jj, globalNode=localNode(ii), islocal=math%yes)
 
     DO itimes = 1, tTimes
       args(4) = times(itimes)
@@ -1098,13 +1083,18 @@ SUBROUTINE Get2WithUserFunction( &
 
   END DO
 
-  CALL obj%SetElemToLocalBoundary()
-
   ! Face nodes and values
-  DO iel = 1, obj%tElemToFace
+  faceLoop: DO iel = 1, obj%tElemToFace
 
     CALL obj%GetElemToFace(indx=iel, localFaceNumber=localFaceNumber, &
                            localCellNumber=localCellNumber)
+
+    CALL GetBoundaryFaceDOF( &
+      fedof=fedof, localCellNumber=localCellNumber, &
+      localFaceNumber=localFaceNumber, ans=nodeNum(nrow + 1:), tsize=mysize)
+
+    ! no values to compute when the face has no interior DOF
+    IF (mysize .EQ. 0) CYCLE faceLoop
 
     CALL fedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
     feptr => fedof%GetFEPointer( &
@@ -1138,12 +1128,8 @@ SUBROUTINE Get2WithUserFunction( &
       END DO
     END DO
 
-    CALL fedof%GetFaceDOF( &
-      globalElement=localCellNumber, localFaceNumber=localFaceNumber, &
-      ans=nodeNum(nrow + 1:), tsize=mysize, islocal=math%yes)
-
     nrow = nrow + mysize
-  END DO
+  END DO faceLoop
 
   ! Edge nodes
   iNodeOnEdge = nrow + 1
@@ -1314,7 +1300,6 @@ SUBROUTINE Get2ConstantValue( &
 
   constValue = obj%nodalValue(1, 1)
 
-  nrow = 0
   ncol = timefedof%GetTotalDOF()
 
   tTimes = SIZE(times)
@@ -1335,17 +1320,13 @@ SUBROUTINE Get2ConstantValue( &
   jj = indx(5)
   CALL Reallocate(funcValue, ii, jj)
 
+  CALL obj%SetElemToLocalBoundary()
+
   ! Vertex nodes and values
-  CALL obj%boundary%GetnodeNum(dom=obj%dom, ans=nodeNum, tsize=mysize)
-  nrow = nrow + mysize
+  CALL GetBoundaryVertexDOF(obj=obj, fedof=fedof, nodeNum=nodeNum, &
+                            tsize=nrow)
   iNodeOnNode = 1
   iNodeOnFace = nrow + 1
-
-  DO ii = 1, nrow
-    CALL fedof%GetVertexDOF( &
-      globalNode=nodeNum(ii), ans=indx, islocal=math%no, tsize=jj)
-    nodeNum(ii) = indx(1)
-  END DO
 
   cellMesh => obj%dom%GetMeshPointer()
 
@@ -1371,14 +1352,19 @@ SUBROUTINE Get2ConstantValue( &
 
   END DO
 
-  CALL obj%SetElemToLocalBoundary()
-
   ! Face nodes and values
-  DO iel = 1, obj%tElemToFace
+  faceLoop: DO iel = 1, obj%tElemToFace
 
     CALL obj%GetElemToFace( &
       indx=iel, localFaceNumber=localFaceNumber, &
       localCellNumber=localCellNumber)
+
+    CALL GetBoundaryFaceDOF( &
+      fedof=fedof, localCellNumber=localCellNumber, &
+      localFaceNumber=localFaceNumber, ans=nodeNum(nrow + 1:), tsize=mysize)
+
+    ! no values to compute when the face has no interior DOF
+    IF (mysize .EQ. 0) CYCLE faceLoop
 
     CALL fedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
     feptr => fedof%GetFEPointer( &
@@ -1412,12 +1398,8 @@ SUBROUTINE Get2ConstantValue( &
       END DO
     END DO
 
-    CALL fedof%GetFaceDOF( &
-      globalElement=localCellNumber, localFaceNumber=localFaceNumber, &
-      ans=nodeNum(nrow + 1:), tsize=mysize, islocal=math%yes)
-
     nrow = nrow + mysize
-  END DO
+  END DO faceLoop
 
   ! Edge nodes
   iNodeOnEdge = nrow + 1
@@ -1762,7 +1744,244 @@ SUBROUTINE Get2SpaceTimeValue(obj, fedof, geofedof, timefedof, nodeNum, &
 END SUBROUTINE Get2SpaceTimeValue
 
 !----------------------------------------------------------------------------
+!                                                       GetBoundaryVertexDOF
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-11
+! summary: Get the vertex DOFs on the boundary
 !
+! In a conforming space these are the DOFs of the boundary vertices.
+!
+! In a broken space a mesh vertex owns no DOF. The DOFs are then taken
+! from the boundary cells: each boundary face gives the two vertex DOFs
+! of its own cell. A cell of order zero gives no DOF.
+!
+! Call SetElemToLocalBoundary before this routine.
+
+SUBROUTINE GetBoundaryVertexDOF(obj, fedof, nodeNum, tsize, localNode)
+  CLASS(AbstractBC_), INTENT(INOUT) :: obj
+  !! Abstract boundary condition
+  CLASS(FEDOF_), INTENT(INOUT) :: fedof
+  !! Degree of freedom
+  INTEGER(I4B), INTENT(INOUT) :: nodeNum(:)
+  !! DOF numbers
+  INTEGER(I4B), INTENT(OUT) :: tsize
+  !! Total size of data written in nodeNum
+  INTEGER(I4B), ALLOCATABLE, OPTIONAL, INTENT(INOUT) :: localNode(:)
+  !! Mesh-local node number of each DOF; it is reallocated
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "GetBoundaryVertexDOF()"
+  LOGICAL(LGT) :: isok
+#endif
+
+  INTEGER(I4B) :: ii, jj, localCellNumber, localFaceNumber, indx(1), &
+                  facetCon(TypeMeshOpt%maxCon), pos(2), tVertices
+  INTEGER(I4B), ALLOCATABLE :: cellDOF(:), node(:)
+  LOGICAL(LGT) :: isBrokenSpace
+  CLASS(AbstractMesh_), POINTER :: mesh
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  isBrokenSpace = fedof%GetIsBrokenSpace()
+
+  IF (.NOT. isBrokenSpace) THEN
+
+    CALL obj%boundary%GetNodeNum(dom=obj%dom, ans=nodeNum, tsize=tsize)
+
+    DO ii = 1, tsize
+      CALL fedof%GetVertexDOF(globalNode=nodeNum(ii), ans=indx, &
+                              islocal=math%no, tsize=jj)
+      nodeNum(ii) = indx(1)
+    END DO
+
+    ! the vertex DOF number is the mesh-local node number
+    IF (PRESENT(localNode)) localNode = nodeNum(1:tsize)
+
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
+    RETURN
+  END IF
+
+#ifdef DEBUG_VER
+  isok = obj%tElemToFace .GT. 0
+  CALL AssertError1(isok, myName, &
+                    "In a broken space the boundary should be selected by"// &
+                    " the mesh-id of the boundary faces.")
+
+  isok = obj%dom%GetNSD() .EQ. 2
+  CALL AssertError1(isok, myName, &
+                    "Broken space is implemented for 2D only.")
+#endif
+
+  mesh => obj%dom%GetMeshPointer()
+  CALL Reallocate(cellDOF, fedof%GetMaxTotalConnectivity())
+  CALL Reallocate(node, 2 * obj%tElemToFace)
+
+  tsize = 0
+  faceLoop: DO ii = 1, obj%tElemToFace
+    CALL obj%GetElemToFace(indx=ii, localFaceNumber=localFaceNumber, &
+                           localCellNumber=localCellNumber)
+
+    IF (GetOrderOfCell(fedof, localCellNumber) .LT. 1) CYCLE faceLoop
+
+    CALL fedof%GetCellDOF(globalCell=localCellNumber, ans=cellDOF, &
+                          tsize=jj, islocal=math%yes)
+
+    CALL mesh%GetFacetConnectivity_(globalElement=localCellNumber, &
+                                    iface=localFaceNumber, ans=facetCon, &
+                                    tsize=jj, islocal=math%yes)
+
+    tVertices = mesh%GetTotalVertexNodes(globalElement=localCellNumber, &
+                                         islocal=math%yes)
+
+    pos(1) = localFaceNumber
+    pos(2) = MOD(localFaceNumber, tVertices) + 1
+
+    DO jj = 1, 2
+      tsize = tsize + 1
+      nodeNum(tsize) = cellDOF(pos(jj))
+      node(tsize) = mesh%GetLocalNodeNumber(globalNode=facetCon(jj), &
+                                            islocal=math%no)
+    END DO
+  END DO faceLoop
+
+  IF (PRESENT(localNode)) localNode = node(1:tsize)
+
+  DEALLOCATE (cellDOF, node)
+  NULLIFY (mesh)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE GetBoundaryVertexDOF
+
+!----------------------------------------------------------------------------
+!                                                         GetBoundaryFaceDOF
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-11
+! summary: Get the face-interior DOFs of a boundary face
+!
+! In a broken space a mesh face owns no DOF. The DOFs are then taken from
+! the block of the cell. The block of a 2D cell of order p with n vertices
+! has n vertex DOFs, then p - 1 DOFs for each face, then the interior
+! DOFs.
+
+SUBROUTINE GetBoundaryFaceDOF(fedof, localCellNumber, localFaceNumber, &
+                              ans, tsize)
+  CLASS(FEDOF_), INTENT(INOUT) :: fedof
+  !! Degree of freedom
+  INTEGER(I4B), INTENT(IN) :: localCellNumber
+  !! Local cell number
+  INTEGER(I4B), INTENT(IN) :: localFaceNumber
+  !! Local face number in the cell
+  INTEGER(I4B), INTENT(INOUT) :: ans(:)
+  !! DOF numbers
+  INTEGER(I4B), INTENT(OUT) :: tsize
+  !! Total size of data written in ans
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "GetBoundaryFaceDOF()"
+#endif
+
+  INTEGER(I4B) :: ii, jj, offset
+  INTEGER(I4B), ALLOCATABLE :: cellDOF(:)
+  LOGICAL(LGT) :: isBroken
+  CLASS(AbstractMesh_), POINTER :: mesh
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  isBroken = fedof%GetIsBrokenSpace()
+
+  IF (.NOT. isBroken) THEN
+
+    CALL fedof%GetFaceDOF(globalElement=localCellNumber, &
+                          localFaceNumber=localFaceNumber, &
+                          ans=ans, tsize=tsize, islocal=math%yes)
+
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
+    RETURN
+  END IF
+
+  tsize = MAX(GetOrderOfCell(fedof, localCellNumber) - 1, 0)
+
+  IF (tsize .GT. 0) THEN
+    mesh => fedof%GetMeshPointer()
+    CALL Reallocate(cellDOF, fedof%GetMaxTotalConnectivity())
+    CALL fedof%GetCellDOF(globalCell=localCellNumber, ans=cellDOF, &
+                          tsize=jj, islocal=math%yes)
+
+    offset = mesh%GetTotalVertexNodes(globalElement=localCellNumber, &
+                                      islocal=math%yes)
+    offset = offset + (localFaceNumber - 1) * tsize
+
+    DO ii = 1, tsize
+      ans(ii) = cellDOF(offset + ii)
+    END DO
+
+    DEALLOCATE (cellDOF)
+    NULLIFY (mesh)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE GetBoundaryFaceDOF
+
+!----------------------------------------------------------------------------
+!                                                             GetOrderOfCell
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-11
+! summary: Get the order of a cell
+
+FUNCTION GetOrderOfCell(fedof, localCellNumber) RESULT(ans)
+  CLASS(FEDOF_), INTENT(IN) :: fedof
+  !! Degree of freedom
+  INTEGER(I4B), INTENT(IN) :: localCellNumber
+  !! Local cell number
+  INTEGER(I4B) :: ans
+  !! Order of the cell
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "GetOrderOfCell()"
+#endif
+  INTEGER(I4B) :: temp(1), tsize
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  CALL fedof%GetCellOrder(ans=temp, tsize=tsize, islocal=math%yes, &
+                          globalElement=localCellNumber)
+  ans = temp(1)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END FUNCTION GetOrderOfCell
+
+!----------------------------------------------------------------------------
+!                                                              Include error
 !----------------------------------------------------------------------------
 
 #include "../../include/errors.F90"

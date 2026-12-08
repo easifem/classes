@@ -16,6 +16,7 @@
 
 SUBMODULE(AbstractBC_Class) GetMethods
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
+USE BaseType, ONLY: math => TypeMathOpt
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 IMPLICIT NONE
@@ -173,8 +174,8 @@ LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: ii, localFaceNumber, localEdgeNumber, localCellNumber, &
-                mysize
-LOGICAL(LGT), PARAMETER :: yes = .TRUE.
+                mysize, cellOrder(1)
+LOGICAL(LGT) :: isBroken
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -188,10 +189,30 @@ CALL AssertError1(isok, myName, &
 #endif
 
 ans = 0
-mysize = obj%boundary%GetTotalNodeNum(dom=obj%dom)
-ans = ans + mysize
 
 CALL obj%SetElemToLocalBoundary()
+
+! In a broken space the mesh vertices and faces own no DOF. A boundary
+! face has order + 1 DOFs of its cell (no DOF if order is zero).
+isBroken = fedof%GetIsBrokenSpace()
+IF (isBroken) THEN
+  DO ii = 1, obj%tElemToFace
+    CALL obj%GetElemToFace(indx=ii, localCellNumber=localCellNumber, &
+                           localFaceNumber=localFaceNumber)
+    CALL fedof%GetCellOrder(ans=cellOrder, tsize=mysize, islocal=math%yes, &
+                            globalElement=localCellNumber)
+    IF (cellOrder(1) .GT. 0) ans = ans + cellOrder(1) + 1
+  END DO
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+mysize = obj%boundary%GetTotalNodeNum(dom=obj%dom)
+ans = ans + mysize
 
 DO ii = 1, obj%tElemToFace
   CALL obj%GetElemToFace(indx=ii, localCellNumber=localCellNumber, &
@@ -199,7 +220,7 @@ DO ii = 1, obj%tElemToFace
 
   mysize = fedof%GetTotalFaceDOF( &
            globalElement=localCellNumber, &
-           localFaceNumber=localFaceNumber, islocal=yes)
+           localFaceNumber=localFaceNumber, islocal=math%yes)
   ans = ans + mysize
 END DO
 
@@ -209,7 +230,7 @@ DO ii = 1, obj%tElemToEdge
 
   mysize = fedof%GetTotalEdgeDOF( &
            globalElement=localCellNumber, &
-           localEdgeNumber=localEdgeNumber, islocal=yes)
+           localEdgeNumber=localEdgeNumber, islocal=math%yes)
 
   ans = ans + mysize
 END DO

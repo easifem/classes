@@ -852,6 +852,23 @@ END INTERFACE
 !# Get
 !
 ! This method calls GetH1Lagrange or GetH1Hierarchical methods
+!
+! In a broken space the mesh vertices and faces own no DOF. The method then
+! uses the DOFs of the boundary cells that are on the boundary faces. A
+! vertex shared by two boundary faces is listed for each face. A cell of
+! order zero has no DOF on its faces.
+!
+! In a broken space the following limits apply:
+!
+! - the mesh should be two dimensional,
+! - the boundary should be selected by the mesh id of its faces.
+!
+! Changes:
+!   - 2026-12-11: Support broken spaces.
+!
+! Examples
+!
+! - [test 1](|classes|DirichletBC/examples/Get_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Get1(obj, fedof, geofedof, nodeNum, nodalValue, &
@@ -884,6 +901,23 @@ END INTERFACE
 !# Get
 !
 ! This method calls GetH1Lagrange or GetH1Hierarchical methods
+!
+! In a broken space the mesh vertices and faces own no DOF. The method then
+! uses the DOFs of the boundary cells that are on the boundary faces. A
+! vertex shared by two boundary faces is listed for each face. A cell of
+! order zero has no DOF on its faces.
+!
+! In a broken space the following limits apply:
+!
+! - the mesh should be two dimensional,
+! - the boundary should be selected by the mesh id of its faces.
+!
+! Changes:
+!   - 2026-12-11: Support broken spaces.
+!
+! Examples
+!
+! - [test 1](|classes|DirichletBC/examples/Get_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Get2(obj, fedof, geofedof, timefedof, nodeNum, &
@@ -928,6 +962,17 @@ END INTERFACE
 !    elemToFace, and call fedof%GetTotalFaceDOF
 ! 4. Start a loop for tElemToEdge, get the localCellNum and localEdgeNum from
 !    elemToEdge,
+!
+! In a broken space each boundary face has order + 1 DOFs, or no DOF if the
+! order of its cell is zero. Vertices shared by two boundary faces are
+! counted for each face.
+!
+! Changes:
+!   - 2026-12-11: Support broken spaces.
+!
+! Examples
+!
+! - [test 1](|classes|DirichletBC/examples/Get_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalNodeNum(obj, fedof) RESULT(ans)
@@ -1247,6 +1292,23 @@ END INTERFACE
 !
 ! This method returns the nodeNum and tsize
 ! It calls GetH1Lagrange or GetH1Hierarchical methods
+!
+! In a broken space the mesh vertices and faces own no DOF. The method then
+! uses the DOFs of the boundary cells that are on the boundary faces. A
+! vertex shared by two boundary faces is listed for each face. A cell of
+! order zero has no DOF on its faces.
+!
+! In a broken space the following limits apply:
+!
+! - the mesh should be two dimensional,
+! - the boundary should be selected by the mesh id of its faces.
+!
+! Changes:
+!   - 2026-12-11: Support broken spaces.
+!
+! Examples
+!
+! - [test 1](|classes|DirichletBC/examples/Get_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNodeNumber( &
