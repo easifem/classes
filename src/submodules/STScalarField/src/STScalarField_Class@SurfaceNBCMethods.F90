@@ -174,9 +174,9 @@ SUBROUTINE STScalarFieldAssembleSurfaceSource( &
   CHARACTER(*), PARAMETER :: myName = "STScalarFieldAssembleSurfaceSource()"
 #endif
 
-  LOGICAL(LGT) :: isElemToEdge, isElemToFace, isok
+  LOGICAL(LGT) :: isElemToEdge, isElemToFace, isok, isBroken
   INTEGER(I4B) :: tElemToFace, indx, localCellNumber, localFaceNumber, &
-                  forceVec_i, forceVec_j, xij_i, xij_j, tFacetCon, &
+                  forceVec_i, forceVec_j, xij_i, xij_j, tFacetCon, nips, &
                   nbcValue_i, nbcValue_j
   CLASS(AbstractFE_), POINTER :: feptr, geofeptr
 
@@ -205,6 +205,7 @@ SUBROUTINE STScalarFieldAssembleSurfaceSource( &
   END IF
 
   tElemToFace = nbc%GetTotalElemToFace()
+  isBroken = fedof%GetIsBrokenSpace()
 
   DO indx = 1, tElemToFace
     CALL nbc%GetElemToFace(indx=indx, localCellNumber=localCellNumber, &
@@ -242,10 +243,22 @@ SUBROUTINE STScalarFieldAssembleSurfaceSource( &
       RANK=TypeFEVariableScalar, vartype=TypeFEVariableSpaceTime, &
       scale=math%one, addContribution=math%no)
 
-    CALL STForceVector_( &
-      testSpace=facetElemsd, testTime=timeElemsd, c=forceVar, &
-      crank=TypeFEVariableScalar, ans=forceVec, nrow=forceVec_i, &
-      ncol=forceVec_j)
+    IF (isBroken) THEN
+      ! facetCon has all DOFs of the cell, so use the cell basis, but
+      ! integrate over the facet
+      nips = facetElemsd%nips
+      elemsd%js(1:nips) = facetElemsd%js(1:nips)
+      elemsd%ws(1:nips) = facetElemsd%ws(1:nips)
+      CALL STForceVector_( &
+        testSpace=elemsd, testTime=timeElemsd, c=forceVar, &
+        crank=TypeFEVariableScalar, ans=forceVec, nrow=forceVec_i, &
+        ncol=forceVec_j)
+    ELSE
+      CALL STForceVector_( &
+        testSpace=facetElemsd, testTime=timeElemsd, c=forceVar, &
+        crank=TypeFEVariableScalar, ans=forceVec, nrow=forceVec_i, &
+        ncol=forceVec_j)
+    END IF
 
     CALL obj%Set( &
       globalNode=facetCon(1:tFacetCon), &

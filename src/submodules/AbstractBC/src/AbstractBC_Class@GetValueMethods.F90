@@ -73,9 +73,9 @@ DO ii = 1, obj%tElemToFace
   CALL obj%GetElemToFace(indx=ii, localFaceNumber=localFaceNumber, &
                          localCellNumber=localCellNumber)
 
-  CALL GetBoundaryFaceDOF( &
-    fedof=fedof, localCellNumber=localCellNumber, &
-    localFaceNumber=localFaceNumber, ans=nodeNum(tsize + 1:), tsize=mysize)
+  CALL GetBoundaryFaceDOF(fedof=fedof, localCellNumber=localCellNumber, &
+                          localFaceNumber=localFaceNumber, &
+                          ans=nodeNum(tsize + 1:), tsize=mysize)
 
   tsize = tsize + mysize
 END DO
@@ -86,9 +86,10 @@ DO ii = 1, obj%tElemToEdge
   CALL obj%GetElemToEdge(indx=ii, localEdgeNumber=localEdgeNumber, &
                          localCellNumber=localCellNumber)
 
-  CALL fedof%GetEdgeDOF( &
-    globalElement=localCellNumber, localEdgeNumber=localEdgeNumber, &
-    ans=nodenum(tsize + 1:), tsize=mysize, islocal=math%yes)
+  CALL fedof%GetEdgeDOF(globalElement=localCellNumber, &
+                        localEdgeNumber=localEdgeNumber, &
+                        ans=nodenum(tsize + 1:), tsize=mysize, &
+                        islocal=math%yes)
 
   tsize = tsize + mysize
 END DO
