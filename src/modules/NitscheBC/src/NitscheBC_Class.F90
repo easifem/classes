@@ -262,7 +262,21 @@ END INTERFACE GetNitscheBCPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate param from the toml file
+! summary:  Import Nitsche boundary conditions from a toml table
+!
+! Reads the array `tomlName` from `table`. Each entry of the array gives
+! one boundary condition. If the array is missing, then the size of `obj`
+! is zero.
+!
+! The list of the boundary faces of each condition is ready after the
+! import, so [[AbstractBC_:GetElemToFace]] can be used.
+!
+! Changes:
+!   - 2026-12-11: set the list of the boundary faces
+!
+! Examples
+!
+! [test 1](|classes|NitscheBC/examples/ImportFromToml_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, dom, tomlName)
@@ -286,7 +300,13 @@ END INTERFACE NitscheBCImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate kernel from the toml file
+! summary:  Import Nitsche boundary conditions from a toml file
+!
+! Reads the toml file, and then does the same as [[obj_ImportFromToml1]].
+!
+! Examples
+!
+! [test 1](|classes|NitscheBC/examples/ImportFromToml_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &

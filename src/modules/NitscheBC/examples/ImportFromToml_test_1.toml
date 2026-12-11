@@ -1,0 +1,28 @@
+# Input file for ImportFromToml_test_1.
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements.
+# Line 1 is the bottom edge (two faces), line 2 is the right edge
+# (one face).
+
+[domain]
+filename = "../../ScalarField/examples/meshdata/square_3x2.h5"
+totalMedium = 1
+
+[[nitscheBC]]
+name = "bottom"
+idof = 1
+nodalValueType = "Constant"
+value = 5.0
+[nitscheBC.boundary]
+isSelectionByMeshID = true
+[nitscheBC.boundary.meshID]
+line = [1]
+
+[[nitscheBC]]
+name = "right"
+idof = 1
+nodalValueType = "Constant"
+value = 2.0
+[nitscheBC.boundary]
+isSelectionByMeshID = true
+[nitscheBC.boundary.meshID]
+line = [2]
