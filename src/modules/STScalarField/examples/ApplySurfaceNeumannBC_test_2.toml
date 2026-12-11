@@ -1,0 +1,81 @@
+# Input file for ApplySurfaceNeumannBC_test_2.
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements.
+# Lines 1 to 4 are the edges of the square.
+# Space: broken, order 2 Lagrange, nine DOFs in each cell.
+# Time: order 1 Lagrange, two DOFs.
+
+[domain]
+filename = "./meshdata/square_3x2.h5"
+totalMedium = 1
+
+[u]
+name = "u"
+engine = "NATIVE_SERIAL"
+fieldType = "Normal"
+fedofName = "space"
+geofedofName = "geofedof"
+timefedofName = "time"
+
+[u.geofedof]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+
+[u.space]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+order = 2
+scaleForQuadOrder = 2
+brokenSpace = true
+quadOptName = "quadOpt"
+
+[u.space.quadOpt]
+isHomogeneous = true
+quadratureType = "GaussLegendre"
+
+[u.time]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+order = 1
+scaleForQuadOrder = 2
+quadOptName = "quadOpt"
+
+[u.time.quadOpt]
+quadratureType = "GaussLegendre"
+
+# Surface Neumann BCs of u:
+#   other : lua function Flux on lines 2, 3 and 4, component 1
+#   bottom: constant 5 on line 1, component 1
+
+[[u.neumannBC]]
+name = "other"
+idof = 1
+nodalValueType = "SpaceTime"
+isUserFunction = true
+[u.neumannBC.function]
+name = "Flux"
+returnType = "Scalar"
+numReturns = 1
+argType = "SpaceTime"
+numArgs = 4
+luaScript = "./ApplySurfaceNeumannBC_test_2.lua"
+luaFunctionName = "Flux"
+[u.neumannBC.boundary]
+isSelectionByMeshID = true
+[u.neumannBC.boundary.meshID]
+line = [2, 3, 4]
+
+[[u.neumannBC]]
+name = "bottom"
+idof = 1
+nodalValueType = "Constant"
+value = 5.0
+[u.neumannBC.boundary]
+isSelectionByMeshID = true
+[u.neumannBC.boundary.meshID]
+line = [1]

@@ -2551,9 +2551,13 @@ END INTERFACE
 ! of several boundary conditions add up. Nothing is done if the field has no
 ! Neumann boundary condition.
 !
+! In a broken space, the integral of each facet goes to the DOFs of its
+! cell. This gives zero for order 0, which has no DOF on the facet.
+!
 ! Changes:
 !   - 2026-11-02: integrate each Neumann boundary condition with its own
 !     data only (before, the data of all conditions was used)
+!   - 2026-12-11: support broken spaces
 !
 ! Examples
 !
@@ -2625,6 +2629,9 @@ END INTERFACE
 !   CALL dom%DEALLOCATE()
 ! END PROGRAM main
 !```
+!
+! [test 1](|classes|VectorField/examples/ApplySurfaceNeumannBC_test_1.F90),
+! [test 2](|classes|VectorField/examples/ApplySurfaceNeumannBC_test_2.F90)
 !
 ! See also: [[obj_ApplyPointNeumannBC]]
 

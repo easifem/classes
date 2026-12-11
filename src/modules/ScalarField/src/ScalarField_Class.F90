@@ -2196,9 +2196,13 @@ END INTERFACE
 ! This method overwrites its values.
 ! @endnote
 !
+! In a broken space, the integral of each facet goes to the DOFs of its
+! cell. This gives zero for order 0, which has no DOF on the facet.
+!
 ! Changes:
 !   - 2026-11-02: integrate each Neumann boundary condition with its own
 !     data only (before, the data of all conditions was used)
+!   - 2026-12-11: support broken spaces
 !
 ! Formula:
 !   $$ u_I = u_I + s \int_{\Gamma} N_I g \, d\Gamma $$
@@ -2259,7 +2263,8 @@ END INTERFACE
 ! END PROGRAM main
 !```
 !
-! [test 1](|classes|ScalarField/examples/ApplySurfaceNeumannBC_test_1.F90)
+! [test 1](|classes|ScalarField/examples/ApplySurfaceNeumannBC_test_1.F90),
+! [test 2](|classes|ScalarField/examples/ApplySurfaceNeumannBC_test_2.F90)
 !
 ! See also: [[obj_ApplySurfaceNeumannBC2]], [[obj_ApplyPointNeumannBC]]
 
@@ -2291,10 +2296,14 @@ END INTERFACE
 ! It skips pointers that are not associated. It does nothing if
 ! `SIZE(nbc)` is zero.
 !
+! In a broken space, the integral of each facet goes to the DOFs of its
+! cell. This gives zero for order 0, which has no DOF on the facet.
+!
 ! Changes:
 !   - 2026-10-29: use nbc(ibc)%ptr, not the boundary conditions of obj
 !   - 2026-11-02: integrate each Neumann boundary condition with its own
 !     data only (before, the data of all conditions was used)
+!   - 2026-12-11: support broken spaces
 !
 ! See also: [[obj_ApplySurfaceNeumannBC1]] (contains an example)
 

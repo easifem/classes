@@ -205,10 +205,10 @@ SUBROUTINE STVectorFieldAssembleSurfaceSource( &
                              SIZE(nbcValue, 2))
   !! nodal values as (spaceCompo, nns, nnt), the layout used by the
   !! interpolation of a nodal space-time vector FEVariable
-  LOGICAL(LGT) :: isElemToEdge, isElemToFace, isok
+  LOGICAL(LGT) :: isElemToEdge, isElemToFace, isok, isBroken
   INTEGER(I4B) :: tElemToFace, indx, localCellNumber, localFaceNumber, &
                   forceVec_i, forceVec_j, forceVec_k, &
-                  xij_i, xij_j, tFacetCon, &
+                  xij_i, xij_j, tFacetCon, nips, &
                   nbcValue_i, nbcValue_j, nbcValue_k
   CLASS(AbstractFE_), POINTER :: feptr, geofeptr
 
@@ -238,6 +238,7 @@ SUBROUTINE STVectorFieldAssembleSurfaceSource( &
   END IF
 
   tElemToFace = nbc%GetTotalElemToFace()
+  isBroken = fedof%GetIsBrokenSpace()
 
   DO indx = 1, tElemToFace
     CALL nbc%GetElemToFace(indx=indx, localCellNumber=localCellNumber, &
@@ -279,10 +280,22 @@ SUBROUTINE STVectorFieldAssembleSurfaceSource( &
       rank=TypeFEVariableVector, vartype=TypeFEVariableSpaceTime, &
       scale=math%one, addContribution=math%no)
 
-    CALL STForceVector_( &
-      testSpace=facetElemsd, testTime=timeelemsd, c=forceVar, &
-      crank=TypeFEVariableVector, ans=forceVec, &
-      dim1=forceVec_i, dim2=forceVec_j, dim3=forceVec_k)
+    IF (isBroken) THEN
+      ! facetCon has all DOFs of the cell, so use the cell basis, but
+      ! integrate over the facet
+      nips = facetElemsd%nips
+      elemsd%js(1:nips) = facetElemsd%js(1:nips)
+      elemsd%ws(1:nips) = facetElemsd%ws(1:nips)
+      CALL STForceVector_( &
+        testSpace=elemsd, testTime=timeelemsd, c=forceVar, &
+        crank=TypeFEVariableVector, ans=forceVec, &
+        dim1=forceVec_i, dim2=forceVec_j, dim3=forceVec_k)
+    ELSE
+      CALL STForceVector_( &
+        testSpace=facetElemsd, testTime=timeelemsd, c=forceVar, &
+        crank=TypeFEVariableVector, ans=forceVec, &
+        dim1=forceVec_i, dim2=forceVec_j, dim3=forceVec_k)
+    END IF
 
     CALL Swap_(a=forceVec_swap, b=forceVec, i1=1, i2=3, i3=2)
 
