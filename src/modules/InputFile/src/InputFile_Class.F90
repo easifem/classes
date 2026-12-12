@@ -14,19 +14,20 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
-!> authors: Vikas Sharma, Ph. D.
-! date:         2 May 2021
-! summary:         module for I/O defines the derived type for a Log File object.
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-05-02
+! summary: Defines `InputFile_`, a formatted text file for reading lines.
 !
-! The log file type is an extension of the Fortran file type. Specifically it
-! is a write-only text file that overwrites any existing file when opened. The
-! purpose of the log file is to provide a log of the execution of a program or
-! subprogram. It provides additional methods "message" which writes a message
-! to the log file and
-! optionally to the prompt. The "setEcho"
-! method can be used to control echoeing of messages to the prompt, similarly
-! the "message" method has an optional input to over-ride the value of
-! echostat.
+! This module defines the type `InputFile_`. It extends `FortranFile_`.
+! An `InputFile_` object opens an existing text file for reading.
+!
+! The object reads the file one line at a time.
+! It remembers the first character of the last line read.
+! It can also copy each line it reads to another unit.
+! This copy is the echo.
+!
+! The module also defines the constant `TypeInputFile` and the pointer
+! wrapper `InputFilePointer_`.
 
 MODULE InputFile_Class
 USE GlobalData, ONLY: DFP, I4B, LGT, stdout, stderr, stdin
@@ -39,38 +40,90 @@ CHARACTER(LEN=*), PARAMETER :: modName = 'InputFile_Class'
 INTEGER(I4B), PARAMETER :: maxStrLen = 256
 
 !----------------------------------------------------------------------------
-!
+!                                                                 InputFile_
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: A formatted text file that is read line by line.
+!
+! `InputFile_` extends `FortranFile_`. It opens an existing file for
+! reading with `Initiate`. `ReadLine` then returns the lines one by one.
+!
+! The object stores the first character of the last two lines read.
+! It can echo each line it reads to a second unit.
+!
+! Examples
+!
+! - [test 1](|classes|InputFile/examples/Initiate_test_1.F90)
+!   opens a file
+! - [test 2](|classes|InputFile/examples/ReadLine_test_1.F90)
+!   reads lines
+!
+! See also: [[InputFile_:Initiate]], [[InputFile_:ReadLine]]
 
 TYPE, EXTENDS(FortranFile_) :: InputFile_
   PRIVATE
   LOGICAL(LGT) :: echostat = .FALSE.
-    !! Control variable for echoing messages to standard output.
+    !! If `.TRUE.`, `ReadLine` writes each line to `echounit`.
   INTEGER(I4B) :: echounit = -1
-    !! Unit number for the file to echo result of fgetl to.
+    !! Unit that receives the echoed lines. `-1` means no unit yet.
   CHARACTER(LEN=1) :: probe = ''
-    !! The first character of oneline
+    !! First character of the line read last
   CHARACTER(LEN=1) :: lastprobe = ''
-    !! The first character of the line before the line that was just read
+    !! First character of the line read before the last one
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: initiate => inp_initiate
+    !! Opens the file for reading
   PROCEDURE, PUBLIC, PASS(obj) :: rewind => inp_rewind
+    !! Moves the file back to its first line
   PROCEDURE, PUBLIC, PASS(obj) :: backspace => inp_backspace
+    !! Moves the file back by one line
   PROCEDURE, PUBLIC, PASS(obj) :: clear => inp_clear
+    !! Closes the file and resets the object
   PROCEDURE, PUBLIC, PASS(obj) :: readline => inp_readline
+    !! Reads the next line into a string
   PROCEDURE, PUBLIC, PASS(obj) :: setEchoStat => inp_setEchoStat
+    !! Switches the echo on or off
   PROCEDURE, PUBLIC, PASS(obj) :: getEchoStat => inp_getEchoStat
+    !! Returns the echo status
   PROCEDURE, PUBLIC, PASS(obj) :: setEchoUnit => inp_setEchoUnit
+    !! Sets the unit that receives the echoed lines
   PROCEDURE, PUBLIC, PASS(obj) :: getEchoUnit => inp_getEchoUnit
+    !! Returns the unit that receives the echoed lines
   PROCEDURE, PUBLIC, PASS(obj) :: getProbe => inp_getProbe
+    !! Returns the first character of the line read last
 END TYPE InputFile_
 
 PUBLIC :: InputFile_
+
+!----------------------------------------------------------------------------
+!                                                              TypeInputFile
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Constant of type `InputFile_` with default components.
+!
+! `TypeInputFile` holds the default value of an `InputFile_` object.
+! It has no open file. Echo is off and the echo unit is `-1`.
+
 TYPE(InputFile_), PUBLIC, PARAMETER :: TypeInputFile = InputFile_()
+
+!----------------------------------------------------------------------------
+!                                                           InputFilePointer_
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Wrapper that holds a pointer to an `InputFile_` object.
+!
+! Use it to build arrays of pointers to input files.
 
 TYPE :: InputFilePointer_
   CLASS(InputFile_), POINTER :: Ptr => NULL()
+    !! pointer to an input file; null by default
 END TYPE
 
 PUBLIC :: InputFilePointer_
@@ -79,135 +132,324 @@ PUBLIC :: InputFilePointer_
 !
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date:         2 May 2021
-! summary:         Initiate input file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-05-02
+! summary: Opens a text file for reading.
 !
-! - Initializes the input file object.
-! - `obj` input file object.
-! - `unit` Unit number to use for the file.
-! - `file` Full path name of the file.
-! - `status` Optional input is not used by this routine.
-! - `access` Optional input is not used by this routine.
-! - `form` Optional input is not used by this routine.
-! - `position` Optional input is not used by this routine.
-! - `action` Optional input is not used by this routine.
-! - `pad` Optional input is not used by this routine.
-! - `recl` Optional input is not used by this routine.
+! Opens the file `filename` as a formatted, sequential file for reading.
+! The file must exist. The routine places the read position at its start.
+!
+! The routine always uses `status="OLD"`, `access="SEQUENTIAL"`,
+! `form="FORMATTED"`, `action="READ"` and `position="REWIND"`.
+!
+! @note
+! The routine accepts `status`, `access`, `form`, `position`, `action`,
+! `pad`, `recl`, `comment`, `separator` and `delimiter` for
+! compatibility. It ignores them.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|InputFile/examples/Initiate_test_1.F90)
+!
+! See also: [[InputFile_:Clear]]
 
 INTERFACE
   MODULE SUBROUTINE inp_initiate(obj, filename, unit, status, access, form, &
     & position, action, pad, recl, comment, separator, delimiter)
     CLASS(InputFile_), INTENT(INOUT) :: obj
+    !! input file object
     CHARACTER(LEN=*), INTENT(IN) :: filename
+    !! path of the file to open
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unit
+    !! unit number to use for the file
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: status
+    !! ignored
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: access
+    !! ignored
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: form
+    !! ignored
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: position
+    !! ignored
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: action
+    !! ignored
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: pad
+    !! ignored
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: recl
+    !! ignored
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: comment
+    !! ignored
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
+    !! ignored
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: delimiter
+    !! ignored
   END SUBROUTINE inp_initiate
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                                 Rewind
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Moves the file back to its first line.
+!
+! Rewinds the file to its start.
+! It also clears the stored first characters of the last two lines read.
+! After this call, `GetProbe` returns a blank.
+!
+! Examples
+!
+! - [test 1](|classes|InputFile/examples/Rewind_test_1.F90)
+!
+! See also: [[InputFile_:Backspace]], [[InputFile_:GetProbe]]
 
 INTERFACE
   MODULE SUBROUTINE inp_rewind(Obj)
     CLASS(InputFile_), INTENT(INOUT) :: obj
+    !! input file object
   END SUBROUTINE inp_rewind
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                               Backspace
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Moves the file back by one line.
+!
+! Steps back over the line read last.
+! The next `ReadLine` reads that line again.
+! `GetProbe` then returns the first character of the line before it.
+!
+! @note
+! The object keeps a single earlier probe character.
+! Two calls in a row do not restore older ones.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|InputFile/examples/Backspace_test_1.F90)
+!
+! See also: [[InputFile_:Rewind]], [[InputFile_:ReadLine]]
 
 INTERFACE
   MODULE SUBROUTINE inp_backspace(obj)
     CLASS(InputFile_), INTENT(INOUT) :: obj
+    !! input file object
   END SUBROUTINE inp_backspace
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                                   Clear
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Closes the file and resets the object.
+!
+! Closes the file and resets the object to its initial state.
+! The routine switches the echo off, sets the echo unit to `-1` and
+! clears the stored probe characters.
+!
+! If `Delete` is `.TRUE.`, the routine deletes the file when it closes it.
+! The default is `.FALSE.`.
+!
+! Examples
+!
+! - [test 1](|classes|InputFile/examples/Clear_test_1.F90)
+!
+! See also: [[InputFile_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE inp_clear(obj, Delete)
     CLASS(InputFile_), INTENT(INOUT) :: obj
+    !! input file object
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: Delete
+    !! if `.TRUE.`, delete the file on close; default `.FALSE.`
   END SUBROUTINE inp_clear
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                                 ReadLine
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Reads the next line of the file into a string.
+!
+! Reads one full line, whatever its length, and returns it in `line`.
+! The line has no trailing blanks.
+!
+! The routine also stores the first character of the line.
+! `GetProbe` returns it.
+!
+! If echo is on, the routine writes the line to the echo unit.
+! See [[InputFile_:SetEchoStat]] and [[InputFile_:SetEchoUnit]].
+!
+! If the file is not open or has reached its end, `line` is empty.
+! At the end of the file, the routine sets the end-of-file status.
+!
+! Examples
+!
+! - [test 1](|classes|InputFile/examples/ReadLine_test_1.F90)
+!
+! See also: [[InputFile_:GetProbe]], [[InputFile_:Backspace]]
 
 INTERFACE
   MODULE SUBROUTINE inp_readLine(obj, line)
     CLASS(InputFile_), INTENT(INOUT) :: obj
+    !! input file object
     TYPE(String), INTENT(OUT) :: line
+    !! the line read
   END SUBROUTINE inp_readLine
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                               SetEchoStat
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Switches the echo of lines read on or off.
+!
+! If `bool` is `.TRUE.`, `ReadLine` writes each line it reads to the
+! echo unit. If `bool` is `.FALSE.`, it does not.
+!
+! Set the echo unit first with `SetEchoUnit`.
+!
+! Examples
+!
+! - [test 1](|classes|InputFile/examples/SetEchoStat_test_1.F90)
+!
+! See also: [[InputFile_:GetEchoStat]], [[InputFile_:SetEchoUnit]]
 
 INTERFACE
   MODULE SUBROUTINE inp_setEchoStat(obj, bool)
     CLASS(InputFile_), INTENT(INOUT) :: obj
+    !! input file object
     LOGICAL(LGT), INTENT(IN) :: bool
+    !! `.TRUE.` switches the echo on
   END SUBROUTINE inp_setEchoStat
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                               GetEchoStat
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the echo status.
+!
+! Returns `.TRUE.` if `ReadLine` echoes the lines it reads.
+! The default is `.FALSE.`.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - the echo status
+!
+! Examples
+!
+! - [test 1](|classes|InputFile/examples/GetEchoStat_test_1.F90)
+!
+! See also: [[InputFile_:SetEchoStat]]
 
 INTERFACE
   MODULE PURE FUNCTION inp_getEchoStat(obj) RESULT(ans)
     CLASS(InputFile_), INTENT(IN) :: obj
+    !! input file object
     LOGICAL(LGT) :: ans
+    !! echo status
   END FUNCTION inp_getEchoStat
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                               SetEchoUnit
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Sets the unit number that receives the echoed lines.
+!
+! Sets the unit to which `ReadLine` writes lines when echo is on.
+!
+! The unit number must be greater than zero.
+! It must not be `stdout` or `stderr`. Otherwise the routine raises an
+! error and leaves the echo unit unchanged.
+!
+! Examples
+!
+! - [test 1](|classes|InputFile/examples/SetEchoUnit_test_1.F90)
+!
+! See also: [[InputFile_:GetEchoUnit]], [[InputFile_:SetEchoStat]]
 
 INTERFACE
   MODULE SUBROUTINE inp_setEchoUnit(obj, unitno)
     CLASS(InputFile_), INTENT(INOUT) :: obj
+    !! input file object
     INTEGER(I4B), INTENT(IN) :: unitno
+    !! echo unit number, greater than 0, not `stdout` or `stderr`
   END SUBROUTINE inp_setEchoUnit
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                               GetEchoUnit
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the unit number that receives the echoed lines.
+!
+! Returns the echo unit number.
+! The value is `-1` until you set an echo unit.
+!
+! Returns:
+!   ans : INTEGER(I4B) - the echo unit number
+!
+! Examples
+!
+! - [test 1](|classes|InputFile/examples/GetEchoUnit_test_1.F90)
+!
+! See also: [[InputFile_:SetEchoUnit]]
 
 INTERFACE
   MODULE PURE FUNCTION inp_getEchoUnit(obj) RESULT(ans)
     CLASS(InputFile_), INTENT(IN) :: obj
+    !! input file object
     INTEGER(I4B) :: ans
+    !! echo unit number
   END FUNCTION inp_getEchoUnit
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                                 GetProbe
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the first character of the line read last.
+!
+! Returns the first character of the line that `ReadLine` read last.
+! It returns a blank if the line was empty or starts with a blank.
+! It also returns a blank after `Rewind` or `Clear`.
+!
+! Use it to test whether a line is, for example, a comment.
+!
+! Returns:
+!   ans : CHARACTER(LEN=1) - first character of the last line read
+!
+! Examples
+!
+! - [test 1](|classes|InputFile/examples/GetProbe_test_1.F90)
+!
+! See also: [[InputFile_:ReadLine]]
 
 INTERFACE
   MODULE PURE FUNCTION inp_getProbe(obj) RESULT(ans)
     CLASS(InputFile_), INTENT(IN) :: obj
+    !! input file object
     CHARACTER(LEN=1) :: ans
+    !! first character of the last line read
   END FUNCTION inp_getProbe
 END INTERFACE
 
