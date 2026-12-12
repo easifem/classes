@@ -1,0 +1,5 @@
+# one scalar per record
+42
+2.5
+true
+hello world
