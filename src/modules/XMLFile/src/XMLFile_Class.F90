@@ -33,14 +33,30 @@ PUBLIC :: xmlTag_
 !                                                              XMLFile_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 May 2022
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-08
 ! summary: File to handle XML format.
+!
+! `XMLFile_` reads, stores and writes an XML file.
+! It extends `AbstractFile_`.
+! The file content forms a tree of `XMLTag_` objects.
+! The `root` component points to the top of this tree.
+!
+! A typical session has three steps.
+!
+! 1. Call `Initiate` with a file name and an access mode.
+! 2. Call `Import` to read the file, or fill `root` and call `Export`.
+! 3. Call `Deallocate` to release the data and close the file.
+!
+! @note
+! The finalizer calls `Deallocate`. A file that goes out of scope
+! therefore closes, and its tree no longer holds memory.
+! @endnote
 
 TYPE, EXTENDS(AbstractFile_) :: XMLFile_
   PRIVATE
   LOGICAL(LGT), PUBLIC :: isInitiated = .FALSE.
-    !! Logical indicating if file was initialized
+    !! `.TRUE.` after `Initiate` has run
   INTEGER(I4B), PUBLIC :: unitNo = -1
     !! The unit number assigned to the file
   REAL(DFP) :: version = 1.0_DFP
@@ -48,8 +64,9 @@ TYPE, EXTENDS(AbstractFile_) :: XMLFile_
   CHARACTER(32) :: encoding = 'UTF-8'
     !! The XML file encoding
   TYPE(String) :: style_sheet
+    !! Link to the XSL style sheet; written by `Export` when not empty
   LOGICAL(LGT) :: standalone = .FALSE.
-    !! The root XML element of the file
+    !! The `standalone` flag of the XML declaration
   LOGICAL(LGT) :: newstat = .FALSE.
     !! The 'new' status of a file
   LOGICAL(LGT) :: overwriteStat = .FALSE.
@@ -57,6 +74,7 @@ TYPE, EXTENDS(AbstractFile_) :: XMLFile_
   TYPE(String) :: fullname
     !! full name of the file
   TYPE(XMLTag_), PUBLIC, POINTER :: root => NULL()
+    !! The root XML element of the file
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => xmlFile_Initiate
@@ -95,29 +113,41 @@ PUBLIC :: XMLFilePointer_
 !                                              Initiate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 9 Sept 2021
-! summary: This routine initiates xmlfile
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-09
+! summary: Initiates an `XMLFile_` object for a given file name and mode.
 !
-!# Introduction
+! This routine records the file name and the access mode.
+! It does not open the file; call `Open` or `Import` for that.
+! It also allocates the `root` tag.
 !
-! This routine initiates the xmlFile_.
+! The `mode` argument is not case sensitive. It can be one of these.
 !
-! - filename is full name of the file
-! - mode can be READ, WRITE, NEW, OVERWRITE
-! - READ: The file should exists
-! - WRITE: The file should exists
-! - OVERWRITE: The file is opened with read and write access. If the file
-! does not exists, then a new file is created.
-! - NEW: The file is opened with read and write access. If the file
-! does not exists, then a new file is created.
+! - `"READ"`: read access. The file must exist.
+! - `"WRITE"`: write access. The file must exist.
+! - `"OVERWRITE"`: read and write access. The file must exist.
+! - `"NEW"`: read and write access. Opening the file creates it and
+!   replaces an existing file.
+!
+! If the object is already initiated, the routine raises an error and
+! returns. It also raises an error when the mode is unknown.
+! It raises an error too when a mode that needs the file finds none.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Initiate_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/Initiate_test_2.F90)
+!
+! See also: [[xmlFile_Open]], [[xmlFile_Import]]
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_Initiate(obj, filename, mode)
     CLASS(xmlFile_), INTENT(INOUT) :: obj
+    !! the XML file object
     CHARACTER(*), INTENT(IN) :: filename
+    !! full name of the file, with its path and extension
     CHARACTER(*), INTENT(IN) :: mode
-    !! mode can be READ, WRITE, NEW, OVERWRITE
+    !! access mode: `"READ"`, `"WRITE"`, `"NEW"` or `"OVERWRITE"`
   END SUBROUTINE xmlFile_Initiate
 END INTERFACE
 
@@ -125,19 +155,33 @@ END INTERFACE
 !                                        Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 May 2022
-! summary: Deallocate the data stored in the file, close the file.
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-08
+! summary: Frees the data of the file and closes it.
 !
-!# Introduction
+! This routine frees the `root` tag tree and resets the file settings.
+! It also closes the file.
+! If `delete` is `.TRUE.`, it deletes the file from the disk instead.
+! After the call, the object is no longer initiated.
 !
-! This routine deallocates the data stored in the file. This routine also
-! close the file. If `delete` is present then delete the file.
+! @warning
+! Any value of `delete` other than `.TRUE.` keeps the file.
+! With `delete` set to `.TRUE.`, you lose the file.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/Deallocate_test_2.F90)
+!
+! See also: [[xmlFile_Close]], [[xmlFile_Delete]]
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_Deallocate(obj, delete)
     CLASS(xmlFile_), INTENT(INOUT) :: obj
+    !! the XML file object
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: delete
+    !! if `.TRUE.`, the routine deletes the file; default `.FALSE.`
   END SUBROUTINE xmlFile_Deallocate
 END INTERFACE
 
@@ -147,13 +191,19 @@ PUBLIC :: xmlFile_Deallocate
 !                                                  Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 May 2022
-! summary: Finalizer
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-08
+! summary: Finalizer of `XMLFile_`.
+!
+! The compiler calls this routine when an `XMLFile_` object goes out
+! of scope. It calls `Deallocate`. This closes the file and keeps it.
+!
+! See also: [[xmlFile_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_Final(obj)
     TYPE(xmlFile_), INTENT(INOUT) :: obj
+    !! the XML file object
   END SUBROUTINE xmlFile_Final
 END INTERFACE
 
@@ -161,13 +211,34 @@ END INTERFACE
 !                                                   Open@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 May 2022
-! summary: Open the xml file
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-08
+! summary: Opens the XML file.
+!
+! Call `Initiate` first. The routine raises an error if you did not,
+! or if the file is already open.
+!
+! The routine opens a sequential, formatted file. The access follows
+! the mode given to `Initiate`.
+!
+! 1. If the file is not new, it must exist.
+! 2. If the file is new and may be overwritten, the routine creates it
+!    or replaces it.
+! 3. If the file is new and may not be overwritten, the routine
+!    creates it.
+!
+! For a new file, the routine also creates its directory.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Open_test_1.F90)
+!
+! See also: [[xmlFile_Initiate]], [[xmlFile_Close]]
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_Open(obj)
     CLASS(xmlFile_), INTENT(INOUT) :: obj
+    !! the XML file object, already initiated
   END SUBROUTINE xmlFile_Open
 END INTERFACE
 
@@ -175,13 +246,23 @@ END INTERFACE
 !                                                   Close@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 May 2022
-! summary: Close the xml file
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-08
+! summary: Closes the XML file.
+!
+! If the file is not open, the routine does nothing.
+! The data in `root` stays in memory.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Open_test_1.F90)
+!
+! See also: [[xmlFile_Open]], [[xmlFile_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_Close(obj)
     CLASS(xmlFile_), INTENT(INOUT) :: obj
+    !! the XML file object
   END SUBROUTINE xmlFile_Close
 END INTERFACE
 
@@ -191,13 +272,27 @@ PUBLIC :: XMLFile_Close
 !                                                   Delete@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 May 2022
-! summary: Delete the xmlfile
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-08
+! summary: Closes the XML file and deletes it from the disk.
+!
+! If the file is not open, the routine opens it first and then deletes
+! it. The data in `root` stays in memory.
+!
+! @warning
+! You lose the file. This cannot be undone.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Delete_test_1.F90)
+!
+! See also: [[xmlFile_Close]], [[xmlFile_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_Delete(obj)
     CLASS(xmlFile_), INTENT(INOUT) :: obj
+    !! the XML file object
   END SUBROUTINE xmlFile_Delete
 END INTERFACE
 
@@ -205,14 +300,36 @@ END INTERFACE
 !                                                           Export@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 May 2022
-! summary: Export the xml file
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-08
+! summary: Writes the XML tree of the object to a file.
+!
+! The routine creates the file `filename`, and replaces it if it exists.
+! It writes these parts in order.
+!
+! 1. The XML declaration, with the version and the encoding.
+! 2. The style sheet line, if `style_sheet` is not empty.
+! 3. The tag tree, starting at `root`.
+!
+! If `root` is not associated, the routine does nothing.
+!
+! @note
+! The routine does not change `obj` or use its own file.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Export_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/Export_test_2.F90)
+!
+! See also: [[xmlFile_Import]]
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_Export(obj, filename)
     CLASS(xmlFile_), INTENT(IN) :: obj
+    !! the XML file object that holds the tree
     CHARACTER(*), INTENT(IN) :: filename
+    !! full name of the file to write
   END SUBROUTINE xmlFile_Export
 END INTERFACE
 
@@ -220,15 +337,31 @@ END INTERFACE
 !                                                      Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 May 2022
-! summary: Display the contents of xmlfile
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-08
+! summary: Prints the state and the content of the XML file object.
+!
+! If the object is not initiated, the routine prints that fact alone.
+! Otherwise it prints the file name, the path, the access flags, the
+! XML settings and the tag tree below `root`.
+!
+! @note
+! The argument `msg` is not printed at present.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Display_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_Display(obj, msg, unitNo)
     CLASS(XMLFile_), INTENT(IN) :: obj
+    !! the XML file object
     CHARACTER(*), INTENT(IN) :: msg
+    !! message; not used at present
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number to print to; default is the screen
   END SUBROUTINE xmlFile_Display
 END INTERFACE
 
@@ -236,14 +369,38 @@ END INTERFACE
 !                                                           Import@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 May 2022
-! summary: Import the xml file
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-08
+! summary: Reads an XML file into the tag tree `root`.
+!
+! The routine does these steps.
+!
+! 1. If the object is not initiated, it initiates it with `filename` in
+!    `"READ"` mode.
+! 2. If the file is not open, it opens it.
+! 3. It reads the XML declaration.
+! 4. It parses the tags and builds the tree under `root`.
+!
+! The routine raises an error if the file has no read access, or if the
+! numbers of `<` and `>` characters differ.
+!
+! @note
+! If the object is already initiated, `filename` is not used. The
+! routine reads the file given to `Initiate`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Import_test_1.F90)
+!
+! See also: [[xmlFile_Export]], [[xmlFile_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_Import(obj, filename)
     CLASS(xmlFile_), INTENT(INOUT) :: obj
+    !! the XML file object
     CHARACTER(*), INTENT(IN) :: filename
+    !! full name of the file; read when `obj` is not initiated
   END SUBROUTINE xmlFile_Import
 END INTERFACE
 
@@ -251,13 +408,45 @@ END INTERFACE
 !                                              ParseXMLDeclaration@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 May 2022
-! summary: Parse XML declaration
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-08
+! summary: Reads the XML declaration of the open file.
+!
+! The routine reads the first tag of the file. If that tag is an XML
+! declaration, it stores the version, the encoding and the `standalone`
+! flag in `obj`. If the first tag is not an XML declaration, the
+! routine changes nothing.
+!
+! The declaration can hold these attributes, in this order.
+!
+! - `version`: required and first. The routine supports versions `1.x`.
+! - `encoding`: optional. The routine supports `UTF-8` and `US-ASCII`.
+! - `standalone`: optional. The value is `yes` or `no`.
+!
+! The routine raises an error in these cases.
+!
+! - It finds no tag.
+! - The tag has no closing `>`.
+! - Text other than white space comes before the first tag.
+! - The version or the encoding is not supported.
+! - An attribute is unknown, or the number of attributes is wrong.
+!
+! @note
+! The file must be open. Suppose the encoding in the declaration differs
+! from the encoding of the open file. Then the routine closes the file
+! and opens it again.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/ParseXMLDeclaration_test_1.F90)
+!
+! See also: [[xmlFile_Import]], [[xmlFile_Export]]
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_parseXMLDeclaration(obj)
     CLASS(XMLFile_), INTENT(INOUT) :: obj
+    !! the XML file object, already open
   END SUBROUTINE xmlFile_parseXMLDeclaration
 END INTERFACE
 
@@ -265,15 +454,38 @@ END INTERFACE
 !                                                      buildCache@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 May 2022
-! summary: Build Cache
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-08
+! summary: Reads the whole open file into an array of characters.
+!
+! The routine reads the file from the start and stores each character
+! in `fileCache`. Each line ends with a line feed. The routine drops the
+! blanks at the end of a line.
+!
+! If the file is empty, `nchars` is `-1` and `fileCache` stays
+! unallocated. Otherwise `SIZE(fileCache)` equals `nchars`.
+!
+! The routine frees an allocated `fileCache` first. It closes the
+! file at the end.
+!
+! @note
+! The file must be open before the call.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/BuildCache_test_1.F90)
+!
+! See also: [[xmlFile_Import]]
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_BuildCache(obj, nchars, fileCache)
     CLASS(XMLFile_), INTENT(INOUT) :: obj
+    !! the XML file object, already open
     INTEGER(I4B), INTENT(OUT) :: nchars
+    !! number of characters in the cache; `-1` if the file is empty
     CHARACTER(1), ALLOCATABLE, INTENT(INOUT) :: fileCache(:)
+    !! the characters of the file, `SIZE(fileCache) = nchars`
   END SUBROUTINE xmlFile_BuildCache
 END INTERFACE
 
@@ -281,14 +493,25 @@ END INTERFACE
 !                                                     setNewStat@SetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 6 June 2021
-! summary: Sets whether or not the xml file is new.
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-06-06
+! summary: Sets whether the XML file is new.
+!
+! A new file does not exist yet. [[xmlFile_Open]] creates it.
+! A file that is not new must exist when you open it.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetNewStat_test_1.F90)
+!
+! See also: [[xmlFile_isNew]], [[xmlFile_setOverwriteStat]]
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_setNewStat(obj, bool)
     CLASS(XMLFile_), INTENT(INOUT) :: obj
+    !! the XML file object
     LOGICAL(LGT), INTENT(IN) :: bool
+    !! `.TRUE.` if the file is new
   END SUBROUTINE xmlFile_setNewStat
 END INTERFACE
 
@@ -296,14 +519,26 @@ END INTERFACE
 !                                              setOverwriteStat@setMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date:         6 June 2021
-! summary:         Sets the value for the status of whether or not the file will be overwritable.
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-06-06
+! summary: Sets whether an existing file may be overwritten.
+!
+! The flag matters for a new file alone. If it is `.TRUE.`,
+! [[xmlFile_Open]] replaces an existing file of the same name.
+! Otherwise it creates the file.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetOverwriteStat_test_1.F90)
+!
+! See also: [[xmlFile_isOverwrite]], [[xmlFile_setNewStat]]
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_setOverwriteStat(obj, bool)
     CLASS(XMLFile_), INTENT(INOUT) :: obj
+    !! the XML file object
     LOGICAL(LGT), INTENT(IN) :: bool
+    !! `.TRUE.` if the file may be overwritten
   END SUBROUTINE xmlFile_setOverwriteStat
 END INTERFACE
 
@@ -311,14 +546,25 @@ END INTERFACE
 !                                                          isNew@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date:         6 June 2021
-! summary: Returns whether or not the HDF5 file is new.
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-06-06
+! summary: Returns `.TRUE.` if the XML file is new.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - the new flag of the file
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetNewStat_test_1.F90)
+!
+! See also: [[xmlFile_setNewStat]]
 
 INTERFACE
   MODULE PURE FUNCTION xmlFile_isNew(obj) RESULT(Ans)
     CLASS(XMLFile_), INTENT(IN) :: obj
+    !! the XML file object
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if the file is new
   END FUNCTION xmlFile_isNew
 END INTERFACE
 
@@ -326,10 +572,25 @@ END INTERFACE
 !                                                    isOverwrite@getMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns `.TRUE.` if the XML file may be overwritten.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - the overwrite flag of the file
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetOverwriteStat_test_1.F90)
+!
+! See also: [[xmlFile_setOverwriteStat]]
+
 INTERFACE
   MODULE PURE FUNCTION xmlFile_isOverwrite(obj) RESULT(Ans)
     CLASS(XMLFile_), INTENT(IN) :: obj
+    !! the XML file object
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if the file may be overwritten
   END FUNCTION xmlFile_isOverwrite
 END INTERFACE
 
@@ -337,10 +598,25 @@ END INTERFACE
 !                                                    isFormatted@getMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns `.TRUE.` because an XML file is always formatted.
+!
+! XML files are text files, so this function always returns `.TRUE.`.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - always `.TRUE.`
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Initiate_test_1.F90)
+
 INTERFACE
   MODULE PURE FUNCTION xmlFile_isFormatted(obj) RESULT(ans)
     CLASS(XMLFile_), INTENT(IN) :: obj
+    !! the XML file object
     LOGICAL(LGT) :: ans
+    !! always `.TRUE.`
   END FUNCTION xmlFile_isFormatted
 END INTERFACE
 

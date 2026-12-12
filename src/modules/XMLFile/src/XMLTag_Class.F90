@@ -36,11 +36,38 @@ INTEGER(I4B), PUBLIC :: PROCESSING_INST_TAG = 5
   !! Module local constant for indicating ??? tag
 INTEGER(I4B), PUBLIC :: DECLARATION_TAG = 6
   !! Module local constant for indicating a declaration tag
-  !! the declaration tag, is usually the first tag in the file.
+  !! the declaration tag comes first in most files.
 
 !----------------------------------------------------------------------------
 !                                                                  XMLTag_
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: One XML element, with its attributes, content and children.
+!
+! An `XMLTag_` object holds one element of an XML file. It stores
+! the tag name, the attributes and the text content. It also points to
+! its parent tag and to its child tags, so a set of tags forms a tree.
+!
+! Use [[xmlTag_Initiate]] to build a tag and its children from the
+! cached characters of a file. Use [[xmlTag_set]] to fill a tag by hand.
+!
+! The tag keeps the attributes in the order you add them.
+! The names and values of the attributes are strings. `tAttributes` is
+! the number of attributes.
+!
+! @note
+! `parent` and `children` are pointers. The tag does not own the
+! memory they point to, except when `Initiate` allocates the children.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Set_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/Initiate_test_2.F90)
+!
+! See also: [[XMLFile_]]
 
 TYPE :: XMLTag_
   PRIVATE
@@ -59,8 +86,9 @@ TYPE :: XMLTag_
   TYPE(XMLTag_), POINTER :: children(:) => NULL()
     !! children tag
   INTEGER(I4B) :: indent = 0
-    !! Indent
+    !! number of blanks before the tag when you write it with indent
   LOGICAL(LGT) :: isSelfClosing = .FALSE.
+    !! if `.TRUE.`, the tag has the form `<name/>`
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => xmlTag_Initiate
@@ -110,28 +138,56 @@ PUBLIC :: XMLTagPointer_
 !                                               Initiate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary: This routine initializes an instance of XMLTag_ class
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Builds an `XMLTag_` object and its children from cached text.
 !
-!# Introduction
-! This routine initializes an instance of XMLTag_ class
+! The routine builds the tag found between `tagStart` and `tagEnd`.
+! It handles two kinds of tags.
+!
+! - An empty element, such as `<a x="1"/>`. Then `tagEnd` must equal
+!   `tagStart`. The routine stores the name and the attributes.
+! - A tag with a start and an end, such as `<a>...</a>`. The two names
+!   must match. The routine stores the name and the attributes.
+!
+! For a tag with a start and an end, the routine then looks for child
+! tags.
+!
+! 1. If the tag has children, the routine calls itself for each child.
+!    It sets the `parent` of each child to this tag.
+! 2. If the tag has no children, the text between the start tag and the
+!    end tag becomes the `content`.
+!
+! The routine raises an error in three cases.
+!
+! - The tag kinds do not fit.
+! - The start and end names differ.
+! - The routine cannot read the attributes.
+!
+! Examples
+!
+! - [test 2](|classes|XMLFile/examples/Initiate_test_2.F90)
+!
+! See also: [[xmlTag_set]], [[xmlTag_Deallocate]]
 
 INTERFACE
   MODULE RECURSIVE SUBROUTINE xmlTag_Initiate(obj, cachedFile, iTag, lines, &
     & tagStart, tagEnd)
     CLASS(XMLTag_), TARGET, INTENT(INOUT) :: obj
-    !! xmlTag object
+    !! the tag to build
     CHARACTER(LEN=1), INTENT(IN) :: cachedFile(:)
-    !! cached file, which will be used to construct the obj
+    !! the characters of the file, as made by `BuildCache`
     INTEGER(I4B), INTENT(IN) :: iTag(:, :)
-    !! The starting and ending position of each tag
+    !! position and kind of each tag in `cachedFile`. For tag `k`,
+    !! `iTag(1, k)` is the start, `iTag(2, k)` is the end and
+    !! `iTag(3, k)` is the kind, such as `START_TAG` or `END_TAG`
     INTEGER(I4B), INTENT(IN) :: lines(:)
-    !! The position of line endings
+    !! the positions of the line endings in `cachedFile`; not used at
+    !! present
     INTEGER(I4B), INTENT(IN) :: tagStart
-    !! Starting position of tag
+    !! index in `iTag` of the first tag of this element
     INTEGER(I4B), INTENT(IN) :: tagEnd
-    !! Ending position of tag
+    !! index in `iTag` of the last tag of this element
   END SUBROUTINE xmlTag_Initiate
 END INTERFACE
 
@@ -139,22 +195,68 @@ END INTERFACE
 !                                                            Set@SetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Sets the parts of an `XMLTag_` object that are given.
+!
+! Each optional argument that is present changes one part of the tag.
+! Arguments that are absent leave the tag as it is.
+!
+! 1. `name` sets the tag name.
+! 2. `attrName` and `attrValue` add one attribute. Give both.
+! 3. `attrNames` and `attrValues` add several attributes. Give both.
+! 4. `parent` sets the parent tag.
+! 5. `children` replaces the child tags. The routine frees the old
+!    children first.
+! 6. `indent` sets the indent.
+! 7. `isSelfClosing` sets the self-closing flag.
+! 8. `content` sets the text content.
+!
+! @note
+! The routine stores attribute values as given. Include the quotes in
+! the value, for example `String('"4"')`.
+! @endnote
+!
+! @note
+! The routine sets `indent` before `content`. With `isContentIndented`,
+! the content uses the new indent.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Set_test_1.F90)
+!
+! See also: [[xmlTag_Initiate]]
+
 INTERFACE
   MODULE SUBROUTINE xmlTag_set(obj, name, content, attrName, attrValue, &
     & attrNames, attrValues, parent, children, indent, isSelfClosing, &
     & isContentIndented)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
+    !! the tag to change
     TYPE(String), OPTIONAL, INTENT(IN) :: name
+    !! the tag name
     TYPE(String), OPTIONAL, INTENT(IN) :: content
+    !! the text content
     TYPE(String), OPTIONAL, INTENT(IN) :: attrName
+    !! the name of one attribute; use with `attrValue`
     TYPE(String), OPTIONAL, INTENT(IN) :: attrValue
+    !! the value of one attribute, with its quotes; use with `attrName`
     TYPE(String), OPTIONAL, INTENT(IN) :: attrNames(:)
+    !! the names of several attributes; use with `attrValues`
     TYPE(String), OPTIONAL, INTENT(IN) :: attrValues(:)
+    !! the values of several attributes, `SIZE(attrValues) = SIZE(attrNames)`
     TYPE(XMLTag_), OPTIONAL, TARGET, INTENT(INOUT) :: parent
+    !! the parent tag
     TYPE(XMLTag_), OPTIONAL, TARGET, INTENT(INOUT) :: children(:)
+    !! the child tags; the tag points to them and does not copy them
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: indent
+    !! the indent of the tag
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isSelfClosing
+    !! if `.TRUE.`, the tag has the form `<name/>`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isContentIndented
+    !! if `.TRUE.`, the content goes on its own indented line.
+    !! Default `.FALSE.`. Ignored unless `content` is present.
   END SUBROUTINE xmlTag_set
 END INTERFACE
 
@@ -162,9 +264,30 @@ END INTERFACE
 !                                         Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Frees an `XMLTag_` object and all its children.
+!
+! This routine clears the name, the content and the attributes.
+! It calls itself for each child tag, then frees the children.
+! It sets the number of attributes to zero and nullifies `parent`.
+!
+! @warning
+! The routine deallocates the `children` array. Do not use it on a tag
+! whose `children` point to an array you own, for example one set by
+! [[xmlTag_set]]. Nullify those pointers first.
+! @endwarning
+!
+! Examples
+!
+! - [test 2](|classes|XMLFile/examples/Deallocate_test_2.F90)
+!
+! See also: [[xmlTag_Initiate]], [[xmlTag_Final]]
+
 INTERFACE
   MODULE SUBROUTINE xmlTag_Deallocate(obj)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
+    !! the tag to free
   END SUBROUTINE xmlTag_Deallocate
 END INTERFACE
 
@@ -172,9 +295,19 @@ END INTERFACE
 !                                                 Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finalizer of `XMLTag_`; it calls `Deallocate`.
+!
+! The compiler calls this routine when an `XMLTag_` object goes out of
+! scope or you deallocate it. It frees the tag and its children.
+!
+! See also: [[xmlTag_Deallocate]]
+
 INTERFACE
   MODULE SUBROUTINE xmlTag_Final(obj)
     TYPE(XMLTag_), INTENT(INOUT) :: obj
+    !! the tag to free
   END SUBROUTINE xmlTag_Final
 END INTERFACE
 
@@ -182,29 +315,43 @@ END INTERFACE
 !                                                      getTagName@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 4 Sept 2021
-! summary: Get the name of an XML tag
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-04
+! summary: Gets the name of an XML tag from its text.
 !
-!# Introduction
-! Get the name of an XML tag.
-! This routine is modified from the following library
-! [https://github.com/CASL/Futility/blob/master/src/FileType_XML.F90](https://github.com/CASL/Futility/blob/master/src/FileType_XML.F90)
+! This routine reads the name from a start tag, an end tag or an empty
+! element tag. The text `chars` must begin with `<` and end with `>`.
+! The name stops at the first blank, tab or line ending.
 !
+! A name must start with a letter, `_` or `:`. It may hold letters,
+! digits and some punctuation. The routine raises an error if the text
+! is not a tag or the name is not valid. It then returns an empty
+! `tagname` and a negative `ierr`.
+!
+! This routine comes from the Futility library, file `FileType_XML.F90`:
+! https://github.com/CASL/Futility/blob/master/src/FileType_XML.F90
+!
+! @note
+! The check for names that start with `xml` sets `ierr` to -4 at first,
+! but the routine then overwrites it with -3. A name that starts with
+! `xml` therefore returns `ierr = -3`.
+! @endnote
+!
+! See also: [[ConvertCharArrayToStr]]
 
 INTERFACE
   MODULE SUBROUTINE getTagName(chars, tagname, ierr)
     CHARACTER(LEN=1), INTENT(IN) :: chars(:)
-    !! chars the full tag string
+    !! the full tag text, from `<` to `>`
     TYPE(String), INTENT(INOUT) :: tagname
-    !! String with Tag name
+    !! the tag name; empty if an error occurs
     INTEGER(I4B), INTENT(INOUT) :: ierr
-    !! ierr return error code
-    !!  0: Success
-    !! -1: Bad value for chars
-    !! -2: illegal first character for tag name
-    !! -3: illegal character in tag name
-    !! -4: tag name starts with "xml"
+    !! error code
+    !!  0: success.
+    !! -1: `chars` is not a tag.
+    !! -2: illegal first character of the name.
+    !! -3: illegal character in the name.
+    !! -4: the name starts with "xml"; not returned at present.
   END SUBROUTINE getTagName
 END INTERFACE
 
@@ -212,15 +359,25 @@ END INTERFACE
 !                                          ConvertCharArrayToStr@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary:         Converts a character array to a string
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Converts an array of characters to a `String`.
 !
+! This routine joins the elements of `chars` into one string and
+! stores it in `strobj`. It does not trim blanks.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/ConvertCharArrayToStr_test_1.F90)
+!
+! See also: [[getTagName]]
 
 INTERFACE
   MODULE PURE SUBROUTINE ConvertCharArrayToStr(chars, strobj)
     CHARACTER(LEN=1), INTENT(IN) :: chars(:)
+    !! the characters to join
     TYPE(String), INTENT(INOUT) :: strobj
+    !! the resulting string
   END SUBROUTINE ConvertCharArrayToStr
 END INTERFACE
 
@@ -230,34 +387,43 @@ PUBLIC :: ConvertCharArrayToStr
 !                                            parseTagAttributes@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary: For a given XML element extract the tag information
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Reads the attribute names and values of a start tag.
 !
-!# Introduction
+! This routine reads the attributes from the text of one start tag or
+! empty element tag. The text must begin with `<` and end with `>`.
+! It counts the attributes by counting the `=` signs.
 !
-! This routine extracts the tag information from a given XML element
+! The routine allocates `attrNames` and `attrValues`. It stores the
+! values without their quotes. The text may have blanks around `=`.
 !
-! - ierr is the error code, which has following meaning:
-!   - 0: no errors
-!   -1: the element string does not have start/end tags
-!   -2: "==" was encountered
-!   -3: bad attribute name
-!   -4: bad attribute value
+! If an error occurs, `ierr` is not zero. Then do not use the results.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/ParseTagAttributes_test_1.F90)
+!
+! See also: [[getTagName]]
 
 INTERFACE
   MODULE SUBROUTINE parseTagAttributes(chars, tAttributes, attrNames, &
     & attrValues, ierr)
     CHARACTER(LEN=*), INTENT(IN) :: chars
-    !! the element string with start tag
+    !! the text of the start tag, from `<` to `>`
     INTEGER(I4B), INTENT(OUT) :: tAttributes
     !! number of attributes in the tag
     TYPE(String), ALLOCATABLE, INTENT(INOUT) :: attrNames(:)
-    !! names of the attributes
+    !! names of the attributes, size `tAttributes`
     TYPE(String), ALLOCATABLE, INTENT(INOUT) :: attrValues(:)
-    !! values of the attributes
+    !! values of the attributes, size `tAttributes`
     INTEGER(I4B), INTENT(OUT) :: ierr
     !! error code
+    !!  0: no error.
+    !! -1: `chars` does not start with `<` and end with `>`.
+    !! -2: the text holds `==`.
+    !! -3: bad attribute name.
+    !! -4: bad attribute value.
   END SUBROUTINE parseTagAttributes
 END INTERFACE
 
@@ -267,14 +433,22 @@ PUBLIC :: parseTagAttributes
 !                                                getChildTagInfo@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary: Determines the number of child elements fora  given XML element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Finds the child elements of one XML element.
 !
-!# Introduction
+! This routine looks at the tags from `tagStart + 1` to `tagEnd - 1`.
+! It counts the elements that sit directly below the element. It
+! also returns the first and last tag index of each child.
 !
-! This routine determines the number of child elements for a  given XML
-! element
+! An empty element tag is a child with equal first and last index.
+! A start tag and its end tag form one child.
+!
+! If a start tag has no matching end tag, `ierr` is -2 and `tChild`
+! is zero. If no tag lies between `tagStart` and `tagEnd`, `ierr` is
+! -1 and `tChild` is zero.
+!
+! See also: [[xmlTag_Initiate]]
 
 INTERFACE
   MODULE PURE SUBROUTINE getChildTagInfo(tagStart, tagEnd, iTag, tChild, &
@@ -284,12 +458,16 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: tagEnd
     !! The index of the last tag
     INTEGER(I4B), INTENT(IN) :: iTag(:, :)
-    !! the XML tags for a given element
+    !! position and kind of each tag; `iTag(3, k)` is the kind
     INTEGER(I4B), INTENT(OUT) :: tChild
-    !! The number of child elements
+    !! the number of child elements
     INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: childTags(:, :)
-    !! The start/end indices of the tags of any children
+    !! the first and last tag index of each child, shape `[2, tChild]`
     INTEGER(I4B), INTENT(OUT) :: ierr
+    !! error code
+    !!  0: no error
+    !! -1: no tag between `tagStart` and `tagEnd`
+    !! -2: a start tag has no matching end tag
   END SUBROUTINE getChildTagInfo
 END INTERFACE
 
@@ -297,15 +475,37 @@ END INTERFACE
 !                                                            Write@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary: This routine Writes an XML element object to a file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Writes an XML element and its children to an open unit.
+!
+! The routine writes nothing if the tag has no name. Otherwise it
+! writes one of three forms.
+!
+! 1. If the tag has children, it writes the start tag, each child and
+!    the end tag. It ignores `content` in this case.
+! 2. If the tag has content, it writes the start tag, the content on
+!    its own line and the end tag.
+! 3. Otherwise it writes an empty element tag, such as `<a x="1"/>`.
+!
+! The routine puts attribute values in double quotes.
+!
+! Examples
+!
+! - [test 2](|classes|XMLFile/examples/Export_test_2.F90)
+! - [test 1](|classes|XMLFile/examples/Export_test_1.F90)
+!   through `XMLFile_`
+!
+! See also: [[xmlTag_Write]]
 
 INTERFACE
   MODULE SUBROUTINE xmlTag_export(obj, unitNo, nindent)
     CLASS(XMLTag_), INTENT(IN) :: obj
+    !! the tag to write
     INTEGER(I4B), INTENT(IN) :: unitNo
+    !! the unit of an open file
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nindent
+    !! the nesting level; each level adds two blanks. Default 0
   END SUBROUTINE xmlTag_export
 END INTERFACE
 
@@ -313,18 +513,27 @@ END INTERFACE
 !                                                        isEmpty@getMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 sept 2021
-! summary: This routine returns true if the object is empty
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Returns `.TRUE.` if the tag has no content and no children.
 !
-!# Introduction
-! This routine returns true if the object is empty.
-! The xmltag is empty when there is no content and no children.
+! The routine ignores the name and the attributes. Blank content counts
+! as no content.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - `.TRUE.` if the tag is empty
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetContent_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/Initiate_test_2.F90)
 
 INTERFACE
   MODULE PURE FUNCTION xmlTag_isEmpty(obj) RESULT(Ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
+    !! the tag to test
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if the tag is empty
   END FUNCTION xmlTag_isEmpty
 END INTERFACE
 
@@ -332,14 +541,25 @@ END INTERFACE
 !                                                       hasParent@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 sept 2021
-! summary: This routine returns true if the xmltag has parent
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Returns `.TRUE.` if the tag has a parent tag.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - `.TRUE.` if `parent` points to a tag
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetParent_test_1.F90)
+!
+! See also: [[xmlTag_getParentPointer]]
 
 INTERFACE
   MODULE PURE FUNCTION xmlTag_hasParent(obj) RESULT(Ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
+    !! the tag to test
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if the tag has a parent
   END FUNCTION xmlTag_hasParent
 END INTERFACE
 
@@ -347,14 +567,26 @@ END INTERFACE
 !                                                getParentPointer@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 sept 2021
-! summary: This routine returns the pointer to the parent of xmlTag
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Returns a pointer to the parent of the tag.
+!
+! The pointer is not associated if the tag has no parent. Test it with
+! [[xmlTag_hasParent]] first.
+!
+! Returns:
+!   ans : `CLASS(XMLTag_), POINTER` - the parent tag
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetParent_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION xmlTag_getParentPointer(obj) RESULT(Ans)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
+    !! the tag whose parent to return
     CLASS(XMLTag_), POINTER :: ans
+    !! pointer to the parent tag
   END FUNCTION xmlTag_getParentPointer
 END INTERFACE
 
@@ -362,14 +594,25 @@ END INTERFACE
 !                                                       setParent@setMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 sept 2021
-! summary: This routine sets the pointer to the parent of xmlTag
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Makes a tag the parent of `obj`.
+!
+! This routine points `obj%parent` at `parent`. It does not copy `parent`
+! and does not add `obj` to the children of `parent`.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetParent_test_1.F90)
+!
+! See also: [[xmlTag_hasParent]], [[xmlTag_getParentPointer]]
 
 INTERFACE
   MODULE PURE SUBROUTINE xmlTag_setParent(obj, parent)
     CLASS(xmlTag_), INTENT(INOUT) :: obj
+    !! the tag whose parent to set
     CLASS(xmlTag_), TARGET, INTENT(INOUT) :: parent
+    !! the parent tag; it must outlive `obj`
   END SUBROUTINE xmlTag_setParent
 END INTERFACE
 
@@ -377,14 +620,25 @@ END INTERFACE
 !                                                    hasChildren@getMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 sept 2021
-! summary: This routine returns true if the xmltag has a child
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Returns `.TRUE.` if the tag has child tags.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - `.TRUE.` if `children` points to tags
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetChildren_test_1.F90)
+!
+! See also: [[xmlTag_getChildrenPointer]]
 
 INTERFACE
   MODULE PURE FUNCTION xmlTag_hasChildren(obj) RESULT(Ans)
     CLASS(xmlTag_), INTENT(IN) :: obj
+    !! the tag to test
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if the tag has children
   END FUNCTION xmlTag_hasChildren
 END INTERFACE
 
@@ -392,14 +646,26 @@ END INTERFACE
 !                                              getChildrenPointer@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary: This routine returns the pointer to the children of xmltag
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Returns a pointer to the child tags.
+!
+! The pointer is not associated if the tag has no children. Test it with
+! [[xmlTag_hasChildren]] first.
+!
+! Returns:
+!   ans : `CLASS(XMLTag_), POINTER` - the child tags, rank 1
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetChildren_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION xmlTag_getChildrenPointer(obj) RESULT(Ans)
     CLASS(xmlTag_), INTENT(INOUT) :: obj
+    !! the tag whose children to return
     CLASS(xmlTag_), POINTER :: ans(:)
+    !! pointer to the child tags
   END FUNCTION xmlTag_getChildrenPointer
 END INTERFACE
 
@@ -407,15 +673,28 @@ END INTERFACE
 !                                              getAttributes@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary: Get a list of the attributes of an XML element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Returns copies of all attribute names and values of a tag.
+!
+! The routine frees `names` and `values` if they hold data. It then
+! allocates them with one entry per attribute, in the order you added
+! the attributes. Both arrays have size zero if the tag has no attributes.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetAttribute_test_1.F90)
+!
+! See also: [[xmlTag_getAttributeValue]]
 
 INTERFACE
   MODULE PURE SUBROUTINE xmlTag_getAttributes(obj, names, values)
     CLASS(xmlTag_), INTENT(IN) :: obj
+    !! the tag to read
     TYPE(String), ALLOCATABLE, INTENT(INOUT) :: names(:)
+    !! the attribute names, size `obj%tAttributes`
     TYPE(String), ALLOCATABLE, INTENT(INOUT) :: values(:)
+    !! the attribute values, size `obj%tAttributes`
   END SUBROUTINE xmlTag_getAttributes
 END INTERFACE
 
@@ -423,31 +702,60 @@ END INTERFACE
 !                                              getAttributeValue@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary: Get a list of the attributes of an XML element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Returns the value of the attribute with a given name.
+!
+! If no attribute has this name, `value` is an empty string.
+! If several attributes share the name, the routine returns the first.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetAttribute_test_1.F90)
+!
+! See also: [[xmlTag_getAttributes]]
 
 INTERFACE
   MODULE PURE SUBROUTINE xmlTag_getAttributeValue(obj, name, value)
     CLASS(xmlTag_), INTENT(IN) :: obj
+    !! the tag to read
     TYPE(String), INTENT(IN) :: name
+    !! the attribute name to look for
     TYPE(String), INTENT(INOUT) :: value
+    !! the attribute value, with its quotes as stored
   END SUBROUTINE xmlTag_getAttributeValue
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                      getContent@SetMethods
+!                                                      setContent@SetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary:
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Sets the text content of a tag.
+!
+! If `isContentIndented` is `.FALSE.`, the routine stores `content` as
+! given. This is the default.
+!
+! If `isContentIndented` is `.TRUE.`, the stored text is a line feed,
+! `obj%indent + 2` blanks, `content` and a line feed. The content then
+! sits on its own indented line when you write the tag.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetContent_test_1.F90)
+!
+! See also: [[xmlTag_getContent]]
 
 INTERFACE
   MODULE PURE SUBROUTINE xmlTag_SetContent(obj, content, isContentIndented)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
+    !! the tag to change
     TYPE(String), INTENT(IN) :: content
+    !! the text content
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isContentIndented
+    !! if `.TRUE.`, the content goes on its own indented line.
+    !! Default `.FALSE.`.
   END SUBROUTINE xmlTag_SetContent
 END INTERFACE
 
@@ -455,14 +763,26 @@ END INTERFACE
 !                                                   getContent@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary:
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Returns the text content of a tag.
+!
+! The result holds the content as stored, including any line
+! feeds and blanks added by [[xmlTag_SetContent]].
+!
+! Returns:
+!   ans : `TYPE(String)` - the text content
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetContent_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION xmlTag_getContent(obj) RESULT(ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
+    !! the tag to read
     TYPE(String) :: ans
+    !! the text content
   END FUNCTION xmlTag_getContent
 END INTERFACE
 
@@ -470,14 +790,22 @@ END INTERFACE
 !                                                    setName@setMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary: This routine sets the name of xmltag
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Sets the name of a tag.
+!
+! The routine does not check that `name` is a valid XML name.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Set_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE xmlTag_setName(obj, name)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
+    !! the tag to change
     TYPE(String), INTENT(IN) :: name
+    !! the new name
   END SUBROUTINE xmlTag_setName
 END INTERFACE
 
@@ -485,14 +813,35 @@ END INTERFACE
 !                                                     setChildren@setMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary: This routine set the children
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Sets the child tags of a tag.
+!
+! 1. If `obj` already has children, the routine frees them.
+! 2. If `children` is not empty, `obj%children` points at it.
+! 3. Each child gets `obj` as its parent.
+!
+! The routine does not copy `children`. If `children` is empty, `obj`
+! has no children afterwards, because step 1 has already freed them.
+!
+! @warning
+! Step 1 deallocates the old `children` array. Do not call this routine
+! on a tag whose `children` point to an array you own.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetChildren_test_1.F90)
+!
+! See also: [[xmlTag_hasChildren]], [[xmlTag_setParent]]
 
 INTERFACE
   MODULE SUBROUTINE xmlTag_setChildren(obj, children)
     CLASS(XMLTag_), TARGET, INTENT(INOUT) :: obj
+    !! the tag whose children to set
     TYPE(XMLTag_), TARGET, INTENT(INOUT) :: children(:)
+    !! the child tags; `obj` points to them
+    !! and does not copy them
   END SUBROUTINE xmlTag_setChildren
 END INTERFACE
 
@@ -500,15 +849,32 @@ END INTERFACE
 !                                                  setAttribute@setMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary: This routine sets the attribute name and value
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Adds one attribute, a name and a value, to a tag.
+!
+! The routine appends the pair to the attributes of `obj`. It stores
+! `value` as given, so include the quotes in it.
+!
+! @note
+! If an attribute with this `name` exists, the routine changes its value
+! and also appends the pair again. The tag then holds the name twice.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetAttribute_test_1.F90)
+!
+! See also: [[xmlTag_setAttributes]], [[xmlTag_getAttributeValue]]
 
 INTERFACE
   MODULE SUBROUTINE xmlTag_setAttribute(obj, name, value)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
+    !! the tag to change
     TYPE(String), INTENT(IN) :: name
+    !! the attribute name
     TYPE(String), INTENT(IN) :: value
+    !! the attribute value, with its quotes
   END SUBROUTINE xmlTag_setAttribute
 END INTERFACE
 
@@ -516,15 +882,32 @@ END INTERFACE
 !                                                  setAttributes@setMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary: This routine sets the attribute name and value
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Adds several attributes, names and values, to a tag.
+!
+! The routine calls `setAttribute` once for each name, in order.
+! It stores each value as given, so include the quotes in it.
+!
+! @note
+! `values` must have at least as many entries as `names`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/SetAttributes_test_1.F90)
+!
+! See also: [[xmlTag_setAttribute]]
 
 INTERFACE
   MODULE SUBROUTINE xmlTag_setAttributes(obj, names, values)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
+    !! the tag to change
     TYPE(String), INTENT(IN) :: names(:)
+    !! the attribute names
     TYPE(String), INTENT(IN) :: values(:)
+    !! the attribute values, with their quotes; `values(i)` belongs to
+    !! `names(i)`
   END SUBROUTINE xmlTag_setAttributes
 END INTERFACE
 
@@ -532,15 +915,40 @@ END INTERFACE
 !                                                         Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 8 Sept 2021
-! summary: This routine displays the content of xmlTag
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-08
+! summary: Prints a tag and its children as XML text.
+!
+! The routine writes to the unit `unitNo`, or to the screen if `unitNo`
+! is absent. It writes nothing if the tag has no name.
+!
+! The output depends on the tag.
+!
+! 1. A tag with children gets a start tag, its children and an end tag.
+! 2. A tag with content gets a start tag, the content and an end tag.
+! 3. Any other tag gets one empty element tag, such as `<a x="1"/>`.
+!
+! Each attribute value is written between double quotes.
+!
+! @note
+! The routine does not print `msg`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Display_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/Display_test_2.F90)
+!
+! See also: [[xmlTag_Write]], [[xmlTag_export]]
 
 INTERFACE
   MODULE SUBROUTINE xmlTag_Display(obj, msg, unitNo)
     CLASS(XMLTag_), INTENT(IN) :: obj
+    !! the tag to print
     CHARACTER(LEN=*), INTENT(IN) :: msg
+    !! a message; the routine ignores it
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! the unit to write to; default is the standard output
   END SUBROUTINE xmlTag_Display
 END INTERFACE
 
@@ -548,23 +956,43 @@ END INTERFACE
 !                                                           Write@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 13 Sept 2021
-! summary: This routine writes the tag to a file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-13
+! summary: Writes the text of one tag to an open unit, as one record.
+!
+! The routine writes the text that `Stringify` returns for the same
+! options. It then appends `endRecord`. It writes the tag only, not its
+! children.
+!
+! If the write fails, the routine raises an error.
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Write_test_1.F90)
+!
+! See also: [[xmlTag_Stringify]]
 
 INTERFACE
   MODULE SUBROUTINE xmlTag_Write(obj, unitNo, isIndented, &
     & isContentIndented, onlyStart, onlyContent, onlyEnd, &
     & endRecord)
     CLASS(XMLTag_), INTENT(IN) :: obj
+    !! the tag to write
     INTEGER(I4B), INTENT(IN) :: unitNo
+    !! the unit to write to; it must be open
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isIndented
+    !! if `.TRUE.`, the start tag starts with `obj%indent` spaces
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isContentIndented
+    !! if `.TRUE.`, the content goes on its own line, indented; default
+    !! is `.FALSE.`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyStart
+    !! if `.TRUE.`, writes only the start tag; default is `.FALSE.`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyContent
+    !! if `.TRUE.`, writes only the content; default is `.FALSE.`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyEnd
+    !! if `.TRUE.`, writes only the end tag; default is `.FALSE.`
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: endRecord
-    !! Ending record
+    !! text appended to the record; default is an empty string
   END SUBROUTINE xmlTag_Write
 END INTERFACE
 
@@ -572,15 +1000,31 @@ END INTERFACE
 !                                                        StartTag@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 13 Sept 2021
-! summary:
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-13
+! summary: Returns the start tag of a tag as text.
+!
+! The text has the form `<name a="1" b="2">`. It lists each attribute
+! with its stored value, so the value keeps its quotes.
+!
+! Returns:
+!   ans : CHARACTER(LEN=:), ALLOCATABLE - the start tag
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/StartTag_test_1.F90)
+!
+! See also: [[xmlTag_EndTag]], [[xmlTag_SelfClosingTag]]
 
 INTERFACE
   MODULE PURE FUNCTION xmlTag_StartTag(obj, isIndented) RESULT(Ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
+    !! the tag
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isIndented
+    !! if `.TRUE.`, the text starts with `obj%indent` spaces; default is
+    !! `.FALSE.`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! the start tag
   END FUNCTION xmlTag_StartTag
 END INTERFACE
 
@@ -588,15 +1032,30 @@ END INTERFACE
 !                                                         EndTag@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 13 Sept 2021
-! summary:
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-13
+! summary: Returns the end tag of a tag as text.
+!
+! The text has the form `</name>`.
+!
+! Returns:
+!   ans : CHARACTER(LEN=:), ALLOCATABLE - the end tag
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/StartTag_test_1.F90)
+!
+! See also: [[xmlTag_StartTag]], [[xmlTag_SelfClosingTag]]
 
 INTERFACE
   MODULE PURE FUNCTION xmlTag_EndTag(obj, isIndented) RESULT(Ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
+    !! the tag
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isIndented
+    !! if `.TRUE.`, the text starts with `obj%indent` spaces; default is
+    !! `.FALSE.`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! the end tag
   END FUNCTION xmlTag_EndTag
 END INTERFACE
 
@@ -604,11 +1063,31 @@ END INTERFACE
 !                                                SelfClosingTag@GetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the self-closing tag of a tag as text.
+!
+! The text has the form `<name a="1" b="2"/>`. It lists each attribute
+! with its stored value, so the value keeps its quotes.
+!
+! Returns:
+!   ans : CHARACTER(LEN=:), ALLOCATABLE - the self-closing tag
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/StartTag_test_1.F90)
+!
+! See also: [[xmlTag_StartTag]], [[xmlTag_EndTag]]
+
 INTERFACE
   MODULE PURE FUNCTION xmlTag_SelfClosingTag(obj, isIndented) RESULT(Ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
+    !! the tag
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isIndented
+    !! if `.TRUE.`, the text starts with `obj%indent` spaces; default is
+    !! `.FALSE.`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! the self-closing tag
   END FUNCTION xmlTag_SelfClosingTag
 END INTERFACE
 
@@ -616,20 +1095,51 @@ END INTERFACE
 !                                                       Stringify@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 13 Sept 2021
-! summary: This routine stringify
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-13
+! summary: Returns the text of one tag, without its children.
+!
+! By default the text holds the start tag, the content and the end tag.
+! The `only*` options select one part instead. They are checked in the
+! order `onlyStart`, `onlyContent`, `onlyEnd`.
+!
+! If `obj%isSelfClosing` is true, the default text is the self-closing
+! tag, and the content is not included. If the tag has no name, the
+! default text is empty.
+!
+! @note
+! With `onlyContent` and an empty content, `ans` is not allocated.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(LEN=:), ALLOCATABLE - the text of the tag
+!
+! Examples
+!
+! - [test 1](|classes|XMLFile/examples/Stringify_test_1.F90)
+!
+! See also: [[xmlTag_Write]], [[xmlTag_StartTag]], [[xmlTag_EndTag]],
+! [[xmlTag_SelfClosingTag]]
 
 INTERFACE
   MODULE PURE FUNCTION xmlTag_Stringify(obj, isIndented, &
     & isContentIndented, onlyStart, onlyContent, onlyEnd) RESULT(Ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
+    !! the tag
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isIndented
+    !! if `.TRUE.`, the start tag starts with `obj%indent` spaces; default
+    !! is `.FALSE.`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isContentIndented
+    !! if `.TRUE.`, the content goes on its own line, indented by
+    !! `obj%indent + 2` spaces; default is `.FALSE.`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyStart
+    !! if `.TRUE.`, returns only the start tag; default is `.FALSE.`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyContent
+    !! if `.TRUE.`, returns only the content; default is `.FALSE.`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyEnd
+    !! if `.TRUE.`, returns only the end tag; default is `.FALSE.`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! the text of the tag
   END FUNCTION xmlTag_Stringify
 END INTERFACE
 
