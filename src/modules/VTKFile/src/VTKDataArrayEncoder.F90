@@ -26,12 +26,43 @@ PUBLIC :: EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank1Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-1 array of 32-bit reals for a VTK DataArray
+!
+! Converts the 32-bit real array `x` into the text that goes between the
+! DataArray tags of a VTK XML file.
+! The format `fmt` selects ASCII text or base64 binary code.
+!
+! - `fmt` starting with `A` or `a`: the values as text, in the order
+!   of `x`. The code adds no blank between values. A positive value
+!   starts with a blank. A negative value starts without one and
+!   touches the value before it.
+! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 4.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank1_Real32(x, fmt) RESULT(Ans)
     REAL(REAL32), INTENT(IN) :: x(1:)
+    !! values to encode, any size
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank1_Real32
 END INTERFACE
 
@@ -43,12 +74,43 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank1Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-1 array of 64-bit reals for a VTK DataArray
+!
+! Converts the 64-bit real array `x` into the text that goes between the
+! DataArray tags of a VTK XML file.
+! The format `fmt` selects ASCII text or base64 binary code.
+!
+! - `fmt` starting with `A` or `a`: the values as text, in the order
+!   of `x`. The code adds no blank between values. A positive value
+!   starts with a blank. A negative value starts without one and
+!   touches the value before it.
+! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 8.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank1_Real64(x, fmt) RESULT(Ans)
     REAL(REAL64), INTENT(IN) :: x(1:)
+    !! values to encode, any size
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank1_Real64
 END INTERFACE
 
@@ -60,12 +122,41 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank1Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-1 array of 8-bit integers for a VTK DataArray
+!
+! Converts the 8-bit integer array `x` into the text that goes between the
+! DataArray tags of a VTK XML file.
+! The format `fmt` selects ASCII text or base64 binary code.
+!
+! - `fmt` starting with `A` or `a`: the values as text, in the order
+!   of `x`, separated by blanks.
+! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 1.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank1_Int8(x, fmt) RESULT(Ans)
     INTEGER(INT8), INTENT(IN) :: x(1:)
+    !! values to encode, any size
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank1_Int8
 END INTERFACE
 
@@ -77,12 +168,41 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank1Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-1 array of 16-bit integers for a VTK DataArray
+!
+! Converts the 16-bit integer array `x` into the text that goes between
+! the DataArray tags of a VTK XML file.
+! The format `fmt` selects ASCII text or base64 binary code.
+!
+! - `fmt` starting with `A` or `a`: the values as text, in the order
+!   of `x`, separated by blanks.
+! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 2.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank1_Int16(x, fmt) RESULT(Ans)
     INTEGER(INT16), INTENT(IN) :: x(1:)
+    !! values to encode, any size
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank1_Int16
 END INTERFACE
 
@@ -94,12 +214,41 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank1Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-1 array of 32-bit integers for a VTK DataArray
+!
+! Converts the 32-bit integer array `x` into the text that goes between
+! the DataArray tags of a VTK XML file.
+! The format `fmt` selects ASCII text or base64 binary code.
+!
+! - `fmt` starting with `A` or `a`: the values as text, in the order
+!   of `x`, separated by blanks.
+! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 4.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank1_Int32(x, fmt) RESULT(Ans)
     INTEGER(INT32), INTENT(IN) :: x(1:)
+    !! values to encode, any size
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank1_Int32
 END INTERFACE
 
@@ -111,12 +260,41 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank1Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-1 array of 64-bit integers for a VTK DataArray
+!
+! Converts the 64-bit integer array `x` into the text that goes between
+! the DataArray tags of a VTK XML file.
+! The format `fmt` selects ASCII text or base64 binary code.
+!
+! - `fmt` starting with `A` or `a`: the values as text, in the order
+!   of `x`, separated by blanks.
+! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 8.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank1_Int64(x, fmt) RESULT(Ans)
     INTEGER(INT64), INTENT(IN) :: x(1:)
+    !! values to encode, any size
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank1_Int64
 END INTERFACE
 
@@ -128,12 +306,47 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank2Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-2 array of 32-bit reals for a VTK DataArray
+!
+! Converts the 32-bit real array `x` into the text that goes between the
+! DataArray tags of a VTK XML file.
+! The code writes the values column by column: `x(1,1)`, `x(2,1)`,
+! ..., `x(m,1)`, `x(1,2)`, and so on.
+! A column can hold the components of one point or one cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text. The code puts a blank
+!   between the values of a column. It adds no blank between columns.
+!   A positive real starts with a blank. A negative real does not, so
+!   a column that starts with a negative value touches the column
+!   before it.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 4.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank2_Real32(x, fmt) RESULT(Ans)
     REAL(REAL32), INTENT(IN) :: x(1:, 1:)
+    !! values to encode, `x(1:m, 1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank2_Real32
 END INTERFACE
 
@@ -145,12 +358,47 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank2Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-2 array of 64-bit reals for a VTK DataArray
+!
+! Converts the 64-bit real array `x` into the text that goes between the
+! DataArray tags of a VTK XML file.
+! The code writes the values column by column: `x(1,1)`, `x(2,1)`,
+! ..., `x(m,1)`, `x(1,2)`, and so on.
+! A column can hold the components of one point or one cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text. The code puts a blank
+!   between the values of a column. It adds no blank between columns.
+!   A positive real starts with a blank. A negative real does not, so
+!   a column that starts with a negative value touches the column
+!   before it.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 8.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank2_Real64(x, fmt) RESULT(Ans)
     REAL(REAL64), INTENT(IN) :: x(1:, 1:)
+    !! values to encode, `x(1:m, 1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank2_Real64
 END INTERFACE
 
@@ -162,12 +410,43 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank2Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-2 array of 8-bit integers for a VTK DataArray
+!
+! Converts the 8-bit integer array `x` into the text that goes between the
+! DataArray tags of a VTK XML file.
+! The code writes the values column by column: `x(1,1)`, `x(2,1)`,
+! ..., `x(m,1)`, `x(1,2)`, and so on.
+! A column can hold the components of one point or one cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text, separated by blanks.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 1.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank2_Int8(x, fmt) RESULT(Ans)
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:)
+    !! values to encode, `x(1:m, 1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank2_Int8
 END INTERFACE
 
@@ -179,12 +458,43 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank2Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-2 array of 16-bit integers for a VTK DataArray
+!
+! Converts the 16-bit integer array `x` into the text that goes between
+! the DataArray tags of a VTK XML file.
+! The code writes the values column by column: `x(1,1)`, `x(2,1)`,
+! ..., `x(m,1)`, `x(1,2)`, and so on.
+! A column can hold the components of one point or one cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text, separated by blanks.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 2.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank2_Int16(x, fmt) RESULT(Ans)
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:)
+    !! values to encode, `x(1:m, 1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank2_Int16
 END INTERFACE
 
@@ -196,12 +506,43 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank2Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-2 array of 32-bit integers for a VTK DataArray
+!
+! Converts the 32-bit integer array `x` into the text that goes between
+! the DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1)`, `x(2,1)`, ..., `x(m,1)`, `x(1,2)`, and so on.
+! Each column `x(:,j)` can hold the components of one point or one cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text, separated by blanks.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 4.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank2_Int32(x, fmt) RESULT(Ans)
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:)
+    !! values to encode, `x(1:m, 1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank2_Int32
 END INTERFACE
 
@@ -213,12 +554,43 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank2Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-2 array of 64-bit integers for a VTK DataArray
+!
+! Converts the 64-bit integer array `x` into the text that goes between
+! the DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1)`, `x(2,1)`, ..., `x(m,1)`, `x(1,2)`, and so on.
+! Each column `x(:,j)` can hold the components of one point or one cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text, separated by blanks.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 8.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank2_Int64(x, fmt) RESULT(Ans)
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:)
+    !! values to encode, `x(1:m, 1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank2_Int64
 END INTERFACE
 
@@ -230,12 +602,48 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank3Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-3 array of 32-bit reals for a VTK DataArray
+!
+! Converts the 32-bit real array `x` into the text that goes between the
+! DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1,1)`, `x(2,1,1)`, ..., `x(m,1,1)`, `x(1,2,1)`,
+! and so on.
+! Each column `x(:,j,k)` can hold the components of one point or one cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text. The code puts a blank
+!   between the values of a column. It adds no blank between columns.
+!   A positive real starts with a blank. A negative real does not, so
+!   a column that starts with a negative value touches the column
+!   before it.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 4.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank3_Real32(x, fmt) RESULT(Ans)
     REAL(REAL32), INTENT(IN) :: x(1:, 1:, 1:)
+    !! values to encode, `x(1:m, 1:n, 1:p)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank3_Real32
 END INTERFACE
 
@@ -247,12 +655,48 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank3Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-3 array of 64-bit reals for a VTK DataArray
+!
+! Converts the 64-bit real array `x` into the text that goes between the
+! DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1,1)`, `x(2,1,1)`, ..., `x(m,1,1)`, `x(1,2,1)`,
+! and so on.
+! Each column `x(:,j,k)` can hold the components of one point or one cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text. The code puts a blank
+!   between the values of a column. It adds no blank between columns.
+!   A positive real starts with a blank. A negative real does not, so
+!   a column that starts with a negative value touches the column
+!   before it.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 8.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank3_Real64(x, fmt) RESULT(Ans)
     REAL(REAL64), INTENT(IN) :: x(1:, 1:, 1:)
+    !! values to encode, `x(1:m, 1:n, 1:p)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank3_Real64
 END INTERFACE
 
@@ -264,12 +708,44 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank3Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-3 array of 8-bit integers for a VTK DataArray
+!
+! Converts the 8-bit integer array `x` into the text that goes between the
+! DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1,1)`, `x(2,1,1)`, ..., `x(m,1,1)`, `x(1,2,1)`,
+! and so on.
+! Each column `x(:,j,k)` can hold the components of one point or one cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text, separated by blanks.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 1.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank3_Int8(x, fmt) RESULT(Ans)
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:, 1:)
+    !! values to encode, `x(1:m, 1:n, 1:p)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank3_Int8
 END INTERFACE
 
@@ -281,12 +757,44 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank3Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-3 array of 16-bit integers for a VTK DataArray
+!
+! Converts the 16-bit integer array `x` into the text that goes between
+! the DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1,1)`, `x(2,1,1)`, ..., `x(m,1,1)`, `x(1,2,1)`,
+! and so on.
+! Each column `x(:,j,k)` can hold the components of one point or one cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text, separated by blanks.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 2.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank3_Int16(x, fmt) RESULT(Ans)
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:, 1:)
+    !! values to encode, `x(1:m, 1:n, 1:p)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank3_Int16
 END INTERFACE
 
@@ -298,12 +806,44 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank3Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-3 array of 32-bit integers for a VTK DataArray
+!
+! Converts the 32-bit integer array `x` into the text that goes between
+! the DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1,1)`, `x(2,1,1)`, ..., `x(m,1,1)`, `x(1,2,1)`,
+! and so on.
+! Each column `x(:,j,k)` can hold the components of one point or one cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text, separated by blanks.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 4.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank3_Int32(x, fmt) RESULT(Ans)
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:, 1:)
+    !! values to encode, `x(1:m, 1:n, 1:p)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank3_Int32
 END INTERFACE
 
@@ -315,12 +855,44 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank3Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-3 array of 64-bit integers for a VTK DataArray
+!
+! Converts the 64-bit integer array `x` into the text that goes between
+! the DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1,1)`, `x(2,1,1)`, ..., `x(m,1,1)`, `x(1,2,1)`,
+! and so on.
+! Each column `x(:,j,k)` can hold the components of one point or one cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text, separated by blanks.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 8.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank3_Int64(x, fmt) RESULT(Ans)
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:, 1:)
+    !! values to encode, `x(1:m, 1:n, 1:p)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank3_Int64
 END INTERFACE
 
@@ -332,12 +904,49 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank4Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-4 array of 32-bit reals for a VTK DataArray
+!
+! Converts the 32-bit real array `x` into the text that goes between the
+! DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1,1,1)`, `x(2,1,1,1)`, ..., `x(m,1,1,1)`,
+! `x(1,2,1,1)`, and so on.
+! Each column `x(:,j,k,l)` can hold the components of one point or one
+! cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text. The code puts a blank
+!   between the values of a column. It adds no blank between columns.
+!   A positive real starts with a blank. A negative real does not, so
+!   a column that starts with a negative value touches the column
+!   before it.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 4.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank4_Real32(x, fmt) RESULT(Ans)
     REAL(REAL32), INTENT(IN) :: x(1:, 1:, 1:, 1:)
+    !! values to encode, `x(1:m, 1:n, 1:p, 1:q)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank4_Real32
 END INTERFACE
 
@@ -349,12 +958,49 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank4Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-4 array of 64-bit reals for a VTK DataArray
+!
+! Converts the 64-bit real array `x` into the text that goes between the
+! DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1,1,1)`, `x(2,1,1,1)`, ..., `x(m,1,1,1)`,
+! `x(1,2,1,1)`, and so on.
+! Each column `x(:,j,k,l)` can hold the components of one point or one
+! cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text. The code puts a blank
+!   between the values of a column. It adds no blank between columns.
+!   A positive real starts with a blank. A negative real does not, so
+!   a column that starts with a negative value touches the column
+!   before it.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 8.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank4_Real64(x, fmt) RESULT(Ans)
     REAL(REAL64), INTENT(IN) :: x(1:, 1:, 1:, 1:)
+    !! values to encode, `x(1:m, 1:n, 1:p, 1:q)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank4_Real64
 END INTERFACE
 
@@ -366,12 +1012,45 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank4Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-4 array of 8-bit integers for a VTK DataArray
+!
+! Converts the 8-bit integer array `x` into the text that goes between the
+! DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1,1,1)`, `x(2,1,1,1)`, ..., `x(m,1,1,1)`,
+! `x(1,2,1,1)`, and so on.
+! Each column `x(:,j,k,l)` can hold the components of one point or one
+! cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text, separated by blanks.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 1.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank4_Int8(x, fmt) RESULT(Ans)
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:, 1:, 1:)
+    !! values to encode, `x(1:m, 1:n, 1:p, 1:q)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank4_Int8
 END INTERFACE
 
@@ -383,12 +1062,45 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank4Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-4 array of 16-bit integers for a VTK DataArray
+!
+! Converts the 16-bit integer array `x` into the text that goes between
+! the DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1,1,1)`, `x(2,1,1,1)`, ..., `x(m,1,1,1)`,
+! `x(1,2,1,1)`, and so on.
+! Each column `x(:,j,k,l)` can hold the components of one point or one
+! cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text, separated by blanks.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 2.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank4_Int16(x, fmt) RESULT(Ans)
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:, 1:, 1:)
+    !! values to encode, `x(1:m, 1:n, 1:p, 1:q)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank4_Int16
 END INTERFACE
 
@@ -400,12 +1112,45 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank4Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-4 array of 32-bit integers for a VTK DataArray
+!
+! Converts the 32-bit integer array `x` into the text that goes between
+! the DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1,1,1)`, `x(2,1,1,1)`, ..., `x(m,1,1,1)`,
+! `x(1,2,1,1)`, and so on.
+! Each column `x(:,j,k,l)` can hold the components of one point or one
+! cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text, separated by blanks.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 4.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank4_Int32(x, fmt) RESULT(Ans)
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:, 1:, 1:)
+    !! values to encode, `x(1:m, 1:n, 1:p, 1:q)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank4_Int32
 END INTERFACE
 
@@ -417,12 +1162,45 @@ END INTERFACE EncodeVTKDataArray
 !                                           EncodeVTKDataArray@Rank4Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes a rank-4 array of 64-bit integers for a VTK DataArray
+!
+! Converts the 64-bit integer array `x` into the text that goes between
+! the DataArray tags of a VTK XML file.
+! The first index of `x` runs fastest. The code writes the values in
+! this order: `x(1,1,1,1)`, `x(2,1,1,1)`, ..., `x(m,1,1,1)`,
+! `x(1,2,1,1)`, and so on.
+! Each column `x(:,j,k,l)` can hold the components of one point or one
+! cell.
+!
+! - `fmt` equal to `"ASCII"`: the values as text, separated by blanks.
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
+!   followed by the raw bytes of `x`. The header holds the number of
+!   data bytes, which is `SIZE(x)` times 8.
+!
+! @note
+! `fmt` is case sensitive. For any other value, the result is an
+! empty string.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+!
+! See also: [[EncodeVTKDataArray]]
+
 INTERFACE
   MODULE FUNCTION encode_rank4_Int64(x, fmt) RESULT(Ans)
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:, 1:, 1:)
+    !! values to encode, `x(1:m, 1:n, 1:p, 1:q)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, `"ASCII"` or `"BINARY"`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_rank4_Int64
 END INTERFACE
 
@@ -431,17 +1209,58 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank1Methods
+!                                        EncodeVTKDataArray@XYZRank1Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes x, y, z arrays of 32-bit reals for a VTK DataArray
+!
+! Converts the 32-bit real arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `i` has the coordinates `x(i)`, `y(i)` and `z(i)`.
+! The routine interleaves the three arrays point by point.
+!
+! - `fmt` starting with `A` or `a`: the values as text, point by point:
+!   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on. The code puts a blank
+!   between the three values of one point. It adds no blank between
+!   points. A positive value starts with a blank. A negative value
+!   starts without one. A negative `x` therefore touches the `z` of the
+!   point before it.
+! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+!   followed by the raw bytes of the interleaved values. The header
+!   holds the number of data bytes, which is
+!   `SIZE(x) + SIZE(y) + SIZE(z)` times 4.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same size.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank1_Real32(x, y, z, fmt) RESULT(Ans)
     REAL(REAL32), INTENT(IN) :: x(1:)
+    !! first coordinate of each point, `x(1:n)`
     REAL(REAL32), INTENT(IN) :: y(1:)
+    !! second coordinate of each point, `y(1:n)`
     REAL(REAL32), INTENT(IN) :: z(1:)
+    !! third coordinate of each point, `z(1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank1_Real32
 END INTERFACE
 
@@ -450,17 +1269,58 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank1Methods
+!                                        EncodeVTKDataArray@XYZRank1Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes x, y, z arrays of 64-bit reals for a VTK DataArray
+!
+! Converts the 64-bit real arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `i` has the coordinates `x(i)`, `y(i)` and `z(i)`.
+! The routine interleaves the three arrays point by point.
+!
+! - `fmt` starting with `A` or `a`: the values as text, point by point:
+!   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on. The code puts a blank
+!   between the three values of one point. It adds no blank between
+!   points. A positive value starts with a blank. A negative value
+!   starts without one. A negative `x` therefore touches the `z` of the
+!   point before it.
+! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+!   followed by the raw bytes of the interleaved values. The header
+!   holds the number of data bytes, which is
+!   `SIZE(x) + SIZE(y) + SIZE(z)` times 8.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same size.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank1_Real64(x, y, z, fmt) RESULT(Ans)
     REAL(REAL64), INTENT(IN) :: x(1:)
+    !! first coordinate of each point, `x(1:n)`
     REAL(REAL64), INTENT(IN) :: y(1:)
+    !! second coordinate of each point, `y(1:n)`
     REAL(REAL64), INTENT(IN) :: z(1:)
+    !! third coordinate of each point, `z(1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank1_Real64
 END INTERFACE
 
@@ -469,17 +1329,54 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank1Methods
+!                                        EncodeVTKDataArray@XYZRank1Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes x, y, z arrays of 8-bit integers for a VTK DataArray
+!
+! Converts the 8-bit integer arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `i` has the coordinates `x(i)`, `y(i)` and `z(i)`.
+! The routine interleaves the three arrays point by point.
+!
+! - `fmt` starting with `A` or `a`: the values as text, point by point:
+!   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on, separated by blanks.
+! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+!   followed by the raw bytes of the interleaved values. The header
+!   holds the number of data bytes, which is
+!   `SIZE(x) + SIZE(y) + SIZE(z)` times 1.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same size.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank1_Int8(x, y, z, fmt) RESULT(Ans)
     INTEGER(INT8), INTENT(IN) :: x(1:)
+    !! first coordinate of each point, `x(1:n)`
     INTEGER(INT8), INTENT(IN) :: y(1:)
+    !! second coordinate of each point, `y(1:n)`
     INTEGER(INT8), INTENT(IN) :: z(1:)
+    !! third coordinate of each point, `z(1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank1_Int8
 END INTERFACE
 
@@ -488,17 +1385,54 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank1Methods
+!                                        EncodeVTKDataArray@XYZRank1Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes x, y, z arrays of 16-bit integers for a VTK DataArray
+!
+! Converts the 16-bit integer arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `i` has the coordinates `x(i)`, `y(i)` and `z(i)`.
+! The routine interleaves the three arrays point by point.
+!
+! - `fmt` starting with `A` or `a`: the values as text, point by point:
+!   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on, separated by blanks.
+! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+!   followed by the raw bytes of the interleaved values. The header
+!   holds the number of data bytes, which is
+!   `SIZE(x) + SIZE(y) + SIZE(z)` times 2.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same size.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank1_Int16(x, y, z, fmt) RESULT(Ans)
     INTEGER(INT16), INTENT(IN) :: x(1:)
+    !! first coordinate of each point, `x(1:n)`
     INTEGER(INT16), INTENT(IN) :: y(1:)
+    !! second coordinate of each point, `y(1:n)`
     INTEGER(INT16), INTENT(IN) :: z(1:)
+    !! third coordinate of each point, `z(1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank1_Int16
 END INTERFACE
 
@@ -507,17 +1441,54 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank1Methods
+!                                        EncodeVTKDataArray@XYZRank1Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes x, y, z arrays of 32-bit integers for a VTK DataArray
+!
+! Converts the 32-bit integer arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `i` has the coordinates `x(i)`, `y(i)` and `z(i)`.
+! The routine interleaves the three arrays point by point.
+!
+! - `fmt` starting with `A` or `a`: the values as text, point by point:
+!   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on, separated by blanks.
+! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+!   followed by the raw bytes of the interleaved values. The header
+!   holds the number of data bytes, which is
+!   `SIZE(x) + SIZE(y) + SIZE(z)` times 4.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same size.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank1_Int32(x, y, z, fmt) RESULT(Ans)
     INTEGER(INT32), INTENT(IN) :: x(1:)
+    !! first coordinate of each point, `x(1:n)`
     INTEGER(INT32), INTENT(IN) :: y(1:)
+    !! second coordinate of each point, `y(1:n)`
     INTEGER(INT32), INTENT(IN) :: z(1:)
+    !! third coordinate of each point, `z(1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank1_Int32
 END INTERFACE
 
@@ -526,17 +1497,54 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank1Methods
+!                                        EncodeVTKDataArray@XYZRank1Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes x, y, z arrays of 64-bit integers for a VTK DataArray
+!
+! Converts the 64-bit integer arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `i` has the coordinates `x(i)`, `y(i)` and `z(i)`.
+! The routine interleaves the three arrays point by point.
+!
+! - `fmt` starting with `A` or `a`: the values as text, point by point:
+!   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on, separated by blanks.
+! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+!   followed by the raw bytes of the interleaved values. The header
+!   holds the number of data bytes, which is
+!   `SIZE(x) + SIZE(y) + SIZE(z)` times 8.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same size.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank1_Int64(x, y, z, fmt) RESULT(Ans)
     INTEGER(INT64), INTENT(IN) :: x(1:)
+    !! first coordinate of each point, `x(1:n)`
     INTEGER(INT64), INTENT(IN) :: y(1:)
+    !! second coordinate of each point, `y(1:n)`
     INTEGER(INT64), INTENT(IN) :: z(1:)
+    !! third coordinate of each point, `z(1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank1_Int64
 END INTERFACE
 
@@ -545,17 +1553,59 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank2Methods
+!                                        EncodeVTKDataArray@XYZRank2Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes rank-2 x, y, z arrays of 32-bit reals for a VTK DataArray
+!
+! Converts the 32-bit real arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `(i, j)` has the coordinates `x(i, j)`, `y(i, j)` and `z(i, j)`.
+! The routine visits the points with `i` running fastest, then `j`.
+!
+! - `fmt` starting with `A` or `a`: the values as text.
+!   The order is point by point.
+!   First come `x`, `y` and `z` of point one, then those of point two.
+!   The code puts a blank between the three values of one point. It
+!   adds no blank between points. A positive value starts with a blank.
+!   A negative value starts without one. A negative `x` therefore
+!   touches the `z` of the point before it.
+! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+!   The bytes are a 4-byte header and the raw values in the same order.
+!   The header holds the number of data bytes.
+!   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 4.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same shape.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank2_Real32(x, y, z, fmt) RESULT(Ans)
     REAL(REAL32), INTENT(IN) :: x(1:, 1:)
+    !! first coordinate of each point, `x(1:ii, 1:jj)`
     REAL(REAL32), INTENT(IN) :: y(1:, 1:)
+    !! second coordinate of each point, same shape as `x`
     REAL(REAL32), INTENT(IN) :: z(1:, 1:)
+    !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank2_Real32
 END INTERFACE
 
@@ -564,17 +1614,59 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank2Methods
+!                                        EncodeVTKDataArray@XYZRank2Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes rank-2 x, y, z arrays of 64-bit reals for a VTK DataArray
+!
+! Converts the 64-bit real arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `(i, j)` has the coordinates `x(i, j)`, `y(i, j)` and `z(i, j)`.
+! The routine visits the points with `i` running fastest, then `j`.
+!
+! - `fmt` starting with `A` or `a`: the values as text.
+!   The order is point by point.
+!   First come `x`, `y` and `z` of point one, then those of point two.
+!   The code puts a blank between the three values of one point. It
+!   adds no blank between points. A positive value starts with a blank.
+!   A negative value starts without one. A negative `x` therefore
+!   touches the `z` of the point before it.
+! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+!   The bytes are a 4-byte header and the raw values in the same order.
+!   The header holds the number of data bytes.
+!   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 8.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same shape.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank2_Real64(x, y, z, fmt) RESULT(Ans)
     REAL(REAL64), INTENT(IN) :: x(1:, 1:)
+    !! first coordinate of each point, `x(1:ii, 1:jj)`
     REAL(REAL64), INTENT(IN) :: y(1:, 1:)
+    !! second coordinate of each point, same shape as `x`
     REAL(REAL64), INTENT(IN) :: z(1:, 1:)
+    !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank2_Real64
 END INTERFACE
 
@@ -583,17 +1675,56 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank2Methods
+!                                        EncodeVTKDataArray@XYZRank2Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes rank-2 x, y, z arrays of 8-bit integers for a VTK DataArray
+!
+! Converts the 8-bit integer arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `(i, j)` has the coordinates `x(i, j)`, `y(i, j)` and `z(i, j)`.
+! The routine visits the points with `i` running fastest, then `j`.
+!
+! - `fmt` starting with `A` or `a`: the values as text.
+!   The order is point by point.
+!   First come `x`, `y` and `z` of point one, then those of point two.
+!   Blanks separate all values.
+! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+!   The bytes are a 4-byte header and the raw values in the same order.
+!   The header holds the number of data bytes.
+!   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 1.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same shape.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank2_Int8(x, y, z, fmt) RESULT(Ans)
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:)
+    !! first coordinate of each point, `x(1:ii, 1:jj)`
     INTEGER(INT8), INTENT(IN) :: y(1:, 1:)
+    !! second coordinate of each point, same shape as `x`
     INTEGER(INT8), INTENT(IN) :: z(1:, 1:)
+    !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank2_Int8
 END INTERFACE
 
@@ -602,17 +1733,56 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank2Methods
+!                                        EncodeVTKDataArray@XYZRank2Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes rank-2 x, y, z arrays of 16-bit integers for VTK
+!
+! Converts the 16-bit integer arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `(i, j)` has the coordinates `x(i, j)`, `y(i, j)` and `z(i, j)`.
+! The routine visits the points with `i` running fastest, then `j`.
+!
+! - `fmt` starting with `A` or `a`: the values as text.
+!   The order is point by point.
+!   First come `x`, `y` and `z` of point one, then those of point two.
+!   Blanks separate all values.
+! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+!   The bytes are a 4-byte header and the raw values in the same order.
+!   The header holds the number of data bytes.
+!   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 2.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same shape.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank2_Int16(x, y, z, fmt) RESULT(Ans)
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:)
+    !! first coordinate of each point, `x(1:ii, 1:jj)`
     INTEGER(INT16), INTENT(IN) :: y(1:, 1:)
+    !! second coordinate of each point, same shape as `x`
     INTEGER(INT16), INTENT(IN) :: z(1:, 1:)
+    !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank2_Int16
 END INTERFACE
 
@@ -621,17 +1791,56 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank2Methods
+!                                        EncodeVTKDataArray@XYZRank2Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes rank-2 x, y, z arrays of 32-bit integers for VTK
+!
+! Converts the 32-bit integer arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `(i, j)` has the coordinates `x(i, j)`, `y(i, j)` and `z(i, j)`.
+! The routine visits the points with `i` running fastest, then `j`.
+!
+! - `fmt` starting with `A` or `a`: the values as text.
+!   The order is point by point.
+!   First come `x`, `y` and `z` of point one, then those of point two.
+!   Blanks separate all values.
+! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+!   The bytes are a 4-byte header and the raw values in the same order.
+!   The header holds the number of data bytes.
+!   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 4.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same shape.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank2_Int32(x, y, z, fmt) RESULT(Ans)
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:)
+    !! first coordinate of each point, `x(1:ii, 1:jj)`
     INTEGER(INT32), INTENT(IN) :: y(1:, 1:)
+    !! second coordinate of each point, same shape as `x`
     INTEGER(INT32), INTENT(IN) :: z(1:, 1:)
+    !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank2_Int32
 END INTERFACE
 
@@ -640,17 +1849,56 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank2Methods
+!                                        EncodeVTKDataArray@XYZRank2Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes rank-2 x, y, z arrays of 64-bit integers for VTK
+!
+! Converts the 64-bit integer arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `(i, j)` has the coordinates `x(i, j)`, `y(i, j)` and `z(i, j)`.
+! The routine visits the points with `i` running fastest, then `j`.
+!
+! - `fmt` starting with `A` or `a`: the values as text.
+!   The order is point by point.
+!   First come `x`, `y` and `z` of point one, then those of point two.
+!   Blanks separate all values.
+! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+!   The bytes are a 4-byte header and the raw values in the same order.
+!   The header holds the number of data bytes.
+!   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 8.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same shape.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank2_Int64(x, y, z, fmt) RESULT(Ans)
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:)
+    !! first coordinate of each point, `x(1:ii, 1:jj)`
     INTEGER(INT64), INTENT(IN) :: y(1:, 1:)
+    !! second coordinate of each point, same shape as `x`
     INTEGER(INT64), INTENT(IN) :: z(1:, 1:)
+    !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank2_Int64
 END INTERFACE
 
@@ -659,17 +1907,61 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank2Methods
+!                                        EncodeVTKDataArray@XYZRank3Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes rank-3 x, y, z arrays of 32-bit reals for a VTK DataArray
+!
+! Converts the 32-bit real arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `(i, j, k)` has the coordinates `x(i, j, k)`, `y(i, j, k)`
+! and `z(i, j, k)`.
+! The routine visits the points with `i` running fastest, then `j`,
+! then `k`.
+!
+! - `fmt` starting with `A` or `a`: the values as text.
+!   The order is point by point.
+!   First come `x`, `y` and `z` of point one, then those of point two.
+!   The code puts a blank between the three values of one point. It
+!   adds no blank between points. A positive value starts with a blank.
+!   A negative value starts without one. A negative `x` therefore
+!   touches the `z` of the point before it.
+! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+!   The bytes are a 4-byte header and the raw values in the same order.
+!   The header holds the number of data bytes.
+!   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 4.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same shape.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank3_Real32(x, y, z, fmt) RESULT(Ans)
     REAL(REAL32), INTENT(IN) :: x(1:, 1:, 1:)
+    !! first coordinate of each point, `x(1:ii, 1:jj, 1:kk)`
     REAL(REAL32), INTENT(IN) :: y(1:, 1:, 1:)
+    !! second coordinate of each point, same shape as `x`
     REAL(REAL32), INTENT(IN) :: z(1:, 1:, 1:)
+    !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank3_Real32
 END INTERFACE
 
@@ -678,17 +1970,61 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank2Methods
+!                                        EncodeVTKDataArray@XYZRank3Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes rank-3 x, y, z arrays of 64-bit reals for a VTK DataArray
+!
+! Converts the 64-bit real arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `(i, j, k)` has the coordinates `x(i, j, k)`, `y(i, j, k)`
+! and `z(i, j, k)`.
+! The routine visits the points with `i` running fastest, then `j`,
+! then `k`.
+!
+! - `fmt` starting with `A` or `a`: the values as text.
+!   The order is point by point.
+!   First come `x`, `y` and `z` of point one, then those of point two.
+!   The code puts a blank between the three values of one point. It
+!   adds no blank between points. A positive value starts with a blank.
+!   A negative value starts without one. A negative `x` therefore
+!   touches the `z` of the point before it.
+! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+!   The bytes are a 4-byte header and the raw values in the same order.
+!   The header holds the number of data bytes.
+!   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 8.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same shape.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank3_Real64(x, y, z, fmt) RESULT(Ans)
     REAL(REAL64), INTENT(IN) :: x(1:, 1:, 1:)
+    !! first coordinate of each point, `x(1:ii, 1:jj, 1:kk)`
     REAL(REAL64), INTENT(IN) :: y(1:, 1:, 1:)
+    !! second coordinate of each point, same shape as `x`
     REAL(REAL64), INTENT(IN) :: z(1:, 1:, 1:)
+    !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank3_Real64
 END INTERFACE
 
@@ -697,17 +2033,58 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank2Methods
+!                                        EncodeVTKDataArray@XYZRank3Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes rank-3 x, y, z arrays of 8-bit integers for a VTK DataArray
+!
+! Converts the 8-bit integer arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `(i, j, k)` has the coordinates `x(i, j, k)`, `y(i, j, k)`
+! and `z(i, j, k)`.
+! The routine visits the points with `i` running fastest, then `j`,
+! then `k`.
+!
+! - `fmt` starting with `A` or `a`: the values as text.
+!   The order is point by point.
+!   First come `x`, `y` and `z` of point one, then those of point two.
+!   Blanks separate all values.
+! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+!   The bytes are a 4-byte header and the raw values in the same order.
+!   The header holds the number of data bytes.
+!   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 1.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same shape.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank3_Int8(x, y, z, fmt) RESULT(Ans)
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:, 1:)
+    !! first coordinate of each point, `x(1:ii, 1:jj, 1:kk)`
     INTEGER(INT8), INTENT(IN) :: y(1:, 1:, 1:)
+    !! second coordinate of each point, same shape as `x`
     INTEGER(INT8), INTENT(IN) :: z(1:, 1:, 1:)
+    !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank3_Int8
 END INTERFACE
 
@@ -716,17 +2093,58 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank2Methods
+!                                        EncodeVTKDataArray@XYZRank3Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes rank-3 x, y, z arrays of 16-bit integers for VTK
+!
+! Converts the 16-bit integer arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `(i, j, k)` has the coordinates `x(i, j, k)`, `y(i, j, k)`
+! and `z(i, j, k)`.
+! The routine visits the points with `i` running fastest, then `j`,
+! then `k`.
+!
+! - `fmt` starting with `A` or `a`: the values as text.
+!   The order is point by point.
+!   First come `x`, `y` and `z` of point one, then those of point two.
+!   Blanks separate all values.
+! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+!   The bytes are a 4-byte header and the raw values in the same order.
+!   The header holds the number of data bytes.
+!   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 2.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same shape.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank3_Int16(x, y, z, fmt) RESULT(Ans)
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:, 1:)
+    !! first coordinate of each point, `x(1:ii, 1:jj, 1:kk)`
     INTEGER(INT16), INTENT(IN) :: y(1:, 1:, 1:)
+    !! second coordinate of each point, same shape as `x`
     INTEGER(INT16), INTENT(IN) :: z(1:, 1:, 1:)
+    !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank3_Int16
 END INTERFACE
 
@@ -735,17 +2153,58 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank2Methods
+!                                        EncodeVTKDataArray@XYZRank3Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes rank-3 x, y, z arrays of 32-bit integers for VTK
+!
+! Converts the 32-bit integer arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `(i, j, k)` has the coordinates `x(i, j, k)`, `y(i, j, k)`
+! and `z(i, j, k)`.
+! The routine visits the points with `i` running fastest, then `j`,
+! then `k`.
+!
+! - `fmt` starting with `A` or `a`: the values as text.
+!   The order is point by point.
+!   First come `x`, `y` and `z` of point one, then those of point two.
+!   Blanks separate all values.
+! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+!   The bytes are a 4-byte header and the raw values in the same order.
+!   The header holds the number of data bytes.
+!   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 4.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same shape.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank3_Int32(x, y, z, fmt) RESULT(Ans)
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:, 1:)
+    !! first coordinate of each point, `x(1:ii, 1:jj, 1:kk)`
     INTEGER(INT32), INTENT(IN) :: y(1:, 1:, 1:)
+    !! second coordinate of each point, same shape as `x`
     INTEGER(INT32), INTENT(IN) :: z(1:, 1:, 1:)
+    !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank3_Int32
 END INTERFACE
 
@@ -754,17 +2213,58 @@ INTERFACE EncodeVTKDataArray
 END INTERFACE EncodeVTKDataArray
 
 !----------------------------------------------------------------------------
-!                                           EncodeVTKDataArray@Rank2Methods
+!                                        EncodeVTKDataArray@XYZRank3Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Encodes rank-3 x, y, z arrays of 64-bit integers for VTK
+!
+! Converts the 64-bit integer arrays `x`, `y` and `z` into one text.
+! The text goes between the DataArray tags of a VTK XML file.
+! Point `(i, j, k)` has the coordinates `x(i, j, k)`, `y(i, j, k)`
+! and `z(i, j, k)`.
+! The routine visits the points with `i` running fastest, then `j`,
+! then `k`.
+!
+! - `fmt` starting with `A` or `a`: the values as text.
+!   The order is point by point.
+!   First come `x`, `y` and `z` of point one, then those of point two.
+!   Blanks separate all values.
+! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+!   The bytes are a 4-byte header and the raw values in the same order.
+!   The header holds the number of data bytes.
+!   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 8.
+!
+! The first letter of `fmt` selects the format. For any other first
+! letter, the result is an empty string.
+!
+! @note
+! `x`, `y` and `z` must have the same shape.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - the encoded text
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+!
+! See also: [[EncodeVTKDataArray]]
 
 INTERFACE
   MODULE FUNCTION encode_xyz_rank3_Int64(x, y, z, fmt) RESULT(Ans)
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:, 1:)
+    !! first coordinate of each point, `x(1:ii, 1:jj, 1:kk)`
     INTEGER(INT64), INTENT(IN) :: y(1:, 1:, 1:)
+    !! second coordinate of each point, same shape as `x`
     INTEGER(INT64), INTENT(IN) :: z(1:, 1:, 1:)
+    !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! fmt is encoding format, ASCII or BINARY
+    !! encoding format, ASCII or BINARY; the first letter selects it,
+    !! in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
+    !! encoded text
   END FUNCTION encode_xyz_rank3_Int64
 END INTERFACE
 
