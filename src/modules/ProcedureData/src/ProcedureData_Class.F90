@@ -22,15 +22,20 @@
 ! extpkgs: none
 ! tags:
 !   - docs
-! summary: This module is used for generating docs, it handles the data
-!          stored inside the procedure interface.
+! summary: Stores the data of a procedure interface for generating docs
 !
-!# ProcedureData
+! This module defines the type `ProcedureData_`. It holds the data of one
+! procedure interface taken from an easifem module file.
 !
-! This module defines a class called ProcedureData. This class is used in
-! [FortranModuleFile_](../FortranModuleFile_), which can read the
-! easifem's  module files and create markdown documentation
-! from the source files.
+! `FortranModuleFile_` uses it. That class reads the module files and
+! writes markdown documentation from them.
+!
+! The module defines these types:
+!
+! - `ProcedureData_` holds one procedure interface.
+! - `ProcedureEntry_` holds one argument line and its doc.
+! - `ProcedureEntryPointer_` and `ProcedureDataPointer_` hold pointers
+!   to the two types above.
 
 MODULE ProcedureData_Class
 USE String_Class, ONLY: String
@@ -50,25 +55,26 @@ PUBLIC :: ProcedureDataPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: data type for keeping a line of declaration for arguments
+! summary: Holds one argument declaration line and its doc comment
 !
-!# ProcedureEntry_
+! This type stores one argument of a procedure interface.
+! It keeps the name of the argument and the `!!` comment that
+! describes it.
 !
-! `ProcedureEntry_` handles a single line of declaration for arguments of
-! the procedure.
+! The components are private. Use `SetName` and `SetDoc` to fill them.
 
 TYPE :: ProcedureEntry_
   PRIVATE
   TYPE(String) :: name
   !! name of the argument
   TYPE(String) :: doc
-  !! documentation of argument
+  !! documentation of the argument
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: SetName => ProcedureEntry_SetName
-  !! Set the name in ProcedureEntry_
+  !! Set the name of the argument
   PROCEDURE, PUBLIC, PASS(obj) :: SetDoc => ProcedureEntry_SetDoc
-  !! Set the doc in ProcedureEntry_
+  !! Set the doc of the argument
 END TYPE ProcedureEntry_
 
 !----------------------------------------------------------------------------
@@ -77,11 +83,14 @@ END TYPE ProcedureEntry_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: This data type contains pointer to ProcedureEntry_
+! summary: Holds a pointer to a `ProcedureEntry_`
+!
+! Use this type to build arrays of pointers to `ProcedureEntry_`.
+! The pointer is null at first.
 
 TYPE :: ProcedureEntryPointer_
   TYPE(ProcedureEntry_), POINTER :: ptr => NULL()
-  !! pointer to ProcedureEntry
+  !! pointer to a `ProcedureEntry_`, null by default
 END TYPE ProcedureEntryPointer_
 
 !----------------------------------------------------------------------------
@@ -90,76 +99,80 @@ END TYPE ProcedureEntryPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: User type for storing the data of a procedure
+! summary: Holds the data of one procedure interface
 !
-!# ProcedureData_
+! This type stores one procedure interface read from an easifem module.
+! It writes the markdown documentation of the procedure.
 !
-! `ProcedureData_` contains data for handling documentation of easifem
-! data types. It contains the data of procedure interface defined in the
-! module.
+! It keeps these data:
+!
+! - the kind of the procedure: subroutine, function, abstract, generic;
+! - the name, the generic name and the code of the interface;
+! - the markdown text written before the interface;
+! - one pointer per argument of the procedure.
+!
+! The components are private. Use the `Set*` bindings to fill them.
+! Call `AllocateArgs` before you set the argument pointers.
 
 TYPE :: ProcedureData_
   PRIVATE
   LOGICAL(LGT) :: isSubroutine = .FALSE.
-  !! true if the procedure is subroutine
+  !! true if the procedure is a subroutine
   LOGICAL(LGT) :: isFunction = .FALSE.
-  !! true if the procedure is function
+  !! true if the procedure is a function
   LOGICAL(LGT) :: isAbstract = .FALSE.
   !! true if the procedure is an abstract interface
   LOGICAL(LGT) :: isModuleProcedure = .FALSE.
-  !! true if the procedure is generic method with module procedures
-  !! in it.
+  !! true if the interface is a generic one that lists module procedures
   LOGICAL(LGT) :: isGeneric = .FALSE.
   !! true if the procedure is a generic interface
   TYPE(String) :: code
-  !! code block for procedure interface
+  !! code of the procedure interface
   TYPE(String) :: name
-  !! name of the procedure
-  !! for example "obj_Initiate"
+  !! name of the procedure, for example `obj_Initiate`
   TYPE(String) :: genericName
   !! generic name of the procedure
   TYPE(MarkdownData_) :: md
-  !! Information of procedure which is given before the procedure
-  !! in fortran comments and markdown format.
+  !! markdown text written in the comments before the interface
   TYPE(ProcedureEntryPointer_), ALLOCATABLE :: args(:)
-  !! fields defined inside a user defined datatype
+  !! pointers to the arguments of the procedure, unallocated by default
 
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
-  !! display the content of UserTypeData_
+  !! Display the content of the object
   PROCEDURE, PUBLIC, PASS(obj) :: GenerateMarkdownDocs => &
     obj_GenerateMarkdownDocs
-  !! Generate markdown documentation files
+  !! Generate the markdown documentation file
   PROCEDURE, PUBLIC, PASS(obj) :: GetName => obj_GetName
-  !! Get the name of UserType
+  !! Get the name of the procedure
   PROCEDURE, PUBLIC, PASS(obj) :: SetArgPointer => obj_SetArgPointer
-  !! Set a specific pointer to args by specifying index and value
+  !! Set the pointer to one argument entry by index
   PROCEDURE, PUBLIC, PASS(obj) :: SetIsSubroutine => obj_SetIsSubroutine
-  !! Set the value of isSubroutine
+  !! Set the `isSubroutine` flag
   PROCEDURE, PUBLIC, PASS(obj) :: SetIsFunction => obj_SetIsFunction
-  !! Set the value of isFunction
+  !! Set the `isFunction` flag
   PROCEDURE, PUBLIC, PASS(obj) :: SetIsAbstract => obj_SetIsAbstract
-  !! Set the value of isAbstract
+  !! Set the `isAbstract` flag
   PROCEDURE, PUBLIC, PASS(obj) :: SetIsGeneric => obj_SetIsGeneric
-  !! Set the value of isGeneric
+  !! Set the `isGeneric` flag
   PROCEDURE, PUBLIC, PASS(obj) :: SetName => obj_SetName
-  !! Set the value of name
+  !! Set the name of the procedure
   PROCEDURE, PUBLIC, PASS(obj) :: SetMd => obj_SetMd
-  !! Set the value of Md
+  !! Set the markdown data
   PROCEDURE, PUBLIC, PASS(obj) :: AllocateArgs => obj_AllocateArgs
-  !! allocate the fields
+  !! Allocate the argument list
   PROCEDURE, PUBLIC, PASS(obj) :: ParseLine1 => obj_ParseLine1
-  !! Read the procedure interface first line
+  !! Parse the first line of the interface
   PROCEDURE, PUBLIC, PASS(obj) :: ParseLine2 => obj_ParseLine2
-  !! Read the second line of procedure interface
+  !! Parse the second line of the interface
   PROCEDURE, PUBLIC, PASS(obj) :: ParseLine3 => obj_ParseLine3
-  !! Read the second last line of the procedure interface
+  !! Parse the second last line of the interface
   PROCEDURE, PUBLIC, PASS(obj) :: ParseLine4 => obj_ParseLine4
-  !! Read the last line of the procedure interface
+  !! Parse the last line of the interface
   PROCEDURE, PUBLIC, PASS(obj) :: GetIsModuleProcedure => &
     obj_GetIsModuleProcedure
-  !! get the isModuleProcedure
+  !! Get the `isModuleProcedure` flag
 END TYPE ProcedureData_
 
 !----------------------------------------------------------------------------
@@ -168,11 +181,14 @@ END TYPE ProcedureData_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: data type to contain a pointer to ProcedureData_
+! summary: Holds a pointer to a `ProcedureData_`
+!
+! Use this type to build arrays of pointers to `ProcedureData_`.
+! The pointer is null at first.
 
 TYPE :: ProcedureDataPointer_
   TYPE(ProcedureData_), POINTER :: ptr => NULL()
-  !! pointer to ProcedureData
+  !! pointer to a `ProcedureData_`, null by default
 END TYPE ProcedureDataPointer_
 
 !----------------------------------------------------------------------------
@@ -183,15 +199,25 @@ END TYPE ProcedureDataPointer_
 ! date: 2026-02-03
 ! summary: Display the content of ProcedureData_
 !
-!# Display
+! Writes the content of `obj` after the message `msg`.
+! It shows the name, the flags, the markdown data and the code.
+! It also shows each argument entry, if `ALLOCATED(obj%args)` is true.
 !
-! This method displays the content of ProcedureData_
+! If you pass `unitNo`, the output goes to that unit.
+!
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
+    !! procedure data to display
     CHARACTER(*), INTENT(IN) :: msg
+    !! message written before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number of the output
+    !! if absent, `Display` uses its default unit
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -203,13 +229,26 @@ END INTERFACE
 ! date: 2026-02-04
 ! summary: Generate markdown docs for data stored inside ProcedureData_
 !
-!# GenerateMarkdownDocs
+! Writes a markdown file for the procedure. The file name is
+! `<name>.md`, where `<name>` is the name of the procedure.
+! It replaces an existing file with that name.
 !
-! Generate markdown docs for data stored inside ProcedureData_.
+! The file holds these parts:
+!
+! 1. The frontmatter of `obj%md`.
+! 2. The content of `obj%md`. If it is empty, the routine writes a
+!    level 1 heading with the name of the procedure instead.
+! 3. If `ALLOCATED(obj%args)` is true, an `Interface` heading followed
+!    by the code of the procedure in a `fortran` code fence.
+!
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/GenerateMarkdownDocs_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_GenerateMarkdownDocs(obj)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
+    !! procedure data to write
   END SUBROUTINE obj_GenerateMarkdownDocs
 END INTERFACE
 
@@ -219,12 +258,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Get name of Procedure
+! summary: Get the name of the procedure
+!
+! Returns the name stored in `obj`, for example `obj_Initiate`.
+!
+! Returns:
+!   ans : TYPE(String) - name of the procedure
+!
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/SetName_test_1.F90)
+!   sets a name and reads it back
+!
+! See also: [[obj_SetName]]
 
 INTERFACE
   MODULE FUNCTION obj_GetName(obj) RESULT(ans)
     CLASS(ProcedureData_), INTENT(IN) :: obj
+    !! procedure data
     TYPE(String) :: ans
+    !! name of the procedure
   END FUNCTION obj_GetName
 END INTERFACE
 
@@ -234,21 +287,33 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Set a pointer to Args
+! summary: Set a pointer to an argument entry
 !
-!# SetArgPointer
+! Makes `obj%args(indx)` point to `val`.
+! It also appends the name and the doc of `val` to the code of `obj`.
+! Each one starts on a new line.
 !
-! Set a pointer to `obj%Args(indx)`. Make sure that Args is already
-! allocated, and indx is not out of bound.
+! @note
+! Call `AllocateArgs` first. The index `indx` must be in the range
+! 1 to `SIZE(obj%args)`. The entry `obj%args(indx)` must not be
+! pointing to another entry already. Debug builds check these three
+! rules.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/SetArgPointer_test_1.F90)
+!
+! See also: [[obj_AllocateArgs]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetArgPointer(obj, indx, val)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
-    !! user defined data type
+    !! procedure data
     INTEGER(I4B), INTENT(IN) :: indx
-    !! indx is used in Args, Args(indx)=>val
+    !! position in `obj%args`, `1 <= indx <= SIZE(obj%args)`
     TYPE(ProcedureEntry_), TARGET, INTENT(IN) :: val
-    !! target of Args(indx)
+    !! entry that `obj%args(indx)` points to
   END SUBROUTINE obj_SetArgPointer
 END INTERFACE
 
@@ -258,21 +323,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Set a pointer to methods
+! summary: Set a pointer to a method entry (not implemented)
 !
-!# SetMethodPointer
+! The intent is to make a method entry of `obj` point to `val`.
 !
-! Set a pointer to `obj%methods(indx)`. Make sure that methods is already
-! allocated, and indx is not out of bound.
+! @warning
+! This interface has no implementation and no type-bound binding.
+! `ProcedureData_` has no `methods` component. Do not call it.
+! @endwarning
 
 INTERFACE
   MODULE SUBROUTINE obj_SetMethodPointer(obj, indx, val)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
-    !! user defined data type
+    !! procedure data
     INTEGER(I4B), INTENT(IN) :: indx
-    !! indx is used in Methods, Methods(indx)=>val
+    !! position of the method entry
     TYPE(ProcedureEntry_), TARGET, INTENT(IN) :: val
-    !! target of Methods(indx)
+    !! entry that the method entry points to
   END SUBROUTINE obj_SetMethodPointer
 END INTERFACE
 
@@ -282,18 +349,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Set the name in UserTypeEntry
+! summary: Set the name of a ProcedureEntry_
 !
-!# SetName
+! Stores `val` as the name of `obj`.
+! It removes the blanks at the start and at the end of `val`.
+! It does not change `val` itself.
 !
-! Set the name in UserTypeEntry, the val will be cleaned.
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/SetName_test_1.F90)
+!
+! See also: [[ProcedureEntry_SetDoc]]
 
 INTERFACE
   MODULE SUBROUTINE ProcedureEntry_SetName(obj, val)
     CLASS(ProcedureEntry_), INTENT(INOUT) :: obj
-    !! user type entry
+    !! procedure entry
     TYPE(String), TARGET, INTENT(IN) :: val
-    !! value of name
+    !! name, for example a line of an argument declaration
   END SUBROUTINE ProcedureEntry_SetName
 END INTERFACE
 
@@ -303,18 +376,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Set the doc in UserTypeEntry
+! summary: Set the doc of a ProcedureEntry_
 !
-!# SetDoc
+! Stores `val` as the doc of `obj`.
+! It removes the blanks at the start and at the end of `val`.
+! It does not change `val` itself.
 !
-! Set the doc in UserTypeEntry, the val will be cleaned.
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/SetDoc_test_1.F90)
+!
+! See also: [[ProcedureEntry_SetName]]
 
 INTERFACE
   MODULE SUBROUTINE ProcedureEntry_SetDoc(obj, val)
     CLASS(ProcedureEntry_), INTENT(INOUT) :: obj
-    !! procedure entry data
+    !! procedure entry
     TYPE(String), TARGET, INTENT(IN) :: val
-    !! value of Doc
+    !! doc text, for example the `!!` comment of an argument
   END SUBROUTINE ProcedureEntry_SetDoc
 END INTERFACE
 
@@ -324,18 +403,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Set isSubroutine field of ProcedureData_
+! summary: Set the isSubroutine flag of ProcedureData_
 !
-!# SetIsSubroutine
+! Sets the flag `isSubroutine` of `obj` to `val`.
+! The flag is true when the procedure is a subroutine.
 !
-! This method sets the isSubroutine field of obj.
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/SetIsSubroutine_test_1.F90)
+!
+! See also: [[obj_SetIsFunction]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetIsSubroutine(obj, val)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
     !! procedure data
     LOGICAL(LGT), INTENT(IN) :: val
-    !! value for isSubroutine
+    !! new value of `isSubroutine`
   END SUBROUTINE obj_SetIsSubroutine
 END INTERFACE
 
@@ -345,18 +429,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Set isFunction field of ProcedureData_
+! summary: Set the isFunction flag of ProcedureData_
 !
-!# SetIsFunction
+! Sets the flag `isFunction` of `obj` to `val`.
+! The flag is true when the procedure is a function.
 !
-! This method sets the isFunction field of obj.
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/SetIsFunction_test_1.F90)
+!
+! See also: [[obj_SetIsSubroutine]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetIsFunction(obj, val)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
     !! procedure data
     LOGICAL(LGT), INTENT(IN) :: val
-    !! value for isFunction
+    !! new value of `isFunction`
   END SUBROUTINE obj_SetIsFunction
 END INTERFACE
 
@@ -366,18 +455,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Set isAbstract field of ProcedureData_
+! summary: Set the isAbstract flag of ProcedureData_
 !
-!# SetIsAbstract
+! Sets the flag `isAbstract` of `obj` to `val`.
+! The flag is true when the procedure is an abstract interface.
 !
-! This method sets the isAbstract field of obj.
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/SetIsAbstract_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetIsAbstract(obj, val)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
     !! procedure data
     LOGICAL(LGT), INTENT(IN) :: val
-    !! value for isAbstract
+    !! new value of `isAbstract`
   END SUBROUTINE obj_SetIsAbstract
 END INTERFACE
 
@@ -387,18 +479,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Set isGeneric field of ProcedureData_
+! summary: Set the isGeneric flag of ProcedureData_
 !
-!# SetIsGeneric
+! Sets the flag `isGeneric` of `obj` to `val`.
+! The flag is true when the procedure is a generic interface.
 !
-! This method sets the isGeneric field of obj.
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/SetIsGeneric_test_1.F90)
+!
+! See also: [[obj_SetIsAbstract]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetIsGeneric(obj, val)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
     !! procedure data
     LOGICAL(LGT), INTENT(IN) :: val
-    !! value for isGeneric
+    !! new value of `isGeneric`
   END SUBROUTINE obj_SetIsGeneric
 END INTERFACE
 
@@ -408,18 +505,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Set name field of UserTypeData
+! summary: Set the name of a ProcedureData_
 !
-!# SetName
+! Stores `val` as the name of `obj`.
+! It removes the blanks at the start and at the end of `val`.
+! It does not change `val` itself.
 !
-! This method sets the name field of obj
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/SetName_test_1.F90)
+!
+! See also: [[obj_GetName]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetName(obj, val)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
-    !! user type entry
+    !! procedure data
     TYPE(String), INTENT(IN) :: val
-    !! value for name
+    !! name of the procedure, for example `obj_Initiate`
   END SUBROUTINE obj_SetName
 END INTERFACE
 
@@ -429,18 +532,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Set md field of ProcedureData
+! summary: Set the markdown data of a ProcedureData_
 !
-!# SetMd
+! Copies `val` into the component `obj%md`.
+! That component holds the comments written before the procedure.
+! Later changes to `val` do not change `obj%md`.
 !
-! This method sets the md field of obj
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/SetMd_test_1.F90)
+!
+! See also: [[obj_GenerateMarkdownDocs]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetMd(obj, val)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
-    !! user type entry
+    !! procedure data
     TYPE(MarkdownData_), INTENT(IN) :: val
-    !! value for md
+    !! markdown data to copy
   END SUBROUTINE obj_SetMd
 END INTERFACE
 
@@ -450,19 +559,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Allocates the args
+! summary: Allocate the argument list of ProcedureData_
 !
-!# AllocateArgs
+! Allocates `obj%args` with `tsize` entries.
+! Every entry points to nothing at first.
+! Use [[obj_SetArgPointer]] to set the entries.
 !
-! This method allocate the args of obj. Make sure args is not allocated
-! before as reallocation is not allowed.
+! @note
+! Call it once: a second call finds `obj%args` allocated.
+! Debug builds raise an error in that case.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/AllocateArgs_test_1.F90)
+!
+! See also: [[obj_SetArgPointer]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AllocateArgs(obj, tsize)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
-    !! user defined data type
+    !! procedure data
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! total number of args
+    !! number of arguments, `tsize >= 0`
   END SUBROUTINE obj_AllocateArgs
 END INTERFACE
 
@@ -474,35 +593,36 @@ END INTERFACE
 ! date: 2026-02-11
 ! summary: Parse the first line of procedure interface
 !
-!# ParseLine1
+! Reads the first line of a procedure interface.
+! It stores the line as the code of `obj`, replacing the old code.
+! It sets the flags `isAbstract` and `isGeneric`.
+! For a generic interface, it also stores the generic name.
 !
-! Process the first line of procedure interface. it reads the following
-! lines.
+! These are the accepted lines:
 !
-! - template 1
+! - `INTERFACE` gives `isGeneric` false and `isAbstract` false.
+! - `INTERFACE Initiate` gives `isGeneric` true and `isAbstract` false.
+!   The generic name is `Initiate`.
+! - `ABSTRACT INTERFACE` gives `isAbstract` true.
 !
-!```fortran
-!INTERFACE
-!```
+! @note
+! For `ABSTRACT INTERFACE`, the code also reads the word `INTERFACE` as
+! a generic name. It then sets `isGeneric` to true, although the
+! interface is not generic. Call [[obj_SetIsGeneric]] to correct it.
+! @endnote
 !
-! In this case isGeneric is false, isAbstract is false.
+! Examples
 !
-!```fortran
-!INTERFACE Initiate
-!```
+! - [test 1](|classes|ProcedureData/examples/ParseLine1_test_1.F90)
 !
-! In this case isGeneric is true, isAbstract is false.
-!
-!```fortran
-!ABSTRACT INTERFACE
-!```
-!
-! In this case isGeneric is false, isAbstract is true.
+! See also: [[obj_ParseLine2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ParseLine1(obj, aline)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
+    !! procedure data
     TYPE(String), INTENT(IN) :: aline
+    !! first line of the interface, for example `INTERFACE Initiate`
   END SUBROUTINE obj_ParseLine1
 END INTERFACE
 
@@ -514,57 +634,44 @@ END INTERFACE
 ! date: 2026-02-11
 ! summary: Parse the second line of procedure interface
 !
-!# ParseLine2
+! Reads the second line of a procedure interface.
+! It appends the line to the code of `obj`.
+! It sets the flags `isSubroutine`, `isFunction` and `isModuleProcedure`.
+! It also sets the name of the procedure.
 !
-! Process the second line of procedure interface. it reads the following
-! lines.
+! The kind of the line decides the result:
 !
-! - template 1
+! - `MODULE PROCEDURE METHOD_NAME` sets `isModuleProcedure`.
+!   The name is `METHOD_NAME`.
+! - `MODULE SUBROUTINE METHOD_NAME(...)` sets `isSubroutine`.
+!   The name is the text between `SUBROUTINE` and the first `(`.
+! - `MODULE FUNCTION METHOD_NAME(...)` sets `isFunction`.
+!   The name is the text between `FUNCTION` and the first `(`.
+! - `SUBROUTINE METHOD_NAME(...)` sets `isSubroutine`.
+!   This line belongs to an abstract interface.
+! - `FUNCTION METHOD_NAME(...)` sets `isFunction`.
+!   This line belongs to an abstract interface.
 !
-!```fortran
-!MODULE PROCEDURE METHOD_NAME
-!```
+! The flag `isGeneric` is not changed. [[obj_ParseLine1]] sets it.
 !
-! In this case isGeneric is true, isAbstract is false.
+! @note
+! Call [[obj_ParseLine1]] first. If the line does not start with
+! `MODULE`, debug builds check that `isAbstract` is true.
+! @endnote
 !
-! - template 2
+! Examples
 !
-!```fortran
-!MODULE SUBROUTINE METHOD_NAME
-!```
+! - [test 1](|classes|ProcedureData/examples/ParseLine2_test_1.F90)
 !
-! In this case isSubroutine is true. isGeneric can be true of false
-! depending on the first line.
-!
-! - template 3
-!
-!```fortran
-!MODULE FUNCTION METHOD_NAME
-!```
-!
-! In this case isFunction is true. isGeneric can be true of false
-! depending on the first line.
-!
-! - template 4
-!
-!```fortran
-!SUBROUTINE METHOD_NAME
-!```
-!
-! In this case isSubroutine is true. isAbstract is also true.
-!
-! - template 5
-!
-!```fortran
-!FUNCTION METHOD_NAME
-!```
-!
-! In this case isFunction is true. isAbstract is also true.
+! See also: [[obj_ParseLine3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ParseLine2(obj, aline)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
+    !! procedure data
     TYPE(String), INTENT(IN) :: aline
+    !! second line of the interface, for example
+    !! `MODULE SUBROUTINE obj_Foo(obj)`
   END SUBROUTINE obj_ParseLine2
 END INTERFACE
 
@@ -576,27 +683,25 @@ END INTERFACE
 ! date: 2026-02-11
 ! summary: Parse the second last line of procedure interface
 !
-!# ParseLine3
+! Reads the second last line of a procedure interface.
+! This line is `END SUBROUTINE` or `END FUNCTION`.
+! The routine appends the line to the code of `obj`.
 !
-! Process the second last line of procedure interface. it reads the following
-! lines.
+! In debug builds, it checks that the line starts with `END`.
+! It also checks that the line matches the kind of the procedure.
 !
-! - template 1
+! Examples
 !
-!```fortran
-!END SUBROUTINE
-!```
+! - [test 1](|classes|ProcedureData/examples/ParseLine3_test_1.F90)
 !
-! - template 2
-!
-!```fortran
-!END FUNCTION
-!```
+! See also: [[obj_ParseLine4]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ParseLine3(obj, aline)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
+    !! procedure data
     TYPE(String), INTENT(IN) :: aline
+    !! second last line, for example `END SUBROUTINE obj_Foo`
   END SUBROUTINE obj_ParseLine3
 END INTERFACE
 
@@ -608,19 +713,21 @@ END INTERFACE
 ! date: 2026-02-11
 ! summary: Parse the last line of procedure interface
 !
-!# ParseLine4
+! Reads the last line of a procedure interface, which is `END INTERFACE`.
+! The routine appends the line to the code of `obj`.
 !
-! Process the last line of procedure interface. it reads the following
-! lines.
+! In debug builds, it checks that the line starts with `END INTERFACE`.
 !
-!```fortran
-!END INTERFACE
-!```
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/ParseLine4_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ParseLine4(obj, aline)
     CLASS(ProcedureData_), INTENT(INOUT) :: obj
+    !! procedure data
     TYPE(String), INTENT(IN) :: aline
+    !! last line, `END INTERFACE`
   END SUBROUTINE obj_ParseLine4
 END INTERFACE
 
@@ -630,16 +737,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-11
-! summary: Get isModuleProcedure
+! summary: Get the isModuleProcedure flag of ProcedureData_
 !
-!# GetIsModuleProcedure
+! Returns the flag `isModuleProcedure` of `obj`.
+! The flag is true when the second line of the interface is a
+! `MODULE PROCEDURE` line. [[obj_ParseLine2]] sets it.
 !
-! Get isModuleProcedure from obj
+! Returns:
+!   ans : LOGICAL(LGT) - value of `isModuleProcedure`
+!
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/ParseLine2_test_1.F90)
+!
+! See also: [[obj_ParseLine2]]
 
 INTERFACE
   MODULE FUNCTION obj_GetIsModuleProcedure(obj) RESULT(ans)
     CLASS(ProcedureData_), INTENT(IN) :: obj
+    !! procedure data
     LOGICAL(LGT) :: ans
+    !! true if the procedure is a `MODULE PROCEDURE` line
   END FUNCTION obj_GetIsModuleProcedure
 END INTERFACE
 
