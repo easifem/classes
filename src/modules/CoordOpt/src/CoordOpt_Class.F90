@@ -35,6 +35,21 @@ PUBLIC :: CoordOpt_, TypeCoordOpt, &
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-11
 ! summary:  This class contains options for coordinates
+!
+! This type holds the integer IDs of the supported coordinate systems.
+! It also holds the default system, `default` and `default_char`,
+! which is Cartesian.
+! Use the parameter [[TypeCoordOpt]] to read them, for example
+! `TypeCoordOpt%twoD`.
+!
+! The binding `ToNumber` converts a name into an ID.
+! The module functions [[GetNSDFromID]], [[GetNSDFromName]],
+! [[GetCoordinateSystemName]] and [[GetCoordinateSystemID]] work with
+! these IDs.
+!
+! Examples
+!
+! - [test 1](|classes|CoordOpt/examples/ToNumber_test_1.F90)
 
 TYPE :: CoordOpt_
   INTEGER(I4B) :: oneD_H = 1
@@ -76,12 +91,20 @@ TYPE :: CoordOpt_
 CONTAINS
 
   PROCEDURE, PUBLIC, PASS(obj) :: ToNumber => obj_ToNumber
+  !! Converts a coordinate system name into its ID
 
 END TYPE CoordOpt_
 
 !----------------------------------------------------------------------------
 !                                                               TypeCoordOpt
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Constant of type [[CoordOpt_]] with the default IDs
+!
+! Use this constant to read the coordinate system IDs, for example
+! `TypeCoordOpt%cartesian`.
 
 TYPE(CoordOpt_), PARAMETER :: TypeCoordOpt = CoordOpt_()
 
@@ -91,10 +114,45 @@ TYPE(CoordOpt_), PARAMETER :: TypeCoordOpt = CoordOpt_()
 
 CONTAINS
 
+!----------------------------------------------------------------------------
+!                                                                   ToNumber
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the integer ID of a coordinate system from its name
+!
+! This function converts a name into the matching ID of `obj`.
+! It ignores the case of `name`.
+!
+! The valid names are the component names of [[CoordOpt_]] in upper
+! case: `"ONED_H"`, `"ONED_V"`, `"TWOD"`, `"TWOD_AXISYM"`, `"THREED"`,
+! `"PLANESTRESS"`, `"PLANESTRAIN"`, `"CARTESIAN"`, `"CYLINDERICAL"`
+! and `"SPHERICAL"`.
+! If the name is not in this list, the function returns
+! `obj%cartesian`.
+!
+! @note
+! These names differ from the names used by
+! [[GetCoordinateSystemID]].
+! @endnote
+!
+! Returns:
+!   ans : INTEGER(I4B) - ID of the coordinate system
+!
+! Examples
+!
+! - [test 1](|classes|CoordOpt/examples/ToNumber_test_1.F90)
+!
+! See also: [[GetCoordinateSystemID]]
+
 FUNCTION obj_ToNumber(obj, name) RESULT(ans)
   CLASS(CoordOpt_), INTENT(IN) :: obj
+  !! coordinate options object
   CHARACTER(*), INTENT(IN) :: name
+  !! name of the coordinate system, any case
   INTEGER(I4B) :: ans
+  !! ID of the coordinate system
 
   ! Internal variables
   TYPE(String) :: astr
@@ -128,13 +186,36 @@ FUNCTION obj_ToNumber(obj, name) RESULT(ans)
 END FUNCTION obj_ToNumber
 
 !----------------------------------------------------------------------------
-!
+!                                                               GetNSDFromID
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the number of spatial dimensions from a system ID
+!
+! This function returns the number of spatial dimensions (nsd) of the
+! coordinate system with ID `uid`.
+!
+! - `oneD_H` and `oneD_V` give 1.
+! - `twoD`, `twoD_Axisym`, `planeStress` and `planeStrain` give 2.
+! - Any other value gives 3.
+!
+! The IDs are components of [[CoordOpt_]].
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of spatial dimensions, 1, 2 or 3
+!
+! Examples
+!
+! - [test 1](|classes|CoordOpt/examples/GetNSDFromID_test_1.F90)
+!
+! See also: [[GetNSDFromName]]
 
 FUNCTION GetNSDFromID(uid) RESULT(Ans)
   INTEGER(I4B), INTENT(IN) :: uid
+  !! ID of the coordinate system
   INTEGER(I4B) :: ans
-
+  !! number of spatial dimensions
   SELECT CASE (uid)
   CASE (TypeCoordOpt%oneD_H, TypeCoordOpt%oneD_V)
     ans = 1
@@ -152,13 +233,39 @@ FUNCTION GetNSDFromID(uid) RESULT(Ans)
 END FUNCTION GetNSDFromID
 
 !----------------------------------------------------------------------------
-!
+!                                                             GetNSDFromName
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the number of spatial dimensions from a system name
+!
+! This function returns the number of spatial dimensions (nsd) of a
+! coordinate system. It reads only the first two characters of `name`,
+! and ignores the case.
+!
+! - `"1D"` gives 1.
+! - `"2D"`, `"AX"` and `"PL"` give 2.
+! - Any other prefix gives 3.
+!
+! @note
+! `name` must have at least two characters.
+! @endnote
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of spatial dimensions, 1, 2 or 3
+!
+! Examples
+!
+! - [test 1](|classes|CoordOpt/examples/GetNSDFromName_test_1.F90)
+!
+! See also: [[GetNSDFromID]]
 
 FUNCTION GetNSDFromName(name) RESULT(ans)
   CHARACTER(*), INTENT(IN) :: name
+  !! name of the coordinate system, at least 2 characters
   INTEGER(I4B) :: ans
-
+  !! number of spatial dimensions
   CHARACTER(2) :: astr
 
   astr = Uppercase(name(1:2))
@@ -178,12 +285,40 @@ FUNCTION GetNSDFromName(name) RESULT(ans)
 END FUNCTION GetNSDFromName
 
 !----------------------------------------------------------------------------
-!
+!                                                    GetCoordinateSystemName
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the name of a coordinate system from its integer ID
+!
+! This function converts an integer ID of [[CoordOpt_]] into a name.
+! The name is a `String` object.
+!
+! The names are `"1D_H"`, `"1D_V"`, `"2D"`, `"AXISYM"`,
+! `"PLANE_STRESS"`, `"PLANE_STRAIN"`, `"3D"`, `"CARTESTIAN"`,
+! `"CYLINDRICAL"` and `"SPHERICAL"`.
+! If `uid` is not a valid ID, the function returns `"CARTESTIAN"`.
+!
+! @warning
+! The code spells the Cartesian name `"CARTESTIAN"`.
+! [[GetCoordinateSystemID]] does not accept this spelling.
+! @endwarning
+!
+! Returns:
+!   ans : TYPE(String) - name of the coordinate system
+!
+! Examples
+!
+! - [test 1](|classes|CoordOpt/examples/GetCoordinateSystemName_test_1.F90)
+!
+! See also: [[GetCoordinateSystemID]]
 
 FUNCTION GetCoordinateSystemName(uid) RESULT(ans)
   INTEGER(I4B), INTENT(IN) :: uid
+  !! ID of the coordinate system
   TYPE(String) :: ans
+  !! name of the coordinate system
 
   SELECT CASE (uid)
   CASE (TypeCoordOpt%oneD_H)
@@ -225,9 +360,44 @@ END FUNCTION GetCoordinateSystemName
 !                                                     GetCoordinateSystemID
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the integer ID of a coordinate system from its name
+!
+! This function converts a coordinate system name into its integer ID.
+! The ID is one of the components of [[CoordOpt_]].
+!
+! The valid names are `"1D_H"`, `"1D_V"`, `"2D"`, `"AXISYM"`,
+! `"PLANE_STRAIN"`, `"PLANE_STRESS"`, `"3D"`, `"CARTESIAN"`,
+! `"CYLINDRICAL"` and `"SPHERICAL"`.
+! If the name is not in this list, the function returns
+! `TypeCoordOpt%default`, which is the ID of the Cartesian system.
+!
+! @note
+! The comparison is case sensitive, so use upper case names.
+! The function ignores trailing blanks.
+! @endnote
+!
+! @warning
+! [[GetCoordinateSystemName]] returns `"CARTESTIAN"` for the Cartesian
+! system. That text is not a valid name here, so this function
+! returns the default ID for it.
+! @endwarning
+!
+! Returns:
+!   ans : INTEGER(I4B) - ID of the coordinate system
+!
+! Examples
+!
+! - [test 1](|classes|CoordOpt/examples/GetCoordinateSystemID_test_1.F90)
+!
+! See also: [[GetCoordinateSystemName]]
+
 FUNCTION GetCoordinateSystemID(name) RESULT(Ans)
   CHARACTER(*), INTENT(IN) :: name
+  !! name of the coordinate system
   INTEGER(I4B) :: ans
+  !! ID of the coordinate system
 
   SELECT CASE (TRIM(name))
   CASE ("1D_H")
