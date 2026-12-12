@@ -32,19 +32,39 @@ CHARACTER(*), PARAMETER :: modName = "ElasticityOpt_Class"
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-30
-! summary:  Options for elasticity models
+! summary: Options for elasticity models
+!
+! This type holds the integer codes and the short names of the
+! elasticity models. All components have default values and are
+! constants in practice. Use the parameter [[TypeElasticityOpt]]
+! instead of declaring your own variable.
+!
+! Examples
+!
+! - [test 1](|classes|ElasticityOpt/examples/ToNumber_test_1.F90)
+! - [test 2](|classes|ElasticityOpt/examples/ToString_test_1.F90)
 
 TYPE :: ElasticityOpt_
   INTEGER(I4B) :: isotropic = 1
+    !! code of the isotropic model
   INTEGER(I4B) :: anisotropic = 2
+    !! code of the anisotropic model
   INTEGER(I4B) :: orthotropic = 3
+    !! code of the orthotropic model
   INTEGER(I4B) :: transIsotropic = 4
+    !! code of the transversely isotropic model
   INTEGER(I4B) :: size_c_plane_stress = 3
+    !! size of the elasticity matrix in plane stress
   INTEGER(I4B) :: size_c_plane_strain = 3
+    !! size of the elasticity matrix in plane strain
   CHARACTER(3) :: isotropic_char = "ISO"
+    !! short name of the isotropic model
   CHARACTER(5) :: anisotropic_char = "ANISO"
+    !! short name of the anisotropic model
   CHARACTER(5) :: orthotropic_char = "ORTHO"
+    !! short name of the orthotropic model
   CHARACTER(5) :: transIsotropic_char = "TRANS"
+    !! short name of the transversely isotropic model
 
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ToNumber => obj_ToNumber
@@ -57,6 +77,13 @@ END TYPE ElasticityOpt_
 !                                                         TypeElasticityOpt
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Constant of type [[ElasticityOpt_]] with the default values
+!
+! Use it to read the elasticity codes, for example
+! `TypeElasticityOpt%isotropic`, and to call `ToNumber` and `ToString`.
+
 TYPE(ElasticityOpt_), PARAMETER :: TypeElasticityOpt = ElasticityOpt_()
 
 !----------------------------------------------------------------------------
@@ -65,13 +92,44 @@ TYPE(ElasticityOpt_), PARAMETER :: TypeElasticityOpt = ElasticityOpt_()
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
-! summary:  Returns the elasticity number
+! summary: Returns the number of an elasticity model from its name
+!
+! The function reads the first two letters of `name` and ignores case.
+! It returns the matching code of the type [[ElasticityOpt_]].
+!
+! | Letters | Model | Result |
+! |---|---|---|
+! | `IS` | isotropic | `obj%isotropic` |
+! | `AN` | anisotropic | `obj%anisotropic` |
+! | `OR` | orthotropic | `obj%orthotropic` |
+! | `TR` | transversely isotropic | `obj%transIsotropic` |
+!
+! @note
+! `name` must have at least two characters.
+! @endnote
+!
+! @note
+! For any other name, the function returns 0 in release builds.
+! In debug builds, it raises an error.
+! @endnote
+!
+! Returns:
+!   ans : INTEGER(I4B) - code of the elasticity model
+!
+! Examples
+!
+! - [test 1](|classes|ElasticityOpt/examples/ToNumber_test_1.F90)
+!
+! See also: [[ElasticityOpt_:ToString]]
 
 INTERFACE
   MODULE FUNCTION obj_ToNumber(obj, name) RESULT(ans)
     CLASS(ElasticityOpt_), INTENT(IN) :: obj
+    !! elasticity options
     CHARACTER(*), INTENT(IN) :: name
+    !! name of the model, for example `"ISO"` or `"Orthotropic"`
     INTEGER(I4B) :: ans
+    !! code of the elasticity model
   END FUNCTION obj_ToNumber
 END INTERFACE
 
@@ -81,13 +139,33 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
-! summary:  Returns the elasticity number
+! summary: Returns the short name of an elasticity model from its number
+!
+! The function returns the short name that belongs to the code `name`.
+! The names are `"ISO"`, `"ANISO"`, `"ORTHO"` and `"TRANS"`.
+!
+! @note
+! For any other code, `ans` stays unallocated in release builds.
+! In debug builds, the function raises an error.
+! @endnote
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - short name of the model
+!
+! Examples
+!
+! - [test 1](|classes|ElasticityOpt/examples/ToString_test_1.F90)
+!
+! See also: [[ElasticityOpt_:ToNumber]]
 
 INTERFACE
   MODULE FUNCTION obj_ToString(obj, name) RESULT(ans)
     CLASS(ElasticityOpt_), INTENT(IN) :: obj
+    !! elasticity options
     INTEGER(I4B), INTENT(IN) :: name
+    !! code of the model, for example `obj%isotropic`
     CHARACTER(:), ALLOCATABLE :: ans
+    !! short name of the model
   END FUNCTION obj_ToString
 END INTERFACE
 
