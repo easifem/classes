@@ -24,26 +24,47 @@ PRIVATE
 !                                                                   Tree3R_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Node of a tree that stores the coefficients of a three-term
+! recurrence.
+!
+! Each node holds one pair of recurrence coefficients. It also holds
+! pointers to a left and a right child node. The components are private.
+! Use the type-bound procedures to work with the tree.
+!
+! @note
+! A node counts as initiated when its `left` or `right` pointer is
+! associated.
+! @endnote
+!
+! See also: [[Tree3R_Class:TR_Initiate]]
+
 TYPE :: Tree3R_
   PRIVATE
   INTEGER(I4B) :: n = 0
+  !! number of the recurrence term this node stores
   REAL(DFP) :: leftCoeff = 0.0_DFP
+  !! recurrence coefficient for the (n-1)th term
   REAL(DFP) :: rightCoeff = 0.0_DFP
+  !! recurrence coefficient for the nth term
   CLASS(Tree3R_), POINTER :: left => NULL()
+  !! left child node
   CLASS(Tree3R_), POINTER :: right => NULL()
+  !! right child node
 CONTAINS
-  !!
-  !! @ConstructorMethods
-  !!
+  ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => TR_Deallocate
+  !! Resets the node and its children
   FINAL :: TR_Final
+  !! Resets the node when it goes out of scope
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => TR_Initiate
+  !! Builds the tree
   PROCEDURE, PUBLIC, PASS(obj) :: isInitiated => TR_isInitiated
-  !!
-  !! @IOMethods
-  !!
+  !! Returns true if the node has a child
+  ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Display => TR_Display
-  !!
+  !! Prints the tree
 END TYPE Tree3R_
 
 PUBLIC :: Tree3R_
@@ -52,8 +73,15 @@ PUBLIC :: Tree3R_
 !                                                            Tree3RPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Wrapper that holds a pointer to a [[Tree3R_]].
+!
+! Use it to build arrays of pointers to trees.
+
 TYPE :: Tree3RPointer_
   CLASS(Tree3R_), POINTER :: ptr => NULL()
+  !! pointer to a tree node
 END TYPE Tree3RPointer_
 
 PUBLIC :: Tree3RPointer_
@@ -62,13 +90,29 @@ PUBLIC :: Tree3RPointer_
 !                                             Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 31 July 2022
-! summary: Deallocate the tree
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-31
+! summary: Resets the tree.
+!
+! Sets `n` and both coefficients of the node to zero. Then it calls
+! `Deallocate` on the left and right children and nullifies the
+! pointers.
+!
+! @note
+! The children include the nodes passed as `lastLeft` and `lastRight`
+! to `Initiate`. They are reset too.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|Tree3R/examples/Deallocate_test_1.F90)
+!
+! See also: [[Tree3R_Class:TR_Initiate]]
 
 INTERFACE
   MODULE RECURSIVE SUBROUTINE TR_Deallocate(obj)
     CLASS(Tree3R_), INTENT(INOUT) :: obj
+    !! tree to reset
   END SUBROUTINE TR_Deallocate
 END INTERFACE
 
@@ -76,9 +120,19 @@ END INTERFACE
 !                                                  Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finalizer of [[Tree3R_]].
+!
+! The compiler calls it when a `Tree3R_` object goes out of scope. It
+! calls `Deallocate`.
+!
+! See also: [[Tree3R_Class:TR_Deallocate]]
+
 INTERFACE
   MODULE SUBROUTINE TR_Final(obj)
     TYPE(Tree3R_), INTENT(INOUT) :: obj
+    !! tree to finalize
   END SUBROUTINE TR_Final
 END INTERFACE
 
@@ -86,9 +140,31 @@ END INTERFACE
 !                                               Initiate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 31 July 2022
-! summary: Build the 3 term recurrence tree
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-31
+! summary: Builds the tree of a three-term recurrence.
+!
+! If `obj` is already initiated, nothing changes.
+!
+! If `n` is 1, the node stores `leftCoeff(0)` and `rightCoeff(0)`. Its
+! `left` and `right` pointers then point to `lastLeft` and `lastRight`.
+!
+! If `n` is greater than 1, the node stores `leftCoeff(n-1)` and
+! `rightCoeff(n-1)`. It then calls `Initiate` on its left child with
+! `n-1` and the first `n-1` coefficients.
+!
+! @warning
+! The code does not allocate the left child for `n` greater than 1. That
+! case dereferences a null pointer. Use `n = 1` for now.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|Tree3R/examples/Initiate_test_1.F90)
+!   with `n = 1`
+!
+! See also: [[Tree3R_Class:TR_isInitiated]],
+! [[Tree3R_Class:TR_Deallocate]]
 
 INTERFACE
   MODULE RECURSIVE SUBROUTINE TR_Initiate(obj, n, leftCoeff, rightCoeff, &
@@ -96,10 +172,11 @@ INTERFACE
     CLASS(Tree3R_), INTENT(INOUT) :: obj
     !! tree to be built
     INTEGER(I4B), INTENT(IN) :: n
+    !! number of recurrence terms
     REAL(DFP), INTENT(IN) :: leftCoeff(0:n - 1)
-    !! recurrence coefficient for the n-1 term
+    !! recurrence coefficients for the (n-1)th term
     REAL(DFP), INTENT(IN) :: rightCoeff(0:n - 1)
-    !! recurrence coefficient for the nth term
+    !! recurrence coefficients for the nth term
     CLASS(Tree3R_), TARGET, INTENT(IN) :: lastLeft
     !! left element at the bottom of the tree
     CLASS(Tree3R_), TARGET, INTENT(IN) :: lastRight
@@ -111,14 +188,28 @@ END INTERFACE
 !                                             isInitiated@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 31 July 2022
-! summary: If left or right is associated then it returns true
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-31
+! summary: Returns true if the tree is initiated.
+!
+! The tree is initiated when its `left` or `right` pointer is
+! associated.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true if the tree is initiated
+!
+! Examples
+!
+! - [test 1](|classes|Tree3R/examples/isInitiated_test_1.F90)
+!
+! See also: [[Tree3R_Class:TR_Initiate]]
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION TR_isInitiated(obj) RESULT(ans)
     CLASS(Tree3R_), INTENT(IN) :: obj
+    !! tree to check
     LOGICAL(LGT) :: ans
+    !! true if the tree is initiated
   END FUNCTION TR_isInitiated
 END INTERFACE
 
@@ -126,15 +217,28 @@ END INTERFACE
 !                                                      Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 31 July 2022
-! summary: Display the recurrence tree
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-31
+! summary: Prints the recurrence tree.
+!
+! Prints `msg`, then `n` and the two coefficients of the node. Then it
+! prints the left and right children, if they exist. The text `left=`
+! or `right=` comes before each child.
+!
+! Examples
+!
+! - [test 1](|classes|Tree3R/examples/Display_test_1.F90)
+!
+! See also: [[Tree3R_Class:TR_Initiate]]
 
 INTERFACE
   MODULE RECURSIVE SUBROUTINE TR_Display(obj, msg, unitno)
     CLASS(Tree3R_), INTENT(IN) :: obj
+    !! tree to print
     CHARACTER(LEN=*), INTENT(IN) :: msg
+    !! title printed before the tree
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number to print to, optional
   END SUBROUTINE TR_Display
 END INTERFACE
 
