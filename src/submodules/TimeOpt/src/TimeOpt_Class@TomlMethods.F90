@@ -42,7 +42,7 @@ CONTAINS
 ! [timeOpt]
 ! timeDependency = "Transient"
 ! # "Static", "Steady", "Pseudostatic", "Transient", "Dynamic"
-! totalTimeStep = 1
+! totalTimeSteps = 1
 ! dt = 0.0
 ! startTime = 0.0
 ! endTime = 0.0
