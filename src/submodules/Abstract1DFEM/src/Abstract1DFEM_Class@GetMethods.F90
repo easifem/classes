@@ -19,7 +19,7 @@
 
 SUBMODULE(Abstract1DFEM_Class) GetMethods
 
-USE ProductUtility, ONLY: OuterProd_, OTimesTilda
+USE ProductUtility, ONLY: OuterProd_
 USE InputUtility
 
 IMPLICIT NONE
