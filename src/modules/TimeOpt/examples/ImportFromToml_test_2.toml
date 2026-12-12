@@ -1,0 +1,5 @@
+[timeOpt]
+timeDependency = "Pseudostatic"
+totalTimeSteps = 5
+dt = 0.2
+startTime = 0.5

@@ -34,52 +34,62 @@ PUBLIC :: TimeOpt_, TypeTimeOpt
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-11
 ! summary: This class contains options related to time discretization
+!
+! The object holds the time dependency of a problem, the time range
+! and the time step size. It also tracks the current time and the
+! current time step.
+!
+! The components `static`, `steady`, `pseudostatic`, `transient` and
+! `dynamic` are integer codes. `timeDependency` holds one of them.
+! The codes of `static` and `steady` are equal. The codes of
+! `transient` and `dynamic` are equal.
+!
+! `TypeTimeOpt` is a constant object that holds the default values.
 
 TYPE :: TimeOpt_
   LOGICAL(LGT) :: isInit = math%no
-  !! Flag to check if the object is initialized or not
+  !! `.TRUE.` after `ImportFromToml` initiates the object
   INTEGER(I4B) :: static = math%zero_i
-  !! PDE defines a Static problem
+  !! code of a static problem
   INTEGER(I4B) :: steady = math%zero_i
-  !! PDE defines a Static problem
+  !! code of a steady problem, equal to `static`
   INTEGER(I4B) :: pseudostatic = math%one_i
-  !! PDE defines a Static problem
+  !! code of a pseudostatic problem
   INTEGER(I4B) :: transient = math%two_i
-  !! PDE defines a Transient problem
+  !! code of a transient problem
   INTEGER(I4B) :: dynamic = math%two_i
-  !! PDE defines a Transient problem
+  !! code of a dynamic problem, equal to `transient`
   INTEGER(I4B) :: default = math%two_i
-  !! Default time dependency
+  !! code of the default time dependency, which is transient
   INTEGER(I4B) :: timeDependency = math%two_i
-  !! time dependency of the problem
-  !! it can be set to one of the following
-  !! static, steady, pseudostatic, transient, dynamic
+  !! code of the time dependency of the problem
+  !! one of `static`, `steady`, `pseudostatic`, `transient`, `dynamic`
   CHARACTER(9) :: default_char = "TRANSIENT"
-  !! Default time dependency
+  !! name of the default time dependency
   INTEGER(I4B) :: totalTimeSteps = math%one_i
-  !! Total number of time steps
+  !! total number of time steps
   INTEGER(I4B) :: currentTimeStep = math%one_i
-  !! Current time step
+  !! number of the current time step
   REAL(DFP) :: currentTime = math%zero
-  !! Current time
+  !! current time
   REAL(DFP) :: dt = math%zero
-  !! Time step
+  !! time step size
   REAL(DFP) :: startTime = math%zero
-  !! Start time
+  !! start time
   REAL(DFP) :: endTime = math%zero
-  !! End time
+  !! end time
 
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ToNumber => obj_ToNumber
   !! Convert time option name to number
   PROCEDURE, PUBLIC, PASS(obj) :: ToString => obj_ToString
-  !! Convert timeDependency to string
+  !! Convert `timeDependency` to string
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Display the object information
   PROCEDURE, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
-  !! import timeOpt from toml table
+  !! Import the options from a toml table
   PROCEDURE, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
-  !! import timeOpt from toml file
+  !! Import the options from a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, &
     ImportFromToml2
   !! Import from toml
@@ -91,21 +101,21 @@ CONTAINS
     obj_GetCurrentTimeStep
   !! Get current time step
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalTimeSteps => obj_GetTotalTimeSteps
-  !! Get current time
+  !! Get total number of time steps
   PROCEDURE, PUBLIC, PASS(obj) :: UpdateTimeStep => obj_UpdateTimeStep
   !! Update time step
   PROCEDURE, PUBLIC, PASS(obj) :: UpdateCurrentTime => obj_UpdateCurrentTime
   !! Update current time
   PROCEDURE, PUBLIC, PASS(obj) :: GetStartTime => obj_GetStartTime
-  !! Get final time of the simulation
+  !! Get start time of the simulation
   PROCEDURE, PUBLIC, PASS(obj) :: GetEndTime => obj_GetEndTime
-  !! Get final time of the simulation
+  !! Get end time of the simulation
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-  !! Deallocate the object
+  !! Reset the object to its default state
   PROCEDURE, PUBLIC, PASS(obj) :: IsInitiated => obj_IsInitiated
-  !! Check if the object is initialized
+  !! Return the initiation flag of the object
   PROCEDURE, PUBLIC, PASS(obj) :: SetParam => obj_SetParam
-  !! Set parameters of time opt
+  !! Set the time options
 END TYPE TimeOpt_
 
 !----------------------------------------------------------------------------
@@ -120,12 +130,32 @@ TYPE(TimeOpt_), PARAMETER :: TypeTimeOpt = TimeOpt_()
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-01
-! summary:  Convert timeDependency to string
+! summary:  Convert `timeDependency` to string
+!
+! Returns the name of the time dependency stored in `obj`.
+! The name is one of `"STATIC"`, `"PSEUDOSTATIC"` or `"TRANSIENT"`.
+!
+! The values of `steady` and `static` are equal. A steady problem
+! returns `"STATIC"`. The values of `dynamic` and `transient` are equal.
+! A dynamic problem returns `"TRANSIENT"`.
+!
+! If the value is not known, the result is an empty string.
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - name of the time dependency
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/ToString_test_1.F90)
+!
+! See also: [[TimeOpt_:ToNumber]]
 
 INTERFACE
   MODULE FUNCTION obj_ToString(obj) RESULT(ans)
     CLASS(TimeOpt_), INTENT(IN) :: obj
+    !! time option object
     CHARACTER(:), ALLOCATABLE :: ans
+    !! name of `obj%timeDependency`
   END FUNCTION obj_ToString
 END INTERFACE
 
@@ -133,11 +163,35 @@ END INTERFACE
 !                                                                   ToNumber
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2025-07-01
+! summary: Convert the name of a time dependency to its number
+!
+! Returns the integer code for `name`. The match ignores case.
+!
+! - `"STATIC"` and `"STEADY"` return `steady`.
+! - `"TRANSIENT"` and `"DYNAMIC"` return `dynamic`.
+! - `"PSEUDOSTATIC"` returns `pseudostatic`.
+!
+! Any other name returns `default`, the code of a transient problem.
+!
+! Returns:
+!   ans : INTEGER(I4B) - code of the time dependency
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/ToNumber_test_1.F90)
+!
+! See also: [[TimeOpt_:ToString]]
+
 INTERFACE
   MODULE FUNCTION obj_ToNumber(obj, name) RESULT(ans)
     CLASS(TimeOpt_), INTENT(IN) :: obj
+    !! time option object
     CHARACTER(*), INTENT(IN) :: name
+    !! name of the time dependency, in any case
     INTEGER(I4B) :: ans
+    !! code of the time dependency
   END FUNCTION obj_ToNumber
 END INTERFACE
 
@@ -145,11 +199,25 @@ END INTERFACE
 !                                                                    Display
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2025-07-01
+! summary: Display the content of a time option object
+!
+! Prints `msg`, then one line for each component of `obj`.
+! The output goes to the screen unless you pass `unitno`.
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/Display_test_1.F90)
+
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(TimeOpt_), INTENT(in) :: obj
+    !! time option object
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the components
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output; default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -159,25 +227,54 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-01
-! summary: Import TimeOpt from toml table
+! summary: Import `TimeOpt_` from toml table
 !
-!# Introduction
-! The toml table should have following contents:
+! Reads the time options from a toml table.
+! If `obj` is already initiated, nothing happens.
+!
+! The table can hold the following keys. A missing key takes the
+! default shown.
 !
 !```toml
 ! [timeOpt]
 ! timeDependency = "Transient"
 ! # "Static", "Steady", "Pseudostatic", "Transient", "Dynamic"
-! totalTimeStep = 1
+! totalTimeSteps = 1
 ! dt = 0.0
 ! startTime = 0.0
 ! endTime = 0.0
 !```
+!
+! The key `timeDependency` is not case sensitive.
+!
+! The method fills in a missing value from the others.
+!
+! 1. If the table has `startTime`, `endTime` and `totalTimeSteps`,
+!    `dt` is `(endTime - startTime) / totalTimeSteps`.
+! 2. If the table has `startTime`, `endTime` and `dt`, `totalTimeSteps`
+!    is `(endTime - startTime) / dt`, rounded up.
+! 3. If the table has `startTime`, `totalTimeSteps` and `dt`, `endTime`
+!    is `startTime + dt * totalTimeSteps`.
+!
+! @note
+! Put at most three of `startTime`, `endTime`, `totalTimeSteps` and
+! `dt` in the table. In debug builds, all four raise an error.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|TimeOpt/examples/ImportFromToml_test_3.F90)
+! - [test 4](|classes|TimeOpt/examples/ImportFromToml_test_4.F90)
+!
+! See also: [[TimeOpt_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(TimeOpt_), INTENT(INOUT) :: obj
+    !! time option object
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table that holds the time options
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -187,16 +284,32 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-01
-! summary:  Import TimeOpt from toml file
+! summary:  Import `TimeOpt_` from toml file
+!
+! Reads the time options from the table `tomlName` of a toml file.
+! Pass the file by `afile` or by `filename`.
+! The method ignores the argument `printToml`.
+! The keys and the rules are the same as in [[TimeOpt_:ImportFromToml1]].
+!
+! Examples
+!
+! - [test 2](|classes|TimeOpt/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[TimeOpt_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, &
                                         filename, printToml)
     CLASS(TimeOpt_), INTENT(INOUT) :: obj
+    !! time option object
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the toml table that holds the time options
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! toml file, used when `filename` is not given
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! not used by this method
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -206,20 +319,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-01
-! summary:  Set parameters for timeOpt
+! summary:  Set parameters for `TimeOpt_`
+!
+! Sets the components of `obj` for each argument that is present.
+! Components without an argument keep their value.
+! The method does not check the values and does not compute `dt`,
+! `endTime` or `totalTimeSteps` from the others.
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/SetParam_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetParam(obj, timeDependency, totalTimeSteps, &
                                  currentTimeStep, currentTime, dt, &
                                  startTime, endTime)
     CLASS(TimeOpt_), INTENT(INOUT) :: obj
+    !! time option object
     INTEGER(I4B), INTENT(IN), OPTIONAL :: timeDependency
+    !! time dependency code, see [[TimeOpt_:ToNumber]]
     INTEGER(I4B), INTENT(IN), OPTIONAL :: totalTimeSteps
+    !! total number of time steps
     INTEGER(I4B), INTENT(IN), OPTIONAL :: currentTimeStep
+    !! current time step
     REAL(DFP), INTENT(IN), OPTIONAL :: currentTime
+    !! current time
     REAL(DFP), INTENT(IN), OPTIONAL :: dt
+    !! time step size
     REAL(DFP), INTENT(IN), OPTIONAL :: startTime
+    !! start time
     REAL(DFP), INTENT(IN), OPTIONAL :: endTime
+    !! end time
   END SUBROUTINE obj_SetParam
 END INTERFACE
 
@@ -229,12 +359,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-09
-! summary: Get time steo size
+! summary: Get time step size
+!
+! Returns the time step size `dt` of `obj`.
+!
+! Returns:
+!   ans : REAL(DFP) - time step size
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/GetTimeStepSize_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetTimeStepSize(obj) RESULT(ans)
     CLASS(TimeOpt_), INTENT(IN) :: obj
+    !! time option object
     REAL(DFP) :: ans
+    !! time step size
   END FUNCTION obj_GetTimeStepSize
 END INTERFACE
 
@@ -245,41 +386,74 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-09
 ! summary: Get current time
+!
+! Returns the current time of `obj`.
+!
+! Returns:
+!   ans : REAL(DFP) - current time
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/GetCurrentTime_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetCurrentTime(obj) RESULT(ans)
     CLASS(TimeOpt_), INTENT(IN) :: obj
+    !! time option object
     REAL(DFP) :: ans
+    !! current time
   END FUNCTION obj_GetCurrentTime
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                             GetCurrentTime
+!                                                          GetCurrentTimeStep
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-09
-! summary: Get current time
+! summary: Get current time step
+!
+! Returns the number of the current time step of `obj`.
+!
+! Returns:
+!   ans : INTEGER(I4B) - current time step
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/GetCurrentTimeStep_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetCurrentTimeStep(obj) RESULT(ans)
     CLASS(TimeOpt_), INTENT(IN) :: obj
+    !! time option object
     INTEGER(I4B) :: ans
+    !! current time step
   END FUNCTION obj_GetCurrentTimeStep
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                             GetCurrentTime
+!                                                          GetTotalTimeSteps
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-09
-! summary: Get current time
+! summary: Get total number of time steps
+!
+! Returns the total number of time steps of `obj`.
+!
+! Returns:
+!   ans : INTEGER(I4B) - total number of time steps
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/GetTotalTimeSteps_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalTimeSteps(obj) RESULT(ans)
     CLASS(TimeOpt_), INTENT(IN) :: obj
+    !! time option object
     INTEGER(I4B) :: ans
+    !! total number of time steps
   END FUNCTION obj_GetTotalTimeSteps
 END INTERFACE
 
@@ -289,25 +463,45 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-09
-! summary: Update time step
+! summary: Advance the time step counter by one
+!
+! Adds one to `currentTimeStep`.
+! This method does not change `currentTime`.
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/UpdateTimeStep_test_1.F90)
+!
+! See also: [[TimeOpt_:UpdateCurrentTime]]
 
 INTERFACE
   MODULE SUBROUTINE obj_UpdateTimeStep(obj)
     CLASS(TimeOpt_), INTENT(INOUT) :: obj
+    !! time option object
   END SUBROUTINE obj_UpdateTimeStep
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                              UpdateTimeStep
+!                                                           UpdateCurrentTime
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-09
-! summary: Update time step
+! summary: Advance the current time by one time step size
+!
+! Adds the time step size `dt` to `currentTime`.
+! This method does not change `currentTimeStep`.
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/UpdateCurrentTime_test_1.F90)
+!
+! See also: [[TimeOpt_:UpdateTimeStep]]
 
 INTERFACE
   MODULE SUBROUTINE obj_UpdateCurrentTime(obj)
     CLASS(TimeOpt_), INTENT(INOUT) :: obj
+    !! time option object
   END SUBROUTINE obj_UpdateCurrentTime
 END INTERFACE
 
@@ -317,12 +511,25 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-09
-! summary: Get the final time of the simulation
+! summary: Get the end time of the simulation
+!
+! Returns the end time `endTime` of `obj`.
+!
+! Returns:
+!   ans : REAL(DFP) - end time
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/GetEndTime_test_1.F90)
+!
+! See also: [[TimeOpt_:GetStartTime]]
 
 INTERFACE
   MODULE FUNCTION obj_GetEndTime(obj) RESULT(ans)
     CLASS(TimeOpt_), INTENT(IN) :: obj
+    !! time option object
     REAL(DFP) :: ans
+    !! end time
   END FUNCTION obj_GetEndTime
 END INTERFACE
 
@@ -332,12 +539,25 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-09
-! summary: Get the final time of the simulation
+! summary: Get the start time of the simulation
+!
+! Returns the start time `startTime` of `obj`.
+!
+! Returns:
+!   ans : REAL(DFP) - start time
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/GetStartTime_test_1.F90)
+!
+! See also: [[TimeOpt_:GetEndTime]]
 
 INTERFACE
   MODULE FUNCTION obj_GetStartTime(obj) RESULT(ans)
     CLASS(TimeOpt_), INTENT(IN) :: obj
+    !! time option object
     REAL(DFP) :: ans
+    !! start time
   END FUNCTION obj_GetStartTime
 END INTERFACE
 
@@ -345,20 +565,54 @@ END INTERFACE
 !                                                                  Deallocate
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2025-11-09
+! summary: Reset the time option object to its default state
+!
+! Sets every component of `obj` back to its default value.
+! After this call, `obj` is not initiated.
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/Deallocate_test_1.F90)
+!
+! See also: [[TimeOpt_:IsInitiated]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(TimeOpt_), INTENT(INOUT) :: obj
+    !! time option object
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                                  Deallocate
+!                                                                IsInitiated
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2025-11-09
+! summary: Return the initiation flag of the time option object
+!
+! Returns `.TRUE.` after `ImportFromToml` initiates `obj`, and `.FALSE.`
+! otherwise.
+! Reading the options with `ImportFromToml` initiates the object.
+! `Deallocate` resets it to the not initiated state.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - the value of `obj%isInit`
+!
+! Examples
+!
+! - [test 1](|classes|TimeOpt/examples/IsInitiated_test_1.F90)
+!
+! See also: [[TimeOpt_:Deallocate]]
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
     CLASS(TimeOpt_), INTENT(INOUT) :: obj
+    !! time option object
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if `ImportFromToml` initiated `obj`
   END FUNCTION obj_IsInitiated
 END INTERFACE
 
