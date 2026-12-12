@@ -33,10 +33,44 @@ CHARACTER(*), PARAMETER :: modName = "EngineFactoryUtility"
 !                                                              EngineFactory
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Creates an engine from its name
+!
+! This function allocates a new engine and returns a pointer to it.
+! The type of the engine depends on `engine`.
+!
+! - `"NATIVE_SERIAL"` gives a `NativeSerialEngine_`.
+! - `"LIS_OMP"` gives a `LisOmpEngine_`.
+!
+! The name is not case sensitive. The function ignores trailing blanks.
+! Use the names in [[EngineOpt_]].
+!
+! @note
+! The caller owns the pointer. Call `Initiate` before use. Call
+! `DEALLOCATE` and then Fortran `DEALLOCATE` on the pointer at the end.
+! @endnote
+!
+! @warning
+! For any other name, `ans` is not allocated. A debug build raises an
+! error. A release build gives no error, so check the name yourself.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|Engine/examples/EngineFactory_test_1.F90)
+!   native serial engine
+! - [test 2](|classes|Engine/examples/EngineFactory_test_2.F90)
+!   LIS OMP engine
+!
+! See also: [[AbstractEngine_]], [[EngineOpt_]]
+
 INTERFACE
   MODULE FUNCTION EngineFactory(engine) RESULT(ans)
     CHARACTER(*), INTENT(IN) :: engine
+    !! name of the engine, for example `TypeEngineOpt%native_serial`
     CLASS(AbstractEngine_), POINTER :: ans
+    !! the new engine
   END FUNCTION EngineFactory
 END INTERFACE
 

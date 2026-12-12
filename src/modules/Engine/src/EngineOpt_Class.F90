@@ -28,18 +28,44 @@ PUBLIC :: EngineOpt_, TypeEngineOpt
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-14
-! summary: Engine option
+! summary: Names of the engines
+!
+! `EngineOpt_` holds the names of the engines as character constants.
+! Use these names instead of typing the strings.
+!
+! @note
+! [[EngineFactory]] creates only `native_serial` and `lis_omp` for now.
+! The other names are for future engines.
+! @endnote
+!
+! Use the parameter `TypeEngineOpt` to read the names, for example
+! `TypeEngineOpt%native_serial`.
+!
+! Examples
+!
+! - [test 1](|classes|Engine/examples/EngineFactory_test_1.F90)
+! - [test 2](|classes|Engine/examples/EngineFactory_test_2.F90)
+!
+! See also: [[EngineFactory]]
 
 TYPE :: EngineOpt_
   CHARACTER(13) :: native_serial = "NATIVE_SERIAL"
+  !! native serial engine
   CHARACTER(10) :: native_omp = "NATIVE_OMP"
+  !! native engine with OpenMP
   CHARACTER(10) :: native_mpi = "NATIVE_MPI"
+  !! native engine with MPI
   CHARACTER(7) :: lis_omp = "LIS_OMP"
+  !! LIS engine with OpenMP
   CHARACTER(7) :: lis_mpi = "LIS_MPI"
+  !! LIS engine with MPI
   CHARACTER(9) :: petsc_omp = "PETSC_OMP"
+  !! PETSc engine with OpenMP
   CHARACTER(9) :: petsc_mpi = "PETSC_MPI"
+  !! PETSc engine with MPI
 END TYPE EngineOpt_
 
 TYPE(EngineOpt_), PARAMETER :: TypeEngineOpt = EngineOpt_()
+!! constant that holds the engine names, see [[EngineOpt_]]
 
 END MODULE EngineOpt_Class
