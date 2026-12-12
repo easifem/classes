@@ -15,6 +15,14 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Collects the binary tree modules
+!
+! This module holds no code of its own.
+! It re-exports [[IntTreeData_Class]] and [[IntBinaryTree_Class]].
+! Use it to get the binary tree of integers with one `USE` line.
+
 MODULE BinaryTrees
 USE IntTreeData_Class
 USE IntBinaryTree_Class
