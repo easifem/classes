@@ -42,24 +42,47 @@ PUBLIC :: ConstDirichletBCImportFromToml
 !                                                           ConstDirichletBC_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 1 Sept 2021
-! summary: Dirichlet boundary condition class
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-01
+! summary: Constant Dirichlet boundary condition
+!
+! `ConstDirichletBC_` extends `DirichletBC_`. It adds no components of
+! its own. It is for conditions with a constant value.
+! These need less data from the user than a general condition.
+!
+! The finalizer `obj_Final` deallocates the object when it goes out of
+! scope. The type overrides `ImportFromToml1` with
+! [[obj_ImportConstBCFromToml]].
+!
+! Use `ConstDirichletBCPointer_` to hold several conditions in one array.
+!
+! See also: [[DirichletBC_]], [[ConstDirichletBCPointer_]]
 
 TYPE, EXTENDS(DirichletBC_) :: ConstDirichletBC_
 CONTAINS
   FINAL :: obj_Final
+  !! Finalizer, deallocates the object
   PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml1 => &
     obj_ImportConstBCFromToml
-  !! Initiate ConstDirichletBC from toml table (overriding)
+  !! Initiate from a toml table (overriding)
 END TYPE ConstDirichletBC_
 
 !----------------------------------------------------------------------------
-!
+!                                                    ConstDirichletBCPointer_
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer wrapper of `ConstDirichletBC_`
+!
+! This type lets you build an array of pointers to `ConstDirichletBC_`.
+! Fortran does not allow an array of pointers directly.
+!
+! See also: [[ConstDirichletBC_]]
 
 TYPE :: ConstDirichletBCPointer_
   CLASS(ConstDirichletBC_), POINTER :: ptr => NULL()
+  !! Pointer to a constant Dirichlet condition, null by default
 END TYPE ConstDirichletBCPointer_
 
 !----------------------------------------------------------------------------
@@ -68,11 +91,21 @@ END TYPE ConstDirichletBCPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary: Deallocate a vector of ConstDirichletBC_
+! summary: Deallocate an array of `ConstDirichletBC_`
+!
+! This routine does nothing if `obj` is not allocated.
+! Otherwise it deallocates the data of each element and then `obj`.
+!
+! Examples
+!
+! - [test 1](|classes|DirichletBC/examples/ConstDirichletBCDeallocate_test_1.F90)
+!
+! See also: [[obj_Deallocate_Ptr_Vector]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate_Vector(obj)
     TYPE(ConstDirichletBC_), ALLOCATABLE :: obj(:)
+    !! Array of boundary conditions to deallocate
   END SUBROUTINE obj_Deallocate_Vector
 END INTERFACE
 
@@ -86,11 +119,29 @@ END INTERFACE ConstDirichletBCDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary: Deallocate a vector of ConstDirichletBCPointer_
+! summary: Deallocate an array of `ConstDirichletBCPointer_`
+!
+! This routine does nothing if `obj` is not allocated.
+! Otherwise it handles each element `ii` of `obj`.
+!
+! 1. If `obj(ii)%ptr` is associated, it deallocates the data of the target
+!    and nullifies the pointer.
+! 2. It then deallocates `obj`.
+!
+! @note
+! The routine does not free the targets themselves.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DirichletBC/examples/ConstDirichletBCDeallocate_test_1.F90)
+!
+! See also: [[obj_Deallocate_Vector]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate_Ptr_Vector(obj)
     TYPE(ConstDirichletBCPointer_), ALLOCATABLE :: obj(:)
+    !! Array of pointers to deallocate
   END SUBROUTINE obj_Deallocate_Ptr_Vector
 END INTERFACE
 
@@ -102,9 +153,21 @@ END INTERFACE ConstDirichletBCDeallocate
 !                                                    Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finalizer of `ConstDirichletBC_`
+!
+! Releases the data held by `obj`.
+! The compiler calls it when `obj` goes out of scope or when you
+! deallocate `obj`.
+! It calls the `Deallocate` method of `obj`.
+!
+! See also: [[AbstractBC_:Deallocate]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Final(obj)
     TYPE(ConstDirichletBC_), INTENT(INOUT) :: obj
+    !! The object to finalize
   END SUBROUTINE obj_Final
 END INTERFACE
 
@@ -112,17 +175,30 @@ END INTERFACE
 !                                             GetConstDirichletBC@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2022-04-27
-! summary: Get a pointer to ConstDirichletBC from vector of
-!          ConstDirichletBCPointer_
+! summary: Get a pointer to a `ConstDirichletBC_` from an array of pointers
+!
+! This function returns the pointer `bc(bcNo)%ptr`.
+! If `bcNo` is absent, it uses `SIZE(bc)`.
+!
+! @note
+! Debug builds check that `bcNo` is not larger than `SIZE(bc)` and that
+! the pointer is associated.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DirichletBC/examples/GetConstDirichletBCPointer_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetConstDirichletBCPointer(bc, bcNo) RESULT(ans)
     CLASS(ConstDirichletBCPointer_), INTENT(IN) :: bc(:)
+    !! Array of pointers to constant Dirichlet conditions
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: bcNo
-    !! Dirichlet boundary nunber
+    !! Index of the boundary condition in `bc`, default is `SIZE(bc)`
     CLASS(ConstDirichletBC_), POINTER :: ans
+    !! Pointer to the selected boundary condition
   END FUNCTION obj_GetConstDirichletBCPointer
 END INTERFACE
 
@@ -136,13 +212,24 @@ END INTERFACE GetConstDirichletBCPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-06
-! summary: Import ConstDirichletBC_ from the toml table (overriding)
+! summary: Import a `ConstDirichletBC_` from a toml table
+!
+! This routine overrides `ImportFromToml1` of the parent class.
+! It reads a constant boundary condition from `table`.
+! A constant condition needs less data from the user than a general one.
+! The keys are `name`, `idof`, `isNormal`, `isTangent`, `value` and
+! `boundary`.
+!
+! See also: [[AbstractBC_:ImportConstBCFromToml]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportConstBCFromToml(obj, table, dom)
     CLASS(ConstDirichletBC_), INTENT(INOUT) :: obj
+    !! Boundary condition to initiate
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! Toml table that holds the data of the condition
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: dom
+    !! Domain of the boundary condition
   END SUBROUTINE obj_ImportConstBCFromToml
 END INTERFACE
 
@@ -152,17 +239,40 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary: Initiate a vector of ConstDirichletBCPointer_ from the toml table
+! summary: Read an array of constant Dirichlet conditions from a toml table
+!
+! This routine reads the array of tables called `tomlName` from `table`.
+! It creates one `ConstDirichletBC_` for each entry.
+!
+! 1. If `tomlName` is not in `table`, it allocates `obj` with size 0.
+! 2. If `obj` is not allocated, it allocates one element for each entry.
+! 3. For each entry, it allocates `obj(ii)%ptr` when `ptr` has no target.
+! 4. It then imports the entry into `obj(ii)%ptr`, with the domain `dom`.
+!
+! An entry needs only the keys of a constant condition. See
+! [[obj_ImportConstBCFromToml]].
+!
+! @note
+! If `obj` is already allocated, its size must equal the number of
+! entries. Only debug builds check this.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DirichletBC/examples/ConstDirichletBCImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, dom, tomlName)
     TYPE(DirichletBCPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Should be allocated outside
+    !! Boundary conditions read from the table
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! Toml table to returned
+    !! Toml table that holds the array `tomlName`
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: dom
-    !! domain
+    !! Domain of the boundary conditions
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! Name of the array of tables in `table`
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -176,17 +286,37 @@ END INTERFACE ConstDirichletBCImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary: Initiate a vector of ConstDirichletBCPointer_ from the toml file
+! summary: Read an array of constant Dirichlet conditions from a toml file
+!
+! This routine reads a toml file and imports the array of tables called
+! `tomlName`. Give the file as an open `afile` or as a `filename`.
+! The import rules are those of [[obj_ImportFromToml1]].
+!
+! @note
+! The argument `printToml` is not used at present.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DirichletBC/examples/ConstDirichletBCImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, dom, tomlName, afile, filename, printToml)
     TYPE(DirichletBCPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! Boundary conditions read from the file
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: dom
+    !! Domain of the boundary conditions
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! Name of the array of tables in the toml file
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! Toml file, as an open text file
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! Name of the toml file, used when `afile` is absent
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! Not used
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -200,13 +330,25 @@ END INTERFACE ConstDirichletBCImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary: Display the vector of ConstDirichletBC_
+! summary: Display an array of `ConstDirichletBC_`
+!
+! This routine displays each element `ii` of `obj` with the message
+! `msg(ii): `.
+!
+! Examples
+!
+! - [test 1](|classes|DirichletBC/examples/ConstDirichletBCDisplay_test_1.F90)
+!
+! See also: [[obj_Display_Ptr_Vector]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Display_Vector(obj, msg, unitNo)
     TYPE(ConstDirichletBC_) :: obj(:)
+    !! Array of boundary conditions to display
     CHARACTER(*), INTENT(IN) :: msg
+    !! Message used as the prefix of each element
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! Unit number to write to, default is the standard output
   END SUBROUTINE obj_Display_Vector
 END INTERFACE
 
@@ -220,13 +362,28 @@ END INTERFACE ConstDirichletBCDisplay
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary: Display the vector of ConstDirichletBCPointer_
+! summary: Display an array of `ConstDirichletBCPointer_`
+!
+! This routine prints `msg`. Then it handles each element `ii` of `obj`.
+!
+! 1. It prints whether `obj(ii)%ptr` is associated.
+! 2. If it is associated, it displays the boundary condition with the
+!    message `msg(ii): `.
+!
+! Examples
+!
+! - [test 1](|classes|DirichletBC/examples/ConstDirichletBCDisplay_test_1.F90)
+!
+! See also: [[obj_Display_Vector]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Display_Ptr_Vector(obj, msg, unitNo)
     TYPE(ConstDirichletBCPointer_) :: obj(:)
+    !! Array of pointers to display
     CHARACTER(*), INTENT(IN) :: msg
+    !! Message printed before the data
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! Unit number to write to, default is the standard output
   END SUBROUTINE obj_Display_Ptr_Vector
 END INTERFACE
 

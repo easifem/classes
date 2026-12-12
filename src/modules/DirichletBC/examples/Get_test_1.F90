@@ -41,7 +41,7 @@ USE Test_Method, ONLY: OK
 USE UserFunction_Class, ONLY: UserFunction_
 IMPLICIT NONE
 
-CHARACTER(*), PARAMETER :: meshdir = "../../ScalarField/examples/meshdata/"
+CHARACTER(*), PARAMETER :: meshdir = "./meshdata/"
 CHARACTER(18), PARAMETER :: meshes(2) = &
                             ["square_3x2.h5     ", "small_tri3_mesh.h5"]
 CHARACTER(12), PARAMETER :: bases(2) = ["Lagrange    ", "Hierarchical"]

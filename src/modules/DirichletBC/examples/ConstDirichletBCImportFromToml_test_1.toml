@@ -1,0 +1,62 @@
+# Input file for ConstDirichletBCImportFromToml_test_1.
+# Also used by GetConstDirichletBCPointer_test_1,
+# ConstDirichletBCDisplay_test_1 and ConstDirichletBCDeallocate_test_1.
+#
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements,
+# six nodes 1 (0,0), 2 (10,0), 3 (10,10), 4 (0,10), 5 (5,0), 6 (5,10).
+# Line 1 is the bottom edge (nodes 1, 5, 2), line 2 the right edge
+# (nodes 2, 3).
+#
+# cdbc: u = 4 on the bottom edge and u = 5 on the right edge.
+# The entries have no nodalValueType: a constant condition needs only
+# name, idof, isNormal, isTangent, value and boundary.
+
+[domain]
+filename = "./meshdata/square_3x2.h5"
+totalMedium = 1
+
+[u]
+name = "u"
+engine = "NATIVE_SERIAL"
+fieldType = "Normal"
+spaceCompo = 1
+timeCompo = 1
+fedofName = "space"
+geofedofName = "geofedof"
+
+[u.geofedof]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+
+[u.space]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+order = 1
+scaleForQuadOrder = 2
+quadOptName = "quadOpt"
+
+[u.space.quadOpt]
+isHomogeneous = true
+quadratureType = "GaussLegendre"
+
+[[cdbc]]
+name = "bottom"
+idof = 1
+value = 4.0
+[cdbc.boundary]
+isSelectionByMeshID = true
+[cdbc.boundary.meshID]
+line = [1]
+
+[[cdbc]]
+name = "right"
+idof = 1
+value = 5.0
+[cdbc.boundary]
+isSelectionByMeshID = true
+[cdbc.boundary.meshID]
+line = [2]
