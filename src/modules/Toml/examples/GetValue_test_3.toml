@@ -1,0 +1,8 @@
+# Input for GetValue_test_3.F90 and GetValue__test_2.F90
+imat = [[1, 2, 3], [4, 5, 6]]
+rmat = [[1.5, 2.5], [3.5, 4.5]]
+iscalar = 7
+imatTxt = "GetValue_test_3_imat.txt"
+imatCsv1 = "GetValue_test_3_v1.csv"
+imatCsv2 = "GetValue_test_3_v2.csv"
+imatCsv3 = "GetValue_test_3_v3.csv"
