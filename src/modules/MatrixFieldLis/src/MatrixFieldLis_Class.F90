@@ -122,7 +122,10 @@ END TYPE MatrixFieldLis_
 ! date: 2023-03-30
 ! summary: Finalizer of a LIS matrix field
 !
-! This finalizer calls [[obj_Deallocate]].
+! The compiler calls this finalizer when a `MatrixFieldLis_` variable
+! goes out of scope or is deallocated.
+! It frees the field in the same way as `obj%DEALLOCATE()`.
+! You do not need to call it yourself.
 !
 ! See also: [[obj_Deallocate]]
 
@@ -243,15 +246,23 @@ END INTERFACE
 ! date: 2023-03-30
 ! summary: Deallocate a LIS matrix field
 !
-! This routine frees the LIS matrix and, if it exists, the LIS
-! submatrix.
-! It deallocates the zero-based index arrays and resets the submatrix
-! data.
-! Then it deallocates the [[MatrixField_]] part of `obj`.
+! This routine frees all data of `obj`.
+! Afterwards you can initiate `obj` again.
+!
+! 1. It frees the LIS matrix, if `obj` is initiated.
+! 2. It frees the LIS submatrix, if `obj` has one.
+! 3. It deallocates `lis_ia`, `lis_ja`, `submat_lis_ia` and
+!    `submat_lis_ja`.
+! 4. It sets `submat_is`, `submat_ie` and `submat_lis_ptr` to zero.
+! 5. It deallocates the [[MatrixField_]] part of `obj`.
+!
+! Calling it on a field that is not initiated is safe.
+! Calling it twice does nothing the second time.
 !
 ! Examples
 !
-! - [test 1](|classes|MatrixFieldLis/examples/Initiate_test_1.F90)
+! - [test 1](|classes|MatrixFieldLis/examples/Deallocate_test_1.F90)
+!   with a LIS submatrix, initiating again and calling it twice
 !
 ! See also: [[obj_Initiate1]]
 
@@ -274,8 +285,15 @@ END INTERFACE MatrixFieldLisDeallocate
 ! date: 2023-03-30
 ! summary: Display the content of a LIS matrix field
 !
-! This routine displays the content of the [[MatrixField_]] part.
-! Then it displays `lis_ia` and `lis_ja` if they are allocated.
+! This routine prints `msg` and the content of the [[MatrixField_]]
+! part.
+! Then it prints whether `lis_ia` and `lis_ja` are allocated.
+! If an array is allocated, it prints the array too.
+! These are the zero-based CSR arrays of the LIS matrix.
+!
+! Examples
+!
+! - [test 1](|classes|MatrixFieldLis/examples/Display_test_1.F90)
 !
 ! See also: [[MatrixField_]]
 
