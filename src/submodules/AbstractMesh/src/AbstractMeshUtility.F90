@@ -51,13 +51,26 @@ CONTAINS
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-04-14
-! summary:  Get facet data from the element data
+! summary:  Gets the facet data from the data of one element
+!
+! Fills the entries of `facetData` for the facets of `elementData`.
+! The global facet number of a facet is its index in `facetData`.
+!
+! The routine skips a facet that `masks` already marks.
+! A facet shared by two elements gets filled once.
+! The routine marks each facet it fills.
+!
+! See also: [[Help_GetFacetDataFromElemData]]
 
 SUBROUTINE GetFacetDataFromElemData(elementData, facetData, masks, nsd)
   TYPE(ElemData_), INTENT(IN) :: elementData
+  !! data of one element; its global faces must have values
   TYPE(FacetData_), INTENT(INOUT) :: facetData(:)
+  !! facet data, one entry per global facet number of the mesh
   LOGICAL(LGT), INTENT(INOUT) :: masks(:)
+  !! `.TRUE.` for the facets that are already filled, same size as `facetData`
   INTEGER(I4B), INTENT(IN) :: nsd
+  !! spatial dimension; not used
 
   INTEGER(I4B) :: faces(32), tsize
 
@@ -68,14 +81,42 @@ SUBROUTINE GetFacetDataFromElemData(elementData, facetData, masks, nsd)
 END SUBROUTINE GetFacetDataFromElemData
 
 !----------------------------------------------------------------------------
-!
+!                                             Help_GetFacetDataFromElemData
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Fills the facet data of one element
+!
+! Loops over the facets of `elementData` that are not yet marked in
+! `masks`.
+!
+! 1. A facet in `elementData%boundaryData` becomes a
+!    `DOMAIN_BOUNDARY_ELEMENT`.
+!    The element is its master cell and it has no slave cell.
+! 2. A facet in `elementData%globalElements` becomes an
+!    `INTERNAL_ELEMENT`.
+!    The element is its master cell.
+!    The neighbour is its slave cell.
+!
+! The routine marks each filled facet in `masks`.
+!
+! @note
+! `faces` is optional in the interface, but the routine always uses it.
+! Pass it in every call.
+! @endnote
+!
+! See also: [[GetFacetDataFromElemData]]
 
 SUBROUTINE Help_GetFacetDataFromElemData(elementData, facetData, masks, faces)
   TYPE(ElemData_), INTENT(IN) :: elementData
+  !! data of one element
   TYPE(FacetData_), INTENT(INOUT) :: facetData(:)
+  !! facet data, one entry per global facet number of the mesh
   LOGICAL(LGT), INTENT(INOUT) :: masks(:)
+  !! `.TRUE.` for the facets that are already filled, same size as `facetData`
   INTEGER(I4B), INTENT(IN), OPTIONAL :: faces(:)
+  !! global facet numbers of the element, ordered by local facet number
 
   ! internal variables
 #ifdef DEBUG_VER
@@ -151,10 +192,37 @@ END SUBROUTINE Help_GetFacetDataFromElemData
 !                                               InitiateElementToElements3D
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finds the neighbours of each element in a 3D mesh
+!
+! Fills `globalElements` and `boundaryData` of every active element.
+! Two elements are neighbours when they share a face.
+!
+! 1. `globalElements` gets three numbers per neighbour.
+!    They are the neighbour, this element's local face
+!    and the neighbour's local face.
+! 2. `boundaryData` gets the local faces that have no neighbour.
+! 3. `elementType` becomes `DOMAIN_BOUNDARY_ELEMENT` if the element has
+!    such a face, and `INTERNAL_ELEMENT` otherwise.
+!
+! The routine skips inactive elements and leaves them unchanged.
+!
+! @note
+! Each face must belong to at most two elements.
+! @endnote
+!
+! See also: [[InitiateElementToElements1D]],
+! [[InitiateElementToElements2D]]
+
 SUBROUTINE InitiateElementToElements3D(elementData, tFaceInMesh, showTime)
   TYPE(ElemDataPointer_), INTENT(INOUT) :: elementData(:)
+  !! pointers to the element data of the mesh, ordered by local element
+  !! number; `globalFaces` of each element must have values
   INTEGER(I4B), INTENT(IN) :: tFaceInMesh
+  !! total number of faces in the mesh; must be greater than zero
   LOGICAL(LGT), INTENT(IN) :: showTime
+  !! if `.TRUE.`, a debug build displays the CPU time
 
   ! internal variables
 #ifdef DEBUG_VER
@@ -295,12 +363,37 @@ END SUBROUTINE InitiateElementToElements3D
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-04-19
-! summary: This routine uses the edge data in 2d to form element to element
+! summary: Finds the neighbours of each element in a 2D mesh
+!
+! Fills `globalElements` and `boundaryData` of every active element.
+! Two elements are neighbours when they share an edge.
+! The edges of an element are its local facets.
+!
+! 1. `globalElements` gets three numbers per neighbour.
+!    They are the neighbour, this element's local edge
+!    and the neighbour's local edge.
+! 2. `boundaryData` gets the local edges that have no neighbour.
+! 3. `elementType` becomes `DOMAIN_BOUNDARY_ELEMENT` if the element has
+!    such an edge, and `INTERNAL_ELEMENT` otherwise.
+!
+! The routine skips inactive elements and leaves them unchanged.
+!
+! @note
+! Each element can have at most four edges.
+! Each edge must belong to at most two elements.
+! @endnote
+!
+! See also: [[InitiateElementToElements1D]],
+! [[InitiateElementToElements3D]]
 
 SUBROUTINE InitiateElementToElements2D(elementData, tEdgeInMesh, showTime)
   TYPE(ElemDataPointer_), INTENT(INOUT) :: elementData(:)
+  !! pointers to the element data of the mesh, ordered by local element
+  !! number; `globalEdges` of each element must have values
   INTEGER(I4B), INTENT(IN) :: tEdgeInMesh
+  !! total number of edges in the mesh; must be greater than zero
   LOGICAL(LGT), INTENT(IN) :: showTime
+  !! if `.TRUE.`, a debug build displays the CPU time
 
   ! internal variables
 #ifdef DEBUG_VER
@@ -440,12 +533,42 @@ END SUBROUTINE InitiateElementToElements2D
 !                                               InitiateElementToElements1D
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finds the neighbours of each element in a 1D mesh
+!
+! Fills `globalElements` and `boundaryData` of every active element.
+! Two line elements are neighbours when they share a node.
+! The two nodes of an element are its two local facets.
+!
+! 1. `globalElements` gets three numbers per neighbour.
+!    They are the neighbour, this element's local facet
+!    and the neighbour's local facet.
+! 2. `boundaryData` gets the local facets that have no neighbour.
+! 3. `elementType` becomes `DOMAIN_BOUNDARY_ELEMENT` if the element has
+!    such a facet, and `INTERNAL_ELEMENT` otherwise.
+!
+! The routine skips inactive elements and leaves them unchanged.
+!
+! @note
+! Each node must belong to at most two elements.
+! @endnote
+!
+! See also: [[InitiateElementToElements2D]],
+! [[InitiateElementToElements3D]]
+
 SUBROUTINE InitiateElementToElements1D(elementData, tNodesInMesh, &
                                        showTime, local_nptrs)
   TYPE(ElemDataPointer_), INTENT(INOUT) :: elementData(:)
+  !! pointers to the element data of the mesh, ordered by local element
+  !! number; each element has two nodes in `globalNodes`
   INTEGER(I4B), INTENT(IN) :: tNodesInMesh
+  !! total number of nodes in the mesh; must be greater than zero
   LOGICAL(LGT), INTENT(IN) :: showTime
+  !! if `.TRUE.`, a debug build displays the CPU time
   INTEGER(I4B), INTENT(IN) :: local_nptrs(:)
+  !! maps a global node number to a local node number in
+  !! `1:tNodesInMesh`
 
   ! internal variables
 #ifdef DEBUG_VER
