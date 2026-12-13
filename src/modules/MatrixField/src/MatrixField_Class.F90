@@ -127,6 +127,14 @@ END TYPE MatrixFieldPrecondition_
 ! summary: Copy a preconditioner
 !
 ! This routine copies all components of `obj2` into `obj`.
+! It copies the scalar components and the allocated arrays.
+! `obj` gets its own arrays, so later changes to `obj2` do not affect it.
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/MatrixFieldPreconditionCopy_test_1.F90)
+!
+! See also: [[MatrixFieldPrecondition_]]
 
 INTERFACE
   MODULE SUBROUTINE MatrixFieldPreconditionCopy(obj, obj2)
@@ -440,7 +448,8 @@ END INTERFACE MatrixFieldDeallocate
 ! date: 2021-07-16
 ! summary: Finalizer of a matrix field
 !
-! This finalizer calls [[obj_Deallocate]].
+! The compiler calls this finalizer when a `MatrixField_` object is
+! destroyed. It calls `obj%DEALLOCATE()`, so you need not call it.
 !
 ! See also: [[obj_Deallocate]]
 
@@ -746,9 +755,21 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Import the preconditioner from an HDF5 file
 !
-! This routine reads the preconditioner `pmat` from the group `group`
-! (usually `<field group>/pmat`) and sets `isPmatInitiated` to true.
+! This routine reads the preconditioner `pmat` from the group `group`.
+! The group is usually `<field group>/pmat`.
+! It sets `isPmatInitiated` to true.
+! It reads each component that exists in the group and skips the others.
 ! [[obj_Import]] calls it when `<field group>/pmat` is present.
+!
+! @note
+! The arguments `fedof`, `fedofs`, `timefedof` and `timefedofs` are not
+! used by this routine.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/ExportPmat_test_1.F90)
+!   exports and imports `pmat`, then calls `ImportPmat` directly
 !
 ! See also: [[obj_ExportPmat]], [[obj_Import]]
 
@@ -826,8 +847,14 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Export the preconditioner to an HDF5 file
 !
-! This routine writes the preconditioner `pmat` to `group/pmat`. It
-! writes nothing if `isPmatInitiated` is false. [[obj_Export]] calls it.
+! This routine writes the preconditioner `pmat` to `group/pmat`.
+! It writes nothing if `isPmatInitiated` is false.
+! The arrays of `pmat` are written only when they are allocated.
+! [[obj_Export]] calls this routine.
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/ExportPmat_test_1.F90)
 !
 ! See also: [[obj_ImportPmat]], [[obj_Export]]
 
@@ -1234,13 +1261,23 @@ END INTERFACE
 ! date: 2021-07-18
 ! summary: Solve (LU) sol = rhs with Fortran arrays
 !
-! This routine solves (LU) sol = rhs, or (LU)^T sol = rhs when
-! `isTranspose` is true. The LU factors are the incomplete LU
-! preconditioner `pmat`, stored in Modified Sparse Row format (see
-! [[MatrixFieldPrecondition_]]). The preconditioner must be set first.
-! The array sol must be allocated by the caller with
-! SIZE(sol) = SIZE(rhs) = number of rows. This routine is available for
-! the `NATIVE_SERIAL` engine only.
+! This routine solves `(LU) sol = rhs` for `sol`.
+! If `isTranspose` is true, it solves `(LU)^T sol = rhs` instead.
+!
+! The factors `L` and `U` are the incomplete LU preconditioner `pmat`.
+! They are stored in the Modified Sparse Row format, see
+! [[MatrixFieldPrecondition_]]. The preconditioner must be set first.
+!
+! The caller allocates `sol`. Its size must equal the size of `rhs` and
+! the number of rows of the matrix.
+!
+! @note
+! This routine works only with the `NATIVE_SERIAL` engine.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/ILUSOLVE_test_1.F90)
 !
 ! See also: [[obj_ILUSOLVE2]]
 
@@ -1265,13 +1302,19 @@ END INTERFACE
 ! date: 2021-07-18
 ! summary: Solve (LU) sol = rhs with node fields
 !
-! This routine is [[obj_ILUSOLVE1]] with node fields for sol and rhs.
-! It needs the `NATIVE_SERIAL` engine.
+! This routine solves `(LU) sol = rhs` with node fields for `sol` and
+! `rhs`. If `isTranspose` is true, it solves `(LU)^T sol = rhs`.
+! It works like [[obj_ILUSOLVE1]].
 !
 ! @note
-! `sol` and `rhs` must use the `NATIVE_SERIAL` engine. The routine reads
-! their values directly, and LIS node fields do not give this access.
+! `obj`, `sol` and `rhs` must use the `NATIVE_SERIAL` engine. The
+! routine reads their values directly, and LIS node fields do not give
+! this access.
 ! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/ILUSOLVE_test_1.F90)
 !
 ! See also: [[obj_ILUSOLVE1]]
 
@@ -1407,13 +1450,18 @@ END INTERFACE
 ! date: 2023-01-30
 ! summary: Largest eigenvalues of a symmetric Schur complement
 !
-! This function returns the nev largest eigenvalues of the symmetric
-! Schur complement formed from `obj%mat` and `B%mat`. It calls
-! SymSchurLargestEigenVal of [[CSRMatrix_]], which uses the Lanczos
-! method (ARPACK). B must be a [[MatrixField_]].
+! This function returns the `nev` largest eigenvalues of a symmetric
+! Schur complement. The complement is built from `obj` and `B`.
+! It uses the Lanczos method of ARPACK.
+!
+! `B` must be a [[MatrixField_]].
 !
 ! Returns:
 !   ans : REAL(DFP)(nev) - largest eigenvalues
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/SymSchurLargestEigenVal_test_1.F90)
 !
 ! See also: [[obj_SymLargestEigenVal]]
 
@@ -2118,11 +2166,18 @@ END INTERFACE
 ! date: 2023-12-16
 ! summary: Set a space matrix into a time block of obj
 !
-! `obj` is a space-time matrix and `VALUE` is a space matrix with the same
-! space components. This routine sets `VALUE` in the block (`itimecompo`,
-! `jtimecompo`) of `obj`, or adds scale * `VALUE` when `addContribution` is
-! true. Both matrices must use `DOF_FMT`. It is not for a rectangle
-! matrix.
+! `obj` is a space-time matrix. `VALUE` is a space matrix with the same
+! space components.
+!
+! This routine sets the block (`itimecompo`, `jtimecompo`) of `obj` to
+! `scale * VALUE`. If `addContribution` is true, it adds
+! `scale * VALUE` to the block instead.
+!
+! Both matrices must use `DOF_FMT`. `obj` must not be a rectangle matrix.
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/SetToSTMatrix_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetToSTMatrix( &
