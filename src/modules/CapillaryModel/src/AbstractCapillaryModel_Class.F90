@@ -38,25 +38,35 @@ INTEGER(I4B), PARAMETER :: MAX_STRING_LEN = 256_I4B
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-09
-! summary: Capillary model
+! summary: Abstract parent type of the capillary models
 !
-!# AbstractCapillaryModel_
+! `AbstractCapillaryModel_` holds the data that every capillary model
+! shares. A capillary model gives the degree of saturation `sw` and the
+! relative permeability `krw` of water from the suction.
 !
-! Abstract capillary models.
+! The components store the name of the model and its parameters. The
+! first `totalParameters` entries of `params` and `paramNames` are in use.
+! A concrete model, such as `GardnerModel_`, sets them in `ImportFromToml`
+! and overrides `GetValue1` and `GetValue2`.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
+!   reads a Gardner model and a van Genuchten-Mualem model
 
 TYPE, ABSTRACT :: AbstractCapillaryModel_
   INTEGER(I4B) :: totalParameters = math%zero_i
-  !! total number of parameters
+  !! number of parameters in use, default 0
   REAL(DFP) :: params(MAX_CAPILLARY_PARAMETERS)
-  !! model parameters
+  !! values of the parameters, in the order of `paramNames`
   CHARACTER(MAX_STRING_LEN) :: name = ""
-  !! name of capillary model
+  !! name of the capillary model, default empty
   CHARACTER(MAX_STRING_LEN) :: paramNames(MAX_CAPILLARY_PARAMETERS)
-  !! name of parameters
+  !! names of the parameters, `paramNames(ii)` names `params(ii)`
 CONTAINS
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiate capillary model
+  !! Initiates the capillary model (not finished)
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     DEALLOCATE => obj_Deallocate
   !! Deallocate the capillary model
@@ -64,35 +74,46 @@ CONTAINS
   !! Display the content of capillary model
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetTotalParameters => obj_GetTotalParameters
-  !! Get totalParameters from abstract capaillary model
+  !! Returns `totalParameters`
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetParameters => obj_GetParameters
-  !! Get parameters of abstract capillary model
+  !! Copies the parameters into an array
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue1 => obj_GetValue1
-  !! Get saturation
+  !! Gets `sw` and `krw` for one suction; a concrete model overrides it
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue2 => obj_GetValue2
-  !! Get saturation
+  !! Gets `sw` and `krw` for a vector of suctions; a concrete model
+  !! overrides it
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetValue3 => &
     obj_GetValue3
-  !! Get saturation
+  !! Gets `sw` and `krw` for an `FEVariable_` suction
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetValue4 => &
     obj_GetValue4
-  !! Get saturation
+  !! Gets `sw` and `krw` for `FEVariable_` parameters and suction
   GENERIC, PUBLIC :: GetValue => GetValue1, GetValue2, &
     GetValue3, GetValue4
+  !! Generic name of the `GetValue` methods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
-  !! Import abstract capillary model from toml
+  !! Reads the model from a toml table; a concrete model overrides it
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
-  !! Import abstract capillary model from toml
+  !! Reads the model from a toml file; a concrete model overrides it
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
+  !! Generic name of the `ImportFromToml` methods
 END TYPE AbstractCapillaryModel_
 
 !----------------------------------------------------------------------------
 !                                                     CapillaryModelPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to an `AbstractCapillaryModel_`
+!
+! Wraps a pointer, so that one can build arrays of capillary models.
+! The pointer can point to any concrete model.
+
 TYPE :: AbstractCapillaryModelPointer_
   CLASS(AbstractCapillaryModel_), POINTER :: ptr => NULL()
+  !! pointer to a capillary model, null by default
 END TYPE AbstractCapillaryModelPointer_
 
 !----------------------------------------------------------------------------
@@ -103,15 +124,20 @@ END TYPE AbstractCapillaryModelPointer_
 ! date: 2026-07-09
 ! summary: Initiate capillary model
 !
-!# Initiate
+! Initiates the capillary model from its name and its parameters.
 !
-! Initiate capillary model.
+! @note
+! This routine is not finished yet. It does not set any component of
+! `obj`. In a debug build it raises an error. Use `ImportFromToml` of
+! a concrete model to set up the model.
+! @endnote
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, modelName, params, totalParameters)
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model
     CHARACTER(*), INTENT(IN) :: modelName
-    !! It is the name of the material
+    !! name of the model
     REAL(DFP), INTENT(IN) :: params(:)
     !! model parameters
     INTEGER(I4B), INTENT(IN) :: totalParameters
@@ -127,13 +153,19 @@ END INTERFACE
 ! date: 2026-07-09
 ! summary: Deallocate capillary model
 !
-!# Deallocate
+! Resets the capillary model to its empty state.
 !
-! Deallocate capillary model.
+! This clears `name` and sets `totalParameters` to zero. It also clears
+! the first `totalParameters` entries of `params` and `paramNames`.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -145,15 +177,27 @@ END INTERFACE
 ! date: 2026-07-09
 ! summary: Display capillary model
 !
-!# Display
+! Prints the capillary model.
 !
-! Display capillary model.
+! The output has these lines, in this order:
+!
+! 1. the message `msg`,
+! 2. the model name,
+! 3. the total number of parameters,
+! 4. each parameter, labelled with its name.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the model
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number of the output file; the default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -165,14 +209,22 @@ END INTERFACE
 ! date: 2026-07-10
 ! summary: Get total parameters
 !
-!# GetTotalParameters
+! Returns the number of parameters of the capillary model.
 !
-! Get totalParameters of Abstract capillary model.
+! Returns:
+!   ans : INTEGER(I4B) - value of `obj%totalParameters`
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
+!   after reading a Gardner model
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalParameters(obj) RESULT(ans)
     CLASS(AbstractCapillaryModel_), INTENT(IN) :: obj
+    !! capillary model
     INTEGER(I4B) :: ans
+    !! total number of parameters
   END FUNCTION obj_GetTotalParameters
 END INTERFACE
 
@@ -184,15 +236,24 @@ END INTERFACE
 ! date: 2026-07-10
 ! summary: Get parameters from AbstractCapillaryModel
 !
-!# GetParameters
+! Copies the parameters of the capillary model into `ans`.
 !
-! Get parameters of abstract capillary model.
+! The routine fills `ans(1:tsize)`. It does not allocate `ans`, so `ans`
+! must hold at least `obj%totalParameters` values.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
+!   after reading a Gardner model
 
 INTERFACE
   MODULE SUBROUTINE obj_GetParameters(obj, ans, tsize)
     CLASS(AbstractCapillaryModel_), INTENT(IN) :: obj
+    !! capillary model
     REAL(DFP), INTENT(INOUT) :: ans(:)
+    !! parameters, filled in `ans(1:tsize)`
     INTEGER(I4B), INTENT(OUT) :: tsize
+    !! number of parameters written to `ans`
   END SUBROUTINE obj_GetParameters
 END INTERFACE
 
@@ -204,23 +265,39 @@ END INTERFACE
 ! date: 2026-07-13
 ! summary: Get Sw and Krw from input parameters and suction
 !
-!# GetValue
+! Computes the degree of saturation `sw` and the relative permeability
+! `krw` of water for one value of suction. The model parameters come
+! from `params`, not from `obj`.
 !
-! Get Sw and Krw from input parameters and suction.
+! @note
+! This routine is not finished in `AbstractCapillaryModel_`. It sets
+! nothing and raises an error in a debug build. A concrete model
+! overrides it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
+!   with the Gardner model
+! - [test 1](|classes|CapillaryModel/examples/GardnerGetValue_test_1.F90)
+!   with the Gardner model
 
 INTERFACE
   MODULE SUBROUTINE obj_GetValue1(obj, params, suction, isSuction, sw, &
                                   krw)
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model
     REAL(DFP), INTENT(IN) :: params(:)
+    !! model parameters
     REAL(DFP), INTENT(IN) :: suction
+    !! suction, or the fluid pressure when `isSuction` is false
     LOGICAL(LGT), INTENT(IN) :: isSuction
-    !! if it is true then suction is suction, otherwise suction is
-    !! fluid pressure, and suction is given by -suction.
+    !! if true, `suction` is the suction. Otherwise `suction` is the
+    !! fluid pressure and the suction is `-suction`.
     REAL(DFP), INTENT(OUT) :: sw
-    !! Saturation
+    !! degree of saturation
     REAL(DFP), INTENT(OUT) :: krw
-    !! Relative permeability of water
+    !! relative permeability of water
   END SUBROUTINE obj_GetValue1
 END INTERFACE
 
@@ -232,23 +309,39 @@ END INTERFACE
 ! date: 2026-07-13
 ! summary: Get a vector of Sw and Krw from parameters and suctions
 !
-!# GetValue
+! Computes the degree of saturation `sw` and the relative permeability
+! `krw` of water for a vector of suctions. The model parameters come
+! from `params`, not from `obj`.
 !
-! Get a vector of Sw and Krw from parameters and suctions.
+! @note
+! This routine is not finished in `AbstractCapillaryModel_`. It sets
+! nothing and raises an error in a debug build. A concrete model
+! overrides it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/GetValue_test_1.F90)
+!   with the Gardner model
+!
+! See also: [[obj_GetValue3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetValue2(obj, params, suction, isSuction, &
                                   sw, krw)
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model
     REAL(DFP), INTENT(IN) :: params(:)
+    !! model parameters
     REAL(DFP), INTENT(IN) :: suction(:)
+    !! suctions, or fluid pressures when `isSuction` is false
     LOGICAL(LGT), INTENT(IN) :: isSuction
-    !! if it is true then suction is suction, otherwise suction is
-    !! fluid pressure, and suction is given by -suction.
+    !! if true, `suction` holds suctions. Otherwise `suction` holds
+    !! fluid pressures and the suction is `-suction`.
     REAL(DFP), INTENT(INOUT) :: sw(:)
-    !! degree of saturation
+    !! degree of saturation, same size as `suction`
     REAL(DFP), INTENT(INOUT) :: krw(:)
-    !! relative permeability
+    !! relative permeability of water, same size as `suction`
   END SUBROUTINE obj_GetValue2
 END INTERFACE
 
@@ -260,23 +353,41 @@ END INTERFACE
 ! date: 2026-07-13
 ! summary: Get FEVariable of Sw and Krw from parameters and suctions
 !
-!# GetValue
+! Computes the degree of saturation `sw` and the relative permeability
+! `krw` of water from a suction given as an `FEVariable_`.
 !
-! Get FEVariable of Sw and Krw from parameters and suctions.
-! Sw and Krw is also returned as FEVariable.
+! 1. It calls the vector version of `GetValue` with the values of
+!    `suction`. The results go into `sw%val` and `krw%val`.
+! 2. It copies the shape and the length of `suction` to `sw` and `krw`.
+!
+! @note
+! `sw%val` and `krw%val` must already be large enough to hold
+! `suction%len` values. The routine does not allocate them.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/GetValue_test_1.F90)
+!   with the Gardner model
+!
+! See also: [[obj_GetValue2]], [[obj_GetValue4]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetValue3(obj, params, suction, isSuction, sw, krw)
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model
     REAL(DFP), INTENT(IN) :: params(:)
+    !! model parameters
     TYPE(FEVariable_), INTENT(IN) :: suction
+    !! suction, or the fluid pressure when `isSuction` is false
     LOGICAL(LGT), INTENT(IN) :: isSuction
-    !! if it is true then suction is suction, otherwise suction is
-    !! fluid pressure, and suction is given by -suction.
+    !! if true, `suction` holds suctions. Otherwise `suction` holds
+    !! fluid pressures and the suction is `-suction`.
     TYPE(FEVariable_), INTENT(INOUT) :: sw
-    !! degree of saturation
+    !! degree of saturation, with the shape and length of `suction`
     TYPE(FEVariable_), INTENT(INOUT) :: krw
-    !! relative permeability of water
+    !! relative permeability of water, with the shape and length of
+    !! `suction`
   END SUBROUTINE obj_GetValue3
 END INTERFACE
 
@@ -286,24 +397,43 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-13
-! summary: Get FEVariable of Sw and Krw from parameters and saturations
+! summary: Get FEVariable of Sw and Krw from parameters and suctions
 !
-!# GetValue
+! Computes the degree of saturation `sw` and the relative permeability
+! `krw` of water. The model parameters and the suction are both given as
+! `FEVariable_`.
 !
-! Get FEVariable of Sw and Krw from parameters and saturations.
+! The routine takes the values `params%val` and calls the version of
+! `GetValue` that has real parameters and an `FEVariable_` suction.
+!
+! @note
+! `sw%val` and `krw%val` must already be large enough to hold
+! `suction%len` values. The routine does not allocate them.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/GetValue_test_1.F90)
+!   with the Gardner model
+!
+! See also: [[obj_GetValue3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetValue4(obj, params, suction, isSuction, sw, krw)
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model
     TYPE(FEVariable_), INTENT(IN) :: params
+    !! model parameters; the routine reads `params%val`
     TYPE(FEVariable_), INTENT(IN) :: suction
+    !! suction, or the fluid pressure when `isSuction` is false
     LOGICAL(LGT), INTENT(IN) :: isSuction
-    !! if it is true then suction is suction, otherwise suction is
-    !! fluid pressure, and suction is given by -suction.
+    !! if true, `suction` holds suctions. Otherwise `suction` holds
+    !! fluid pressures and the suction is `-suction`.
     TYPE(FEVariable_), INTENT(INOUT) :: sw
-    !! Degree of saturation of water
+    !! degree of saturation, with the shape and length of `suction`
     TYPE(FEVariable_), INTENT(INOUT) :: krw
-    !! Relative permeability of water
+    !! relative permeability of water, with the shape and length of
+    !! `suction`
   END SUBROUTINE obj_GetValue4
 END INTERFACE
 
@@ -315,15 +445,27 @@ END INTERFACE
 ! date: 2026-07-09
 ! summary: Import from toml
 !
-!# ImportFromToml
+! Reads the capillary model from a toml table.
 !
-! Import capillary model from toml.
+! @note
+! This routine is not finished in `AbstractCapillaryModel_`. It sets
+! nothing and raises an error in a debug build. A concrete model, such
+! as `GardnerModel_`, overrides it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
+!   with the Gardner model
+!
+! See also: [[obj_ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! toml table
+    !! toml table that holds the model
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -333,20 +475,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate capillary model from the toml file
+! summary: Import the capillary model from a toml file
 !
-!# ImportFromToml
+! Reads the capillary model from the table `tomlName` of a toml file.
 !
-! Import capillary model from toml file.
+! @note
+! This routine is not finished in `AbstractCapillaryModel_`. It sets
+! nothing and raises an error in a debug build. A concrete model
+! overrides it.
+! @endnote
+!
+! See also: [[obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, tomlName, afile, filename, printToml)
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the toml table that holds the model
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! toml file that is already open
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! if true, prints the toml table; not used yet
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
