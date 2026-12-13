@@ -1,0 +1,11 @@
+[IterationData]
+name = "Picard"
+storeHistory = true
+maxIter = 20
+residualRelativeTolerance = 1.0E-5
+residualAbsoluteTolerance = 1.0E-6
+solutionRelativeTolerance = 1.0E-4
+solutionAbsoluteTolerance = 1.0E-3
+convergenceType = "relative"       # "absolute", "both"
+convergenceIn = "residual"         # "solution", "both"
+normType = "L2"                    # "L1", "Infinity"

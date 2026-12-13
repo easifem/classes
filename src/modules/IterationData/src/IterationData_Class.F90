@@ -36,98 +36,130 @@ PUBLIC :: TypeIterationData
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 14 June 2022
-! summary: Iteration data
+! date: 2022-06-14
+! summary: Data of one iterative solution procedure
+!
+! Holds the state of an iteration, such as a Picard or Newton loop.
+! It stores the iteration number, the residual and solution errors,
+! the tolerances and the convergence settings.
+! It can also store the error history of every iteration.
+!
+! Use `Initiate` or `ImportFromToml` to set up an object.
+! Use `IsConverged` to test the convergence.
+!
+! The constant `TypeIterationData` holds the default values.
+!
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/Initiate_test_1.F90)
+! - [test 2](|classes|IterationData/examples/ImportFromToml_test_2.F90)
 
 TYPE :: IterationData_
   LOGICAL(LGT) :: isInit = math%no
-  !! Status if iteration data is initiated or not
+  !! `.TRUE.` after `Initiate` or `ImportFromToml` has run
   LOGICAL(LGT) :: converged = math%no
-  !! Status of convergence
+  !! convergence status; `IsConverged` does not read it
   LOGICAL(LGT) :: storeHistory = math%no
-  !! store residual and solution error history
+  !! if true, the error of each iteration goes to the history arrays
   INTEGER(I4B) :: maxIter = 100_DFP
-  !! Maximum number of iterations allowed
+  !! maximum number of iterations allowed
   INTEGER(I4B) :: iterationNumber = math%zero_i
-  !! Iteration number
+  !! current iteration number
   INTEGER(I4B) :: convergenceType = TypeConvergenceOpt%relative
-  !! Type of convergence
+  !! type of convergence test: relative, absolute or both
   INTEGER(I4B) :: convergenceIn = TypeConvergenceOpt%res
-   !! Check Convergence in solution and/or residual
+  !! quantity to test: residual, solution or both
   INTEGER(I4B) :: normType = NormL2
-  !! Error norm type
+  !! error norm type
   REAL(DFP) :: residualError0 = math%zero
-  !! Initial Residual error
+  !! initial residual error
   REAL(DFP) :: residualError = math%zero
-  !! Current residual error
+  !! current residual error
   REAL(DFP) :: residualRelTolerance = 1.0E-5_DFP
-   !! Tolerance for checking relative convergence in residual
+  !! relative tolerance for the residual
   REAL(DFP) :: residualAbsTolerance = 1.0E-5_DFP
-   !! Tolerance for checking absolute convergence in residual
+  !! absolute tolerance for the residual
   REAL(DFP) :: solutionError0 = math%zero
-  !! Initial solution error
+  !! initial solution error
   REAL(DFP) :: solutionError = math%zero
-  !! Current solution error
+  !! current solution error
   REAL(DFP) :: solutionRelTolerance = 1.0E-5_DFP
-  !! Tolerance for checking relative convergence in solution
+  !! relative tolerance for the solution
   REAL(DFP) :: solutionAbsTolerance = 1.0E-5_DFP
-  !! Tolerance for checking abolute convergence in solution
+  !! absolute tolerance for the solution
   REAL(DFP) :: timeAtStart = math%zero
-  !! Starting time
+  !! time at the start of the iteration
   REAL(DFP) :: timeAtEnd = math%zero
-  !! Present time
+  !! time at the end of the iteration
   TYPE(String) :: name
   !! name of the iteration scheme
   REAL(DFP), ALLOCATABLE :: residualHistory(:)
-  !! History of residual data
+  !! residual error of each iteration
   REAL(DFP), ALLOCATABLE :: solutionHistory(:)
-  !! History of solution data
+  !! solution error of each iteration
 
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiate iteration data
+  !! Initiate the iteration data
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-  !! Initiate iteration data
+  !! Reset the iteration data and free the history arrays
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
-  !! Initiate iteration data
+  !! Print the iteration data
   PROCEDURE, PUBLIC, PASS(obj) :: IsConverged => obj_IsConverged
-  !! Initiate iteration data
+  !! Return true if the convergence criterion holds
   PROCEDURE, PUBLIC, PASS(obj) :: GetMaxIter => obj_GetMaxIter
-  !! Get maximum number of iteration.
+  !! Get `maxIter`
   PROCEDURE, PUBLIC, PASS(obj) :: GetNormType => obj_GetNormType
-  !! Get normType
+  !! Get `normType`
   PROCEDURE, PUBLIC, PASS(obj) :: GetIterationNumber => &
     obj_GetIterationNumber
-  !! Get iteration number
+  !! Get `iterationNumber`
   PROCEDURE, PUBLIC, PASS(obj) :: SetResidualError0 => obj_SetResidualError0
-  !! Set residualError0
+  !! Set `residualError0`
   PROCEDURE, PUBLIC, PASS(obj) :: SetResidualError => obj_SetResidualError
-  !! Set residualError
+  !! Set `residualError`
   PROCEDURE, PUBLIC, PASS(obj) :: SetSolutionError0 => obj_SetSolutionError0
-  !! Set SolutionError0
+  !! Set `solutionError0`
   PROCEDURE, PUBLIC, PASS(obj) :: SetSolutionError => obj_SetSolutionError
-  !! Set SolutionError
+  !! Set `solutionError`
   PROCEDURE, PUBLIC, PASS(obj) :: SetIterationNumber => &
     obj_SetIterationNumber
-  !! Set iteration number
+  !! Set `iterationNumber`
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+  !! Import the data from a toml table
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
+  !! Import the data from a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, &
     ImportFromToml2
+  !! Generic name for `ImportFromToml1` and `ImportFromToml2`
 END TYPE IterationData_
 
 !----------------------------------------------------------------------------
-!
+!                                                          TypeIterationData
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Constant holding the default values of `IterationData_`
+!
+! Use it to read a default, for example `TypeIterationData%maxIter`.
+! It is a parameter, so you cannot change it.
 
 TYPE(IterationData_), PARAMETER :: TypeIterationData = IterationData_()
 
 !----------------------------------------------------------------------------
-!
+!                                                      IterationDataPointer_
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to an `IterationData_` object
+!
+! Use it to build arrays of pointers to `IterationData_` objects.
 
 TYPE :: IterationDataPointer_
   CLASS(IterationData_), POINTER :: ptr => NULL()
+  !! pointer to the iteration data
 END TYPE IterationDataPointer_
 
 !----------------------------------------------------------------------------
@@ -138,9 +170,24 @@ END TYPE IterationDataPointer_
 ! date: 2026-07-13
 ! summary: Initiate iteration data
 !
-!# Initiate
+! Resets `obj` and sets the values you pass.
+! First it calls `DEALLOCATE`, which sets every number to zero.
+! Then it sets `isInit` to true.
+! Each optional argument you pass overwrites its component.
 !
-! Initiate iteration data.
+! @note
+! An argument you leave out does not get the default of the type.
+! It is zero, for example `maxIter`, `convergenceType`,
+! `convergenceIn` and `normType`.
+! Each of the four tolerances is `1.0E-5`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/Initiate_test_1.F90)
+! - [test 2](|classes|IterationData/examples/Initiate_test_2.F90)
+!
+! See also: [[IterationData_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate( &
@@ -150,22 +197,39 @@ INTERFACE
     convergenceType, convergenceIn, normType, converged, &
     timeAtStart, timeAtEnd)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data to initiate
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: maxIter
+    !! maximum number of iterations; default 0
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: iterationNumber
+    !! current iteration number; default 0
     REAL(DFP), OPTIONAL, INTENT(IN) :: residualError0
+    !! initial residual error; default 0
     REAL(DFP), OPTIONAL, INTENT(IN) :: residualError
+    !! current residual error; default 0
     REAL(DFP), OPTIONAL, INTENT(IN) :: residualRelTolerance
+    !! relative tolerance for the residual; default `1.0E-5`
     REAL(DFP), OPTIONAL, INTENT(IN) :: residualAbsTolerance
+    !! absolute tolerance for the residual; default `1.0E-5`
     REAL(DFP), OPTIONAL, INTENT(IN) :: solutionError0
+    !! initial solution error; default 0
     REAL(DFP), OPTIONAL, INTENT(IN) :: solutionError
+    !! current solution error; default 0
     REAL(DFP), OPTIONAL, INTENT(IN) :: solutionRelTolerance
+    !! relative tolerance for the solution; default `1.0E-5`
     REAL(DFP), OPTIONAL, INTENT(IN) :: solutionAbsTolerance
+    !! absolute tolerance for the solution; default `1.0E-5`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: convergenceType
+    !! type of convergence check; default 0
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: convergenceIn
+    !! quantity to check, residual and/or solution; default 0
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: normType
+    !! error norm type; default 0
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: converged
+    !! convergence status; default `.FALSE.`
     REAL(DFP), OPTIONAL, INTENT(IN) :: timeAtStart
+    !! starting time; default 0
     REAL(DFP), OPTIONAL, INTENT(IN) :: timeAtEnd
+    !! end time; default 0
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -177,13 +241,21 @@ END INTERFACE
 ! date:  2026-07-13
 ! summary: Deallocate the IterationData_
 !
-!# Deallocate
+! Resets `obj` and frees the history arrays.
+! It sets `isInit` to false.
+! It sets `maxIter`, `iterationNumber`, the errors, `convergenceType`,
+! `convergenceIn`, `normType` and the times to zero.
+! It sets `converged` to `.FALSE.` and each tolerance to `1.0E-5`.
+! It frees `residualHistory` and `solutionHistory` when they exist.
 !
-! Deallocate iteration data.
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data to reset
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -195,15 +267,21 @@ END INTERFACE
 ! date:  2026-07-13
 ! summary: Display the IterationData_
 !
-!# Display
+! Prints `msg`, then prints the value of each component of `obj`.
+! It prints the history arrays if they exist.
 !
-! Display the iteration data.
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data to print
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the data
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number to write to
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -213,16 +291,41 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-13
-! summary: Returns true if the convergence critria is satisfied
+! summary: Returns true if the convergence criterion holds
 !
-!# IsConverged
+! Checks the current errors against the tolerances stored in `obj`.
+! `convergenceIn` selects what to check.
+! It can be the residual, the solution or both.
+! If both, each check must pass.
 !
-!  Returns true if the convergence criteria is satisfied.
+! `convergenceType` selects the test. With `E`, `E0`, `rtol` and
+! `atol` for the current error, initial error and tolerances:
+!
+! - relative: `E <= rtol * E0`
+! - absolute: `E <= atol`
+! - both: `E <= rtol * E0 + atol`
+!
+! This function does not read `converged` or `maxIter`.
+!
+! @warning
+! If `convergenceIn` or `convergenceType` has an unknown value, `ans`
+! is not set. Debug builds raise an error in this case.
+! @endwarning
+!
+! Returns:
+!   ans : LOGICAL(LGT) - `.TRUE.` if the criterion holds
+!
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/IsConverged_test_1.F90)
+! - [test 2](|classes|IterationData/examples/IsConverged_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION obj_IsConverged(obj) RESULT(ans)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data to check
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if the criterion holds
   END FUNCTION obj_IsConverged
 END INTERFACE
 
@@ -232,16 +335,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-13
-! summary: Returns maxIter, maximum number of iteration
+! summary: Returns the maximum number of iterations
 !
-!# GetMaxIter
+! Returns the value of `maxIter` stored in `obj`.
 !
-!  Returns maxIter, maximum number of iteration.
+! Returns:
+!   ans : INTEGER(I4B) - maximum number of iterations
+!
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/GetMaxIter_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetMaxIter(obj) RESULT(ans)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data
     INTEGER(I4B) :: ans
+    !! maximum number of iterations
   END FUNCTION obj_GetMaxIter
 END INTERFACE
 
@@ -251,16 +361,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-13
-! summary: Returns normType stored in obj
+! summary: Returns the error norm type
 !
-!# GetNormType
+! Returns the value of `normType` stored in `obj`.
 !
-!  Returns NormType stored in obj
+! Returns:
+!   ans : INTEGER(I4B) - error norm type
+!
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/GetNormType_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetNormType(obj) RESULT(ans)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data
     INTEGER(I4B) :: ans
+    !! error norm type
   END FUNCTION obj_GetNormType
 END INTERFACE
 
@@ -270,16 +387,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-13
-! summary: Returns iteration number stored in obj
+! summary: Returns the current iteration number
 !
-!# GetIterationNumber
+! Returns the value of `iterationNumber` stored in `obj`.
 !
-!  Returns iteration number stored in obj.
+! Returns:
+!   ans : INTEGER(I4B) - current iteration number
+!
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/GetIterationNumber_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetIterationNumber(obj) RESULT(ans)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data
     INTEGER(I4B) :: ans
+    !! current iteration number
   END FUNCTION obj_GetIterationNumber
 END INTERFACE
 
@@ -289,16 +413,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-14
-! summary: Set residualError0
+! summary: Set the initial residual error
 !
-!# SetResidualError0
+! Sets `residualError0` to `VALUE`.
+! The relative convergence test uses this value as reference.
 !
-! Set residualError0
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/SetResidualError0_test_1.F90)
+!
+! See also: [[IterationData_:IsConverged]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetResidualError0(obj, VALUE)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data
     REAL(DFP), INTENT(IN) :: VALUE
+    !! initial residual error
   END SUBROUTINE obj_SetResidualError0
 END INTERFACE
 
@@ -308,16 +439,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-14
-! summary: Set residualError
+! summary: Set the current residual error
 !
-!# SetResidualError
+! Sets `residualError` to `VALUE`.
 !
-! Set residualError
+! If `storeHistory` is true, it also stores `VALUE` in
+! `residualHistory` at position `iterationNumber`.
+!
+! @warning
+! With `storeHistory` true, `residualHistory` must exist.
+! `iterationNumber` must be within its bounds.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/SetResidualError_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetResidualError(obj, VALUE)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data
     REAL(DFP), INTENT(IN) :: VALUE
+    !! current residual error
   END SUBROUTINE obj_SetResidualError
 END INTERFACE
 
@@ -327,16 +470,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-14
-! summary: Set SolutionError0
+! summary: Set the initial solution error
 !
-!# SetSolutionError0
+! Sets `solutionError0` to `VALUE`.
+! The relative convergence test uses this value as reference.
 !
-! Set SolutionError0
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/SetSolutionError0_test_1.F90)
+!
+! See also: [[IterationData_:IsConverged]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetSolutionError0(obj, VALUE)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data
     REAL(DFP), INTENT(IN) :: VALUE
+    !! initial solution error
   END SUBROUTINE obj_SetSolutionError0
 END INTERFACE
 
@@ -346,16 +496,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-14
-! summary: Set SolutionError
+! summary: Set the current solution error
 !
-!# SetSolutionError
+! Sets `solutionError` to `VALUE`.
 !
-! Set SolutionError
+! If `storeHistory` is true, it also stores `VALUE` in
+! `solutionHistory` at position `iterationNumber`.
+!
+! @warning
+! With `storeHistory` true, `solutionHistory` must exist.
+! `iterationNumber` must be within its bounds.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/SetSolutionError_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetSolutionError(obj, VALUE)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data
     REAL(DFP), INTENT(IN) :: VALUE
+    !! current solution error
   END SUBROUTINE obj_SetSolutionError
 END INTERFACE
 
@@ -365,16 +527,25 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-14
-! summary: Set iteration number
+! summary: Set the current iteration number
 !
-!# SetIterationNumber
+! Sets `iterationNumber` to `VALUE`.
+! The error setters use this number as the position in the history
+! arrays.
 !
-! Set iterationNumber.
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/SetIterationNumber_test_1.F90)
+!
+! See also: [[IterationData_:SetResidualError]],
+! [[IterationData_:SetSolutionError]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetIterationNumber(obj, VALUE)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data
     INTEGER(I4B), INTENT(IN) :: VALUE
+    !! current iteration number
   END SUBROUTINE obj_SetIterationNumber
 END INTERFACE
 
@@ -384,15 +555,40 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-09
-! summary: Import from toml
+! summary: Import the iteration data from a toml table
 !
-!# ImportFromToml
+! Resets `obj`, then reads its components from `table`.
+! It sets `isInit` to true.
+! A missing numeric key gets the default of `TypeIterationData`.
+! A missing `storeHistory` gets `.FALSE.`.
+! Give `name`, `convergenceType`, `convergenceIn` and `normType`.
+! If one of them is missing, debug builds raise an error.
+! Release builds set the three codes to zero.
 !
-! Import capillary model from toml.
+! The keys are:
+!
+! - `name`, a string
+! - `storeHistory`, a logical
+! - `maxIter`, an integer
+! - `residualRelativeTolerance` and `residualAbsoluteTolerance`
+! - `solutionRelativeTolerance` and `solutionAbsoluteTolerance`
+! - `convergenceType`: `"relative"`, `"absolute"` or `"both"`
+! - `convergenceIn`: `"residual"`, `"solution"` or `"both"`
+! - `normType`: `"L1"`, `"L2"` or `"Infinity"`
+!
+! If `storeHistory` is true, it allocates `residualHistory` and
+! `solutionHistory` with bounds `0:maxIter`.
+!
+! Examples
+!
+! - [test 1](|classes|IterationData/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[IterationData_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data to fill
     TYPE(toml_table), INTENT(INOUT) :: table
     !! toml table
   END SUBROUTINE obj_ImportFromToml1
@@ -404,20 +600,33 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate capillary model from the toml file
+! summary: Import the iteration data from a toml file
 !
-!# ImportFromToml
+! Reads a toml file, finds the table called `tomlName` and fills `obj`
+! from it.
+! Pass the file as `afile` or as `filename`.
+! The keys are the same as in [[IterationData_:ImportFromToml1]].
 !
-! Import capillary model from toml file.
+! Examples
+!
+! - [test 2](|classes|IterationData/examples/ImportFromToml_test_2.F90)
+!   reads `iterationdata_example.toml`
+!
+! See also: [[IterationData_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, tomlName, afile, filename, printToml)
     CLASS(IterationData_), INTENT(INOUT) :: obj
+    !! iteration data to fill
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the table that holds the data
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! toml file, already open
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! not used by this routine
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
