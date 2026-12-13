@@ -40,13 +40,24 @@ PUBLIC :: TypeMaterialModelOpt
 INTEGER(I4B), PARAMETER :: MAX_MATERIAL_MODEL_NAME_LENGTH = 128
 
 !----------------------------------------------------------------------------
-!
+!                                                            MaterialModelOpt_
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Constants used by the material models
+!
+! Holds the maximum length of a model name and the names of the known
+! models. Use the parameter `TypeMaterialModelOpt` to read them, for
+! example `TypeMaterialModelOpt%linearElastic`.
 
 TYPE :: MaterialModelOpt_
   INTEGER(I4B) :: maxNameSize = MAX_MATERIAL_MODEL_NAME_LENGTH
+  !! maximum length of a model name, 128
   CHARACTER(18) :: linearElastic = "LINEARELASTICMODEL"
+  !! name of the linear elastic model
   CHARACTER(19) :: newtonianFluid = "NEWTONIANFLUIDMODEL"
+  !! name of the Newtonian fluid model
 END TYPE MaterialModelOpt_
 
 TYPE(MaterialModelOpt_), PARAMETER :: &
@@ -56,15 +67,26 @@ TYPE(MaterialModelOpt_), PARAMETER :: &
 !                                                   AbstractMaterialModel_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 2 Oct 2021
-! summary: abstract class for modelling the behaviour of materials
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-02
+! summary: Abstract class for modelling the behaviour of materials
+!
+! This is the parent of all material models. A model keeps its name and
+! its initiation status. A child class adds the material data and
+! implements the deferred methods `ImportFromToml1`, `GetDataSize`,
+! `GetData`, `SetData` and `UpdateData`.
+!
+! The components are private. Use `GetName`, `SetName`, `isInitiated`
+! and `SetIsInitiated` to access them.
 
 TYPE, ABSTRACT :: AbstractMaterialModel_
   PRIVATE
   LOGICAL(LGT) :: isInit = .FALSE.
+  !! initiation status
   CHARACTER(MAX_MATERIAL_MODEL_NAME_LENGTH) :: name = ""
+  !! name of the model
   INTEGER(I4B) :: nameSize = 0
+  !! length of the name
 CONTAINS
   PRIVATE
 
@@ -105,7 +127,7 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: SetIsInitiated => obj_SetIsInitiated
   !! Set the status of AbstractMaterialModel
   PROCEDURE, PUBLIC, PASS(obj) :: SetName => obj_SetName
-  !! Set name of AbstractMaterialModel_
+  !! Set the name of the model
   PROCEDURE(obj_SetData), DEFERRED, PUBLIC, PASS(obj) :: SetData
   !! Set data
   PROCEDURE(obj_UpdateData), DEFERRED, PUBLIC, PASS(obj) :: UpdateData
@@ -113,11 +135,19 @@ CONTAINS
 END TYPE AbstractMaterialModel_
 
 !----------------------------------------------------------------------------
-!
+!                                              AbstractMaterialModelPointer_
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a material model
+!
+! Wraps a pointer to [[AbstractMaterialModel_]]. Use it to build arrays
+! of material models of different child types.
 
 TYPE :: AbstractMaterialModelPointer_
   CLASS(AbstractMaterialModel_), POINTER :: ptr => NULL()
+  !! pointer to the material model, null by default
 END TYPE AbstractMaterialModelPointer_
 
 !----------------------------------------------------------------------------
@@ -126,11 +156,19 @@ END TYPE AbstractMaterialModelPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-11-30
-! summary: Deallocate the data stored in AbstractMaterialModel_
+! summary: Deallocate the data stored in the material model
+!
+! Clears the name of `obj` and sets its status to not initiated.
+! It is also available as `AbstractMaterialModelDeallocate`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMaterialModel/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
+    !! material model
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -144,13 +182,22 @@ END INTERFACE AbstractMaterialModelDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
-! summary: Import data from the HDF5File
+! summary: Import data from an HDF5 file
+!
+! Placeholder for the child class. This method reads nothing.
+! A child class overrides it to read its data from `group` of `hdf5`.
+! In debug mode, calling this method raises an error.
+!
+! See also: [[AbstractMaterialModel_:Export]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group)
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
+    !! material model
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file to read from
     CHARACTER(*), INTENT(IN) :: group
+    !! path of the group in the file
   END SUBROUTINE obj_Import
 END INTERFACE
 
@@ -160,13 +207,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
-! summary:  Export the data into HDF5File
+! summary:  Export the data into an HDF5 file
+!
+! Placeholder for the child class. This method writes nothing.
+! A child class overrides it to write its data to `group` of `hdf5`.
+! In debug mode, calling this method raises an error.
+!
+! See also: [[AbstractMaterialModel_:Import]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(AbstractMaterialModel_), INTENT(IN) :: obj
+    !! material model
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file to write to
     CHARACTER(*), INTENT(IN) :: group
+    !! path of the group in the file
   END SUBROUTINE obj_Export
 END INTERFACE
 
@@ -176,13 +232,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
-! summary:  Display the content
+! summary:  Display the content of the material model
+!
+! Prints `msg`, then the initiation status of `obj`.
+! For an initiated model, it also prints the name of the model.
+! A child class can extend this method to print more data.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMaterialModel/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
+    !! material model
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number of the output file, default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -196,13 +263,20 @@ END INTERFACE AbstractMaterialModelDisplay
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate param from the toml file
+! summary:  Initiate the material model from a toml table
+!
+! Deferred method. A child class reads its data from `table`
+! and initiates `obj`.
+!
+! See also: [[AbstractMaterialModel_:ImportFromToml2]]
 
 ABSTRACT INTERFACE
   SUBROUTINE obj_ImportFromToml1(obj, table)
     IMPORT :: AbstractMaterialModel_, toml_table
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
+    !! material model
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table that holds the data
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -212,16 +286,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate kernel from the toml file
+! summary:  Initiate the material model from a toml file
+!
+! Reads a toml file and finds the table named `tomlName`.
+! Then it passes this table to `ImportFromToml1` of the child class.
+!
+! Give the file either as the open file `afile` or as its name
+! `filename`.
+!
+! @note
+! The argument `printToml` is not used at present.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMaterialModel/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[AbstractMaterialModel_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
                                         printToml)
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
+    !! material model
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the toml table that holds the data
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! toml file, as an open text file
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! not used
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -231,12 +326,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
-! summary:  Set initiate status
+! summary:  Set the initiation status of the material model
+!
+! Sets the initiation status of `obj` to `VALUE`.
+! A child class calls this with `.TRUE.` at the end of its
+! initiation. This makes `isInitiated` return `.TRUE.`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMaterialModel/examples/SetIsInitiated_test_1.F90)
+!
+! See also: [[AbstractMaterialModel_:isInitiated]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetIsInitiated(obj, VALUE)
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
+    !! material model
     LOGICAL(LGT), INTENT(IN) :: VALUE
+    !! new initiation status
   END SUBROUTINE obj_SetIsInitiated
 END INTERFACE
 
@@ -247,11 +354,27 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
 ! summary:  Set the name of material model
+!
+! Sets the name of `obj` to `VALUE`.
+! `GetName` then returns `VALUE`, with the same length.
+!
+! @note
+! The length of `VALUE` must not exceed the maximum name length,
+! `MAX_MATERIAL_MODEL_NAME_LENGTH`. Debug builds check this.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMaterialModel/examples/SetName_test_1.F90)
+!
+! See also: [[AbstractMaterialModel_:GetName]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetName(obj, VALUE)
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
+    !! material model
     CHARACTER(*), INTENT(IN) :: VALUE
+    !! new name
   END SUBROUTINE obj_SetName
 END INTERFACE
 
@@ -262,12 +385,20 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
 ! summary:  Set data
+!
+! Deferred method. A child class stores the values of `DATA` as the
+! material data of `obj`.
+! The child class decides the layout of `DATA`.
+!
+! See also: [[AbstractMaterialModel_:GetData]]
 
 ABSTRACT INTERFACE
   SUBROUTINE obj_SetData(obj, DATA)
     IMPORT :: AbstractMaterialModel_, DFP
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
+    !! material model
     REAL(DFP), INTENT(IN) :: DATA(:)
+    !! new material data
   END SUBROUTINE obj_SetData
 END INTERFACE
 
@@ -278,14 +409,23 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
 ! summary:  Update data
+!
+! Deferred method. A child class recomputes its material data.
+! It writes the updated data in `DATA` and returns the number of
+! values written in `tsize`.
+! The child class decides the layout and the meaning of the data.
+!
+! See also: [[AbstractMaterialModel_:SetData]]
 
 ABSTRACT INTERFACE
   SUBROUTINE obj_UpdateData(obj, DATA, tsize)
     IMPORT :: AbstractMaterialModel_, DFP, I4B
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
+    !! material model
     REAL(DFP), INTENT(INOUT) :: DATA(:)
+    !! receives the updated data
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Size of data written in data
+    !! number of values written in `DATA`
   END SUBROUTINE obj_UpdateData
 END INTERFACE
 
@@ -296,11 +436,23 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
 ! summary:  Get the name of model
+!
+! Returns the name of `obj`.
+! The result has the length of the name, with no padding blanks.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMaterialModel/examples/SetName_test_1.F90)
+!   shows `GetName` after `SetName`
+!
+! See also: [[AbstractMaterialModel_:SetName]]
 
 INTERFACE
   MODULE FUNCTION obj_GetName(obj) RESULT(ans)
     CLASS(AbstractMaterialModel_), INTENT(IN) :: obj
+    !! material model
     CHARACTER(:), ALLOCATABLE :: ans
+    !! name of the model
   END FUNCTION obj_GetName
 END INTERFACE
 
@@ -311,11 +463,22 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
 ! summary:  Returns the init status of obj
+!
+! Returns `.TRUE.` after `SetIsInitiated` sets the status to `.TRUE.`.
+! Returns `.FALSE.` for a new model.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMaterialModel/examples/SetIsInitiated_test_1.F90)
+!
+! See also: [[AbstractMaterialModel_:SetIsInitiated]]
 
 INTERFACE
   MODULE FUNCTION obj_isInitiated(obj) RESULT(ans)
     CLASS(AbstractMaterialModel_), INTENT(IN) :: obj
+    !! material model
     LOGICAL(LGT) :: ans
+    !! initiation status
   END FUNCTION obj_isInitiated
 END INTERFACE
 
@@ -326,12 +489,19 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
 ! summary:  Get the size of data needed by obj
+!
+! Deferred method. A child class returns the number of values that
+! `GetData` writes for `obj`.
+!
+! See also: [[AbstractMaterialModel_:GetData]]
 
 ABSTRACT INTERFACE
   FUNCTION obj_GetDataSize(obj) RESULT(ans)
     IMPORT :: AbstractMaterialModel_, I4B
     CLASS(AbstractMaterialModel_), INTENT(IN) :: obj
+    !! material model
     INTEGER(I4B) :: ans
+    !! number of values in the material data
   END FUNCTION obj_GetDataSize
 END INTERFACE
 
@@ -341,15 +511,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
-! summary:  Get the  data from the model
+! summary:  Get the data from the model
+!
+! Deferred method. A child class copies its material data into `DATA`
+! and returns the number of values written in `tsize`.
+! The child class decides the layout of the data.
+!
+! @note
+! `DATA` must be large enough. Use `GetDataSize` to find the size.
+! @endnote
+!
+! See also: [[AbstractMaterialModel_:GetDataSize]]
 
 ABSTRACT INTERFACE
   SUBROUTINE obj_GetData(obj, DATA, tsize)
     IMPORT :: AbstractMaterialModel_, DFP, I4B
     CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
+    !! material model
     REAL(DFP), INTENT(INOUT) :: DATA(:)
+    !! receives the material data
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! size of data written in data
+    !! number of values written in `DATA`
   END SUBROUTINE obj_GetData
 END INTERFACE
 
