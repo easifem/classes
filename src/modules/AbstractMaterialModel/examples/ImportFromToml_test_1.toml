@@ -1,0 +1,9 @@
+# Input file for ImportFromToml_test_1.
+#
+# [model] is read by ImportFromToml2 of AbstractMaterialModel_, which
+# passes the table to ImportFromToml1 of the test's MockModel_.
+# MockModel_ reads name and value.
+
+[model]
+name = "water"
+value = 2.5
