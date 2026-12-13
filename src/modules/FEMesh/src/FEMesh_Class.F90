@@ -18,7 +18,17 @@
 ! date: 2024-03-17
 ! summary: Finite element mesh class
 !
-! This module defines FEMesh_, the finite element mesh, and FEMeshPointer_.
+! This module defines the finite element mesh `FEMesh_`.
+! It also defines `FEMeshPointer_`, a wrapper that holds a pointer to a
+! `FEMesh_`, so that you can build arrays of mesh pointers.
+!
+! The module has these public items:
+!
+! - `FEMesh_`, the mesh type. It extends `AbstractMesh_`.
+! - `FEMeshPointer_`, the pointer wrapper type.
+! - `FEMesh_Pointer`, a function that returns a pointer to a new mesh.
+! - `DEALLOCATE`, a generic name that frees an array of `FEMeshPointer_`.
+!   The specific procedure is `FEMeshPointerDeallocate`.
 
 MODULE FEMesh_Class
 USE AbstractMesh_Class, ONLY: AbstractMesh_
@@ -50,16 +60,19 @@ PUBLIC :: FEMeshPointerDeallocate
 ! date: 2024-03-17
 ! summary: Finite element mesh
 !
-! FEMesh_ is the finite element mesh. It extends AbstractMesh_ and has no
-! extra components; all methods are those of AbstractMesh_. The examples of
-! AbstractMesh_ use FEMesh_.
+! `FEMesh_` is the finite element mesh.
+! It extends `AbstractMesh_` and adds no components.
+! All its methods come from `AbstractMesh_`.
 !
-! See also: [[obj_Constructor_1]]
+! The finalizer `obj_Final` frees the mesh data when the object goes out
+! of scope.
+!
+! See also: [[AbstractMesh_]], [[obj_Constructor_1]]
 
 TYPE, EXTENDS(AbstractMesh_) :: FEMesh_
 CONTAINS
   FINAL :: obj_Final
-  !! Finalizer, calls Deallocate
+  !! Finalizer, frees all mesh data
 END TYPE FEMesh_
 
 !----------------------------------------------------------------------------
@@ -70,12 +83,16 @@ END TYPE FEMesh_
 ! date: 2024-03-17
 ! summary: Pointer to a FEMesh_
 !
-! ptr points to a FEMesh_.
+! `FEMeshPointer_` wraps one pointer to a `FEMesh_`.
+! Fortran has no arrays of pointers, so use an array of this type instead.
 !
-! See also: [[FEMeshPointerDeallocate]]
+! The pointer is null by default.
+!
+! See also: [[FEMesh_Pointer]], [[FEMeshPointerDeallocate]]
 
 TYPE :: FEMeshPointer_
   TYPE(FEMesh_), POINTER :: ptr => NULL()
+  !! pointer to the mesh, null by default
 END TYPE FEMeshPointer_
 
 !----------------------------------------------------------------------------
@@ -86,51 +103,20 @@ END TYPE FEMeshPointer_
 ! date: 2024-03-17
 ! summary: Get a pointer to a new FEMesh_
 !
-! Allocate a new empty FEMesh_ and return a pointer to it. Initiate it with
-! Initiate.
+! Allocates a new empty `FEMesh_` and returns a pointer to it.
+! The mesh holds no data yet.
+! Call `Initiate` on the returned pointer to fill it.
+!
+! The caller owns the mesh.
+! Free it with [[FEMeshPointerDeallocate]], or with `DEALLOCATE`
+! on the pointer.
 !
 ! Returns:
-!   ans : CLASS(FEMesh_), pointer - pointer to the new mesh
+!   ans : `CLASS(FEMesh_), POINTER` - pointer to the new mesh
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE AbstractMesh_Class, ONLY: AbstractMeshPointer_
-!   USE AbstractMesh_Class, ONLY: AbstractMeshPointerDeallocate
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE FEMesh_Class, ONLY: FEMesh_Pointer
-!   USE FEMesh_Class, ONLY: FEMeshPointer_
-!   USE FEMesh_Class, ONLY: FEMeshPointerDeallocate
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CLASS(FEMesh_), POINTER :: ptr
-!   TYPE(FEMeshPointer_), ALLOCATABLE :: fptrs(:)
-!   TYPE(AbstractMeshPointer_), ALLOCATABLE :: aptrs(:)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   ptr => FEMesh_Pointer()
-!   CALL OK(ASSOCIATED(ptr), "FEMesh_Pointer")
-!   CALL OK(ptr%IsEmpty(), "new mesh is empty")
-!
-!   ALLOCATE (fptrs(2))
-!   fptrs(1)%ptr => FEMesh_Pointer()
-!   CALL FEMeshPointerDeallocate(fptrs)
-!   CALL OK(.NOT. ALLOCATED(fptrs), "FEMeshPointerDeallocate")
-!
-!   ALLOCATE (aptrs(1))
-!   aptrs(1)%ptr => ptr
-!   ! frees the mesh of ptr; ptr must not be used after this
-!   CALL AbstractMeshPointerDeallocate(aptrs)
-!   CALL OK(.NOT. ALLOCATED(aptrs), "AbstractMeshPointerDeallocate")
-! END PROGRAM main
-!```
+! - [test 1](|classes|FEMesh/examples/FEMesh_Pointer_test_1.F90)
 !
 ! See also: [[FEMeshPointerDeallocate]]
 
@@ -149,7 +135,9 @@ END INTERFACE FEMesh_Pointer
 ! date: 2024-03-17
 ! summary: Finalizer of FEMesh_
 !
-! Call Deallocate.
+! The compiler calls this finalizer when the program frees a `FEMesh_`
+! object or the object goes out of scope.
+! It removes all data of the mesh by calling `Deallocate`.
 !
 ! See also: [[AbstractMesh_:Deallocate]]
 
@@ -168,23 +156,38 @@ END INTERFACE
 ! date: 2024-03-17
 ! summary: Deallocate an array of FEMesh_ pointers
 !
-! Call Deallocate on every associated mesh of obj, free the mesh object
-! (DEALLOCATE(obj(ii)%ptr)), then deallocate obj.
+! Frees every mesh in the array `obj`, then deallocates the array.
+! The generic name `DEALLOCATE` calls this routine.
 !
-! obj must own its meshes: every associated obj(ii)%ptr must have been
-! created by ALLOCATE (for example by FEMesh_Pointer), must not point to a
-! TARGET variable, and no two entries may point to the same mesh. Other
-! pointers to these meshes are dangling after the call.
+! 1. For each associated entry, remove the data of the mesh.
+! 2. Free the mesh object itself.
+! 3. Deallocate `obj`.
+!
+! The routine skips entries that are not associated.
+! If `obj` is not allocated, nothing happens.
+!
+! @warning
+! `obj` must own its meshes.
+! Each associated `obj(ii)%ptr` must come from `ALLOCATE`, for example
+! from `FEMesh_Pointer`.
+! It must not point to a `TARGET` variable.
+! No two entries may point to the same mesh.
+! Other pointers to these meshes dangle after the call.
+! @endwarning
 !
 ! Changes:
-!   - 2026-10-23: The mesh objects are freed (they leaked before)
+!   - 2026-10-23: The routine frees the mesh objects (they leaked before)
 !
-! See also: [[obj_Constructor_1]]
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/FEMeshPointerDeallocate_test_1.F90)
+!
+! See also: [[FEMesh_Pointer]]
 
 INTERFACE DEALLOCATE
   MODULE SUBROUTINE FEMeshPointerDeallocate(obj)
     TYPE(FEMeshPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! array of mesh pointers
+    !! array of mesh pointers, deallocated on return
   END SUBROUTINE FEMeshPointerDeallocate
 END INTERFACE DEALLOCATE
 
