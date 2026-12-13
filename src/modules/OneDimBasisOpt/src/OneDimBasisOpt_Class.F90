@@ -37,25 +37,43 @@ PUBLIC :: OneDimBasisOpt_, TypeOneDimBasisOpt
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-11
-! summary: This class contains data necessary for forming basis functions
-! in one dimension
+! summary: Options that define the basis functions on a line element
+!
+! `OneDimBasisOpt_` holds the data needed to build basis functions in
+! one dimension.
+! It stores the polynomial order, the family of the basis, the
+! continuity, the interpolation points and the quadrature options.
+!
+! Create an object with `Initiate`, or read it from a toml file with
+! `ImportFromToml`.
+! All components are private.
+! Use the type-bound procedures to read or change them.
+!
+! `TypeOneDimBasisOpt` is a constant object that holds the default value
+! of every component.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/Initiate_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/Initiate_test_2.F90)
+!
+! See also: [[TypeOneDimBasisOpt]]
 
 TYPE :: OneDimBasisOpt_
   PRIVATE
   LOGICAL(LGT) :: isInit = .FALSE.
-  !! flag to check if the object is initialized or not
+  !! `.TRUE.` after `Initiate` runs
 
   LOGICAL(LGT) :: firstCall = .TRUE.
-  !! flag to check if the shape functions are constructed from scratch or not
+  !! `.TRUE.` until the first build of the shape functions
 
   LOGICAL(LGT) :: isSpectral = .FALSE.
-  !! If isSpectral is true then we use quadrature points same as
-  !! interpolation points, make sure in this case you use
-  !! baseInterpolation="LAGR"
+  !! If `.TRUE.`, the quadrature points equal the interpolation points.
+  !! Use `baseInterpolation = "LAGR"` in this case.
 
   INTEGER(I4B) :: tdof = 0
   !! total number of degrees of freedom
-  !! this is equal to order + 1  in one dimension case
+  !! equal to `order + 1` in one dimension
 
   INTEGER(I4B) :: order = 0
   !! order of the basis functions
@@ -71,10 +89,12 @@ TYPE :: OneDimBasisOpt_
   !! transformation type
 
   INTEGER(I4B) :: ipType = ipopt%equidistance
-  !! interpolation type, it is used incase baseInterpolation is Lagrange
+  !! interpolation point type
+  !! Used when `baseInterpolation` is Lagrange
 
   INTEGER(I4B) :: basisType = polyopt%monomial
-  !! basis type, it is used in case baseInterpolation is Lagrange
+  !! basis type
+  !! Used when `baseInterpolation` is Lagrange
   !! Monomial, Jacobi, Legendre, Chebyshev, Lobatto
   !! Ultraspherical
 
@@ -95,13 +115,13 @@ TYPE :: OneDimBasisOpt_
   !! - BIUNIT "B"
 
   CHARACTER(2) :: baseContinuity = "H1"
-  !! continuity or conformity of basis defined on reference
-  !! element, following values are allowed
-  !! H1, HCurl, HDiv, DG
+  !! continuity or conformity of the basis on the reference element
+  !! Allowed values: H1, HCurl, HDiv, DG
 
   CHARACTER(4) :: baseInterpolation = "LAGR"
-  !! Type of basis functions used for interpolation on reference
-  !! element, Following values are allowed
+  !! Type of basis functions used for interpolation on the
+  !! reference element
+  !! Allowed values:
   !! LagrangeInterpolation
   !! HierarchyInterpolation
   !! OrthogonalInterpolation
@@ -124,18 +144,17 @@ TYPE :: OneDimBasisOpt_
   !! Quadrature options
 
   REAL(DFP), ALLOCATABLE :: coeff(:, :), xx(:, :)
-  !! coefficient necessary for lagrange Interpolation
-  !! coefficient matrix needed for Lagrange interpolation
-  !! Coeff helps us in reducing the computation time for Lagrange polynomials
-  !! xx is evaluation of basis points
+  !! `coeff` is the coefficient matrix of the Lagrange polynomials.
+  !! It saves computing time.
+  !! `xx` holds the basis evaluated at the interpolation points.
 
   REAL(DFP), ALLOCATABLE :: xij(:, :)
-  !! Interpolation points used for Lagrange interpolation
-  !! It is internal variables used in GetLocalElemShapeData
+  !! Interpolation points for Lagrange interpolation
+  !! Internal work array of the `GetLocalElemShapeData` routines
 
   REAL(DFP), ALLOCATABLE :: temp(:, :, :)
-  !! temporary array used in case of Lagrange Interpolation
-  !! It is internal variables used in GetLocalElemShapeData
+  !! Temporary array of the `GetLocalElemShapeData` routines
+  !! Internal work array
 
 CONTAINS
 
@@ -171,11 +190,11 @@ CONTAINS
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetBaseContinuity => &
     obj_GetBaseContinuity
-  !! Get baseContinuity
+  !! Get the `baseContinuity` value
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetBaseInterpolation => &
     obj_GetBaseInterpolation
-  !! Get baseInterpolation
+  !! Get the `baseInterpolation` value
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetQuadraturePoints => &
     obj_GetQuadraturePoints
@@ -222,20 +241,31 @@ CONTAINS
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetRefElemCoord => obj_GetRefElemCoord
+  !! Get the reference element coordinates
 
   PROCEDURE, NON_OVERRIDABLE, PASS(obj) :: ImportFromToml1 => &
     obj_ImportFromToml1
   !! Import from toml table
   PROCEDURE, NON_OVERRIDABLE, PASS(obj) :: ImportFromToml2 => &
     obj_ImportFromToml2
-  !! Improt from toml table
+  !! Import from toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
 
 END TYPE OneDimBasisOpt_
 
 !----------------------------------------------------------------------------
-!                                                              TypeBasisOpt
+!                                                        TypeOneDimBasisOpt
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Constant that holds the default values of `OneDimBasisOpt_`
+!
+! Every component has its default value.
+! The toml import uses these values for keys that are missing.
+! Read a default with, for example, `TypeOneDimBasisOpt%order`.
+!
+! See also: [[OneDimBasisOpt_]]
 
 TYPE(OneDimBasisOpt_), PARAMETER :: TypeOneDimBasisOpt = OneDimBasisOpt_()
 
@@ -246,6 +276,29 @@ TYPE(OneDimBasisOpt_), PARAMETER :: TypeOneDimBasisOpt = OneDimBasisOpt_()
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-17
 ! summary:  Initiate OneDimBasisOpt by arguments
+!
+! Sets up the basis options from the arguments.
+!
+! 1. It resets `obj` and marks it as initialized.
+! 2. It stores the basis parameters.
+! 3. It sets `tdof` to `order + 1`.
+! 4. It picks the reference element domain and its coordinates.
+!    The choice depends on `baseContinuity` and `baseInterpolation`.
+! 5. It sets up the quadrature options.
+!
+! If `isSpectral` is true and `baseInterpolation` is `"LAGR"`, the
+! quadrature points are the interpolation points.
+! The rule then has `tdof` points.
+! The routine ignores the other `quadrature*` arguments.
+! It still reads `quadratureAlpha`, `quadratureBeta` and
+! `quadratureLambda`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/Initiate_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/Initiate_test_2.F90)
+!
+! See also: [[obj_Deallocate]], [[obj_SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate( &
@@ -257,16 +310,12 @@ INTERFACE
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
     !! Finite element object
     CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! Continuity or Conformity of basis function.
-    !! This parameter is used to determine the nodal coordinates of
-    !! reference element, when xij is not present.
-    !! If xij is present then this parameter is ignored
-    !! H1* (default), HDiv, HCurl, DG
+    !! Continuity or conformity of basis function.
+    !! The routine uses it to choose the reference element domain.
+    !! H1, HDiv, HCurl, DG
     CHARACTER(*), INTENT(IN) :: baseInterpolation
-    !! Basis function family used for interpolation.
-    !! This parameter is used to determine the nodal coordinates of
-    !! reference element, when xij is not present.
-    !! If xij is present then this parameter is ignored
+    !! Basis function family for interpolation.
+    !! The routine uses it to choose the reference element domain.
     !! LagrangeInterpolation, LagrangePolynomial
     !! SerendipityInterpolation, SerendipityPolynomial
     !! HierarchyInterpolation, HierarchyPolynomial
@@ -276,9 +325,9 @@ INTERFACE
     !! Finite element type
     !! Default is Scalar, For HDiv and Hcurl it should be Vector
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ipType
-    !! Interpolation point type, It is required when
-    !! baseInterpol is LagrangePolynomial
-    !! Default ipType is Equidistance
+    !! Interpolation point type.
+    !! You must give it when `baseInterpolation` is LagrangePolynomial.
+    !! The default `ipType` is Equidistance.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: basisType
     !! Basis type: Legendre, Lobatto, Ultraspherical,
     !! Jacobi, Monomial
@@ -299,11 +348,11 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
     !! Accuracy of quadrature rule
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: quadratureIsOrder
-    !! If true, then quadratureOrder is used to set the number of
+    !! If true, then `quadratureOrder` sets the size of the rule
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureNips
     !! Number of integration points
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: quadratureIsNips
-    !! If true, then quadratureNips is used to set the number of
+    !! If true, then `quadratureNips` sets the size of the rule
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha
     !! Jacobi parameter for quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta
@@ -311,8 +360,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda
     !! Ultraspherical parameter for quadrature
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isSpectral
-    !! if isSpectral is true, then we quad points are same as
-    !! interpolation points
+    !! If true, the quadrature points are the interpolation points
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -320,9 +368,24 @@ END INTERFACE
 !                                                                 Deallocate
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Reset the object to its default state
+!
+! Resets the parameters of `obj` to their default values.
+! The quadrature options are reset too.
+! The flag `isInit` is not reset.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/Deallocate_test_1.F90)
+!
+! See also: [[obj_Copy]], [[obj_Initiate]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(OneDimBasisOpt_), INTENT(inout) :: obj
+    !! Basis options object to reset
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -330,10 +393,30 @@ END INTERFACE
 !                                                                   Copy
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Copy one OneDimBasisOpt object into another
+!
+! Copies the parameters of `obj2` into `obj`.
+! It copies the quadrature options too.
+!
+! @note
+! The copy does not include `isInit`, `dofType`, `transformType`,
+! `cellOrient` and the work arrays.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/Copy_test_1.F90)
+!
+! See also: [[obj_Deallocate]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Copy(obj, obj2)
     CLASS(OneDimBasisOpt_), INTENT(inout) :: obj
+    !! Object that receives the copy
     CLASS(OneDimBasisOpt_), INTENT(in) :: obj2
+    !! Object to copy from
   END SUBROUTINE obj_Copy
 END INTERFACE
 
@@ -344,12 +427,23 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-17
 ! summary:  Display the contents of the object
+!
+! Prints the message `msg`, then the main parameters of the object and
+! its quadrature options.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
+    !! Basis options object
     CHARACTER(*), INTENT(IN) :: msg
+    !! Message printed before the contents
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! Unit number of the output file.
+    !! The default is the standard output.
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -360,6 +454,26 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-17
 ! summary:  Set the parameters in the OneDimBasisOpt object
+!
+! Sets the parameters you pass and leaves the others unchanged.
+! Every argument except `obj` is optional.
+!
+! The routine stores the strings `baseContinuity`, `baseInterpolation`
+! and `refElemDomain` in upper case.
+! It keeps the first 2, 4 and 1 characters, respectively.
+! It hands the quadrature arguments to the quadrature options of the
+! object.
+!
+! @note
+! This routine does not update `tdof` when you change `order`.
+! Use [[obj_SetOrder]] to change the order.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/SetParam_test_1.F90)
+!
+! See also: [[obj_GetParam]], [[obj_SetOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetParam( &
@@ -389,7 +503,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: refElemDomain
     !! Domain of reference element
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: firstCall
-    !!
+    !! If true, the routine builds the shape functions from scratch
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType
     !! Quadrature type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
@@ -403,8 +517,11 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda
     !! Quadrature lambda parameter
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: dofType
+    !! Degree of freedom type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: transformType
+    !! Transformation type
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isSpectral
+    !! If true, the quadrature points are the interpolation points
   END SUBROUTINE obj_SetParam
 END INTERFACE
 
@@ -415,11 +532,29 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-17
 ! summary: Set the order of the basis functions
+!
+! Sets the order of the basis functions.
+! It also sets the total number of degrees of freedom `tdof` to
+! `order + 1`.
+! It sets `firstCall` to `.TRUE.`, so the next evaluation starts afresh.
+!
+! @note
+! This routine does not change the quadrature rule.
+! Call [[obj_SetQuadratureOrder]] if the rule must follow the new order.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/SetOrder_test_1.F90)
+!
+! See also: [[obj_SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetOrder(obj, order)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object
     INTEGER(I4B), INTENT(IN) :: order
+    !! Order of the basis functions
   END SUBROUTINE obj_SetOrder
 END INTERFACE
 
@@ -429,12 +564,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-17
-! summary: Set the order of the basis functions
+! summary: Set the order of the quadrature rule
+!
+! Sets the order of the quadrature rule.
+!
+! If `isSpectral` is true and the interpolation is `"LAGR"`, the
+! rule uses one point per degree of freedom (`tdof`) instead.
+! In that case the routine ignores `order`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/SetQuadratureOrder_test_1.F90)
+!
+! See also: [[obj_SetQuadratureType]], [[obj_SetOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetQuadratureOrder(obj, order)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object
     INTEGER(I4B), INTENT(IN) :: order
+    !! Order of the quadrature rule
   END SUBROUTINE obj_SetQuadratureOrder
 END INTERFACE
 
@@ -445,19 +594,52 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-17
 ! summary: Set the quadrature type
+!
+! Sets the type of the quadrature rule.
+! You can also set the Jacobi or ultraspherical parameters of the rule.
+!
+! If `isSpectral` is true and the interpolation is `"LAGR"`, the
+! quadrature type follows the interpolation point type `ipType`.
+! In that case the routine ignores `quadratureType`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/SetQuadratureType_test_1.F90)
+!
+! See also: [[obj_SetQuadratureOrder]], [[obj_SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetQuadratureType( &
     obj, quadratureType, alpha, beta, lambda)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object
     INTEGER(I4B), INTENT(IN) :: quadratureType
+    !! Quadrature type
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha, beta, lambda
+    !! `alpha` and `beta` are Jacobi parameters of the quadrature rule.
+    !! `lambda` is the ultraspherical parameter.
   END SUBROUTINE obj_SetQuadratureType
 END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                                  GetParam
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Get the parameters stored in the object
+!
+! Returns the values of the parameters you ask for.
+! Every argument except `obj` is optional.
+! The routine fills the arguments you pass and leaves the rest alone.
+! The quadrature arguments come from the quadrature options of the
+! object.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/GetParam_test_1.F90)
+!
+! See also: [[obj_SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetParam( &
@@ -490,7 +672,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: refElemDomain
     !! Domain of reference element
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: firstCall
-    !!
+    !! If true, the next call builds the shape functions from scratch
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: quadratureType
     !! Quadrature type
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: quadratureOrder
@@ -516,14 +698,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-06-17
-! summary: Get baseContinuity value from the object
+! summary: Get the continuity of the basis functions
+!
+! Returns the two-letter continuity code stored in the object.
+! The code is one of `"H1"`, `"HC"`, `"HD"` or `"DG"`, in upper case.
+! The default is `"H1"`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/GetBaseContinuity_test_1.F90)
+!
+! See also: [[obj_SetParam]], [[obj_GetParam]]
 
 INTERFACE
   MODULE FUNCTION obj_GetBaseContinuity(obj) RESULT(ans)
     CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
-    !! Object from which to get baseContinuity
+    !! Object from which to get `baseContinuity`
     CHARACTER(2) :: ans
-    !! The baseContinuity value
+    !! The `baseContinuity` value
   END FUNCTION obj_GetBaseContinuity
 END INTERFACE
 
@@ -533,14 +725,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-06-17
-! summary: Get baseInterpolation value from the object
+! summary: Get the interpolation family of the basis functions
+!
+! Returns the four-letter interpolation code stored in the object.
+! For example, `"LAGR"` stands for Lagrange.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/GetBaseInterpolation_test_1.F90)
+!
+! See also: [[obj_SetParam]], [[obj_GetParam]]
 
 INTERFACE
   MODULE FUNCTION obj_GetBaseInterpolation(obj) RESULT(ans)
     CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
-    !! Object from which to get baseInterpolation
+    !! Basis options object
     CHARACTER(4) :: ans
-    !! The baseInterpolation value
+    !! Interpolation code in upper case
   END FUNCTION obj_GetBaseInterpolation
 END INTERFACE
 
@@ -550,12 +751,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-19
-! summary:  Get the quadratuere points
+! summary:  Get the quadrature points
+!
+! Builds the quadrature points from the quadrature options of the
+! object and returns them in `quad`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/GetQuadraturePoints_test_1.F90)
+!
+! See also: [[obj_GetQuadratureOrder]], [[obj_GetTotalQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetQuadraturePoints(obj, quad)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
-    !! OneDimBasisOpt
+    !! Basis options object
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
     !! Quadrature points
   END SUBROUTINE obj_GetQuadraturePoints
@@ -567,13 +777,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-19
-! summary:  Get the quadratuere Order
+! summary:  Get the quadrature order
+!
+! Returns the order of the quadrature rule of the object.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/GetQuadratureOrder_test_1.F90)
+!
+! See also: [[obj_SetQuadratureOrder]], [[obj_GetQuadraturePoints]]
 
 INTERFACE
   MODULE FUNCTION obj_GetQuadratureOrder(obj) RESULT(ans)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
-    !! OneDimBasisOpt
+    !! Basis options object
     INTEGER(I4B) :: ans
+    !! Order of the quadrature rule
   END FUNCTION obj_GetQuadratureOrder
 END INTERFACE
 
@@ -584,14 +803,31 @@ END INTERFACE
 !> author: Shion Shimizu
 ! date: 2026-05-14
 ! summary:  Get the interpolation points
+!
+! Copies the interpolation points of the object into `xij`.
+! Each column holds one point.
+! The points are in the order vertices first, then internal points.
+!
+! @note
+! Call [[Lagrange_GetLocalElemShapeData]] first.
+! Before that call, the object holds no points.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/GetInterpolationPoints_test_1.F90)
+!
+! See also: [[obj_GetInterpolationPoint]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetInterpolationPoints(obj, xij, nrow, ncol)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
-    !! OneDimBasisOpt
+    !! Basis options object
     REAL(DFP), INTENT(INOUT) :: xij(:, :)
-    !! interplation points
+    !! Interpolation points.
+    !! It must hold at least `nrow` rows and `ncol` columns.
     INTEGER(I4B), INTENT(INOUT) :: nrow, ncol
+    !! Number of rows and columns written to `xij`
   END SUBROUTINE obj_GetInterpolationPoints
 END INTERFACE
 
@@ -601,17 +837,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-08-30
-! summary: Get an interpolation points
+! summary: Get an interpolation point
+!
+! Returns the coordinate of one interpolation point.
+!
+! @note
+! Call [[Lagrange_GetLocalElemShapeData]] first.
+! Before that call, the object holds no points.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/GetInterpolationPoint_test_1.F90)
+!
+! See also: [[obj_GetInterpolationPoints]]
 
 INTERFACE
   MODULE FUNCTION obj_GetInterpolationPoint(obj, indx) RESULT(ans)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
-    !! OneDimBasisOpt
+    !! Basis options object
     INTEGER(I4B), INTENT(IN) :: indx
-    !! index of interpolation points
-    !! indx=1,2 denotes left and right end points
-    !! indx=3,4,... denote internal points
+    !! Index of the interpolation point.
+    !! `indx=1,2` are the left and right end points.
+    !! `indx=3,4,...` are the internal points.
     REAL(DFP) :: ans
+    !! Coordinate of the point
   END FUNCTION obj_GetInterpolationPoint
 END INTERFACE
 
@@ -622,11 +872,21 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-21
 ! summary:  Get total number of quadrature points
+!
+! Returns the number of points of the quadrature rule of the object.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/GetTotalQuadraturePoints_test_1.F90)
+!
+! See also: [[obj_GetQuadraturePoints]], [[obj_GetQuadratureOrder]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalQuadraturePoints(obj) RESULT(ans)
     CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
+    !! Basis options object
     INTEGER(I4B) :: ans
+    !! Number of quadrature points
   END FUNCTION obj_GetTotalQuadraturePoints
 END INTERFACE
 
@@ -634,10 +894,25 @@ END INTERFACE
 !                                                             GetCaseName
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Get the case name of the basis
+!
+! Returns the continuity code followed by the interpolation code.
+! For example, `"H1"` and `"LAGR"` give `"H1LAGR"`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/GetCaseName_test_1.F90)
+!
+! See also: [[obj_GetBaseContinuity]], [[obj_GetBaseInterpolation]]
+
 INTERFACE
   MODULE FUNCTION obj_GetCaseName(obj) RESULT(ans)
     CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
+    !! Basis options object
     CHARACTER(:), ALLOCATABLE :: ans
+    !! Case name, continuity code followed by interpolation code
   END FUNCTION obj_GetCaseName
 END INTERFACE
 
@@ -645,10 +920,24 @@ END INTERFACE
 !                                                                  GetOrder
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Get the order of the basis functions
+!
+! Returns the order of the basis functions stored in the object.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/GetOrder_test_1.F90)
+!
+! See also: [[obj_SetOrder]], [[obj_GetTotalDOF]]
+
 INTERFACE
   MODULE FUNCTION obj_GetOrder(obj) RESULT(ans)
     CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
+    !! Basis options object
     INTEGER(I4B) :: ans
+    !! Order of the basis functions
   END FUNCTION obj_GetOrder
 END INTERFACE
 
@@ -659,11 +948,22 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-22
 ! summary: Get total degrees of freedom
+!
+! Returns the total number of degrees of freedom `tdof` of the object.
+! For a line element, `tdof` is `order + 1`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/GetTotalDOF_test_1.F90)
+!
+! See also: [[obj_GetOrder]], [[obj_SetOrder]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalDOF(obj) RESULT(ans)
     CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
+    !! Basis options object
     INTEGER(I4B) :: ans
+    !! Total number of degrees of freedom
   END FUNCTION obj_GetTotalDOF
 END INTERFACE
 
@@ -674,12 +974,36 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-08-15
 ! summary:  Get local element shape data shape data for lagrange
+!
+! Computes the Lagrange shape data of the reference line element.
+! It fills the quadrature weights, the shape functions `N`, their
+! gradients `dNdXi` and their Laplacians `NLaplacian` in `elemsd`.
+! It evaluates them at the points of `quad`.
+!
+! The shape functions use the order, the interpolation point type and
+! the basis type stored in `obj`.
+! The interpolation points are also stored in `obj`.
+! You can read them with [[obj_GetInterpolationPoints]].
+!
+! @note
+! The routine gives `elemsd` one node per degree of freedom of `obj`.
+! The call needs `obj` to hold a positive `tdof`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/Lagrange_GetLocalElemShapeData_test_1.F90)
+!
+! See also: [[obj_GetInterpolationPoints]], [[obj_GetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Lagrange_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Shape data that receives the result
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
+    !! Quadrature points at which to compute the shape functions
   END SUBROUTINE Lagrange_GetLocalElemShapeData
 END INTERFACE
 
@@ -689,13 +1013,36 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-08-15
-! summary:  Get local element shape data shape data for lagrange
+! summary:  Get local element shape data for the hierarchical basis
+!
+! Computes the hierarchical shape data of the reference line element.
+! It fills the quadrature weights, the shape functions `N` and their
+! gradients `dNdXi` in `elemsd`.
+! It evaluates them at the points of `quad`.
+!
+! The shape functions use the order, the reference domain and the cell
+! orientation stored in `obj`.
+!
+! @note
+! The routine gives `elemsd` one node per degree of freedom of `obj`.
+! The call needs `obj` to hold a positive `tdof`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/Hierarchical_GetLocalElemShapeData_test_1.F90)
+!
+! See also: [[Lagrange_GetLocalElemShapeData]],
+! [[Orthogonal_GetLocalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE Hierarchical_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Shape data that receives the result
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
+    !! Quadrature points at which to compute the shape functions
   END SUBROUTINE Hierarchical_GetLocalElemShapeData
 END INTERFACE
 
@@ -705,13 +1052,39 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-08-15
-! summary:  Get local element shape data shape data for lagrange
+! summary:  Get local element shape data for the orthogonal basis
+!
+! Computes the orthogonal-polynomial shape data of the reference line
+! element.
+! It fills the quadrature weights, the shape functions `N` and their
+! gradients `dNdXi` in `elemsd`.
+! It evaluates them at the points of `quad`.
+!
+! The shape functions use the order, the basis type and the reference
+! domain stored in `obj`.
+! The polynomial parameters `alpha`, `beta` and `lambda` of `obj` also
+! apply.
+!
+! @note
+! The routine gives `elemsd` one node per degree of freedom of `obj`.
+! The call needs `obj` to hold a positive `tdof`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/Orthogonal_GetLocalElemShapeData_test_1.F90)
+!
+! See also: [[Lagrange_GetLocalElemShapeData]],
+! [[Hierarchical_GetLocalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE Orthogonal_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Shape data that receives the result
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
+    !! Quadrature points at which to compute the shape functions
   END SUBROUTINE Orthogonal_GetLocalElemShapeData
 END INTERFACE
 
@@ -722,13 +1095,27 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-13
 ! summary: Get the reference element coordinates
+!
+! Copies the coordinates of the reference line element into `ans`.
+! The result has one row and two columns.
+! The columns hold the two end points of the element.
+! The routine sets `nrow` to 1 and `ncol` to 2.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/GetRefElemCoord_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_GetRefElemCoord(obj, ans, nrow, ncol)
     CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
+    !! Basis options object
     REAL(DFP), INTENT(INOUT) :: ans(:, :)
+    !! Reference element coordinates.
+    !! It must hold at least 1 row and 2 columns.
     INTEGER(I4B), INTENT(OUT) :: nrow
+    !! Number of rows written to `ans`, always 1
     INTEGER(I4B), INTENT(OUT) :: ncol
+    !! Number of columns written to `ans`, always 2
   END SUBROUTINE obj_GetRefElemCoord
 END INTERFACE
 
@@ -738,20 +1125,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-01
-! summary: Import OneDimBasisOpt_ from toml table
+! summary: Import OneDimBasisOpt_ from a toml table
 !
-!# Introduction
-! The toml table should have following contents:
+! Reads the options from `table` and initiates `obj` with them.
+! A key that is missing takes its default value from
+! [[TypeOneDimBasisOpt]].
 !
-!```toml
-! [BasisOpt]
+! The routine reads these keys from `table`.
 !
-!```
+! - `baseInterpolation`, `baseContinuity`
+! - `ipType`, `basisType`, `alpha`, `beta`, `lambda`
+! - `order`, `feType`, `isSpectral`
+!
+! If `isSpectral` is false, the routine also reads the quadrature
+! options.
+! It takes them from the sub-table named by `quadOptName`.
+! The default name is `quadOpt`.
+! The routine skips the quadrature options when that sub-table is
+! missing.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimBasisOpt/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! Toml table that holds the keys
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -761,16 +1165,33 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-01
-! summary:  Import TimeOpt from toml file
+! summary:  Import OneDimBasisOpt_ from a toml file
+!
+! Reads the toml file, finds the table named `tomlName` and imports
+! `obj` from it.
+! Give the file as `afile` or as `filename`.
+! The keys are the same as for [[obj_ImportFromToml1]].
+!
+! Examples
+!
+! - [test 2](|classes|OneDimBasisOpt/examples/ImportFromToml_test_2.F90)
+!   reads the table `basis` of `ImportFromToml_test_2.toml`
+!
+! See also: [[obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, &
                                         filename, printToml)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! Name of the table to read
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! Open toml file
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! Name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! Not used by this routine
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
