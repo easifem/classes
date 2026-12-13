@@ -1,0 +1,32 @@
+# Input file for ConstNeumannBCImportFromToml_test_1.
+#
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements,
+# six nodes 1 (0,0), 2 (10,0), 3 (10,10), 4 (0,10), 5 (5,0), 6 (5,10).
+# Line 1 is the bottom edge (two line elements), line 2 the right edge
+# (one line element).
+#
+# cnbc: flux 4 on the bottom edge and flux 5 on the right edge.
+# The entries have no nodalValueType: a constant condition needs only
+# name, idof, isNormal, isTangent, value and boundary.
+
+[domain]
+filename = "./meshdata/square_3x2.h5"
+totalMedium = 1
+
+[[cnbc]]
+name = "bottom"
+idof = 1
+value = 4.0
+[cnbc.boundary]
+isSelectionByMeshID = true
+[cnbc.boundary.meshID]
+line = [1]
+
+[[cnbc]]
+name = "right"
+idof = 1
+value = 5.0
+[cnbc.boundary]
+isSelectionByMeshID = true
+[cnbc.boundary.meshID]
+line = [2]
