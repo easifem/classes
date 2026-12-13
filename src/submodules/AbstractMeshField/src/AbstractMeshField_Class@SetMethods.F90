@@ -180,14 +180,15 @@ telem = mesh%GetTotalElements()
 
 nns = mesh%GetMaxNNE()
 nsd = mesh%GetNSD()
-ALLOCATE (nptrs(nns), xij(nsd, nns))
+! GetNodeCoord writes 3 coordinates per node, also in 2D
+ALLOCATE (nptrs(nns), xij(math%three_i, nns))
 
 DO iel = 1, telem
   CALL mesh%GetConnectivity_(globalElement=iel, islocal=math%yes, &
                              ans=nptrs, tsize=tsize)
 
   CALL mesh%GetNodeCoord( &
-    nodeCoord=xij(1:nsd, 1:tsize), nrow=nrow, &
+    nodeCoord=xij(1:math%three_i, 1:tsize), nrow=nrow, &
     ncol=ncol, globalNode=nptrs(1:tsize), islocal=math%no)
 
   CALL func%Get(fevar=fevar, xij=xij(1:nsd, 1:tsize), times=times)
@@ -328,14 +329,15 @@ mesh => obj%mesh
 nns = mesh%GetMaxNNE()
 nsd = mesh%GetNSD()
 
-ALLOCATE (nptrs(nns), xij(nsd, nns))
+! GetNodeCoord writes 3 coordinates per node, also in 2D
+ALLOCATE (nptrs(nns), xij(math%three_i, nns))
 
 iel = mesh%GetLocalElemNumber(globalElement=globalElement, islocal=islocal)
 
 CALL mesh%GetConnectivity_(globalElement=iel, islocal=math%yes, ans=nptrs, &
                            tsize=tsize)
 
-CALL mesh%GetNodeCoord(nodeCoord=xij(1:nsd, 1:tsize), nrow=nrow, &
+CALL mesh%GetNodeCoord(nodeCoord=xij(1:math%three_i, 1:tsize), nrow=nrow, &
                        ncol=ncol, globalNode=nptrs(1:tsize), islocal=math%no)
 
 CALL func%Get(fevar=fevar, xij=xij(1:nsd, 1:tsize), times=times)

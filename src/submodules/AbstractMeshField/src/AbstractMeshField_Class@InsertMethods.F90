@@ -128,14 +128,15 @@ nns = mesh%GetMaxNNE()
 CALL Reallocate(nptrs, nns)
 
 nsd = mesh%GetNSD()
-CALL Reallocate(xij, nsd, nns)
+! GetNodeCoord writes 3 coordinates per node, also in 2D
+CALL Reallocate(xij, math%three_i, nns)
 
 DO iel = 1, telem
   CALL mesh%GetConnectivity_(globalElement=iel, islocal=math%yes, &
                              ans=nptrs, tsize=tsize)
 
   CALL mesh%GetNodeCoord( &
-    nodeCoord=xij(1:nsd, 1:tsize), nrow=nrow, &
+    nodeCoord=xij(1:math%three_i, 1:tsize), nrow=nrow, &
     ncol=ncol, globalNode=nptrs(1:tsize), islocal=math%no)
 
   CALL func%Get(fevar=fevar, xij=xij(1:nsd, 1:tsize), times=times)
