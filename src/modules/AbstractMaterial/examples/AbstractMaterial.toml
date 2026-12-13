@@ -1,0 +1,20 @@
+[material]
+name = "steel"
+propNames = ["youngsModulus", "density"]
+
+# no name key: the property is stored as "youngsModulus"
+[material.youngsModulus]
+returnType = "Scalar"
+argType = "Constant"
+numArgs = 0
+numReturns = 1
+value = 200.0
+
+# the name key overrides the table name
+[material.density]
+name = "rho"
+returnType = "Scalar"
+argType = "Constant"
+numArgs = 0
+numReturns = 1
+value = 7850.0
