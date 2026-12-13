@@ -29,12 +29,25 @@ CONTAINS
 !                                               FaceDataBinaryTree_GetArray
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Copies the nodes of all faces in a tree into an array
+!
+! Visits every face of the tree `obj`.
+! Writes the nodes of a face into the column of `VALUE` given by the id
+! of that face.
+! Hence the id of each face must lie between 1 and `SIZE(VALUE, 2)`.
+!
+! @note
+! `VALUE` has one column per face.
+! Columns of ids that are not in the tree keep their old values.
+! @endnote
+
 RECURSIVE SUBROUTINE FaceDataBinaryTree_GetArray(obj, VALUE)
   TYPE(FaceDataBinaryTree_), INTENT(INOUT) :: obj
-  !! Binary tree of edge data
+  !! binary tree of face data
   INTEGER(I4B), INTENT(INOUT) :: VALUE(:, :)
-  !! The number of rows in value should be 2
-  !! The number of columns in value should be total number of edges
+  !! node numbers of the faces, size `4` by the total number of faces
 
   TYPE(FaceDataBinaryTree_) :: anode
   TYPE(FaceData_), POINTER :: value_ptr

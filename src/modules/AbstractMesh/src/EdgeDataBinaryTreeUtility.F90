@@ -29,12 +29,25 @@ CONTAINS
 !                                               EdgeDataBinaryTree_GetArray
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Copies the nodes of all edges in a tree into an array
+!
+! Visits every edge of the tree `obj`.
+! Writes the nodes of an edge into the column of `VALUE` given by the id
+! of that edge.
+! Hence the id of each edge must lie between 1 and `SIZE(VALUE, 2)`.
+!
+! @note
+! `VALUE` has one column per edge.
+! Columns of ids that are not in the tree keep their old values.
+! @endnote
+
 RECURSIVE SUBROUTINE EdgeDataBinaryTree_GetArray(obj, VALUE)
   TYPE(EdgeDataBinaryTree_), INTENT(INOUT) :: obj
-  !! Binary tree of edge data
+  !! binary tree of edge data
   INTEGER(I4B), INTENT(INOUT) :: VALUE(:, :)
-  !! The number of rows in value should be 2
-  !! The number of columns in value should be total number of edges
+  !! node numbers of the edges, size `2` by the total number of edges
 
   TYPE(EdgeDataBinaryTree_) :: anode
   TYPE(EdgeData_), POINTER :: value_ptr

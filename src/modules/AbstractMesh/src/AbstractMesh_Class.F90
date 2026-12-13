@@ -760,7 +760,7 @@ END TYPE AbstractMesh_
 ! date: 2024-01-27
 ! summary: Pointer to a mesh
 !
-! ptr points to an AbstractMesh_.
+! `ptr` points to an `AbstractMesh_` object.
 !
 ! See also: [[AbstractMeshPointerDeallocate]]
 
@@ -776,96 +776,21 @@ END TYPE AbstractMeshPointer_
 ! date: 2024-03-18
 ! summary: Initiate the mesh from a HDF5 mesh file
 !
-! Deallocate obj and read the mesh with Import. Then mark the mesh as
-! initiated.
+! Reads a mesh from an HDF5 mesh file into `obj`.
 !
-! - If only group is given, the mesh is read from group.
-! - If dim is given, all entities of dimension dim are read.
-! - If dim and entities are given, only these entities are read.
+! The routine does these steps in order.
 !
-! Global element and node numbers are the numbers in the file. Local node
-! numbers follow the order of the global node numbers, local element numbers
-! follow the order of the elements in the file. Initiate also initiates the
-! element to elements data (see InitiateElementToElements), which marks the
-! boundary elements and boundary nodes.
+! 1. It deallocates `obj`.
+! 2. It reads the mesh with [[obj_Import]].
+! 3. It marks `obj` as initiated.
 !
-! Examples
+! - If `dim` is absent, the routine reads the mesh stored in `group`.
+! - If you pass `dim`, it reads all entities of dimension `dim`.
+! - If you pass `dim` and `entities`, it reads these entities.
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%IsInit(), "IsInit")
-!   CALL OK(.NOT. obj%IsEmpty(), "IsEmpty")
-!   CALL OK(obj%GetNSD() .EQ. 2_I4B, "GetNSD")
-!   CALL OK(obj%GetXidimension() .EQ. 2_I4B, "GetXidimension")
-!   CALL OK(obj%GetTotalNodes() .EQ. 9_I4B, "GetTotalNodes")
-!   CALL OK(obj%GetTotalElements() .EQ. 4_I4B, "GetTotalElements")
-!   CALL OK(obj%GetMaxNNE() .EQ. 4_I4B, "GetMaxNNE")
-!   CALL OK(obj%GetMinElemNumber() .EQ. 13_I4B, "GetMinElemNumber")
-!   CALL OK(obj%GetMaxElemNumber() .EQ. 16_I4B, "GetMaxElemNumber")
-!   CALL OK(obj%GetMinNodeNumber() .EQ. 1_I4B, "GetMinNodeNumber")
-!   CALL OK(obj%GetMaxNodeNumber() .EQ. 9_I4B, "GetMaxNodeNumber")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: ivec(:)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!
-!   CALL obj%Initiate(hdf5=meshfile, DIM=1, entities=[1_I4B, 3_I4B])
-!   CALL OK(obj%GetTotalElements() .EQ. 4_I4B, "GetTotalElements")
-!   CALL OK(obj%GetTotalNodes() .EQ. 5_I4B, "GetTotalNodes")
-!   ivec = obj%GetElemNum()
-!   CALL OK(ALL(ivec .EQ. [5, 6, 9, 10]), "GetElemNum")
-!   ivec = obj%GetNptrs()
-!   CALL OK(ALL(ivec .EQ. [1, 2, 3, 5, 7]), "GetNptrs")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! The mesh keeps the global node and element numbers of the file.
+! The routine also builds the element to elements data. This data marks
+! the boundary elements and the boundary nodes.
 !
 ! See also: [[obj_Import]], [[obj_Deallocate]],
 !   [[obj_InitiateElementToElements]]
@@ -877,11 +802,11 @@ INTERFACE
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
     !! mesh file, open with read access
     CHARACTER(*), INTENT(IN), OPTIONAL :: group
-    !! group in the mesh file
+    !! group in the mesh file; default is the root
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the entities: 0 points, 1 curves, 2 surfaces, 3 volumes
     INTEGER(I4B), INTENT(IN), OPTIONAL :: entities(:)
-    !! entity numbers of dimension dim
+    !! entity numbers of dimension `dim`
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -893,48 +818,19 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Deallocate the data of the mesh
 !
-! Free all data of obj. After Deallocate, IsEmpty is true and IsInit is false.
+! Frees all data of the mesh and resets its counters to zero.
+! Afterwards `IsEmpty` is true and `IsInit` is false.
+!
+! @note
+! This routine does not free the kdtree. Call [[obj_DeallocateKdtree]]
+! for that.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
+! - [test 1](|classes|AbstractMesh/examples/Deallocate_test_1.F90)
 !
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(.NOT. obj%IsEmpty(), "IsEmpty before Deallocate")
-!   CALL obj%DEALLOCATE()
-!   CALL OK(obj%IsEmpty(), "IsEmpty after Deallocate")
-!   CALL OK(.NOT. obj%IsInit(), "IsInit after Deallocate")
-!   CALL OK(obj%GetTotalNodes() .EQ. 0_I4B, "GetTotalNodes")
-!
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!   CALL OK(obj%GetTotalNodes() .EQ. 9_I4B, "Initiate again")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_isEmpty]]
+! See also: [[obj_Initiate]], [[obj_isEmpty]], [[obj_DeallocateKdtree]]
 
 INTERFACE AbstractMeshDeallocate
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -975,42 +871,13 @@ END INTERFACE
 ! date: 2024-01-31
 ! summary: Initiate the dynamic data structure of the mesh
 !
-! Put the element data and node data of the mesh in linked lists and binary
-! trees. The mesh must be initiated first; the static data is not changed.
+! Stores the element data and the node data of the mesh in linked lists
+! and in binary trees. The routine does not change the static data.
+! It returns at once if the mesh has no elements.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%InitiateDynamicDataStructure()
-!   CALL OK(obj%GetTotalElements() .EQ. 4_I4B, "GetTotalElements")
-!   CALL OK(obj%GetTotalNodes() .EQ. 9_I4B, "GetTotalNodes")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! @note
+! Call [[obj_Initiate]] first.
+! @endnote
 
 INTERFACE
   MODULE SUBROUTINE obj_InitiateDynamicDataStructure(obj)
@@ -1027,8 +894,11 @@ END INTERFACE
 ! date: 2024-04-10
 ! summary: Deallocate the kdtree of the mesh
 !
-! Free the kdtree and the search results. Methods which need the kdtree
-! initiate it again.
+! Frees the kdtree of the mesh and the stored search results.
+! The routine does nothing if there is no kdtree.
+!
+! [[obj_Deallocate]] does not call this routine. Call it yourself before
+! you read another mesh into the same object.
 !
 ! See also: [[obj_InitiateKdtree]], [[obj_GetNearestNode1]]
 
@@ -1047,56 +917,21 @@ END INTERFACE
 ! date: 2024-04-16
 ! summary: Deallocate an array of mesh pointers
 !
-! Call Deallocate on every associated mesh of obj, free the mesh object
-! (DEALLOCATE(obj(ii)%ptr)), then deallocate obj.
+! Frees every mesh in an array of mesh pointers. Then it deallocates the
+! array.
 !
-! obj must own its meshes: every associated obj(ii)%ptr must have been
-! created by ALLOCATE (for example by FEMesh_Pointer), must not point to a
-! TARGET variable, and no two entries may point to the same mesh. Other
-! pointers to these meshes are dangling after the call.
+! For each associated pointer, the routine deallocates the mesh data. It
+! then frees the mesh object.
+!
+! @warning
+! The array must own its meshes. Each pointer must come from `ALLOCATE`,
+! for example from `FEMesh_Pointer`. It must not point to a `TARGET`
+! variable. Two entries must not point to the same mesh. Other pointers
+! to these meshes dangle after the call.
+! @endwarning
 !
 ! Changes:
-!   - 2026-10-23: The mesh objects are freed (they leaked before)
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE AbstractMesh_Class, ONLY: AbstractMeshPointer_
-!   USE AbstractMesh_Class, ONLY: AbstractMeshPointerDeallocate
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE FEMesh_Class, ONLY: FEMesh_Pointer
-!   USE FEMesh_Class, ONLY: FEMeshPointer_
-!   USE FEMesh_Class, ONLY: FEMeshPointerDeallocate
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CLASS(FEMesh_), POINTER :: ptr
-!   TYPE(FEMeshPointer_), ALLOCATABLE :: fptrs(:)
-!   TYPE(AbstractMeshPointer_), ALLOCATABLE :: aptrs(:)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   ptr => FEMesh_Pointer()
-!   CALL OK(ASSOCIATED(ptr), "FEMesh_Pointer")
-!   CALL OK(ptr%IsEmpty(), "new mesh is empty")
-!
-!   ALLOCATE(fptrs(2))
-!   fptrs(1)%ptr => FEMesh_Pointer()
-!   CALL FEMeshPointerDeallocate(fptrs)
-!   CALL OK(.NOT. ALLOCATED(fptrs), "FEMeshPointerDeallocate")
-!
-!   ALLOCATE(aptrs(1))
-!   aptrs(1)%ptr => ptr
-!   ! frees the mesh of ptr; ptr must not be used after this
-!   CALL AbstractMeshPointerDeallocate(aptrs)
-!   CALL OK(.NOT. ALLOCATED(aptrs), "AbstractMeshPointerDeallocate")
-! END PROGRAM main
-!```
+!   - 2026-10-23: The routine frees the mesh objects. They leaked before.
 
 INTERFACE
   MODULE SUBROUTINE AbstractMeshPointerDeallocate(obj)
@@ -1113,43 +948,18 @@ END INTERFACE
 ! date: 2024-03-18
 ! summary: Import the mesh from a HDF5 mesh file
 !
-! Read the mesh data (see Initiate for the meaning of group, dim and entities)
-! and initiate the element to elements data. Import does not mark the mesh as
-! initiated; use Initiate for that.
+! Reads the mesh from an HDF5 mesh file into `obj`.
 !
-! Examples
+! - If `dim` is absent, the routine reads the mesh stored in `group`.
+! - If you pass `dim`, it reads all entities of dimension `dim`.
+! - If you pass `dim` and `entities`, it reads these entities.
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
+! After reading, the routine builds the element to elements data.
 !
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!
-!   CALL obj%IMPORT(hdf5=meshfile, DIM=2_I4B)
-!   CALL OK(obj%GetTotalElements() .EQ. 4_I4B, "GetTotalElements")
-!   CALL OK(obj%GetTotalNodes() .EQ. 9_I4B, "GetTotalNodes")
-!   CALL OK(obj%IsElementToElements(), "element to elements data")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! @note
+! `Import` does not deallocate `obj` and does not mark it as initiated.
+! Use [[obj_Initiate]] for that.
+! @endnote
 !
 ! See also: [[obj_Initiate]]
 
@@ -1164,7 +974,7 @@ INTERFACE AbstractMeshImport
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the entities: 0 points, 1 curves, 2 surfaces, 3 volumes
     INTEGER(I4B), INTENT(IN), OPTIONAL :: entities(:)
-    !! entity numbers of dimension dim
+    !! entity numbers of dimension `dim`
   END SUBROUTINE obj_Import
 END INTERFACE AbstractMeshImport
 
@@ -1174,76 +984,26 @@ END INTERFACE AbstractMeshImport
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-01-27
-! summary: Get node coordinates
+! summary: Read the node coordinates of the mesh from a mesh file
 !
-! GetNodeCoord is a generic method:
+! Reads the coordinates of all nodes of the mesh from an HDF5 file.
+! The routine reallocates `nodeCoord` to the shape `[3, n]`. Here `n` is
+! the number of nodes of the mesh. Column `i` holds the coordinates of
+! the local node `i`.
 !
-! - with hdf5 and group, read the coordinates of all nodes from the mesh file;
-! - with nrow and ncol, return the coordinates of all nodes;
-! - with globalElement, return the coordinates of the nodes of an element;
-! - with globalNode(:), return the coordinates of a list of nodes;
-! - with globalNode and tsize, return the coordinates of one node.
+! The routine looks for the `nodeCoord` dataset in three places.
 !
-! Coordinates are in xiJ format: three rows (x, y, z) and one column per node.
-! For all nodes the columns are in local node order.
+! 1. `group` itself, if it is a dataset.
+! 2. The dataset `nodeCoord` inside `group`.
+! 3. The dataset `nodeCoord` inside the parent group of `group`.
 !
-! This routine reads nodeCoord from the mesh file. nodeCoord is reallocated to
-! (3, number of nodes); column i is local node i. The dataset is searched in
-! group, group/nodeCoord, and the parent group of group.
+! @note
+! Call [[obj_Initiate]] first. Open the file with read access.
+! @endnote
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
-!   REAL(DFP), ALLOCATABLE :: xij(:, :)
-!   REAL(DFP) :: xx(3, 20), x(3)
-!   INTEGER(I4B) :: nrow, ncol, tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%GetNodeCoord(nodeCoord=xij, hdf5=meshfile, group="")
-!   CALL OK(ALL(SHAPE(xij) .EQ. [3, 9]), "from the mesh file")
-!
-!   CALL obj%GetNodeCoord(nodeCoord=xx, nrow=nrow, ncol=ncol)
-!   CALL OK(nrow .EQ. 3_I4B .AND. ncol .EQ. 9_I4B, "all nodes")
-!   CALL OK(ALL(ABS(xx(1:2, 9) - 0.5_DFP) .LT. tol), "node 9")
-!
-!   CALL obj%GetNodeCoord(nodeCoord=xx, nrow=nrow, ncol=ncol, &
-!     globalElement=16_I4B)
-!   CALL OK(ncol .EQ. 4_I4B, "element 16: ncol")
-!   CALL OK(ALL(ABS(xx(1:2, 3) - 1.0_DFP) .LT. tol), "element 16: node 4")
-!
-!   CALL obj%GetNodeCoord(nodeCoord=xx, nrow=nrow, ncol=ncol, &
-!     globalNode=[4_I4B, 1_I4B])
-!   CALL OK(ALL(ABS(xx(1:2, 2)) .LT. tol), "nodes 4 and 1")
-!
-!   CALL obj%GetNodeCoord(nodeCoord=x, tsize=tsize, globalNode=6_I4B)
-!   CALL OK(ALL(ABS(x(1:2) - [0.5_DFP, 1.0_DFP]) .LT. tol), "node 6")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! `GetNodeCoord` is a generic method. Other forms return the coordinates
+! of all nodes. They also return the coordinates of the nodes of an
+! element or of a list of nodes.
 !
 ! See also: [[obj_GetNodeCoord2]], [[obj_GetNodeCoord3]],
 !   [[obj_GetNodeCoord4]], [[obj_GetNodeCoord5]]
@@ -1253,7 +1013,7 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: nodeCoord(:, :)
-    !! node coordinates in xiJ format, it is reallocated
+    !! node coordinates in `xiJ` format; the routine reallocates it
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
     !! mesh file, open with read access
     CHARACTER(*), INTENT(IN) :: group
@@ -1269,10 +1029,13 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Export the mesh to a HDF5 file
 !
-! TODO - This routine needs to be implemented. At present it only raises
-! an error. When implemented, it should write the mesh to the group of
-! the HDF5 file in the format that [[obj_Import]] reads.
+! This routine will write the mesh to a group of an HDF5 file.
+! It is not implemented yet and writes nothing. Debug builds raise an
+! error.
 !
+! @todo
+! Write the mesh in the format that [[obj_Import]] reads.
+! @endtodo
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
@@ -1293,68 +1056,25 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Export the mesh to a VTK file
 !
-! Write the mesh in vtk.
+! Writes the mesh as one piece of a VTK unstructured grid file.
 !
-! - If vtk is not initiated, filename must be given; a new unstructured grid
-!   file is created.
-! - If opentag is true (default), the Piece tag is written.
-! - The Points are always written: nodeCoord if given, else the node
-!   coordinates of the mesh.
-! - If content is true (default), the Cells are written.
-! - If closetag is true (default), the Piece tag is closed.
+! If `vtk` is not initiated, the routine creates a new file named
+! `filename`. In that case you must pass `filename`.
 !
-! Examples
+! The routine does these steps in order.
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE GlobalData, ONLY: LGT
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE String_Class, ONLY: String
-!   USE Test_Method, ONLY: OK
-!   USE VTKFile_Class, ONLY: VTKFile_
+! 1. If `opentag` is true, it writes the `Piece` tag.
+! 2. It writes the points. It uses `nodeCoord` if given. Otherwise it
+!    uses the node coordinates of the mesh.
+! 3. If `content` is true, it writes the cells.
+! 4. If `closetag` is true, it closes the `Piece` tag.
 !
-!   IMPLICIT NONE
+! All three flags are true by default.
 !
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(VTKFile_) :: vtk
-!   REAL(DFP) :: dval(9)
-!   LOGICAL(LGT) :: isok
-!   INTEGER(I4B) :: ii
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%WriteData(filename="WriteData_test_1.vtu")
-!   INQUIRE(FILE="WriteData_test_1.vtu", EXIST=isok)
-!   CALL OK(isok, "WriteData")
-!
-!   dval = [(REAL(ii, DFP), ii=1, 9)]
-!   CALL obj%WriteData(filename="WriteData_test_1_data.vtu", &
-!     DATA=dval, dataName=String("u"))
-!   INQUIRE(FILE="WriteData_test_1_data.vtu", EXIST=isok)
-!   CALL OK(isok, "WriteData with data")
-!
-!   CALL obj%ExportToVTK(vtk=vtk, filename="WriteData_test_1_export.vtu")
-!   CALL vtk%DEALLOCATE()
-!   INQUIRE(FILE="WriteData_test_1_export.vtu", EXIST=isok)
-!   CALL OK(isok, "ExportToVTK")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! @note
+! `nodeCoord` must have the shape `[3, n]`, where `n` is the number of
+! nodes of the mesh.
+! @endnote
 !
 ! See also: [[obj_WriteData_vtk]]
 
@@ -1366,9 +1086,9 @@ INTERFACE
     TYPE(VTKFile_), INTENT(INOUT) :: vtk
     !! VTK file
     REAL(DFP), INTENT(IN), OPTIONAL :: nodeCoord(:, :)
-    !! node coordinates in xiJ format, SIZE(nodeCoord) = [3, number of nodes]
+    !! node coordinates in `xiJ` format, shape `[3, n]` with `n` nodes
     CHARACTER(*), INTENT(IN), OPTIONAL :: filename
-    !! name of the VTK file, needed if vtk is not initiated
+    !! name of the VTK file, needed if `vtk` is not initiated
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: opentag
     !! if true (default), write the Piece tag
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: closetag
@@ -1386,67 +1106,17 @@ END INTERFACE
 ! date: 2025-11-04
 ! summary: Write the mesh in a VTK file (.vtu)
 !
-! WriteData is a generic method. It creates a new unstructured grid VTK file
-! (binary appended) and writes the mesh with ExportToVTK. With DATA the nodal
-! data is written too:
+! Writes the mesh to a new VTK unstructured grid file (`.vtu`).
+! The file uses the binary appended format.
 !
-! - DATA(:): one scalar per node, named dataName;
-! - DATA(:, :): row i is data i (named dataNames(i)), or with isSingleData one
-!   data with SIZE(DATA, 1) components;
-! - DATA(:, :, :): DATA(i, :, :) is data i with SIZE(DATA, 2) components.
+! This form writes the mesh without nodal data. The other forms of the
+! generic method `WriteData` also write nodal data. See
+! [[obj_WriteData_vtk_r1]], [[obj_WriteData_vtk_r2]] and
+! [[obj_WriteData_vtk_r3]].
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE GlobalData, ONLY: LGT
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE String_Class, ONLY: String
-!   USE Test_Method, ONLY: OK
-!   USE VTKFile_Class, ONLY: VTKFile_
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(VTKFile_) :: vtk
-!   REAL(DFP) :: dval(9)
-!   LOGICAL(LGT) :: isok
-!   INTEGER(I4B) :: ii
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%WriteData(filename="WriteData_test_1.vtu")
-!   INQUIRE(FILE="WriteData_test_1.vtu", EXIST=isok)
-!   CALL OK(isok, "WriteData")
-!
-!   dval = [(REAL(ii, DFP), ii=1, 9)]
-!   CALL obj%WriteData(filename="WriteData_test_1_data.vtu", &
-!     DATA=dval, dataName=String("u"))
-!   INQUIRE(FILE="WriteData_test_1_data.vtu", EXIST=isok)
-!   CALL OK(isok, "WriteData with data")
-!
-!   CALL obj%ExportToVTK(vtk=vtk, filename="WriteData_test_1_export.vtu")
-!   CALL vtk%DEALLOCATE()
-!   INQUIRE(FILE="WriteData_test_1_export.vtu", EXIST=isok)
-!   CALL OK(isok, "ExportToVTK")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! @note
+! Give `filename`. The routine does not check that it is present.
+! @endnote
 !
 ! See also: [[obj_WriteData_vtk_r1]], [[obj_WriteData_vtk_r2]],
 !   [[obj_WriteData_vtk_r3]], [[obj_ExportToVTK]]
@@ -1468,7 +1138,8 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Write the mesh and a scalar nodal data
 !
-! See WriteData_vtk.
+! Writes the mesh and one scalar value per node to a new VTK file.
+! The file holds the data as point data named `dataName`.
 !
 ! See also: [[obj_WriteData_vtk]]
 
@@ -1479,7 +1150,7 @@ INTERFACE
     CHARACTER(*), INTENT(IN), OPTIONAL :: filename
     !! name of the VTK file
     REAL(DFP), INTENT(IN) :: DATA(:)
-    !! nodal data, SIZE(DATA) = number of nodes
+    !! nodal data, `SIZE(DATA)` is the number of nodes
     TYPE(String), INTENT(IN) :: dataName
     !! name of the data
   END SUBROUTINE obj_WriteData_vtk_r1
@@ -1493,7 +1164,12 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Write the mesh and nodal data
 !
-! See WriteData_vtk.
+! Writes the mesh and nodal data to a new VTK file.
+! The file holds the data as point data.
+!
+! - By default, row `i` of `DATA` is one scalar data named `dataNames(i)`.
+! - If `isSingleData` is true, `DATA` is one data with `SIZE(DATA, 1)`
+!   components per node. Its name is `dataNames(1)`.
 !
 ! See also: [[obj_WriteData_vtk]]
 
@@ -1511,8 +1187,8 @@ INTERFACE
     TYPE(String), INTENT(IN) :: dataNames(:)
     !! names of the data
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isSingleData
-    !! if true, DATA is one data with SIZE(DATA, 1) components; default is
-    !! false
+    !! if true, `DATA` is one data with `SIZE(DATA, 1)` components;
+    !! default is false
   END SUBROUTINE obj_WriteData_vtk_r2
 END INTERFACE
 
@@ -1524,7 +1200,11 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Write the mesh and vector nodal data
 !
-! See WriteData_vtk.
+! Writes the mesh and vector nodal data to a new VTK file.
+! The file holds the data as point data.
+!
+! `DATA(i, :, :)` is data `i`. It has `SIZE(DATA, 2)` components at each
+! node. Its name is `dataNames(i)`.
 !
 ! See also: [[obj_WriteData_vtk]]
 
@@ -1535,7 +1215,8 @@ INTERFACE
     CHARACTER(*), INTENT(IN), OPTIONAL :: filename
     !! name of the VTK file
     REAL(DFP), INTENT(IN) :: DATA(:, :, :)
-    !! nodal data, DATA(i, :, :) is data i with SIZE(DATA, 2) components
+    !! nodal data, `DATA(i, :, :)` is data `i` with `SIZE(DATA, 2)`
+    !! components
     ! dim1: number of data
     ! dim2: number of components of each data
     ! dim3: number of nodes in mesh
@@ -1552,47 +1233,21 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Display the content of the mesh
 !
-! Display the status flags and parameters of the mesh.
+! Prints the message `msg` and then the state of the mesh.
 !
-! Examples
+! The output lists these items.
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
+! 1. Whether the mesh is ready for use. If not, the routine stops here.
+! 2. The status flags of the mesh data, such as the element to elements
+!    data and the facet data.
+! 3. The number of elements of each topology and the topologies present.
+! 4. The number of nodes, edges, faces and elements.
+! 5. The element and node number ranges and the bounding box.
+! 6. The optional arrays that exist, with their sizes.
 !
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%Display("mesh:")
-!   CALL obj%DisplayMeshInfo("mesh info:")
-!   CALL obj%DisplayNodeData("node data:")
-!   CALL obj%DisplayElementData("element 13:", globalElement=13_I4B)
-!   CALL obj%InitiateFacetElements()
-!   CALL obj%DisplayFacetData("facet data:")
-!   CALL obj%DisplayInternalFacetData("internal facet data:")
-!   CALL obj%DisplayBoundaryFacetData("boundary facet data:")
-!   CALL OK(obj%GetTotalElements() .EQ. 4_I4B, "mesh is not changed")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! It does not print the data of single nodes, elements or facets. Use
+! [[obj_DisplayNodeData]], [[obj_DisplayElementData]] or
+! [[obj_DisplayFacetData]] for that.
 !
 ! See also: [[obj_DisplayMeshInfo]], [[obj_DisplayNodeData]],
 !   [[obj_DisplayElementData]], [[obj_DisplayFacetData]]
@@ -1616,7 +1271,8 @@ END INTERFACE AbstractMeshDisplay
 ! date: 2024-01-27
 ! summary: Display the node data
 !
-! Display the data of every node.
+! Prints the message `msg` and then the data of every node of the mesh.
+! A blank line separates the nodes.
 !
 ! See also: [[obj_Display]]
 
@@ -1639,8 +1295,10 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Display the element data
 !
-! Display the data of one element, or of all elements if globalElement is
-! absent.
+! Prints the message `msg` and then the data of one element.
+!
+! If `globalElement` is absent, it prints the data of every element.
+! A blank line separates the elements.
 !
 ! See also: [[obj_Display]]
 
@@ -1654,11 +1312,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitno
     !! unit number of the output; default is stdout
     INTEGER(I4B), INTENT(IN), OPTIONAL :: globalElement
-    !! global element number (local if islocal is true); if absent, all
-    !! elements are displayed
+    !! global element number, or local if `islocal` is true;
+    !! if absent, the routine prints all elements
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number;
+    !! default is false
   END SUBROUTINE obj_DisplayElementData
 END INTERFACE
 
@@ -1670,7 +1328,11 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Display the internal facet data
 !
-! Display the facet data of the internal facets.
+! Prints the message `msg` and then the data of the internal facets.
+! An internal facet has two elements of the mesh on its sides.
+!
+! The routine first reports whether the facet data exists. If it does
+! not, it prints nothing else. Call [[obj_InitiateFacetElements]] first.
 !
 ! See also: [[obj_Display]]
 
@@ -1693,7 +1355,10 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Display the facet data
 !
-! Display the data of every facet element.
+! Prints the message `msg` and then the data of every facet element.
+!
+! The routine first reports whether the facet data exists. If it does
+! not, it prints nothing else. Call [[obj_InitiateFacetElements]] first.
 !
 ! See also: [[obj_Display]]
 
@@ -1716,7 +1381,12 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Display the boundary facet data
 !
-! Display the facet data of the boundary facets.
+! Prints the message `msg` and then the data of the boundary facets.
+! This covers the facets on the boundary of the mesh and the facets on
+! the domain boundary.
+!
+! The routine first reports whether the facet data exists. If it does
+! not, it prints nothing else. Call [[obj_InitiateFacetElements]] first.
 !
 ! See also: [[obj_Display]]
 
@@ -1739,7 +1409,8 @@ END INTERFACE
 ! date: 2024-01-31
 ! summary: Display the statistics of the mesh
 !
-! Display the number of nodes, elements and other statistics.
+! Prints `msg`, then the total number of nodes, elements, edges and faces.
+! The output goes to `unitno`, or to the screen if `unitno` is absent.
 !
 ! See also: [[obj_Display]]
 
@@ -1762,7 +1433,10 @@ END INTERFACE
 ! date: 2024-05-24
 ! summary: Get the coordinates of all nodes
 !
-! Column i of nodeCoord is local node i. See GetNodeCoord.
+! Returns the coordinates of all nodes of the mesh.
+! Column `i` of `nodeCoord` holds the coordinates of local node `i`.
+! `ncol` is the total number of nodes.
+! `nrow` is the number of coordinates of each node.
 !
 ! See also: [[obj_GetNodeCoord1]]
 
@@ -1771,8 +1445,8 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     REAL(DFP), INTENT(INOUT) :: nodeCoord(:, :)
-    !! node coordinates in xiJ format, SIZE(nodeCoord, 2) must be at least the
-    !! number of nodes
+    !! node coordinates in `xiJ` format; `SIZE(nodeCoord, 2)` must be at
+    !! least the number of nodes
     INTEGER(I4B), INTENT(OUT) :: nrow
     !! number of rows written
     INTEGER(I4B), INTENT(OUT) :: ncol
@@ -1788,8 +1462,10 @@ END INTERFACE
 ! date: 2024-05-24
 ! summary: Get the coordinates of the nodes of an element
 !
-! Column i of nodeCoord is node i of the element connectivity. See
-! GetNodeCoord.
+! Returns the coordinates of the nodes of one element.
+! Column `i` of `nodeCoord` holds the coordinates of node `i` in the
+! element connectivity.
+! If `islocal` is true, `globalElement` is a local element number.
 !
 ! See also: [[obj_GetNodeCoord1]]
 
@@ -1799,15 +1475,14 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     REAL(DFP), INTENT(INOUT) :: nodeCoord(:, :)
-    !! node coordinates in xiJ format
+    !! node coordinates in `xiJ` format
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
     !! nrow - number of rows written
     !! ncol - number of columns written
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
   END SUBROUTINE obj_GetNodeCoord3
 END INTERFACE
 
@@ -1819,7 +1494,9 @@ END INTERFACE
 ! date: 2024-05-24
 ! summary: Get the coordinates of a list of nodes
 !
-! Column i of nodeCoord is node globalNode(i). See GetNodeCoord.
+! Returns the coordinates of the nodes listed in `globalNode`.
+! Column `i` of `nodeCoord` holds the coordinates of node `globalNode(i)`.
+! If `islocal` is true, `globalNode` holds local node numbers.
 !
 ! See also: [[obj_GetNodeCoord1]]
 
@@ -1829,12 +1506,12 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     REAL(DFP), INTENT(INOUT) :: nodeCoord(:, :)
-    !! node coordinates in xiJ format
+    !! node coordinates in `xiJ` format
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
     !! nrow - number of rows written
     !! ncol - number of columns written
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! global node numbers, or local if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
     !! if true, the given element or node number is a local number; default is
     !! false
@@ -1849,7 +1526,9 @@ END INTERFACE
 ! date: 2024-05-24
 ! summary: Get the coordinates of a node
 !
-! See GetNodeCoord.
+! Returns the coordinates of one node in `nodeCoord`.
+! `tsize` is the number of coordinates written.
+! If `islocal` is true, `globalNode` is a local node number.
 !
 ! See also: [[obj_GetNodeCoord1]]
 
@@ -1878,59 +1557,10 @@ END INTERFACE
 ! date: 2024-06-10
 ! summary: Get the node nearest to a point
 !
-! GetNearestNode returns the global node number and the coordinates of the
-! node nearest to qv. The kdtree is initiated if needed. With nn, the nn
-! nearest nodes are returned; the kdtree is not sorted, so their order is not
-! fixed.
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
-!   REAL(DFP) :: x(3), xn(3, 2)
-!   INTEGER(I4B) :: node, nodes(2)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   ! nearest node to (0.9, 0.9) is the corner node 4 at (1, 1)
-!   CALL obj%GetNearestNode(qv=[0.9_DFP, 0.9_DFP], x=x, globalNode=node)
-!   CALL OK(node .EQ. 4_I4B, "nearest node to (0.9, 0.9)")
-!   CALL OK(ALL(ABS(x(1:2) - [1.0_DFP, 1.0_DFP]) .LT. tol), "coordinates")
-!
-!   ! nearest node to (0.45, 0.55) is the center node 9
-!   CALL obj%GetNearestNode(qv=[0.45_DFP, 0.55_DFP], x=x, globalNode=node)
-!   CALL OK(node .EQ. 9_I4B, "nearest node to (0.45, 0.55)")
-!
-!   ! two nearest nodes to (0.1, 0.0): node 1 and node 5
-!   CALL obj%GetNearestNode(qv=[0.1_DFP, 0.0_DFP], x=xn, &
-!     globalNode=nodes, nn=2_I4B)
-!   CALL OK(ANY(nodes .EQ. 1_I4B) .AND. ANY(nodes .EQ. 5_I4B), &
-!     "two nearest nodes")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! Returns the global node number and the coordinates of the node nearest
+! to the point `qv`.
+! The routine reads the first `obj%nsd` entries of `qv` and ignores the
+! rest. It creates the k-d tree on the first call if none exists.
 !
 ! See also: [[obj_GetNearestNode2]], [[obj_InitiateKdtree]]
 
@@ -1955,9 +1585,12 @@ END INTERFACE
 ! date: 2024-04-11
 ! summary: Get the nn nodes nearest to a point
 !
-! See GetNearestNode.
+! Returns the `nn` nodes nearest to the point `qv`.
+! It gives their global node numbers and coordinates.
+! It creates the k-d tree on the first call if none exists.
+! The order of the `nn` nodes is not fixed.
 !
-! See also: [[obj_GetNearestNode1]]
+! See also: [[obj_GetNearestNode1]], [[obj_InitiateKdtree]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNearestNode2(obj, qv, x, globalNode, nn)
@@ -1968,7 +1601,7 @@ INTERFACE
     REAL(DFP), INTENT(INOUT) :: x(:, :)
     !! coordinates of the nearest nodes, SIZE(x, 2) >= nn
     INTEGER(I4B), INTENT(INOUT) :: globalNode(:)
-    !! global node numbers, SIZE(globalNode) >= nn
+    !! global node numbers, `SIZE(globalNode) >= nn`
     INTEGER(I4B), INTENT(IN) :: nn
     !! number of nearest nodes
   END SUBROUTINE obj_GetNearestNode2
@@ -1982,7 +1615,8 @@ END INTERFACE
 ! date: 2024-07-12
 ! summary: Get the total number of elements of each topology
 !
-! The topologies are, in this order: Point, Line, Triangle, Quadrangle,
+! Returns the number of elements of each topology.
+! The entries follow this order: Point, Line, Triangle, Quadrangle,
 ! Tetrahedron, Hexahedron, Prism, Pyramid.
 !
 ! Returns:
@@ -2007,7 +1641,8 @@ END INTERFACE
 ! date: 2024-07-12
 ! summary: Get the number of topologies in the mesh
 !
-! Returns the number of different element topologies.
+! Returns the number of different element topologies in the mesh.
+! A mesh of triangles and quadrangles has two.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of different element topologies
@@ -2031,13 +1666,15 @@ END INTERFACE
 ! date: 2024-07-12
 ! summary: Get the topologies present in the mesh
 !
-! Entries after GetTotalTopology() are zero.
+! Returns the element topologies found in the mesh, for example
+! `Quadrangle`. The result has 8 entries.
+! The first `obj%GetTotalTopology()` entries hold the topologies.
+! The remaining entries are zero.
 !
 ! Returns:
-!   ans(8) : INTEGER(I4B) - element topologies (for example Quadrangle)
-!     present in the mesh
+!   ans(8) : INTEGER(I4B) - element topologies present in the mesh
 !
-! See also: [[obj_GetElemType]]
+! See also: [[obj_GetTotalTopology]], [[obj_GetElemType]]
 
 INTERFACE
   MODULE FUNCTION obj_GetElemTopology1(obj) RESULT(ans)
@@ -2056,12 +1693,16 @@ END INTERFACE
 ! date: 2024-07-12
 ! summary: Get the topology of an element
 !
-! Returns the element topology, for example Quadrangle.
+! Returns the topology of an element, for example `Quadrangle`.
+! The topology does not give the number of nodes of the element.
+! Use [[obj_GetElemType]] for that.
+!
+! Pass `islocal=.TRUE.` when `globalElement` is a local element number.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - element topology, for example Quadrangle
 !
-! See also: [[obj_GetElemType]]
+! See also: [[obj_GetElemType]], [[obj_GetElemTopologyIndx]]
 
 INTERFACE
   MODULE FUNCTION obj_GetElemTopology2(obj, globalElement, islocal) &
@@ -2069,9 +1710,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
     INTEGER(I4B) :: ans
     !! element topology, for example Quadrangle
@@ -2086,13 +1727,18 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Get the topology index of an element
 !
-! The index is the position of the topology in: Point, Line, Triangle,
-! Quadrangle, Tetrahedron, Hexahedron, Prism, Pyramid.
+! Returns the index of the topology of an element.
+! The index is the position of the topology in this list:
+! `Point`, `Line`, `Triangle`, `Quadrangle`, `Tetrahedron`,
+! `Hexahedron`, `Prism`, `Pyramid`.
+! For example, a quadrangle has index 4.
+!
+! Pass `islocal=.TRUE.` when `globalElement` is a local element number.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - index of the topology of the element
 !
-! See also: [[obj_GetElemType]]
+! See also: [[obj_GetElemType]], [[obj_GetElemTopology2]]
 
 INTERFACE
   MODULE FUNCTION obj_GetElemTopologyIndx(obj, globalElement, islocal) &
@@ -2100,9 +1746,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
     INTEGER(I4B) :: ans
     !! index of the topology of the element
@@ -2117,57 +1763,15 @@ END INTERFACE
 ! date: 2024-07-13
 ! summary: Get the element type of an element
 !
-! Return the element name, for example Quadrangle4. GetElemTopology returns
-! the topology (Quadrangle), and GetElemTopologyIndx its index.
+! Returns the element name of an element, for example `Quadrangle4`.
+! The element name includes the order, so it is finer than the topology.
+! Use [[obj_GetElemTopology2]] to get the topology, here `Quadrangle`.
+! Use [[obj_GetElemTopologyIndx]] to get the index of the topology.
+!
+! Pass `islocal=.TRUE.` when `globalElement` is a local element number.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - element name, for example Quadrangle4
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE BaseType, ONLY: TypeElemNameOpt
-!   USE BaseType, ONLY: TypeQuadrangleNameOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B) :: topo(8)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%GetElemType(13_I4B) .EQ. &
-!     TypeQuadrangleNameOpt%quadrangle4, "GetElemType")
-!   CALL OK(obj%GetElemTopology(13_I4B) .EQ. TypeElemNameOpt%quadrangle, &
-!     "GetElemTopology")
-!   CALL OK(obj%GetElemTopologyIndx(13_I4B) .EQ. 4_I4B, &
-!     "GetElemTopologyIndx")
-!   CALL OK(obj%GetTotalTopology() .EQ. 1_I4B, "GetTotalTopology")
-!   topo = obj%GetElemTopology()
-!   CALL OK(topo(1) .EQ. TypeElemNameOpt%quadrangle, "topologies")
-!   topo = obj%GetTotalElementsTopologyWise()
-!   CALL OK(ALL(topo .EQ. [0, 0, 0, 4, 0, 0, 0, 0]), &
-!     "GetTotalElementsTopologyWise")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetElemTopology1]], [[obj_GetElemTopology2]],
 !   [[obj_GetElemTopologyIndx]], [[obj_GetTotalTopology]],
@@ -2178,9 +1782,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
     INTEGER(I4B) :: ans
     !! element name, for example Quadrangle4
@@ -2195,52 +1799,11 @@ END INTERFACE
 ! date: 2024-04-18
 ! summary: Get a copy of the element data
 !
-! Copy the element data of an element in elemdata.
+! Copies the data of one element into `elemdata`.
+! Changing `elemdata` does not change the mesh.
+! Use [[obj_GetElemDataPointer]] to access the data without a copy.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ElemData_Class, ONLY: ElemData_
-!   USE ElemData_Class, ONLY: Elemdata_globalElemNum
-!   USE ElemData_Class, ONLY: Elemdata_localElemNum
-!   USE ElemData_Class, ONLY: Elemdata_Meshid
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(ElemData_) :: elemdata
-!   TYPE(ElemData_), POINTER :: ptr
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%GetElemData(elemdata=elemdata, globalElement=15_I4B)
-!   CALL OK(Elemdata_globalElemNum(elemdata) .EQ. 15_I4B, "global number")
-!   CALL OK(Elemdata_localElemNum(elemdata) .EQ. 3_I4B, "local number")
-!   CALL OK(Elemdata_Meshid(elemdata) .EQ. 1_I4B, "mesh id")
-!
-!   ptr => obj%GetElemDataPointer(globalElement=3_I4B, islocal=.TRUE.)
-!   CALL OK(Elemdata_globalElemNum(ptr) .EQ. 15_I4B, "pointer")
-!   ptr => NULL()
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! Pass `islocal=.TRUE.` when `globalElement` is a local element number.
 !
 ! See also: [[obj_GetElemDataPointer]]
 
@@ -2251,9 +1814,9 @@ INTERFACE
     TYPE(ElemData_), INTENT(INOUT) :: elemdata
     !! copy of the element data
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
   END SUBROUTINE obj_GetElemData
 END INTERFACE
@@ -2266,11 +1829,18 @@ END INTERFACE
 ! date: 2024-04-18
 ! summary: Get a pointer to the element data
 !
-! Returns the pointer to the element data of the element.
+! Returns a pointer to the data of one element.
+! The pointer refers to the data stored in the mesh, not to a copy.
+!
+! @warning
+! Changing the data through the pointer changes the mesh.
+! Do not use the pointer after you deallocate the mesh.
+! @endwarning
+!
+! Pass `islocal=.TRUE.` when `globalElement` is a local element number.
 !
 ! Returns:
-!   ans : TYPE(ElemData_), pointer - pointer to the element data of the
-!     element
+!   ans : pointer to `ElemData_` - the element data
 !
 ! See also: [[obj_GetElemData]]
 
@@ -2280,9 +1850,9 @@ INTERFACE
     CLASS(AbstractMesh_), TARGET, INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
     TYPE(ElemData_), POINTER :: ans
     !! pointer to the element data of the element
@@ -2297,45 +1867,12 @@ END INTERFACE
 ! date: 2024-01-25
 ! summary: Get the number of nodes in an element
 !
-! Returns the number of nodes of the element.
+! Returns the number of nodes of one element.
+!
+! Pass `islocal=.TRUE.` when `globalElement` is a local element number.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of nodes of the element
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%GetNNE(13_I4B) .EQ. 4_I4B, "global element 13")
-!   CALL OK(obj%GetNNE(1_I4B, islocal=.TRUE.) .EQ. 4_I4B, &
-!     "local element 1")
-!   CALL OK(obj%GetMaxNNE() .EQ. 4_I4B, "GetMaxNNE")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetMaxNNE]]
 
@@ -2344,9 +1881,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
     INTEGER(I4B) :: ans
     !! number of nodes of the element
@@ -2361,7 +1898,7 @@ END INTERFACE
 ! date: 2024-01-25
 ! summary: Get the maximum number of nodes in an element
 !
-! Returns the largest number of nodes of an element of the mesh.
+! Returns the largest number of nodes of any element in the mesh.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - largest number of nodes of an element of the mesh
@@ -2385,50 +1922,15 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the total number of elements
 !
-! GetTotalElements is a generic method: without arguments it returns the
-! number of elements of the mesh (also Size and GetTotalCells); with meshid it
-! returns the number of active elements of these mesh ids.
+! Returns the number of elements in the mesh.
+! The count includes all elements, active or not.
+! The bindings `Size`, `GetTotalCells` and `GetTotalElements` call this
+! function.
+! To count the active elements of some mesh ids, call
+! `GetTotalElements` with `meshid`.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of elements of the mesh
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%GetTotalElements() .EQ. 4_I4B, "whole mesh")
-!   CALL OK(obj%SIZE() .EQ. 4_I4B, "Size")
-!   CALL OK(obj%GetTotalCells() .EQ. 4_I4B, "GetTotalCells")
-!   CALL OK(obj%GetTotalElements(meshid=1_I4B) .EQ. 4_I4B, "meshid=1")
-!   CALL OK(obj%GetTotalElements(meshid=[1_I4B]) .EQ. 4_I4B, &
-!     "meshid=[1]")
-!   CALL OK(obj%GetTotalElements(meshid=2_I4B) .EQ. 0_I4B, "meshid=2")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetTotalElements2]], [[obj_GetTotalElements3]]
 
@@ -2449,12 +1951,13 @@ END INTERFACE
 ! date: 2024-07-17
 ! summary: Get the number of elements of a mesh id
 !
-! Returns the number of active elements with mesh id meshid.
+! Returns the number of active elements whose mesh id equals `meshid`.
+! The mesh id is the number of the entity that owns the element.
 !
 ! Returns:
-!   ans : INTEGER(I4B) - number of active elements with mesh id meshid
+!   ans : INTEGER(I4B) - number of active elements with mesh id `meshid`
 !
-! See also: [[obj_Size]]
+! See also: [[obj_Size]], [[obj_GetTotalElements3]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalElements2(obj, meshid) RESULT(ans)
@@ -2475,12 +1978,14 @@ END INTERFACE
 ! date: 2024-07-20
 ! summary: Get the number of elements of mesh ids
 !
-! Returns the number of active elements with a mesh id in meshid.
+! Returns the number of active elements whose mesh id is in `meshid`.
+! The mesh id is the number of the entity that owns the element.
 !
 ! Returns:
-!   ans : INTEGER(I4B) - number of active elements with a mesh id in meshid
+!   ans : INTEGER(I4B) - number of active elements with a mesh id in
+!     `meshid`
 !
-! See also: [[obj_Size]]
+! See also: [[obj_Size]], [[obj_GetTotalElements2]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalElements3(obj, meshid) RESULT(ans)
@@ -2501,60 +2006,15 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the element numbers of the mesh
 !
-! GetElemNum returns the global (or local) element numbers of all elements, or
-! of the elements of a mesh id. GetElemNum_ does the same without allocation
-! (also for a list of mesh ids).
+! Returns the numbers of all elements of the mesh.
+! By default these are global element numbers.
+! Pass `islocal=.TRUE.` to get local element numbers.
+!
+! `GetElemNum` has a second form that takes a mesh id.
+! The `GetElemNum_` forms fill a caller-owned array and do not allocate.
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - element numbers
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: elems(:)
-!   INTEGER(I4B) :: buf(10), tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   elems = obj%GetElemNum()
-!   CALL OK(ALL(elems .EQ. [13, 14, 15, 16]), "global")
-!   elems = obj%GetElemNum(islocal=.TRUE.)
-!   CALL OK(ALL(elems .EQ. [1, 2, 3, 4]), "local")
-!   elems = obj%GetElemNum(meshid=1_I4B)
-!   CALL OK(ALL(elems .EQ. [13, 14, 15, 16]), "meshid")
-!
-!   CALL obj%GetElemNum_(islocal=.FALSE., ans=buf, tsize=tsize)
-!   CALL OK(ALL(buf(1:tsize) .EQ. [13, 14, 15, 16]), "GetElemNum_")
-!   CALL obj%GetElemNum_(meshid=1_I4B, islocal=.TRUE., ans=buf, &
-!     tsize=tsize)
-!   CALL OK(ALL(buf(1:tsize) .EQ. [1, 2, 3, 4]), "GetElemNum_ meshid")
-!   CALL obj%GetElemNum_(meshid=[1_I4B], islocal=.FALSE., ans=buf, &
-!     tsize=tsize)
-!   CALL OK(tsize .EQ. 4_I4B, "GetElemNum_ meshid(:)")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetElemNum2]], [[obj_GetElemNum1_]], [[obj_GetElemNum2_]],
 !   [[obj_GetElemNum3_]]
@@ -2564,7 +2024,7 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, local element numbers are returned; default is false
+    !! if true, the result holds local element numbers; default is false
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! element numbers
   END FUNCTION obj_GetElemNum1
@@ -2578,12 +2038,15 @@ END INTERFACE
 ! date: 2024-07-17
 ! summary: Get the element numbers of a mesh id
 !
-! Returns the element numbers.
+! Returns the numbers of the active elements with mesh id `meshid`.
+! The mesh id is the number of the entity that owns the element.
+!
+! Pass `islocal=.TRUE.` to get local element numbers.
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - element numbers
 !
-! See also: [[obj_GetElemNum1]]
+! See also: [[obj_GetElemNum1]], [[obj_GetElemNum2_]]
 
 INTERFACE
   MODULE FUNCTION obj_GetElemNum2(obj, meshid, islocal) RESULT(ans)
@@ -2592,7 +2055,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: meshid
     !! mesh id (entity number) of the elements
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, local element numbers are returned; default is false
+    !! if true, the result holds local element numbers; default is false
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! element numbers
   END FUNCTION obj_GetElemNum2
@@ -2604,22 +2067,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-22
-! summary: Get the element numbers without allocation
+! summary: Get the element numbers of the mesh, without allocation
 !
-! See GetElemNum.
+! Writes the element numbers of all elements into `ans`.
+! Pass `islocal=.TRUE.` to get local element numbers.
+! `tsize` returns the number of entries written.
 !
-! See also: [[obj_GetElemNum1]]
+! @note
+! `ans` must hold at least one entry for each element of the mesh.
+! @endnote
+!
+! See also: [[obj_GetElemNum1]], [[obj_GetElemNum2_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetElemNum1_(obj, islocal, ans, tsize)
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, local element numbers are returned
+    !! if true, `ans` holds local element numbers
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! element numbers, size must be at least tsize
+    !! element numbers, `SIZE(ans)` must be at least `tsize`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written in ans
+    !! number of entries written in `ans`
   END SUBROUTINE obj_GetElemNum1_
 END INTERFACE
 
@@ -2629,11 +2098,17 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-22
-! summary: Get the element numbers of a mesh id
+! summary: Get the element numbers of a mesh id, without allocation
 !
-! See GetElemNum.
+! Writes the element numbers of the active elements with mesh id
+! `meshid` into `ans`.
+! `tsize` returns the number of entries written.
 !
-! See also: [[obj_GetElemNum1]]
+! @note
+! `ans` must be large enough for all selected elements.
+! @endnote
+!
+! See also: [[obj_GetElemNum2]], [[obj_GetElemNum3_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetElemNum2_(obj, meshid, islocal, ans, tsize)
@@ -2642,11 +2117,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: meshid
     !! mesh id (entity number)
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, local element numbers are returned
+    !! if true, `ans` holds local element numbers
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! element numbers, size must be at least tsize
+    !! element numbers, `SIZE(ans)` must be at least `tsize`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written in ans
+    !! number of entries written in `ans`
   END SUBROUTINE obj_GetElemNum2_
 END INTERFACE
 
@@ -2656,11 +2131,18 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-22
-! summary: Get the element numbers of mesh ids
+! summary: Get the element numbers of mesh ids, without allocation
 !
-! See GetElemNum.
+! Writes the element numbers of the active elements whose mesh id is in
+! `meshid` into `ans`.
+! The numbers of each mesh id follow one after another.
+! `tsize` returns the number of entries written.
 !
-! See also: [[obj_GetElemNum1]]
+! @note
+! `ans` must be large enough for all selected elements.
+! @endnote
+!
+! See also: [[obj_GetElemNum2]], [[obj_GetElemNum2_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetElemNum3_(obj, meshid, islocal, ans, tsize)
@@ -2669,11 +2151,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: meshid(:)
     !! mesh ids (entity numbers)
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, local element numbers are returned
+    !! if true, `ans` holds local element numbers
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! element numbers, size must be at least tsize
+    !! element numbers, `SIZE(ans)` must be at least `tsize`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written in ans
+    !! number of entries written in `ans`
   END SUBROUTINE obj_GetElemNum3_
 END INTERFACE
 
@@ -2685,45 +2167,13 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the bounding entities of the mesh
 !
-! Return the entities of dimension xidim - 1 which bound the entities of the
-! mesh, sorted by entity number. The sign gives the orientation.
+! Returns the numbers of the entities that bound the entities of the
+! mesh.
+! The sign of a number gives the orientation.
+! The result is empty if the mesh has no bounding entities.
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - bounding entity numbers
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: ent(:)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   ent = obj%GetBoundingEntity()
-!   CALL OK(ALL(ent .EQ. [1, -2, -3, 4]), "GetBoundingEntity")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 
 INTERFACE
   MODULE FUNCTION obj_GetBoundingEntity(obj) RESULT(ans)
@@ -2742,61 +2192,15 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the global node numbers of the mesh
 !
-! GetNptrs returns the global node numbers of all nodes (in local node order,
-! which is sorted), or of the elements of a mesh id (in the order of the
-! connectivity). GetNptrs_ does the same without allocation, and can also
-! return the nodes of a list of elements (in the order of the connectivity,
-! without duplicates).
+! Returns the global node numbers of all nodes of the mesh.
+! The nodes follow the local node order.
+!
+! `GetNptrs` has a second form that takes a mesh id.
+! The `GetNptrs_` forms fill a caller-owned array and do not allocate.
+! `GetNptrs_` can also return the nodes of a list of elements.
 !
 ! Returns:
-!   ans(obj%tNodes) : INTEGER(I4B) - global node numbers, SIZE(ans) = number
-!     of nodes
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: nodes(:)
-!   INTEGER(I4B) :: buf(20), tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   nodes = obj%GetNptrs()
-!   CALL OK(ALL(nodes .EQ. [1, 2, 3, 4, 5, 6, 7, 8, 9]), "whole mesh")
-!   nodes = obj%GetNptrs(meshid=1_I4B)
-!   CALL OK(ALL(nodes .EQ. [1, 5, 9, 7, 6, 3, 2, 8, 4]), "meshid")
-!
-!   CALL obj%GetNptrs_(ans=buf, tsize=tsize)
-!   CALL OK(tsize .EQ. 9_I4B, "GetNptrs_")
-!   CALL obj%GetNptrs_(meshid=1_I4B, ans=buf, tsize=tsize)
-!   CALL OK(tsize .EQ. 9_I4B, "GetNptrs_ meshid")
-!   CALL obj%GetNptrs_(globalElement=[13_I4B, 16_I4B], ans=buf, &
-!     tsize=tsize)
-!   CALL OK(ALL(buf(1:tsize) .EQ. [1, 5, 9, 7, 8, 4, 6]), &
-!     "GetNptrs_ elements")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+!   ans : INTEGER(I4B) array of size `obj%tNodes` - global node numbers
 !
 ! See also: [[obj_GetNptrs2]], [[obj_GetNptrs1_]], [[obj_GetNptrs2_]],
 !   [[obj_GetNptrs3_]]
@@ -2818,12 +2222,15 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the global node numbers of a mesh id
 !
-! Returns the global node numbers.
+! Returns the global node numbers of the active elements with mesh id
+! `meshid`.
+! A node shared by several elements appears once.
+! The nodes follow the order of the element connectivity.
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global node numbers
 !
-! See also: [[obj_GetNptrs1]]
+! See also: [[obj_GetNptrs1]], [[obj_GetNptrs2_]]
 
 INTERFACE
   MODULE FUNCTION obj_GetNptrs2(obj, meshid) RESULT(ans)
@@ -2842,20 +2249,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-03-29
-! summary: Get the global node numbers without allocation
+! summary: Get the global node numbers of the mesh, without allocation
 !
-! See GetNptrs.
+! Writes the global node numbers of all nodes into `ans`.
+! The nodes follow the local node order.
+! `tsize` returns the number of nodes written.
 !
-! See also: [[obj_GetNptrs1]]
+! @note
+! `ans` must hold at least `obj%tNodes` entries.
+! @endnote
+!
+! See also: [[obj_GetNptrs1]], [[obj_GetNptrs2_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNptrs1_(obj, ans, tsize)
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! global node numbers, size must be at least tsize
+    !! global node numbers, `SIZE(ans)` must be at least `tsize`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written in ans
+    !! number of entries written in `ans`
   END SUBROUTINE obj_GetNptrs1_
 END INTERFACE
 
@@ -2865,11 +2278,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-22
-! summary: Get the global node numbers of a mesh id
+! summary: Get the global node numbers of a mesh id, without allocation
 !
-! See GetNptrs.
+! Writes the global node numbers of the active elements with mesh id
+! `meshid` into `ans`.
+! A node shared by several elements appears once.
+! The nodes follow the order of the element connectivity.
+! `tsize` returns the number of nodes written.
 !
-! See also: [[obj_GetNptrs1]]
+! @note
+! `ans` must be large enough for all nodes of the mesh id.
+! @endnote
+!
+! See also: [[obj_GetNptrs2]], [[obj_GetNptrs1_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNptrs2_(obj, meshid, ans, tsize)
@@ -2878,9 +2299,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: meshid
     !! mesh id (entity number) of the elements
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! global node numbers, size must be at least tsize
+    !! global node numbers, `SIZE(ans)` must be at least `tsize`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written in ans
+    !! number of entries written in `ans`
   END SUBROUTINE obj_GetNptrs2_
 END INTERFACE
 
@@ -2892,7 +2313,14 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Get the global node numbers of a list of elements
 !
-! See GetNptrs.
+! Writes the global node numbers of the given elements into `ans`.
+! Each node appears once, even if several elements share it.
+! The nodes are in the order in which they are first found.
+! The routine skips inactive elements.
+!
+! @note
+! `ans` must be large enough to hold all distinct nodes of the elements.
+! @endnote
 !
 ! See also: [[obj_GetNptrs1]]
 
@@ -2901,14 +2329,14 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement(:)
-    !! global element numbers (local if islocal is true)
+    !! element numbers, local numbers if `islocal` is true
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! global node numbers, size must be at least tsize
+    !! global node numbers, `SIZE(ans)` must be at least `tsize`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written in ans
+    !! number of entries written in `ans`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` holds local element numbers.
+    !! Default is false.
   END SUBROUTINE obj_GetNptrs3_
 END INTERFACE
 
@@ -2920,64 +2348,13 @@ END INTERFACE
 ! date: 2024-06-10
 ! summary: Get the global nodes in a bounding box
 !
-! The kdtree is initiated if needed. The nodes within the radius of the box
-! (from its center) are found first. If isStrict is true (default) only the
-! nodes inside or on the box are kept. GetElemNumberInBox returns the elements
-! around the nodes in the box.
+! Returns the global numbers of the nodes that lie in `box`.
+! The routine reallocates `nptrs` to the number of nodes found.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: BoundingBox_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE BoundingBox_Method, ONLY: BoundingBoxInitiate => Initiate
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE SortUtility, ONLY: Sort
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(BoundingBox_) :: box
-!   INTEGER(I4B), ALLOCATABLE :: nodes(:), elems(:)
-!   INTEGER(I4B) :: buf(20), buf2(20), tnodes, telems
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL BoundingBoxInitiate(obj=box, nsd=3_I4B, &
-!     lim=[-0.1_DFP, 0.6_DFP, -0.1_DFP, &
-!     0.6_DFP, -0.1_DFP, 0.1_DFP])
-!
-!   CALL obj%GetNptrsInBox(box=box, nptrs=nodes)
-!   CALL OK(ALL(Sort(nodes) .EQ. [1, 5, 7, 9]), "GetNptrsInBox")
-!   CALL obj%GetNptrsInBox_(box=box, nptrs=buf, tnodes=tnodes)
-!   CALL OK(tnodes .EQ. 4_I4B, "GetNptrsInBox_")
-!
-!   CALL obj%GetElemNumberInBox(box=box, elemNumber=elems)
-!   CALL OK(ALL(elems .EQ. [13, 14, 15, 16]), "GetElemNumberInBox")
-!   CALL obj%GetElemNumberInBox_(box=box, elemNumber=buf2, &
-!     tElements=telems, nptrs=buf, &
-!     tnodes=tnodes)
-!   CALL OK(telems .EQ. 4_I4B .AND. tnodes .EQ. 4_I4B, &
-!     "GetElemNumberInBox_")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! The routine builds the kd-tree of the mesh nodes if it does not exist.
+! It first finds the nodes within the radius of the box from its center.
+! If `isStrict` is true, it drops the nodes outside the box.
+! If `isStrict` is false, it returns all nodes found within that radius.
 !
 ! See also: [[obj_GetNptrsInBox_]], [[obj_GetElemNumberInBox]],
 !   [[obj_GetElemNumberInBox_]]
@@ -2987,11 +2364,12 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: nptrs(:)
-    !! global node numbers in the box, it is reallocated
+    !! global node numbers in the box, reallocated by the routine
     TYPE(BoundingBox_), INTENT(IN) :: box
     !! bounding box
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isStrict
-    !! if true (default), only nodes inside or on the box are returned
+    !! if true, the routine drops the nodes outside the box.
+    !! Default is true.
   END SUBROUTINE obj_GetNptrsInBox
 END INTERFACE
 
@@ -3003,7 +2381,13 @@ END INTERFACE
 ! date: 2024-06-10
 ! summary: Get the global nodes in a bounding box without allocation
 !
-! See GetNptrsInBox.
+! Writes the global numbers of the nodes in `box` into `nptrs`.
+! It never allocates. `tnodes` returns the number of nodes found.
+! The rules for `isStrict` are the same as in [[obj_GetNptrsInBox]].
+!
+! @note
+! `nptrs` must be able to hold all nodes of the mesh.
+! @endnote
 !
 ! See also: [[obj_GetNptrsInBox]]
 
@@ -3014,12 +2398,13 @@ INTERFACE
     TYPE(BoundingBox_), INTENT(IN) :: box
     !! bounding box
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! global node numbers in the box, size must be at least the number of
-    !! nodes of the mesh
+    !! global node numbers in the box, `SIZE(nptrs)` must be at least
+    !! the number of nodes of the mesh
     INTEGER(I4B), INTENT(INOUT) :: tnodes
-    !! number of nodes found
+    !! number of nodes found, the routine sets it
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isStrict
-    !! if true (default), only nodes inside or on the box are returned
+    !! if true, the routine drops the nodes outside the box.
+    !! Default is true.
   END SUBROUTINE obj_GetNptrsInBox_
 END INTERFACE
 
@@ -3031,8 +2416,10 @@ END INTERFACE
 ! date: 2026-07-03
 ! summary: Get the elements around nodes in a box
 !
-! Return the global elements around the nodes in the box (sorted, without
-! duplicates). See GetNptrsInBox.
+! Returns the global numbers of the elements that contain the nodes in
+! `box`. Nodes outside the box do not count.
+! Each element appears once.
+! The routine reallocates `elemNumber` to the number of elements found.
 !
 ! See also: [[obj_GetNptrsInBox]]
 
@@ -3041,7 +2428,7 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: elemNumber(:)
-    !! global element numbers, it is reallocated
+    !! global element numbers, reallocated by the routine
     TYPE(BoundingBox_), INTENT(IN) :: box
     !! bounding box
   END SUBROUTINE obj_GetElemNumberInBox
@@ -3055,9 +2442,16 @@ END INTERFACE
 ! date: 2026-07-03
 ! summary: Get the elements around nodes in a box without allocation
 !
-! See GetElemNumberInBox.
+! Writes the global numbers of the elements that contain the nodes in
+! `box` into `elemNumber`. It never allocates.
+! Nodes outside the box do not count.
+! The routine also returns these nodes in `nptrs`.
 !
-! See also: [[obj_GetNptrsInBox]]
+! @note
+! `nptrs` must be able to hold all nodes of the mesh.
+! @endnote
+!
+! See also: [[obj_GetElemNumberInBox]], [[obj_GetNptrsInBox]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetElemNumberInBox_(obj, box, elemNumber, &
@@ -3067,12 +2461,13 @@ INTERFACE
     TYPE(BoundingBox_), INTENT(IN) :: box
     !! bounding box
     INTEGER(I4B), INTENT(INOUT) :: elemNumber(:)
-    !! global element numbers, size must be at least tElements
+    !! global element numbers, `SIZE(elemNumber)` must be at least
+    !! `tElements`
     INTEGER(I4B), INTENT(OUT) :: tElements
     !! number of elements found
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! global node numbers in the box, size must be at least the number of
-    !! nodes of the mesh
+    !! global node numbers in the box, `SIZE(nptrs)` must be at least
+    !! the number of nodes of the mesh
     INTEGER(I4B), INTENT(OUT) :: tNodes
     !! number of nodes found
   END SUBROUTINE obj_GetElemNumberInBox_
@@ -3086,7 +2481,8 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the global numbers of internal nodes
 !
-! Internal nodes are nodes which are not boundary nodes.
+! Returns the global numbers of all internal nodes of the mesh.
+! An internal node is a node that is not a boundary node.
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global numbers of the internal nodes
@@ -3110,7 +2506,13 @@ END INTERFACE
 ! date: 2024-03-29
 ! summary: Get the global numbers of internal nodes without allocation
 !
-! See GetInternalNptrs.
+! Writes the global numbers of all internal nodes into `nptrs`.
+! It never allocates.
+!
+! @note
+! `SIZE(nptrs)` must be at least the number of internal nodes.
+! Use `GetTotalInternalNodes` to get this number.
+! @endnote
 !
 ! See also: [[obj_GetInternalNptrs]]
 
@@ -3119,8 +2521,8 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! global numbers of internal nodes, size must be at least
-    !! GetTotalInternalNodes()
+    !! global numbers of the internal nodes, `SIZE(nptrs)` must be at
+    !! least the number of internal nodes
   END SUBROUTINE obj_GetInternalNptrs_
 END INTERFACE
 
@@ -3132,7 +2534,8 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the global numbers of boundary nodes
 !
-! Boundary nodes are all nodes which are not internal nodes.
+! Returns the global numbers of all boundary nodes of the mesh.
+! A boundary node is a node that is not an internal node.
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global numbers of the boundary nodes
@@ -3156,57 +2559,11 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Returns true if a node is a boundary node
 !
-! The nodes of the boundary facets are boundary nodes. They are marked when
-! the element to elements data is initiated (by Initiate). All other nodes are
-! internal nodes.
+! Returns true if the node is not an internal node.
+! The node number is a global number, unless `islocal` is true.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the node is not an internal node
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: nodes(:)
-!   INTEGER(I4B) :: buf(1)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%IsBoundaryNode(1_I4B), "node 1")
-!   CALL OK(.NOT. obj%IsBoundaryNode(9_I4B), "node 9")
-!   CALL OK(obj%GetTotalBoundaryNodes() .EQ. 8_I4B, &
-!     "GetTotalBoundaryNodes")
-!   CALL OK(obj%GetTotalInternalNodes() .EQ. 1_I4B, &
-!     "GetTotalInternalNodes")
-!   nodes = obj%GetBoundaryNptrs()
-!   CALL OK(ALL(nodes .EQ. [1, 2, 3, 4, 5, 6, 7, 8]), "GetBoundaryNptrs")
-!   nodes = obj%GetInternalNptrs()
-!   CALL OK(ALL(nodes .EQ. [9]), "GetInternalNptrs")
-!   CALL obj%GetInternalNptrs_(nptrs=buf)
-!   CALL OK(buf(1) .EQ. 9_I4B, "GetInternalNptrs_")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetBoundaryNptrs]], [[obj_GetInternalNptrs]],
 !   [[obj_GetTotalBoundaryNodes]], [[obj_GetTotalInternalNodes]]
@@ -3216,10 +2573,10 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number, or local node number if islocal is true
+    !! node number, a local number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` is a local node number.
+    !! Default is false.
     LOGICAL(LGT) :: ans
     !! true if the node is not an internal node
   END FUNCTION obj_isBoundaryNode
@@ -3233,54 +2590,15 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Returns true if a node is present in the mesh
 !
-! IsNodePresent checks one node or a list of nodes. GetNodeMask,
-! IsAnyNodePresent and IsAllNodePresent also check the presence of nodes.
+! Checks one node.
+! If `islocal` is true, the node number is a local number.
+! The node is present when this number lies between 1 and the number of
+! nodes of the mesh.
+! Otherwise, the node is present when its global number belongs to the
+! mesh.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the node is present
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE GlobalData, ONLY: LGT
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   LOGICAL(LGT) :: mask(10)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%IsNodePresent(9_I4B), "node 9")
-!   CALL OK(.NOT. obj%IsNodePresent(10_I4B), "node 10")
-!   CALL OK(ALL(obj%IsNodePresent([1_I4B, 10_I4B]) .EQV. &
-!     [.TRUE., .FALSE.]), "nodes 1 and 10")
-!   CALL OK(obj%IsAnyNodePresent([10_I4B, 11_I4B, 2_I4B]), &
-!     "IsAnyNodePresent")
-!   CALL OK(.NOT. obj%IsAllNodePresent([1_I4B, 2_I4B, 10_I4B]), &
-!     "IsAllNodePresent")
-!   CALL obj%GetNodeMask(mask=mask)
-!   CALL OK(ALL(mask(1:9)) .AND. .NOT. mask(10), "GetNodeMask")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_isNodePresent2]], [[obj_GetNodeMask]],
 !   [[obj_isAnyNodePresent]], [[obj_isAllNodePresent]]
@@ -3290,10 +2608,10 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number, or local node number if islocal is true
+    !! node number, a local number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` is a local node number.
+    !! Default is false.
     LOGICAL(LGT) :: ans
     !! true if the node is present
   END FUNCTION obj_isNodePresent1
@@ -3307,12 +2625,11 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Returns true for each node present in the mesh
 !
-! Returns a logical array; ans(i) is true if globalNode(i) is present in the
-! mesh.
+! Checks each node of `globalNode` and returns one flag per node.
+! The flag `ans(i)` is true if `globalNode(i)` is present in the mesh.
 !
 ! Returns:
-!   ans(SIZE(globalNode)) : LOGICAL(LGT) - ans(i) is true if globalNode(i) is
-!     present
+!   ans : LOGICAL(LGT) array - one flag for each node in `globalNode`
 !
 ! See also: [[obj_isNodePresent1]]
 
@@ -3321,12 +2638,12 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! node numbers, local numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers.
+    !! Default is false.
     LOGICAL(LGT) :: ans(SIZE(globalNode))
-    !! ans(i) is true if globalNode(i) is present
+    !! `ans(i)` is true if `globalNode(i)` is present
   END FUNCTION obj_isNodePresent2
 END INTERFACE
 
@@ -3338,8 +2655,17 @@ END INTERFACE
 ! date: 2024-04-09
 ! summary: Get a mask of the nodes present in the mesh
 !
-! Set mask(i) to true for every global node i of the mesh, and false
-! otherwise. With local_nptrs, mask(local_nptrs(i)) is set instead.
+! Sets every entry of `mask` to false.
+! Then it sets `mask(i)` to true for each global node number `i` of the
+! mesh.
+!
+! If `local_nptrs` is present, the routine sets `mask(local_nptrs(i))`
+! instead.
+!
+! @note
+! `SIZE(mask)` must be at least the largest node number of the mesh.
+! `GetMaxNodeNumber` gives this number.
+! @endnote
 !
 ! See also: [[obj_isNodePresent1]]
 
@@ -3348,7 +2674,7 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     LOGICAL(LGT), INTENT(INOUT) :: mask(:)
-    !! mask, SIZE(mask) must be at least GetMaxNodeNumber()
+    !! mask, `SIZE(mask)` must be at least the largest node number
     INTEGER(I4B), INTENT(IN), OPTIONAL :: local_nptrs(:)
     !! map from a global node number to a mask entry
   END SUBROUTINE obj_GetNodeMask
@@ -3362,11 +2688,11 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Returns true if any of the nodes is present
 !
-! Returns true if at least one node of globalNode is present, and false
-! otherwise.
+! Returns true if at least one node of `globalNode` is present in the
+! mesh. Otherwise it returns false.
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true if at least one node of globalNode is present
+!   ans : LOGICAL(LGT) - true if at least one node is present
 !
 ! See also: [[obj_isNodePresent1]]
 
@@ -3375,12 +2701,12 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! node numbers, local numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers.
+    !! Default is false.
     LOGICAL(LGT) :: ans
-    !! true if at least one node of globalNode is present
+    !! true if at least one node of `globalNode` is present
   END FUNCTION obj_isAnyNodePresent
 END INTERFACE
 
@@ -3392,10 +2718,11 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Returns true if all the nodes are present
 !
-! Returns true if every node of globalNode is present, and false otherwise.
+! Returns true if every node of `globalNode` is present in the mesh.
+! Otherwise it returns false.
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true if every node of globalNode is present
+!   ans : LOGICAL(LGT) - true if every node is present
 !
 ! See also: [[obj_isNodePresent1]]
 
@@ -3404,12 +2731,12 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! node numbers, local numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers.
+    !! Default is false.
     LOGICAL(LGT) :: ans
-    !! true if every node of globalNode is present
+    !! true if every node of `globalNode` is present
   END FUNCTION obj_isAllNodePresent
 END INTERFACE
 
@@ -3421,48 +2748,14 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Returns true if an element is present
 !
-! A local element number is present if it is in 1 to the number of elements.
+! Returns true if the element belongs to the mesh.
+! A local element number is present if it lies between 1 and the number
+! of elements of the mesh.
+! A global element number is present if the mesh holds an element with
+! that number.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the element is present
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%IsElementPresent(13_I4B), "element 13")
-!   CALL OK(.NOT. obj%IsElementPresent(5_I4B), "element 5")
-!   CALL OK(.NOT. obj%IsElementPresent(17_I4B), "element 17")
-!   CALL OK(obj%IsElementPresent(4_I4B, islocal=.TRUE.), "local 4")
-!   CALL OK(.NOT. obj%IsElementPresent(5_I4B, islocal=.TRUE.), &
-!     "local 5")
-!   CALL OK(obj%IsElementActive(14_I4B), "IsElementActive")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_isElementActive]]
 
@@ -3472,10 +2765,10 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! element number, a local number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number.
+    !! Default is false.
     LOGICAL(LGT) :: ans
     !! true if the element is present
   END FUNCTION obj_isElementPresent
@@ -3489,48 +2782,13 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Returns true if an element is a boundary element
 !
-! A boundary element has a facet on the boundary of the mesh. Boundary
-! elements are marked when the element to elements data is initiated.
+! Returns true if the element is a boundary element or a domain boundary
+! element.
+! A boundary element has a facet on the boundary of the mesh.
+! The mesh sets this type when it initiates the element to elements data.
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true if the element is a boundary or domain boundary
-!     element
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%IsBoundaryElement(13_I4B), "IsBoundaryElement")
-!   CALL OK(obj%IsDomainBoundaryElement(16_I4B), &
-!     "IsDomainBoundaryElement")
-!   CALL OK(obj%GetTotalBoundaryElements() .EQ. 4_I4B, &
-!     "GetTotalBoundaryElements")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+!   ans : LOGICAL(LGT) - true if the element is a boundary element
 !
 ! See also: [[obj_isDomainBoundaryElement]], [[obj_GetTotalBoundaryElements]]
 
@@ -3540,10 +2798,10 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! element number, a local number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number.
+    !! Default is false.
     LOGICAL(LGT) :: ans
     !! true if the element is a boundary or domain boundary element
   END FUNCTION obj_isBoundaryElement
@@ -3557,12 +2815,12 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Returns true if an element is a domain boundary element
 !
-! A domain boundary element is a boundary element which is not connected to
-! another mesh. In a single mesh every boundary element is a domain boundary
-! element.
+! Returns true if the type of the element is `DOMAIN_BOUNDARY_ELEMENT`.
+! A domain boundary element is a boundary element that has no neighbour
+! in another mesh.
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true if the element type is DOMAIN_BOUNDARY_ELEMENT
+!   ans : LOGICAL(LGT) - true if the element is a domain boundary element
 !
 ! See also: [[obj_isBoundaryElement]]
 
@@ -3572,12 +2830,12 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! element number, a local number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number.
+    !! Default is false.
     LOGICAL(LGT) :: ans
-    !! true if the element type is DOMAIN_BOUNDARY_ELEMENT
+    !! true if the element is a domain boundary element
   END FUNCTION obj_isDomainBoundaryElement
 END INTERFACE
 
@@ -3589,11 +2847,16 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Returns true if a facet element is a domain boundary facet
 !
-! The facet elements must be initiated (InitiateFacetElements).
+! Returns true if the type of the facet element is
+! `DOMAIN_BOUNDARY_ELEMENT`.
+!
+! @note
+! The facet elements must exist before you call this function.
+! Create them with `InitiateFacetElements`.
+! @endnote
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true if the facet element type is
-!     DOMAIN_BOUNDARY_ELEMENT
+!   ans : LOGICAL(LGT) - true if the facet is a domain boundary facet
 !
 ! See also: [[obj_GetCellNumber]]
 
@@ -3605,7 +2868,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: facetElement
     !! facet element number
     LOGICAL(LGT) :: ans
-    !! true if the facet element type is DOMAIN_BOUNDARY_ELEMENT
+    !! true if the facet is a domain boundary facet
   END FUNCTION obj_isDomainFacetElement
 END INTERFACE
 
@@ -3617,7 +2880,8 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the number of internal nodes
 !
-! Returns the number of internal nodes.
+! Returns the number of internal nodes of the mesh.
+! An internal node is a node that is not a boundary node.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of internal nodes
@@ -3641,87 +2905,13 @@ END INTERFACE
 ! date: 2025-06-05
 ! summary: Get the number of vertex nodes
 !
-! Vertex nodes are the nodes of the linear element (the corners). For a linear
-! mesh all nodes are vertex nodes. GetTotalVertexNodes works for the whole
-! mesh, a mesh id, a list of elements, or one element.
+! Returns the number of vertex nodes of the whole mesh.
+! A vertex node is a corner node of the element.
+! For a mesh of linear elements, every node is a vertex node.
+! The routine counts each vertex node once, and skips inactive elements.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of vertex nodes of the mesh
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%GetTotalVertexNodes() .EQ. 9_I4B, "whole mesh")
-!   CALL OK(obj%GetTotalVertexNodes(meshid=1_I4B) .EQ. 9_I4B, "meshid")
-!   CALL OK(obj%GetTotalVertexNodes(globalElement=[13_I4B, 14_I4B]) &
-!     .EQ. 6_I4B, "elements 13 and 14")
-!   CALL OK(obj%GetTotalVertexNodes(globalElement=13_I4B, &
-!     islocal=.FALSE.) .EQ. 4_I4B, &
-!     "element 13")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/small_tri6_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B) :: iel
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%GetTotalNodes() .EQ. 37_I4B, "GetTotalNodes")
-!   CALL OK(obj%GetTotalVertexNodes() .EQ. 12_I4B, "GetTotalVertexNodes")
-!   iel = obj%GetGlobalElemNumber(1_I4B)
-!   CALL OK(obj%GetNNE(iel) .EQ. 6_I4B, "GetNNE")
-!   CALL OK(obj%GetTotalVertexNodes(globalElement=iel, islocal=.FALSE.) &
-!     .EQ. 3_I4B, "vertex nodes of an element")
-!   CALL OK(obj%GetOrder(globalElement=iel) .EQ. 2_I4B, "GetOrder")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetTotalVertexNodes2]], [[obj_GetTotalVertexNodes3]],
 !   [[obj_GetTotalVertexNodes4]], [[obj_GetTotalNodes1]]
@@ -3744,6 +2934,8 @@ END INTERFACE
 ! summary: Get the number of vertex nodes of a mesh id
 !
 ! Returns the number of vertex nodes in the elements of the mesh id.
+! A vertex node is a corner node of an element.
+! The routine counts each vertex node once and skips inactive elements.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of vertex nodes in the elements of the mesh id
@@ -3769,7 +2961,9 @@ END INTERFACE
 ! date: 2025-06-05
 ! summary: Get the number of vertex nodes of a list of elements
 !
-! Shared nodes are counted once.
+! Returns the number of vertex nodes in the elements of `globalElement`.
+! The routine counts a vertex node shared by several elements once.
+! It skips inactive elements.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of vertex nodes of the elements
@@ -3782,10 +2976,10 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement(:)
-    !! global element numbers (local if islocal is true)
+    !! element numbers, local numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` holds local element numbers.
+    !! Default is false.
     INTEGER(I4B) :: ans
     !! number of vertex nodes of the elements
   END FUNCTION obj_GetTotalVertexNodes3
@@ -3799,7 +2993,8 @@ END INTERFACE
 ! date: 2025-06-05
 ! summary: Get the number of vertex nodes of an element
 !
-! Returns the number of vertex nodes of the element.
+! Returns the number of vertex nodes of one element.
+! The routine does not check whether the element is active.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of vertex nodes of the element
@@ -3812,9 +3007,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! element number, a local number if `islocal` is true
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalElement is a local element number
+    !! if true, `globalElement` is a local element number
     INTEGER(I4B) :: ans
     !! number of vertex nodes of the element
   END FUNCTION obj_GetTotalVertexNodes4
@@ -3828,51 +3023,12 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the number of nodes in the mesh
 !
-! GetTotalNodes returns the number of nodes of the mesh, of the elements of a
-! mesh id, or of a list of elements. Shared nodes are counted once.
+! Returns the number of nodes of the whole mesh.
+! The generic `GetTotalNodes` also accepts a mesh id or a list of
+! elements, see the See also list.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of nodes of the mesh
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%GetTotalNodes() .EQ. 9_I4B, "whole mesh")
-!   CALL OK(obj%GetTotalNodes(meshid=1_I4B) .EQ. 9_I4B, "meshid=1")
-!
-!   ! nodes in elements 13 [1,5,9,7] and 14 [7,9,6,3]
-!   CALL OK(obj%GetTotalNodes(globalElement=[13_I4B, 14_I4B]) &
-!     .EQ. 6_I4B, "global elements 13 and 14")
-!   CALL OK(obj%GetTotalNodes(globalElement=[1_I4B, 2_I4B], &
-!     islocal=.TRUE.) .EQ. 6_I4B, &
-!     "local elements 1 and 2")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetTotalNodes2]], [[obj_GetTotalNodes3]],
 !   [[obj_GetTotalVertexNodes1]]
@@ -3895,6 +3051,7 @@ END INTERFACE
 ! summary: Get the number of nodes of a mesh id
 !
 ! Returns the number of nodes in the active elements of the mesh id.
+! The routine counts each node once.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of nodes in the active elements of the mesh id
@@ -3920,7 +3077,9 @@ END INTERFACE
 ! date: 2024-07-17
 ! summary: Get the number of nodes of a list of elements
 !
-! Returns the number of nodes of the active elements.
+! Returns the number of nodes in the active elements of `globalElement`.
+! The routine counts a node shared by several elements once.
+! It skips inactive elements.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of nodes of the active elements
@@ -3932,10 +3091,10 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement(:)
-    !! global element numbers (local if islocal is true)
+    !! element numbers, local numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` holds local element numbers.
+    !! Default is false.
     INTEGER(I4B) :: ans
     !! number of nodes of the active elements
   END FUNCTION obj_GetTotalNodes3
@@ -3949,8 +3108,9 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the number of faces in the mesh
 !
-! The faces are numbered by Initiate (volume and surface meshes) or
-! InitiateFaceConnectivity.
+! Returns the number of faces stored in the mesh.
+! `Initiate` numbers the faces of volume and surface meshes.
+! `InitiateFaceConnectivity` also numbers them.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of faces
@@ -3974,8 +3134,9 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the number of edges in the mesh
 !
-! The edges are numbered by InitiateEdgeConnectivity; before that the number
-! of edges is zero.
+! Returns the number of edges stored in the mesh.
+! `InitiateEdgeConnectivity` numbers the edges.
+! Before that call, the number of edges is zero.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of edges
@@ -4000,6 +3161,7 @@ END INTERFACE
 ! summary: Get the number of boundary nodes
 !
 ! Returns the number of nodes which are not internal nodes.
+! This is the total number of nodes minus the number of internal nodes.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of nodes which are not internal nodes
@@ -4023,7 +3185,8 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the number of boundary elements
 !
-! Returns the number of boundary and domain boundary elements.
+! Returns the number of boundary elements.
+! The count includes domain boundary elements.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of boundary and domain boundary elements
@@ -4047,64 +3210,11 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the bounding box of the mesh
 !
-! GetBoundingBox returns the smallest box which contains all nodes of the
-! mesh. With nodes, the box of the given node coordinates (only the columns of
-! the nodes of the mesh) is returned.
+! Returns the smallest box that contains all nodes of the mesh.
+! The box is always three-dimensional.
 !
 ! Returns:
-!   ans : TYPE(BoundingBox_) - bounding box of the nodes of the mesh
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: BoundingBox_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE BoundingBox_Method, ONLY: OPERATOR(.Xmax.)
-!   USE BoundingBox_Method, ONLY: OPERATOR(.Xmin.)
-!   USE BoundingBox_Method, ONLY: OPERATOR(.Ymax.)
-!   USE BoundingBox_Method, ONLY: OPERATOR(.Ymin.)
-!   USE BoundingBox_Method, ONLY: OPERATOR(.Zmax.)
-!   USE BoundingBox_Method, ONLY: OPERATOR(.Zmin.)
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: DFP
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
-!   TYPE(BoundingBox_) :: box
-!   REAL(DFP), ALLOCATABLE :: xij(:, :)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   box = obj%GetBoundingBox()
-!   CALL OK(ABS(.Xmin.box) .LT. tol, "Xmin")
-!   CALL OK(ABS((.Xmax.box) - 1.0_DFP) .LT. tol, "Xmax")
-!   CALL OK(ABS(.Ymin.box) .LT. tol, "Ymin")
-!   CALL OK(ABS((.Ymax.box) - 1.0_DFP) .LT. tol, "Ymax")
-!   CALL OK(ABS(.Zmin.box) .LT. tol, "Zmin")
-!   CALL OK(ABS(.Zmax.box) .LT. tol, "Zmax")
-!
-!   CALL obj%GetNodeCoord(nodeCoord=xij, hdf5=meshfile, group="")
-!   box = obj%GetBoundingBox(nodes=xij)
-!   CALL OK(ABS((.Xmax.box) - 1.0_DFP) .LT. tol, "box of nodes")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+!   ans : `BoundingBox_` - bounding box of the nodes of the mesh
 !
 ! See also: [[obj_GetBoundingBox2]], [[obj_SetBoundingBox1]]
 
@@ -4125,10 +3235,12 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the bounding box of node coordinates
 !
-! See GetBoundingBox.
+! Returns the bounding box of the node coordinates in `nodes`.
+! It skips nodes that do not belong to the mesh.
+! The box has the same dimension as the number of rows of `nodes`.
 !
 ! Returns:
-!   ans : TYPE(BoundingBox_) - bounding box of the nodes of the mesh
+!   ans : `BoundingBox_` - bounding box of the nodes of the mesh
 !
 ! See also: [[obj_GetBoundingBox1]]
 
@@ -4138,10 +3250,10 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     REAL(DFP), INTENT(IN) :: nodes(:, :)
-    !! node coordinates in xiJ format, column i is global node i (or
-    !! local_nptrs(i))
+    !! node coordinates, one column per node. Column `i` is global node
+    !! `i`, or global node `j` with `local_nptrs(j) = i`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: local_nptrs(:)
-    !! map from a global node number to a column of nodes
+    !! map from a global node number to a column of `nodes`
     TYPE(BoundingBox_) :: ans
     !! bounding box of the nodes of the mesh
   END FUNCTION obj_GetBoundingBox2
@@ -4155,56 +3267,19 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the connectivity of an element
 !
-! Return the vertex connectivity (global node numbers) of an element. With opt
-! the connectivity can be the edges (E), faces (F), cell (C), or all of them
-! (A, in the order V, E, F, C). Edges are numbered by
-! InitiateEdgeConnectivity, faces by Initiate.
+! Returns the connectivity of an element as an allocated vector.
+! By default it holds the global vertex numbers of the element.
+!
+! `opt` selects the connectivity. The values are `"V"` (vertices, the
+! default), `"E"` (edges), `"F"` (faces), `"C"` (cell) and `"A"` (all).
+! With `"A"` the entries come in the order vertices, edges, faces, cell.
+!
+! @note
+! Call `InitiateEdgeConnectivity` before you ask for edges.
+! @endnote
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - connectivity of the element
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: con(:)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   con = obj%GetConnectivity(globalElement=13_I4B)
-!   CALL OK(SIZE(con) .EQ. 4_I4B, "size of connectivity")
-!   CALL OK(ALL(con .EQ. [1, 5, 9, 7]), "global element 13")
-!
-!   ! local element 2 is global element 14
-!   con = obj%GetConnectivity(globalElement=2_I4B, islocal=.TRUE.)
-!   CALL OK(ALL(con .EQ. [7, 9, 6, 3]), "local element 2")
-!
-!   ! opt="V" (vertex) is the default
-!   con = obj%GetConnectivity(globalElement=16_I4B, opt="V")
-!   CALL OK(ALL(con .EQ. [9, 8, 4, 6]), "opt=V")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetConnectivity1_]], [[obj_GetConnectivity2_]]
 
@@ -4214,14 +3289,13 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! connectivity of the element
     CHARACTER(*), INTENT(IN), OPTIONAL :: opt
-    !! connectivity: V vertex (default), E edges, F faces, C cell, A all
+    !! `"V"` vertex (default), `"E"` edges, `"F"` faces, `"C"` cell, `"A"` all
   END FUNCTION obj_GetConnectivity
 END INTERFACE
 
@@ -4233,68 +3307,18 @@ END INTERFACE
 ! date: 2024-04-12
 ! summary: Get the connectivity of an element
 !
-! GetConnectivity_ is a generic method. With ans and tsize it works like
-! GetConnectivity without allocation. With cellCon, faceCon, edgeCon and
-! nodeCon it returns all connectivities in separate vectors.
+! Writes the connectivity of an element into the array `ans`.
+! This method does not allocate memory.
+! It returns the same values as [[obj_GetConnectivity]].
 !
-! Examples
+! `opt` selects the connectivity. The values are `"V"` (vertices, the
+! default), `"E"` (edges), `"F"` (faces), `"C"` (cell) and `"A"` (all).
+! With `"A"` the entries come in the order vertices, edges, faces, cell.
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: con(:)
-!   INTEGER(I4B) :: buf(20), cellCon(2), faceCon(10), edgeCon(10)
-!   INTEGER(I4B) :: nodeCon(10), tsize, tcell, tface, tedge, tnode
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%InitiateEdgeConnectivity()
-!   con = obj%GetConnectivity(globalElement=13_I4B, opt="E")
-!   CALL OK(SIZE(con) .EQ. 4_I4B, "opt=E")
-!   con = obj%GetConnectivity(globalElement=13_I4B, opt="F")
-!   CALL OK(SIZE(con) .EQ. 4_I4B, "opt=F")
-!   con = obj%GetConnectivity(globalElement=13_I4B, opt="C")
-!   CALL OK(ALL(con .EQ. [13]), "opt=C")
-!   con = obj%GetConnectivity(globalElement=13_I4B, opt="A")
-!   CALL OK(SIZE(con) .EQ. 13_I4B, "opt=A")
-!   CALL OK(ALL(con(1:4) .EQ. [1, 5, 9, 7]) .AND. con(13) .EQ. 13_I4B, &
-!     "opt=A: vertices first, cell last")
-!
-!   CALL obj%GetConnectivity_(globalElement=13_I4B, ans=buf, &
-!     tsize=tsize, opt="V")
-!   CALL OK(ALL(buf(1:tsize) .EQ. [1, 5, 9, 7]), "GetConnectivity_")
-!
-!   CALL obj%GetConnectivity_(cellCon=cellCon, faceCon=faceCon, &
-!     edgeCon=edgeCon, nodeCon=nodeCon, &
-!     tCellCon=tcell, tFaceCon=tface, &
-!     tEdgeCon=tedge, tNodeCon=tnode, &
-!     globalElement=13_I4B)
-!   CALL OK(tcell .EQ. 1_I4B .AND. tface .EQ. 4_I4B .AND. &
-!     tedge .EQ. 4_I4B .AND. tnode .EQ. 4_I4B, "sizes")
-!   CALL OK(cellCon(1) .EQ. 13_I4B, "cellCon")
-!   CALL OK(ALL(nodeCon(1:4) .EQ. [1, 5, 9, 7]), "nodeCon")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! @note
+! `ans` must be large enough for the connectivity.
+! `tsize` is the number of entries written.
+! @endnote
 !
 ! See also: [[obj_GetConnectivity]], [[obj_GetConnectivity2_]]
 
@@ -4313,7 +3337,7 @@ INTERFACE
     !! if true, the given element or node number is a local number; default is
     !! false
     CHARACTER(*), INTENT(IN), OPTIONAL :: opt
-    !! connectivity: V vertex (default), E edges, F faces, C cell, A all
+    !! `"V"` vertex (default), `"E"` edges, `"F"` faces, `"C"` cell, `"A"` all
   END SUBROUTINE obj_GetConnectivity1_
 END INTERFACE
 
@@ -4325,7 +3349,9 @@ END INTERFACE
 ! date: 2024-07-14
 ! summary: Get all connectivities of an element
 !
-! See GetConnectivity_.
+! Returns the connectivity of an element in four separate vectors.
+! The vectors hold the cell, face, edge and node numbers.
+! Each `t*Con` argument is the number of entries written in its vector.
 !
 ! See also: [[obj_GetConnectivity1_]]
 
@@ -4345,18 +3371,17 @@ INTERFACE
     INTEGER(I4B), INTENT(INOUT) :: nodeCon(:)
     !! global node numbers of the element
     INTEGER(I4B), INTENT(OUT) :: tCellCon
-    !! number of entries written in cellCon
+    !! number of entries written in `cellCon`
     INTEGER(I4B), INTENT(OUT) :: tFaceCon
-    !! number of entries written in faceCon
+    !! number of entries written in `faceCon`
     INTEGER(I4B), INTENT(OUT) :: tEdgeCon
-    !! number of entries written in edgeCon
+    !! number of entries written in `edgeCon`
     INTEGER(I4B), INTENT(OUT) :: tnodeCon
-    !! number of entries written in nodeCon
+    !! number of entries written in `nodeCon`
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
   END SUBROUTINE obj_GetConnectivity2_
 END INTERFACE
 
@@ -4368,65 +3393,14 @@ END INTERFACE
 ! date: 2024-07-14
 ! summary: Get the orientation flags of an element
 !
-! Return the cell, face and edge orientation of an element.
+! Returns the cell, face and edge orientation of an element in one call.
 !
-! The orientation of an edge is 1 when its first node has the lower global
-! node number, else -1. The edge orientation needs the edge connectivity
-! (InitiateEdgeConnectivity).
+! An edge has orientation 1 when its first node has the lower global
+! node number. Otherwise the orientation is -1.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/small_hexa8_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B) :: buf(20), face(5, 10), cell(5), tface(2)
-!   INTEGER(I4B) :: tsize, nrow, ncol, tcell
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=3)
-!
-!   CALL obj%InitiateEdgeConnectivity()
-!   CALL obj%GetEdgeOrientation(ans=buf, tsize=tsize, &
-!     globalElement=36_I4B)
-!   CALL OK(tsize .EQ. 12_I4B, "number of edges")
-!   CALL OK(ALL(buf(1:12) .EQ. [-1, 1, 1, 1, 1, 1, 1, 1, -1, 1, 1, 1]), &
-!     "GetEdgeOrientation")
-!
-!   CALL obj%GetCellOrientation(ans=buf, tsize=tsize, &
-!     globalElement=36_I4B)
-!   CALL OK(ALL(buf(1:tsize) .EQ. [1, 1, 1]), "GetCellOrientation")
-!
-!   CALL obj%GetFaceOrientation(ans=face, nrow=nrow, ncol=ncol, &
-!     globalElement=36_I4B)
-!   CALL OK(nrow .EQ. 3_I4B .AND. ncol .EQ. 6_I4B, "GetFaceOrientation")
-!
-!   CALL obj%GetOrientation(cellOrient=cell, faceOrient=face, &
-!     edgeOrient=buf, tCellOrient=tcell, &
-!     tFaceOrient=tface, tEdgeOrient=tsize, &
-!     globalElement=36_I4B)
-!   CALL OK(tcell .EQ. 3_I4B .AND. ALL(tface .EQ. [3, 6]) .AND. &
-!     tsize .EQ. 12_I4B, "GetOrientation")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! @note
+! Call `InitiateEdgeConnectivity` before this method.
+! @endnote
 !
 ! See also: [[obj_GetCellOrientation]], [[obj_GetFaceOrientation]],
 !   [[obj_GetEdgeOrientation]]
@@ -4444,16 +3418,15 @@ INTERFACE
     INTEGER(I4B), INTENT(INOUT) :: edgeOrient(:)
     !! edge orientation
     INTEGER(I4B), INTENT(OUT) :: tCellOrient
-    !! number of entries written in cellOrient
+    !! number of entries written in `cellOrient`
     INTEGER(I4B), INTENT(OUT) :: tFaceOrient(2)
-    !! number of rows and columns written in faceOrient
+    !! number of rows and columns written in `faceOrient`
     INTEGER(I4B), INTENT(OUT) :: tEdgeOrient
-    !! number of entries written in edgeOrient
+    !! number of entries written in `edgeOrient`
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
   END SUBROUTINE obj_GetOrientation
 END INTERFACE
 
@@ -4465,7 +3438,8 @@ END INTERFACE
 ! date: 2025-10-02
 ! summary: Get the cell orientation of an element
 !
-! See GetOrientation.
+! Returns the cell orientation of an element.
+! `tsize` is the number of entries written in `ans`.
 !
 ! See also: [[obj_GetOrientation]]
 
@@ -4479,10 +3453,9 @@ INTERFACE
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! number of entries written in ans
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
   END SUBROUTINE obj_GetCellOrientation
 END INTERFACE
 
@@ -4494,7 +3467,9 @@ END INTERFACE
 ! date: 2024-07-14
 ! summary: Get the face orientation of an element
 !
-! See GetOrientation.
+! Returns the orientation of each face of an element.
+! Column `j` of `ans` holds the orientation of face `j`.
+! `nrow` and `ncol` give the rows and columns of `ans` that it fills.
 !
 ! See also: [[obj_GetOrientation]]
 
@@ -4509,10 +3484,9 @@ INTERFACE
     !! nrow - number of rows written
     !! ncol - number of columns written
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
   END SUBROUTINE obj_GetFaceOrientation
 END INTERFACE
 
@@ -4524,9 +3498,13 @@ END INTERFACE
 ! date: 2025-10-02
 ! summary: Get the edge orientation of an element
 !
-! The orientation of an edge is 1 when its first node has the lower global
-! node number, else -1. The edge orientation needs the edge connectivity
-! (InitiateEdgeConnectivity).
+! Returns the orientation of each edge of an element.
+! An edge has orientation 1 when its first node has the lower global
+! node number. Otherwise the orientation is -1.
+!
+! @note
+! Call `InitiateEdgeConnectivity` before this method.
+! @endnote
 !
 ! See also: [[obj_GetOrientation]]
 
@@ -4540,10 +3518,9 @@ INTERFACE
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! number of entries written in ans
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
   END SUBROUTINE obj_GetEdgeOrientation
 END INTERFACE
 
@@ -4555,42 +3532,13 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the vertex connectivity of all elements
 !
-! Column i of VALUE is the vertex connectivity of local element i.
+! Fills `VALUE` with the vertex connectivity of all elements.
+! Column `i` holds the global node numbers of local element `i`.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B) :: con(4, 4)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%GetNodeConnectivity(VALUE=con)
-!   CALL OK(ALL(con(:, 1) .EQ. [1, 5, 9, 7]), "element 13")
-!   CALL OK(ALL(con(:, 4) .EQ. [9, 8, 4, 6]), "element 16")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! @note
+! `VALUE` needs at least `maxNNE` rows and one column per element.
+! Rows beyond the node count of an element are not changed.
+! @endnote
 !
 ! See also: [[obj_GetConnectivity]]
 
@@ -4599,7 +3547,7 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(INOUT) :: VALUE(:, :)
-    !! connectivity, SIZE(VALUE) = [GetMaxNNE(), number of elements]
+    !! connectivity, size `[maxNNE, number of elements]`
   END SUBROUTINE obj_GetNodeConnectivity
 END INTERFACE
 
@@ -4611,65 +3559,25 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the local numbers of global nodes
 !
-! Local node numbers follow the order of the global node numbers. Local
-! element numbers follow the order of the elements in the mesh file.
+! Returns the local node numbers of a list of global nodes.
 !
-! GetLocalNodeNumber, GetGlobalNodeNumber, GetLocalElemNumber and
-! GetGlobalElemNumber convert one number or a list of numbers.
+! A mesh keeps two numberings of its nodes. The global number is the
+! number in the mesh file. The local number is the position of the node
+! in the mesh. The same holds for elements.
+!
+! The methods `GetLocalNodeNumber`, `GetGlobalNodeNumber`,
+! `GetLocalElemNumber` and `GetGlobalElemNumber` convert these numbers.
+! Each takes one number or a list of numbers.
+!
+! If `islocal` is true, the input is already a local number. The method
+! then returns it unchanged.
+!
+! @note
+! The method does not check that the nodes belong to the mesh.
+! @endnote
 !
 ! Returns:
-!   ans(SIZE(globalNode)) : INTEGER(I4B) - local node numbers
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B) :: buf(2)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%GetLocalNodeNumber(7_I4B) .EQ. 7_I4B, &
-!     "GetLocalNodeNumber")
-!   CALL OK(ALL(obj%GetLocalNodeNumber([2_I4B, 9_I4B]) .EQ. [2, 9]), &
-!     "GetLocalNodeNumber(:)")
-!   CALL obj%GetLocalNodeNumber_(globalNode=[5_I4B, 6_I4B], ans=buf)
-!   CALL OK(ALL(buf(1:2) .EQ. [5, 6]), "GetLocalNodeNumber_")
-!   CALL OK(obj%GetGlobalNodeNumber(7_I4B) .EQ. 7_I4B, &
-!     "GetGlobalNodeNumber")
-!   CALL OK(ALL(obj%GetGlobalNodeNumber([2_I4B, 9_I4B]) .EQ. [2, 9]), &
-!     "GetGlobalNodeNumber(:)")
-!
-!   CALL OK(obj%GetLocalElemNumber(15_I4B) .EQ. 3_I4B, &
-!     "GetLocalElemNumber")
-!   CALL OK(ALL(obj%GetLocalElemNumber([13_I4B, 16_I4B]) .EQ. [1, 4]), &
-!     "GetLocalElemNumber(:)")
-!   CALL OK(obj%GetGlobalElemNumber(3_I4B) .EQ. 15_I4B, &
-!     "GetGlobalElemNumber")
-!   CALL OK(ALL(obj%GetGlobalElemNumber([1_I4B, 4_I4B]) .EQ. [13, 16]), &
-!     "GetGlobalElemNumber(:)")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+!   ans(:) : INTEGER(I4B) - local node numbers, one per global node
 !
 ! See also: [[obj_GetLocalNodeNumber2]], [[obj_GetLocalNodeNumber1_]],
 !   [[obj_GetGlobalNodeNumber1]], [[obj_GetLocalElemNumber1]],
@@ -4681,10 +3589,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! global node numbers, or local node numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers; default is false
     INTEGER(I4B) :: ans(SIZE(globalNode))
     !! local node numbers
   END FUNCTION obj_GetLocalNodeNumber1
@@ -4698,7 +3605,13 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Get the local numbers of global nodes without allocation
 !
-! See GetLocalNodeNumber.
+! Writes the local node numbers of a list of global nodes into `ans`.
+! It does not allocate memory.
+! It returns the same values as [[obj_GetLocalNodeNumber1]].
+!
+! @note
+! `ans` must have at least `SIZE(globalNode)` entries.
+! @endnote
 !
 ! See also: [[obj_GetLocalNodeNumber1]]
 
@@ -4707,12 +3620,11 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! global node numbers, or local node numbers if `islocal` is true
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! local node numbers, SIZE(ans) >= SIZE(globalNode)
+    !! local node numbers, `SIZE(ans) >= SIZE(globalNode)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers; default is false
   END SUBROUTINE obj_GetLocalNodeNumber1_
 END INTERFACE
 
@@ -4724,7 +3636,12 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the local number of a global node
 !
-! See GetLocalNodeNumber.
+! Returns the local node number of one global node.
+! If `islocal` is true, it returns `globalNode` unchanged.
+!
+! @note
+! The method does not check that the node belongs to the mesh.
+! @endnote
 !
 ! Returns:
 !   ans : INTEGER(I4B) - local node number
@@ -4737,10 +3654,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number, or local node number if islocal is true
+    !! global node number, or local node number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` is a local node number; default is false
     INTEGER(I4B) :: ans
     !! local node number
   END FUNCTION obj_GetLocalNodeNumber2
@@ -4754,10 +3670,11 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the global numbers of local nodes
 !
-! See GetLocalNodeNumber.
+! Returns the global node numbers of a list of local nodes.
+! The nodes must be in the range `1` to the number of nodes of the mesh.
 !
 ! Returns:
-!   ans(SIZE(localNode)) : INTEGER(I4B) - global node numbers
+!   ans(:) : INTEGER(I4B) - global node numbers, one per local node
 !
 ! See also: [[obj_GetLocalNodeNumber1]]
 
@@ -4780,7 +3697,9 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the global number of a local node
 !
-! See GetLocalNodeNumber.
+! Returns the global node number of one local node.
+! The node must be in the range `1` to the number of nodes of the mesh.
+! In debug mode, the method raises an error if it is not.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - global node number
@@ -4806,12 +3725,14 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the global numbers of local elements
 !
-! See GetLocalNodeNumber.
+! Returns the global element numbers of a list of local elements.
+! The elements must be in the range `1` to the number of elements of
+! the mesh.
 !
 ! Returns:
-!   ans(SIZE(LocalElement)) : INTEGER(I4B) - global element numbers
+!   ans(:) : INTEGER(I4B) - global element numbers, one per local element
 !
-! See also: [[obj_GetLocalNodeNumber1]]
+! See also: [[obj_GetGlobalElemNumber2]], [[obj_GetLocalElemNumber1]]
 
 INTERFACE
   MODULE FUNCTION obj_GetGlobalElemNumber1(obj, LocalElement) &
@@ -4833,12 +3754,14 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the global number of a local element
 !
-! See GetLocalNodeNumber.
+! Returns the global element number of one local element.
+! The element must be in the range `1` to the number of elements of
+! the mesh. In debug mode, the method raises an error if it is not.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - global element number
 !
-! See also: [[obj_GetLocalNodeNumber1]]
+! See also: [[obj_GetGlobalElemNumber1]], [[obj_GetLocalElemNumber2]]
 
 INTERFACE
   MODULE FUNCTION obj_GetGlobalElemNumber2(obj, LocalElement) RESULT(ans)
@@ -4859,12 +3782,13 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the local numbers of global elements
 !
-! See GetLocalNodeNumber.
+! Returns the local element numbers of a list of global elements.
+! If `islocal` is true, it returns `globalElement` unchanged.
 !
 ! Returns:
-!   ans(SIZE(globalElement)) : INTEGER(I4B) - local element numbers
+!   ans(:) : INTEGER(I4B) - local element numbers, one per global element
 !
-! See also: [[obj_GetLocalNodeNumber1]]
+! See also: [[obj_GetLocalElemNumber2]], [[obj_GetGlobalElemNumber1]]
 
 INTERFACE
   MODULE FUNCTION obj_GetLocalElemNumber1(obj, globalElement, islocal) &
@@ -4872,9 +3796,10 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement(:)
-    !! global element numbers (local if islocal is true)
+    !! global element numbers, or local element numbers if `islocal` is
+    !! true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` holds local element numbers; default is
     !! false
     INTEGER(I4B) :: ans(SIZE(globalElement))
     !! local element numbers
@@ -4889,12 +3814,15 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the local number of a global element
 !
-! See GetLocalNodeNumber.
+! Returns the local element number of one global element.
+! If `islocal` is true, it returns `globalElement` unchanged.
+! Otherwise, in debug mode, it raises an error if the element is not
+! in the mesh.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - local element number
 !
-! See also: [[obj_GetLocalNodeNumber1]]
+! See also: [[obj_GetLocalElemNumber1]], [[obj_GetGlobalElemNumber2]]
 
 INTERFACE
   MODULE FUNCTION obj_GetLocalElemNumber2(obj, globalElement, islocal) &
@@ -4902,10 +3830,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     INTEGER(I4B) :: ans
     !! local element number
   END FUNCTION obj_GetLocalElemNumber2
@@ -4919,63 +3846,17 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the elements around a node
 !
-! Return the global element numbers around a node, in local element order. The
-! node to elements data is initiated if needed. For a list of nodes the result
-! is sorted and has no duplicates. If the node is not present, an error is
-! raised in debug mode.
+! Returns the global numbers of the elements that contain a node.
+!
+! If the node-to-elements data does not exist yet, the method builds it
+! first. This changes `obj`, so `obj` has `INTENT(INOUT)`.
+!
+! In debug mode, the method raises an error if the node is not in the
+! mesh.
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global element numbers around the
 !     node
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: elems(:)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   ! corner node 1 belongs to element 13 only
-!   elems = obj%GetNodeToElements(globalNode=1_I4B)
-!   CALL OK(SIZE(elems) .EQ. 1_I4B, "node 1: size")
-!   CALL OK(elems(1) .EQ. 13_I4B, "node 1: element")
-!   CALL OK(obj%IsNodeToElements(), "IsNodeToElements")
-!
-!   ! edge node 5 belongs to elements 13 and 15
-!   elems = obj%GetNodeToElements(globalNode=5_I4B)
-!   CALL OK(ALL(elems .EQ. [13_I4B, 15_I4B]), "node 5")
-!
-!   ! center node 9 belongs to all elements
-!   elems = obj%GetNodeToElements(globalNode=9_I4B)
-!   CALL OK(ALL(elems .EQ. [13_I4B, 14_I4B, 15_I4B, 16_I4B]), "node 9")
-!
-!   ! several nodes: union of elements, sorted
-!   elems = obj%GetNodeToElements(globalNode=[4_I4B, 1_I4B])
-!   CALL OK(ALL(elems .EQ. [13_I4B, 16_I4B]), "nodes 4 and 1")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetNodeToElements2]], [[obj_GetNodeToElements1_]],
 !   [[obj_InitiateNodeToElements]]
@@ -4986,10 +3867,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number, or local node number if islocal is true
+    !! global node number, or local node number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` is a local node number; default is false
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! global element numbers around the node
   END FUNCTION obj_GetNodeToElements1
@@ -5003,13 +3883,20 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the elements around a list of nodes
 !
-! See GetNodeToElements.
+! Returns the global numbers of the elements that contain at least one
+! of the given nodes.
+!
+! The method sorts the result in increasing order. Each element appears
+! once.
+!
+! If the node-to-elements data does not exist yet, the method builds it
+! first. This changes `obj`, so `obj` has `INTENT(INOUT)`.
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global element numbers, sorted and
 !     without duplicates
 !
-! See also: [[obj_GetNodeToElements1]]
+! See also: [[obj_GetNodeToElements1]], [[obj_GetNodeToElements2_]]
 
 INTERFACE
   MODULE FUNCTION obj_GetNodeToElements2(obj, globalNode, islocal) &
@@ -5017,10 +3904,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! global node numbers, or local node numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers; default is false
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! global element numbers, sorted and without duplicates
   END FUNCTION obj_GetNodeToElements2
@@ -5034,49 +3920,18 @@ END INTERFACE
 ! date: 2024-03-28
 ! summary: Get the elements around a node without allocation
 !
-! GetNodeToElements_ works like GetNodeToElements without allocation.
+! Writes the global numbers of the elements that contain a node into
+! `ans`. The method does not allocate memory.
 !
-! Examples
+! The method writes `ans(1:tsize)`. The caller must give an `ans` that
+! is large enough.
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
+! If the node is not in the mesh, `tsize` is 0 and `ans` keeps its values.
 !
-!   IMPLICIT NONE
+! If the node-to-elements data does not exist yet, the method builds it
+! first. This changes `obj`, so `obj` has `INTENT(INOUT)`.
 !
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B) :: elems(10), tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%GetNodeToElements_(ans=elems, tsize=tsize, globalNode=7_I4B)
-!   CALL OK(tsize .EQ. 2_I4B, "node 7: tsize")
-!   CALL OK(ALL(elems(1:tsize) .EQ. [13_I4B, 14_I4B]), "node 7")
-!
-!   CALL obj%GetNodeToElements_(ans=elems, tsize=tsize, &
-!     globalNode=[7_I4B, 8_I4B])
-!   CALL OK(ALL(elems(1:tsize) .EQ. [13_I4B, 14_I4B, 15_I4B, 16_I4B]), &
-!     "nodes 7 and 8")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_GetNodeToElements1]]
+! See also: [[obj_GetNodeToElements1]], [[obj_GetNodeToElements2_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNodeToElements1_(obj, ans, tsize, &
@@ -5084,14 +3939,13 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! global element numbers, size must be at least tsize
+    !! global element numbers; on exit `ans(1:tsize)` holds them
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written in ans
+    !! number of entries written in `ans`
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number, or local node number if islocal is true
+    !! global node number, or local node number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` is a local node number; default is false
   END SUBROUTINE obj_GetNodeToElements1_
 END INTERFACE
 
@@ -5103,9 +3957,17 @@ END INTERFACE
 ! date: 2024-03-28
 ! summary: Get the elements around nodes without allocation
 !
-! See GetNodeToElements_.
+! Writes the global numbers of the elements that contain at least one
+! of the given nodes into `ans`. The method does not allocate memory.
 !
-! See also: [[obj_GetNodeToElements1_]]
+! The method writes `ans(1:tsize)`. Each element appears once.
+! Make `ans` large enough for the elements of all nodes. Count them
+! before the method removes duplicates.
+!
+! If the node-to-elements data does not exist yet, the method builds it
+! first. This changes `obj`, so `obj` has `INTENT(INOUT)`.
+!
+! See also: [[obj_GetNodeToElements2]], [[obj_GetNodeToElements1_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNodeToElements2_(obj, ans, tsize, &
@@ -5113,14 +3975,13 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! global element numbers, size must be at least tsize
+    !! global element numbers; on exit `ans(1:tsize)` holds them
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written in ans
+    !! number of entries written in `ans`
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! global node numbers, or local node numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers; default is false
   END SUBROUTINE obj_GetNodeToElements2_
 END INTERFACE
 
@@ -5132,64 +3993,26 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the nodes connected to a node
 !
-! Return the global node numbers connected to a node through the elements
-! around it. With includeSelf the node itself is the first entry. For a list
-! of nodes the result is sorted and has no duplicates. The node to nodes data
-! is initiated if needed (see [[obj_InitiateNodetoNodes]]). If the extra node
-! to nodes data is initiated, the extra nodes are included.
+! Returns the global numbers of the nodes connected to a node.
+! Nodes that share an element count as connected.
+!
+! If `includeSelf` is true, the node itself is the first entry.
+!
+! If the extra node-to-nodes data exists, the extra nodes are also
+! returned.
+!
+! If the node-to-nodes data does not exist yet, the method builds it
+! first. This changes `obj`, so `obj` has `INTENT(INOUT)`.
+!
+! In debug mode, the method raises an error if the node is not in the
+! mesh.
 !
 ! Changes:
-!   - 2026-10-23: The node to nodes data is initiated if needed
+!   - 2026-10-23: The method initiates the node to nodes data if needed
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global node numbers connected to the
 !     node
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE SortUtility, ONLY: Sort
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: nodes(:)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%InitiateNodeToNodes()
-!
-!   nodes = obj%GetNodeToNodes(globalNode=1_I4B, includeSelf=.FALSE.)
-!   CALL OK(SIZE(nodes) .EQ. 3_I4B, "node 1: size")
-!   CALL OK(ALL([5, 7, 9] .EQ. Sort(nodes)), "node 1")
-!
-!   nodes = obj%GetNodeToNodes(globalNode=1_I4B, includeSelf=.TRUE.)
-!   CALL OK(nodes(1) .EQ. 1_I4B, "includeSelf: first entry")
-!   CALL OK(SIZE(nodes) .EQ. 4_I4B, "includeSelf: size")
-!
-!   nodes = obj%GetNodeToNodes(globalNode=[1_I4B, 2_I4B], &
-!     includeSelf=.FALSE.)
-!   CALL OK(ALL(nodes .EQ. [5, 7, 8, 9]), "nodes 1 and 2")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetNodeToNodes2]], [[obj_GetNodeToNodes1_]],
 !   [[obj_InitiateNodetoNodes]]
@@ -5200,12 +4023,11 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number, or local node number if islocal is true
+    !! global node number, or local node number if `islocal` is true
     LOGICAL(LGT), INTENT(IN) :: includeSelf
-    !! if true, globalNode itself is the first entry
+    !! if true, `globalNode` itself is the first entry
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` is a local node number; default is false
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! global node numbers connected to the node
   END FUNCTION obj_GetNodeToNodes1
@@ -5219,16 +4041,28 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the nodes connected to a list of nodes
 !
-! See GetNodeToNodes.
+! Returns the global numbers of the nodes connected to at least one of
+! the given nodes. Nodes that share an element count as connected.
+!
+! The method sorts the result in increasing order. Each node appears
+! once.
+!
+! If `includeSelf` is true, the given nodes are also in the result.
+!
+! If the extra node-to-nodes data exists, the extra nodes are also
+! returned.
+!
+! If the node-to-nodes data does not exist yet, the method builds it
+! first. This changes `obj`, so `obj` has `INTENT(INOUT)`.
 !
 ! Changes:
-!   - 2026-10-23: The node to nodes data is initiated if needed
+!   - 2026-10-23: The method initiates the node to nodes data if needed
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global node numbers, sorted and
 !     without duplicates
 !
-! See also: [[obj_GetNodeToNodes1]]
+! See also: [[obj_GetNodeToNodes1]], [[obj_GetNodeToNodes2_]]
 
 INTERFACE
   MODULE FUNCTION obj_GetNodeToNodes2(obj, globalNode, includeSelf, &
@@ -5236,12 +4070,11 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! global node numbers, or local node numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN) :: includeSelf
-    !! if true, the nodes of globalNode are included
+    !! if true, the nodes in `globalNode` are also in the result
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers; default is false
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! global node numbers, sorted and without duplicates
   END FUNCTION obj_GetNodeToNodes2
@@ -5255,55 +4088,25 @@ END INTERFACE
 ! date: 2024-04-13
 ! summary: Get the nodes connected to a node without allocation
 !
-! GetNodeToNodes_ works like GetNodeToNodes without allocation. The node to
-! nodes data is initiated if needed.
+! Writes the global numbers of the nodes connected to a node into `ans`.
+! Nodes that share an element count as connected. The method does not
+! allocate memory.
+!
+! The method writes `ans(1:tsize)`. The caller must give an `ans` that
+! is large enough.
+!
+! If `includeSelf` is true, the node itself is the first entry.
+!
+! If the extra node-to-nodes data exists, the extra nodes follow the
+! other nodes.
+!
+! If the node-to-nodes data does not exist yet, the method builds it
+! first. This changes `obj`, so `obj` has `INTENT(INOUT)`.
 !
 ! Changes:
-!   - 2026-10-23: The node to nodes data is initiated if needed
+!   - 2026-10-23: The method initiates the node to nodes data if needed
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B) :: nodes(20), tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%InitiateNodeToNodes()
-!
-!   CALL obj%GetNodeToNodes_(globalNode=2_I4B, includeSelf=.TRUE., &
-!     ans=nodes, tsize=tsize)
-!   CALL OK(tsize .EQ. 4_I4B, "node 2: tsize")
-!   CALL OK(nodes(1) .EQ. 2_I4B, "node 2: first entry is node 2")
-!
-!   CALL obj%GetNodeToNodes_(globalNode=[2_I4B, 3_I4B], &
-!     includeSelf=.FALSE., ans=nodes, tsize=tsize)
-!   CALL OK(ALL(nodes(1:tsize) .EQ. [5, 6, 7, 8, 9]), "nodes 2 and 3")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_GetNodeToNodes1]]
+! See also: [[obj_GetNodeToNodes1]], [[obj_GetNodeToNodes2_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNodeToNodes1_(obj, globalNode, includeSelf, &
@@ -5311,16 +4114,15 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number, or local node number if islocal is true
+    !! global node number, or local node number if `islocal` is true
     LOGICAL(LGT), INTENT(IN) :: includeSelf
-    !! if true, globalNode itself is the first entry
+    !! if true, `globalNode` itself is the first entry
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! global node numbers, size must be at least tsize
+    !! global node numbers; on exit `ans(1:tsize)` holds them
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written in ans
+    !! number of entries written in `ans`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` is a local node number; default is false
   END SUBROUTINE obj_GetNodeToNodes1_
 END INTERFACE
 
@@ -5332,12 +4134,27 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the nodes connected to nodes without allocation
 !
-! See GetNodeToNodes_.
+! Writes the global numbers of the nodes connected to at least one of
+! the given nodes into `ans`. Nodes that share an element count as
+! connected. The method does not allocate memory.
+!
+! The method writes `ans(1:tsize)`. It sorts the result in increasing
+! order and each node appears once. The caller must give an `ans` that
+! can hold the connected nodes of every given node. Count them before
+! the method removes duplicates.
+!
+! If `includeSelf` is true, the given nodes are also in the result.
+!
+! If the extra node-to-nodes data exists, the extra nodes are also
+! returned.
+!
+! If the node-to-nodes data does not exist yet, the method builds it
+! first. This changes `obj`, so `obj` has `INTENT(INOUT)`.
 !
 ! Changes:
-!   - 2026-10-23: The node to nodes data is initiated if needed
+!   - 2026-10-23: The method initiates the node to nodes data if needed
 !
-! See also: [[obj_GetNodeToNodes1_]]
+! See also: [[obj_GetNodeToNodes2]], [[obj_GetNodeToNodes1_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNodeToNodes2_(obj, globalNode, includeSelf, &
@@ -5345,16 +4162,15 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! global node numbers, or local node numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN) :: includeSelf
-    !! if true, the nodes of globalNode are included
+    !! if true, the nodes in `globalNode` are also in the result
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! global node numbers, size must be at least tsize
+    !! global node numbers; on exit `ans(1:tsize)` holds them
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written in ans
+    !! number of entries written in `ans`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers; default is false
   END SUBROUTINE obj_GetNodeToNodes2_
 END INTERFACE
 
@@ -5366,58 +4182,25 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the elements around an element
 !
-! Each row of the result is a neighbour of the element: column 1 is the global
-! element number of the neighbour, column 2 the local facet number in the
-! element, and column 3 the local facet number in the neighbour.
+! Returns the neighbours of an element. A neighbour is an element that
+! shares a facet with it.
 !
-! If onlyElements is true, only the first column is returned.
+! Each row of the result describes one neighbour:
+!
+! 1. column 1 is the global element number of the neighbour;
+! 2. column 2 is the local facet number in the element;
+! 3. column 3 is the local facet number in the neighbour.
+!
+! If `onlyElements` is true, the result has one column: the first.
+!
+! @note
+! The method reads the element-to-elements data. It does not build the
+! data. Call [[obj_InitiateElementToElements]] first.
+! @endnote
 !
 ! Returns:
 !   ans(:,:) : INTEGER(I4B), allocatable - neighbours of the element,
 !     SHAPE(ans) = [neighbours, 3] (or [neighbours, 1])
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: e2e(:, :)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   ! element 13 shares its facet 2 with facet 4 of element 15,
-!   ! and its facet 3 with facet 1 of element 14
-!   e2e = obj%GetElementToElements(globalElement=13_I4B)
-!   CALL OK(ALL(SHAPE(e2e) .EQ. [2, 3]), "shape")
-!   CALL OK(ALL(e2e(1, :) .EQ. [15, 2, 4]), "neighbour 15")
-!   CALL OK(ALL(e2e(2, :) .EQ. [14, 3, 1]), "neighbour 14")
-!
-!   e2e = obj%GetElementToElements(globalElement=13_I4B, &
-!     onlyElements=.TRUE.)
-!   CALL OK(ALL(SHAPE(e2e) .EQ. [2, 1]), "onlyElements: shape")
-!   CALL OK(ALL(e2e(:, 1) .EQ. [15, 14]), "onlyElements")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetElementToElements1_]], [[obj_GetElementToElements2_]],
 !   [[obj_InitiateElementToElements]]
@@ -5428,13 +4211,12 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: onlyElements
-    !! if true, only the neighbour element numbers are returned; default is
-    !! false
+    !! if true, the method returns the neighbour element numbers alone;
+    !! default is false
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     INTEGER(I4B), ALLOCATABLE :: ans(:, :)
     !! neighbours of the element, SHAPE(ans) = [neighbours, 3] (or
     !! [neighbours, 1])
@@ -5449,49 +4231,20 @@ END INTERFACE
 ! date: 2024-05-22
 ! summary: Get the neighbour elements without allocation
 !
-! GetElementToElements_ is a generic method. With ans(:) it returns the global
-! element numbers of the neighbours, with ans(:, :) the full information (see
-! GetElementToElements).
+! Writes the global numbers of the neighbours of an element into `ans`.
+! A neighbour is an element that shares a facet with it. The method does
+! not allocate memory.
 !
-! Examples
+! The method writes `ans(1:tsize)`. The caller must give an `ans` that
+! is large enough.
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
+! This is one specific procedure of the generic `GetElementToElements_`.
+! The other one returns the facet numbers too.
 !
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B) :: elems(10), e2e(10, 3), tsize, nrow, ncol
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%GetElementToElements_(ans=elems, tsize=tsize, &
-!     globalElement=16_I4B)
-!   CALL OK(ALL(elems(1:tsize) .EQ. [15, 14]), "neighbours of 16")
-!
-!   CALL obj%GetElementToElements_(ans=e2e, nrow=nrow, ncol=ncol, &
-!     globalElement=4_I4B, islocal=.TRUE.)
-!   CALL OK(nrow .EQ. 2_I4B .AND. ncol .EQ. 3_I4B, "nrow and ncol")
-!   CALL OK(ALL(e2e(1, 1:3) .EQ. [15, 1, 3]), "first neighbour")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! @note
+! The method reads the element-to-elements data. It does not build the
+! data. Call [[obj_InitiateElementToElements]] first.
+! @endnote
 !
 ! See also: [[obj_GetElementToElements]], [[obj_GetElementToElements2_]]
 
@@ -5501,14 +4254,13 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! neighbour element numbers, size must be at least tsize
+    !! neighbour element numbers; on exit `ans(1:tsize)` holds them
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written in ans
+    !! number of entries written in `ans`
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
   END SUBROUTINE obj_GetElementToElements1_
 END INTERFACE
 
@@ -5520,11 +4272,26 @@ END INTERFACE
 ! date: 2024-05-22
 ! summary: Get the elements around an element without allocation
 !
-! Each row of the result is a neighbour of the element: column 1 is the global
-! element number of the neighbour, column 2 the local facet number in the
-! element, and column 3 the local facet number in the neighbour.
+! Writes the neighbours of an element into `ans`. A neighbour is an
+! element that shares a facet with it. The method does not allocate
+! memory.
 !
-! See also: [[obj_GetElementToElements1_]]
+! The method writes `ans(1:nrow, 1:ncol)`. Each row describes one
+! neighbour:
+!
+! 1. column 1 is the global element number of the neighbour;
+! 2. column 2 is the local facet number in the element;
+! 3. column 3 is the local facet number in the neighbour.
+!
+! This is one specific procedure of the generic `GetElementToElements_`.
+! The other one returns the neighbour element numbers alone.
+!
+! @note
+! The method reads the element-to-elements data. It does not build the
+! data. Call [[obj_InitiateElementToElements]] first.
+! @endnote
+!
+! See also: [[obj_GetElementToElements]], [[obj_GetElementToElements1_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetElementToElements2_(obj, ans, nrow, ncol, &
@@ -5532,16 +4299,15 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(INOUT) :: ans(:, :)
-    !! neighbours, rows are neighbours, SIZE(ans, 2) >= 3
+    !! neighbours, one per row; needs at least 3 columns
     INTEGER(I4B), INTENT(OUT) :: nrow
-    !! number of rows written
+    !! number of rows written in `ans`
     INTEGER(I4B), INTENT(OUT) :: ncol
-    !! number of columns written
+    !! number of columns written in `ans`
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
   END SUBROUTINE obj_GetElementToElements2_
 END INTERFACE
 
@@ -5553,8 +4319,11 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the boundary facets of an element
 !
-! Return the local facet numbers of an element which are on the boundary of
-! the mesh. The array has size zero for an internal element.
+! Returns the local facet numbers of an element that lie on the boundary
+! of the mesh.
+!
+! The result has size zero if the element has no boundary facet.
+! Call `InitiateBoundaryData` first to build the data.
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - local facet numbers on the boundary
@@ -5567,10 +4336,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! local facet numbers on the boundary
   END FUNCTION obj_GetBoundaryElementData
@@ -5586,49 +4354,17 @@ END INTERFACE
 !
 ! Returns the largest order of the elements in the mesh.
 !
-! The first call computes the order from the elements (see
-! [[obj_GetOrder2]]), stores it in obj%maxElemOrder and sets
-! obj%isMaxElemOrderSet to true. The later calls return the stored value.
-! Deallocate resets both components. A mesh with no elements has order 0.
+! The first call computes the order from the elements and stores it in
+! `obj%maxElemOrder`. It also sets `obj%isMaxElemOrderSet` to true.
+! Later calls return the saved value.
+! `Deallocate` resets both components.
+! A mesh with no elements has order 0.
 !
 ! Changes:
-!   - 2026-10-23: Implemented; the result is stored in the mesh
+!   - 2026-10-23: Implemented; the mesh saves the result
 !
 ! Returns:
 !   ans : INTEGER(I4B) - largest order of the elements
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, dim=2)
-!
-!   CALL OK(obj%GetOrder() .EQ. 1_I4B, "GetOrder (computed)")
-!   CALL OK(obj%GetOrder() .EQ. 1_I4B, "GetOrder (stored)")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetOrder2]], [[obj_GetOrder_]]
 
@@ -5649,57 +4385,24 @@ END INTERFACE
 ! date: 2024-07-29
 ! summary: Get the order of an element
 !
-! GetOrder_ returns the order of all elements.
+! Returns the order of one element.
+!
+! Pass the element by its global number.
+! If `islocal` is true, pass its local number instead.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - order of the element
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B) :: order(10), tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%GetOrder(globalElement=13_I4B) .EQ. 1_I4B, "GetOrder")
-!   CALL obj%GetOrder_(order=order, tsize=tsize)
-!   CALL OK(tsize .EQ. 4_I4B .AND. ALL(order(1:4) .EQ. 1), "GetOrder_")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_GetOrder_]]
+! See also: [[obj_GetOrder_]], [[obj_GetOrder1]]
 
 INTERFACE
   MODULE FUNCTION obj_GetOrder2(obj, globalElement, islocal) RESULT(ans)
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     INTEGER(I4B) :: ans
     !! order of the element
   END FUNCTION obj_GetOrder2
@@ -5713,7 +4416,9 @@ END INTERFACE
 ! date: 2025-08-24
 ! summary: Get the order of all elements
 !
-! Order of element i is written in order(i).
+! Writes the order of every element into `order`.
+! The order of the element with local number `i` goes to `order(i)`.
+! The routine does not allocate `order`.
 !
 ! See also: [[obj_GetOrder2]]
 
@@ -5724,7 +4429,7 @@ INTERFACE
     INTEGER(I4B), INTENT(INOUT) :: order(:)
     !! order of the elements, size must be at least the number of elements
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written in order
+    !! number of entries written in `order`
   END SUBROUTINE obj_GetOrder_
 END INTERFACE
 
@@ -5760,12 +4465,12 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the dimension of the elements
 !
-! Returns the xidimension of the elements (0 point, 1 curve, 2 surface, 3
-! volume).
+! Returns the topological dimension of the elements.
+! The value is 0 for points, 1 for curves, 2 for surfaces and 3 for
+! volumes.
 !
 ! Returns:
-!   ans : INTEGER(I4B) - xidimension of the elements: 0 point, 1 curve, 2
-!     surface, 3 volume
+!   ans : INTEGER(I4B) - dimension of the elements, from 0 to 3
 !
 ! See also: [[obj_Initiate]]
 
@@ -5786,7 +4491,11 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the material id of a medium of an element
 !
-! Returns the material id of the medium.
+! Returns the material id that element `globalElement` has in medium
+! `medium`.
+!
+! `medium` must not exceed the number of media of the element.
+! See [[obj_GetTotalMaterial1]].
 !
 ! Returns:
 !   ans : INTEGER(I4B) - material id of the medium
@@ -5801,10 +4510,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: medium
     !! medium number
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     INTEGER(I4B) :: ans
     !! material id of the medium
   END FUNCTION obj_GetMaterial1
@@ -5818,7 +4526,8 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the number of media of an element
 !
-! Returns the number of media of the element (zero if none).
+! Returns the number of media of an element.
+! The result is zero if the element has no medium.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of media of the element (zero if none)
@@ -5831,10 +4540,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     INTEGER(I4B) :: ans
     !! number of media of the element (zero if none)
   END FUNCTION obj_GetTotalMaterial1
@@ -5848,8 +4556,9 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the number of facet elements
 !
-! The facet elements are internal facets and boundary facets. They are made by
-! InitiateFacetElements.
+! Returns the number of internal and boundary facet elements together.
+! `InitiateFacetElements` builds them.
+! The result is zero before that call.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of facet elements
@@ -5874,6 +4583,8 @@ END INTERFACE
 ! summary: Get the number of internal facet elements
 !
 ! Returns the number of internal facet elements.
+! An internal facet lies between two elements of the mesh.
+! The result is zero before you call `InitiateFacetElements`.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of internal facet elements
@@ -5897,12 +4608,19 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Get the number of boundary facet elements
 !
-! Returns the number of boundary and domain boundary facet elements.
+! Returns the number of boundary facet elements.
+! The count includes both boundary and domain boundary facet elements.
+! The result is zero before you call `InitiateFacetElements`.
 !
 ! Returns:
-!   ans : INTEGER(I4B) - number of boundary and domain boundary facet elements
+!   ans : INTEGER(I4B) - number of boundary and domain boundary facets
 !
-! See also: [[obj_InitiateFacetElements]]
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/SetFacetParam_test_1.F90)
+!
+! See also: [[obj_InitiateFacetElements]],
+!   [[obj_GetTotalInternalFacetElements]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalBoundaryFacetElements(obj) RESULT(ans)
@@ -5921,18 +4639,19 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the master cell of a facet element
 !
-! A facet element has a master cell and, if it is an internal facet, a slave
-! cell. Cell numbers are global element numbers; the local facet ID is the
-! local facet number in the cell. The facet elements must be initiated
-! (InitiateFacetElements).
+! Returns the global element number of the master cell of a facet element.
+! Every facet element has a master cell.
+! An internal facet element also has a slave cell.
+!
+! Call `InitiateFacetElements` first to build the facet elements.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused elementType argument
+!   - 2026-10-23: Removed the unused `elementType` argument
 !
 ! Returns:
 !   ans : INTEGER(I4B) - global element number of the master cell
 !
-! See also: [[obj_GetCellNumber]]
+! See also: [[obj_GetCellNumber]], [[obj_GetSlaveCellNumber]]
 
 INTERFACE
   MODULE FUNCTION obj_GetMasterCellNumber(obj, facetElement) &
@@ -5954,18 +4673,19 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the slave cell of a facet element
 !
-! A facet element has a master cell and, if it is an internal facet, a slave
-! cell. Cell numbers are global element numbers; the local facet ID is the
-! local facet number in the cell. The facet elements must be initiated
-! (InitiateFacetElements).
+! Returns the global element number of the slave cell of a facet element.
+! Internal facet elements have a slave cell.
+! For other facet elements the result is zero.
+!
+! Call `InitiateFacetElements` first to build the facet elements.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused elementType argument
+!   - 2026-10-23: Removed the unused `elementType` argument
 !
 ! Returns:
 !   ans : INTEGER(I4B) - global element number of the slave cell, zero if none
 !
-! See also: [[obj_GetCellNumber]]
+! See also: [[obj_GetCellNumber]], [[obj_GetMasterCellNumber]]
 
 INTERFACE
   MODULE FUNCTION obj_GetSlaveCellNumber(obj, facetElement) &
@@ -5987,76 +4707,20 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the master and slave cells of a facet
 !
-! A facet element has a master cell and, if it is an internal facet, a slave
-! cell. Cell numbers are global element numbers; the local facet ID is the
-! local facet number in the cell. The facet elements must be initiated
-! (InitiateFacetElements).
+! Returns the global element numbers of the master and slave cells of a
+! facet element, in one array.
+! Every facet element has a master cell.
+! Internal facet elements have a slave cell.
+! For other facet elements the slave entry is zero.
+!
+! Call `InitiateFacetElements` first to build the facet elements.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused elementType argument
+!   - 2026-10-23: Removed the unused `elementType` argument
 !
 ! Returns:
-!   ans(2) : INTEGER(I4B) - ans(1) master cell, ans(2) slave cell (zero if
-!     none)
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE AbstractMesh_Class, ONLY: AbstractMeshGetFacetConnectivity
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ElemData_Class, ONLY: DOMAIN_BOUNDARY_ELEMENT
-!   USE ElemData_Class, ONLY: INTERNAL_ELEMENT
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B) :: etype
-!   INTEGER(I4B), ALLOCATABLE :: con(:)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%InitiateFacetElements()
-!
-!   CALL obj%GetFacetParam(facetElement=2_I4B, elementType=etype)
-!   CALL OK(etype .EQ. INTERNAL_ELEMENT, "GetFacetParam")
-!   CALL OK(ALL(obj%GetCellNumber(2_I4B) .EQ. [13, 15]), &
-!     "GetCellNumber")
-!   CALL OK(obj%GetMasterCellNumber(2_I4B) .EQ. 13_I4B, &
-!     "GetMasterCellNumber")
-!   CALL OK(obj%GetSlaveCellNumber(2_I4B) .EQ. 15_I4B, &
-!     "GetSlaveCellNumber")
-!   CALL OK(obj%GetLocalFacetID(2_I4B, .TRUE.) .EQ. 2_I4B, &
-!     "GetLocalFacetID master")
-!   CALL OK(obj%GetLocalFacetID(2_I4B, .FALSE.) .EQ. 4_I4B, &
-!     "GetLocalFacetID slave")
-!   con = AbstractMeshGetFacetConnectivity(obj, 2_I4B, .TRUE.)
-!   CALL OK(ALL(con .EQ. [5, 9]), "AbstractMeshGetFacetConnectivity")
-!   CALL OK(.NOT. obj%IsDomainFacetElement(2_I4B), "internal facet")
-!
-!   CALL obj%GetFacetParam(facetElement=1_I4B, elementType=etype)
-!   CALL OK(etype .EQ. DOMAIN_BOUNDARY_ELEMENT, "boundary facet")
-!   CALL OK(obj%IsDomainFacetElement(1_I4B), "IsDomainFacetElement")
-!   CALL OK(ALL(obj%GetCellNumber(1_I4B) .EQ. [13, 0]), &
-!     "no slave cell")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+!   ans(2) : INTEGER(I4B) - `ans(1)` master cell, `ans(2)` slave cell,
+!     zero if none
 !
 ! See also: [[obj_GetMasterCellNumber]], [[obj_GetSlaveCellNumber]],
 !   [[obj_GetLocalFacetID]], [[AbstractMeshGetFacetConnectivity]],
@@ -6082,16 +4746,18 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the local facet ID of a facet element
 !
-! A facet element has a master cell and, if it is an internal facet, a slave
-! cell. Cell numbers are global element numbers; the local facet ID is the
-! local facet number in the cell. The facet elements must be initiated
-! (InitiateFacetElements).
+! Returns the local facet number of a facet element in its master cell or
+! in its slave cell.
+! If `isMaster` is true, the result refers to the master cell.
+! Otherwise it refers to the slave cell.
+!
+! Call `InitiateFacetElements` first to build the facet elements.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused elementType argument
+!   - 2026-10-23: Removed the unused `elementType` argument
 !
 ! Returns:
-!   ans : INTEGER(I4B) - local facet number in the master (or slave) cell
+!   ans : INTEGER(I4B) - local facet number in the master or slave cell
 !
 ! See also: [[obj_GetCellNumber]]
 
@@ -6103,7 +4769,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: facetElement
     !! facet element number
     LOGICAL(LGT), INTENT(IN) :: isMaster
-    !! if true, the master cell is used, else the slave cell
+    !! if true, use the master cell, else the slave cell
     INTEGER(I4B) :: ans
     !! local facet number in the master (or slave) cell
   END FUNCTION obj_GetLocalFacetID
@@ -6117,7 +4783,10 @@ END INTERFACE
 ! date: 2024-07-21
 ! summary: Get the global face number of a local face
 !
-! The faces are numbered by Initiate (volume and surface meshes).
+! Returns the global face number of a face of an element.
+! The argument `localFaceNumber` selects the face in the element.
+!
+! Call `InitiateFaceConnectivity` first to number the faces.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - global face number
@@ -6131,12 +4800,11 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! local face number in the element
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     INTEGER(I4B) :: ans
     !! global face number
   END FUNCTION obj_GetGlobalFaceNumber
@@ -6150,7 +4818,10 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Get the global edge number of a local edge
 !
-! The edges are numbered by InitiateEdgeConnectivity.
+! Returns the global edge number of an edge of an element.
+! The argument `localEdgeNumber` selects the edge in the element.
+!
+! Call `InitiateEdgeConnectivity` first to number the edges.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - global edge number
@@ -6164,12 +4835,11 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN) :: localEdgeNumber
     !! local edge number in the element
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     INTEGER(I4B) :: ans
     !! global edge number
   END FUNCTION obj_GetGlobalEdgeNumber
@@ -6183,54 +4853,18 @@ END INTERFACE
 ! date: 2024-07-20
 ! summary: Find a face in an element
 !
-! Check if faceCon (the vertex nodes of a face, in any order) is a face of an
-! element, and return its local face number.
+! Checks whether a set of nodes forms a face of an element.
+! If it does, the routine returns the local face number of that face.
+! The order of the nodes in `faceCon` does not matter.
+!
+! If `onlyBoundaryElement` is true, the routine first initiates the
+! boundary data of the mesh.
+! It then skips elements that are not boundary elements.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE GlobalData, ONLY: LGT
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/small_hexa8_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   LOGICAL(LGT) :: isFace
-!   INTEGER(I4B) :: lfn
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=3)
-!
-!   CALL obj%FindFace(globalElement=36_I4B, faceCon=[9, 10, 12, 11], &
-!     isFace=isFace, localFaceNumber=lfn, &
-!     onlyBoundaryElement=.FALSE.)
-!   CALL OK(isFace .AND. lfn .EQ. 3_I4B, "shared face")
-!   CALL obj%FindFace(globalElement=36_I4B, faceCon=[11, 12, 10, 9], &
-!     isFace=isFace, localFaceNumber=lfn, &
-!     onlyBoundaryElement=.FALSE.)
-!   CALL OK(isFace .AND. lfn .EQ. 3_I4B, "any node order")
-!   CALL obj%FindFace(globalElement=36_I4B, faceCon=[1, 9, 11, 5], &
-!     isFace=isFace, localFaceNumber=lfn, &
-!     onlyBoundaryElement=.FALSE.)
-!   CALL OK(.NOT. isFace .AND. lfn .EQ. 0_I4B, "not a face of 36")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractMesh/examples/FindEdge_test_1.F90)
+!   also tests `FindFace`
 !
 ! See also: [[obj_FindEdge]]
 
@@ -6241,18 +4875,17 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN) :: faceCon(:)
     !! global vertex node numbers of the face
     LOGICAL(LGT), INTENT(OUT) :: isFace
-    !! true if faceCon is a face of the element
+    !! true if `faceCon` is a face of the element
     INTEGER(I4B), INTENT(OUT) :: localFaceNumber
     !! local face number, zero if not found
     LOGICAL(LGT), INTENT(IN) :: onlyBoundaryElement
-    !! if true, the element is searched only if it is a boundary element
+    !! if true, the routine skips an element that is not a boundary element
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
   END SUBROUTINE obj_FindFace
 END INTERFACE
 
@@ -6264,50 +4897,19 @@ END INTERFACE
 ! date: 2024-07-20
 ! summary: Find an edge in an element
 !
-! Check if edgeCon (the nodes of an edge, in any order) is an edge of an
-! element, and return its local edge number. Use it only for volume meshes.
+! Checks whether a pair of nodes forms an edge of an element.
+! If it does, the routine returns the local edge number of that edge.
+! The order of the nodes in `edgeCon` does not matter.
+!
+! If `onlyBoundaryElement` is true, the routine first initiates the
+! boundary data of the mesh.
+! It then skips elements that are not boundary elements.
+!
+! Use it with volume meshes.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE GlobalData, ONLY: LGT
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/small_hexa8_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   LOGICAL(LGT) :: isEdge
-!   INTEGER(I4B) :: len_
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=3)
-!
-!   CALL obj%FindEdge(globalElement=35_I4B, edgeCon=[9, 10], &
-!     isEdge=isEdge, localEdgeNumber=len_, &
-!     onlyBoundaryElement=.FALSE.)
-!   CALL OK(isEdge .AND. len_ .EQ. 4_I4B, "edge 9-10")
-!   CALL obj%FindEdge(globalElement=35_I4B, edgeCon=[2, 4], &
-!     isEdge=isEdge, localEdgeNumber=len_, &
-!     onlyBoundaryElement=.FALSE.)
-!   CALL OK(.NOT. isEdge .AND. len_ .EQ. 0_I4B, "not an edge of 35")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractMesh/examples/FindEdge_test_1.F90)
 !
 ! See also: [[obj_FindFace]]
 
@@ -6318,18 +4920,17 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN) :: edgeCon(:)
     !! global node numbers of the edge
     LOGICAL(LGT), INTENT(OUT) :: isEdge
-    !! true if edgeCon is an edge of the element
+    !! true if `edgeCon` is an edge of the element
     INTEGER(I4B), INTENT(OUT) :: localEdgeNumber
     !! local edge number, zero if not found
     LOGICAL(LGT), INTENT(IN) :: onlyBoundaryElement
-    !! if true, the element is searched only if it is a boundary element
+    !! if true, the routine skips an element that is not a boundary element
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
   END SUBROUTINE obj_FindEdge
 END INTERFACE
 
@@ -6341,16 +4942,16 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the connectivity of a facet element
 !
-! A facet element has a master cell and, if it is an internal facet, a slave
-! cell. Cell numbers are global element numbers; the local facet ID is the
-! local facet number in the cell. The facet elements must be initiated
-! (InitiateFacetElements).
+! Returns the global node numbers of a facet element, as seen from its
+! master cell or its slave cell.
+! If `isMaster` is true, it uses the master cell.
+! Otherwise it uses the slave cell.
+! The array has size zero if that cell does not exist.
 !
-! Return the global node numbers of the facet in the master (or slave) cell.
-! The array has size zero if the cell does not exist.
+! Call `InitiateFacetElements` first to build the facet elements.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused elementType argument
+!   - 2026-10-23: Removed the unused `elementType` argument
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global node numbers of the facet
@@ -6365,7 +4966,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: facetElement
     !! facet element number
     LOGICAL(LGT), INTENT(IN) :: isMaster
-    !! if true, the master cell is used, else the slave cell
+    !! if true, use the master cell, else the slave cell
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! global node numbers of the facet
   END FUNCTION AbstractMeshGetFacetConnectivity
@@ -6379,55 +4980,19 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the connectivity of a facet of an element
 !
-! Return the global node numbers of the local facet iface of an element.
-! GetFacetConnectivity_ does the same without allocation, and
-! GetTotalFacetConnectivity returns the number of nodes of the facet.
+! Returns the global node numbers of one local facet of an element.
+! A facet is a point in 1D, an edge in 2D and a face in 3D.
+! The function allocates `ans` with the size of the facet.
+!
+! The number of nodes depends on the dimension of the elements.
+!
+! 1. In 1D, the facet is one node of the element.
+! 2. In 2D, the facet has `order + 1` nodes, where `order` is the
+!    order of the element.
+! 3. In 3D, the facet has the number of nodes of local face `iface`.
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global node numbers of the facet
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: con(:)
-!   INTEGER(I4B) :: buf(10), tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   con = obj%GetFacetConnectivity(globalElement=13_I4B, iface=1_I4B)
-!   CALL OK(ALL(con .EQ. [1, 5]), "facet 1 of 13")
-!   con = obj%GetFacetConnectivity(globalElement=13_I4B, iface=2_I4B)
-!   CALL OK(ALL(con .EQ. [5, 9]), "facet 2 of 13")
-!   CALL obj%GetFacetConnectivity_(globalElement=14_I4B, iface=2_I4B, &
-!     ans=buf, tsize=tsize)
-!   CALL OK(ALL(buf(1:tsize) .EQ. [9, 6]), "GetFacetConnectivity_")
-!   CALL OK(obj%GetTotalFacetConnectivity(globalElement=13_I4B, &
-!     iface=1_I4B) .EQ. 2_I4B, &
-!     "GetTotalFacetConnectivity")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetFacetConnectivity_]], [[obj_GetTotalFacetConnectivity]]
 
@@ -6441,8 +5006,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: iface
     !! local facet number in the element
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default false
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! global node numbers of the facet
   END FUNCTION obj_GetFacetConnectivity
@@ -6456,9 +5020,14 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the connectivity of a facet without allocation
 !
-! See GetFacetConnectivity.
+! Writes the global node numbers of one local facet of an element
+! into `ans`, and returns the number of entries in `tsize`.
+! It does not allocate memory.
 !
-! See also: [[obj_GetFacetConnectivity]]
+! The caller must give an `ans` that is large enough for the facet.
+! Use `GetTotalFacetConnectivity` to get the number of nodes.
+!
+! See also: [[obj_GetFacetConnectivity]], [[obj_GetTotalFacetConnectivity]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetFacetConnectivity_(obj, globalElement, &
@@ -6470,10 +5039,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: iface
     !! local facet number in the element
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default false
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! global node numbers of the facet, size must be at least tsize
+    !! global node numbers of the facet, size must be at least `tsize`
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! number of entries written in ans
   END SUBROUTINE obj_GetFacetConnectivity_
@@ -6487,12 +5055,13 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the number of nodes of a facet
 !
-! See GetFacetConnectivity.
+! Returns the number of nodes of one local facet of an element.
+! This is the size of the array that `GetFacetConnectivity` returns.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of nodes of the facet
 !
-! See also: [[obj_GetFacetConnectivity]]
+! See also: [[obj_GetFacetConnectivity]], [[obj_GetFacetConnectivity_]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalFacetConnectivity(obj, globalElement, &
@@ -6504,8 +5073,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: iface
     !! local facet number in the element
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default false
     INTEGER(I4B) :: ans
     !! number of nodes of the facet
   END FUNCTION obj_GetTotalFacetConnectivity
@@ -6519,71 +5087,14 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Get the parameters of the mesh
 !
-! Each present argument returns the component of the same name (see
-! AbstractMesh_). SetParam sets them, and SetBoundingBox sets the bounding box
-! parameters.
+! Returns the mesh parameters that the caller asks for.
+! Each present argument receives the component of `obj` with the same
+! name. The routine ignores absent arguments.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: BoundingBox_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE BoundingBox_Method, ONLY: BoundingBoxInitiate => Initiate
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
-!   TYPE(BoundingBox_) :: box
-!   REAL(DFP), ALLOCATABLE :: xij(:, :)
-!   REAL(DFP) :: maxX, minX, maxY
-!   INTEGER(I4B) :: tNodes, tElements, nsd, uid
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%GetParam(tNodes=tNodes, tElements=tElements, nsd=nsd, &
-!     uid=uid, maxX=maxX)
-!   CALL OK(tNodes .EQ. 9_I4B .AND. tElements .EQ. 4_I4B, "counts")
-!   CALL OK(nsd .EQ. 2_I4B .AND. uid .EQ. 1_I4B, "nsd and uid")
-!   CALL OK(ABS(maxX - 1.0_DFP) .LT. tol, "maxX")
-!
-!   CALL obj%SetParam(uid=42_I4B)
-!   CALL obj%GetParam(uid=uid)
-!   CALL OK(uid .EQ. 42_I4B, "SetParam")
-!
-!   CALL BoundingBoxInitiate(obj=box, nsd=3_I4B, &
-!     lim=[-1.0_DFP, 2.0_DFP, -3.0_DFP, &
-!     4.0_DFP, 0.0_DFP, 0.0_DFP])
-!   CALL obj%SetBoundingBox(box=box)
-!   CALL obj%GetParam(minX=minX, maxY=maxY)
-!   CALL OK(ABS(minX + 1.0_DFP) .LT. tol .AND. &
-!     ABS(maxY - 4.0_DFP) .LT. tol, "SetBoundingBox(box)")
-!
-!   CALL obj%GetNodeCoord(nodeCoord=xij, hdf5=meshfile, group="")
-!   CALL obj%SetBoundingBox(nodes=xij)
-!   CALL obj%GetParam(minX=minX, maxY=maxY)
-!   CALL OK(ABS(minX) .LT. tol .AND. ABS(maxY - 1.0_DFP) .LT. tol, &
-!     "SetBoundingBox(nodes)")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! @note
+! The arguments `xidim`, `elemType`, `x`, `y` and `z` are not set
+! by this routine. They keep their input value.
+! @endnote
 !
 ! See also: [[obj_SetParam]], [[obj_SetBoundingBox1]], [[obj_SetBoundingBox2]]
 
@@ -6631,7 +5142,8 @@ END INTERFACE AbstractMeshGetParam
 ! date: 2026-10-22
 ! summary: Get the minimum element number
 !
-! Returns the smallest global element number.
+! Returns the smallest global element number of the mesh.
+! Initiate the mesh before you call this function.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - smallest global element number
@@ -6655,7 +5167,8 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Get the maximum element number
 !
-! Returns the largest global element number.
+! Returns the largest global element number of the mesh.
+! Initiate the mesh before you call this function.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - largest global element number
@@ -6679,7 +5192,8 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Get the minimum node number
 !
-! Returns the smallest global node number.
+! Returns the smallest global node number of the mesh.
+! Initiate the mesh before you call this function.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - smallest global node number
@@ -6703,7 +5217,8 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Get the maximum node number
 !
-! Returns the largest global node number.
+! Returns the largest global node number of the mesh.
+! Initiate the mesh before you call this function.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - largest global node number
@@ -6727,7 +5242,8 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Returns true if the mesh is initiated
 !
-! Returns true if the mesh is initiated, and false otherwise.
+! Returns `.TRUE.` once the mesh is ready for use.
+! Otherwise it returns `.FALSE.`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - status flag
@@ -6751,7 +5267,9 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Returns true if node to elements data is initiated
 !
-! Returns true if node to elements data is initiated, and false otherwise.
+! Returns `.TRUE.` after the node to elements data exists.
+! This data lists the elements around each node.
+! Otherwise the function returns `.FALSE.`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - status flag
@@ -6775,7 +5293,9 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Returns true if node to nodes data is initiated
 !
-! Returns true if node to nodes data is initiated, and false otherwise.
+! Returns `.TRUE.` after the node to nodes data exists.
+! This data lists the nodes connected to each node.
+! Otherwise the function returns `.FALSE.`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - status flag
@@ -6799,7 +5319,8 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Returns true if extra node to nodes data is initiated
 !
-! Returns true if extra node to nodes data is initiated, and false otherwise.
+! Returns `.TRUE.` after the extra node to nodes data exists.
+! Otherwise the function returns `.FALSE.`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - status flag
@@ -6823,7 +5344,9 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Returns true if element to elements data is initiated
 !
-! Returns true if element to elements data is initiated, and false otherwise.
+! Returns `.TRUE.` after the element to elements data exists.
+! This data lists the neighbours of each element.
+! Otherwise the function returns `.FALSE.`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - status flag
@@ -6847,7 +5370,8 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Returns true if the edge connectivity is initiated
 !
-! Returns true if the edge connectivity is initiated, and false otherwise.
+! Returns `.TRUE.` after the edge connectivity exists.
+! Otherwise it returns `.FALSE.`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - status flag
@@ -6871,7 +5395,8 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Returns true if the face connectivity is initiated
 !
-! Returns true if the face connectivity is initiated, and false otherwise.
+! Returns `.TRUE.` after the face connectivity exists.
+! Otherwise it returns `.FALSE.`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - status flag
@@ -6895,7 +5420,8 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Returns true if the boundary data is initiated
 !
-! Returns true if the boundary data is initiated, and false otherwise.
+! Returns `.TRUE.` after the boundary data exists.
+! Otherwise it returns `.FALSE.`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - status flag
@@ -6919,7 +5445,8 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Returns true if the facet data is initiated
 !
-! Returns true if the facet data is initiated, and false otherwise.
+! Returns `.TRUE.` after the facet data exists.
+! Otherwise it returns `.FALSE.`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - status flag
@@ -6943,7 +5470,10 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Returns true if an element is active
 !
-! Returns true if the element is active, and false otherwise.
+! Returns `.TRUE.` if the element is active.
+! Otherwise it returns `.FALSE.`.
+!
+! The element number must belong to the mesh.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the element is active
@@ -6956,10 +5486,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     LOGICAL(LGT) :: ans
     !! true if the element is active
   END FUNCTION obj_isElementActive
@@ -6973,8 +5502,11 @@ END INTERFACE
 ! date: 2024-04-14
 ! summary: Get the parameters of a facet element
 !
-! Return the facet element type (INTERNAL_ELEMENT, BOUNDARY_ELEMENT or
-! DOMAIN_BOUNDARY_ELEMENT).
+! Returns the type of a facet element.
+! The type is `INTERNAL_ELEMENT`, `BOUNDARY_ELEMENT` or
+! `DOMAIN_BOUNDARY_ELEMENT`.
+!
+! Build the facet data before you call this routine.
 !
 ! See also: [[obj_SetFacetParam]], [[obj_GetCellNumber]]
 
@@ -6997,53 +5529,17 @@ END INTERFACE
 ! date: 2024-05-15
 ! summary: Get the number of entities of an element
 !
-! GetTotalEntities returns, for an element, the number of nodes, edges, faces
-! and 1 (the cell). Without an element it returns the number of nodes, edges,
-! faces and cells of the mesh. In a surface mesh the faces are the edges. The
-! number of edges of the mesh is zero until InitiateEdgeConnectivity is
-! called.
+! Returns the number of nodes, edges and faces of one element.
+! The fourth entry is always 1, the element itself.
+!
+! The counts of edges and faces are the sizes of the edge and face
+! lists stored for the element. They are zero until the edge and face
+! connectivity of the mesh exists.
 !
 ! Returns:
 !   ans(4) : INTEGER(I4B) - nodes, edges, faces, 1
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B) :: ent(4)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%InitiateEdgeConnectivity()
-!   ent = obj%GetTotalEntities()
-!   CALL OK(ALL(ent .EQ. [9, 12, 12, 4]), "mesh")
-!   ent = obj%GetTotalEntities(globalElement=13_I4B)
-!   CALL OK(ALL(ent .EQ. [4, 4, 4, 1]), "element 13")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_GetTotalEntities2]]
+! See also: [[obj_GetTotalEntities2]], [[obj_InitiateEdgeConnectivity]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalEntities1(obj, globalElement, islocal) &
@@ -7051,10 +5547,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     INTEGER(I4B) :: ans(4)
     !! nodes, edges, faces, 1
   END FUNCTION obj_GetTotalEntities1
@@ -7068,7 +5563,10 @@ END INTERFACE
 ! date: 2024-05-15
 ! summary: Get the number of entities of the mesh
 !
-! See GetTotalEntities.
+! Returns the total number of nodes, edges, faces and elements of the
+! mesh.
+! The edge and face counts are zero until you initiate the edge and face
+! connectivity.
 !
 ! Returns:
 !   ans(4) : INTEGER(I4B) - nodes, edges, faces, cells
@@ -7093,7 +5591,7 @@ END INTERFACE
 ! date: 2024-06-17
 ! summary: Get the maximum number of elements around a node
 !
-! The node to elements data is initiated if needed.
+! The method initiates the node to elements data if needed.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - largest number of elements around a node
@@ -7117,8 +5615,8 @@ END INTERFACE
 ! date: 2024-06-17
 ! summary: Get the maximum number of nodes around a node
 !
-! The node to nodes data is initiated if needed. The node itself is not
-! counted.
+! The method initiates the node to nodes data if needed.
+! The node itself is not counted.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - largest number of nodes connected to a node
@@ -7142,7 +5640,7 @@ END INTERFACE
 ! date: 2024-06-17
 ! summary: Get the maximum number of elements around an element
 !
-! The element to elements data is initiated if needed.
+! The method initiates the element to elements data if needed.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - largest number of neighbours of an element
@@ -7166,50 +5664,12 @@ END INTERFACE
 ! date: 2024-04-10
 ! summary: Initiate the kdtree of the mesh
 !
-! Make a kdtree of the node coordinates (the first nsd coordinates). It is
-! used by GetNearestNode and GetNptrsInBox, which initiate it when needed. The
-! tree is not sorted.
+! Builds a kdtree of the node coordinates.
+! It uses the first `nsd` coordinates of each node.
+! The tree is not sorted.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   REAL(DFP) :: x(3)
-!   INTEGER(I4B) :: node
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%InitiateKdtree()
-!   CALL obj%GetNearestNode(qv=[0.9_DFP, 0.1_DFP], x=x, globalNode=node)
-!   CALL OK(node .EQ. 2_I4B, "nearest node")
-!
-!   CALL obj%DeallocateKdtree()
-!   CALL obj%GetNearestNode(qv=[0.9_DFP, 0.1_DFP], x=x, globalNode=node)
-!   CALL OK(node .EQ. 2_I4B, "nearest node after DeallocateKdtree")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! `GetNearestNode` and `GetNptrsInBox` call this method when needed.
+! The method deallocates a tree built earlier first.
 !
 ! See also: [[obj_DeallocateKdtree]], [[obj_GetNearestNode1]],
 !   [[obj_GetNptrsInBox]]
@@ -7229,44 +5689,9 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Initiate the node to elements data
 !
-! For every node, store the global element numbers around it. Nothing is done
-! if the data is already initiated. Use GetNodeToElements to read it.
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(.NOT. obj%IsNodeToElements(), "not initiated by Initiate")
-!   CALL obj%InitiateNodeToElements()
-!   CALL OK(obj%IsNodeToElements(), "IsNodeToElements")
-!   CALL OK(obj%GetMaxNodeToElements() .EQ. 4_I4B, &
-!     "GetMaxNodeToElements")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! For every node, stores the global element numbers around it.
+! Use `GetNodeToElements` to read the data.
+! The method does nothing if the data already exists.
 !
 ! See also: [[obj_GetNodeToElements1]], [[obj_isNodeToElements]],
 !   [[obj_GetMaxNodeToElements]]
@@ -7286,47 +5711,12 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Initiate the node to nodes data
 !
-! For every node, store the nodes of the elements around it (without the node
-! itself). The node to elements data is initiated if needed. Use
-! GetNodeToNodes to read it.
+! For every node, stores the nodes of the elements around it.
+! The node itself is not stored.
+! Use `GetNodeToNodes` to read the data.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: nodes(:)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%InitiateNodeToNodes()
-!   CALL OK(obj%IsNodeToNodes(), "IsNodeToNodes")
-!   CALL OK(obj%IsNodeToElements(), "node to elements is initiated too")
-!   nodes = obj%GetNodeToNodes(globalNode=9_I4B, includeSelf=.FALSE.)
-!   CALL OK(SIZE(nodes) .EQ. 8_I4B, "center node has 8 neighbours")
-!   CALL OK(obj%GetMaxNodeToNodes() .EQ. 8_I4B, "GetMaxNodeToNodes")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! The method first initiates the node to elements data, if needed.
+! The method does nothing if the data already exists.
 !
 ! See also: [[obj_GetNodeToNodes1]], [[obj_isNodeToNodes]],
 !   [[obj_GetMaxNodeToNodes]]
@@ -7346,42 +5736,12 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Initiate the extra node to nodes data
 !
-! For every node, store extra nodes used by edge based stabilization methods.
-! The node to nodes, node to elements and element to elements data are
-! initiated if needed.
+! For every node, stores the extra nodes used by edge based stabilization
+! methods.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%InitiateExtraNodeToNodes()
-!   CALL OK(obj%IsExtraNodeToNodes(), "IsExtraNodeToNodes")
-!   CALL OK(obj%IsNodeToNodes(), "IsNodeToNodes")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! The method first initiates the node to nodes, node to elements and
+! element to elements data, if needed.
+! The method does nothing if the extra data already exists.
 !
 ! See also: [[obj_InitiateNodetoNodes]], [[obj_isExtraNodeToNodes]]
 
@@ -7400,45 +5760,12 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Initiate the element to elements data
 !
-! For every element, store the neighbour elements and the shared facets. Then
-! mark the boundary elements and the boundary nodes. In surface and volume
-! meshes the faces are numbered too. Initiate calls this method; nothing is
-! done if the data is already initiated.
+! For every element, stores the neighbour elements and the shared facets.
+! Then it marks the boundary elements and the boundary nodes.
+! In surface and volume meshes, it numbers the faces too.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%IsElementToElements(), "IsElementToElements")
-!   CALL obj%InitiateElementToElements()
-!   CALL OK(obj%GetMaxElementToElements() .EQ. 2_I4B, &
-!     "GetMaxElementToElements")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! The HDF5 import calls this method.
+! The method does nothing if the data already exists.
 !
 ! See also: [[obj_GetElementToElements]], [[obj_isElementToElements]],
 !   [[obj_GetMaxElementToElements]]
@@ -7458,51 +5785,15 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Initiate the boundary data
 !
-! For every boundary element, store the local facets which are on the boundary
-! of the mesh. The element to elements data is needed.
+! For every boundary element, stores the local facets on the boundary
+! of the mesh.
 !
-! Examples
+! The method first initiates the element to elements data.
+! That step fills the boundary data.
+! The method does nothing if the boundary data already exists.
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   INTEGER(I4B), ALLOCATABLE :: bdata(:)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%InitiateBoundaryData()
-!   CALL OK(obj%IsBoundaryData(), "IsBoundaryData")
-!   CALL OK(obj%GetTotalBoundaryElements() .EQ. 4_I4B, &
-!     "GetTotalBoundaryElements")
-!   ! element 13 = [1, 5, 9, 7]: facets 1-5 and 7-1 are on the boundary
-!   bdata = obj%GetBoundaryElementData(globalElement=13_I4B)
-!   CALL OK(ALL(bdata .EQ. [1, 4]), "element 13")
-!   bdata = obj%GetBoundaryElementData(globalElement=16_I4B)
-!   CALL OK(ALL(bdata .EQ. [2, 3]), "element 16")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_GetBoundaryElementData]], [[obj_isBoundaryData]]
+! See also: [[obj_GetBoundaryElementData]], [[obj_isBoundaryData]],
+!   [[obj_InitiateElementToElements]]
 
 INTERFACE
   MODULE SUBROUTINE obj_InitiateBoundaryData(obj)
@@ -7519,54 +5810,12 @@ END INTERFACE
 ! date: 2024-03-07
 ! summary: Initiate the edge connectivity
 !
-! Number the edges of the mesh. An edge shared by elements has the same global
-! edge number in all of them. GetTotalEdges returns the number of edges.
+! Numbers the edges of the mesh.
+! An edge shared by several elements gets the same global edge number in
+! each of them.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL OK(obj%GetTotalEdges() .EQ. 0_I4B, "no edges before")
-!   CALL obj%InitiateEdgeConnectivity()
-!   CALL OK(obj%IsEdgeConnectivity(), "IsEdgeConnectivity")
-!   CALL OK(obj%GetTotalEdges() .EQ. 12_I4B, "GetTotalEdges")
-!
-!   ! edge [7, 9] is edge 2 of element 13 and edge 1 of element 14
-!   CALL OK(obj%GetGlobalEdgeNumber(globalElement=13_I4B, &
-!     localEdgeNumber=2_I4B) .EQ. &
-!     obj%GetGlobalEdgeNumber(globalElement=14_I4B, &
-!     localEdgeNumber=1_I4B), "edge 7-9")
-!   ! edge [5, 9] is edge 4 of element 13 and edge 3 of element 15
-!   CALL OK(obj%GetGlobalEdgeNumber(globalElement=13_I4B, &
-!     localEdgeNumber=4_I4B) .EQ. &
-!     obj%GetGlobalEdgeNumber(globalElement=15_I4B, &
-!     localEdgeNumber=3_I4B), "edge 5-9")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! The method does nothing if the edge connectivity already exists.
+! Call `GetTotalEdges` to get the number of edges.
 !
 ! See also: [[obj_GetGlobalEdgeNumber]], [[obj_GetTotalEdges]],
 !   [[obj_isEdgeConnectivity]]
@@ -7586,51 +5835,11 @@ END INTERFACE
 ! date: 2024-03-07
 ! summary: Initiate the face connectivity
 !
-! Number the faces of a surface (xidim = 2) or volume (xidim = 3) mesh. A
-! shared face has the same global face number in both elements. For other
-! meshes an error is raised.
+! Numbers the faces of a surface mesh (`xidim = 2`) or a volume mesh
+! (`xidim = 3`).
+! A face shared by two elements gets the same global face number in both.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/small_hexa8_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=3)
-!
-!   CALL obj%InitiateFaceConnectivity()
-!   CALL OK(obj%IsFaceConnectivity(), "IsFaceConnectivity")
-!   CALL OK(obj%GetTotalFaces() .EQ. 11_I4B, "GetTotalFaces")
-!   ! face [9, 10, 12, 11] is face 4 of 35 and face 3 of 36
-!   CALL OK(obj%GetGlobalFaceNumber(globalElement=35_I4B, &
-!     localFaceNumber=4_I4B) .EQ. &
-!     obj%GetGlobalFaceNumber(globalElement=36_I4B, &
-!     localFaceNumber=3_I4B), &
-!     "shared face")
-!   CALL obj%InitiateEdgeConnectivity()
-!   CALL OK(obj%GetTotalEdges() .EQ. 20_I4B, "GetTotalEdges")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! The method does nothing for other meshes.
 !
 ! See also: [[obj_GetGlobalFaceNumber]], [[obj_GetTotalFaces]],
 !   [[obj_isFaceConnectivity]]
@@ -7650,51 +5859,18 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Initiate the facet elements
 !
-! Make the facet data: one facet element for every internal facet and every
-! boundary facet. The boundary data is initiated if needed. All boundary
-! facets are DOMAIN_BOUNDARY_ELEMENT; a domain can change this when it knows
-! the neighbouring meshes. Point and curve meshes (xidim <= 1) have no facet
-! elements; nothing is done for them.
+! Makes one facet element for every internal facet and every boundary
+! facet.
+! A facet is a face in a volume mesh and an edge in a surface mesh.
 !
-! Examples
+! The method first initiates the element to elements data and the boundary
+! data, if needed.
+! It marks every boundary facet as `DOMAIN_BOUNDARY_ELEMENT`.
+! A domain can change this mark when it knows the neighbouring meshes.
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%InitiateFacetElements()
-!   CALL OK(obj%IsFacetData(), "IsFacetData")
-!   CALL OK(obj%IsBoundaryData(), "IsBoundaryData")
-!   CALL OK(obj%GetTotalFacetElements() .EQ. 12_I4B, &
-!     "GetTotalFacetElements")
-!   CALL OK(obj%GetTotalInternalFacetElements() .EQ. 4_I4B, &
-!     "GetTotalInternalFacetElements")
-!   CALL OK(obj%GetTotalBoundaryFacetElements() .EQ. 8_I4B, &
-!     "GetTotalBoundaryFacetElements")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! The method does nothing if the facet data already exists.
+! It also does nothing for point and curve meshes (`xidim <= 1`), because
+! they have no facet elements.
 !
 ! See also: [[obj_GetTotalFacetElements]], [[obj_GetCellNumber]],
 !   [[obj_isFacetData]]
@@ -7714,48 +5890,16 @@ END INTERFACE
 ! date: 2024-01-31
 ! summary: Set the showTime option
 !
-! If showTime is true, the time taken by mesh operations is printed on stdout.
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!
-!   CALL obj%SetShowTime(.TRUE.)
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!   CALL obj%InitiateNodeToNodes()
-!   CALL obj%SetShowTime(.FALSE.)
-!   CALL OK(obj%IsNodeToNodes(), "mesh is not changed")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! Sets the `showTime` option of the mesh to `VALUE`.
+! If `showTime` is true, the mesh prints the time taken by its operations
+! on the standard output.
 
 INTERFACE
   MODULE SUBROUTINE obj_SetShowTime(obj, VALUE)
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     LOGICAL(LGT), INTENT(IN) :: VALUE
-    !! value of showTime
+    !! value of `showTime`
   END SUBROUTINE obj_SetShowTime
 END INTERFACE
 
@@ -7765,10 +5909,10 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-01-27
-! summary: Set the bounding box parameters of the mesh
+! summary: Set the bounding box of the mesh
 !
-! Set minX, maxX, minY, maxY, minZ and maxZ from box (or from node
-! coordinates, see GetBoundingBox).
+! Stores the limits of `box` in the mesh.
+! The mesh keeps them as `minX`, `maxX`, `minY`, `maxY`, `minZ` and `maxZ`.
 !
 ! See also: [[obj_SetBoundingBox2]], [[obj_GetParam]], [[obj_GetBoundingBox1]]
 
@@ -7787,9 +5931,10 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-01-27
-! summary: Set the bounding box parameters from node coordinates
+! summary: Set the bounding box from node coordinates
 !
-! See SetBoundingBox.
+! Finds the bounding box of the node coordinates `nodes`.
+! Then it stores the box in the mesh, as [[obj_SetBoundingBox1]] does.
 !
 ! See also: [[obj_SetBoundingBox1]]
 
@@ -7798,8 +5943,8 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     REAL(DFP), INTENT(IN) :: nodes(:, :)
-    !! node coordinates in xiJ format, column i is global node i (or
-    !! local_nptrs(i))
+    !! node coordinates in `xiJ` format, column `i` is global node `i`,
+    !! or the node `local_nptrs(i)`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: local_nptrs(:)
     !! map from a global node number to a column of nodes
   END SUBROUTINE obj_SetBoundingBox2
@@ -7813,66 +5958,16 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Set the sparsity pattern of a matrix
 !
-! Add an entry (i, j) to the sparsity pattern of mat for every node j
-! connected to node i (and for j = i). The node to nodes data is initiated if
-! needed. After all calls, call SetSparsity(mat) of the matrix to finish the
+! Adds the sparsity pattern of the mesh to `mat`.
+! For every node `i` of the mesh, it adds an entry in row `i` for each
+! node connected to `i` and for `i` itself.
+!
+! The method initiates the node to nodes data if needed.
+! Row and column numbers are `localNodeNumber(global node)`.
+! The method skips a node when its `localNodeNumber` is zero.
+!
+! After all calls, call `SetSparsity(mat)` of the matrix to finish the
 ! pattern.
-!
-! Row and column numbers are localNodeNumber(global node); nodes with
-! localNodeNumber zero are skipped.
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: CSRMatrix_
-!   USE BaseType, ONLY: DOF_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE CSRMatrix_Method, ONLY: CSRMatrixInitiate => Initiate
-!   USE CSRMatrix_Method, ONLY: CSRMatrixSetSparsity => SetSparsity
-!   USE CSRMatrix_Method, ONLY: GetNNZ
-!   USE DOF_Method, ONLY: DOFInitiate => Initiate
-!   USE DOF_Method, ONLY: DOFSize => SIZE
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE GlobalData, ONLY: NODES_FMT
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(DOF_) :: dofobj
-!   TYPE(CSRMatrix_) :: mat
-!   INTEGER(I4B) :: nmap(9)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL DOFInitiate(obj=dofobj, tNodes=[obj%GetTotalNodes()], &
-!     names=["K"], spacecompo=[1_I4B], &
-!     timecompo=[1_I4B], storagefmt=NODES_FMT)
-!   CALL CSRMatrixInitiate(obj=mat, ncol=DOFSize(dofobj), &
-!     nrow=DOFSize(dofobj), idof=dofobj, &
-!     jdof=dofobj)
-!   nmap = [1, 2, 3, 4, 5, 6, 7, 8, 9]
-!   CALL obj%SetSparsity(mat=mat, localNodeNumber=nmap, LBOUND=1_I4B, &
-!     UBOUND=9_I4B)
-!   CALL CSRMatrixSetSparsity(mat)
-!   CALL OK(GetNNZ(mat) .EQ. 49_I4B, "number of nonzeros")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_SetSparsity2]]
 
@@ -7884,9 +5979,9 @@ INTERFACE
     TYPE(CSRMatrix_), INTENT(INOUT) :: mat
     !! sparse matrix
     INTEGER(I4B), INTENT(IN) :: lbound
-    !! lower bound of localNodeNumber
+    !! lower bound of `localNodeNumber`
     INTEGER(I4B), INTENT(IN) :: ubound
-    !! upper bound of localNodeNumber
+    !! upper bound of `localNodeNumber`
     INTEGER(I4B), INTENT(IN) :: localNodeNumber(lbound:ubound)
     !! map from global node number to row number
   END SUBROUTINE obj_SetSparsity1
@@ -7900,60 +5995,14 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Set the sparsity pattern of a matrix
 !
-! Add an entry (i, j) to the sparsity pattern of mat for every node j
-! connected to node i (and for j = i). The node to nodes data is initiated if
-! needed. After all calls, call SetSparsity(mat) of the matrix to finish the
-! pattern. Row and column numbers are global node numbers.
+! Adds the sparsity pattern of the mesh to `mat`.
+! For every node `i` of the mesh, it adds an entry in row `i` for each
+! node connected to `i` and for `i` itself.
+! Row and column numbers are global node numbers.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: CSRMatrix_
-!   USE BaseType, ONLY: DOF_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE CSRMatrix_Method, ONLY: CSRMatrixInitiate => Initiate
-!   USE CSRMatrix_Method, ONLY: CSRMatrixSetSparsity => SetSparsity
-!   USE CSRMatrix_Method, ONLY: GetNNZ
-!   USE DOF_Method, ONLY: DOFInitiate => Initiate
-!   USE DOF_Method, ONLY: DOFSize => SIZE
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE GlobalData, ONLY: NODES_FMT
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(DOF_) :: dofobj
-!   TYPE(CSRMatrix_) :: mat
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL DOFInitiate(obj=dofobj, tNodes=[obj%GetTotalNodes()], &
-!     names=["K"], spacecompo=[1_I4B], &
-!     timecompo=[1_I4B], storagefmt=NODES_FMT)
-!   CALL CSRMatrixInitiate(obj=mat, ncol=DOFSize(dofobj), &
-!     nrow=DOFSize(dofobj), idof=dofobj, &
-!     jdof=dofobj)
-!   CALL obj%SetSparsity(mat=mat)
-!   CALL CSRMatrixSetSparsity(mat)
-!   CALL OK(GetNNZ(mat) .EQ. 49_I4B, "number of nonzeros")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! The method initiates the node to nodes data if needed.
+! After all calls, call `SetSparsity(mat)` of the matrix to finish the
+! pattern.
 !
 ! See also: [[obj_SetSparsity1]]
 
@@ -7974,9 +6023,17 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Set the sparsity pattern between two meshes
 !
-! Rows are the nodes of obj, columns the nodes of colMesh: for node i of obj,
-! the nodes nodeToNode(j) of colMesh (j connected to i) are added in the block
-! (ivar, jvar) of mat.
+! Adds the coupling between `obj` and `colMesh` to the block
+! (`ivar`, `jvar`) of `mat`.
+! The rows are the nodes of `obj`.
+! The columns are the nodes of `colMesh`.
+!
+! For every node `i` of `obj`, the method takes each node `j` connected to
+! `i`, including `i` itself.
+! It maps `j` to the node `nodeToNode(j)` of `colMesh`.
+! If this node exists in `colMesh`, it adds the node to row `i`.
+!
+! The method initiates the node to nodes data of `obj` if needed.
 !
 ! See also: [[obj_SetSparsity4]]
 
@@ -7988,8 +6045,8 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: colMesh
     !! mesh of the columns
     INTEGER(I4B), INTENT(IN) :: nodeToNode(:)
-    !! map from a node of obj to a node of colMesh, SIZE(nodeToNode) =
-    !! GetMaxNodeNumber()
+    !! map from a node of `obj` to a node of `colMesh`.
+    !! Its size is `GetMaxNodeNumber()`.
     TYPE(CSRMatrix_), INTENT(INOUT) :: mat
     !! sparse matrix
     INTEGER(I4B), INTENT(IN) :: ivar
@@ -8007,8 +6064,10 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Set the sparsity pattern between two meshes with number maps
 !
-! Like SetSparsity3; rows and columns are mapped by rowGlobalToLocalNodeNum
-! and colGlobalToLocalNodeNum.
+! Works like [[obj_SetSparsity3]], but it renumbers the rows and the
+! columns.
+! It maps each row with `rowGlobalToLocalNodeNum`.
+! It maps each column with `colGlobalToLocalNodeNum`.
 !
 ! See also: [[obj_SetSparsity3]]
 
@@ -8022,20 +6081,20 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: colMesh
     !! mesh of the columns
     INTEGER(I4B), INTENT(IN) :: nodeToNode(:)
-    !! map from a node of obj to a node of colMesh
+    !! map from a node of `obj` to a node of `colMesh`
     TYPE(CSRMatrix_), INTENT(INOUT) :: mat
     !! sparse matrix
     INTEGER(I4B), INTENT(IN) :: rowLBOUND
-    !! lower bound of rowGlobalToLocalNodeNum
+    !! lower bound of `rowGlobalToLocalNodeNum`
     INTEGER(I4B), INTENT(IN) :: rowUBOUND
-    !! upper bound of rowGlobalToLocalNodeNum
+    !! upper bound of `rowGlobalToLocalNodeNum`
     INTEGER(I4B), INTENT(IN) :: rowGlobalToLocalNodeNum( &
                                 rowLBOUND:rowUBOUND)
     !! map from global node to row number
     INTEGER(I4B), INTENT(IN) :: colLBOUND
-    !! lower bound of colGlobalToLocalNodeNum
+    !! lower bound of `colGlobalToLocalNodeNum`
     INTEGER(I4B), INTENT(IN) :: colUBOUND
-    !! upper bound of colGlobalToLocalNodeNum
+    !! upper bound of `colGlobalToLocalNodeNum`
     INTEGER(I4B), INTENT(IN) :: colGlobalToLocalNodeNum( &
                                 colLBOUND:colUBOUND)
     !! map from global node to column number
@@ -8054,73 +6113,16 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Set the number of media of an element
 !
-! SetTotalMedium sets the number of media in the elements to n. The material
-! ids of the first MIN(n, old number) media are kept, and new media get
-! material id 0. SetMaterial sets the material id of a medium in all
-! elements, in the elements of an entity, or in one element. GetMaterial and
-! GetTotalMaterial read them.
+! Sets the number of media to `n` in one element.
+!
+! The element keeps the material ids of its first `MIN(n, old number)`
+! media. New media get the material id 0. If `n` is smaller than the old
+! number, the routine drops the last media.
 !
 ! Changes:
-!   - 2026-10-23: Set the number of media to n (it was increased by n)
+!   - 2026-10-23: Sets the number of media to n. Before, it added n media.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, dim=2)
-!
-!   CALL obj%SetTotalMedium(n=2_I4B)
-!   CALL obj%SetMaterial(medium=1_I4B, material=7_I4B)
-!   CALL obj%SetMaterial(medium=2_I4B, material=4_I4B)
-!
-!   ! more media in element 14
-!   CALL obj%SetTotalMedium(n=3_I4B, globalElement=14_I4B)
-!   CALL OK(obj%GetTotalMaterial(14_I4B) .EQ. 3_I4B, "element 14: 3 media")
-!   CALL OK(obj%GetTotalMaterial(13_I4B) .EQ. 2_I4B, "element 13: 2 media")
-!   CALL OK(obj%GetMaterial(medium=1_I4B, globalElement=14_I4B) &
-!           .EQ. 7_I4B, "medium 1 is kept")
-!   CALL OK(obj%GetMaterial(medium=2_I4B, globalElement=14_I4B) &
-!           .EQ. 4_I4B, "medium 2 is kept")
-!   CALL OK(obj%GetMaterial(medium=3_I4B, globalElement=14_I4B) &
-!           .EQ. 0_I4B, "new medium 3 is 0")
-!
-!   ! the same n again changes nothing
-!   CALL obj%SetTotalMedium(n=2_I4B)
-!   CALL OK(obj%GetTotalMaterial(13_I4B) .EQ. 2_I4B, "same n: 2 media")
-!   CALL OK(obj%GetMaterial(medium=2_I4B, globalElement=13_I4B) &
-!           .EQ. 4_I4B, "same n: medium 2 is kept")
-!
-!   ! a smaller n removes the last media
-!   CALL obj%SetTotalMedium(n=1_I4B)
-!   CALL OK(obj%GetTotalMaterial(14_I4B) .EQ. 1_I4B, "smaller n: 1 medium")
-!   CALL OK(obj%GetMaterial(medium=1_I4B, globalElement=14_I4B) &
-!           .EQ. 7_I4B, "smaller n: medium 1 is kept")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_SetMaterial1]]
+! See also: [[obj_SetTotalMedium2]], [[obj_SetMaterial3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetTotalMedium1(obj, n, globalElement, islocal)
@@ -8129,10 +6131,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: n
     !! number of media
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
   END SUBROUTINE obj_SetTotalMedium1
 END INTERFACE
 
@@ -8144,16 +6145,16 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Set the number of media of all elements
 !
-! SetTotalMedium sets the number of media in the elements to n. The material
-! ids of the first MIN(n, old number) media are kept, and new media get
-! material id 0. SetMaterial sets the material id of a medium in all
-! elements, in the elements of an entity, or in one element. GetMaterial and
-! GetTotalMaterial read them.
+! Sets the number of media to `n` in every active element of the mesh.
+!
+! Each element keeps the material ids of its first `MIN(n, old number)`
+! media. New media get the material id 0. If `n` is smaller than the old
+! number, the routine drops the last media.
 !
 ! Changes:
-!   - 2026-10-23: Set the number of media to n (it was increased by n)
+!   - 2026-10-23: Sets the number of media to n. Before, it added n media.
 !
-! See also: [[obj_SetTotalMedium1]], [[obj_SetMaterial1]]
+! See also: [[obj_SetTotalMedium1]], [[obj_SetMaterial2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetTotalMedium2(obj, n)
@@ -8172,63 +6173,17 @@ END INTERFACE
 ! date: 2021-12-09
 ! summary: Set the material of a medium in an entity
 !
-! SetTotalMedium sets the number of media in the elements to n. The material
-! ids of the first MIN(n, old number) media are kept, and new media get
-! material id 0. SetMaterial sets the material id of a medium in all
-! elements, in the elements of an entity, or in one element. GetMaterial and
-! GetTotalMaterial read them. This routine sets the material in the elements
-! of entityNum.
+! Sets the material id of the medium `medium` to `material`.
+! It changes the active elements whose mesh id equals `entityNum`.
+! It leaves all other elements unchanged.
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-!   CALL obj%SetTotalMedium(n=2_I4B)
-!   CALL OK(obj%GetTotalMaterial(13_I4B) .EQ. 2_I4B, "GetTotalMaterial")
-!
-!   ! all elements
-!   CALL obj%SetMaterial(medium=1_I4B, material=7_I4B)
-!   ! elements of entity 1
-!   CALL obj%SetMaterial(entityNum=1_I4B, medium=2_I4B, material=3_I4B)
-!   ! element 16 only
-!   CALL obj%SetMaterial(medium=2_I4B, material=5_I4B, &
-!     globalElement=16_I4B, islocal=.FALSE.)
-!
-!   CALL OK(obj%GetMaterial(medium=1_I4B, globalElement=13_I4B) &
-!     .EQ. 7_I4B, "medium 1")
-!   CALL OK(obj%GetMaterial(medium=2_I4B, globalElement=13_I4B) &
-!     .EQ. 3_I4B, "medium 2 of element 13")
-!   CALL OK(obj%GetMaterial(medium=2_I4B, globalElement=16_I4B) &
-!     .EQ. 5_I4B, "medium 2 of element 16")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! @note
+! The medium must exist in these elements. Call [[obj_SetTotalMedium2]]
+! first if needed.
+! @endnote
 !
 ! See also: [[obj_SetMaterial2]], [[obj_SetMaterial3]],
-!   [[obj_SetTotalMedium1]], [[obj_GetMaterial1]],
+!   [[obj_SetTotalMedium2]], [[obj_GetMaterial1]],
 !   [[obj_GetTotalMaterial1]]
 
 INTERFACE
@@ -8238,7 +6193,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: entityNum
     !! entity number (mesh id) of the elements
     INTEGER(I4B), INTENT(IN) :: medium
-    !! medium number (for example soil, water)
+    !! medium number, for example soil or water
     INTEGER(I4B), INTENT(IN) :: material
     !! material id of the medium
   END SUBROUTINE obj_SetMaterial1
@@ -8252,9 +6207,15 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Set the material of a medium in all elements
 !
-! See SetMaterial.
+! Sets the material id of the medium `medium` to `material` in every
+! active element of the mesh.
 !
-! See also: [[obj_SetMaterial1]]
+! @note
+! The medium must exist in the elements. Call [[obj_SetTotalMedium2]]
+! first if needed.
+! @endnote
+!
+! See also: [[obj_SetMaterial1]], [[obj_SetMaterial3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetMaterial2(obj, medium, material)
@@ -8275,9 +6236,15 @@ END INTERFACE
 ! date: 2021-12-09
 ! summary: Set the material of a medium in an element
 !
-! See SetMaterial.
+! Sets the material id of the medium `medium` in the element
+! `globalElement` to `material`.
 !
-! See also: [[obj_SetMaterial1]]
+! @note
+! The medium must exist in the element. Call [[obj_SetTotalMedium1]]
+! first if needed.
+! @endnote
+!
+! See also: [[obj_SetMaterial1]], [[obj_SetMaterial2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetMaterial3(obj, medium, material, globalElement, &
@@ -8289,9 +6256,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: material
     !! material id
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true, globalElement is a local element number
+    !! if true, `globalElement` is a local element number
   END SUBROUTINE obj_SetMaterial3
 END INTERFACE
 
@@ -8303,58 +6270,18 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Set the element type of an element
 !
-! Set the element type of an element to facetElementType (INTERNAL_ELEMENT,
-! BOUNDARY_ELEMENT or DOMAIN_BOUNDARY_ELEMENT). IsBoundaryElement,
-! IsDomainBoundaryElement and GetTotalBoundaryElements read it. After Initiate
-! every boundary element is a DOMAIN_BOUNDARY_ELEMENT. iface is kept for
-! compatibility; it is not used.
+! Sets the type of the element `globalElement` to `facetElementType`.
+! The type is `INTERNAL_ELEMENT`, `BOUNDARY_ELEMENT` or
+! `DOMAIN_BOUNDARY_ELEMENT`.
 !
-! Examples
+! After `Initiate`, every boundary element has the type
+! `DOMAIN_BOUNDARY_ELEMENT`.
+! Use [[obj_isBoundaryElement]] and [[obj_isDomainBoundaryElement]] to
+! read the type.
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ElemData_Class, ONLY: BOUNDARY_ELEMENT
-!   USE ElemData_Class, ONLY: INTERNAL_ELEMENT
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEMesh_Class, ONLY: FEMesh_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(FEMesh_) :: obj
-!   TYPE(HDF5File_) :: meshfile
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, dim=2)
-!
-!   CALL OK(obj%IsDomainBoundaryElement(13_I4B), "after Initiate")
-!
-!   CALL obj%SetFacetElementType(globalElement=13_I4B, iface=1_I4B, &
-!                                facetElementType=BOUNDARY_ELEMENT)
-!   CALL OK(obj%IsBoundaryElement(13_I4B), "BOUNDARY_ELEMENT")
-!   CALL OK(.NOT. obj%IsDomainBoundaryElement(13_I4B), &
-!           "not a domain boundary element")
-!
-!   CALL obj%SetFacetElementType(globalElement=1_I4B, iface=1_I4B, &
-!                                facetElementType=INTERNAL_ELEMENT, &
-!                                islocal=.TRUE.)
-!   CALL OK(.NOT. obj%IsBoundaryElement(13_I4B), "INTERNAL_ELEMENT")
-!   CALL OK(obj%GetTotalBoundaryElements() .EQ. 3_I4B, &
-!           "GetTotalBoundaryElements")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! @note
+! The method does not use `iface`. It stays for compatibility.
+! @endnote
 !
 ! See also: [[obj_isBoundaryElement]], [[obj_isDomainBoundaryElement]]
 
@@ -8364,15 +6291,14 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN) :: iface
     !! local facet number; not used
     INTEGER(I4B), INTENT(IN) :: facetElementType
-    !! element type: INTERNAL_ELEMENT, BOUNDARY_ELEMENT or
-    !! DOMAIN_BOUNDARY_ELEMENT
+    !! element type: `INTERNAL_ELEMENT`, `BOUNDARY_ELEMENT` or
+    !! `DOMAIN_BOUNDARY_ELEMENT`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
   END SUBROUTINE obj_SetFacetElementType
 END INTERFACE
 
@@ -8384,10 +6310,13 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Set the quality of the mesh
 !
-! TODO - This routine needs to be implemented. At present it raises an
-! error in debug builds (DEBUG_VER) and does nothing otherwise; the output
-! arguments are not set.
+! Intended to compute quality measures of the mesh elements.
 !
+! @note
+! This routine is not implemented. In debug builds it raises an error.
+! In other builds it does nothing, and it leaves `max_measures` and
+! `min_measures` unset.
+! @endnote
 
 INTERFACE
   MODULE SUBROUTINE obj_SetQuality(obj, measures, max_measures, &
@@ -8395,15 +6324,15 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: measures(:)
-    !! quality measures
+    !! quality measures to compute
     REAL(DFP), INTENT(OUT) :: max_measures(:)
     !! maximum value of each measure
     REAL(DFP), INTENT(OUT) :: min_measures(:)
     !! minimum value of each measure
     REAL(DFP), INTENT(IN) :: nodeCoord(:, :)
-    !! node coordinates in xiJ format
+    !! node coordinates in `xiJ` format
     INTEGER(I4B), INTENT(IN) :: local_nptrs(:)
-    !! map from global node number to a column of nodeCoord
+    !! map from a global node number to a column of `nodeCoord`
   END SUBROUTINE obj_SetQuality
 END INTERFACE
 
@@ -8415,7 +6344,19 @@ END INTERFACE
 ! date: 2024-05-21
 ! summary: Set the parameters of the mesh
 !
-! Each present argument sets the component of the same name. See GetParam.
+! Sets the components of the mesh that you pass.
+! Each present argument sets the component of the same name.
+! Absent arguments leave their components unchanged.
+!
+! @note
+! The method does not use `x`, `y`, `z` and `xidim`, `elemType`.
+! Passing them has no effect.
+! @endnote
+!
+! @warning
+! The method writes the values without any check.
+! Wrong values leave the mesh in an inconsistent state.
+! @endwarning
 !
 ! See also: [[obj_GetParam]]
 
@@ -8448,10 +6389,12 @@ INTERFACE
                                           minElemNum, tNodes, tElements, &
                                           tElements_topology_wise(8), &
                                           tElemTopologies, elemTopologies(8)
-    !! scalar parameters of the mesh
+    !! integer parameters of the mesh.
+    !! `xidim` and `elemType` are not used.
     REAL(DFP), INTENT(IN), OPTIONAL :: minX, minY, minZ, maxX, maxY, maxZ, &
                                        x, y, z
-    !! bounding box and centroid of the mesh
+    !! limits of the bounding box of the mesh.
+    !! `x`, `y` and `z` are not used.
   END SUBROUTINE obj_SetParam
 END INTERFACE
 
@@ -8463,7 +6406,14 @@ END INTERFACE
 ! date: 2024-04-14
 ! summary: Set the parameters of a facet element
 !
-! Set the facet element type of a facet element.
+! Sets the element type of the facet element `facetElement`.
+! If `elementType` is absent, nothing changes.
+!
+! Initiate the facet data of the mesh before you call this method.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/SetFacetParam_test_1.F90)
 !
 ! See also: [[obj_GetFacetParam]]
 
@@ -8472,9 +6422,9 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: facetElement
-    !! facet element number
+    !! facet element number, between 1 and the number of facet elements
     INTEGER(I4B), INTENT(IN), OPTIONAL :: elementType
-    !! facet element type
+    !! facet element type, for example `BOUNDARY_ELEMENT`
   END SUBROUTINE obj_SetFacetParam
 END INTERFACE
 
@@ -8487,83 +6437,31 @@ END INTERFACE
 ! summary: VTK unstructured grid data from the nodes and elements of a
 !   mesh
 !
-! Returns the data of a VTK unstructured grid of the mesh, which can be
-! written by [[VtkHDF5File_:WriteUnstructuredGrid]].
+! Returns the data of a VTK unstructured grid of the mesh.
+! [[VtkHDF5File_:WriteUnstructuredGrid]] can write this data.
 !
-! - The points are all the nodes of the mesh in local node order. The
-!   coordinates are stored in three rows; the missing components (z in
-!   2D, y and z in 1D) are zero.
-! - The cells are the active elements of the mesh in local element
-!   order; inactive elements are skipped. Meshes with different element
-!   types are supported.
-! - The VTK cell type and the VTK node ordering of each element are
-!   obtained from GetVTKElementType_ (easifemBase). In DEBUG mode, an
-!   error is raised if an element type has no VTK cell type.
-! - The point ids in connectivity are zero based local node numbers.
+! - The points are all the nodes of the mesh in local node order.
+! - `points` has three rows. The missing components are zero: z in 2D,
+!   and y and z in 1D.
+! - The cells are the active elements in local element order.
+!   The routine ignores inactive elements.
+! - The mesh may hold several element types.
+! - Each cell gets its VTK cell type and VTK node order from
+!   `GetVTKElementType_` of `easifemBase`.
+! - The point ids in `connectivity` are zero based local node numbers.
 !
-! The allocatable arguments are reallocated to their exact sizes.
-! The implementation follows VTKGetLinearGrid (VTKMeshUtility).
+! The method reallocates all four arguments to their exact sizes.
+!
+! @note
+! In debug builds, an element type without a VTK cell type raises an
+! error.
+! @endnote
 !
 ! Formula:
 !
 ! The point ids of cell \(i\) are
 !
 ! $$ \text{connectivity}(\text{offsets}(i)+1:\text{offsets}(i+1)) $$
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-! USE FEMesh_Class, ONLY: FEMesh_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: INT8
-! USE HDF5File_Class, ONLY: HDF5File_
-! USE Test_Method, ONLY: OK
-!
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: filename = &
-!   "./meshdata/very_small_quad4_mesh.h5"
-! REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
-! TYPE(FEMesh_) :: obj
-! TYPE(HDF5File_) :: meshfile
-! REAL(DFP), ALLOCATABLE :: points(:, :)
-! INTEGER(I4B), ALLOCATABLE :: connectivity(:), offsets(:)
-! INTEGER(INT8), ALLOCATABLE :: types(:)
-!
-! CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-! CALL meshfile%Initiate(filename=filename, mode="READ")
-! CALL meshfile%OPEN()
-! CALL obj%Initiate(hdf5=meshfile, DIM=2)
-!
-! CALL obj%GetVtkUnstructuredGridData(points=points, &
-!                                     connectivity=connectivity, &
-!                                     offsets=offsets, types=types)
-!
-! CALL OK(ALL(SHAPE(points) .EQ. [3, 9]), "points: shape")
-! CALL OK(ALL(ABS(points(:, 9) - [0.5_DFP, 0.5_DFP, 0.0_DFP]) &
-!             .LT. tol), "points: node 9")
-! CALL OK(ALL(ABS(points(3, :)) .LT. tol), "points: z = 0 in 2D")
-!
-! CALL OK(SIZE(types) .EQ. 4, "types: number of cells")
-! CALL OK(ALL(types .EQ. 9_INT8), "types: VTK_QUAD")
-!
-! CALL OK(ALL(offsets .EQ. [0, 4, 8, 12, 16]), "offsets")
-! CALL OK(SIZE(connectivity) .EQ. 16, "connectivity: size")
-! CALL OK(ALL(connectivity(1:4) .EQ. [0, 4, 8, 6]), &
-!         "connectivity: element 13")
-! CALL OK(ALL(connectivity .GE. 0 .AND. connectivity .LT. 9), &
-!         "connectivity: zero based")
-!
-! CALL obj%DEALLOCATE()
-! CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_GetNodeCoord2]], [[obj_GetConnectivity1_]]
 
@@ -8572,19 +6470,19 @@ INTERFACE
                                                    connectivity, offsets, &
                                                    types)
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
-    !! mesh
+    !! mesh object
     REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: points(:, :)
-    !! coordinates of points, shape (3, nPoints)
-    !! SIZE(points) = (3, nPoints), nPoints = GetTotalNodes()
+    !! coordinates of the points, shape `(3, nPoints)`.
+    !! `nPoints` is the total number of nodes of the mesh.
     INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: connectivity(:)
-    !! zero based point ids of cells
-    !! SIZE(connectivity) = offsets(nCells + 1)
+    !! zero based point ids of the cells.
+    !! Its size is `offsets(nCells + 1)`.
     INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: offsets(:)
-    !! offsets of cells in connectivity, size nCells + 1
-    !! SIZE(offsets) = nCells + 1, offsets(1) = 0
+    !! offsets of the cells in `connectivity`.
+    !! Its size is `nCells + 1` and `offsets(1)` is 0.
     INTEGER(INT8), ALLOCATABLE, INTENT(INOUT) :: types(:)
-    !! VTK cell types, size nCells
-    !! SIZE(types) = nCells, nCells = number of active elements
+    !! VTK cell types.
+    !! Its size is `nCells`, the number of active elements.
   END SUBROUTINE obj_GetVtkUnstructuredGridData
 END INTERFACE
 

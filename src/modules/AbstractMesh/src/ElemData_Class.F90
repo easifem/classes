@@ -139,11 +139,9 @@ TYPE :: Elemdata_
   INTEGER(I4B) :: localElemNum = 0_I4B
   !! local element number
   INTEGER(I4B) :: elementType = INTERNAL_ELEMENT
-  !! BOUNDARY_ELEMENT - If the element contqains the boundary node
-  !! it will be called the boundary element
-  !! INTERNAL_ELEMENT: If the element does not contain the boundary node
-  !! then it will be called the internal element
-  !! TODO - Change elementType to Int8
+  !! `BOUNDARY_ELEMENT` if the element contains a boundary node.
+  !! `INTERNAL_ELEMENT` if it contains none.
+  !! TODO - Change `elementType` to Int8
   INTEGER(I4B) :: name = 0
   !! This is name of the element
   !! It can be Triangle, Triangle3, Triangle6, etc.
@@ -155,25 +153,25 @@ TYPE :: Elemdata_
   INTEGER(I4B) :: meshID = 0
   !! ID of mesh to which the element belong
   !! This is a gmsh concept
-  !! TODO - Change elementType to Int8
+  !! TODO - Change `elementType` to Int8
   INTEGER(INT8), ALLOCATABLE :: material(:)
-  !! materials mapped to the mesh
-  !! material(1) is the material-id (type of material) of medium 1
-  !! material(2) is the material-id (type of material) of medium 2
+  !! materials mapped to the mesh.
+  !! `material(1)` is the material id of medium 1.
+  !! `material(2)` is the material id of medium 2.
   !!
   !! ...
   !!
-  !! For example, soil is a porous medium with n = 1,
-  !! fluid is a medium with n =2
-  !! then material(1) denotes the type of soil => clay, sand, silt
-  !! and material(2) denotes the type of fluid => water, oil, air
+  !! For example, soil is a porous medium with n = 1.
+  !! Fluid is a medium with n = 2.
+  !! Then `material(1)` gives the type of soil: clay, sand, silt.
+  !! And `material(2)` gives the type of fluid: water, oil, air.
   !! TODO - Change material to Int8
   INTEGER(I4B), ALLOCATABLE :: globalNodes(:)
   !! nodes contained in the element, connectivity
   !! Vertex connectivity
   INTEGER(I4B), ALLOCATABLE :: globalEdges(:)
   !! Edge connectivity
-  !! Edge is defined for 3D elements only
+  !! 3D elements define edges; other elements leave it empty
   INTEGER(INT8), ALLOCATABLE :: edgeOrient(:)
   !! Orientation of edge
   INTEGER(I4B), ALLOCATABLE :: globalFaces(:)
@@ -181,26 +179,24 @@ TYPE :: Elemdata_
   INTEGER(INT8), ALLOCATABLE :: faceOrient(:, :)
   !! Orientation of face
   INTEGER(I4B), ALLOCATABLE :: globalElements(:)
-  !! Contains the information about the element surrounding an element
-  !! Lets us say that `globalElem1`, `globalElem2`, `globalElem3`
-  !! surrounds a local element ielem (its global element number is
-  !! globalElem), then
-  !! - globalElements( [1,2,3] ) contains globalElem1, pFace, nFace
-  !! - globalElements( [4,5,6] ) contains globalElem2, pFace, nFace
-  !! - globalElements( [7,8,9] ) contains globalElem3, pFace, nFace.
-  !! Here,
-  !! - pFace is the local facet number of parent element
-  !! globalElem (ielem) which is connected to the nFace of the neighbor
-  !! element
-  !! All element numbers are global element number
+  !! Data about the elements around an element.
+  !! Let `globalElem1`, `globalElem2`, `globalElem3` surround a local
+  !! element `ielem`. Its global element number is `globalElem`.
+  !! Then
+  !! - `globalElements([1,2,3])` holds `globalElem1`, `pFace`, `nFace`
+  !! - `globalElements([4,5,6])` holds `globalElem2`, `pFace`, `nFace`
+  !! - `globalElements([7,8,9])` holds `globalElem3`, `pFace`, `nFace`.
+  !!
+  !! Here, `pFace` is the local facet number of the parent element
+  !! `globalElem`.
+  !! It touches the facet `nFace` of the neighbour element.
+  !! All element numbers are global element numbers.
   INTEGER(I4B), ALLOCATABLE :: boundaryData(:)
-  !! If `iel` is boundary element, then boundaryData contains
-  !! the local facet number of iel which concides with the
-  !! mesh boundary.
-  !! If an element contains the boundary node then it is considered
-  !! as a boundary element.
-  !! It may happen that a boundary element has no boundary face, in which
-  !! case boundaryData will have zero size
+  !! If `iel` is a boundary element, `boundaryData` holds
+  !! the local facet numbers of `iel` that lie on the mesh boundary.
+  !! An element with a boundary node counts as a boundary element.
+  !! A boundary element may have no boundary face.
+  !! Then `boundaryData` has zero size.
 END TYPE Elemdata_
 
 !----------------------------------------------------------------------------
@@ -240,11 +236,23 @@ CONTAINS
 
 !> author: Vikas Sharma, Ph. D.
 ! date:   2024-01-31
-! summary:  Copy
+! summary: Copies the data of one element into another
+!
+! Copies every scalar component from `obj2` to `obj1`.
+! It copies an array component when `obj2` has allocated it.
+! Otherwise, the array in `obj1` stays as it is.
+!
+! This routine is also available as the assignment `obj1 = obj2`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Copy_test_1.F90)
 
 SUBROUTINE Elemdata_Copy(obj1, obj2)
   TYPE(Elemdata_), INTENT(INOUT) :: obj1
+  !! target element data
   TYPE(Elemdata_), INTENT(IN) :: obj2
+  !! source element data
 
   obj1%isActive = obj2%isActive
   obj1%globalElemNum = obj2%globalElemNum
@@ -273,12 +281,22 @@ END SUBROUTINE Elemdata_Copy
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-01-26
-! summary: Display a single instance of element data
+! summary: Displays the data of one element
+!
+! Prints `msg`, then the scalar components of `obj`.
+! For each array component, it prints a flag that tells if the array has
+! memory.
+! It prints the array itself when the flag is true.
+!
+! This routine is also available as the generic `Display`.
 
 SUBROUTINE Elemdata_Display(obj, msg, unitno)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data to display
   CHARACTER(*), INTENT(IN) :: msg
+  !! message printed first
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+  !! unit number of the output; the default is the standard output
   LOGICAL(LGT) :: abool
 
   CALL Display(TRIM(msg), unitno=unitno)
@@ -357,12 +375,18 @@ END SUBROUTINE Elemdata_Display
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-29
-! summary:  convert elementType to name
+! summary: Converts an element type code to its name
+!
+! Returns the name of the constant that has the value `elementType`.
+! For example, `BOUNDARY_ELEMENT` gives `"BOUNDARY_ELEMENT"`.
+! A value that matches no constant gives `"NONE"`.
 
 FUNCTION Elemdata_ElemType2String(elementType) RESULT(ans)
   INTEGER(I4B), INTENT(IN) :: elementType
+  !! one of `INTERNAL_ELEMENT`, `BOUNDARY_ELEMENT`,
+  !! `DOMAIN_BOUNDARY_ELEMENT` or `GHOST_ELEMENT`
   CHARACTER(:), ALLOCATABLE :: ans
-
+  !! name of the element type
   SELECT CASE (elementType)
   CASE (INTERNAL_ELEMENT)
     ans = "INTERNAL_ELEMENT"
@@ -381,8 +405,22 @@ END FUNCTION Elemdata_ElemType2String
 !                                                         ElemdataDeallocate
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Resets an element data object
+!
+! Sets the scalar components to their defaults.
+! It sets `isActive` to `.TRUE.`, `elementType` to `INTERNAL_ELEMENT`
+! and the other scalars to 0.
+! It also resizes every array component to size 0.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+
 SUBROUTINE Elemdata_Deallocate(obj)
   TYPE(Elemdata_), INTENT(INOUT) :: obj
+  !! element data to reset
   obj%isActive = .TRUE.
   obj%globalElemNum = 0
   obj%localElemNum = 0
@@ -408,13 +446,21 @@ END SUBROUTINE Elemdata_Deallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-04-12
-! summary:  Set total number of materials
+! summary:  Sets the total number of media of an element
 !
-! The size of obj%material becomes n. The material ids of the first
-! MIN(n, old size) media are kept; the new media get material id 0.
+! Resizes `obj%material` to `n` entries.
+! It keeps the material ids of the first `MIN(n, old size)` media.
+! The new media get material id 0.
+! If `obj%material` is not allocated, it allocates it with `n` entries.
 !
 ! Changes:
-!   - 2026-10-23: Set the number of media to n (it was increased by n)
+!   - 2026-10-23: Sets the number of media to n; before, it added n
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_SetTotalMedium_test_1.F90)
+!
+! See also: [[Elemdata_Set]]
 
 PURE SUBROUTINE Elemdata_SetTotalMedium(obj, n)
   TYPE(Elemdata_), INTENT(INOUT) :: obj
@@ -441,6 +487,34 @@ END SUBROUTINE Elemdata_SetTotalMedium
 !----------------------------------------------------------------------------
 !                                                           ElemdataInitiate
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Sets the data of one element
+!
+! Sets the components whose arguments are present.
+! The other components keep their values.
+!
+! If `name` is present, it also sets `obj%topoName` to the topology of
+! that element name.
+! If `topoName` is present too, it overrides that value.
+!
+! You can set materials in two ways.
+!
+! - `medium` and `material` together set the material of one medium.
+! - `materials` sets the materials of all media.
+!
+! @note
+! `medium` and `material` need an allocated `obj%material`, and `medium`
+! must be in range.
+! Call [[Elemdata_SetTotalMedium]] first.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_SetTotalMedium]]
 
 PURE SUBROUTINE Elemdata_Set(obj, globalElemNum, localElemNum, &
                              elementType, globalNodes, globalElements, &
@@ -475,12 +549,13 @@ PURE SUBROUTINE Elemdata_Set(obj, globalElemNum, localElemNum, &
   LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isActive
   !! is element active
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: meshID
+  !! ID of the mesh to which the element belongs
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: medium
-  !! medium id like soil,water, etc
+  !! medium id like soil,water, etc; used with `material`
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: material
-  !! material like soil1, soil2, wate1, water2, etc
+  !! material like soil1, soil2, wate1, water2, etc; used with `medium`
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: materials(:)
-  !! materials
+  !! materials of all media; replaces `obj%material`
 
   IF (PRESENT(globalElemNum)) obj%globalElemNum = globalElemNum
   IF (PRESENT(localElemNum)) obj%localElemNum = localElemNum
@@ -514,8 +589,20 @@ END SUBROUTINE Elemdata_Set
 !                                                          Elemdata_Pointer
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns a pointer to a new element data object
+!
+! Allocates a new `Elemdata_` object with default values.
+! The caller owns the object and must deallocate it.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Copy_test_1.F90)
+
 FUNCTION Elemdata_Pointer() RESULT(ans)
   CLASS(Elemdata_), POINTER :: ans
+  !! pointer to the new object
   ALLOCATE (Elemdata_ :: ans)
 END FUNCTION Elemdata_Pointer
 
@@ -523,10 +610,30 @@ END FUNCTION Elemdata_Pointer
 !                                                               Elemdata_lt
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Compares the global numbers of two elements
+!
+! Returns `.TRUE.` if `obj%globalElemNum` is greater than
+! `obj2%globalElemNum`.
+!
+! @warning
+! Despite its name, the result is "greater than", not "less than".
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_lt_test_1.F90)
+!
+! See also: [[Elemdata_eq]]
+
 FUNCTION Elemdata_lt(obj, obj2) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! first element
   TYPE(Elemdata_), INTENT(IN) :: obj2
+  !! second element
   LOGICAL(LGT) :: ans
+  !! `.TRUE.` if `obj` has the larger global element number
   ans = obj%globalElemNum .GT. obj2%globalElemNum
 END FUNCTION Elemdata_lt
 
@@ -534,10 +641,26 @@ END FUNCTION Elemdata_lt
 !                                                               Elemdata_eq
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Tests whether two elements have the same global number
+!
+! Returns `.TRUE.` if `obj` and `obj2` have the same `globalElemNum`.
+! It compares no other component.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Copy_test_1.F90)
+!
+! See also: [[Elemdata_lt]]
+
 FUNCTION Elemdata_eq(obj, obj2) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! first element
   TYPE(Elemdata_), INTENT(IN) :: obj2
+  !! second element
   LOGICAL(LGT) :: ans
+  !! `.TRUE.` if the global element numbers are equal
   ans = obj%globalElemNum .EQ. obj2%globalElemNum
 END FUNCTION Elemdata_eq
 
@@ -545,9 +668,23 @@ END FUNCTION Elemdata_eq
 !                                                         Elemdata_SetID
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Sets the local element number of an element
+!
+! Sets `obj%localElemNum` to `id`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Copy_test_1.F90)
+!
+! See also: [[Elemdata_Set]]
+
 SUBROUTINE Elemdata_SetID(obj, id)
   TYPE(Elemdata_), INTENT(INOUT) :: obj
+  !! element data
   INTEGER(I4B), INTENT(IN) :: id
+  !! local element number
   obj%localElemNum = id
 END SUBROUTINE Elemdata_SetID
 
@@ -557,12 +694,29 @@ END SUBROUTINE Elemdata_SetID
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-03-12
-! summary:  Returns the vertex connectivity of global face of elements
+! summary: Returns the vertex numbers of each face of an element
+!
+! Fills column `iface` of `globalFaceCon` with the global vertex numbers
+! of local face `iface`, in canonical order.
+! It also fills the same column of `localFaceCon` with the vertex
+! numbers rotated to start at the smallest one.
+!
+! @warning
+! This routine is under development.
+! A debug build raises an error.
+! It treats every face as a quadrangle.
+! It always writes `localFaceCon`, although the argument is optional.
+! @endwarning
+!
+! See also: [[Elemdata_GetFace]]
 
 SUBROUTINE Elemdata_GetGlobalFaceCon(obj, globalFaceCon, localFaceCon)
   TYPE(Elemdata_), INTENT(INOUT) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: globalFaceCon(:, :)
+  !! vertex numbers of the faces, one column per face, 4 rows
   INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: localFaceCon(:, :)
+  !! rotated vertex numbers of the faces, same shape as `globalFaceCon`
 
   INTEGER(I4B) :: tFaces, &
                   tNodes, localFaces0(4_I4B, TypeRefelemOpt%maxFaces), &
@@ -602,33 +756,41 @@ END SUBROUTINE Elemdata_GetGlobalFaceCon
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2025-05-10
-! summary:  Returns the connectvity of the element
+! summary: Returns one kind of connectivity of an element
 !
-!# Introduction
+! Copies the global numbers of the chosen entities into `con`.
+! It returns the number of values written in `tsize`.
+! The argument `opt` chooses the entities.
 !
-! This subroutine returns the connectivity of the element.
-! - tsize is the size of data written in con
-! - con is the connectivity array, it should be allocated
-! - opt is the type of connectivity, following options are allowed
-!  - "V" or "v" : vertex connectivity
-!  - "E" or "e" : edge connectivity
-!  - "F" or "f" : face connectivity
-!  - "C" or "c" : cell connectivity
-!  - "A" or "a" : all connectivity
+! - `"V"` or `"v"`: vertices. This is the default.
+! - `"E"` or `"e"`: edges.
+! - `"F"` or `"f"`: faces.
+! - `"C"` or `"c"`: the cell, that is the global element number.
+! - `"A"` or `"a"`: vertices, edges, faces and cell, in this order.
+!
+! The routine reads the first character of `opt` and ignores the rest.
+! Any other character writes nothing, and `tsize` stays undefined.
+!
+! @note
+! `con` must be large enough. The routine does not check its size.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetConnectivity2]]
 
 SUBROUTINE Elemdata_GetConnectivity(obj, con, tsize, opt)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: con(:)
-  !! connectivity array, it should be allocated
+  !! connectivity, filled from entry 1 to `tsize`
   INTEGER(I4B), INTENT(OUT) :: tsize
-  !! size of data written in con
+  !! number of values written to `con`
   CHARACTER(*), INTENT(IN), OPTIONAL :: opt
-  !! - opt is the type of connectivity, following options are allowed
-  !!  - "V" or "v" : vertex connectivity
-  !!  - "E" or "e" : edge connectivity
-  !!  - "F" or "f" : face connectivity
-  !!  - "C" or "c" : cell connectivity
-  !!  - "A" or "a" : all connectivity
+  !! kind of connectivity: `"V"`, `"E"`, `"F"`, `"C"` or `"A"`;
+  !! lower case also works; the default is `"V"`
 
   !! internal variable
   CHARACTER(1) :: opt0
@@ -693,28 +855,44 @@ END SUBROUTINE Elemdata_GetConnectivity
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Returns the connectvity of the element
+! summary: Returns the connectivity of an element, one array per entity
+!
+! Copies the global numbers of the vertices, edges, faces and cell into
+! `nodeCon`, `edgeCon`, `faceCon` and `cellCon`.
+! The cell connectivity is the global element number.
+! The arguments `tNodeCon`, `tEdgeCon`, `tFaceCon` and `tCellCon` return
+! the number of values written to each array.
+!
+! Each array must be large enough for its values.
+! The routine does not check the sizes.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetConnectivity]]
 
 SUBROUTINE Elemdata_GetConnectivity2(obj, cellCon, faceCon, &
                                      edgeCon, nodeCon, &
                                      tCellCon, tFaceCon, tEdgeCon, tNodeCon)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: cellCon(:)
-  !! cell connectivity
+  !! global cell number, at least 1 entry
   INTEGER(I4B), INTENT(INOUT) :: faceCon(:)
-  !! face connectivity
+  !! global face numbers
   INTEGER(I4B), INTENT(INOUT) :: edgeCon(:)
-  !! edge connectivity
+  !! global edge numbers
   INTEGER(I4B), INTENT(INOUT) :: nodeCon(:)
-  !! node connectivity
+  !! global vertex numbers
   INTEGER(I4B), INTENT(OUT) :: tCellCon
-  !! total data written in cellCon
+  !! number of values written to `cellCon`
   INTEGER(I4B), INTENT(OUT) :: tFaceCon
-  !! total data written in faceCon
+  !! number of values written to `faceCon`
   INTEGER(I4B), INTENT(OUT) :: tEdgeCon
-  !! total data written in edgeCon
+  !! number of values written to `edgeCon`
   INTEGER(I4B), INTENT(OUT) :: tNodeCon
-  !! total data written in nodeCon
+  !! number of values written to `nodeCon`
 
   !! internal variable
   INTEGER(I4B) :: ii
@@ -745,11 +923,26 @@ END SUBROUTINE Elemdata_GetConnectivity2
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-15
-! summary: Returns total number of vertex, edge, faces, and cells in element
+! summary: Returns the number of vertices, edges, faces and cells
+!
+! Returns an array of four integers.
+!
+! 1. The number of vertices, which is the size of `obj%globalNodes`.
+! 2. The number of edges, which is the size of `obj%globalEdges`.
+! 3. The number of faces, which is the size of `obj%globalFaces`.
+! 4. The number of cells, which is always 1.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_GetConnectivity]]
 
 FUNCTION Elemdata_GetTotalEntities(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   INTEGER(I4B) :: ans(4)
+  !! numbers of vertices, edges, faces and cells
   ans(1) = SIZE(obj%globalNodes)
   ans(2) = SIZE(obj%globalEdges)
   ans(3) = SIZE(obj%globalFaces)
@@ -757,17 +950,27 @@ FUNCTION Elemdata_GetTotalEntities(obj) RESULT(ans)
 END FUNCTION Elemdata_GetTotalEntities
 
 !----------------------------------------------------------------------------
-!                                                     Elemdata_GetEdge
+!                                                     Elemdata_GetVertex
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-20
-! summary: Get the global vertex number of a local vertex number
+! summary: Returns the global vertex number of a local vertex of an element
+!
+! Returns `obj%globalNodes(ii)`.
+! The routine does not check that `ii` is in range.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_GetEdge]], [[Elemdata_GetFace]]
 
 FUNCTION Elemdata_GetVertex(obj, ii) RESULT(ans)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   INTEGER(I4B), INTENT(in) :: ii
-  !! local vertex number
+  !! local vertex number, from 1 to the size of `obj%globalNodes`
   INTEGER(I4B) :: ans
   !! global vertex number
 
@@ -780,12 +983,22 @@ END FUNCTION Elemdata_GetVertex
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-20
-! summary: Get the global edge number of a local edge number
+! summary: Returns the global edge number of a local edge of an element
+!
+! Returns `obj%globalEdges(ii)`.
+! The routine does not check that `ii` is in range.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetFace]], [[Elemdata_GetVertex]]
 
 FUNCTION Elemdata_GetEdge(obj, ii) RESULT(ans)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   INTEGER(I4B), INTENT(in) :: ii
-  !! local edge number
+  !! local edge number, from 1 to the size of `obj%globalEdges`
   INTEGER(I4B) :: ans
   !! global edge number
   ans = obj%globalEdges(ii)
@@ -797,12 +1010,22 @@ END FUNCTION Elemdata_GetEdge
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-20
-! summary: Get the global face number of a local face number
+! summary: Returns the global face number of a local face of an element
+!
+! Returns `obj%globalFaces(ii)`.
+! The routine does not check that `ii` is in range.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetEdge]], [[Elemdata_GetVertex]]
 
 FUNCTION Elemdata_GetFace(obj, ii) RESULT(ans)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   INTEGER(I4B), INTENT(in) :: ii
-  !! local face number
+  !! local face number, from 1 to the size of `obj%globalFaces`
   INTEGER(I4B) :: ans
   !! global face number
   ans = obj%globalFaces(ii)
@@ -814,14 +1037,25 @@ END FUNCTION Elemdata_GetFace
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-20
-! summary: Get the global element number (cell number) of a local element number
+! summary: Returns the local or the global number of the element
+!
+! Returns `obj%localElemNum` if `islocal` is true.
+! Otherwise, it returns `obj%globalElemNum`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_localElemNum]], [[Elemdata_globalElemNum]]
 
 FUNCTION Elemdata_GetCell(obj, islocal) RESULT(ans)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   LOGICAL(LGT), INTENT(in) :: islocal
-  !! If true then local cell number is returned
+  !! if true, the function returns the local element number;
+  !! otherwise it returns the global element number
   INTEGER(I4B) :: ans
-  !! global or local element number (cell number)
+  !! local or global element number
 
   IF (islocal) THEN
     ans = obj%localElemNum
@@ -836,30 +1070,42 @@ END FUNCTION Elemdata_GetCell
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-20
-! summary: Get the total number of edge dof on the edge of an element
+! summary: Returns the number of DOF inside one edge of an element
 !
-! All dofs are internal to the edge, that is, vertex dof are not included.
-! The number is the one of the interior of a line element of the given
-! order (GetTotalInDOF), the same rule as Elemdata_GetTotalFaceDOF.
+! Returns the number of DOF that lie in the interior of the edge.
+! Vertex DOF are not counted.
+! The count is that of the interior of a line element of the given order.
+! For H1 continuity it is `order - 1`.
+! The result is never negative.
+!
+! @note
+! Every edge is a line, so `ii` does not change the result.
+! @endnote
 !
 ! Changes:
 !   - 2026-10-29: count the interior DOF of a line (order - 1 for H1), it
 !     returned order - 2
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetEdgeConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalFaceDOF]], [[Elemdata_GetTotalCellDOF]]
 
 FUNCTION Elemdata_GetTotalEdgeDOF(obj, ii, order, baseContinuity, &
                                   baseInterpolation) RESULT(ans)
   TYPE(Elemdata_), INTENT(in) :: obj
-  !! Element data object
+  !! element data
   INTEGER(I4B), INTENT(IN) :: ii
-  !! Local edge number
+  !! local edge number
   INTEGER(I4B), INTENT(IN) :: order
-  !! Order on the edge
+  !! polynomial order on the edge
   CHARACTER(*), INTENT(IN) :: baseContinuity
-  !! base continuity: H1, HDiv, HCurl
+  !! base continuity: `"H1"`, `"HDiv"` or `"HCurl"`
   CHARACTER(*), INTENT(IN) :: baseInterpolation
   !! base interpolation type
   INTEGER(I4B) :: ans
-  !! Total number of dof on edge
+  !! number of DOF inside the edge
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "Elemdata_GetTotalEdgeDOF()"
@@ -887,32 +1133,39 @@ END FUNCTION Elemdata_GetTotalEdgeDOF
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-20
-! summary: Get the total number of face dof on the face of an element
+! summary: Returns the number of DOF inside one face of an element
 !
-!# Introduction
+! Returns the number of DOF that lie in the interior of the face.
+! Vertex and edge DOF are not counted.
+! The count is that of the interior of the face's reference element
+! for the given order.
+! The result is never negative.
 !
-! All dofs are internal to face, that is edge and vertex dof are not
-! included
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetEdgeConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalEdgeDOF]], [[Elemdata_GetTotalCellDOF]]
 
 FUNCTION Elemdata_GetTotalFaceDOF(obj, ii, order, baseContinuity, &
                                   baseInterpolation) RESULT(ans)
   TYPE(Elemdata_), INTENT(in) :: obj
-  !! Element data object
+  !! element data
   INTEGER(I4B), INTENT(IN) :: ii
-  !! Local face number
+  !! local face number
   INTEGER(I4B), INTENT(IN) :: order
-  !! Order on the edge
+  !! polynomial order on the face
   CHARACTER(*), INTENT(IN) :: baseContinuity
-  !! base continuity: H1, HDiv, HCurl
+  !! base continuity: `"H1"`, `"HDiv"` or `"HCurl"`
   CHARACTER(*), INTENT(IN) :: baseInterpolation
   !! base interpolation type
   INTEGER(I4B) :: ans
-  !! Total number of dof on edge
+  !! number of DOF inside the face
 
   ! Internal variables
   INTEGER(I4B) :: faceElemType(TypeRefelemOpt%maxFaces)
 
-  !! Get faceElemType
+  !! Get `faceElemType`
 
   faceelemtype = 0
 
@@ -933,26 +1186,30 @@ END FUNCTION Elemdata_GetTotalFaceDOF
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-20
-! summary: Get the total number of cell dof inside the cell of an element
+! summary: Returns the number of DOF inside the cell of an element
 !
-!# Introduction
+! Returns the number of DOF that lie in the interior of the cell.
+! Vertex, edge and face DOF are not counted.
+! The result is never negative.
 !
-! Get the total number of cell dof inside the cell of an element.
-! All dofs are internal to cell.
-! It does not include vertex, edge and face dof.
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetEdgeConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalEdgeDOF]], [[Elemdata_GetTotalFaceDOF]]
 
 FUNCTION Elemdata_GetTotalCellDOF(obj, order, baseContinuity, &
                                   baseInterpolation) RESULT(ans)
   TYPE(Elemdata_), INTENT(in) :: obj
-  !! Element data object
+  !! element data
   INTEGER(I4B), INTENT(IN) :: order
-  !! Order on the edge
+  !! polynomial order of the cell
   CHARACTER(*), INTENT(IN) :: baseContinuity
-  !! base continuity: H1, HDiv, HCurl
+  !! base continuity: `"H1"`, `"HDiv"` or `"HCurl"`
   CHARACTER(*), INTENT(IN) :: baseInterpolation
   !! base interpolation type
   INTEGER(I4B) :: ans
-  !! Total number of dof on edge
+  !! number of DOF inside the cell
 
   ans = GetTotalInDOF(order=order, elemType=obj%name, &
                       baseContinuity=baseContinuity, &
@@ -967,14 +1224,27 @@ END FUNCTION Elemdata_GetTotalCellDOF
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Get the global element number of neighbor elements.
+! summary: Returns the global numbers of the neighbour elements
+!
+! Writes the global element number of each neighbour into `ans`.
+! The numbers are in the order stored in `obj%globalElements`.
+!
+! The routine does not check the size of `ans`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetElementToElements_test_1.F90)
+!
+! See also: [[Elemdata_GetElementToElements2]]
 
 SUBROUTINE Elemdata_GetElementToElements1(obj, ans, tsize)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: ans(:)
-  !! Element to element, it should be allocated by user before calling
+  !! global element numbers of the neighbours; allocate it before the
+  !! call, filled from entry 1 to `tsize`
   INTEGER(I4B), INTENT(OUT) :: tsize
-  !! The size of data written to ans
+  !! number of neighbours, that is, the number of values written to `ans`
 
   INTEGER(I4B) :: ii
 
@@ -992,37 +1262,44 @@ END SUBROUTINE Elemdata_GetElementToElements1
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Get the element to element connectivity
+! summary: Returns the neighbours of an element and the faces they share
 !
-!# Introduction
+! Writes one row of `ans` for each neighbour element.
+! Each row has three columns.
 !
-! This subroutine returns the element to element connectivity.
-! It also returns the local facet number information which are in
-! contact with each other.
+! 1. The global element number of the neighbour.
+! 2. The local face number of this element.
+! 3. The local face number of the neighbour.
+!
+! If `includeBoundaryElement` is true, the routine adds one more row
+! for each entry of `obj%boundaryData`.
+! In such a row, column 1 is the global number of this element.
+! Column 2 is a local face that lies on the mesh boundary.
+! Column 3 is 0.
+!
+! The routine does not check the size of `ans`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetElementToElements_test_1.F90)
+!
+! See also: [[Elemdata_GetElementToElements1]]
 
 SUBROUTINE Elemdata_GetElementToElements2(obj, ans, nrow, ncol, &
                                           includeBoundaryElement)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: ans(:, :)
-  !! Element to element, it should be allocated by user before calling
-  !! each row denotes the information of a neighbor element.
-  !! Therefore nrow is the total number of neighboring elements
-  !! number of columns is 3.
-  !! The first column is global element of the neighbor element
-  !! The second column is local face number of parent element (this element)
-  !! The third column is local face number of neighbor element
+  !! neighbour data, with at least 3 columns.
+  !! Allocate it before the call.
+  !! The routine fills rows 1 to `nrow` and columns 1 to `ncol`.
   INTEGER(I4B), INTENT(OUT) :: nrow
-  !! Number of rows written to ans
+  !! number of rows written to `ans`
   INTEGER(I4B), INTENT(OUT) :: ncol
-  !! Number of columns written to ans
+  !! number of columns written to `ans`, always 3
   LOGICAL(LGT), OPTIONAL, INTENT(IN) :: includeBoundaryElement
-  !! If includeBoundaryElement is present and true,
-  !! then the boundary element data is included in ans
-  !! In this case the current element is considered as the boundary element
-  !! ans(nrow, 1) contains the global element number of the current element
-  !! ans(nrow, 2) contains the boundary data (local face number which coincides with
-  !! the mesh boundary)
-  !! ans(nrow, 3) is set to 0
+  !! if present and true, `ans` also gets the boundary rows;
+  !! the default is to leave them out
 
   INTEGER(I4B) :: ii, jj
 
@@ -1056,23 +1333,32 @@ END SUBROUTINE Elemdata_GetElementToElements2
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-22
-! summary: Get the end points of the edge
+! summary: Returns the global node numbers of one edge of an element
 !
-! Get the nodes of the local edge ii from the reference element and map
-! them to global node numbers with obj%globalNodes.
+! Looks up the local nodes of edge `ii` in the reference element.
+! It then writes the matching global node numbers from `obj%globalNodes`
+! into `ans`.
+!
+! The routine does not check the size of `ans`.
 !
 ! Changes:
 !   - 2026-10-29: return global node numbers (it returned the local ones)
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetEdgeConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetConnectivity]]
 
 SUBROUTINE Elemdata_GetEdgeConnectivity(obj, ans, tsize, ii)
   TYPE(Elemdata_), INTENT(IN) :: obj
-  !! Element data object
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: ans(:)
-  !! edge connectivity, node numbers are global
+  !! global node numbers of the edge, filled from entry 1 to `tsize`
   INTEGER(I4B), INTENT(OUT) :: tsize
-  !! total data written to ans
+  !! number of nodes on the edge, that is, values written to `ans`
   INTEGER(I4B), INTENT(IN) :: ii
-  !! Edge number (local)
+  !! local edge number
 
   INTEGER(I4B) :: ncol, jj, con(TypeMeshOpt%maxNNE, TypeRefelemOpt%maxEdges)
 
@@ -1113,11 +1399,22 @@ END SUBROUTINE Elemdata_GetEdgeConnectivity
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  This function returns true if the element is active
+! summary: Returns true if the element is active
+!
+! Returns `obj%isActive`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+! - [test 2](|classes|AbstractMesh/examples/ElemData_Copy_test_1.F90)
+!
+! See also: [[Elemdata_globalElemNum]]
 
 PURE FUNCTION Elemdata_isActive(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   LOGICAL(LGT) :: ans
+  !! true if the element is active
   ans = obj%isActive
 END FUNCTION Elemdata_isActive
 
@@ -1127,11 +1424,22 @@ END FUNCTION Elemdata_isActive
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  This function returns the global element number
+! summary: Returns the global number of the element
+!
+! Returns `obj%globalElemNum`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+! - [test 2](|classes|AbstractMesh/examples/ElemData_Copy_test_1.F90)
+!
+! See also: [[Elemdata_localElemNum]], [[Elemdata_GetCell]]
 
 PURE FUNCTION Elemdata_globalElemNum(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! global element number
   ans = obj%globalElemNum
 END FUNCTION Elemdata_globalElemNum
 
@@ -1141,11 +1449,22 @@ END FUNCTION Elemdata_globalElemNum
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  This function returns the local element number
+! summary: Returns the local number of the element
+!
+! Returns `obj%localElemNum`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+! - [test 2](|classes|AbstractMesh/examples/ElemData_Copy_test_1.F90)
+!
+! See also: [[Elemdata_globalElemNum]], [[Elemdata_GetCell]]
 
 PURE FUNCTION Elemdata_localElemNum(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! local element number
   ans = obj%localElemNum
 END FUNCTION Elemdata_localElemNum
 
@@ -1155,11 +1474,26 @@ END FUNCTION Elemdata_localElemNum
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary: This function returns element type
+! summary: Returns the element type
+!
+! Returns `obj%elementType`.
+! It is `INTERNAL_ELEMENT` when the element has no boundary node.
+! It is `BOUNDARY_ELEMENT` when the element has a boundary node.
+!
+! Returns:
+!   ans : INTEGER(I4B) - element type, such as `INTERNAL_ELEMENT`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_name]]
 
 PURE FUNCTION Elemdata_elementType(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! element type
   ans = obj%elementType
 END FUNCTION Elemdata_elementType
 
@@ -1169,11 +1503,26 @@ END FUNCTION Elemdata_elementType
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  This function returns the name of the element
+! summary: Returns the name of the element
+!
+! Returns `obj%name`.
+! The name tells the shape and the order of the element, for example
+! `Triangle3`, `Triangle6` or `Quadrangle4`.
+!
+! Returns:
+!   ans : INTEGER(I4B) - element name
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_topoName]]
 
 PURE FUNCTION Elemdata_name(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! element name
   ans = obj%name
 END FUNCTION Elemdata_name
 
@@ -1183,11 +1532,27 @@ END FUNCTION Elemdata_name
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  This function returns the topology name of the element
+! summary: Returns the topology name of the element
+!
+! Returns `obj%topoName`.
+! The topology is the basic shape of the element, such as `Line`,
+! `Triangle`, `Quadrangle`, `Tetrahedron`, `Hexahedron`, `Prism` or
+! `Pyramid`.
+!
+! Returns:
+!   ans : INTEGER(I4B) - topology name
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_name]], [[Elemdata_topoIndx]]
 
 PURE FUNCTION Elemdata_topoName(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! topology name
   ans = obj%topoName
 END FUNCTION Elemdata_topoName
 
@@ -1197,11 +1562,26 @@ END FUNCTION Elemdata_topoName
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  This function returns the topology index of the element
+! summary: Returns the topology index of the element
+!
+! Returns the index that belongs to `obj%topoName`.
+! The index is the position of the topology in the list of
+! reference elements.
+!
+! Returns:
+!   ans : INTEGER(I4B) - topology index
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_topoName]]
 
 PURE FUNCTION Elemdata_topoIndx(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! topology index
   ans = GetElementIndex(obj%topoName)
 END FUNCTION Elemdata_topoIndx
 
@@ -1211,11 +1591,23 @@ END FUNCTION Elemdata_topoIndx
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Returns the mesh id of the element
+! summary: Returns the mesh ID of the element
+!
+! Returns `obj%meshID`, the ID of the mesh that holds the element.
+! This ID follows the Gmsh convention.
+!
+! Returns:
+!   ans : INTEGER(I4B) - mesh ID of the element
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
 
 PURE FUNCTION Elemdata_meshid(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! mesh ID
   ans = obj%meshid
 END FUNCTION Elemdata_meshid
 
@@ -1225,11 +1617,24 @@ END FUNCTION Elemdata_meshid
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Get total number of materials assigned to the element
+! summary: Returns the number of materials of the element
+!
+! Returns the number of entries in `obj%material`.
+! The component has one entry for each medium.
+! The component must have memory allocated.
+!
+! Returns:
+!   ans : INTEGER(I4B) - size of `obj%material`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_SetTotalMedium_test_1.F90)
 
 PURE FUNCTION Elemdata_GetTotalMaterial(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! size of `obj%material`
   ans = SIZE(obj%material)
 END FUNCTION Elemdata_GetTotalMaterial
 
@@ -1239,11 +1644,25 @@ END FUNCTION Elemdata_GetTotalMaterial
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Get total number of global nodes in the element
+! summary: Returns the number of global nodes of the element
+!
+! Returns the number of entries in `obj%globalNodes`.
+! The component must have memory allocated.
+!
+! Returns:
+!   ans : INTEGER(I4B) - size of `obj%globalNodes`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalGlobalVertexNodes]]
 
 PURE FUNCTION Elemdata_GetTotalGlobalNodes(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! size of `obj%globalNodes`
   ans = SIZE(obj%globalNodes)
 END FUNCTION Elemdata_GetTotalGlobalNodes
 
@@ -1251,9 +1670,28 @@ END FUNCTION Elemdata_GetTotalGlobalNodes
 !                                                   GetTotalGlobalVertexNodes
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the number of vertices of the element
+!
+! Returns the number of vertices that the topology of the element has.
+! The topology comes from `obj%topoName`.
+! The value does not depend on the allocated size of `obj%globalNodes`.
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of vertices of the topology
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalGlobalNodes]]
+
 PURE FUNCTION Elemdata_GetTotalGlobalVertexNodes(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! number of vertices of the element topology
 
   INTEGER(I4B) :: indx
 
@@ -1267,11 +1705,21 @@ END FUNCTION Elemdata_GetTotalGlobalVertexNodes
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Get the total number of global edges in the element
+! summary: Returns the number of global edges of the element
+!
+! Returns the number of entries in `obj%globalEdges`.
+! The component must have memory allocated.
+!
+! Returns:
+!   ans : INTEGER(I4B) - size of `obj%globalEdges`
+!
+! See also: [[Elemdata_GetTotalEdgeOrient]]
 
 PURE FUNCTION Elemdata_GetTotalGlobalEdges(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! size of `obj%globalEdges`
   ans = SIZE(obj%globalEdges)
 END FUNCTION Elemdata_GetTotalGlobalEdges
 
@@ -1281,11 +1729,25 @@ END FUNCTION Elemdata_GetTotalGlobalEdges
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Get the size of edgeOrient vector
+! summary: Returns the size of the `edgeOrient` component
+!
+! Returns the number of entries in `obj%edgeOrient`.
+! The component must have memory allocated.
+!
+! Returns:
+!   ans : INTEGER(I4B) - size of `obj%edgeOrient`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetOrientation_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalGlobalEdges]]
 
 PURE FUNCTION Elemdata_GetTotalEdgeOrient(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! size of `obj%edgeOrient`
   ans = SIZE(obj%edgeOrient)
 END FUNCTION Elemdata_GetTotalEdgeOrient
 
@@ -1295,11 +1757,25 @@ END FUNCTION Elemdata_GetTotalEdgeOrient
 
 !> author: Vikas Sharma, Ph. D.
 ! date:   2025-05-10
-! summary:  Get the size of globalFaces vector
+! summary: Returns the number of global faces of the element
+!
+! Returns the number of entries in `obj%globalFaces`.
+! The component must have memory allocated.
+!
+! Returns:
+!   ans : INTEGER(I4B) - size of `obj%globalFaces`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalFaceOrient]], [[Elemdata_GetGlobalFaces]]
 
 PURE FUNCTION Elemdata_GetTotalGlobalFaces(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! size of `obj%globalFaces`
   ans = SIZE(obj%globalFaces)
 END FUNCTION Elemdata_GetTotalGlobalFaces
 
@@ -1309,11 +1785,25 @@ END FUNCTION Elemdata_GetTotalGlobalFaces
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2025-05-10
-! summary:  Get the size of faceOrient vector
+! summary: Returns the size of the `faceOrient` component
+!
+! Returns the number of entries in `obj%faceOrient`.
+! The component must have memory allocated.
+!
+! Returns:
+!   ans : INTEGER(I4B) - size of `obj%faceOrient`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetOrientation_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalGlobalFaces]]
 
 PURE FUNCTION Elemdata_GetTotalFaceOrient(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! size of `obj%faceOrient`
   ans = SIZE(obj%faceOrient)
 END FUNCTION Elemdata_GetTotalFaceOrient
 
@@ -1323,11 +1813,27 @@ END FUNCTION Elemdata_GetTotalFaceOrient
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Get the size of globalElements vector
+! summary: Returns the size of the neighbour list of the element
+!
+! Returns the number of entries in `obj%globalElements`.
+! The list holds three entries per neighbour, so the number of
+! neighbours is this size divided by 3.
+! The component must have memory allocated.
+!
+! Returns:
+!   ans : INTEGER(I4B) - size of `obj%globalElements`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetElementToElements_test_1.F90)
+!
+! See also: [[Elemdata_GetGlobalElements]]
 
 PURE FUNCTION Elemdata_GetTotalGlobalElements(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! size of `obj%globalElements`
   ans = SIZE(obj%globalElements)
 END FUNCTION Elemdata_GetTotalGlobalElements
 
@@ -1337,11 +1843,25 @@ END FUNCTION Elemdata_GetTotalGlobalElements
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary: Get the size of boundaryData vector
+! summary: Returns the size of the `boundaryData` component
+!
+! Returns the number of entries in `obj%boundaryData`.
+! The component must have memory allocated.
+!
+! Returns:
+!   ans : INTEGER(I4B) - size of `obj%boundaryData`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetElementToElements_test_1.F90)
+!
+! See also: [[Elemdata_GetBoundaryData]]
 
 PURE FUNCTION Elemdata_GetTotalBoundaryData(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! size of `obj%boundaryData`
   ans = SIZE(obj%boundaryData)
 END FUNCTION Elemdata_GetTotalBoundaryData
 
@@ -1351,12 +1871,29 @@ END FUNCTION Elemdata_GetTotalBoundaryData
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2025-05-10
-! summary:  Get list of materials assigned to the element
+! summary: Returns the materials assigned to the element
+!
+! Copies `obj%material` into `ans`.
+! The component has one entry for each medium.
+! It writes the number of copied entries to `tsize`.
+!
+! @note
+! `ans` must be at least as large as `obj%material`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_SetTotalMedium_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalMaterial]]
 
 PURE SUBROUTINE Elemdata_GetMaterial(obj, ans, tsize)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: ans(:)
+  !! material of each medium, the routine fills `ans(1:tsize)`
   INTEGER(I4B), INTENT(OUT) :: tsize
+  !! number of entries copied, equal to `SIZE(obj%material)`
 
   INTEGER(I4B) :: ii
 
@@ -1374,12 +1911,29 @@ END SUBROUTINE Elemdata_GetMaterial
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Get the list of global nodes in the element
+! summary: Returns the global node numbers of the element
+!
+! Copies `obj%globalNodes` into `ans`.
+! It writes the number of copied entries to `tsize`.
+!
+! @note
+! `ans` must be at least as large as `obj%globalNodes`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+! - [test 2](|classes|AbstractMesh/examples/ElemData_Copy_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalGlobalNodes]]
 
 PURE SUBROUTINE Elemdata_GetGlobalNodes(obj, ans, tsize)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: ans(:)
+  !! global node numbers, the routine fills `ans(1:tsize)`
   INTEGER(I4B), INTENT(OUT) :: tsize
+  !! number of entries copied, equal to `SIZE(obj%globalNodes)`
 
   INTEGER(I4B) :: ii
 
@@ -1397,12 +1951,28 @@ END SUBROUTINE Elemdata_GetGlobalNodes
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Get the list of global edges in the element
+! summary: Returns the global edge numbers of the element
+!
+! Copies `obj%globalEdges` into `ans`.
+! It writes the number of copied entries to `tsize`.
+!
+! @note
+! `ans` must be at least as large as `obj%globalEdges`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalGlobalEdges]]
 
 PURE SUBROUTINE Elemdata_GetGlobalEdges(obj, ans, tsize)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: ans(:)
+  !! global edge numbers, the routine fills `ans(1:tsize)`
   INTEGER(I4B), INTENT(OUT) :: tsize
+  !! number of entries copied, equal to `SIZE(obj%globalEdges)`
 
   INTEGER(I4B) :: ii
 
@@ -1420,12 +1990,28 @@ END SUBROUTINE Elemdata_GetGlobalEdges
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Get the list of global faces in the element
+! summary: Returns the global face numbers of the element
+!
+! Copies `obj%globalFaces` into `ans`.
+! It writes the number of copied entries to `tsize`.
+!
+! @note
+! `ans` must be at least as large as `obj%globalFaces`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalGlobalFaces]]
 
 PURE SUBROUTINE Elemdata_GetGlobalFaces(obj, ans, tsize)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: ans(:)
+  !! global face numbers, the routine fills `ans(1:tsize)`
   INTEGER(I4B), INTENT(OUT) :: tsize
+  !! number of entries copied, equal to `SIZE(obj%globalFaces)`
 
   INTEGER(I4B) :: ii
 
@@ -1443,10 +2029,26 @@ END SUBROUTINE Elemdata_GetGlobalFaces
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2025-05-10
-! summary:  Get the global face number from a local face number
+! summary: Returns the global face number of a local face
+!
+! Returns entry `localFaceNumber` of `obj%globalFaces`.
+!
+! @note
+! `localFaceNumber` must lie between 1 and `SIZE(obj%globalFaces)`.
+! @endnote
+!
+! Returns:
+!   ans : INTEGER(I4B) - global face number
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetGlobalFaces]]
 
 PURE FUNCTION Elemdata_GetGlobalFaceNumber(obj, localFaceNumber) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B), INTENT(IN) :: localFaceNumber
   !! local face number
   INTEGER(I4B) :: ans
@@ -1460,10 +2062,26 @@ END FUNCTION Elemdata_GetGlobalFaceNumber
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Get the global edge number from a local edge number
+! summary: Returns the global edge number of a local edge
+!
+! Returns entry `localEdgeNumber` of `obj%globalEdges`.
+!
+! @note
+! `localEdgeNumber` must lie between 1 and `SIZE(obj%globalEdges)`.
+! @endnote
+!
+! Returns:
+!   ans : INTEGER(I4B) - global edge number
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetConnectivity_test_1.F90)
+!
+! See also: [[Elemdata_GetGlobalEdges]]
 
 PURE FUNCTION Elemdata_GetGlobalEdgeNumber(obj, localEdgeNumber) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B), INTENT(IN) :: localEdgeNumber
   !! local edge number
   INTEGER(I4B) :: ans
@@ -1477,12 +2095,32 @@ END FUNCTION Elemdata_GetGlobalEdgeNumber
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  This subroutine returns the list globalElements in the element.
+! summary: Returns the neighbour data of the element
+!
+! Copies `obj%globalElements` into `ans`.
+! The component holds three entries for each neighbour element.
+! The first is the global element number of the neighbour.
+! The second is the local face number in this element.
+! The third is the local face number in the neighbour.
+! It writes the number of copied entries to `tsize`.
+!
+! @note
+! `ans` must be at least as large as `obj%globalElements`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetElementToElements_test_1.F90)
+!
+! See also: [[Elemdata_GetElementToElements]]
 
 PURE SUBROUTINE Elemdata_GetGlobalElements(obj, ans, tsize)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: ans(:)
+  !! neighbour data, the routine fills `ans(1:tsize)`
   INTEGER(I4B), INTENT(OUT) :: tsize
+  !! number of entries copied, equal to `SIZE(obj%globalElements)`
 
   INTEGER(I4B) :: ii
 
@@ -1500,13 +2138,30 @@ END SUBROUTINE Elemdata_GetGlobalElements
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  This subroutine returns the list of boundary data in the element.
+! summary: Returns the boundary data of the element
+!
+! Copies `obj%boundaryData` into `ans`.
+! For a boundary element, the component holds the local numbers of the
+! faces that lie on the mesh boundary.
+! It writes the number of copied entries to `tsize`.
+!
+! @note
+! `ans` must be at least as large as `obj%boundaryData`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetElementToElements_test_1.F90)
+!
+! See also: [[Elemdata_GetTotalBoundaryData]]
 
 PURE SUBROUTINE Elemdata_GetBoundaryData(obj, ans, tsize)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: ans(:)
-  !! boundary data, see the boundaryData in the type definition
+  !! boundary data, the routine fills `ans(1:tsize)`
   INTEGER(I4B), INTENT(OUT) :: tsize
+  !! number of entries copied, equal to `SIZE(obj%boundaryData)`
 
   INTEGER(I4B) :: ii
 
@@ -1524,11 +2179,28 @@ END SUBROUTINE Elemdata_GetBoundaryData
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  This function returns the pointer to the globalNodes
+! summary: Returns a pointer to the global node numbers of the element
+!
+! The pointer refers to `obj%globalNodes`. It does not copy the data.
+!
+! @note
+! `obj` must have the `TARGET` attribute in the caller.
+! @endnote
+!
+! Returns:
+!   ans : INTEGER(I4B), POINTER - pointer to `obj%globalNodes`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_GetGlobalNodes]]
 
 FUNCTION Elemdata_GetGlobalNodesPointer(obj) RESULT(ans)
   TYPE(Elemdata_), TARGET, INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B), POINTER :: ans(:)
+  !! pointer to the global node numbers
   ans => obj%globalNodes
 END FUNCTION Elemdata_GetGlobalNodesPointer
 
@@ -1538,12 +2210,28 @@ END FUNCTION Elemdata_GetGlobalNodesPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2025-05-10
-! summary:  This subroutine returns the edgeOrient in the element
+! summary: Returns the edge orientations of the element
+!
+! Copies `obj%edgeOrient` into `ans`.
+! It writes the number of copied entries to `tsize`.
+!
+! @note
+! `ans` must be at least as large as `obj%edgeOrient`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetOrientation_test_1.F90)
+!
+! See also: [[Elemdata_GetOrientation]]
 
 PURE SUBROUTINE Elemdata_GetEdgeOrient(obj, ans, tsize)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: ans(:)
+  !! edge orientations, the routine fills `ans(1:tsize)`
   INTEGER(I4B), INTENT(OUT) :: tsize
+  !! number of entries copied, equal to `SIZE(obj%edgeOrient)`
 
   INTEGER(I4B) :: ii
 
@@ -1561,12 +2249,28 @@ END SUBROUTINE Elemdata_GetEdgeOrient
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2025-05-10
-! summary:  This subroutine returns the cellOrient in the element
+! summary: Returns the cell orientation of the element
+!
+! The element stores no cell orientation.
+! The routine sets `tsize` to 3 and writes 1 to `ans(1:3)`.
+!
+! @note
+! `ans` must have at least three entries.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetOrientation_test_1.F90)
+!
+! See also: [[Elemdata_GetOrientation]]
 
 PURE SUBROUTINE Elemdata_GetCellOrient(obj, ans, tsize)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data, not used
   INTEGER(I4B), INTENT(INOUT) :: ans(:)
+  !! cell orientation, `ans(1:3)` is 1 on return
   INTEGER(I4B), INTENT(OUT) :: tsize
+  !! number of entries written, always 3
 
   tsize = 3
   ans(1:3) = 1
@@ -1579,12 +2283,29 @@ END SUBROUTINE Elemdata_GetCellOrient
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  This subroutine returns the faceOrient in the element
+! summary: Returns the face orientations of the element
+!
+! Copies the matrix `obj%faceOrient` into `ans`.
+! It writes the size of the copied block to `nrow` and `ncol`.
+!
+! @note
+! `ans` must be at least as large as `obj%faceOrient` in both
+! dimensions.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetOrientation_test_1.F90)
+!
+! See also: [[Elemdata_GetOrientation]]
 
 PURE SUBROUTINE Elemdata_GetFaceOrient(obj, ans, nrow, ncol)
   TYPE(Elemdata_), INTENT(in) :: obj
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: ans(:, :)
+  !! face orientations, the routine fills `ans(1:nrow, 1:ncol)`
   INTEGER(I4B), INTENT(OUT) :: nrow, ncol
+  !! number of rows and columns copied
 
   INTEGER(I4B) :: ii, jj
 
@@ -1605,25 +2326,45 @@ END SUBROUTINE Elemdata_GetFaceOrient
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Get the orientation related vectors from the element
+! summary: Returns the cell, face and edge orientations of the element
+!
+! This routine returns all orientation data in one call.
+! It works in three steps.
+!
+! 1. It sets `tCellOrient` to 3 and writes 1 to `cellOrient(1:3)`.
+! 2. It copies the face orientations into `faceOrient`.
+! 3. It copies the edge orientations into `edgeOrient`.
+!
+! @note
+! Each output array must be at least as large as the matching data
+! of `obj`. `cellOrient` needs at least three entries.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetOrientation_test_1.F90)
+!
+! See also: [[Elemdata_GetCellOrient]], [[Elemdata_GetFaceOrient]],
+! [[Elemdata_GetEdgeOrient]]
 
 PURE SUBROUTINE Elemdata_GetOrientation(obj, cellOrient, faceOrient, &
                                         edgeOrient, tCellOrient, &
                                         tFaceOrient, tEdgeOrient)
   TYPE(Elemdata_), INTENT(IN) :: obj
-  !! element dataa
+  !! element data
   INTEGER(I4B), INTENT(INOUT) :: cellOrient(:)
-  !! cell connectivity of element
+  !! cell orientation, the routine fills `cellOrient(1:tCellOrient)`
   INTEGER(I4B), INTENT(INOUT) :: faceOrient(:, :)
-  !! face connectivity of element
+  !! face orientations, the routine fills
+  !! `faceOrient(1:tFaceOrient(1), 1:tFaceOrient(2))`
   INTEGER(I4B), INTENT(INOUT) :: edgeOrient(:)
-  !! edge connectivity of element
+  !! edge orientations, the routine fills `edgeOrient(1:tEdgeOrient)`
   INTEGER(I4B), INTENT(OUT) :: tCellOrient
-  !! size of data written in cellCon
+  !! number of entries written to `cellOrient`, always 3
   INTEGER(I4B), INTENT(OUT) :: tFaceOrient(2)
-  !! size of data written in faceCon
+  !! number of rows and columns written to `faceOrient`
   INTEGER(I4B), INTENT(OUT) :: tEdgeOrient
-  !! size of data written in edgecon
+  !! number of entries written to `edgeOrient`
 
   tCellOrient = 3
   cellOrient(1:3) = 1
@@ -1641,20 +2382,40 @@ END SUBROUTINE Elemdata_GetOrientation
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-05-10
-! summary:  Returns the local face number of the elem from faceCon
+! summary: Finds the local face of the element from the face vertices
+!
+! Finds the face of the element that has the vertices in `faceCon`.
+! The order of the vertices in `faceCon` does not matter.
+! If the face exists, `isFace` is true and `localFaceNumber` holds its
+! local number.
+!
+! If `onlyBoundaryElement` is true and the element is not a boundary
+! element, the routine returns at once with `isFace` false.
+!
+! @note
+! `isFace` is true when all vertices of `faceCon` belong to the element.
+! The routine does not check that they form a face of the element. In
+! that case `localFaceNumber` stays 0.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_FindFace_test_1.F90)
+!
+! See also: [[Elemdata_FindEdge]], [[Elemdata_IsBoundaryElement]]
 
 SUBROUTINE Elemdata_FindFace(obj, faceCon, isFace, &
                              localFaceNumber, onlyBoundaryElement)
   TYPE(Elemdata_), INTENT(IN) :: obj
-  !! abstract mesh
+  !! element data
   INTEGER(I4B), INTENT(IN) :: faceCon(:)
-  !! vertex connectivity of face
+  !! global vertex numbers of the face, the routine uses at most four
   LOGICAL(LGT), INTENT(OUT) :: isFace
-  !! if faceCon is a face of globalElement then it is true, else false
+  !! true if the vertices of `faceCon` belong to the element
   INTEGER(I4B), INTENT(OUT) :: localFaceNumber
   !! local face number if found, else 0
   LOGICAL(LGT), INTENT(IN) :: onlyBoundaryElement
-  !! if true then we will search if the element is boundary element
+  !! if true, the search runs for a boundary element and skips others
 
   LOGICAL(LGT) :: isok
   INTEGER(I4B), PARAMETER :: faceopt = 1
@@ -1704,18 +2465,42 @@ END SUBROUTINE Elemdata_FindFace
 !                                                           FindEdge
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finds the local edge of the element from the edge vertices
+!
+! Finds the edge of the element that has the two vertices in `edgeCon`.
+! The order of the vertices in `edgeCon` does not matter.
+! If the edge exists, `isEdge` is true and `localEdgeNumber` holds its
+! local number.
+!
+! If `onlyBoundaryElement` is true and the element is not a boundary
+! element, the routine returns at once with `isEdge` false.
+!
+! @note
+! `isEdge` is true when both vertices of `edgeCon` belong to the element.
+! The routine does not check that they form an edge of the element. In
+! that case `localEdgeNumber` stays 0.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_FindFace_test_1.F90)
+!
+! See also: [[Elemdata_FindFace]]
+
 SUBROUTINE Elemdata_FindEdge(obj, edgeCon, isEdge, localEdgeNumber, &
                              onlyBoundaryElement)
   TYPE(Elemdata_), INTENT(IN) :: obj
-  !! abstract mesh
+  !! element data
   INTEGER(I4B), INTENT(IN) :: edgeCon(:)
-  !! vertex connectivity of Edge
+  !! global vertex numbers of the edge, the routine uses the first two
   LOGICAL(LGT), INTENT(OUT) :: isEdge
-  !! if EdgeCon is a Edge of globalElement then it is true, else false
+  !! true if the vertices of `edgeCon` belong to the element
   INTEGER(I4B), INTENT(OUT) :: localEdgeNumber
-  !! local Edge number if found, else 0
+  !! local edge number if found, else 0
   LOGICAL(LGT), INTENT(IN) :: onlyBoundaryElement
-  !! if true then we will search if the element is boundary element
+  !! if true, the search runs for a boundary element and skips others
 
   LOGICAL(LGT) :: isok
   INTEGER(I4B), PARAMETER :: edgeOpt = 1
@@ -1764,9 +2549,27 @@ END SUBROUTINE Elemdata_FindEdge
 !                                                         IsboundaryElement
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns true if the element is a boundary element
+!
+! An element is a boundary element when `obj%elementType` is
+! `BOUNDARY_ELEMENT` or `DOMAIN_BOUNDARY_ELEMENT`.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true for a boundary element
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_FindFace]]
+
 FUNCTION Elemdata_IsBoundaryElement(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   LOGICAL(LGT) :: ans
+  !! true for a boundary element
   ans = (obj%elementType .EQ. TypeElemdataOpt%boundary) .OR. &
         (obj%elementType .EQ. TypeElemdataOpt%domainBoundary)
 END FUNCTION Elemdata_IsBoundaryElement
@@ -1775,9 +2578,27 @@ END FUNCTION Elemdata_IsBoundaryElement
 !                                                           Elemdata_Order
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the polynomial order of the element
+!
+! The order follows from the element type stored in `obj%name`.
+! For example, a three-node triangle has order 1.
+!
+! Returns:
+!   ans : INTEGER(I4B) - polynomial order of the element
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_Set_test_1.F90)
+!
+! See also: [[Elemdata_name]]
+
 PURE FUNCTION Elemdata_Order(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
   INTEGER(I4B) :: ans
+  !! polynomial order of the element
   ans = ElementOrder(obj%name)
 END FUNCTION Elemdata_Order
 

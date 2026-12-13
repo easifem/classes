@@ -67,11 +67,20 @@ CONTAINS
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-03-07
-! summary:  Copy
+! summary:  Copies an edge
+! Copies the nodes and the id of `obj2` into `obj1`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/EdgeData_Initiate_test_1.F90)
+!
+! See also: [[EdgeData_Initiate]]
 
 SUBROUTINE EdgeData_Copy(obj1, obj2)
   TYPE(EdgeData_), INTENT(INOUT) :: obj1
+  !! edge that receives the copy
   TYPE(EdgeData_), INTENT(IN) :: obj2
+  !! edge to copy
 
   obj1%VALUE = obj2%VALUE
   obj1%id = obj2%id
@@ -83,10 +92,18 @@ END SUBROUTINE EdgeData_Copy
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  Deallocate tree data
+! summary:  Resets an edge to its default values
+! Sets both nodes and the id of the edge to 0.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/EdgeData_Initiate_test_1.F90)
+!
+! See also: [[EdgeData_Initiate]]
 
 SUBROUTINE EdgeData_Deallocate(obj)
   TYPE(EdgeData_), INTENT(INOUT) :: obj
+  !! edge to reset
   obj%VALUE = 0
   obj%id = 0
 END SUBROUTINE EdgeData_Deallocate
@@ -97,12 +114,21 @@ END SUBROUTINE EdgeData_Deallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  Display data
+! summary:  Displays the nodes of an edge
+! Writes the two nodes of the edge.
+! The title is `msg` followed by the edge id in parentheses.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/EdgeData_Initiate_test_1.F90)
 
 SUBROUTINE EdgeData_Display(obj, msg, unitno)
   TYPE(EdgeData_), INTENT(IN) :: obj
+  !! edge to display
   CHARACTER(*), INTENT(IN) :: msg
+  !! title written before the nodes
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+  !! unit to write to; if absent, `Display` uses its default unit
   CALL Display(obj%VALUE, msg//"("//tostring(obj%id)//"):", unitno=unitno)
 END SUBROUTINE EdgeData_Display
 
@@ -112,12 +138,27 @@ END SUBROUTINE EdgeData_Display
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  Lesser than
+! summary:  Tests if an edge is less than another edge
+! Returns `.TRUE.` if the first node of `obj` is less than the first node
+! of `obj2`.
+! The second node and the id are not compared.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - result of the test
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/EdgeData_Initiate_test_1.F90)
+!
+! See also: [[EdgeData_eq]]
 
 FUNCTION EdgeData_lt(obj, obj2) RESULT(ans)
   TYPE(EdgeData_), INTENT(IN) :: obj
+  !! left edge
   TYPE(EdgeData_), INTENT(IN) :: obj2
+  !! right edge
   LOGICAL(LGT) :: ans
+  !! `.TRUE.` if the first node of `obj` is less than that of `obj2`
   ans = obj%VALUE(1) .LT. obj2%VALUE(1)
 END FUNCTION EdgeData_lt
 
@@ -127,12 +168,27 @@ END FUNCTION EdgeData_lt
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  equality
+! summary:  Tests if two edges are equal
+! Returns `.TRUE.` if both nodes of `obj` equal those of `obj2`.
+! The order of the nodes matters.
+! The id is not compared.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - result of the test
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/EdgeData_Initiate_test_1.F90)
+!
+! See also: [[EdgeData_lt]]
 
 FUNCTION EdgeData_eq(obj, obj2) RESULT(ans)
   TYPE(EdgeData_), INTENT(IN) :: obj
+  !! left edge
   TYPE(EdgeData_), INTENT(IN) :: obj2
+  !! right edge
   LOGICAL(LGT) :: ans
+  !! `.TRUE.` if both nodes are equal
   ans = ALL(obj%VALUE .EQ. obj2%VALUE)
 END FUNCTION EdgeData_eq
 
@@ -142,11 +198,24 @@ END FUNCTION EdgeData_eq
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  Initiate the data
+! summary:  Sets the two nodes of an edge
+! Sets the two nodes of the edge to `VALUE`.
+! The id is not changed.
+!
+! The generic names `Initiate` and `ASSIGNMENT(=)` both call this routine.
+! Hence `obj = VALUE` does the same as `CALL Initiate(obj, VALUE)`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/EdgeData_Initiate_test_1.F90)
+!
+! See also: [[EdgeData_Pointer]], [[EdgeData_Copy]]
 
 SUBROUTINE EdgeData_Initiate(obj, VALUE)
   TYPE(EdgeData_), INTENT(INOUT) :: obj
+  !! edge to set
   INTEGER(I4B), INTENT(IN) :: VALUE(INT_SIZE_IN_TREE_DATA)
+  !! the two node numbers of the edge
 
   ! internal variables
   INTEGER(I4B) :: ii
@@ -161,11 +230,29 @@ END SUBROUTINE EdgeData_Initiate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  EdgeData_Pointer
+! summary:  Returns a pointer to a new edge
+! Allocates a new edge, sets its nodes to `VALUE` and returns a pointer
+! to it.
+! The id of the new edge has its default value, 0.
+!
+! @note
+! The caller owns the new edge and must deallocate it.
+! @endnote
+!
+! Returns:
+!   ans : TYPE(`EdgeData_`), POINTER - the new edge
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/EdgeData_Initiate_test_1.F90)
+!
+! See also: [[EdgeData_Initiate]]
 
 FUNCTION EdgeData_Pointer(VALUE) RESULT(ans)
   INTEGER(I4B), INTENT(IN) :: VALUE(INT_SIZE_IN_TREE_DATA)
+  !! the two node numbers of the edge
   TYPE(EdgeData_), POINTER :: ans
+  !! pointer to the new edge
   ALLOCATE (ans)
   CALL EdgeData_Initiate(ans, VALUE)
 END FUNCTION EdgeData_Pointer
@@ -176,11 +263,19 @@ END FUNCTION EdgeData_Pointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  Initiate the data
+! summary:  Sets the id of an edge
+! Sets the id of `obj` to `id`.
+! The nodes are not changed.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/EdgeData_Initiate_test_1.F90)
 
 SUBROUTINE EdgeData_SetID(obj, id)
   TYPE(EdgeData_), INTENT(INOUT) :: obj
+  !! edge to change
   INTEGER(I4B), INTENT(IN) :: id
+  !! new id of the edge
   obj%id = id
 END SUBROUTINE EdgeData_SetID
 
