@@ -1,0 +1,19 @@
+[old]
+[old.meshID]
+line = [9]
+
+[new]
+isSelectionByMeshID = true
+
+[new.meshID]
+line = [7, 2, 5, 6, 5]
+surface = [4]
+
+[empty]
+isSelectionByMeshID = false
+
+[elemOnly]
+isSelectionByElemNum = false
+
+[elemOnly.elemNum]
+surface = [3, 1, 3]
