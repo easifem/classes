@@ -1,0 +1,22 @@
+# Input file for ReadOptsFromToml_test_1.
+# u has all the options; v has no spaceCompo and no timeCompo;
+# w has spaceCompo and timeCompo given as vectors.
+
+[u]
+name = "u"
+engine = "NATIVE_SERIAL"
+fieldType = "Normal"
+spaceCompo = 2
+timeCompo = 3
+
+[v]
+name = "v"
+engine = "NATIVE_SERIAL"
+fieldType = "Normal"
+
+[w]
+name = "w"
+engine = "NATIVE_SERIAL"
+fieldType = "Normal"
+spaceCompo = [4, 5]
+timeCompo = [6, 7]
