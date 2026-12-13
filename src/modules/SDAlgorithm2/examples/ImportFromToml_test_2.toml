@@ -1,0 +1,20 @@
+# Input file for ImportFromToml_test_2 (SDAlgorithm2_).
+
+# Trapezoidal is the Newmark method; lower case form
+[trap]
+methodName = "Trapezoidal"
+form = "a"
+[trap.Trapezoidal]
+beta = 0.3
+gamma = 0.6
+
+# collocation with theta and dt
+[coll]
+methodName = "Collocation"
+dt = 0.1
+[coll.Collocation]
+theta = 1.2
+
+# collocation without a sub table: defaults
+[coll2]
+methodName = "collocation"
