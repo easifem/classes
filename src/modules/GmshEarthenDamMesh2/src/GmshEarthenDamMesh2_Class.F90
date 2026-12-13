@@ -44,7 +44,10 @@ PUBLIC :: TypeGmshEarthenDamMesh2Opt
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-22
-! summary: options for GmshEarthenDamMesh2
+! summary: Options type of `GmshEarthenDamMesh2_`
+!
+! This type has no components.
+! The parameter `TypeGmshEarthenDamMesh2Opt` is the sole instance of it.
 
 TYPE :: GmshEarthenDamMesh2Opt_
 END TYPE GmshEarthenDamMesh2Opt_
@@ -62,32 +65,45 @@ TYPE(GmshEarthenDamMesh2Opt_), PARAMETER :: TypeGmshEarthenDamMesh2Opt = &
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-03
-! summary:  The data type to create structured mesh by using Gmsh
+! summary:  The data type to create a mesh of an earthen dam by using Gmsh
+!
+! The type holds the geometry of a two-dimensional cross section of an
+! earthen dam. The geometry consists of points, lines, plane surfaces
+! and physical groups. Call `ImportFromToml` to fill the geometry from a
+! toml file. Call `Generate` to create the mesh and write it to a file.
+!
+! Examples
+!
+! - [test 1](|classes|GmshEarthenDamMesh2/examples/Generate_test_1.F90)
+!   imports the geometry from a toml file and generates the mesh
 
 TYPE :: GmshEarthenDamMesh2_
   PRIVATE
   LOGICAL(LGT) :: recombineAll = math%no
-  !! All surfaces will be recombine into quad or hexahedron
+  !! If true, Gmsh recombines the surfaces into quadrangles.
+  !! The toml key is `recombineAll`; the default is `.FALSE.`.
   TYPE(String) :: filename
-  !! Name of the mesh file to be generated
+  !! Name of the mesh file to write.
+  !! The toml key is `filename`; the default is `EarthenDamMesh2.msh`.
   TYPE(GmshPointPointer_), ALLOCATABLE :: points(:)
-  !! points of dams
+  !! points of the dam; toml key `point`
   TYPE(GmshLinePointer_), ALLOCATABLE :: lines(:)
-  !! lines
+  !! lines joining the points; toml key `line`
   TYPE(GmshPlaneSurfacePointer_), ALLOCATABLE :: surfaces(:)
-  !! plane surfaces
+  !! plane surfaces bounded by lines; toml key `planeSurface`
   TYPE(GmshPhysicalGroupPointer_), ALLOCATABLE :: physicalGroups(:)
-  !! physical groups
+  !! physical groups; toml key `physicalGroup`
 
 CONTAINS
   PRIVATE
 
   !@Methods
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-  !! Deallocate
+  !! Resets the object
   PROCEDURE, PUBLIC, PASS(obj) :: Generate => obj_Generate
   !! Generate the model and the mesh
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
+  !! Display the content
 
   !@TomlMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
@@ -104,14 +120,15 @@ END TYPE GmshEarthenDamMesh2_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-26
-! summary: Pointer to GmshEarthenDamMesh2_
+! summary: Pointer to `GmshEarthenDamMesh2_`
 !
-!# GmshEarthenDamMesh2Pointer_
-!
-! Pointer to GmshEarthenDamMesh2.
-!
+! The component `ptr` points to a `GmshEarthenDamMesh2_` object.
+! It is `NULL()` by default.
+! Use this type to build arrays of pointers.
+
 TYPE :: GmshEarthenDamMesh2Pointer_
   CLASS(GmshEarthenDamMesh2_), POINTER :: ptr => NULL()
+  !! pointer to the mesh object
 END TYPE GmshEarthenDamMesh2Pointer_
 
 !----------------------------------------------------------------------------
@@ -120,11 +137,25 @@ END TYPE GmshEarthenDamMesh2Pointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-04
-! summary:  Deallocate data
+! summary:  Resets the mesh object
+!
+! This routine sets `recombineAll` to `.TRUE.` and clears `filename`.
+! It does not free the arrays of points, lines, surfaces and physical
+! groups.
+!
+! @note
+! After this call `recombineAll` is `.TRUE.`, which differs from the
+! default `.FALSE.` of a new object.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshEarthenDamMesh2/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(GmshEarthenDamMesh2_), INTENT(INOUT) :: obj
+    !! the mesh object
     INTEGER(I4B) :: ii
   END SUBROUTINE obj_Deallocate
 END INTERFACE
@@ -135,12 +166,34 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-11-03
-! summary: Generate mesh
+! summary: Generates the two-dimensional mesh and writes it to a file
+!
+! The routine does these steps in order.
+!
+! 1. It adds the points, lines and plane surfaces to the Gmsh model.
+! 2. It synchronizes the model.
+! 3. It adds the physical groups.
+! 4. It sets the Gmsh option `Mesh.SaveAll` to 1, so that Gmsh saves
+!    all elements, including those outside physical groups.
+! 5. It generates the mesh in two dimensions.
+! 6. It writes the mesh to the file named by `filename`.
+!
+! The routine skips unassociated pointers in the geometry arrays.
+!
+! @note
+! Initialize `gmsh` before you call this routine.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshEarthenDamMesh2/examples/Generate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Generate(obj, gmsh)
     CLASS(GmshEarthenDamMesh2_), INTENT(inout) :: obj
+    !! the mesh object that holds the geometry
     CLASS(Gmsh_), INTENT(INOUT) :: gmsh
+    !! the Gmsh instance that builds the model and the mesh
   END SUBROUTINE obj_Generate
 END INTERFACE
 
@@ -150,13 +203,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-04
-! summary:  Display the content
+! summary:  Displays the content of the object
+!
+! The routine shows `recombineAll`, `filename`, and each point, line,
+! surface and physical group. For each array it first shows whether the
+! array has memory allocated. For each entry it shows whether the pointer
+! has a target.
+!
+! @note
+! The routine ignores `msg`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshEarthenDamMesh2/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(GmshEarthenDamMesh2_), INTENT(inout) :: obj
+    !! the mesh object
     CHARACTER(*), INTENT(IN) :: msg
+    !! message to show before the content; not used at present
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number of the output file; the default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -166,17 +235,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-20
-! summary: Import obj from toml table
+! summary: Imports the object from a toml table
 !
-!# ImportFromToml
+! This routine first resets `obj`. Then it reads these keys from `table`.
 !
-! Import object from toml table.
+! - `recombineAll`: logical, the default is `.FALSE.`
+! - `filename`: string, the default is `"EarthenDamMesh2.msh"`
+! - `point`: array of tables, one per point
+! - `line`: array of tables, one per line
+! - `planeSurface`: array of tables, one per plane surface
+! - `physicalGroup`: array of tables, one per physical group
 !
+! Examples
+!
+! - [test 2](|classes|GmshEarthenDamMesh2/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[GmshEarthenDamMesh2_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(GmshEarthenDamMesh2_), INTENT(INOUT) :: obj
+    !! the mesh object
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table that holds the keys listed above
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -186,26 +267,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary: Import data From toml file
+! summary: Imports the object from a toml file
 !
-!# ImportFromToml
+! This routine reads the toml file, finds the table `tomlName` and
+! imports the object from it. The data comes from `afile` or from
+! the file named `filename`.
 !
-! Initiate obj from toml file.
+! Examples
+!
+! - [test 1](|classes|GmshEarthenDamMesh2/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[GmshEarthenDamMesh2_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, tomlName, afile, filename, printToml)
     CLASS(GmshEarthenDamMesh2_), INTENT(INOUT) :: obj
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the key
+    !! name of the table in the toml file, for example `dam`
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! txt file where toml config is stored
+    !! open text file that holds the toml data
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! you can pass the filename, then we will make
-    !! the file, open it and read the toml config and
-    !! close the file.
+    !! name of the toml file. The routine opens it, reads it and
+    !! closes it.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if it is true then we will print the toml config
+    !! not used at present
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
