@@ -27,7 +27,9 @@ CALL obj%GetParam(anisoOrder=orders, isAnisotropicOrder=isAniso, &
 CALL OK(isAniso .AND. .NOT. isIso, "Anisotropic mode")
 CALL OK(ALL(orders(1:2) == [2_I4B, 3_I4B]), "Directional orders")
 CALL OK(obj%GetTotalDOF() == 12_I4B, "Tensor-product DOF count")
-CALL obj%ResetAnisotropicOrder()
+! SetIsotropicOrder resets the anisotropic order (ResetAnisotropicOrder
+! is a private binding)
+CALL obj%SetIsotropicOrder(order=2_I4B)
 CALL obj%GetParam(anisoOrder=orders, isAnisotropicOrder=isAniso)
 CALL OK(.NOT. isAniso .AND. ALL(orders == 0_I4B), "Reset aniso state")
 CALL obj%DEALLOCATE()
