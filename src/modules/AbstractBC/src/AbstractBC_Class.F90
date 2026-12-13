@@ -16,19 +16,25 @@
 !
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-15
-! summary: This module defines abstract data type for boundary conditions
+! summary: Abstract data type for boundary conditions
 !
-!# AbstractBC
+! This module defines `AbstractBC_`, the abstract parent of all boundary
+! condition classes in the finite element method.
 !
-! This module defines AbstractBC class, an abstract class for handling
-! boundary condition.
+! An `AbstractBC_` object stores the boundary, the degree of freedom
+! number, the type of the nodal values and the values. It can hold
+! constant, space, time and space-time values. It can also hold a user
+! function. The `Get` method returns the node numbers of the boundary and
+! the values at these nodes.
 !
-! `AbstractBC` class handles the boundary condition in finite element
-!  methods. Currently, it has following subclasses.
+! The module has the following subclasses.
 !
 ! - [DirichletBC](../DirichletBC)
 ! - [NeumannBC](../NeumannBC)
 ! - [NitscheBC](../NitscheBC)
+!
+! The module also exports `TypeBCOpt`, which holds the default options,
+! and `AbstractBCPointer_`, which holds a pointer to a boundary condition.
 
 MODULE AbstractBC_Class
 USE AbstractDomain_Class, ONLY: AbstractDomain_
@@ -71,22 +77,40 @@ PUBLIC :: AbstractBCImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-11
-! summary: Options for AbstractBC
+! summary: Default options of AbstractBC
+!
+! This type holds the default values of the components of `AbstractBC_`.
+! Use the parameter `TypeBCOpt` to read them.
 
 TYPE :: BCOpt_
   CHARACTER(10) :: name = "AbstractBC"
+  !! default name of the boundary condition
   INTEGER(I4B) :: idof = math%one_i
+  !! default degree of freedom number, 1
   INTEGER(I4B) :: nodalValueType = TypeFEVariableOpt%constant
+  !! default type of the nodal values, constant
   CHARACTER(8) :: nodalValueType_char = "CONSTANT"
+  !! default type of the nodal values as a string
   LOGICAL(LGT) :: isUserFunction = math%no
+  !! default is false, the boundary condition has no user function
   LOGICAL(LGT) :: isNormal = math%no
+  !! default is false, the condition is not normal to the boundary
   LOGICAL(LGT) :: isTangent = math%no
+  !! default is false, the condition is not tangent to the boundary
   LOGICAL(LGT) :: isUseExternal = math%no
+  !! default is false, the condition uses the values stored in the object
 END TYPE BCOpt_
 
 !----------------------------------------------------------------------------
 !                                                                  TypeBCOpt
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Default options of AbstractBC
+!
+! This parameter is an instance of `BCOpt_` with the default values.
+! For example, `TypeBCOpt%idof` is the default degree of freedom number.
 
 TYPE(BCOpt_), PARAMETER :: TypeBCOpt = BCOpt_()
 
@@ -94,193 +118,195 @@ TYPE(BCOpt_), PARAMETER :: TypeBCOpt = BCOpt_()
 !                                                                AbstractBC_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 1 Sept 2021
-! summary: This is an abstract data type for boundary conditions
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-01
+! summary: Abstract data type for boundary conditions
 !
-!# AbstractBC_
+! This type stores one boundary condition.
 !
-! This is an abstract data type for boundary condition.
+! - `boundary` selects the part of the mesh where the condition applies.
+! - `idof` is the degree of freedom number of the condition.
+! - `nodalValueType` tells how the values depend on space and time.
+! - `nodalValue` stores the values, or `func` gives them.
+! - `elemToFace` and `elemToEdge` hold the cells and local faces or
+!   edges of the boundary.
+!
+! All components are private. Use the type-bound procedures to read or
+! change them. Subclasses such as `DirichletBC_` extend this type.
+!
+! See also: [[AbstractBC_:Initiate]], [[AbstractBC_:Get]]
 
 TYPE, ABSTRACT :: AbstractBC_
   PRIVATE
   LOGICAL(LGT) :: isInit = .FALSE.
-  !! It is true if the object is initiated
+  !! True after `Initiate` or `Import` has set up the object
   LOGICAL(LGT) :: isNormal = TypeBCOpt%isNormal
   !! True if the boundary condition is normal to the boundary
   LOGICAL(LGT) :: isTangent = TypeBCOpt%isTangent
   !! True if the boundary condition is tangent to the boundary
   LOGICAL(LGT) :: isUseExternal = TypeBCOpt%isUseExternal
-  !! if true then nodal values are used externally
-  !! depending upon the context.
-  !! Basically we do not use the nodal value stored in the
-  !! instance of AbstractBC_
+  !! If true, the caller supplies the nodal values.
+  !! The object does not use its own `nodalValue`.
   LOGICAL(LGT) :: isUserFunction = TypeBCOpt%isUserFunction
-  !! True if userFunction is set
+  !! True if `func` points to a user function
   LOGICAL(LGT) :: isElemToFace = math%no
-  !! When elemToFace is set then isElemToFace is true
+  !! True if `elemToFace` holds data
   LOGICAL(LGT) :: isElemToEdge = math%no
-  !! When elemToEdge is set then isElemToEdge is true
+  !! True if `elemToEdge` holds data
   TYPE(String) :: name
-  !! name of boundary condition
+  !! Name of the boundary condition
   INTEGER(I4B) :: idof = TypeBCOpt%idof
-  !! degree of freedom number
+  !! Degree of freedom number
   INTEGER(I4B) :: nodalValueType = TypeBCOpt%nodalValueType
-  !! Constant, Space, SpaceTime, Time
+  !! Type of the nodal values: constant, space, time or space-time
   INTEGER(I4B) :: nrow = 0
-  !! number of rows in nodalValue
-  !! constantNodalValue nrow = 1
-  !! spaceNodalValue nrow = size of nodenum
-  !! timeNodalValue nrow = size of timenodalvalue
-  !! spaceTimeNodalValue nrow = size of nodenum
+  !! Number of rows in `nodalValue`.
+  !! It is 1 for constant values.
+  !! It is the number of nodes for space values.
+  !! It is the number of time values for time values.
+  !! It is the number of nodes for space-time values.
   INTEGER(I4B) :: ncol = 0
-  !! number of columns in nodalvalue
-  !! constantNodalValue ncol = 1
-  !! spaceNodalValue ncol = 1
-  !! timeNodalValue ncol = 1
-  !! spaceTimeNodalValue ncol = size of times
+  !! Number of columns in `nodalValue`.
+  !! It is 1 for constant, space and time values.
+  !! It is the number of time values for space-time values.
   INTEGER(I4B) :: tElemToFace = 0
-  !! number of col in elemToFace
+  !! Number of columns in `elemToFace`
   INTEGER(I4B) :: tElemToEdge = 0
-  !! number of col in elemToEdge
+  !! Number of columns in `elemToEdge`
   INTEGER(I4B), ALLOCATABLE :: nodenum(:)
-  !! node numbers, where dirichlet boundary condition will be imposed
-  !! info: to be used soon
+  !! Node numbers of the boundary.
+  !! The type does not use this component yet.
   INTEGER(I4B), ALLOCATABLE :: elemToFace(:, :)
-  !! each col contains the following data:
-  !! localCellNum, localFaceNum
-  !! two col are ordered with respect to localCellNum
-  !! For example, if a cell has two or more faces where boundary condition
-  !! is applied, then this data will be stored in two consequtive rows:
-  !! col1:       localCellNum1, localFace1
-  !! col2:       localCellNum1, localFace2
-  !! if the value of localFace is zero, then it means
-  !! boundary condition is not applied on that face
+  !! Cells and local faces of the boundary, size 2 by `tElemToFace`.
+  !! Each column holds `localCellNum` and `localFaceNum`.
+  !! The columns follow the order of `localCellNum`.
+  !! A cell with two boundary faces has two consecutive columns.
+  !! A `localFaceNum` of zero means the condition is not applied on that
+  !! face.
   INTEGER(I4B), ALLOCATABLE :: elemToEdge(:, :)
-  !! It is used for 3D mesh
-  !! each cols contains the following data:
-  !! localCellNum, localEdgeNum
-  !! two cols are ordered with respect to localCellNum
-  !! For example, if a cell has two or more faces where boundary condition
-  !! is applied, then this data will be stored in two consequtive rows:
-  !! col1:       localCellNum1, localEdge1
-  !! col2:       localCellNum1, localEdge2
-  !! if the value of localEdge is zero, then it means
-  !! boundary condition is not applied on that edge
+  !! Cells and local edges of the boundary, for 3D meshes.
+  !! Each column holds `localCellNum` and `localEdgeNum`.
+  !! The columns follow the order of `localCellNum`.
+  !! A cell with two boundary edges has two consecutive columns.
+  !! A `localEdgeNum` of zero means the condition is not applied on that
+  !! edge.
   REAL(DFP), ALLOCATABLE :: nodalValue(:, :)
-  !! nodal values are kept here,
-  !! nodalValues( :, its ) denotes nodal values at time step its
-  !! nodalValue is used when useFunction and useExternal is false
+  !! Nodal values, size `nrow` by `ncol`.
+  !! The method uses them when `isUserFunction` and `isUseExternal`
+  !! are both false.
   CLASS(UserFunction_), POINTER :: func => NULL()
-  !! User function
+  !! User function that gives the values
   TYPE(MeshSelection_) :: boundary
-  !! Boundary
+  !! Part of the mesh where the condition applies
   CLASS(AbstractDomain_), POINTER :: dom => NULL()
-  !! Domain
+  !! Domain that holds the mesh
 
 CONTAINS
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-  !! Deallocate memory occupied by AbstractBC
+  !! Deallocate the memory used by the boundary condition
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiate an instance of AbstractBC with arguments
+  !! Initiate the boundary condition with arguments
 
   ! @HDFMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-  !! Import data from HDF5File
+  !! Import the boundary condition from an HDF5 file
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Export => obj_Export
-  !! Export data to HDF5File
+  !! Export the boundary condition to an HDF5 file
 
   ! @IOMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Display => obj_Display
-  !! Display content of AbstractBC
+  !! Display the content of the boundary condition
 
   ! @TomlMethods
   PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
-  !! Initiate from toml
+  !! Initiate from a toml table
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: ImportFromToml2 => &
     obj_ImportFromToml2
-  !! Initiate from toml
+  !! Initiate from a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, &
     ImportFromToml2
-  !! Import abstract kernel from toml
+  !! Initiate from a toml table or a toml file
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: ImportConstBCFromToml => &
     obj_ImportConstBCFromToml
-  !! Import constant boundary condition from toml
+  !! Import a constant boundary condition from a toml table
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: ImportZeroBCFromToml => &
     obj_ImportZeroBCFromToml
-  !! Import zero boundary condition from toml
+  !! Import a zero boundary condition from a toml table
 
   ! @SetMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Set => obj_Set
   !! Set the boundary condition value
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     SetElemToLocalBoundary => obj_SetElemToLocalBoundary
-  !! Set element to local boundary
+  !! Set the element to local boundary data
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     SetUserFunction => obj_SetUserFunction
-  !! Set pointer to user function
+  !! Set the pointer to the user function
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     SetConstantNodalValue => obj_SetConstantNodalValue
-  !! Set constant nodal value
+  !! Set the constant nodal value
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     SetNodalValueType => obj_SetNodalValueType
-  !! Set nodal value type
+  !! Set the type of the nodal values
 
   ! @GetMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IsInitiated => &
     obj_IsInitiated
-  !! Returns isInit
+  !! Return true after the object got its data
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IsElemToFaceInitiated => &
     obj_IsElemToFaceInitiated
-  !! Returns isElemToFace
+  !! Return true if the element to face data exists
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IsElemToEdgeInitiated => &
     obj_IsElemToEdgeInitiated
+  !! Return true if the element to edge data exists
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetTotalElemToFace => &
     obj_GetTotalElemToFace
-  !! Get total elemToFace
+  !! Get the number of element to face entries
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetTotalElemToEdge => &
     obj_GetTotalElemToEdge
-  !! Get total elemToEdge
+  !! Get the number of element to edge entries
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetElemToFace => &
     obj_GetElemToFace
-  !! Get elemToFace
+  !! Get one entry of the element to face data
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetElemToEdge => &
     obj_GetElemToEdge
+  !! Get one entry of the element to edge data
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetMeshID => &
     obj_GetMeshID
-  !! Get MeshID
+  !! Get the mesh ids of the boundary
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetMeshID_ => &
     obj_GetMeshID_
-  !! Get MeshID
+  !! Get the mesh ids of the boundary without allocation
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetTotalNodeNum => &
     obj_GetTotalNodeNum
-  !! Get total node number
+  !! Get the total number of nodes of the boundary
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetDOFNo => obj_GetDOFNo
-  !! Get degree of freedom number
+  !! Get the degree of freedom number
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetParam => obj_GetParam
-  !! Get the parameters of AbstractBC
+  !! Get the parameters of the boundary condition
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IsUseFunction => &
     obj_IsUseFunction
-  !! Returns true if the useFunction is true
+  !! Return true if the boundary condition uses a user function
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetConstantNodalValue => &
     obj_GetConstantNodalValue
   !! Get the constant nodal value
 
   ! @GetValueMethods
   PROCEDURE, NON_OVERRIDABLE, PASS(obj) :: Get1 => obj_Get1
-  !! Get the node number and nodal value of the boundary conditions
+  !! Get the node numbers and nodal values
   PROCEDURE, NON_OVERRIDABLE, PASS(obj) :: Get2 => obj_Get2
-  !! Get the node number and nodal value of the boundary conditions
+  !! Get the node numbers and nodal values in space and time
   GENERIC, PUBLIC :: Get => Get1, Get2
+  !! Get the node numbers and nodal values
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetNodeNumber => obj_GetNodeNumber
-  !! Get the degree of freedom number on boundary
+  !! Get the node numbers on the boundary
 
-  !! @NBCMethods
+  ! @NBCMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetNBCValue => obj_GetNBCValue
-  !! Get the Neumann boundary condition value at a given nodes
+  !! Get the Neumann boundary condition value at given nodes
 END TYPE AbstractBC_
 
 !----------------------------------------------------------------------------
@@ -290,9 +316,13 @@ END TYPE AbstractBC_
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-15
 ! summary: A data type to contain the pointer to AbstractBC
+!
+! Fortran cannot make an array of pointers. Use an array of this type
+! to hold pointers to several boundary conditions.
 
 TYPE :: AbstractBCPointer_
   CLASS(AbstractBC_), POINTER :: ptr => NULL()
+  !! Pointer to a boundary condition
 END TYPE AbstractBCPointer_
 
 !----------------------------------------------------------------------------
@@ -303,9 +333,30 @@ END TYPE AbstractBCPointer_
 ! date: 2025-07-26
 ! summary:  Initiate AbstractBC with arguments
 !
-!# Initiate
+! Initiates a boundary condition on the mesh selection `boundary`.
+! It first deallocates the old data of `obj`.
+! Then it stores a copy of `boundary` and a pointer to `dom`.
 !
-! This method contstructs an instance of AbstractBC.
+! Every optional argument takes the default of `TypeBCOpt` when absent.
+! This routine does not set the nodal values.
+! Use the `Set` methods for that.
+!
+! @note
+! The debug build raises an error if `isNormal` or `isTangent` is true
+! and `idof` is not 0.
+! @endnote
+!
+! @note
+! The debug build warns when `boundary` uses a mesh ID selection,
+! `isUserFunction` and `isUseExternal` are false, and
+! `nodalValueType` is not constant.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/Initiate_test_1.F90)
+!
+! See also: [[AbstractBC_:Deallocate]]
 
 INTERFACE AbstractBCInitiate
   MODULE SUBROUTINE obj_Initiate( &
@@ -314,25 +365,29 @@ INTERFACE AbstractBCInitiate
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
     !! Abstract boundary condition
     TYPE(MeshSelection_), INTENT(IN) :: boundary
-    !! Boundary
+    !! Mesh selection where the condition acts
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: dom
-    !! Domain
+    !! Domain, `obj` keeps a pointer to it
     CHARACTER(*), INTENT(IN), OPTIONAL:: name
-    !! name of boundary condition
-    !! default is AbstractBC
+    !! Name of the boundary condition
+    !! default is "AbstractBC"
     INTEGER(I4B), INTENT(IN), OPTIONAL:: idof
-    !! degree of freedom number
-    !! default is 0
+    !! Degree of freedom number
+    !! default is 1
     INTEGER(I4B), INTENT(IN), OPTIONAL:: nodalValueType
-    !! Space, Time, SpaceTime, Constant
-    !! default is -1
+    !! Type of the nodal value: constant, space, time or space-time
+    !! default is constant
     LOGICAL(LGT), INTENT(IN), OPTIONAL:: isUserFunction
-    !! set true when userfucntion is used; default is false
+    !! Set true when a user function gives the values
+    !! default is false
     LOGICAL(LGT), INTENT(IN), OPTIONAL:: isNormal
+    !! Set true for a condition on the normal component
     !! default is false
     LOGICAL(LGT), INTENT(IN), OPTIONAL:: isTangent
+    !! Set true for a condition on the tangential component
     !! default is false
     LOGICAL(LGT), INTENT(IN), OPTIONAL:: isUseExternal
+    !! Set true when external data gives the values
     !! default is false
   END SUBROUTINE obj_Initiate
 END INTERFACE AbstractBCInitiate
@@ -345,13 +400,22 @@ END INTERFACE AbstractBCInitiate
 ! date:  2023-02-12
 ! summary: Deallocate data stored in AbstractBC.
 !
-!# Deallocate
+! Resets `obj` to its uninitiated state.
+! It frees the nodal values, the node numbers and the element data.
+! It deallocates the boundary selection and the user function.
+! It nullifies the pointer to the domain.
+! It sets all flags to false, `idof` to 0 and `nodalValueType` to -1.
 !
-! Deallocate the data stored in AbstractBC.
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/Deallocate_test_1.F90)
+!
+! See also: [[AbstractBC_:Initiate]]
 
 INTERFACE AbstractBCDeallocate
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
+    !! Abstract boundary condition
   END SUBROUTINE obj_Deallocate
 END INTERFACE AbstractBCDeallocate
 
@@ -363,20 +427,38 @@ END INTERFACE AbstractBCDeallocate
 ! date:  2023-11-14
 ! summary:  Import AbstractBC from HDF5File
 !
-!# Import
+! Reads a boundary condition from the group `group` of an HDF5 file.
+! It first deallocates the old data of `obj`.
+! The group must hold `name`, `idof`, `nodalValueType`, `isUserFunction`,
+! `isUseExternal` and `boundary`.
+! It also needs `userFunction` when `isUserFunction` is true.
+! Otherwise it needs `nodalValue`.
 !
-! Import the data for AbstractBC from hdf file.
+! @note
+! The file does not store `isNormal` and `isTangent`.
+! After import, both keep their default value, false.
+! @endnote
+!
+! The file must be open with read permission.
+! The debug build checks this and checks that each dataset exists.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/Export_test_1.F90)
+!   exports an object and imports it back
+!
+! See also: [[AbstractBC_:Export]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group, dom)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
     !! Abstract boundary condition
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
-    !! HDF5File which will be used for importing data
+    !! HDF5 file to read from
     CHARACTER(*), INTENT(IN) :: group
-    !! group where the data is kept
+    !! Group that holds the data
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: dom
-    !! pointer to AbstractDomain_
+    !! Domain, `obj` keeps a pointer to it
   END SUBROUTINE obj_Import
 END INTERFACE
 
@@ -387,12 +469,34 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-02-12
 ! summary: Export in hdf5 file
+!
+! Writes the boundary condition into the group `group` of an HDF5 file.
+! It writes `name`, `idof`, `nodalValueType`, `isUserFunction`,
+! `isUseExternal` and `boundary`.
+! It writes `userFunction` when `obj` has a user function.
+! When `isUserFunction` is false, it also writes `nodalValue`.
+!
+! @note
+! It does not write `isNormal` and `isTangent`.
+! @endnote
+!
+! The file must be open with write permission.
+! The debug build checks this, and that `Initiate` ran on `obj`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/Export_test_1.F90)
+!
+! See also: [[AbstractBC_:Import]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file to write to
     CHARACTER(*), INTENT(IN) :: group
+    !! Group that receives the data
   END SUBROUTINE obj_Export
 END INTERFACE
 
@@ -404,9 +508,16 @@ END INTERFACE
 ! date:  2023-11-08
 ! summary:  Initiate an instance from toml table
 !
-!# ImportFromToml
+! Initiates `obj` from the toml table `table`.
+! It first deallocates the old data of `obj`.
+! A missing key takes the default of `TypeBCOpt`.
 !
-! This method initiates an instance of AbstractBC from toml table.
+! The table must hold a `boundary` table.
+! It must hold a `function` table when `isUserFunction` is true.
+! Otherwise it must hold `value`, whose shape depends on `nodalValueType`.
+! The debug build raises an error when one of them is missing.
+!
+! The example below lists all keys.
 !
 ! ``` toml
 ! [bc]
@@ -444,7 +555,7 @@ END INTERFACE
 ! isUserFunction = false
 ! isNormal = false
 ! isTangent = false
-! useExternal = false
+! isUseExternal = false
 ! [bc.function]
 ! name = "boundaryFunction"
 ! # name of the function
@@ -542,12 +653,21 @@ END INTERFACE
 ! surface = [1, 2, 3]
 ! volume = [1, 2, 3]
 ! ```
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[AbstractBC_:ImportConstBCFromToml]]
 
 INTERFACE AbstractBCImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, dom)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
+    !! Abstract boundary condition
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! Toml table of one boundary condition
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: dom
+    !! Domain, `obj` keeps a pointer to it
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE AbstractBCImportFromToml
 
@@ -559,19 +679,32 @@ END INTERFACE AbstractBCImportFromToml
 ! date:  2023-11-08
 ! summary:  Initiate an instance from the toml file
 !
-!# ImportFromToml
+! Initiates `obj` from the table `tomlName` of a toml file.
+! Give the file as `afile` or as `filename`.
+! The table has the same keys as in [[AbstractBC_:ImportFromToml1]].
+! The debug build raises an error if the table is missing.
 !
-! This methods initiates an instance of AbstractBC from toml file.
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[AbstractBC_:ImportFromToml1]]
 
 INTERFACE AbstractBCImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml2(obj, dom, tomlName, afile, &
                                         filename, printToml)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
+    !! Abstract boundary condition
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: dom
+    !! Domain, `obj` keeps a pointer to it
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! Name of the toml table that holds the boundary condition
     TYPE(TxtFile_), INTENT(INOUT), OPTIONAL:: afile
+    !! Toml file, an alternative to `filename`
     CHARACTER(*), INTENT(IN), OPTIONAL:: filename
+    !! Name of the toml file, an alternative to `afile`
     LOGICAL(LGT), INTENT(IN), OPTIONAL:: printToml
+    !! Not used by this routine
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE AbstractBCImportFromToml
 
@@ -583,17 +716,34 @@ END INTERFACE AbstractBCImportFromToml
 ! date: 2026-01-06
 ! summary: Import constant boundary condition from toml table
 !
-!# AbstractBCImportConstBCFromToml
+! Imports a boundary condition with one constant value.
+! It first deallocates the old data of `obj`.
+! It reads `name`, `idof`, `isNormal`, `isTangent`, `boundary` and `value`
+! from `table`.
+! It sets the nodal value type to constant.
+! The table needs no `nodalValueType` and no user function.
 !
-! This method is designed for ConstDirichletBC and ConstNeumannBC.
-! These child classes require lesser data from the user.
-! Also, they simplifies and optimizes the application of such BCs in FEM.
+! `ConstDirichletBC_` and `ConstNeumannBC_` use it.
+! They need less data from the user than other conditions.
+!
+! @note
+! The debug build raises an error if `table` has no `value`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/ImportConstBCFromToml_test_1.F90)
+!
+! See also: [[AbstractBC_:ImportFromToml1]]
 
 INTERFACE AbstractBCImportConstBCFromToml
   MODULE SUBROUTINE obj_ImportConstBCFromToml(obj, table, dom)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
+    !! Abstract boundary condition
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! Toml table of one boundary condition
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: dom
+    !! Domain, `obj` keeps a pointer to it
   END SUBROUTINE obj_ImportConstBCFromToml
 END INTERFACE AbstractBCImportConstBCFromToml
 
@@ -620,12 +770,12 @@ END INTERFACE AbstractBCImportConstBCFromToml
 !
 ! - [test 1](|classes|DirichletBC/examples/ZeroDirichletBCImportFromToml_test_1.F90)
 !
-! See also: [[obj_ImportConstBCFromToml]]
+! See also: [[AbstractBC_:ImportConstBCFromToml]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportZeroBCFromToml(obj, table, dom)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
-    !! boundary condition, its old data is deallocated
+    !! boundary condition, the method deallocates its old data
     TYPE(toml_table), INTENT(INOUT) :: table
     !! toml table of one boundary condition
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: dom
@@ -641,15 +791,24 @@ END INTERFACE
 ! date:  2023-02-12
 ! summary: Display the content of AbstractBC
 !
-!# Display
+! Prints `msg` and then the content of `obj`.
+! If `Initiate` has not run on `obj`, it prints `isInit` and nothing else.
+! Otherwise it prints `name`, `idof`, `nodalValueType`, `isUserFunction`,
+! `isUseExternal` and the boundary selection.
+! It then prints the user function, or the nodal values if `obj` holds them.
 !
-! This method displays the content of AbstractBC.
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     CHARACTER(*), INTENT(IN) :: msg
+    !! Message printed before the content
     INTEGER(I4B), INTENT(IN), OPTIONAL:: unitNo
+    !! Unit number of the output
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -661,14 +820,25 @@ END INTERFACE
 ! date: 2025-07-26
 ! summary: Returns isInit
 !
-!# IsInitiated
+! Returns true after `Initiate` or an import method has set up `obj`.
+! `Initiate` and the import methods make it true.
+! `Deallocate` makes it false.
 !
-! This method returns IsInitiated.
+! Returns:
+!   ans : LOGICAL(LGT) - the value of `obj%isInit`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/Initiate_test_1.F90)
+!
+! See also: [[AbstractBC_:Initiate]], [[AbstractBC_:Deallocate]]
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     LOGICAL(LGT) :: ans
+    !! True if `Initiate` or an import method has run on `obj`
   END FUNCTION obj_IsInitiated
 END INTERFACE
 
@@ -678,16 +848,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-26
-! summary: Returns isElemToEdge
+! summary: Returns true if the element to edge data exists
 !
-!# IsElemToEdgeInitiated
+! Returns true if `obj` holds the element to edge data.
+! `SetElemToLocalBoundary` sets it.
+! `Deallocate` clears it.
 !
-! Returns the status of isElemToEdge.
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/SetElemToLocalBoundary_test_1.F90)
+! - [test 2](|classes|AbstractBC/examples/Deallocate_test_1.F90)
+!   after `Deallocate`
+!
+! See also: [[AbstractBC_:IsElemToFaceInitiated]]
 
 INTERFACE
   MODULE FUNCTION obj_IsElemToEdgeInitiated(obj) RESULT(ans)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     LOGICAL(LGT) :: ans
+    !! True if `obj` holds the element to edge data
   END FUNCTION obj_IsElemToEdgeInitiated
 END INTERFACE
 
@@ -697,16 +877,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-26
-! summary: Returns isElemToFace
+! summary: Returns true if the element to face data exists
 !
-!# IsElemToFaceInitiated
+! Returns true if `obj` holds the element to face data.
+! `SetElemToLocalBoundary` sets it.
+! `Deallocate` clears it.
 !
-! Returns the status of isElemToFace.
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/SetElemToLocalBoundary_test_1.F90)
+! - [test 2](|classes|AbstractBC/examples/Deallocate_test_1.F90)
+!   after `Deallocate`
+!
+! See also: [[AbstractBC_:IsElemToEdgeInitiated]]
 
 INTERFACE
   MODULE FUNCTION obj_IsElemToFaceInitiated(obj) RESULT(ans)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     LOGICAL(LGT) :: ans
+    !! True if `obj` holds the element to face data
   END FUNCTION obj_IsElemToFaceInitiated
 END INTERFACE
 
@@ -716,16 +906,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-26
-! summary: Returns tElemToEdge
+! summary: Returns the number of element to edge entries
 !
-!# GetTotalElemToEdge
+! Returns the number of entries in the element to edge data.
+! Each entry is a pair of a local cell number and a local edge number.
+! The number is 0 until you call `SetElemToLocalBoundary`.
+! It stays 0 for a two dimensional mesh.
 !
-! This method returns tElemToEdge, total element to edge.
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/SetElemToLocalBoundary_test_1.F90)
+! - [test 2](|classes|AbstractBC/examples/Deallocate_test_1.F90)
+!   after `Deallocate`
+!
+! See also: [[AbstractBC_:GetElemToEdge]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalElemToEdge(obj) RESULT(ans)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     INTEGER(I4B) :: ans
+    !! Number of entries, the value of `obj%tElemToEdge`
   END FUNCTION obj_GetTotalElemToEdge
 END INTERFACE
 
@@ -735,16 +936,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-26
-! summary: Returns tElemToFace
+! summary: Returns the number of element to face entries
 !
-!# GetTotalElemToFace
+! Returns the number of entries in the element to face data.
+! Each entry is a pair of a local cell number and a local face number.
+! The number is 0 until you call `SetElemToLocalBoundary`.
 !
-! Returns tElemToFace, total element to face.
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/SetElemToLocalBoundary_test_1.F90)
+! - [test 2](|classes|AbstractBC/examples/Deallocate_test_1.F90)
+!   after `Deallocate`
+!
+! See also: [[AbstractBC_:GetElemToFace]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalElemToFace(obj) RESULT(ans)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     INTEGER(I4B) :: ans
+    !! Number of entries, the value of `obj%tElemToFace`
   END FUNCTION obj_GetTotalElemToFace
 END INTERFACE
 
@@ -754,19 +965,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-09-08
-! summary:  Get data from ElemToFace
+! summary:  Get one entry of the element to face data
 !
-!# GetElemToFace
+! Returns the local cell number and the local face number of the
+! entry `indx` of the element to face data.
+! The boundary condition acts on that face of that cell.
 !
-! Get data from elemToFace.
+! @note
+! `indx` must not be larger than `GetTotalElemToFace()`.
+! The check runs in debug builds.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/SetElemToLocalBoundary_test_1.F90)
+!
+! See also: [[AbstractBC_:GetTotalElemToFace]],
+! [[AbstractBC_:SetElemToLocalBoundary]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetElemToFace( &
     obj, indx, localCellNumber, localFaceNumber)
     CLASS(AbstractBC_), INTENT(IN) :: obj
-    !! Abstract boundary condition.
+    !! Abstract boundary condition
     INTEGER(I4B), INTENT(IN) :: indx
-    !! indx
+    !! Index of the entry, from 1 to `GetTotalElemToFace()`
     INTEGER(I4B), INTENT(OUT) :: localCellNumber
     !! local cell number
     INTEGER(I4B), INTENT(OUT) :: localFaceNumber
@@ -780,17 +1003,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-09-08
-! summary:  Get data from ElemToEdge
+! summary:  Get one entry of the element to edge data
 !
-!# GetElemToEdge
+! Returns the local cell number and the local edge number of the
+! entry `indx` of the element to edge data.
+! The boundary condition acts on that edge of that cell.
 !
-! Get data from ElemToEdge.
+! @note
+! `indx` must not be larger than `GetTotalElemToEdge()`.
+! The check runs in debug builds.
+! @endnote
+!
+! See also: [[AbstractBC_:GetTotalElemToEdge]],
+! [[AbstractBC_:SetElemToLocalBoundary]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetElemToEdge( &
     obj, indx, localCellNumber, localEdgeNumber)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     INTEGER(I4B), INTENT(IN) :: indx
+    !! Index of the entry, from 1 to `GetTotalElemToEdge()`
     INTEGER(I4B), INTENT(OUT) :: localCellNumber
     !! local cell number
     INTEGER(I4B), INTENT(OUT) :: localEdgeNumber
@@ -802,20 +1035,28 @@ END INTERFACE
 !                                                      GetMeshID@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-16
-! summary: This routine returns MeshID
+! summary: Returns the mesh ids of the boundary
 !
-!# GetMeshID
+! Returns the mesh ids of the given dimension from the boundary
+! selection of `obj`.
+! The result is empty if the selection has no mesh id of that dimension.
 !
-! Get the mesh id.
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/GetMeshID_test_1.F90)
+!
+! See also: [[AbstractBC_:GetMeshID_]]
 
 INTERFACE
   MODULE FUNCTION obj_GetMeshID(obj, dim) RESULT(ans)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     INTEGER(I4B), INTENT(IN) :: dim
-    !! dimension of the mesh
+    !! Dimension of the mesh
     INTEGER(I4B), ALLOCATABLE :: ans(:)
+    !! Mesh ids of the given dimension
   END FUNCTION obj_GetMeshID
 END INTERFACE
 
@@ -823,21 +1064,31 @@ END INTERFACE
 !                                                      GetMeshID_@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-16
-! summary: This routine returns MeshID without allocation
+! summary: Returns the mesh ids of the boundary without allocation
 !
-! Get the mesh id.
+! Writes the mesh ids of the given dimension into `ans`.
+! It does not allocate memory.
+! The caller must make `ans` large enough.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/GetMeshID_test_1.F90)
+!
+! See also: [[AbstractBC_:GetMeshID]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetMeshID_(obj, dim, ans, tsize)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     INTEGER(I4B), INTENT(IN) :: dim
-    !! dimension of the mesh
+    !! Dimension of the mesh
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! meshID of given dimensions are returned in ans
+    !! Mesh ids of the given dimension.
+    !! The method writes the first `tsize` entries.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! amount of data written in ans
+    !! Number of entries written in `ans`
   END SUBROUTINE obj_GetMeshID_
 END INTERFACE
 
@@ -847,21 +1098,35 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-27
-! summary:  Get the nodenum and nodalValue
+! summary: Get the node numbers and nodal values of the boundary condition
 !
-!# Get
+! Returns the node numbers of the boundary and the values of the boundary
+! condition at these nodes.
 !
-! This method calls GetH1Lagrange or GetH1Hierarchical methods
+! The node numbers are the vertex, edge and face DOF numbers of `fedof`
+! on the boundary. The caller provides `nodeNum` and `nodalValue` large
+! enough to hold them. Use `obj%GetTotalNodeNum` to get the size.
+!
+! If `obj` uses a user function, the method evaluates the function.
+! It reads `times` when the function depends on time. Then `ncol` is 1.
+!
+! Otherwise, the method reads the values stored in `obj`. These can be
+! constant, space, time or space-time values.
 !
 ! In a broken space the mesh vertices and faces own no DOF. The method then
 ! uses the DOFs of the boundary cells that are on the boundary faces. A
-! vertex shared by two boundary faces is listed for each face. A cell of
-! order zero has no DOF on its faces.
+! vertex shared by two boundary faces appears once for each face. A cell
+! of order zero has no DOF on its faces.
 !
 ! In a broken space the following limits apply:
 !
 ! - the mesh should be two dimensional,
-! - the boundary should be selected by the mesh id of its faces.
+! - the boundary selection must use the mesh id of its faces.
+!
+! @note
+! Call `Initiate` on `obj` and give it a domain first. In debug builds,
+! the method raises an error otherwise.
+! @endnote
 !
 ! Changes:
 !   - 2026-12-11: Support broken spaces.
@@ -869,6 +1134,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|DirichletBC/examples/Get_test_1.F90)
+!
+! See also: [[AbstractBC_:GetTotalNodeNum]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Get1(obj, fedof, geofedof, nodeNum, nodalValue, &
@@ -876,17 +1143,22 @@ INTERFACE
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
     !! Abstract boundary condition
     CLASS(FEDOF_), INTENT(INOUT) :: fedof, geofedof
-    !! Degree of freedom for variable and geometry
+    !! Degrees of freedom of the variable (`fedof`) and of the
+    !! geometry (`geofedof`)
     INTEGER(I4B), INTENT(INOUT) :: nodeNum(:)
-    !! size of nodeNum can be obtained from obj%GetTotalNodeNum
+    !! Node numbers of the boundary.
+    !! The size is at least `obj%GetTotalNodeNum`.
+    !! The method writes the first `nrow` entries.
     REAL(DFP), INTENT(INOUT) :: nodalValue(:, :)
-    !! Nodal values of boundary value
-    !! nrow = size of nodeNum
-    !! ncol = 1 or size of times
+    !! Boundary values at the nodes.
+    !! The method writes `nrow` rows and `ncol` columns.
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and cols written in nodalValue
-    REAL(DFP), INTENT(IN), OPTIONAL:: times
-    !! times vector is only used when usefunction is true in obj
+    !! Number of rows and columns written in `nodalValue`.
+    !! `nrow` is the number of node numbers written in `nodeNum`.
+    REAL(DFP), INTENT(IN), OPTIONAL :: times
+    !! Time value.
+    !! The method reads it when `obj` uses a user function.
+    !! The default is 0.
   END SUBROUTINE obj_Get1
 END INTERFACE
 
@@ -896,28 +1168,45 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-27
-! summary:  Get the nodenum and nodalValue
+! summary: Get the node numbers and nodal values in space and time
 !
-!# Get
+! Returns the node numbers of the boundary.
+! Also returns the values of the boundary condition at these nodes.
+! The values cover the time DOFs of `timefedof`.
 !
-! This method calls GetH1Lagrange or GetH1Hierarchical methods
+! The node numbers are the vertex, edge and face DOF numbers of `fedof`
+! on the boundary. The caller provides `nodeNum` and `nodalValue` large
+! enough to hold them. Use `obj%GetTotalNodeNum` to get the size.
+!
+! If `obj` uses a user function, the method evaluates the function at
+! each time in `times`. It also computes the values for the time DOFs.
+! Then `ncol` is the total number of DOFs of `timefedof`.
+!
+! Otherwise, the method reads the values stored in `obj`.
 !
 ! In a broken space the mesh vertices and faces own no DOF. The method then
 ! uses the DOFs of the boundary cells that are on the boundary faces. A
-! vertex shared by two boundary faces is listed for each face. A cell of
-! order zero has no DOF on its faces.
+! vertex shared by two boundary faces appears once for each face. A cell
+! of order zero has no DOF on its faces.
 !
 ! In a broken space the following limits apply:
 !
 ! - the mesh should be two dimensional,
-! - the boundary should be selected by the mesh id of its faces.
+! - the boundary selection must use the mesh id of its faces.
+!
+! @note
+! Call `Initiate` on `obj` and give it a domain first. In debug builds,
+! the method raises an error otherwise.
+! @endnote
 !
 ! Changes:
 !   - 2026-12-11: Support broken spaces.
 !
 ! Examples
 !
-! - [test 1](|classes|DirichletBC/examples/Get_test_2.F90)
+! - [test 2](|classes|DirichletBC/examples/Get_test_2.F90)
+!
+! See also: [[AbstractBC_:GetTotalNodeNum]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Get2(obj, fedof, geofedof, timefedof, nodeNum, &
@@ -925,20 +1214,24 @@ INTERFACE
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
     !! Abstract boundary condition
     CLASS(FEDOF_), INTENT(INOUT) :: fedof, geofedof
-    !! Degree of freedom for variable and geometry
+    !! Degrees of freedom of the variable (`fedof`) and of the
+    !! geometry (`geofedof`)
     CLASS(TimeFEDOF_), INTENT(INOUT) :: timefedof
-    !! Time degrees of freedom
+    !! Degrees of freedom in time
     INTEGER(I4B), INTENT(INOUT) :: nodeNum(:)
-    !! size of nodeNum can be obtained from obj%GetTotalNodeNum
+    !! Node numbers of the boundary.
+    !! The size is at least `obj%GetTotalNodeNum`.
+    !! The method writes the first `nrow` entries.
     REAL(DFP), INTENT(INOUT) :: nodalValue(:, :)
-    !! Nodal values of boundary value
-    !! nrow = size of nodeNum
-    !! ncol = 1 or size of times
+    !! Boundary values at the nodes.
+    !! The method writes `nrow` rows and `ncol` columns.
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and cols written in nodalValue
+    !! Number of rows and columns written in `nodalValue`.
+    !! `nrow` is the number of node numbers written in `nodeNum`.
     REAL(DFP), INTENT(IN) :: times(:)
-    !! times vector is only used when usefunction is true in obj
-    !! times length should be 2
+    !! Time values.
+    !! The method reads them when `obj` uses a user function.
+    !! The length should be 2.
   END SUBROUTINE obj_Get2
 END INTERFACE
 
@@ -950,38 +1243,34 @@ END INTERFACE
 ! date: 2024-07-27
 ! summary: Get total node number for Hierarchical element
 !
-!# Introduction
+! Returns the total number of DOFs on the boundary.
+! The count includes the DOFs on vertices, faces and edges.
+! Use it to size the `nodeNum` array of `GetNodeNumber`.
 !
-! This method returns the total number of nodes for Hierarchical element
+! The method first builds the element to face and element to edge data.
 !
-! It performs the follownig steps:
-!
-! 1. It calls GetTotalNodeNum on boundary (This is vertex nodes)
-! 2. Then it calls SetElemToLocalBoundary
-! 3. Start a loop for tElemToFace, get the localCellNum and localFaceNum from
-!    elemToFace, and call fedof%GetTotalFaceDOF
-! 4. Start a loop for tElemToEdge, get the localCellNum and localEdgeNum from
-!    elemToEdge,
-!
-! In a broken space each boundary face has order + 1 DOFs, or no DOF if the
-! order of its cell is zero. Vertices shared by two boundary faces are
-! counted for each face.
+! In a broken space each boundary face has `order + 1` DOFs.
+! A face of a cell of order zero has no DOF.
+! A vertex shared by two boundary faces counts once for each face.
 !
 ! Changes:
 !   - 2026-12-11: Support broken spaces.
 !
 ! Examples
 !
-! - [test 1](|classes|DirichletBC/examples/Get_test_1.F90)
+! - [test 1](|classes|AbstractBC/examples/GetNodeNumber_test_1.F90)
+! - [test 2](|classes|DirichletBC/examples/Get_test_1.F90)
+!
+! See also: [[AbstractBC_:GetNodeNumber]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalNodeNum(obj, fedof) RESULT(ans)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
     !! Abstract boundary condition
     CLASS(FEDOF_), INTENT(IN) :: fedof
-    !! FEDOF
+    !! Finite element DOF object
     INTEGER(I4B) :: ans
-    !! ans
+    !! Total number of DOFs on the boundary
   END FUNCTION obj_GetTotalNodeNum
 END INTERFACE
 
@@ -993,14 +1282,21 @@ END INTERFACE
 ! date:  2023-02-12
 ! summary: Get degree of freedom number
 !
-!# GetDOFNo
+! Returns the degree of freedom number on which `obj` acts.
+! For a vector field, 1 is the x component, 2 is y and 3 is z.
 !
-! Get degree of freedom number.
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/Initiate_test_1.F90)
+!
+! See also: [[AbstractBC_:GetParam]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_GetDOFNo(obj) RESULT(ans)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     INTEGER(I4B) :: ans
+    !! Degree of freedom number, the value of `obj%idof`
   END FUNCTION obj_GetDOFNo
 END INTERFACE
 
@@ -1010,11 +1306,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-26
-! summary:  Get field values of abstract boundary condition
+! summary:  Get parameters of an abstract boundary condition
 !
-!# GetParam
+! Returns the parameters of `obj` that the caller asks for.
+! The method sets the optional arguments that are present and no others.
+! The four `isSelectionBy...` flags come from the boundary selection
+! stored in `obj`.
 !
-! Get field values of abstract boundary condition.
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/Initiate_test_1.F90)
+! - [test 2](|classes|AbstractBC/examples/SetUserFunction_test_1.F90)
+!   with `isUserFunction` and `useFunction`
+!
+! See also: [[AbstractBC_:Initiate]], [[AbstractBC_:GetDOFNo]]
 
 INTERFACE
   MODULE PURE SUBROUTINE obj_GetParam( &
@@ -1023,20 +1328,36 @@ INTERFACE
     useFunction, nodalValueType, isUseExternal, isUserFunction, &
     isElemToFace, isElemToEdge)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: isInitiated
+    !! True if `Initiate` or an import method has run on `obj`
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: isSelectionByBox
+    !! True if the boundary selection uses a box
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: isSelectionByMeshID
+    !! True if the boundary selection uses mesh ids
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: isSelectionByElemNum
+    !! True if the boundary selection uses element numbers
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: isSelectionByNodeNum
+    !! True if the boundary selection uses node numbers
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: isTangent
+    !! True if the condition acts on the tangential component
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: isNormal
+    !! True if the condition acts on the normal component
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: useFunction
+    !! True if the values come from a user function.
+    !! It has the same value as `isUserFunction`.
     INTEGER(I4B), INTENT(OUT), OPTIONAL:: idof
+    !! Degree of freedom number on which the condition acts
     INTEGER(I4B), INTENT(OUT), OPTIONAL:: nodalValueType
+    !! Type of the nodal value, such as constant or space
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: isUseExternal
+    !! True if the values come from an external source
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: isUserFunction
+    !! True if the values come from a user function
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: isElemToFace
+    !! True if `obj` holds the element to face data
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: isElemToEdge
+    !! True if `obj` holds the element to edge data
   END SUBROUTINE obj_GetParam
 END INTERFACE
 
@@ -1046,16 +1367,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-26
-! summary:  Returns true if useFunction is true
+! summary:  Returns true if the boundary condition uses a user function
 !
-!# IsUseFunction
+! Returns `.TRUE.` if the values of `obj` come from a user function.
 !
-! Returns the status of useFunction.
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/SetUserFunction_test_1.F90)
+!
+! See also: [[AbstractBC_:SetUserFunction]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_IsUseFunction(obj) RESULT(ans)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if `obj` uses a user function
   END FUNCTION obj_IsUseFunction
 END INTERFACE
 
@@ -1067,29 +1394,52 @@ END INTERFACE
 ! date:  2023-11-26
 ! summary:  Set fields of abstract boundary condition
 !
-!# Set
+! Sets the values of the boundary condition.
+! Pass one optional argument, the one that matches the kind of `obj`.
 !
-! This method set fields of abstract boundary condition.
+! - If `obj` has neither a user function nor an external source, pass
+!   one of `constantNodalValue`, `spaceNodalValue`, `timeNodalValue` or
+!   `spaceTimeNodalValue`. The method stores the values in `obj`.
+! - If `obj` uses a user function, pass `userFunction`. The method points
+!   `obj` to it and does not copy it.
+!
+! If several value arguments are present, the method uses the first one
+! in the order listed above.
+! If no argument matches the kind of `obj`, the method sets nothing. A
+! debug build raises an error.
+!
+! @note
+! Call `Initiate` on `obj` first. A debug build checks that the argument
+! matches the nodal value type of `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/Set_test_1.F90)
+!
+! See also: [[AbstractBC_:SetUserFunction]],
+! [[AbstractBC_:SetConstantNodalValue]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set( &
     obj, constantNodalValue, spaceNodalValue, &
     timeNodalValue, spaceTimeNodalValue, userFunction)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
+    !! Abstract boundary condition
     REAL(DFP), INTENT(IN), OPTIONAL:: constantNodalValue
-    !! constant nodal value
+    !! Constant nodal value
     REAL(DFP), INTENT(IN), OPTIONAL:: spaceNodalValue(:)
-    !! space nodal value
-    !! size should be same as the number of boundary nodes
+    !! Nodal values that depend on space.
+    !! Its size is the number of boundary nodes.
     REAL(DFP), INTENT(IN), OPTIONAL:: timeNodalValue(:)
-    !! time nodal value
-    !! size is total number of time nodes
+    !! Nodal values that depend on time.
+    !! Its size is the number of time nodes.
     REAL(DFP), INTENT(IN), OPTIONAL:: spaceTimeNodalValue(:, :)
-    !! space time nodal value
-    !! rowsize is total number of boundary nodes
-    !! colsize is total number of time nodes
+    !! Nodal values that depend on space and time.
+    !! The number of rows is the number of boundary nodes.
+    !! The number of columns is the number of time nodes.
     TYPE(UserFunction_), TARGET, INTENT(IN), OPTIONAL:: userFunction
-    !! user function
+    !! The user function
   END SUBROUTINE obj_Set
 END INTERFACE
 
@@ -1101,15 +1451,28 @@ END INTERFACE
 ! date:  2023-11-26
 ! summary:  Set UserFunction in abstract boundary condition
 !
-!# SetUserFunction
+! Makes the boundary condition take its values from a user function.
 !
-! This method sets the UserFunction of abstract boundary condition.
+! The method points `obj` to `val`. It does not copy `val`.
+! It also switches on the user function and switches off the external
+! source.
+!
+! @note
+! `val` must stay alive while `obj` uses it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/SetUserFunction_test_1.F90)
+!
+! See also: [[AbstractBC_:Set]], [[AbstractBC_:IsUseFunction]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetUserFunction(obj, val)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
+    !! Abstract boundary condition
     TYPE(UserFunction_), TARGET, INTENT(IN) :: val
-    !! user function
+    !! The user function
   END SUBROUTINE obj_SetUserFunction
 END INTERFACE
 
@@ -1121,15 +1484,26 @@ END INTERFACE
 ! date:  2023-11-26
 ! summary:  Set constant nodal value in abstract boundary condition
 !
-!# SetConstantNodalValue
+! Sets a constant value for the boundary condition.
 !
-! This method sets the ConstantNodalValue of abstract boundary condition.
+! The method does the following:
+!
+! 1. Stores `val` as a single value in `obj%nodalValue`.
+! 2. Sets the nodal value type to constant.
+! 3. Switches off the user function and the external source.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/SetConstantNodalValue_test_1.F90)
+!
+! See also: [[AbstractBC_:Set]], [[AbstractBC_:GetConstantNodalValue]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetConstantNodalValue(obj, val)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
+    !! Abstract boundary condition
     REAL(DFP), INTENT(IN) :: val
-    !! user function
+    !! The constant value
   END SUBROUTINE obj_SetConstantNodalValue
 END INTERFACE
 
@@ -1141,15 +1515,26 @@ END INTERFACE
 ! date:  2023-11-26
 ! summary:  Set nodalValueType in abstract boundary condition
 !
-!# SetNodalValueType
+! Sets the type of the nodal value of `obj`.
+! The type tells whether the value is constant, or depends on space, time
+! or both.
 !
-! This method sets the nodalValueType of abstract boundary condition.
+! The method changes the type and nothing else.
+! It does not change the stored values.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/SetConstantNodalValue_test_1.F90)
+!   shows `SetNodalValueType` in its third test
+!
+! See also: [[AbstractBC_:SetConstantNodalValue]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetNodalValueType(obj, val)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
+    !! Abstract boundary condition
     INTEGER(I4B), INTENT(IN) :: val
-    !! nodal value type
+    !! Nodal value type, for example `fevaropt%constant`
   END SUBROUTINE obj_SetNodalValueType
 END INTERFACE
 
@@ -1161,70 +1546,40 @@ END INTERFACE
 ! date: 2024-07-19
 ! summary: Set the element to local boundary data
 !
-!# GetElemToLocalBoundary
+! Finds the cell and the local face or edge of each boundary element.
+! It stores the result in `obj`.
 !
-!This method sets the element to face and element to edge data.
-!In particular it set the following data in an instance of `AbstractBC_`:
+! The method sets these components of `obj`:
 !
-!- `elemToFace`
-!- `elemToEdge`
-!- `tElemToFace`
-!- `tElemToEdge`
+! - `elemToFace` and `tElemToFace`: for each boundary face, the local
+!   cell number and the local face number in that cell.
+! - `elemToEdge` and `tElemToEdge`: for each boundary edge, the local
+!   cell number and the local edge number in that cell.
 !
-!## Purpose
+! Each column of `elemToFace` and `elemToEdge` holds the cell number in
+! row 1 and the face or edge number in row 2.
 !
-!This procedure sets up the mapping data between boundary elements and
-!their corresponding local cell elements in the domain.
-!It identifies which cells are connected to boundary faces or edges,
-!and stores this information in the `elemToFace` and `elemToEdge` arrays.
+! The method also sets `isElemToFace` and `isElemToEdge` to `.TRUE.`.
+! If a flag is already `.TRUE.`, the method skips that part.
 !
-!## Description
+! The boundary selection must use the mesh id.
+! The face data stays empty if the boundary has no face mesh id.
+! It also stays empty if the domain has fewer than two space dimensions.
+! The edge data stays empty unless the domain is three dimensional.
 !
-!The method establishes two key mappings required for applying
-!boundary conditions:
+! Hierarchical elements need this data to apply a boundary condition on
+! their faces and edges.
 !
-!1. **Element to Face Mapping**: For each boundary face element,
-!identifies the corresponding cell element and local face number
-!within that cell.
+! Examples
 !
-!2. **Element to Edge Mapping**: For 3D problems, identifies
-!the mapping between boundary edge elements and the corresponding
-!cell elements and local edge numbers.
+! - [test 1](|classes|AbstractBC/examples/SetElemToLocalBoundary_test_1.F90)
 !
-!These mappings are essential for enforcing boundary conditions in
-!finite element analysis, especially for hierarchical elements where
-!conditions need to be applied to specific faces or edges of elements.
-
-!## Implementation Details
-!
-!The procedure:
-!
-!1. Calls `set_elem_to_faces` to establish the element-to-face connectivity
-!2. Calls `set_elem_to_edges` to establish the element-to-edge connectivity
-!(for 3D problems)
-!
-! The implementation populates:
-!
-!- `obj%elemToFace`: A 2×N array where each column contains
-![localCellNumber, localFaceNumber]
-!- `obj%elemToEdge`: A 2×N array where each column contains
-![localCellNumber, localEdgeNumber]
-!
-!The results are stored in the `AbstractBC_` object and can be
-!accessed when applying boundary conditions.
-!
-!## Notes
-!
-!- This method is particularly important for hierarchical finite elements
-!where boundary conditions must be applied to specific faces or edges.
-!- For face elements, the method works in domains of dimension 2 or higher.
-!- For edge elements, the method only works in 3D domains.
-!- Once called, the object's `isElemToFace` and/or `isElemToEdge` flags
-!are set to `.TRUE.`.
+! See also: [[AbstractBC_:GetElemToFace]], [[AbstractBC_:GetElemToEdge]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetElemToLocalBoundary(obj)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
+    !! Abstract boundary condition
   END SUBROUTINE obj_SetElemToLocalBoundary
 END INTERFACE
 
@@ -1234,11 +1589,30 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-27
-! summary: Get the nodenum and nodalValue
+! summary: Get the element data of one boundary face
 !
-!# GetNBCValue
+! Prepares the data needed to compute the boundary values on one
+! boundary face.
 !
-! This method calls GetH1Lagrange or GetH1Hierarchical methods
+! The face is entry `indx` of the element to face data.
+! The method does the following:
+!
+! 1. Finds the cell and the local face number of the entry.
+! 2. Returns the cell connectivity of the variable and the geometry.
+! 3. Returns the facet connectivity of the geometry.
+! 4. Returns the quadrature points and the shape data of the cell and
+!    the facet.
+! 5. Returns the nodal coordinates of the cell in `xij`.
+!
+! The method does not fill `nodeNum` or `nodalValue`, and it does not set
+! `nrow` and `ncol`. It leaves these arguments unchanged.
+!
+! @note
+! Call `SetElemToLocalBoundary` first, so that the element to face data
+! exists.
+! @endnote
+!
+! See also: [[AbstractBC_:SetElemToLocalBoundary]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNBCValue( &
@@ -1253,30 +1627,29 @@ INTERFACE
     CLASS(FEDOF_), INTENT(INOUT) :: fedof, geofedof
     !! Degree of freedom for variable and geometry
     INTEGER(I4B), INTENT(IN) :: indx
-    !! Index of elemT
+    !! Index of the entry in the element to face data
     INTEGER(I4B), INTENT(INOUT) :: nodeNum(:)
-    !! size of nodeNum can be obtained from obj%GetTotalNodeNum
+    !! Not used by this method
     REAL(DFP), INTENT(INOUT) :: nodalValue(:, :)
-    !! Nodal values of boundary value
-    !! nrow = size of nodeNum
-    !! ncol = 1 or size of times
+    !! Not used by this method
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! number of rows and cols written in nodalValue
+    !! Not used by this method
     INTEGER(I4B), INTENT(INOUT) :: cellCon(:), geoCellCon(:), geoFacetCon(:)
     !! cell connectivity for variable and geometry
     INTEGER(I4B), INTENT(OUT) :: tCellCon, tGeoCellCon, tGeoFacetCon
-    !! total data written in cellCon and geoCellCon
+    !! Number of values written in `cellCon`, `geoCellCon` and
+    !! `geoFacetCon`
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad, facetQuad
-    !! quadrature for element and facet
+    !! Quadrature points on the cell and on the facet
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd, facetElemsd, geoElemsd, &
                                            geoFacetElemsd
-    !! Element shape data on cell and facet
+    !! Shape data of the variable and the geometry, on the cell and the facet
     REAL(DFP), INTENT(INOUT) :: xij(:, :)
-    !! xij for element
+    !! Nodal coordinates of the cell
     INTEGER(I4B), INTENT(OUT) :: xij_i, xij_j
-    !! size of data written in xij
+    !! Number of rows and columns written in `xij`
     REAL(DFP), INTENT(IN), OPTIONAL:: times(:)
-    !! times vector is only used when usefunction is true in obj
+    !! Not used by this method
   END SUBROUTINE obj_GetNBCValue
 END INTERFACE
 
@@ -1288,27 +1661,37 @@ END INTERFACE
 ! date: 2025-07-27
 ! summary: Get the nodeNum
 !
-!# GetNodeNumber
+! Returns the DOF numbers of the boundary in `nodeNum`.
+! It also returns the number of values written, `tsize`.
 !
-! This method returns the nodeNum and tsize
-! It calls GetH1Lagrange or GetH1Hierarchical methods
+! The method writes the DOFs in this order:
 !
-! In a broken space the mesh vertices and faces own no DOF. The method then
-! uses the DOFs of the boundary cells that are on the boundary faces. A
-! vertex shared by two boundary faces is listed for each face. A cell of
-! order zero has no DOF on its faces.
+! 1. DOFs on the boundary vertices, starting at `iNodeOnNode`.
+! 2. DOFs on the boundary faces, starting at `iNodeOnFace`.
+! 3. DOFs on the boundary edges, starting at `iNodeOnEdge`.
 !
-! In a broken space the following limits apply:
+! The method first builds the element to face and element to edge data.
+! The size of `nodeNum` must be at least `GetTotalNodeNum`.
 !
-! - the mesh should be two dimensional,
-! - the boundary should be selected by the mesh id of its faces.
+! In a broken space the mesh vertices and faces own no DOF.
+! The method then uses the DOFs of the cells next to the boundary faces.
+! A vertex shared by two boundary faces appears once for each face.
+! A cell of order zero has no DOF on its faces.
+!
+! @note
+! In a broken space the mesh must be two dimensional.
+! The boundary selection must use the mesh id of its faces.
+! @endnote
 !
 ! Changes:
 !   - 2026-12-11: Support broken spaces.
 !
 ! Examples
 !
-! - [test 1](|classes|DirichletBC/examples/Get_test_1.F90)
+! - [test 1](|classes|AbstractBC/examples/GetNodeNumber_test_1.F90)
+! - [test 2](|classes|DirichletBC/examples/Get_test_1.F90)
+!
+! See also: [[AbstractBC_:GetTotalNodeNum]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNodeNumber( &
@@ -1318,15 +1701,16 @@ INTERFACE
     CLASS(FEDOF_), INTENT(INOUT) :: fedof
     !! finite element degree of freedom
     INTEGER(I4B), INTENT(INOUT) :: nodeNum(:)
-    !! size of nodeNum can be obtained from obj%boundary%GetTotalNodeNum
+    !! DOF numbers of the boundary.
+    !! Its size must be at least `obj%GetTotalNodeNum(fedof)`.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Total size of data written in nodeNum(:)
+    !! Total number of values written in `nodeNum`
     INTEGER(I4B), INTENT(OUT) :: iNodeOnNode
-    !! starting point of nodes on nodes
+    !! Index in `nodeNum` where the DOFs on vertices start
     INTEGER(I4B), INTENT(OUT) :: iNodeOnFace
-    !! starting point of nodes on face
+    !! Index in `nodeNum` where the DOFs on faces start
     INTEGER(I4B), INTENT(OUT) :: iNodeOnEdge
-    !! starting point of nodes on edge
+    !! Index in `nodeNum` where the DOFs on edges start
   END SUBROUTINE obj_GetNodeNumber
 END INTERFACE
 
@@ -1338,15 +1722,29 @@ END INTERFACE
 ! date: 2026-02-19
 ! summary: Get constant nodal values
 !
-!# GetConstantNodalValue
+! Returns the constant value of the boundary condition.
 !
-! Get the constant nodal values, it works only when nodalValueType is
-! constant. Otherwise, it is an error.
+! @note
+! The nodal value type of `obj` must be constant, and `obj%nodalValue`
+! must hold data. In debug builds, the method raises an error
+! otherwise.
+! @endnote
 !
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/Set_test_1.F90)
+!   `Set` test
+! - [test 1](|classes|AbstractBC/examples/SetConstantNodalValue_test_1.F90)
+!   `SetConstantNodalValue` test
+!
+! See also: [[AbstractBC_:SetConstantNodalValue]]
+
 INTERFACE
   MODULE FUNCTION obj_GetConstantNodalValue(obj) RESULT(ans)
     CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
     REAL(DFP) :: ans
+    !! The constant nodal value
   END FUNCTION obj_GetConstantNodalValue
 END INTERFACE
 

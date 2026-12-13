@@ -1,0 +1,47 @@
+# Input file for ImportFromToml_test_1 and ImportConstBCFromToml_test_1.
+#
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements,
+# six nodes 1 (0,0), 2 (10,0), 3 (10,10), 4 (0,10), 5 (5,0), 6 (5,10).
+# Line 1 is the bottom edge (nodes 1, 5, 2), line 2 the right edge
+# (nodes 2, 3).
+
+[domain]
+filename = "./meshdata/square_3x2.h5"
+totalMedium = 1
+
+# constant value 20 on the bottom edge, second degree of freedom
+[bc]
+name = "bottom"
+idof = 2
+nodalValueType = "Constant"
+value = 20.0
+isNormal = false
+isTangent = false
+isUseExternal = false
+isUserFunction = false
+[bc.boundary]
+isSelectionByMeshID = true
+[bc.boundary.meshID]
+line = [1]
+
+# one value for each of the three DOFs of the bottom edge
+[spaceBC]
+name = "bottomSpace"
+idof = 1
+nodalValueType = "Space"
+value = [1.0, 2.0, 3.0]
+[spaceBC.boundary]
+isSelectionByMeshID = true
+[spaceBC.boundary.meshID]
+line = [1]
+
+# ImportConstBCFromToml ignores nodalValueType and reads a constant value
+[constBC]
+name = "right"
+idof = 1
+nodalValueType = "Space"
+value = 7.0
+[constBC.boundary]
+isSelectionByMeshID = true
+[constBC.boundary.meshID]
+line = [2]
