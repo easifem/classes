@@ -19,8 +19,8 @@
 ! date: 2021-06-18
 ! summary: Abstract domain class
 !
-! This module defines AbstractDomain_, the abstract class for domains, and
-! AbstractDomainPointer_.
+! This module defines `AbstractDomain_`, the abstract class for domains,
+! and `AbstractDomainPointer_`.
 
 MODULE AbstractDomain_Class
 USE AbstractMesh_Class, ONLY: AbstractMesh_
@@ -57,28 +57,29 @@ PUBLIC :: AbstractDomainDisplayDomainInfo
 ! date: 2024-03-31
 ! summary: Abstract class for domains
 !
-! AbstractDomain_ holds the meta data and the node coordinates of a domain
-! read from a HDF5 mesh file. The child class (FEDomain_) holds the meshes of
-! the domain: one mesh for each dimension up to nsd (points, curves, surfaces,
-! volumes).
+! `AbstractDomain_` holds the meta data and the node coordinates of a
+! domain. It reads them from a HDF5 mesh file.
 !
-! - nodeCoord(:, :) has nsd rows and one column per node.
-! - tEntities(0:3) is the number of entities of each dimension. The number of
-!   elements is not stored; it is read from the meshes (GetTotalElements,
-!   GetParam(tElements=...)).
-! - Most methods take dim (default nsd) to select a mesh, and work on that
-!   mesh.
-! - kdtree is a kdtree of the node coordinates, used by GetNearestNode and
-!   GetNptrsInBox.
+! The child class `FEDomain_` also holds the meshes of the domain. It has
+! one mesh for each dimension up to `nsd`: points, curves, surfaces and
+! volumes.
 !
-! See also: [[obj_Initiate]]
+! - `nodeCoord(:, :)` has one column for each node.
+! - `tEntities(0:3)` is the number of entities of each dimension.
+! - The number of elements is not stored. Read it from the meshes with
+!   `GetTotalElements` or `GetParam(tElements=...)`.
+! - Most methods take `dim` to select a mesh. The default is `nsd`.
+! - `kdtree` is a search tree of the node coordinates. The methods
+!   `GetNearestNode` and `GetNptrsInBox` use it.
+!
+! See also: [[obj_Initiate]], [[obj_Import]]
 
 TYPE, ABSTRACT :: AbstractDomain_
   PRIVATE
   LOGICAL(LGT) :: showTime = .FALSE.
   !! set to true if you want to show time taken by various routines.
   LOGICAL(LGT) :: isInit = .FALSE.
-  !! flag to check if the ddomain is initiated or not
+  !! true after `Initiate` has run on the domain
   TYPE(String) :: engine
   !! Engine used for generating the meshes
   INTEGER(I4B) :: majorVersion = 0
@@ -108,15 +109,17 @@ TYPE, ABSTRACT :: AbstractDomain_
   INTEGER(I4B) :: tEntitiesForElements = 0
   !! Total number of entities required for reading elements
   INTEGER(I4B) :: tEntities(0:3) = [0, 0, 0, 0]
-  !! Total number of entities inside the domain
-  !! tEntities( 0 ) = total number of point mesh entities, mesh of Points
-  !! tEntities( 1 ) = total number of line mesh entities, mesh of Edge
-  !! tEntities( 2 ) = total number of surface mesh entities, mesh Boundary
-  !! tEntities( 3 ) = total number of volume mesh entities, Omega
+  !! Total number of entities inside the domain.
+  !! `tEntities(0)` is the number of point entities.
+  !! `tEntities(1)` is the number of line entities.
+  !! `tEntities(2)` is the number of surface entities.
+  !! `tEntities(3)` is the number of volume entities.
   REAL(DFP), ALLOCATABLE :: nodeCoord(:, :)
-  !! Nodal coordinates in XiJ format
-  !! Number of rows are 3, and number of columns is total nodes
-  !! Columns are in the order of the nodes in the mesh file
+  !! Nodal coordinates in XiJ format.
+  !! Each column holds the coordinates of one node.
+  !! It has the rows stored in the mesh file, three for gmsh meshes,
+  !! even if `nsd` is smaller.
+  !! The columns follow the order of the nodes in the mesh file.
 
   TYPE(Kdtree2_), POINTER :: kdtree => NULL()
   !! kdtree of the node coordinates
@@ -153,7 +156,7 @@ CONTAINS
   ! @GetMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IsInitiated => &
     obj_IsInitiated
-  !! Returns true if the domain is initiated
+  !! Returns true if `Initiate` has run on the domain
   PROCEDURE(obj_GetMeshPointer), DEFERRED, PUBLIC, PASS(obj) :: GetMeshPointer
   !! Get a pointer to a mesh of the domain
   PROCEDURE, PUBLIC, PASS(obj) :: IsNodePresent => obj_IsNodePresent
@@ -243,7 +246,7 @@ CONTAINS
     obj_GetTotalEntitiesList
   !! Get the number of entities of an element
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalMesh => obj_GetTotalEntities
-  !! Same as GetTotalEntities (will be removed)
+  !! Same as GetTotalEntities; a later version will remove it
   PROCEDURE, PUBLIC, PASS(obj) :: GetDimEntityNum => obj_GetDimEntityNum
   !! Get the dimension and entity of an element
   PROCEDURE, PRIVATE, PASS(obj) :: GetNodeCoord1 => obj_GetNodeCoord1
@@ -326,7 +329,7 @@ CONTAINS
 
   ! @SetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: SetShowTime => obj_SetShowTime
-  !! Set the showTime option
+  !! Set the `showTime` option
   PROCEDURE, PRIVATE, PASS(obj) :: SetSparsity1 => obj_SetSparsity1
   !! Set the sparsity pattern of a matrix
   PROCEDURE, PRIVATE, NOPASS :: SetSparsity2 => obj_SetSparsity2
@@ -369,12 +372,14 @@ END TYPE AbstractDomain_
 ! date: 2024-03-31
 ! summary: Pointer to a domain
 !
-! ptr points to an AbstractDomain_.
+! `AbstractDomainPointer_` wraps a pointer to an `AbstractDomain_`.
+! Use it to build arrays of domain pointers.
 !
 ! See also: [[obj_SetSparsity2]]
 
 TYPE :: AbstractDomainPointer_
   CLASS(AbstractDomain_), POINTER :: ptr => NULL()
+  !! pointer to the domain
 END TYPE AbstractDomainPointer_
 
 !----------------------------------------------------------------------------
@@ -385,91 +390,24 @@ END TYPE AbstractDomainPointer_
 ! date: 2024-03-28
 ! summary: Initiate the domain from a HDF5 mesh file
 !
-! Deallocate obj and call Import. FEDomain_ reads the meta data and node
-! coordinates of the domain and makes one mesh for each dimension up to nsd
-! (points, curves, surfaces, volumes). The mesh of a dimension contains the
-! elements of all entities of that dimension.
+! Initiates the domain from a HDF5 mesh file.
+!
+! 1. It deallocates `obj`.
+! 2. It imports the domain from the file.
+!
+! Step 2 calls `Import`. In `FEDomain_` it reads the meta data and the
+! node coordinates. It also makes one mesh for each dimension up to
+! `nsd`. The mesh of a dimension holds the elements of all entities of
+! that dimension.
+!
+! @note
+! Open `hdf5` with read access before the call.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL OK(obj%IsInitiated(), "IsInitiated")
-!   CALL OK(obj%GetNSD() .EQ. 2_I4B, "GetNSD")
-!   CALL OK(obj%GetTotalNodes() .EQ. 9_I4B, "GetTotalNodes")
-!   CALL OK(obj%GetTotalElements() .EQ. 4_I4B, "surface elements")
-!   CALL OK(obj%GetTotalElements(dim=1_I4B) .EQ. 8_I4B, "curve elements")
-!   CALL OK(obj%GetTotalElements(dim=0_I4B) .EQ. 4_I4B, "point elements")
-!   CALL OK(obj%GetTotalEntities(dim=2_I4B) .EQ. 1_I4B, "surface entities")
-!   CALL OK(obj%GetTotalEntities(dim=1_I4B) .EQ. 4_I4B, "curve entities")
-!   CALL OK(obj%GetMinNodeNumber() .EQ. 1_I4B, "GetMinNodeNumber")
-!   CALL OK(obj%GetMaxNodeNumber() .EQ. 9_I4B, "GetMaxNodeNumber")
-!   CALL OK(obj%GetMinElemNumber() .EQ. 1_I4B, "GetMinElemNumber")
-!   CALL OK(obj%GetMaxElemNumber() .EQ. 16_I4B, "GetMaxElemNumber")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh_two_region.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   INTEGER(I4B), ALLOCATABLE :: con(:)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL OK(obj%GetTotalNodes() .EQ. 10_I4B, "GetTotalNodes")
-!   CALL OK(obj%GetTotalElements() .EQ. 4_I4B, "GetTotalElements")
-!   CALL OK(obj%GetTotalEntities(dim=2_I4B) .EQ. 2_I4B, &
-!           "GetTotalEntities")
-!   CALL OK(obj%GetTotalElements(dim=2_I4B, entityNum=2_I4B) &
-!           .EQ. 2_I4B, "elements of entity 2")
-!   con = obj%GetConnectivity(globalElement=16_I4B, dim=1_I4B)
-!   CALL OK(ALL(con .EQ. [2, 5]), "interface element 16")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/Initiate_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/Initiate_test_2.F90)
 !
 ! See also: [[obj_Import]], [[obj_Deallocate]]
 
@@ -492,44 +430,18 @@ END INTERFACE AbstractDomainInitiate
 ! date: 2024-03-28
 ! summary: Deallocate the data of the domain
 !
-! Reset the meta data, free the node coordinates and the kdtree.
+! Resets the domain to the empty state.
+!
+! It sets the meta data to zero, frees `nodeCoord` and frees the kdtree.
+! It keeps the value of `showTime`.
+!
+! After the call, `IsInitiated` returns false.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
+! - [test 1](|classes|AbstractDomain/examples/Deallocate_test_1.F90)
 !
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL OK(.NOT. obj%IsInitiated(), "IsInitiated")
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!   CALL OK(obj%GetTotalNodes() .EQ. 9_I4B, "Initiate again")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]]
+! See also: [[obj_Initiate]], [[obj_DeallocateKdtree]]
 
 INTERFACE AbstractDomainDeallocate
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -546,7 +458,16 @@ END INTERFACE AbstractDomainDeallocate
 ! date: 2024-04-10
 ! summary: Deallocate the kdtree of the domain
 !
-! Methods which need the kdtree initiate it again.
+! Frees the kdtree and the kdtree search results of the domain.
+! The rest of the domain stays unchanged.
+!
+! Methods that need the kdtree build it again when you call them.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNearestNode_test_1.F90)
+!   nearest node after the kdtree is rebuilt
 !
 ! See also: [[obj_InitiateKdtree]], [[obj_GetNearestNode1]]
 
@@ -565,10 +486,20 @@ END INTERFACE
 ! date: 2024-03-28
 ! summary: Import the meta data of the domain
 !
-! Read the meta data (engine, version, nsd, node and element numbers, number
-! of entities) and the node coordinates of the domain from the mesh file. The
-! domain must not be initiated, and the file must be open with read access.
-! FEDomain_ also reads the meshes.
+! Reads the meta data and the node coordinates of the domain from the
+! mesh file.
+!
+! The meta data are the engine, the version and `nsd`.
+! They also include the range of node and element numbers.
+! The last item is the number of entities of each dimension.
+! After the call, the domain counts as initiated.
+!
+! `FEDomain_` also reads the meshes.
+!
+! @note
+! `obj` must not be in the initiated state. The file `hdf5` must be open
+! with read access. Debug builds check both conditions.
+! @endnote
 !
 ! See also: [[obj_Initiate]], [[FEDomain_:Import]]
 
@@ -591,42 +522,33 @@ END INTERFACE AbstractDomainImport
 ! date: 2024-03-28
 ! summary: Import the domain from a toml table
 !
-! ImportFromToml reads these keys of the table:
+! Imports the domain from a toml table.
 !
-! - filename: mesh file (extension h5), default is mesh.h5;
-! - group: group in the mesh file, default is the root;
-! - totalMedium: number of media of the elements, default is 1.
+! The table has these keys:
 !
-! The mesh file is opened, the domain is imported, and the file is closed.
-! Then SetTotalMedium is called for dim = 1 to nsd.
+! - `filename` is the HDF5 mesh file. It must have the extension `h5`.
+!   The default is `mesh.h5`.
+! - `group` is the group in the mesh file. The default is the root group.
+! - `totalMedium` is the number of media of the elements. The default
+!   is 1.
+!
+! The routine does these steps:
+!
+! 1. It opens the mesh file with read access.
+! 2. It imports the domain with `Import`.
+! 3. It closes the mesh file.
+! 4. It calls `SetTotalMedium` with `totalMedium` for each dimension from
+!    1 to `nsd`.
+!
+! @note
+! The check of the file extension runs only in debug builds.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE Test_Method, ONLY: OK
+! - [test 1](|classes|AbstractDomain/examples/ImportFromToml_test_1.F90)
 !
-!   IMPLICIT NONE
-!
-!   TYPE(FEDomain_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL obj%ImportFromToml(tomlName="domain", filename="FEDomain.toml")
-!   CALL OK(obj%IsInitiated(), "IsInitiated")
-!   CALL OK(obj%GetTotalNodes() .EQ. 9_I4B, "GetTotalNodes")
-!   CALL OK(obj%GetTotalMaterial(dim=2_I4B, globalElement=13_I4B) &
-!           .EQ. 2_I4B, "totalMedium")
-!   CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_ImportFromToml2]]
+! See also: [[obj_ImportFromToml2]], [[obj_Import]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
@@ -645,8 +567,19 @@ END INTERFACE
 ! date: 2023-12-20
 ! summary: Import the domain from a toml file
 !
-! Read the table tomlName from the toml file (filename or afile), then call
-! ImportFromToml with the table.
+! Imports the domain from a table of a toml file.
+!
+! Give the toml file with `afile` or with `filename`. The table is the one
+! named `tomlName`. The routine reads its keys as described in
+! [[obj_ImportFromToml1]].
+!
+! @note
+! The check that the table exists runs only in debug builds.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/ImportFromToml_test_1.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -658,11 +591,11 @@ INTERFACE
     CHARACTER(*), INTENT(IN) :: tomlName
     !! name of the table in the toml file
     TYPE(TxtFile_), INTENT(INOUT), OPTIONAL :: afile
-    !! toml file
+    !! toml file; use it or `filename`
     CHARACTER(*), INTENT(IN), OPTIONAL :: filename
-    !! name of the toml file
+    !! name of the toml file; use it or `afile`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: printToml
-    !! if true, the table is printed
+    !! not used by the routine
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -674,40 +607,20 @@ END INTERFACE
 ! date: 2022-05-20
 ! summary: Display the content of the domain
 !
-! FEDomain_ also displays the mesh info of each mesh.
+! Displays the content of the domain.
+!
+! It first reports whether `Initiate` has run on the domain. If not, it
+! prints nothing else.
+!
+! Otherwise it prints the meta data and the number of elements of each
+! dimension. It also reports whether `nodeCoord`, `kdtree` and `kdresult`
+! exist.
+!
+! `FEDomain_` also displays the information of each mesh.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL obj%Display("domain:")
-!   CALL obj%DisplayDomainInfo("domain info:")
-!   CALL OK(obj%IsInitiated(), "domain is not changed")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/Display_test_1.F90)
 !
 ! See also: [[obj_DisplayDomainInfo]]
 
@@ -716,7 +629,7 @@ INTERFACE AbstractDomainDisplay
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     CHARACTER(*), INTENT(IN) :: msg
-    !! message printed first
+    !! message; the routine does not print it
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitno
     !! unit number of the output; default is stdout
   END SUBROUTINE obj_Display
@@ -730,6 +643,22 @@ END INTERFACE AbstractDomainDisplay
 ! date: 2024-04-15
 ! summary: Display the meta data of the domain
 !
+! Displays the meta data of the domain.
+!
+! It first reports whether `Initiate` has run on the domain. If not, it
+! prints nothing else.
+!
+! Otherwise it prints the engine, version, `nsd`, and the node and element
+! number ranges. It also prints the number of elements and the number of
+! entities of each dimension.
+!
+! Unlike [[obj_Display]], it does not report whether `nodeCoord` and
+! `kdtree` exist.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/Display_test_1.F90)
+!
 ! See also: [[obj_Display]]
 
 INTERFACE AbstractDomainDisplayDomainInfo
@@ -737,7 +666,7 @@ INTERFACE AbstractDomainDisplayDomainInfo
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     CHARACTER(*), INTENT(IN) :: msg
-    !! message printed first
+    !! message; the routine does not print it
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitno
     !! unit number of the output; default is stdout
   END SUBROUTINE obj_DisplayDomainInfo
@@ -749,12 +678,19 @@ END INTERFACE AbstractDomainDisplayDomainInfo
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-21
-! summary: Returns true if the domain is initiated
+! summary: Returns true if the domain has been initiated
 !
-! Returns true if the domain is initiated, and false otherwise.
+! Returns true after `Initiate` has read the domain from a mesh file.
+! Returns false for a new domain and after `DEALLOCATE`.
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true if the domain is initiated
+!   ans : LOGICAL(LGT) - true if `Initiate` has run on the domain
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/Initiate_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/Deallocate_test_1.F90)
+!   after `DEALLOCATE`
 !
 ! See also: [[obj_Initiate]]
 
@@ -763,7 +699,7 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     LOGICAL(LGT) :: ans
-    !! true if the domain is initiated
+    !! true if `Initiate` has run on the domain
   END FUNCTION obj_IsInitiated
 END INTERFACE
 
@@ -775,59 +711,26 @@ END INTERFACE
 ! date: 2021-07-23
 ! summary: Get a pointer to a mesh of the domain
 !
-! Return the mesh of dimension dim, or the mesh of dimension nsd if dim is
-! absent. In FEDomain_ the mesh of a dimension contains all entities of that
-! dimension; the entity of an element is its mesh id. The pointer is not
-! associated if the domain has no mesh of dimension dim.
+! Returns a pointer to the mesh of dimension `dim`.
+! Without `dim`, it returns the mesh of dimension `nsd`.
+!
+! The pointer is not associated if the domain has no mesh of that
+! dimension. Each child class defines this deferred method.
+! In `FEDomain_`, the mesh of a dimension holds all entities of that
+! dimension. The mesh id of an element is the number of its entity.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum, globalElement and islocal
-!     arguments
+!   - 2026-10-23: Removed the unused `entityNum`, `globalElement` and
+!     `islocal` arguments
 !
 ! Returns:
-!   ans : CLASS(AbstractMesh_), pointer - pointer to the mesh
+!   ans : pointer to `AbstractMesh_` - the mesh
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE AbstractMesh_Class, ONLY: AbstractMesh_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
+! - [test 1](|classes|AbstractDomain/examples/GetMeshPointer_test_1.F90)
 !
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   CLASS(AbstractMesh_), POINTER :: mesh
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   mesh => obj%GetMeshPointer()
-!   CALL OK(mesh%GetXidimension() .EQ. 2_I4B, "default is nsd")
-!   CALL OK(mesh%GetTotalElements() .EQ. 4_I4B, "surface mesh")
-!   mesh => obj%GetMeshPointer(dim=1_I4B)
-!   CALL OK(mesh%GetTotalElements() .EQ. 8_I4B, "curve mesh")
-!   mesh => obj%GetMeshPointer(dim=0_I4B)
-!   CALL OK(mesh%GetTotalElements() .EQ. 4_I4B, "point mesh")
-!   mesh => obj%GetMeshPointer(dim=3_I4B)
-!   CALL OK(.NOT. ASSOCIATED(mesh), "no volume mesh")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! See also: [[obj_IsElementPresent]]
 
 ABSTRACT INTERFACE
   FUNCTION obj_GetMeshPointer(obj, dim) RESULT(ans)
@@ -836,7 +739,7 @@ ABSTRACT INTERFACE
     !! domain object
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! default is `nsd`
     CLASS(AbstractMesh_), POINTER :: ans
     !! pointer to the mesh
   END FUNCTION obj_GetMeshPointer
@@ -850,47 +753,16 @@ END INTERFACE
 ! date: 2021-09-21
 ! summary: Returns true if a node is present in the domain
 !
-! Returns true if the node is present, and false otherwise.
+! Checks a node of the whole domain.
+! The node number is a global number, unless `islocal` is true.
+! A local number is present if it lies between 1 and the number of nodes.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the node is present
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL OK(obj%IsNodePresent(9_I4B), "node 9")
-!   CALL OK(.NOT. obj%IsNodePresent(10_I4B), "node 10")
-!   CALL OK(obj%IsElementPresent(13_I4B), "element 13")
-!   CALL OK(.NOT. obj%IsElementPresent(5_I4B), "element 5 in nsd mesh")
-!   CALL OK(obj%IsElementPresent(5_I4B, dim=1_I4B), "element 5, dim=1")
-!   CALL OK(obj%IsElementActive(13_I4B), "IsElementActive")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/IsNodePresent_test_1.F90)
 !
 ! See also: [[obj_IsElementPresent]]
 
@@ -899,10 +771,9 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number, or local node number if islocal is true
+    !! global node number, or local node number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` is a local node number; default is false
     LOGICAL(LGT) :: ans
     !! true if the node is present
   END FUNCTION obj_IsNodePresent
@@ -916,16 +787,21 @@ END INTERFACE
 ! date: 2021-11-12
 ! summary: Returns true if an element is present
 !
-! The method works on the mesh of dimension dim (default nsd), given by
-! GetMeshPointer.
+! Checks an element of the mesh of dimension `dim`.
+! Without `dim`, it checks the mesh of dimension `nsd`.
+! The element number is a global number, unless `islocal` is true.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the element is present in the mesh
 !
-! See also: [[obj_IsNodePresent]], [[obj_isElementActive]]
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/IsNodePresent_test_1.F90)
+!
+! See also: [[obj_IsNodePresent]], [[obj_GetMeshPointer]]
 
 INTERFACE
   MODULE FUNCTION obj_IsElementPresent(obj, globalElement, dim, &
@@ -933,13 +809,12 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! default is `nsd`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     LOGICAL(LGT) :: ans
     !! true if the element is present in the mesh
   END FUNCTION obj_IsElementPresent
@@ -953,56 +828,23 @@ END INTERFACE
 ! date: 2024-04-12
 ! summary: Get the vertex connectivity of an element
 !
-! The method works on the mesh of dimension dim (default nsd), given by
-! GetMeshPointer. GetNNE returns the number of nodes of the element.
+! Returns the global numbers of the nodes of an element.
+! The element belongs to the mesh of dimension `dim`.
+! Without `dim`, it belongs to the mesh of dimension `nsd`.
+! The element number is a global number, unless `islocal` is true.
+!
+! The result has one entry per node of the element.
+! [[obj_GetNNE]] returns that number.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global node numbers of the element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   INTEGER(I4B), ALLOCATABLE :: con(:)
-!   INTEGER(I4B) :: buf(20), tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   con = obj%GetConnectivity(globalElement=14_I4B)
-!   CALL OK(ALL(con .EQ. [7, 9, 6, 3]), "element 14")
-!   con = obj%GetConnectivity(globalElement=6_I4B, dim=1_I4B)
-!   CALL OK(ALL(con .EQ. [5, 2]), "line element 6")
-!   CALL OK(obj%GetNNE(13_I4B) .EQ. 4_I4B, "GetNNE")
-!   CALL OK(obj%GetNNE(6_I4B, dim=1_I4B) .EQ. 2_I4B, "GetNNE dim=1")
-!   CALL obj%GetConnectivity_(globalElement=13_I4B, ans=buf, &
-!                             tsize=tsize, opt="V")
-!   CALL OK(ALL(buf(1:tsize) .EQ. [1, 5, 9, 7]), "GetConnectivity_")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetConnectivity_test_1.F90)
 !
 ! See also: [[obj_GetNNE]], [[obj_GetConnectivity1_]]
 
@@ -1012,13 +854,12 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! default is `nsd`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! global node numbers of the element
   END FUNCTION obj_GetConnectivity
@@ -1032,14 +873,20 @@ END INTERFACE
 ! date: 2024-04-12
 ! summary: Get the number of nodes in an element
 !
-! The method works on the mesh of dimension dim (default nsd), given by
-! GetMeshPointer.
+! Returns the number of nodes of an element.
+! The element belongs to the mesh of dimension `dim`.
+! Without `dim`, it belongs to the mesh of dimension `nsd`.
+! The element number is a global number, unless `islocal` is true.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of nodes of the element
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetConnectivity_test_1.F90)
 !
 ! See also: [[obj_GetConnectivity]]
 
@@ -1049,13 +896,12 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! default is `nsd`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalElement` is a local element number; default is false
     INTEGER(I4B) :: ans
     !! number of nodes of the element
   END FUNCTION obj_GetNNE
@@ -1069,52 +915,19 @@ END INTERFACE
 ! date: 2024-03-28
 ! summary: Get the elements around a node
 !
-! Return the global elements around a node in the mesh of dimension nsd. For a
-! list of nodes the result is sorted and has no duplicates. GetNodeToElements_
-! works without allocation. The node to elements data of the mesh is initiated
-! if needed.
+! Returns the global numbers of the elements that contain a node.
+! The elements belong to the mesh of dimension `nsd`.
+! The node number is a global number, unless `islocal` is true.
+!
+! If the mesh has no node to elements data yet, the method builds it
+! first.
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global element numbers
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   INTEGER(I4B), ALLOCATABLE :: elems(:)
-!   INTEGER(I4B) :: buf(10), tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   elems = obj%GetNodeToElements(globalNode=9_I4B)
-!   CALL OK(ALL(elems .EQ. [13, 14, 15, 16]), "node 9")
-!   elems = obj%GetNodeToElements(globalNode=[1_I4B, 2_I4B])
-!   CALL OK(ALL(elems .EQ. [13, 15]), "nodes 1 and 2")
-!   CALL obj%GetNodeToElements_(ans=buf, tsize=tsize, globalNode=5_I4B)
-!   CALL OK(ALL(buf(1:tsize) .EQ. [13, 15]), "GetNodeToElements_")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetNodeToElements_test_1.F90)
 !
 ! See also: [[obj_GetNodeToElements2]], [[obj_GetNodeToElements1_]]
 
@@ -1128,8 +941,7 @@ INTERFACE
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! global element numbers
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` is a local node number; default is false
   END FUNCTION obj_GetNodeToElements1
 END INTERFACE
 
@@ -1141,12 +953,20 @@ END INTERFACE
 ! date: 2024-03-28
 ! summary: Get the elements around a list of nodes
 !
-! See GetNodeToElements.
+! Returns the global numbers of the elements that contain at least one
+! of the nodes.
+! The elements belong to the mesh of dimension `nsd`.
+! The result holds no duplicates and is in ascending order.
+! The node numbers are global numbers, unless `islocal` is true.
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global element numbers, sorted
 !
-! See also: [[obj_GetNodeToElements1]]
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetNodeToElements_test_1.F90)
+!
+! See also: [[obj_GetNodeToElements1]], [[obj_GetNodeToElements2_]]
 
 INTERFACE
   MODULE FUNCTION obj_GetNodeToElements2(obj, globalNode, islocal) &
@@ -1154,12 +974,11 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! global node numbers, or local node numbers if `islocal` is true
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! global element numbers, sorted
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers; default is false
   END FUNCTION obj_GetNodeToElements2
 END INTERFACE
 
@@ -1171,7 +990,19 @@ END INTERFACE
 ! date: 2024-03-28
 ! summary: Get the elements around a node without allocation
 !
-! See GetNodeToElements.
+! Writes the global numbers of the elements that contain a node into
+! `ans`.
+! The elements belong to the mesh of dimension `nsd`.
+! The method writes the first `tsize` entries of `ans`.
+! The node number is a global number, unless `islocal` is true.
+!
+! @note
+! `ans` must be large enough for all the elements around the node.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetNodeToElements_test_1.F90)
 !
 ! See also: [[obj_GetNodeToElements1]]
 
@@ -1181,14 +1012,13 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! global element numbers, size must be at least tsize
+    !! global element numbers, in the first `tsize` entries
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written
+    !! number of entries written to `ans`
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number, or local node number if islocal is true
+    !! global node number, or local node number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` is a local node number; default is false
   END SUBROUTINE obj_GetNodeToElements1_
 END INTERFACE
 
@@ -1200,9 +1030,21 @@ END INTERFACE
 ! date: 2024-03-28
 ! summary: Get the elements around nodes without allocation
 !
-! See GetNodeToElements.
+! Writes the global numbers of the elements that contain at least one
+! of the nodes into `ans`.
+! The elements belong to the mesh of dimension `nsd`.
+! The method writes the first `tsize` entries of `ans`.
+! The node numbers are global numbers, unless `islocal` is true.
 !
-! See also: [[obj_GetNodeToElements1]]
+! @note
+! `ans` must be large enough for all the elements around the nodes.
+! @endnote
+!
+! Examples
+!
+! - [test 4](|classes|AbstractDomain/examples/GetNodeToElements_test_1.F90)
+!
+! See also: [[obj_GetNodeToElements2]], [[obj_GetNodeToElements1_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNodeToElements2_(obj, ans, tsize, &
@@ -1210,14 +1052,13 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! global element numbers, size must be at least tsize
+    !! global element numbers, in the first `tsize` entries
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written
+    !! number of entries written to `ans`
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! global node numbers, or local node numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers; default is false
   END SUBROUTINE obj_GetNodeToElements2_
 END INTERFACE
 
@@ -1229,51 +1070,21 @@ END INTERFACE
 ! date: 2024-03-28
 ! summary: Get the total number of nodes
 !
-! Without dim, return the number of nodes of the domain. Else
-! return the number of nodes of the mesh of dimension dim. The operator
-! .tNodes. calls this method.
+! Returns the number of nodes of the mesh of dimension `dim`.
+! Without `dim`, it returns the number of nodes of the whole domain.
+! It returns 0 if the domain has no mesh of dimension `dim`.
+!
+! The operators `.tNodes.` call this method.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of nodes
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL OK(obj%GetTotalNodes() .EQ. 9_I4B, "domain")
-!   CALL OK(obj%GetTotalNodes(dim=1_I4B) .EQ. 8_I4B, "curve mesh")
-!   CALL OK(obj%GetTotalNodes(dim=0_I4B) .EQ. 4_I4B, "point mesh")
-!   CALL OK((.tNodes.obj) .EQ. 9_I4B, ".tNodes. obj")
-!   CALL OK((obj.tNodes.1_I4B) .EQ. 8_I4B, "obj .tNodes. dim")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetTotalNodes_test_1.F90)
 !
 ! See also: [[obj_tNodes1]], [[obj_tNodes2]]
 
@@ -1282,7 +1093,8 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
-    !! dimension of the mesh
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is the whole domain
     INTEGER(I4B) :: ans
     !! number of nodes
   END FUNCTION obj_GetTotalNodes
@@ -1296,10 +1108,16 @@ END INTERFACE
 ! date: 2021-06-28
 ! summary: Get the number of nodes of a mesh (operator)
 !
-! obj .tNodes. dim calls GetTotalNodes(dim=dim).
+! Returns the number of nodes of the mesh of dimension `dim`.
+! The expression `obj .tNodes. dim` is the same as
+! `obj%GetTotalNodes(dim=dim)`.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of nodes of the mesh
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetTotalNodes_test_1.F90)
 !
 ! See also: [[obj_GetTotalNodes]]
 
@@ -1308,7 +1126,7 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: dim
-    !! dimension of the mesh
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes
     INTEGER(I4B) :: ans
     !! number of nodes of the mesh
   END FUNCTION obj_tNodes1
@@ -1322,10 +1140,15 @@ END INTERFACE
 ! date: 2021-06-28
 ! summary: Get the number of nodes of the domain (operator)
 !
-! .tNodes. obj calls GetTotalNodes().
+! Returns the number of nodes of the domain.
+! The expression `.tNodes. obj` is the same as `obj%GetTotalNodes()`.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of nodes
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetTotalNodes_test_1.F90)
 !
 ! See also: [[obj_GetTotalNodes]]
 
@@ -1346,51 +1169,23 @@ END INTERFACE
 ! date: 2021-06-28
 ! summary: Get the total number of elements
 !
-! Return the number of elements of the mesh of dimension dim (default nsd).
-! With entityNum, only the elements of that entity are counted. The operator
-! .tElements. calls this method.
+! Returns the number of elements of the mesh of dimension `dim`.
+! Without `dim`, it uses the mesh of dimension `nsd`.
+! With `entityNum`, it counts only the elements of that entity.
+!
+! The operators `.tElements.` call this method.
+!
+! @note
+! The domain must have a mesh of dimension `dim`.
+! The method does not check this.
+! @endnote
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of elements
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL OK(obj%GetTotalElements() .EQ. 4_I4B, "nsd mesh")
-!   CALL OK(obj%GetTotalElements(dim=1_I4B) .EQ. 8_I4B, "curve mesh")
-!   CALL OK(obj%GetTotalElements(dim=2_I4B, entityNum=1_I4B) .EQ. &
-!           4_I4B, "entity 1")
-!   CALL OK((.tElements.obj) .EQ. 4_I4B, ".tElements. obj")
-!   CALL OK((obj.tElements.1_I4B) .EQ. 8_I4B, "obj .tElements. dim")
-!   CALL OK((obj.tElements.[2_I4B, 1_I4B]) .EQ. 4_I4B, &
-!           "obj .tElements. [dim, entityNum]")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetTotalElements_test_1.F90)
 !
 ! See also: [[obj_tElements1]], [[obj_tElements2]], [[obj_tElements3]]
 
@@ -1400,9 +1195,10 @@ INTERFACE
     !! domain object
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! default is `nsd`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: entitynum
-    !! entity number of the mesh of dimension dim
+    !! entity number in the mesh of dimension `dim`; default is all
+    !! entities
     INTEGER(I4B) :: ans
     !! number of elements
   END FUNCTION obj_GetTotalElements
@@ -1416,10 +1212,16 @@ END INTERFACE
 ! date: 2021-11-13
 ! summary: Get the number of elements (operator)
 !
-! .tElements. obj calls GetTotalElements().
+! Returns the number of elements of the mesh of dimension `nsd`.
+! The expression `.tElements. obj` is the same as
+! `obj%GetTotalElements()`.
 !
 ! Returns:
-!   ans : INTEGER(I4B) - number of elements of the mesh of dimension nsd
+!   ans : INTEGER(I4B) - number of elements of the mesh of dimension `nsd`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetTotalElements_test_1.F90)
 !
 ! See also: [[obj_GetTotalElements]]
 
@@ -1428,7 +1230,7 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B) :: ans
-    !! number of elements of the mesh of dimension nsd
+    !! number of elements of the mesh of dimension `nsd`
   END FUNCTION obj_tElements1
 END INTERFACE
 
@@ -1440,10 +1242,16 @@ END INTERFACE
 ! date: 2021-11-13
 ! summary: Get the number of elements of a mesh (operator)
 !
-! obj .tElements. dim calls GetTotalElements(dim=dim).
+! Returns the number of elements of the mesh of dimension `dim`.
+! The expression `obj .tElements. dim` is the same as
+! `obj%GetTotalElements(dim=dim)`.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of elements of the mesh
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetTotalElements_test_1.F90)
 !
 ! See also: [[obj_GetTotalElements]]
 
@@ -1452,7 +1260,7 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: dim
-    !! dimension of the mesh
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes
     INTEGER(I4B) :: ans
     !! number of elements of the mesh
   END FUNCTION obj_tElements2
@@ -1466,10 +1274,16 @@ END INTERFACE
 ! date: 2021-11-13
 ! summary: Get the number of elements of an entity (operator)
 !
-! obj .tElements. [dim, entityNum] calls GetTotalElements(dim, entityNum).
+! Returns the number of elements of one entity of a mesh.
+! The expression `obj .tElements. [dim, entityNum]` is the same as
+! `obj%GetTotalElements(dim=dim, entityNum=entityNum)`.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of elements of the entity
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetTotalElements_test_1.F90)
 !
 ! See also: [[obj_GetTotalElements]]
 
@@ -1478,7 +1292,7 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: opt(2)
-    !! opt(1) is dim, opt(2) is entityNum
+    !! `opt(1)` is the mesh dimension, `opt(2)` is the entity number
     INTEGER(I4B) :: ans
     !! number of elements of the entity
   END FUNCTION obj_tElements3
@@ -1492,54 +1306,16 @@ END INTERFACE
 ! date: 2021-09-21
 ! summary: Get the local number of a global node
 !
-! Local numbers are the local numbers of the mesh of dimension nsd (in
-! FEDomain_). AbstractDomain_ returns the given numbers.
+! Returns the local number of the node `globalNode`.
+! `FEDomain_` takes the number from its mesh.
+! `AbstractDomain_` returns the given number unchanged.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - local node number
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL OK(obj%GetLocalNodeNumber(7_I4B) .EQ. 7_I4B, &
-!           "GetLocalNodeNumber")
-!   CALL OK(ALL(obj%GetLocalNodeNumber([2_I4B, 3_I4B]) .EQ. [2, 3]), &
-!           "GetLocalNodeNumber(:)")
-!   CALL OK(obj%GetGlobalNodeNumber(7_I4B) .EQ. 7_I4B, &
-!           "GetGlobalNodeNumber")
-!   CALL OK(ALL(obj%GetGlobalNodeNumber([2_I4B, 3_I4B]) .EQ. [2, 3]), &
-!           "GetGlobalNodeNumber(:)")
-!   CALL OK(obj%GetLocalElemNumber(15_I4B) .EQ. 3_I4B, &
-!           "GetLocalElemNumber")
-!   CALL OK(ALL(obj%GetLocalElemNumber([13_I4B, 16_I4B]) .EQ. [1, 4]), &
-!           "GetLocalElemNumber(:)")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetLocalNodeNumber_test_1.F90)
 !
 ! See also: [[obj_GetLocalNodeNumber2]], [[obj_GetGlobalNodeNumber1]],
 !   [[obj_GetLocalElemNumber1]]
@@ -1550,10 +1326,9 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number, or local node number if islocal is true
+    !! global node number, or local node number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` is a local node number; default is false
     INTEGER(I4B) :: ans
     !! local node number
   END FUNCTION obj_GetLocalNodeNumber1
@@ -1567,11 +1342,16 @@ END INTERFACE
 ! date: 2021-09-21
 ! summary: Get the local numbers of global nodes
 !
-! Local numbers are the local numbers of the mesh of dimension nsd (in
-! FEDomain_). AbstractDomain_ returns the given numbers.
+! Returns the local numbers of the nodes `globalNode`.
+! `FEDomain_` takes the numbers from its mesh.
+! `AbstractDomain_` returns the given numbers unchanged.
 !
 ! Returns:
-!   ans(SIZE(globalNode)) : INTEGER(I4B) - local node numbers
+!   ans : INTEGER(I4B) - local node numbers, one for each `globalNode`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetLocalNodeNumber_test_1.F90)
 !
 ! See also: [[obj_GetLocalNodeNumber1]]
 
@@ -1581,10 +1361,9 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! global node numbers, or local node numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers; default is false
     INTEGER(I4B) :: ans(SIZE(globalNode))
     !! local node numbers
   END FUNCTION obj_GetLocalNodeNumber2
@@ -1598,12 +1377,24 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the local numbers of global elements
 !
-! This method is implemented by the child class (see FEDomain_).
+! Returns the local numbers of the elements `globalElement`.
+! The child class implements this method.
+! `FEDomain_` takes the numbers from its mesh.
+!
+! @note
+! The `AbstractDomain_` version only raises an error in debug builds.
+! It does not set `ans`.
+! @endnote
 !
 ! Returns:
-!   ans(SIZE(globalElement)) : INTEGER(I4B) - local element numbers
+!   ans : INTEGER(I4B) - local element numbers, one for each
+!   `globalElement`
 !
-! See also: [[obj_GetLocalNodeNumber1]]
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetLocalNodeNumber_test_1.F90)
+!
+! See also: [[obj_GetLocalElemNumber2]], [[obj_GetLocalNodeNumber1]]
 
 INTERFACE
   MODULE FUNCTION obj_GetLocalElemNumber1(obj, globalElement, islocal) &
@@ -1611,9 +1402,10 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement(:)
-    !! global element numbers (local if islocal is true)
+    !! global element numbers, or local element numbers if `islocal` is
+    !! true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` holds local element numbers; default is
     !! false
     INTEGER(I4B) :: ans(SIZE(globalElement))
     !! local element numbers
@@ -1628,12 +1420,19 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the local number of a global element
 !
-! This method is implemented by the child class (see FEDomain_).
+! Returns the local number of the element `globalElement`.
+! The child class implements this method.
+! `FEDomain_` takes the number from its mesh of dimension `nsd`.
+!
+! @note
+! The `AbstractDomain_` version only raises an error in debug builds.
+! It does not set `ans`.
+! @endnote
 !
 ! Returns:
 !   ans : INTEGER(I4B) - local element number
 !
-! See also: [[obj_GetLocalNodeNumber1]]
+! See also: [[obj_GetLocalElemNumber1]], [[obj_GetLocalNodeNumber1]]
 
 INTERFACE
   MODULE FUNCTION obj_GetLocalElemNumber2(obj, globalElement, islocal) &
@@ -1641,9 +1440,10 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is
+    !! true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
     INTEGER(I4B) :: ans
     !! local element number
@@ -1658,50 +1458,18 @@ END INTERFACE
 ! date: 2024-04-18
 ! summary: Get a copy of the element data
 !
-! This method is implemented by the child class (see FEDomain_). FEDomain_
-! uses the mesh of dimension nsd.
+! Copies the data of the element `globalElement` into `elemdata`.
+! The child class implements this method.
+! `FEDomain_` takes the data from its mesh of dimension `nsd`.
+!
+! @note
+! The `AbstractDomain_` version only raises an error in debug builds.
+! It does not set `elemdata`.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ElemData_Class, ONLY: ElemData_
-!   USE ElemData_Class, ONLY: Elemdata_globalElemNum
-!   USE ElemData_Class, ONLY: Elemdata_localElemNum
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   TYPE(ElemData_) :: elemdata
-!   TYPE(ElemData_), POINTER :: ptr
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL obj%GetElemData(elemdata=elemdata, globalElement=15_I4B)
-!   CALL OK(Elemdata_localElemNum(elemdata) .EQ. 3_I4B, "GetElemData")
-!   ptr => obj%GetElemDataPointer(globalElement=16_I4B)
-!   CALL OK(Elemdata_globalElemNum(ptr) .EQ. 16_I4B, &
-!           "GetElemDataPointer")
-!   ptr => NULL()
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetElemData_test_1.F90)
 !
 ! See also: [[obj_GetElemDataPointer]]
 
@@ -1712,9 +1480,10 @@ INTERFACE
     TYPE(ElemData_), INTENT(INOUT) :: elemdata
     !! copy of the element data
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is
+    !! true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
   END SUBROUTINE obj_GetElemData
 END INTERFACE
@@ -1727,10 +1496,17 @@ END INTERFACE
 ! date: 2024-04-18
 ! summary: Get a pointer to the element data
 !
-! This method is implemented by the child class (see FEDomain_).
+! Returns a pointer to the data of the element `globalElement`.
+! The child class implements this method.
+! `FEDomain_` takes the data from its mesh of dimension `nsd`.
+!
+! @note
+! The `AbstractDomain_` version only raises an error in debug builds.
+! It does not set `ans`.
+! @endnote
 !
 ! Returns:
-!   ans : TYPE(ElemData_), pointer - pointer to the element data
+!   ans : pointer to an `ElemData_` object, the element data
 !
 ! See also: [[obj_GetElemData]]
 
@@ -1740,9 +1516,10 @@ INTERFACE
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is
+    !! true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
     TYPE(ElemData_), POINTER :: ans
     !! pointer to the element data
@@ -1757,12 +1534,13 @@ END INTERFACE
 ! date: 2021-09-21
 ! summary: Get the global number of a local node
 !
-! AbstractDomain_ returns localNode.
+! Returns the global number of the node `localNode`.
+! `AbstractDomain_` returns `localNode` unchanged.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - global node number
 !
-! See also: [[obj_GetLocalNodeNumber1]]
+! See also: [[obj_GetGlobalNodeNumber2]], [[obj_GetLocalNodeNumber1]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_GetGlobalNodeNumber1(obj, localNode) RESULT(ans)
@@ -1783,12 +1561,13 @@ END INTERFACE
 ! date: 2021-09-21
 ! summary: Get the global numbers of local nodes
 !
-! AbstractDomain_ returns localNode.
+! Returns the global numbers of the nodes `localNode`.
+! `AbstractDomain_` returns `localNode` unchanged.
 !
 ! Returns:
-!   ans(SIZE(localNode)) : INTEGER(I4B) - global node numbers
+!   ans : INTEGER(I4B) - global node numbers, one for each `localNode`
 !
-! See also: [[obj_GetLocalNodeNumber1]]
+! See also: [[obj_GetGlobalNodeNumber1]], [[obj_GetLocalNodeNumber2]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_GetGlobalNodeNumber2(obj, localNode) RESULT(ans)
@@ -1809,10 +1588,17 @@ END INTERFACE
 ! date: 2021-09-21
 ! summary: Get the number of entities of a dimension
 !
-! Returns the number of entities of dimension dim.
+! Returns the number of entities of dimension `dim`.
+! An entity is a point, curve, surface or volume of the geometry.
+! The routine reads the value from the stored array `obj%tEntities`.
+!
+! @note
+! `dim` must be present, even though it has the `OPTIONAL` attribute.
+! Without it, the call is invalid.
+! @endnote
 !
 ! Returns:
-!   ans : INTEGER(I4B) - number of entities of dimension dim
+!   ans : INTEGER(I4B) - number of entities of dimension `dim`
 !
 ! See also: [[obj_GetParam]]
 
@@ -1823,7 +1609,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension: 0 points, 1 curves, 2 surfaces, 3 volumes
     INTEGER(I4B) :: ans
-    !! number of entities of dimension dim
+    !! number of entities of dimension `dim`
   END FUNCTION obj_GetTotalEntities
 END INTERFACE
 
@@ -1835,12 +1621,18 @@ END INTERFACE
 ! date: 2025-07-23
 ! summary: Get the number of entities of an element
 !
-! This method is implemented by the child class (see FEDomain_). FEDomain_
-! returns the number of nodes, edges, faces and 1 (the cell) of an element of
-! the mesh of dimension nsd.
+! Returns the number of nodes, edges, faces and cells of the element
+! `globalElement`. The number of cells is always 1.
+! The child class implements this method.
+! `FEDomain_` takes the element from its mesh of dimension `nsd`.
+!
+! @note
+! The `AbstractDomain_` version only raises an error in debug builds.
+! It does not set `ans`.
+! @endnote
 !
 ! Returns:
-!   ans(4) : INTEGER(I4B) - nodes, edges, faces, 1
+!   ans(4) : INTEGER(I4B) - number of nodes, edges, faces and cells
 !
 ! See also: [[obj_GetTotalVertexNodes1]]
 
@@ -1850,9 +1642,10 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is
+    !! true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
     INTEGER(I4B) :: ans(4)
     !! nodes, edges, faces, 1
@@ -1867,50 +1660,25 @@ END INTERFACE
 ! date: 2021-11-12
 ! summary: Get the dimension and entity of an element
 !
-! Return [dim, entityNum] of the element: dim is the dimension of the mesh
-! which contains the element (dim = 0 to nsd is searched), and entityNum is
-! the mesh id (entity number) of the element. Zero is returned if the element
-! is not found.
+! Returns the dimension and the entity number of the element
+! `globalElement`.
+!
+! 1. The routine searches the meshes of dimension 0 to `nsd`.
+! 2. It stops at the first mesh that contains the element.
+! 3. It returns the dimension of that mesh and the mesh id of the element.
+!    The mesh id is the entity number.
+!
+! If no mesh contains the element, the routine returns `[0, 0]`.
 !
 ! Changes:
-!   - 2026-10-23: entityNum is the mesh id of the element
+!   - 2026-10-23: `entityNum` is the mesh id of the element
 !
 ! Returns:
 !   ans(2) : INTEGER(I4B) - dimension and entity number
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL OK(ALL(obj%GetDimEntityNum(15_I4B) .EQ. [2, 1]), "element 15")
-!   CALL OK(ALL(obj%GetDimEntityNum(6_I4B) .EQ. [1, 1]), "element 6")
-!   CALL OK(ALL(obj%GetDimEntityNum(2_I4B) .EQ. [0, 2]), "element 2")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetDimEntityNum_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetDimEntityNum(obj, globalElement, islocal) &
@@ -1918,9 +1686,10 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is
+    !! true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
     INTEGER(I4B) :: ans(2)
     !! dimension and entity number
@@ -1935,101 +1704,48 @@ END INTERFACE
 ! date: 2021-07-23
 ! summary: Get node coordinates
 !
-! GetNodeCoord is a generic method:
+! Returns the node coordinates in the allocatable array `nodeCoord`.
+! The routine reallocates `nodeCoord` to `nsd` rows and one column for
+! each node. Here `nsd` is the number of spatial dimensions of the domain.
 !
-! - without dim, return the coordinates of all nodes of the domain;
-! - with dim, return the coordinates of the nodes of the mesh of dimension dim
-!   (columns in local node order of the mesh);
-! - with nrow and ncol, write the same coordinates without allocation (see
-!   [[obj_GetNodeCoord4]]);
-! - with globalNode(:), return the coordinates of a list of nodes;
-! - with globalNode and tsize, return the coordinates of one node.
+! - Without `dim`, it returns all nodes of the domain.
+! - With `dim`, it returns the nodes of the mesh of dimension `dim`.
+!   The columns follow the local node order of that mesh.
 !
-! In all cases the number of rows is the number of spatial dimensions of the
-! domain, nsd = obj%nsd (GetNSD()). This routine reallocates nodeCoord to
-! nsd rows and as many columns as nodes.
+! `GetNodeCoord` is a generic method with these use cases:
 !
-! GetNodeCoordPointer returns a pointer to the node coordinates.
+! - `nodeCoord` and optional `dim`: this routine.
+! - `nodeCoord`, `nrow`, `ncol` and optional `dim`: the same data
+!   without allocation, see [[obj_GetNodeCoord4]].
+! - `globalNode(:)`: the coordinates of a list of nodes, see
+!   [[obj_GetNodeCoord2]].
+! - `globalNode` and `tsize`: the coordinates of one node, see
+!   [[obj_GetNodeCoord3]].
+!
+! @note
+! In debug builds the routine raises an error if the domain has no mesh
+! of dimension `dim`.
+! @endnote
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
-!   - 2026-10-24: With dim, nodeCoord has nsd rows (it had three); the
-!     coordinates are copied by GetNodeCoord(nodeCoord, nrow, ncol, dim)
+!   - 2026-10-23: Removed the unused `entityNum` argument
+!   - 2026-10-24: With `dim`, `nodeCoord` has `nsd` rows, not three.
+!     The routine now copies the data with `obj_GetNodeCoord4`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
-!   REAL(DFP), ALLOCATABLE :: xij(:, :)
-!   REAL(DFP), POINTER :: ptr(:, :)
-!   REAL(DFP) :: xx(3, 10), x(3)
-!   REAL(DFP) :: buf(3, 20)
-!   INTEGER(I4B) :: nrow, ncol, tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL obj%GetNodeCoord(nodeCoord=xij)
-!   CALL OK(SIZE(xij, 2) .EQ. 9_I4B, "all nodes")
-!   CALL OK(ALL(ABS(xij(1:2, 9) - 0.5_DFP) .LT. tol), "node 9")
-!   CALL obj%GetNodeCoord(nodeCoord=xij, dim=1_I4B)
-!   CALL OK(SIZE(xij, 2) .EQ. 8_I4B, "nodes of the curve mesh")
-!   CALL obj%GetNodeCoord(nodeCoord=xx, nrow=nrow, ncol=ncol, &
-!                         globalNode=[4_I4B, 9_I4B])
-!   CALL OK(nrow .EQ. 2_I4B .AND. ncol .EQ. 2_I4B, "nrow and ncol")
-!   CALL OK(ALL(ABS(xx(1:2, 1) - 1.0_DFP) .LT. tol), "node 4")
-!   CALL obj%GetNodeCoord(nodeCoord=x, tsize=tsize, globalNode=6_I4B)
-!   CALL OK(ALL(ABS(x(1:2) - [0.5_DFP, 1.0_DFP]) .LT. tol), "node 6")
-!   CALL obj%GetNodeCoord(nodeCoord=buf, nrow=nrow, ncol=ncol)
-!   CALL OK(nrow .EQ. 2_I4B .AND. ncol .EQ. 9_I4B, &
-!           "all nodes without allocation: nrow and ncol")
-!   CALL OK(ALL(ABS(buf(1:2, 9) - 0.5_DFP) .LT. tol), &
-!           "all nodes without allocation: node 9")
-!   buf = 0.0_DFP
-!   CALL obj%GetParam(nodeCoord=buf)
-!   CALL OK(ALL(ABS(buf(1:2, 9) - 0.5_DFP) .LT. tol), "GetParam")
-!   CALL obj%GetNodeCoord(nodeCoord=buf, nrow=nrow, ncol=ncol, &
-!                         dim=1_I4B)
-!   CALL OK(nrow .EQ. 2_I4B .AND. ncol .EQ. 8_I4B, &
-!           "nodes of the curve mesh without allocation")
-!   ptr => obj%GetNodeCoordPointer()
-!   CALL OK(SIZE(ptr, 2) .EQ. 9_I4B, "GetNodeCoordPointer")
-!   ptr => NULL()
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetNodeCoord_test_1.F90)
 !
 ! See also: [[obj_GetNodeCoord2]], [[obj_GetNodeCoord3]],
-!   [[obj_GetNodeCoordPointer]]
+!   [[obj_GetNodeCoord4]], [[obj_GetNodeCoordPointer]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNodeCoord1(obj, nodeCoord, dim)
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: nodeCoord(:, :)
-    !! node coordinates in xiJ format, reallocated to nsd rows and as many
-    !! columns as nodes
+    !! node coordinates in `xiJ` format, reallocated to `nsd` rows and one
+    !! column for each node
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh; if absent, all nodes of the domain
   END SUBROUTINE obj_GetNodeCoord1
@@ -2043,7 +1759,14 @@ END INTERFACE
 ! date: 2021-07-23
 ! summary: Get the coordinates of a list of nodes
 !
-! See GetNodeCoord.
+! Writes the coordinates of the nodes `globalNode` into `nodeCoord`.
+! Column `ii` holds the coordinates of node `globalNode(ii)`.
+! The routine does not allocate `nodeCoord`.
+! It sets `nrow` to `nsd` and `ncol` to `SIZE(globalNode)`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetNodeCoord_test_1.F90)
 !
 ! See also: [[obj_GetNodeCoord1]]
 
@@ -2053,16 +1776,15 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     REAL(DFP), INTENT(INOUT) :: nodeCoord(:, :)
-    !! node coordinates, SIZE(nodeCoord, 1) >= nsd and SIZE(nodeCoord, 2) >=
-    !! SIZE(globalNode)
+    !! node coordinates, `SIZE(nodeCoord, 1) >= nsd` and
+    !! `SIZE(nodeCoord, 2) >= SIZE(globalNode)`
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! nrow - number of rows written
-    !! ncol - number of columns written
+    !! nrow - number of rows written, equal to `nsd`
+    !! ncol - number of columns written, equal to `SIZE(globalNode)`
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers (local if islocal is true)
+    !! global node numbers, or local node numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` holds local node numbers; default is false
   END SUBROUTINE obj_GetNodeCoord2
 END INTERFACE
 
@@ -2074,7 +1796,14 @@ END INTERFACE
 ! date: 2024-04-11
 ! summary: Get the coordinates of a node
 !
-! See GetNodeCoord.
+! Writes the coordinates of the node `globalNode` into `nodeCoord`.
+! The routine does not allocate `nodeCoord`.
+! It sets `tsize` to `nsd`, the number of spatial dimensions of the domain,
+! and writes the entries `nodeCoord(1:tsize)`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetNodeCoord_test_1.F90)
 !
 ! See also: [[obj_GetNodeCoord1]]
 
@@ -2084,14 +1813,13 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     REAL(DFP), INTENT(INOUT) :: nodeCoord(:)
-    !! coordinates of the node, SIZE(nodeCoord) >= nsd
+    !! coordinates of the node, `SIZE(nodeCoord) >= nsd`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written
+    !! number of entries written, equal to `nsd`
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number, or local node number if islocal is true
+    !! global node number, or local node number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
-    !! false
+    !! if true, `globalNode` is a local node number; default is false
   END SUBROUTINE obj_GetNodeCoord3
 END INTERFACE
 
@@ -2103,18 +1831,25 @@ END INTERFACE
 ! date: 2026-10-24
 ! summary: Get the coordinates of nodes without allocation
 !
-! Write node coordinates in nodeCoord(1:nrow, 1:ncol):
+! Writes node coordinates into `nodeCoord(1:nrow, 1:ncol)`.
+! The routine does not allocate `nodeCoord`.
 !
-! - without dim, the coordinates of all nodes of the domain; column ii is
-!   the local node ii of the domain;
-! - with dim, the coordinates of the nodes of the mesh of dimension dim;
-!   column ii is the local node ii of the mesh.
+! - Without `dim`, it writes all nodes of the domain.
+!   Column `ii` holds the local node `ii` of the domain.
+! - With `dim`, it writes the nodes of the mesh of dimension `dim`.
+!   Column `ii` holds the local node `ii` of that mesh.
 !
-! nrow is always the number of spatial dimensions of the domain,
-! nrow = obj%nsd (GetNSD()), and ncol is the number of nodes written.
-! nodeCoord is not allocated; it must have at least nsd rows and ncol
-! columns. GetNodeCoord(nodeCoord, dim), which allocates nodeCoord, and
-! GetParam(nodeCoord=...) call this method.
+! The routine sets `nrow` to `nsd`, the number of spatial dimensions of
+! the domain. It sets `ncol` to the number of nodes written.
+!
+! @note
+! `nodeCoord` needs at least `nsd` rows and `ncol` columns.
+! In debug builds the routine raises an error if it is too small.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetNodeCoord_test_1.F90)
 !
 ! See also: [[obj_GetNodeCoord1]], [[obj_GetParam]]
 
@@ -2123,12 +1858,12 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     REAL(DFP), INTENT(INOUT) :: nodeCoord(:, :)
-    !! node coordinates, SIZE(nodeCoord, 1) >= nsd and SIZE(nodeCoord, 2) >=
-    !! number of nodes of the domain (or of the mesh of dimension dim)
+    !! node coordinates, `SIZE(nodeCoord, 1) >= nsd` and `SIZE(nodeCoord, 2)`
+    !! at least the number of nodes of the domain, or of the mesh `dim`
     INTEGER(I4B), INTENT(OUT) :: nrow
-    !! number of rows written, obj%nsd
+    !! number of rows written, equal to `nsd`
     INTEGER(I4B), INTENT(OUT) :: ncol
-    !! number of columns written (number of nodes)
+    !! number of columns written, equal to the number of nodes
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh; if absent, all nodes of the domain
   END SUBROUTINE obj_GetNodeCoord4
@@ -2142,11 +1877,21 @@ END INTERFACE
 ! date: 2021-07-23
 ! summary: Get a pointer to the node coordinates
 !
-! See GetNodeCoord.
+! Returns a pointer to the array `obj%nodeCoord`, which holds the
+! coordinates of all nodes of the domain.
+! Column `ii` holds the local node `ii`.
+! The pointer gives direct access and copies no data.
+!
+! @warning
+! Writing through the pointer changes the coordinates of the domain.
+! @endwarning
 !
 ! Returns:
-!   ans(:,:) : REAL(DFP), pointer - pointer to the node coordinates of the
-!     domain (xiJ format)
+!   ans(:,:) : pointer to the node coordinates, `xiJ` format
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetNodeCoord_test_1.F90)
 !
 ! See also: [[obj_GetNodeCoord1]]
 
@@ -2155,7 +1900,7 @@ INTERFACE
     CLASS(AbstractDomain_), TARGET, INTENT(IN) :: obj
     !! domain object
     REAL(DFP), POINTER :: ans(:, :)
-    !! pointer to the node coordinates of the domain (xiJ format)
+    !! pointer to the node coordinates of the domain, `xiJ` format
   END FUNCTION obj_GetNodeCoordPointer
 END INTERFACE
 
@@ -2167,49 +1912,21 @@ END INTERFACE
 ! date: 2024-04-11
 ! summary: Get the node nearest to a point
 !
-! Use the kdtree of the node coordinates of the domain; it is initiated if
-! needed. With nn, the nn nearest nodes are returned, in no fixed order.
+! Finds the node of the domain nearest to the point `qv`.
+! It returns the coordinates and the global number of that node.
+!
+! The search uses the kdtree of the node coordinates.
+! If the kdtree does not exist, the routine initiates it first.
+!
+! `GetNearestNode` is a generic method with two use cases:
+!
+! - `qv`, `x(:)` and `globalNode`: the nearest node, this routine.
+! - `qv`, `x(:,:)`, `globalNode(:)` and `nn`: the `nn` nearest nodes,
+!   see [[obj_GetNearestNode2]].
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   REAL(DFP) :: x(3), xn(3, 1)
-!   INTEGER(I4B) :: node, nodes(1)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL obj%GetNearestNode(qv=[0.1_DFP, 0.9_DFP], x=x, globalNode=node)
-!   CALL OK(node .EQ. 3_I4B, "nearest node to (0.1, 0.9)")
-!   CALL obj%DeallocateKdtree()
-!   CALL obj%InitiateKdtree()
-!   CALL obj%GetNearestNode(qv=[0.9_DFP, 0.1_DFP], x=xn, &
-!                           globalNode=nodes, nn=1_I4B)
-!   CALL OK(nodes(1) .EQ. 2_I4B, "nearest node to (0.9, 0.1)")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetNearestNode_test_1.F90)
 !
 ! See also: [[obj_GetNearestNode2]], [[obj_InitiateKdtree]]
 
@@ -2218,9 +1935,9 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     REAL(DFP), INTENT(IN) :: qv(:)
-    !! coordinates of the query point, SIZE(qv) >= nsd
+    !! coordinates of the query point, `SIZE(qv) >= nsd`
     REAL(DFP), INTENT(INOUT) :: x(:)
-    !! coordinates of the nearest node
+    !! coordinates of the nearest node, `SIZE(x) >= nsd`
     INTEGER(I4B), INTENT(OUT) :: globalNode
     !! global node number of the nearest node
   END SUBROUTINE obj_GetNearestNode1
@@ -2234,20 +1951,33 @@ END INTERFACE
 ! date: 2024-04-11
 ! summary: Get the nn nodes nearest to a point
 !
-! See GetNearestNode.
+! Finds the `nn` nodes of the domain nearest to the point `qv`.
+! It returns their coordinates and global numbers.
+! Column `ii` of `x` belongs to the node `globalNode(ii)`.
 !
-! See also: [[obj_GetNearestNode1]]
+! If the kdtree does not exist, the routine initiates it first.
+!
+! @note
+! `nn` must not exceed the number of nodes stored in the kdtree.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetNearestNode_test_1.F90)
+!
+! See also: [[obj_GetNearestNode1]], [[obj_InitiateKdtree]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNearestNode2(obj, qv, x, globalNode, nn)
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     REAL(DFP), INTENT(IN) :: qv(:)
-    !! coordinates of the query point, SIZE(qv) >= nsd
+    !! coordinates of the query point, `SIZE(qv) >= nsd`
     REAL(DFP), INTENT(INOUT) :: x(:, :)
-    !! coordinates of the nearest nodes, SIZE(x, 2) >= nn
+    !! coordinates of the nearest nodes, `SIZE(x, 1) >= nsd` and
+    !! `SIZE(x, 2) >= nn`
     INTEGER(I4B), INTENT(INOUT) :: globalNode(:)
-    !! global node numbers, SIZE(globalNode) >= nn
+    !! global node numbers, `SIZE(globalNode) >= nn`
     INTEGER(I4B), INTENT(IN) :: nn
     !! number of nearest nodes
   END SUBROUTINE obj_GetNearestNode2
@@ -2261,57 +1991,25 @@ END INTERFACE
 ! date: 2021-09-02
 ! summary: Get the global node numbers of a mesh
 !
-! Return the global node numbers of the mesh of dimension dim. GetNptrs_ works
-! without allocation, and GetInternalNptrs returns the internal nodes of the
-! mesh. For the nodes of one entity, use GetMeshPointer(dim) and the mesh
-! method GetNptrs(meshid=entityNum).
+! Returns the global node numbers of the mesh of dimension `dim`.
+! The function allocates the result.
+!
+! For the nodes of one entity, get the mesh with `GetMeshPointer(dim)`.
+! Then call the `GetNptrs` method of the mesh with `meshid=entityNum`.
+!
+! @note
+! The domain needs a mesh of dimension `dim`.
+! @endnote
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global node numbers
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   INTEGER(I4B), ALLOCATABLE :: nodes(:)
-!   INTEGER(I4B) :: buf(20), tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   nodes = obj%GetNptrs(dim=2_I4B)
-!   CALL OK(ALL(nodes .EQ. [1, 2, 3, 4, 5, 6, 7, 8, 9]), "surface mesh")
-!   nodes = obj%GetNptrs(dim=1_I4B)
-!   CALL OK(ALL(nodes .EQ. [1, 2, 3, 4, 5, 6, 7, 8]), "curve mesh")
-!   CALL obj%GetNptrs_(nptrs=buf, dim=1_I4B, tsize=tsize)
-!   CALL OK(tsize .EQ. 8_I4B, "GetNptrs_")
-!   nodes = obj%GetInternalNptrs(dim=2_I4B)
-!   CALL OK(ALL(nodes .EQ. [9]), "GetInternalNptrs")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetNptrs_test_1.F90)
 !
 ! See also: [[obj_GetNptrs_]], [[obj_GetInternalNptrs]]
 
@@ -2322,7 +2020,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: dim
     !! dimension of the mesh
     INTEGER(I4B), ALLOCATABLE :: ans(:)
-    !! global node numbers
+    !! global node numbers of the mesh
   END FUNCTION obj_GetNptrs
 END INTERFACE
 
@@ -2334,10 +2032,20 @@ END INTERFACE
 ! date: 2024-04-17
 ! summary: Get the global node numbers of a mesh
 !
-! See GetNptrs.
+! Writes the global node numbers of the mesh of dimension `dim` into
+! `nptrs`. The routine does not allocate `nptrs`.
+! If `tsize` is present, it returns the number of entries written.
+!
+! @note
+! `nptrs` must have at least as many entries as the mesh has nodes.
+! @endnote
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetNptrs_test_1.F90)
 !
 ! See also: [[obj_GetNptrs]]
 
@@ -2346,12 +2054,11 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! global node numbers, size must be at least the number of nodes of the
-    !! mesh
+    !! global node numbers, the routine fills `nptrs(1:tsize)`
     INTEGER(I4B), INTENT(IN) :: dim
     !! dimension of the mesh
     INTEGER(I4B), INTENT(OUT), OPTIONAL :: tsize
-    !! number of entries written in nptrs
+    !! number of entries written in `nptrs`
   END SUBROUTINE obj_GetNptrs_
 END INTERFACE
 
@@ -2363,13 +2070,18 @@ END INTERFACE
 ! date: 2021-09-02
 ! summary: Get the internal nodes of a mesh
 !
-! See GetNptrs.
+! Returns the global numbers of the internal nodes of the mesh of
+! dimension `dim`. The function allocates the result.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - global numbers of the internal nodes
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetNptrs_test_1.F90)
 !
 ! See also: [[obj_GetNptrs]]
 
@@ -2392,54 +2104,22 @@ END INTERFACE
 ! date: 2021-09-02
 ! summary: Get the nodes of the domain in a box
 !
-! The kdtree is initiated if needed. The nodes within the radius of the box
-! are found; if isStrict is true (default) only the nodes inside or on the box
-! are kept. GetNptrsInBox_ works without allocation.
+! Finds the nodes of the domain that lie in the bounding box `box`.
+! The routine reallocates `nptrs` to the number of nodes found.
+!
+! 1. If the kdtree does not exist, the routine initiates it.
+! 2. It collects the nodes inside the sphere around the box.
+!    The sphere has the center of the box and passes through its corners.
+! 3. If `isStrict` is true, it keeps only the nodes inside or on the box.
+!
+! @note
+! The routine returns the numbers stored in the kdtree.
+! These are the local node numbers of the domain.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: BoundingBox_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE BoundingBox_Method, ONLY: BoundingBoxInitiate => Initiate
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE SortUtility, ONLY: Sort
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   TYPE(BoundingBox_) :: box
-!   INTEGER(I4B), ALLOCATABLE :: nodes(:)
-!   INTEGER(I4B) :: buf(20), tnodes
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL BoundingBoxInitiate(obj=box, nsd=3_I4B, &
-!                            lim=[-0.1_DFP, 0.6_DFP, -0.1_DFP, &
-!                                 0.6_DFP, -0.1_DFP, 0.1_DFP])
-!   CALL obj%GetNptrsInBox(box=box, nptrs=nodes)
-!   CALL OK(ALL(Sort(nodes) .EQ. [1, 5, 7, 9]), "GetNptrsInBox")
-!   CALL obj%GetNptrsInBox_(box=box, nptrs=buf, tnodes=tnodes)
-!   CALL OK(tnodes .EQ. 4_I4B, "GetNptrsInBox_")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetNptrsInBox_test_1.F90)
 !
 ! See also: [[obj_GetNptrsInBox_]]
 
@@ -2448,11 +2128,13 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: nptrs(:)
-    !! global node numbers in the box, it is reallocated
+    !! node numbers in the box, reallocated to the number of nodes found
     TYPE(BoundingBox_), INTENT(IN) :: box
     !! bounding box
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isStrict
-    !! if true (default), only nodes inside or on the box are returned
+    !! if true, the routine keeps the nodes inside or on the box.
+    !! If false, it keeps all nodes in the sphere around the box.
+    !! Default is true.
   END SUBROUTINE obj_GetNptrsInBox
 END INTERFACE
 
@@ -2464,7 +2146,20 @@ END INTERFACE
 ! date: 2021-09-02
 ! summary: Get the nodes in a box without allocation
 !
-! See GetNptrsInBox. In debug mode an error is raised if nptrs is too small.
+! Writes the nodes that lie in the bounding box `box` into `nptrs`.
+! The routine does not allocate `nptrs`.
+! It sets `tnodes` to the number of nodes found.
+! The search is the same as in [[obj_GetNptrsInBox]].
+!
+! @note
+! `nptrs` must have at least as many entries as the number of nodes in
+! the sphere around the box. In debug builds the routine raises an error
+! if it is too small.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetNptrsInBox_test_1.F90)
 !
 ! See also: [[obj_GetNptrsInBox]]
 
@@ -2475,12 +2170,13 @@ INTERFACE
     TYPE(BoundingBox_), INTENT(IN) :: box
     !! bounding box
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! global node numbers in the box, size must be at least the number of
-    !! nodes found
+    !! node numbers in the box, the routine fills `nptrs(1:tnodes)`
     INTEGER(I4B), INTENT(INOUT) :: tnodes
     !! number of nodes found
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isStrict
-    !! if true (default), only nodes inside or on the box are returned
+    !! if true, the routine keeps the nodes inside or on the box.
+    !! If false, it keeps all nodes in the sphere around the box.
+    !! Default is true.
   END SUBROUTINE obj_GetNptrsInBox_
 END INTERFACE
 
@@ -2492,56 +2188,20 @@ END INTERFACE
 ! date: 2024-04-17
 ! summary: Get the bounding box
 !
-! Without dim, return the box of all nodes of the domain. Else
-! return the box of the nodes of the mesh of dimension dim.
+! Returns the bounding box of the nodes of the domain.
+!
+! - Without `dim`, the box covers all nodes of the domain.
+! - With `dim`, the box covers the nodes of the mesh of dimension `dim`.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Returns:
-!   ans : TYPE(BoundingBox_) - bounding box
+!   ans : `BoundingBox_` - bounding box
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: BoundingBox_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE BoundingBox_Method, ONLY: OPERATOR(.Xmax.)
-!   USE BoundingBox_Method, ONLY: OPERATOR(.Ymax.)
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
-!   TYPE(BoundingBox_) :: box
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   box = obj%GetBoundingBox()
-!   CALL OK(ABS((.Xmax.box) - 1.0_DFP) .LT. tol, "Xmax")
-!   CALL OK(ABS((.Ymax.box) - 1.0_DFP) .LT. tol, "Ymax")
-!   box = obj%GetBoundingBox(dim=1_I4B)
-!   CALL OK(ABS((.Xmax.box) - 1.0_DFP) .LT. tol, "Xmax of curve mesh")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetBoundingBox_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetBoundingBox(obj, dim) RESULT(ans)
@@ -2549,7 +2209,7 @@ INTERFACE
     !! domain object
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! if absent, the box covers all nodes
     TYPE(BoundingBox_) :: ans
     !! bounding box
   END FUNCTION obj_GetBoundingBox
@@ -2587,11 +2247,11 @@ END INTERFACE
 ! date: 2021-12-09
 ! summary: Get the number of media of an element
 !
-! The method works on the mesh of dimension dim (default nsd), given by
-! GetMeshPointer.
+! Returns the number of media of the element `globalElement`.
+! The element belongs to the mesh of dimension `dim`.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of media of the element
@@ -2606,9 +2266,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: dim
     !! dimension of the mesh
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
     INTEGER(I4B) :: ans
     !! number of media of the element
@@ -2719,49 +2379,25 @@ END INTERFACE
 ! date: 2024-04-08
 ! summary: Get the parameters of the domain
 !
-! Each present argument returns the component of the same name. tEntities(0:3)
-! is the number of entities of each dimension. tElements(0:3) is the number
-! of elements of each dimension; it is computed from the meshes
-! (GetTotalElements of the mesh of dimension 0 to nsd; zero for the other
-! dimensions). nodeCoord gets the coordinates of all nodes (see
-! GetNodeCoord(nodeCoord, nrow, ncol)).
+! Returns the parameters of the domain.
+! Each argument that is present receives the value of the domain
+! component of the same name.
+!
+! Two arguments need more detail.
+!
+! - `tElements(0:3)` holds the number of elements of each dimension.
+!   The routine counts them in the meshes of dimension 0 to `nsd`.
+!   Entries for dimensions above `nsd`, or without a mesh, are zero.
+! - `tEntities(0:3)` holds the number of entities of each dimension.
+!
+! @note
+! `nodeCoord` receives the coordinates of all nodes.
+! Its shape must be at least that of the node coordinates of the domain.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   INTEGER(I4B) :: nsd, tNodes, tElements(0:3), tEntities(0:3)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL obj%GetParam(nsd=nsd, tNodes=tNodes, tElements=tElements, &
-!                     tEntities=tEntities)
-!   CALL OK(nsd .EQ. 2_I4B .AND. tNodes .EQ. 9_I4B, "nsd and tNodes")
-!   CALL OK(ALL(tElements .EQ. [4, 8, 4, 0]), "tElements")
-!   CALL OK(ALL(tEntities .EQ. [4, 4, 1, 0]), "tEntities")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetParam_test_1.F90)
 !
 ! See also: [[obj_GetTotalElements]]
 
@@ -2809,7 +2445,7 @@ INTERFACE
     INTEGER(I4B), INTENT(INOUT), OPTIONAL :: tEntities(0:3)
     !! number of entities of each dimension
     REAL(DFP), INTENT(INOUT), OPTIONAL :: nodeCoord(:, :)
-    !! node coordinates, SHAPE must be that of the domain
+    !! node coordinates, in `xiJ` format
   END SUBROUTINE obj_GetParam
 END INTERFACE
 
@@ -2821,56 +2457,23 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Get the global edge number of a local edge
 !
-! This method is implemented by the child class (see FEDomain_). FEDomain_
-! uses the mesh of dimension nsd; its edges are numbered by
-! InitiateEdgeConnectivity of the mesh.
+! Returns the global number of an edge of an element.
+! This class has no implementation. The child class provides it.
+! `FEDomain_` uses the mesh of dimension `nsd`.
+! The mesh numbers its edges in `InitiateEdgeConnectivity`.
+! Call that method on the mesh before this function.
+!
+! @note
+! In debug builds, calling this routine on `AbstractDomain_` raises an
+! error.
+! @endnote
 !
 ! Returns:
 !   ans : INTEGER(I4B) - global edge number
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE AbstractMesh_Class, ONLY: AbstractMesh_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   CLASS(AbstractMesh_), POINTER :: mesh
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL OK(obj%GetGlobalFaceNumber(globalElement=13_I4B, &
-!                                   localFaceNumber=1_I4B) .EQ. 1_I4B, &
-!           "GetGlobalFaceNumber")
-!   mesh => obj%GetMeshPointer()
-!   CALL mesh%InitiateEdgeConnectivity()
-!   CALL OK(obj%GetGlobalEdgeNumber(globalElement=13_I4B, &
-!                                   localEdgeNumber=2_I4B) .EQ. &
-!           obj%GetGlobalEdgeNumber(globalElement=14_I4B, &
-!                                   localEdgeNumber=1_I4B), &
-!           "GetGlobalEdgeNumber")
-!   mesh => NULL()
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetGlobalEdgeNumber_test_1.F90)
 !
 ! See also: [[obj_GetGlobalFaceNumber]]
 
@@ -2881,11 +2484,11 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN) :: localEdgeNumber
     !! local edge number in the element
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
     INTEGER(I4B) :: ans
     !! global edge number
@@ -2900,8 +2503,14 @@ END INTERFACE
 ! date: 2024-07-21
 ! summary: Get the global face number of a local face
 !
-! This method is implemented by the child class (see FEDomain_). FEDomain_
-! uses the mesh of dimension nsd.
+! Returns the global number of a face of an element.
+! This class has no implementation. The child class provides it.
+! `FEDomain_` uses the mesh of dimension `nsd`.
+!
+! @note
+! In debug builds, calling this routine on `AbstractDomain_` raises an
+! error.
+! @endnote
 !
 ! Returns:
 !   ans : INTEGER(I4B) - global face number
@@ -2915,11 +2524,11 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! local face number in the element
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, the given element or node number is a local number; default is
+    !! if true, `globalElement` is a local element number; default is
     !! false
     INTEGER(I4B) :: ans
     !! global face number
@@ -2934,11 +2543,24 @@ END INTERFACE
 ! date: 2024-04-12
 ! summary: Get the connectivity of an element
 !
-! This method is implemented by the child class (see FEDomain_).
-! GetConnectivity_ is a generic method; see the mesh method GetConnectivity_.
+! Writes the connectivity of an element into `ans` without allocating.
+! This class has no implementation. The child class provides it.
+! `FEDomain_` uses the mesh of dimension `dim`, or the mesh of dimension
+! `nsd` if `dim` is absent.
+!
+! The argument `opt` selects the entities to return.
+!
+! @note
+! In debug builds, calling this routine on `AbstractDomain_` raises an
+! error.
+! @endnote
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetConnectivity_test_1.F90)
 !
 ! See also: [[obj_GetConnectivity]], [[obj_GetConnectivity2_]]
 
@@ -2948,16 +2570,17 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! connectivity, size must be at least tsize
+    !! connectivity, size must be at least `tsize`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of entries written
+    !! number of entries written in `ans`
     CHARACTER(*), INTENT(IN), OPTIONAL :: opt
-    !! connectivity: V vertex (default), E edges, F faces, C cell, A all
+    !! `"V"` vertex nodes (default), `"E"` edges, `"F"` faces, `"C"` cell,
+    !! `"A"` all
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! default is `nsd`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
     !! if true, the given element or node number is a local number; default is
     !! false
@@ -2972,10 +2595,18 @@ END INTERFACE
 ! date: 2024-07-14
 ! summary: Get all connectivities of an element
 !
-! This method is implemented by the child class (see FEDomain_).
+! Returns the cell, face, edge and node connectivity of an element.
+! This class has no implementation. The child class provides it.
+! `FEDomain_` uses the mesh of dimension `dim`, or the mesh of dimension
+! `nsd` if `dim` is absent.
+!
+! @note
+! In debug builds, calling this routine on `AbstractDomain_` raises an
+! error.
+! @endnote
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! See also: [[obj_GetConnectivity1_]]
 
@@ -2995,18 +2626,18 @@ INTERFACE
     INTEGER(I4B), INTENT(INOUT) :: nodeCon(:)
     !! global node numbers of the element
     INTEGER(I4B), INTENT(OUT) :: tCellCon
-    !! number of entries written in cellCon
+    !! number of entries written in `cellCon`
     INTEGER(I4B), INTENT(OUT) :: tFaceCon
-    !! number of entries written in faceCon
+    !! number of entries written in `faceCon`
     INTEGER(I4B), INTENT(OUT) :: tEdgeCon
-    !! number of entries written in edgeCon
+    !! number of entries written in `edgeCon`
     INTEGER(I4B), INTENT(OUT) :: tnodeCon
-    !! number of entries written in nodeCon
+    !! number of entries written in `nodeCon`
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! default is `nsd`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
     !! if true, the given element or node number is a local number; default is
     !! false
@@ -3021,55 +2652,28 @@ END INTERFACE
 ! date: 2025-06-05
 ! summary: Get the number of vertex nodes
 !
-! This method is implemented by the child class (see FEDomain_). FEDomain_
-! uses the mesh of dimension dim: with globalElement it returns the vertex
-! nodes of the element, with entityNum those of the entity, else those of the
-! mesh.
+! Returns the number of vertex nodes.
+! This class has no implementation. The child class provides it.
+!
+! `FEDomain_` works on the mesh of dimension `dim` and counts as follows.
+!
+! 1. If `globalElement` is present, it counts the vertex nodes of that
+!    element.
+! 2. Otherwise, if `entityNum` is present, it counts the vertex nodes of
+!    that entity.
+! 3. Otherwise, it counts the vertex nodes of the whole mesh.
+!
+! @note
+! In debug builds, calling this routine on `AbstractDomain_` raises an
+! error.
+! @endnote
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of vertex nodes
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   INTEGER(I4B) :: ent(4)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL OK(obj%GetTotalVertexNodes() .EQ. 9_I4B, "mesh")
-!   CALL OK(obj%GetTotalVertexNodes(globalElement=13_I4B) .EQ. 4_I4B, &
-!           "element 13")
-!   CALL OK(obj%GetTotalVertexNodes(globalElement=[13_I4B, 14_I4B]) &
-!           .EQ. 6_I4B, "elements 13 and 14")
-!   ent = obj%GetTotalEntitiesList(globalElement=13_I4B)
-!   CALL OK(ent(1) .EQ. 4_I4B .AND. ent(4) .EQ. 1_I4B, &
-!           "GetTotalEntitiesList")
-!   CALL OK(obj%GetElemTopologyIndx(13_I4B) .EQ. 4_I4B, &
-!           "GetElemTopologyIndx")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetTotalVertexNodes_test_1.F90)
 !
 ! See also: [[obj_GetTotalVertexNodes2]], [[obj_GetTotalEntitiesList]],
 !   [[obj_GetElemTopologyIndx]]
@@ -3080,12 +2684,12 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN), OPTIONAL :: globalElement
-    !! global element number (local if islocal is true)
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! default is `nsd`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: entityNum
-    !! entity number of the mesh of dimension dim
+    !! entity number of the mesh of dimension `dim`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
     !! if true, the given element or node number is a local number; default is
     !! false
@@ -3102,13 +2706,24 @@ END INTERFACE
 ! date: 2025-06-05
 ! summary: Get the number of vertex nodes of a list of elements
 !
-! This method is implemented by the child class (see FEDomain_).
+! Returns the number of vertex nodes of a list of elements.
+! This class has no implementation. The child class provides it.
+! `FEDomain_` uses the mesh of dimension `dim`.
+!
+! @note
+! In debug builds, calling this routine on `AbstractDomain_` raises an
+! error.
+! @endnote
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of vertex nodes of the elements
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetTotalVertexNodes_test_1.F90)
 !
 ! See also: [[obj_GetTotalVertexNodes1]]
 
@@ -3118,10 +2733,10 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement(:)
-    !! global element numbers (local if islocal is true)
+    !! global element numbers, or local numbers if `islocal` is true
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! default is `nsd`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
     !! if true, the given element or node number is a local number; default is
     !! false
@@ -3138,55 +2753,16 @@ END INTERFACE
 ! date: 2024-07-14
 ! summary: Get the orientation flags of an element
 !
-! The method works on the mesh of dimension dim (default nsd), given by
-! GetMeshPointer. See the mesh method GetOrientation.
+! Returns the cell, face and edge orientation flags of an element.
+! The method reads them from the mesh of dimension `dim`.
+! The default for `dim` is `nsd`.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE AbstractMesh_Class, ONLY: AbstractMesh_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   CLASS(AbstractMesh_), POINTER :: mesh
-!   INTEGER(I4B) :: cell(5), face(5, 10), edge(20), tface(2)
-!   INTEGER(I4B) :: tcell, tedge
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   mesh => obj%GetMeshPointer()
-!   CALL mesh%InitiateEdgeConnectivity()
-!   CALL obj%GetOrientation(cellOrient=cell, faceOrient=face, &
-!                           edgeOrient=edge, tCellOrient=tcell, &
-!                           tFaceOrient=tface, tEdgeOrient=tedge, &
-!                           globalElement=16_I4B)
-!   CALL OK(tedge .EQ. 4_I4B, "number of edges")
-!   CALL OK(ALL(edge(1:tedge) .EQ. -1), "edge orientation")
-!   mesh => NULL()
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/GetOrientation_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_GetOrientation(obj, cellOrient, faceOrient, &
@@ -3202,16 +2778,16 @@ INTERFACE
     INTEGER(I4B), INTENT(INOUT) :: edgeOrient(:)
     !! edge orientation
     INTEGER(I4B), INTENT(OUT) :: tCellOrient
-    !! number of entries written in cellOrient
+    !! number of entries written in `cellOrient`
     INTEGER(I4B), INTENT(OUT) :: tFaceOrient(2)
-    !! number of rows and columns written in faceOrient
+    !! number of rows and columns written in `faceOrient`
     INTEGER(I4B), INTENT(OUT) :: tEdgeOrient
-    !! number of entries written in edgeOrient
+    !! number of entries written in `edgeOrient`
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! default is `nsd`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
     !! if true, the given element or node number is a local number; default is
     !! false
@@ -3226,15 +2802,24 @@ END INTERFACE
 ! date: 2025-07-23
 ! summary: Get the topology index of an element
 !
-! The method works on the mesh of dimension dim (default nsd), given by
-! GetMeshPointer. The index is the position of the topology in: Point, Line,
+! Returns the topology index of an element.
+! The method looks up the element in the mesh of dimension `dim`.
+! The default for `dim` is `nsd`.
+!
+! The index is the position of the topology in this list: Point, Line,
 ! Triangle, Quadrangle, Tetrahedron, Hexahedron, Prism, Pyramid.
+! A quadrangle has index 4.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Returns:
 !   ans : INTEGER(I4B) - topology index
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetTotalVertexNodes_test_1.F90)
+!   shows `GetElemTopologyIndx` in test 4
 !
 ! See also: [[obj_GetTotalVertexNodes1]]
 
@@ -3245,10 +2830,10 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! default is `nsd`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
     !! if true, the given element or node number is a local number; default is
     !! false
@@ -3265,14 +2850,20 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Returns true if an element is active
 !
-! The method works on the mesh of dimension dim (default nsd), given by
-! GetMeshPointer.
+! Returns true if the element is active.
+! The method looks up the element in the mesh of dimension `dim`.
+! The default for `dim` is `nsd`.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the element is active
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/IsNodePresent_test_1.F90)
+!   shows `IsElementActive` in test 4
 !
 ! See also: [[obj_IsElementPresent]]
 
@@ -3282,10 +2873,10 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number, or local element number if islocal is true
+    !! global element number, or local element number if `islocal` is true
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is nsd
+    !! default is `nsd`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
     !! if true, the given element or node number is a local number; default is
     !! false
@@ -3302,48 +2893,20 @@ END INTERFACE
 ! date: 2024-04-10
 ! summary: Set the showTime option
 !
-! If showTime is true, the time of some domain operations is printed.
+! Sets the `showTime` option of the domain.
+! If `showTime` is true, the domain prints the run time of some of its
+! operations.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL obj%SetShowTime(.TRUE.)
-!   CALL obj%InitiateKdtree()
-!   CALL obj%SetShowTime(.FALSE.)
-!   CALL OK(obj%IsInitiated(), "domain is not changed")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/SetShowTime_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetShowTime(obj, VALUE)
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     LOGICAL(LGT), INTENT(IN) :: VALUE
-    !! value of showTime
+    !! new value of `showTime`
   END SUBROUTINE obj_SetShowTime
 END INTERFACE
 
@@ -3355,56 +2918,12 @@ END INTERFACE
 ! date: 2024-03-31
 ! summary: Set the sparsity pattern of a matrix
 !
-! Set the sparsity pattern of mat from the mesh of dimension nsd (see the mesh
-! method SetSparsity), then finish the pattern.
+! Sets the sparsity pattern of `mat` from the mesh of dimension `nsd`.
+! The method then finishes the pattern, so `mat` is ready for use.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: CSRMatrix_
-!   USE BaseType, ONLY: DOF_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE CSRMatrix_Method, ONLY: CSRMatrixInitiate => Initiate
-!   USE CSRMatrix_Method, ONLY: GetNNZ
-!   USE DOF_Method, ONLY: DOFInitiate => Initiate
-!   USE DOF_Method, ONLY: DOFSize => Size
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE GlobalData, ONLY: NODES_FMT
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   TYPE(DOF_) :: dofobj
-!   TYPE(CSRMatrix_) :: mat
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL DOFInitiate(obj=dofobj, tNodes=[obj%GetTotalNodes()], &
-!                    names=["K"], spacecompo=[1_I4B], &
-!                    timecompo=[1_I4B], storagefmt=NODES_FMT)
-!   CALL CSRMatrixInitiate(obj=mat, ncol=DOFSize(dofobj), &
-!                          nrow=DOFSize(dofobj), idof=dofobj, &
-!                          jdof=dofobj)
-!   CALL obj%SetSparsity(mat=mat)
-!   CALL OK(GetNNZ(mat) .EQ. 49_I4B, "number of nonzeros")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/SetSparsity_test_1.F90)
 !
 ! See also: [[obj_SetSparsity2]]
 
@@ -3413,7 +2932,7 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     TYPE(CSRMatrix_), INTENT(INOUT) :: mat
-    !! sparse matrix
+    !! sparse matrix; receives the sparsity pattern
   END SUBROUTINE obj_SetSparsity1
 END INTERFACE
 
@@ -3425,66 +2944,23 @@ END INTERFACE
 ! date: 2021-10-12
 ! summary: Set the sparsity pattern for several domains
 !
-! Each domain is a physical variable: the block (ivar, jvar) of mat gets the
-! pattern between the nodes of domain ivar and domain jvar, found by
-! FEDomainConnectivity_. For a RECTANGLE matrix two domains are used (rows and
-! columns). All domains must have the same nsd.
+! Sets the sparsity pattern of `mat` for a set of domains.
+! Each domain is one physical variable.
+! Block `(ivar, jvar)` of `mat` gets the node connections between
+! `domains(ivar)` and `domains(jvar)`.
+!
+! For a `RECTANGLE` matrix, two domains give the rows and the columns.
+!
+! @note
+! All domains must have the same `nsd`.
+! @endnote
 !
 ! Changes:
-!   - 2026-10-24: Works for one domain (the node to node map was empty)
+!   - 2026-10-24: Fixed the empty node to node map for one domain
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE AbstractDomain_Class, ONLY: AbstractDomainPointer_
-!   USE AbstractDomain_Class, ONLY: AbstractDomainSetSparsity
-!   USE BaseType, ONLY: CSRMatrix_
-!   USE BaseType, ONLY: DOF_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE CSRMatrix_Method, ONLY: CSRMatrixInitiate => Initiate
-!   USE CSRMatrix_Method, ONLY: GetNNZ
-!   USE DOF_Method, ONLY: DOFInitiate => Initiate
-!   USE DOF_Method, ONLY: DOFSize => Size
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE GlobalData, ONLY: NODES_FMT
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_), TARGET :: obj
-!   TYPE(DOF_) :: dofobj
-!   TYPE(CSRMatrix_) :: mat
-!   TYPE(AbstractDomainPointer_) :: domains(1)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL DOFInitiate(obj=dofobj, tNodes=[obj%GetTotalNodes()], &
-!                    names=["K"], spacecompo=[1_I4B], &
-!                    timecompo=[1_I4B], storagefmt=NODES_FMT)
-!   CALL CSRMatrixInitiate(obj=mat, ncol=DOFSize(dofobj), &
-!                          nrow=DOFSize(dofobj), idof=dofobj, &
-!                          jdof=dofobj)
-!   domains(1)%ptr => obj
-!   CALL AbstractDomainSetSparsity(domains=domains, mat=mat)
-!   CALL OK(GetNNZ(mat) .EQ. 49_I4B, "number of nonzeros")
-!   domains(1)%ptr => NULL()
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 2](|classes|AbstractDomain/examples/SetSparsity_test_2.F90)
 !
 ! See also: [[obj_SetSparsity1]]
 
@@ -3493,7 +2969,7 @@ INTERFACE AbstractDomainSetSparsity
     CLASS(AbstractDomainPointer_), INTENT(INOUT) :: domains(:)
     !! domains, one per physical variable
     TYPE(CSRMatrix_), INTENT(INOUT) :: mat
-    !! sparse matrix
+    !! sparse matrix; receives the sparsity pattern
   END SUBROUTINE obj_SetSparsity2
 END INTERFACE AbstractDomainSetSparsity
 
@@ -3505,57 +2981,15 @@ END INTERFACE AbstractDomainSetSparsity
 ! date: 2024-04-17
 ! summary: Set the number of media in the elements of a mesh
 !
-! Call SetTotalMedium of the mesh of dimension dim; the number of media of
-! every element is set to n.
+! Sets the number of media of every element of the mesh of dimension
+! `dim` to `n`.
 !
 ! Changes:
-!   - 2026-10-23: Removed the unused entityNum argument
+!   - 2026-10-23: Removed the unused `entityNum` argument
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE AbstractMesh_Class, ONLY: AbstractMesh_
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh_two_region.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   CLASS(AbstractMesh_), POINTER :: mesh
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL obj%SetTotalMedium(dim=2_I4B, n=1_I4B)
-!   CALL OK(obj%GetTotalMaterial(dim=2_I4B, globalElement=18_I4B) &
-!           .EQ. 1_I4B, "GetTotalMaterial")
-!   CALL obj%SetMaterial(dim=2_I4B, entityNum=1_I4B, medium=1_I4B, &
-!                        material=8_I4B)
-!   CALL obj%SetMaterial(dim=2_I4B, entityNum=2_I4B, medium=1_I4B, &
-!                        material=9_I4B)
-!   mesh => obj%GetMeshPointer()
-!   CALL OK(mesh%GetMaterial(medium=1_I4B, globalElement=18_I4B) &
-!           .EQ. 8_I4B, "entity 1")
-!   CALL OK(mesh%GetMaterial(medium=1_I4B, globalElement=21_I4B) &
-!           .EQ. 9_I4B, "entity 2")
-!   mesh => NULL()
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractDomain/examples/SetTotalMedium_test_1.F90)
 !
 ! See also: [[obj_SetMaterial]], [[obj_GetTotalMaterial]]
 
@@ -3564,9 +2998,9 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: dim
-    !! dimension of the mesh
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes
     INTEGER(I4B), INTENT(IN) :: n
-    !! number of media
+    !! number of media of each element
   END SUBROUTINE obj_SetTotalMedium
 END INTERFACE
 
@@ -3578,10 +3012,11 @@ END INTERFACE
 ! date: 2021-12-09
 ! summary: Set the material of a medium in an entity
 !
-! Set the material id of a medium in the elements of entity entityNum of the
-! mesh of dimension dim.
+! Sets the material of one medium for the elements of one entity.
+! The entity `entityNum` belongs to the mesh of dimension `dim`.
+! Call [[obj_SetTotalMedium]] first to set the number of media.
 !
-! See also: [[obj_SetTotalMedium]]
+! See also: [[obj_SetTotalMedium]], [[obj_GetTotalMaterial]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetMaterial(obj, dim, entityNum, &
@@ -3591,11 +3026,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: dim
     !! dimension of the mesh
     INTEGER(I4B), INTENT(IN) :: entityNum
-    !! entity number of the elements
+    !! entity number in the mesh of dimension `dim`
     INTEGER(I4B), INTENT(IN) :: medium
-    !! medium number (for example soil, water)
+    !! medium number, for example soil or water
     INTEGER(I4B), INTENT(IN) :: material
-    !! material id of the medium
+    !! material number of the medium
   END SUBROUTINE obj_SetMaterial
 END INTERFACE
 
@@ -3607,53 +3042,28 @@ END INTERFACE
 ! date: 2023-02-24
 ! summary: Set the node coordinates of the domain
 !
-! Set obj = nodeCoord, or with addContribution obj = obj + scale * nodeCoord.
-! The shape of nodeCoord must be that of the node coordinates of the domain.
-! The node coordinates of the meshes are not changed.
+! Sets the node coordinates of the domain from `nodeCoord`.
+! By default, the new coordinates replace the current ones.
+!
+! If `addContribution` is true, it adds `scale * nodeCoord` to the current
+! coordinates instead.
+!
+! Only the first `nsd` rows of each column are used.
+!
+! @note
+! `nodeCoord` must have the same shape as the node coordinates of the
+! domain. In debug builds, a different shape raises an error.
+! @endnote
+!
+! @note
+! The node coordinates stored in the meshes do not change.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
+! - [test 1](|classes|AbstractDomain/examples/SetNodeCoord_test_1.F90)
 !
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
-!   REAL(DFP), ALLOCATABLE :: xij(:, :)
-!   REAL(DFP) :: x(3)
-!   INTEGER(I4B) :: tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL obj%GetNodeCoord(nodeCoord=xij)
-!   CALL obj%SetNodeCoord(nodeCoord=xij, scale=1.0_DFP, &
-!                         addContribution=.TRUE.)
-!   CALL obj%GetNodeCoord(nodeCoord=x, tsize=tsize, globalNode=4_I4B)
-!   CALL OK(ALL(ABS(x(1:2) - 2.0_DFP) .LT. tol), "add")
-!   CALL obj%SetNodeCoord(nodeCoord=xij)
-!   CALL obj%GetNodeCoord(nodeCoord=x, tsize=tsize, globalNode=4_I4B)
-!   CALL OK(ALL(ABS(x(1:2) - 1.0_DFP) .LT. tol), "set")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! See also: [[obj_GetNodeCoord]], [[obj_InitiateKdtree]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetNodeCoord(obj, nodeCoord, scale, &
@@ -3661,11 +3071,12 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     REAL(DFP), INTENT(IN) :: nodeCoord(:, :)
-    !! node coordinates in xiJ format
+    !! node coordinates in `xiJ` format, one column per node
     REAL(DFP), INTENT(IN), OPTIONAL :: scale
-    !! scale; default is 1
+    !! factor of `nodeCoord` when `addContribution` is true; default is 1
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
-    !! if true, add scale * nodeCoord; default is false
+    !! if true, adds `scale * nodeCoord` to the current values;
+    !! default is false
   END SUBROUTINE obj_SetNodeCoord
 END INTERFACE
 
@@ -3677,51 +3088,15 @@ END INTERFACE
 ! date: 2024-04-10
 ! summary: Initiate the kdtree of the domain
 !
-! Make a kdtree of the node coordinates of the domain (not sorted).
-! GetNearestNode and GetNptrsInBox initiate it when needed.
+! Builds a kdtree of the node coordinates of the domain.
+! The kdtree does not sort its query results.
+! Any existing kdtree is deallocated first.
 !
-! Examples
+! The nearest-node and nodes-in-box queries build the kdtree when needed.
+! Call this routine to rebuild it, for example after `SetNodeCoord`.
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE HDF5File_Class, ONLY: HDF5File_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = &
-!     "./meshdata/very_small_quad4_mesh.h5"
-!   TYPE(HDF5File_) :: meshfile
-!   TYPE(FEDomain_) :: obj
-!   REAL(DFP) :: x(3), xn(3, 1)
-!   INTEGER(I4B) :: node, nodes(1)
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL meshfile%Initiate(filename=filename, mode="READ")
-!   CALL meshfile%OPEN()
-!   CALL obj%Initiate(hdf5=meshfile, group="")
-!
-!   CALL obj%GetNearestNode(qv=[0.1_DFP, 0.9_DFP], x=x, globalNode=node)
-!   CALL OK(node .EQ. 3_I4B, "nearest node to (0.1, 0.9)")
-!   CALL obj%DeallocateKdtree()
-!   CALL obj%InitiateKdtree()
-!   CALL obj%GetNearestNode(qv=[0.9_DFP, 0.1_DFP], x=xn, &
-!                           globalNode=nodes, nn=1_I4B)
-!   CALL OK(nodes(1) .EQ. 2_I4B, "nearest node to (0.9, 0.1)")
-!
-!   CALL obj%DEALLOCATE()
-!   CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_DeallocateKdtree]], [[obj_GetNearestNode1]]
+! See also: [[obj_DeallocateKdtree]], [[obj_GetNearestNode1]],
+!   [[obj_SetNodeCoord]]
 
 INTERFACE
   MODULE SUBROUTINE obj_InitiateKdtree(obj)
@@ -3738,7 +3113,13 @@ END INTERFACE
 ! date: 2022-11-04
 ! summary: Initiate the node to elements data of the meshes
 !
-! This method is implemented by the child class (see FEDomain_).
+! Builds the node to elements data of the meshes of the domain.
+! This class has no implementation. The child class provides it.
+!
+! @note
+! In debug builds, calling this routine on `AbstractDomain_` raises an
+! error.
+! @endnote
 !
 ! See also: [[FEDomain_:InitiateNodeToElements]]
 
@@ -3757,7 +3138,13 @@ END INTERFACE
 ! date: 2022-11-04
 ! summary: Initiate the node to nodes data of the meshes
 !
-! This method is implemented by the child class (see FEDomain_).
+! Builds the node to nodes data of the meshes of the domain.
+! This class has no implementation. The child class provides it.
+!
+! @note
+! In debug builds, calling this routine on `AbstractDomain_` raises an
+! error.
+! @endnote
 !
 ! See also: [[FEDomain_:InitiateNodeToNodes]]
 
@@ -3776,7 +3163,13 @@ END INTERFACE
 ! date: 2022-11-04
 ! summary: Initiate the element to elements data of the meshes
 !
-! This method is implemented by the child class (see FEDomain_).
+! Builds the element to elements data of the meshes of the domain.
+! This class has no implementation. The child class provides it.
+!
+! @note
+! In debug builds, calling this routine on `AbstractDomain_` raises an
+! error.
+! @endnote
 !
 ! See also: [[FEDomain_:InitiateElementToElements]]
 
@@ -3795,7 +3188,13 @@ END INTERFACE
 ! date: 2022-11-04
 ! summary: Initiate the facet elements of the meshes
 !
-! This method is implemented by the child class (see FEDomain_).
+! Builds the facet elements of the meshes of the domain.
+! This class has no implementation. The child class provides it.
+!
+! @note
+! In debug builds, calling this routine on `AbstractDomain_` raises an
+! error.
+! @endnote
 !
 ! See also: [[FEDomain_:InitiateFacetElements]]
 
@@ -3814,7 +3213,13 @@ END INTERFACE
 ! date: 2022-11-04
 ! summary: Initiate the extra node to nodes data of the meshes
 !
-! This method is implemented by the child class (see FEDomain_).
+! Builds the extra node to nodes data of the meshes of the domain.
+! This class has no implementation. The child class provides it.
+!
+! @note
+! In debug builds, calling this routine on `AbstractDomain_` raises an
+! error.
+! @endnote
 !
 ! See also: [[FEDomain_:InitiateExtraNodeToNodes]]
 
