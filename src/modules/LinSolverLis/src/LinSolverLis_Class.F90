@@ -15,9 +15,16 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2023-03-15
-! summary: This module defines LIS library based linear solver
+! summary: Linear solver based on the LIS library
+!
+! This module defines [[LinSolverLis_]], a linear solver that calls the
+! LIS library. It works with matrices and vectors that use the
+! `"LIS_OMP"` engine.
+!
+! The solver reads its options, such as method, preconditioner and
+! tolerance, from the options of its parent class [[LinSolver_]].
 
 MODULE LinSolverLis_Class
 USE AbstractLinSolver_Class, ONLY: AbstractLinSolver_
@@ -44,44 +51,81 @@ CHARACTER(*), PARAMETER :: myengine = "LIS_OMP"
 !                                                               LinSolver_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2023-03-15
-! summary: Lis library based linear solver
+! summary: Linear solver based on the LIS library
+!
+! `LinSolverLis_` extends [[LinSolver_]]. It holds a handle to a LIS
+! solver object. `Initiate` creates the handle and `DEALLOCATE`
+! destroys it.
+!
+! Use it in this order:
+!
+! 1. Set the options, for example with `ImportFromToml`.
+! 2. Call `Initiate` to create the LIS solver.
+! 3. Call `Set` to give the matrix.
+! 4. Call `Solve` to solve the system.
+!
+! @note
+! Start the LIS library before you initiate the solver.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|LinSolverLis/examples/Initiate_test_1.F90)
+! - [test 2](|classes|LinSolverLis/examples/Set_test_1.F90)
+! - [test 3](|classes|LinSolverLis/examples/Solve_test_1.F90)
 
 TYPE, EXTENDS(LinSolver_) :: LinSolverLis_
   PRIVATE
   INTEGER(INT64) :: lis_precon = 0
+  !! Handle of the LIS preconditioner. The current code does not use it.
   INTEGER(INT64) :: lis_solver = 0
+  !! Handle of the LIS solver object. It is 0 when no solver exists.
 
 CONTAINS
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiate object
+  !! Creates the LIS solver from the options
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-    !! Deallocate Data
+  !! Destroys the LIS solver and clears the data
   FINAL :: obj_final
+  !! Finalizer, calls `DEALLOCATE`
 
   ! @SetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Set => obj_Set
-    !! Set the matrix and preconditioning matrix
+  !! Gives the matrix to the solver
 
   ! @SolveMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Solve => obj_solve
-    !! Solve the system of linear equation
+  !! Solves the system of linear equations
 END TYPE LinSolverLis_
 
 !----------------------------------------------------------------------------
 !                                                              TypeLinSolver
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Constant of type [[LinSolverLis_]]
+!
+! It is a `LinSolverLis_` object with default values.
+
 TYPE(LinSolverLis_), PARAMETER :: TypeLinSolverLis = LinSolverLis_()
 
 !----------------------------------------------------------------------------
-!                                                              TypeLinSolver
+!                                                        LinSolverLisPointer_
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a [[LinSolverLis_]] object
+!
+! Use it to build arrays of pointers to LIS solvers.
 
 TYPE :: LinSolverLisPointer_
   CLASS(LinSolverLis_), POINTER :: Ptr => NULL()
+  !! Pointer to the solver
 END TYPE LinSolverLisPointer_
 
 !----------------------------------------------------------------------------
@@ -90,11 +134,29 @@ END TYPE LinSolverLisPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-15
-! summary: Initiate the linear solver
+! summary: Creates the LIS linear solver
+!
+! Creates the LIS solver object from the options stored in `obj`.
+! Set the options before you call it, for example with `ImportFromToml`.
+!
+! The options give the solver method and the preconditioner. They also
+! give the stopping rules, such as the maximum number of iterations and
+! the relative tolerance.
+!
+! @note
+! Start the LIS library before you call `Initiate`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|LinSolverLis/examples/Initiate_test_1.F90)
+!
+! See also: [[LinSolverLis_:Set]], [[LinSolverLis_:Solve]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj)
     CLASS(LinSolverLis_), INTENT(INOUT) :: obj
+    !! The solver. On exit it holds a LIS solver object.
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -102,9 +164,23 @@ END INTERFACE
 !                                             Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Destroys the LIS solver and clears the data
+!
+! Destroys the LIS solver object, if one exists. Then it clears the
+! data of the parent class.
+!
+! Examples
+!
+! - [test 1](|classes|LinSolverLis/examples/Initiate_test_1.F90)
+!
+! See also: [[LinSolverLis_:Initiate]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(LinSolverLis_), INTENT(INOUT) :: obj
+    !! The solver to clear
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -112,9 +188,19 @@ END INTERFACE
 !                                                   Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finalizer of [[LinSolverLis_]]
+!
+! Destroys the LIS solver when the object goes out of scope.
+! It calls `DEALLOCATE`.
+!
+! See also: [[LinSolverLis_:Deallocate]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Final(obj)
     TYPE(LinSolverLis_), INTENT(INOUT) :: obj
+    !! The solver to finalize
   END SUBROUTINE obj_Final
 END INTERFACE
 
@@ -122,10 +208,29 @@ END INTERFACE
 !                                                            Set@SetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Gives the matrix to the solver
+!
+! Stores a pointer to `Amat` in the solver. It also copies the number
+! of rows and columns of `Amat` to the options of the solver.
+!
+! @note
+! `Amat` must use the `"LIS_OMP"` engine. Debug builds check this.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|LinSolverLis/examples/Set_test_1.F90)
+!
+! See also: [[LinSolverLis_:Solve]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Set(obj, Amat)
     CLASS(LinSolverLis_), INTENT(INOUT) :: obj
+    !! The solver
     CLASS(AbstractMatrixField_), TARGET, INTENT(INOUT) :: Amat
+    !! The matrix of the system. The solver keeps a pointer to it.
   END SUBROUTINE obj_Set
 END INTERFACE
 
@@ -133,19 +238,41 @@ END INTERFACE
 !                                                        Solve@SolveMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 Aug 2021
-! summary: This routine solves the system of linear equation
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-25
+! summary: Solves the system of linear equations
 !
-!# Introduction
-! This routine solves the system of linear equation
-! On entry `sol` can contain the initial guess
+! Solves `Amat * sol = rhs`, where `Amat` is the matrix given to `Set`.
+! The solution is stored in `sol`.
+!
+! On entry, `sol` can hold an initial guess. The option `initx_zeros`
+! tells the solver to start from zero instead.
+!
+! @note
+! Call `Initiate` and `Set` before `Solve`.
+! The matrix, `sol` and `rhs` must use the LIS engine.
+! @endnote
+!
+! @note
+! `Solve` does not record the number of iterations or the residual,
+! so `GetParam` returns zero for `iter` and `normRes`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|LinSolverLis/examples/Solve_test_1.F90)
+!
+! See also: [[LinSolverLis_:Initiate]], [[LinSolverLis_:Set]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Solve(obj, sol, rhs)
     CLASS(LinSolverLis_), INTENT(INOUT) :: obj
+    !! The solver
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: sol
+    !! The unknown field. It holds the initial guess on entry and the
+    !! solution on exit.
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: rhs
+    !! The right-hand side field
   END SUBROUTINE obj_Solve
 END INTERFACE
 
