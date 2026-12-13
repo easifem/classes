@@ -26,11 +26,17 @@ PUBLIC :: AbstractPlotPointer_
 
 CHARACTER(*), PARAMETER :: modName = "AbstractPlot_Class"
 INTEGER(I4B), PUBLIC, PARAMETER :: PLOT_ENGINE_PLPLOT = 1
+!! plot engine id for PLplot
 INTEGER(I4B), PUBLIC, PARAMETER :: PLOT_ENGINE_GNUPLOT = 2
+!! plot engine id for gnuplot
 INTEGER(I4B), PUBLIC, PARAMETER :: PLOT_ENGINE_MATPLOTLIB = 3
+!! plot engine id for matplotlib
 INTEGER(I4B), PUBLIC, PARAMETER :: PLOT_ENGINE_VTK = 4
+!! plot engine id for VTK; the default of `AbstractPlot_`
 INTEGER(I4B), PUBLIC, PARAMETER :: PLOT_ENGINE_GMSH = 5
+!! plot engine id for Gmsh
 INTEGER(I4B), PUBLIC, PARAMETER :: PLOT_ENGINE_PYPLOT = 6
+!! plot engine id for pyplot
 CHARACTER(*), PUBLIC, PARAMETER, DIMENSION(6) :: PLOT_ENGINE_NAME = &
   & [ &
   & "PLPLOT    ", &
@@ -40,40 +46,80 @@ CHARACTER(*), PUBLIC, PARAMETER, DIMENSION(6) :: PLOT_ENGINE_NAME = &
   & "GMSH      ", &
   & "PYPLOT    " &
   & ]
+!! names of the plot engines, indexed by the `PLOT_ENGINE_*` ids.
+!! Blanks pad each name to 10 characters; use `TRIM`.
 
 !----------------------------------------------------------------------------
 !                                                              AbstractPlot_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Abstract base type for plotting classes.
+!
+! This type holds the plot engine and declares the methods that every
+! plot class offers. Child types such as `VTKPlot_` extend it and
+! override the methods. In this type, all three methods raise the error
+! "NOT IMPLEMENTED".
+!
+! Examples
+!
+! - [test 1](|classes|AbstractPlot/examples/Initiate_test_1.F90)
+!
+! See also: [[AbstractPlotPointer_]]
+
 TYPE, ABSTRACT :: AbstractPlot_
   INTEGER(I4B) :: plotEngine = PLOT_ENGINE_VTK
+  !! the plot engine; one of the `PLOT_ENGINE_*` parameters
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => plot_Initiate
+  !! initiates the plotting engine
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => plot_Deallocate
+  !! frees the data stored in the plot
   PROCEDURE, PUBLIC, PASS(obj) :: Display => plot_Display
+  !! prints the content of the plot
 END TYPE AbstractPlot_
 
 !----------------------------------------------------------------------------
-!
+!                                                        AbstractPlotPointer_
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Holds a pointer to an [[AbstractPlot_]] object.
+!
+! Use it to build arrays of plot pointers.
 
 TYPE :: AbstractPlotPointer_
   CLASS(AbstractPlot_), POINTER :: ptr => NULL()
+  !! pointer to the plot object; null by default
 END TYPE AbstractPlotPointer_
 
 !----------------------------------------------------------------------------
 !                                                Initiate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 6 July 2022
-! summary: Initiate the plotting engine
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-06
+! summary: Initiates the plotting engine.
+!
+! This routine is a stub in `AbstractPlot_`. It raises the error
+! "NOT IMPLEMENTED" and does nothing else.
+! A child type overrides it to set up its own engine.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractPlot/examples/Initiate_test_1.F90)
+!
+! See also: [[plot_Deallocate]], [[plot_Display]]
 
 INTERFACE
   MODULE SUBROUTINE plot_Initiate(obj, param)
     CLASS(AbstractPlot_), INTENT(INOUT) :: obj
+    !! the plot object
     TYPE(ParameterList_), OPTIONAL, INTENT(IN) :: param
+    !! options for the engine; the stub ignores it
   END SUBROUTINE plot_Initiate
 END INTERFACE
 
@@ -81,13 +127,24 @@ END INTERFACE
 !                                                             Deallocate
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 6 July 2022
-! summary: Deallocate the data stored inside the plot
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-06
+! summary: Frees the data stored in the plot.
+!
+! This routine is a stub in `AbstractPlot_`. It raises the error
+! "NOT IMPLEMENTED" and does nothing else.
+! A child type overrides it to release its data.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractPlot/examples/Deallocate_test_1.F90)
+!
+! See also: [[plot_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE plot_Deallocate(obj)
     CLASS(AbstractPlot_), INTENT(INOUT) :: obj
+    !! the plot object
   END SUBROUTINE plot_Deallocate
 END INTERFACE
 
@@ -95,15 +152,28 @@ END INTERFACE
 !                                                                 Display
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 6 July 2022
-! summary: Display the content of Plot
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-06
+! summary: Prints the content of the plot.
+!
+! This routine is a stub in `AbstractPlot_`. It raises the error
+! "NOT IMPLEMENTED" and does nothing else.
+! A child type overrides it to print its own data.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractPlot/examples/Display_test_1.F90)
+!
+! See also: [[plot_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE plot_Display(obj, msg, unitno)
     CLASS(AbstractPlot_), INTENT(IN) :: obj
+    !! the plot object
     CHARACTER(*), INTENT(IN) :: msg
+    !! a title printed before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output file
   END SUBROUTINE plot_Display
 END INTERFACE
 

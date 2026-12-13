@@ -1,0 +1,30 @@
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: AbstractPlot Display is a stub that raises an error
+
+PROGRAM main
+USE AbstractPlot_Class, ONLY: AbstractPlot_
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE Test_Method, ONLY: OK
+IMPLICIT NONE
+
+! A child that keeps the Display of AbstractPlot_
+TYPE, EXTENDS(AbstractPlot_) :: MyPlot_
+END TYPE MyPlot_
+
+TYPE(MyPlot_) :: obj
+
+CALL e%SetQuietMode(math%yes)
+! The stub raises an error; keep the program running to check it.
+CALL e%SetStopOnError(math%no)
+
+! Test 1: Display of the base type reports NOT IMPLEMENTED
+BLOCK
+  CALL obj%Display(msg="plot: ")
+  CALL OK(INDEX(e%GetLastMessage(), "NOT IMPLEMENTED") .GT. 0, &
+          "Display is not implemented")
+END BLOCK
+
+CALL e%SetStopOnError(math%yes)
+END PROGRAM main
