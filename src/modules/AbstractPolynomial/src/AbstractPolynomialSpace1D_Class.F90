@@ -17,8 +17,8 @@
 !
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary: abstract space of polynomial is defined
+! date: 2022-08-27
+! summary: Abstract type for a one-dimensional space of polynomials.
 
 MODULE AbstractPolynomialSpace1D_Class
 USE String_Class, ONLY: String
@@ -32,20 +32,25 @@ PRIVATE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary: abstract space of polynomials are defined
+! date: 2022-08-27
+! summary: Abstract type for a one-dimensional space of polynomials.
 !
-!{!pages/AbstractPolynomialSpace1D_.md!}
+! This type stores the order of the space and nothing else.
+! Extend it to define a concrete polynomial space.
+! The order is zero by default.
 
 TYPE, ABSTRACT :: AbstractPolynomialSpace1D_
   PRIVATE
   INTEGER(I4B) :: n = 0_I4B
-  !! order of space
+  !! order of the space; default 0
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_Deallocate
+  !! resets the order to zero
   PROCEDURE, PUBLIC, PASS(obj) :: Display => func_Display
+  !! prints the order of the space
   PROCEDURE, PUBLIC, PASS(obj) :: SetParam => func_SetParam
+  !! sets the order of the space
 END TYPE AbstractPolynomialSpace1D_
 
 PUBLIC :: AbstractPolynomialSpace1D_
@@ -53,6 +58,12 @@ PUBLIC :: AbstractPolynomialSpace1D_
 !----------------------------------------------------------------------------
 !                                           AbstractPolynomialSpace1DPointer_
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to an `AbstractPolynomialSpace1D_` object.
+!
+! Use this type to build arrays of pointers to polynomial spaces.
 
 TYPE :: AbstractPolynomialSpace1DPointer_
   CLASS(AbstractPolynomialSpace1D_), POINTER :: ptr => NULL()
@@ -65,12 +76,19 @@ PUBLIC :: AbstractPolynomialSpace1DPointer_
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary:         Deallocate the object
+! date: 2022-08-27
+! summary: Resets the order of the polynomial space to zero.
+!
+! This routine sets the order of the space to 0.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractPolynomial/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE func_Deallocate(obj)
     CLASS(AbstractPolynomialSpace1D_), INTENT(INOUT) :: obj
+    !! the polynomial space to reset
   END SUBROUTINE func_Deallocate
 END INTERFACE
 
@@ -84,11 +102,25 @@ PUBLIC :: AbstractPolynomialSpace1DDeallocate
 !                                                            Display@Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Prints the order of the polynomial space.
+!
+! This routine prints the message `msg`, then the order of the space
+! with the label `order=`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractPolynomial/examples/Display_test_1.F90)
+
 INTERFACE
   MODULE SUBROUTINE func_Display(obj, msg, unitno)
     CLASS(AbstractPolynomialSpace1D_), INTENT(IN) :: obj
+    !! the polynomial space to print
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the order
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output file
   END SUBROUTINE func_Display
 END INTERFACE
 
@@ -103,13 +135,22 @@ PUBLIC :: AbstractPolynomialSpace1DDisplay
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 8 Aug 2022
-! summary:         Set the parameters
+! date: 2022-08-08
+! summary: Sets the order of the polynomial space.
+!
+! This routine sets the order of the space to `n`.
+! If `n` is absent, the order does not change.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractPolynomial/examples/SetParam_test_1.F90)
 
 INTERFACE
   MODULE PURE SUBROUTINE func_SetParam(obj, n)
     CLASS(AbstractPolynomialSpace1D_), INTENT(INOUT) :: obj
+    !! the polynomial space to change
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: n
+    !! order of the space
   END SUBROUTINE func_SetParam
 END INTERFACE
 
