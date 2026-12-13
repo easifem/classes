@@ -30,39 +30,55 @@ PUBLIC :: MeshFacetDataDeallocate
 !                                                             MeshFacetData_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 May 2022
-! summary: Data storage for mesh-facets
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-18
+! summary: Data storage for the facets shared by two meshes
 !
-!# Introduction
+! A mesh facet lies on the boundary of a mesh and touches another mesh.
+! This type stores all such facets of one mesh pair.
+! The mesh that owns the facets is the master mesh.
+! The neighbouring mesh is the slave mesh.
 !
-! Mesh facet elements are located on mesh boundary which is connected to
-! other mesh region.
+! Each facet has a master cell and a slave cell.
+! The slave cell lies in the slave mesh.
+! The four arrays have the same size.
+! Entry `i` of each array describes facet `i`.
 !
-! In this way, the `slaveCell` of a `meshFacet` is inside some other mesh.
-! The information of `slaveCell` number will be accessed through the
-! Halo of the mesh.
+! Use `Initiate` to allocate the arrays.
+! Use `DEALLOCATE` to free them.
 !
-! The `halo` of the mesh will be stored inside the instance of `Mesh_`
+! @note
+! `masterMesh` and `slaveMesh` are not set by `Initiate`.
+! Set them directly.
+! @endnote
 !
-! For each Halo (neighbouring mesh) we have an instance of obj_.
-! therefore, I have defined obj_ as the collection of
-! all meshfacets.
+! See also: [[MeshFacetData_Class:obj_Initiate]]
 
 TYPE MeshFacetData_
   INTEGER(I4B) :: masterMesh = 0
+  !! number of the master mesh; default 0
   INTEGER(I4B) :: slaveMesh = 0
+  !! number of the slave mesh; default 0
   INTEGER(I4B), ALLOCATABLE :: masterCellNumber(:)
+  !! cell number in the master mesh, one entry per facet
   INTEGER(I4B), ALLOCATABLE :: slaveCellNumber(:)
+  !! cell number in the slave mesh, one entry per facet
   INTEGER(I4B), ALLOCATABLE :: masterLocalFacetID(:)
+  !! local facet number in the master cell, one entry per facet
   INTEGER(I4B), ALLOCATABLE :: slaveLocalFacetID(:)
+  !! local facet number in the slave cell, one entry per facet
   ! CLASS( Halo_ ), POINTER :: halo => NULL()
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate1
+  !! Frees the four arrays
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
+  !! Displays the facet data
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Allocates the four arrays
   PROCEDURE, PUBLIC, PASS(obj) :: isInitiated => obj_isInitiated
+  !! Returns true if the arrays are allocated
   PROCEDURE, PUBLIC, PASS(obj) :: Size => obj_Size
+  !! Returns the number of facets
   ! PROCEDURE, PUBLIC, PASS( obj ) :: Set => MeshFacet_Set
   ! PROCEDURE, PUBLIC, PASS( obj ) :: Size => MeshFacet_Size
   ! PROCEDURE, PUBLIC, PASS( obj ) :: SetSlaveCellNumber => &
@@ -80,11 +96,22 @@ END TYPE MeshFacetData_
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-04-16
-! summary:  Deallocate the data stored in obj_
+! summary:  Frees the arrays of one `MeshFacetData_` object
+!
+! Frees `masterCellNumber`, `slaveCellNumber`, `masterLocalFacetID` and
+! `slaveLocalFacetID`, if they are allocated.
+! It does not change `masterMesh` and `slaveMesh`.
+!
+! Examples
+!
+! - [test 1](|classes|MeshFacetData/examples/Initiate_test_1.F90)
+!
+! See also: [[MeshFacetData_Class:obj_Deallocate2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate1(obj)
     CLASS(MeshFacetData_), INTENT(INOUT) :: obj
+    !! the object to free
   END SUBROUTINE obj_Deallocate1
 END INTERFACE
 
@@ -94,11 +121,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-04-16
-! summary:  Deallocate the data stored in obj_
+! summary:  Frees a vector of `MeshFacetData_` objects
+!
+! Frees the arrays of each element of `obj`.
+! Then it deallocates `obj` itself.
+! If `obj` is not allocated, it does nothing.
+!
+! Examples
+!
+! - [test 1](|classes|MeshFacetData/examples/MeshFacetDataDeallocate_test_1.F90)
+!
+! See also: [[MeshFacetData_Class:obj_Deallocate1]]
 
 INTERFACE MeshFacetDataDeallocate
   MODULE SUBROUTINE obj_Deallocate2(obj)
     TYPE(MeshFacetData_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! the vector to free; unallocated on return
   END SUBROUTINE obj_Deallocate2
 END INTERFACE MeshFacetDataDeallocate
 
@@ -106,14 +144,27 @@ END INTERFACE MeshFacetDataDeallocate
 !                                                Initaite@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 20 May 2022
-! summary: Initiate an instance of MeshFacetData
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-20
+! summary: Allocates the facet arrays for `n` facets
+!
+! Allocates `masterCellNumber`, `slaveCellNumber`, `masterLocalFacetID`
+! and `slaveLocalFacetID`, each of size `n`, and sets them to zero.
+! If the arrays exist already, it resizes them and sets them to zero.
+! It does not change `masterMesh` and `slaveMesh`.
+!
+! Examples
+!
+! - [test 1](|classes|MeshFacetData/examples/Initiate_test_1.F90)
+!
+! See also: [[MeshFacetData_Class:obj_Deallocate1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, n)
     CLASS(MeshFacetData_), INTENT(INOUT) :: obj
+    !! the object to initiate
     INTEGER(I4B), INTENT(IN) :: n
+    !! number of facets; zero or more
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -121,14 +172,27 @@ END INTERFACE
 !                                                Initaite@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 May 2022
-! summary: Returns true if MeshFacetData initiated
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-24
+! summary: Returns true if the object is initiated
+!
+! The object counts as initiated when `masterCellNumber` is allocated.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true if `obj` is initiated
+!
+! Examples
+!
+! - [test 1](|classes|MeshFacetData/examples/Initiate_test_1.F90)
+!
+! See also: [[MeshFacetData_Class:obj_Initiate]]
 
 INTERFACE
   MODULE FUNCTION obj_isInitiated(obj) RESULT(ans)
     CLASS(MeshFacetData_), INTENT(IN) :: obj
+    !! the object to test
     LOGICAL(LGT) :: ans
+    !! true if `obj` is initiated
   END FUNCTION obj_isInitiated
 END INTERFACE
 
@@ -136,14 +200,28 @@ END INTERFACE
 !                                                Initaite@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 24 May 2022
-! summary: Returns the size of MeshFacetData
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-24
+! summary: Returns the number of facets
+!
+! Returns the size of `masterCellNumber`.
+! Returns 0 if `masterCellNumber` is not allocated.
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of facets
+!
+! Examples
+!
+! - [test 1](|classes|MeshFacetData/examples/Initiate_test_1.F90)
+!
+! See also: [[MeshFacetData_Class:obj_Initiate]]
 
 INTERFACE
   MODULE FUNCTION obj_Size(obj) RESULT(ans)
     CLASS(MeshFacetData_), INTENT(IN) :: obj
+    !! the facet data
     INTEGER(I4B) :: ans
+    !! number of facets
   END FUNCTION obj_Size
 END INTERFACE
 
@@ -151,15 +229,25 @@ END INTERFACE
 !                                                          Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 20 May 2022
-! summary: Display mesh facet data
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-20
+! summary: Displays the facet data
+!
+! Prints `msg`, then `masterMesh` and `slaveMesh`.
+! Then it prints each array that is allocated.
+!
+! Examples
+!
+! - [test 1](|classes|MeshFacetData/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(MeshFacetData_), INTENT(IN) :: obj
+    !! the facet data to display
     CHARACTER(*), INTENT(IN) :: msg
+    !! title printed before the data
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output; default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 
