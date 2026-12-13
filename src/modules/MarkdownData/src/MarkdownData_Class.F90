@@ -34,31 +34,35 @@ PUBLIC :: MarkdownData_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: This user defined data type contains the markdown data
+! summary: Holds the frontmatter and the content of a markdown file
 !
-!# MarkdownData_
+! `MarkdownData_` stores a markdown file in two parts.
+! The frontmatter is the YAML block at the top of the file.
+! The content is the markdown text that follows it.
+! Both parts are `String` values.
+! The library uses this type to generate its documentation.
 !
-! This data types contains the data for markdown file. It is used for
-! auto documentation of easifem library.
+! Create an object with `Initiate`.
+! Read the parts with `GetFrontmatter` and `GetContent`.
 
 TYPE :: MarkdownData_
   PRIVATE
   TYPE(String) :: frontmatter
-  !! frontmatter of markdown file
+  !! YAML frontmatter of the markdown file
   TYPE(String) :: content
-  !! content of markdown file
+  !! markdown text that follows the frontmatter
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
-  !! Display the content of MarkdownData_
+  !! Displays the frontmatter and the content
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiate an instance of markdown data from agruments
+  !! Sets the frontmatter and the content from arguments
   PROCEDURE, PUBLIC, PASS(obj) :: GetFrontmatter => obj_GetFrontmatter
-  !! Get frontmatter
+  !! Returns the frontmatter
   PROCEDURE, PUBLIC, PASS(obj) :: GetContent => obj_GetContent
-  !! Get content
+  !! Returns the content
   PROCEDURE, PUBLIC, PASS(obj) :: Copy => obj_Copy
-  !! copy the content into markdown data
+  !! Copies another `MarkdownData_` into this one
 END TYPE MarkdownData_
 
 !----------------------------------------------------------------------------
@@ -67,11 +71,14 @@ END TYPE MarkdownData_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-03
-! summary: Data type for containing the pointer to MarkdownData_
+! summary: Holds a pointer to a `MarkdownData_` object
+!
+! Use this type to build arrays of pointers to `MarkdownData_` objects.
+! By default, the pointer points to nothing.
 
 TYPE :: MarkdownDataPointer_
   TYPE(MarkdownData_), POINTER :: ptr => NULL()
-  !! pointer to MarkdownData_
+  !! pointer to a `MarkdownData_` object
 END TYPE MarkdownDataPointer_
 
 !----------------------------------------------------------------------------
@@ -80,16 +87,23 @@ END TYPE MarkdownDataPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-03
-! summary: Display the content of MarkdownData
+! summary: Displays the frontmatter and the content
+!
+! First it prints `msg`.
+! Then it prints the frontmatter and the content, each with a label.
+!
+! Examples
+!
+! - [test 1](|classes|MarkdownData/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(MarkdownData_), INTENT(INOUT) :: obj
-    !! MarkdownData
+    !! the markdown data to display
     CHARACTER(*), INTENT(IN) :: msg
-    !! message
+    !! message printed before the data
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
-    !! unitno, default is standard output
+    !! unit number of the output; default is the standard output
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -99,20 +113,25 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-04
-! summary: Initiate an instance of MarkdownData from arguments
+! summary: Sets the frontmatter and the content from arguments
 !
-!# Initiate
+! This routine stores `frontmatter` and `content` in `obj`.
+! It removes leading and trailing blanks from both strings first.
 !
-! Initiate an instance of MarkdownData from agruments: frontmatter, and
-! content.
+! Examples
+!
+! - [test 1](|classes|MarkdownData/examples/Initiate_test_1.F90)
+!
+! See also: [[MarkdownData_:Copy]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, frontmatter, content)
     CLASS(MarkdownData_), INTENT(INOUT) :: obj
+    !! the markdown data to set
     TYPE(String), INTENT(IN) :: frontmatter
-    !! frontmatter of markdown file in yaml format
+    !! frontmatter of the markdown file, in YAML format
     TYPE(String), INTENT(IN) :: content
-    !! content of markdown data
+    !! markdown text that follows the frontmatter
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -122,12 +141,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-09
-! summary: Get the value of frontmatter
+! summary: Returns the frontmatter
+!
+! Returns:
+!   ans : TYPE(String) - a copy of the frontmatter
+!
+! Examples
+!
+! - [test 1](|classes|MarkdownData/examples/GetFrontmatter_test_1.F90)
+!
+! See also: [[MarkdownData_:GetContent]]
 
 INTERFACE
   MODULE FUNCTION obj_GetFrontmatter(obj) RESULT(ans)
     CLASS(MarkdownData_), INTENT(IN) :: obj
+    !! the markdown data
     TYPE(String) :: ans
+    !! the frontmatter
   END FUNCTION obj_GetFrontmatter
 END INTERFACE
 
@@ -137,12 +167,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-09
-! summary: Get the value of content
+! summary: Returns the content
+!
+! Returns:
+!   ans : TYPE(String) - a copy of the content
+!
+! Examples
+!
+! - [test 1](|classes|MarkdownData/examples/GetContent_test_1.F90)
+!
+! See also: [[MarkdownData_:GetFrontmatter]]
 
 INTERFACE
   MODULE FUNCTION obj_GetContent(obj) RESULT(ans)
     CLASS(MarkdownData_), INTENT(IN) :: obj
+    !! the markdown data
     TYPE(String) :: ans
+    !! the content
   END FUNCTION obj_GetContent
 END INTERFACE
 
@@ -152,12 +193,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-10
-! summary: Copy contents into MarkdownData
+! summary: Copies the data of another `MarkdownData_` into `obj`
+!
+! This routine replaces the frontmatter and the content of `obj` with
+! those of `obj2`.
+! It calls `Initiate`, so it also removes leading and trailing blanks.
+!
+! Examples
+!
+! - [test 1](|classes|MarkdownData/examples/Copy_test_1.F90)
+!
+! See also: [[MarkdownData_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Copy(obj, obj2)
     CLASS(MarkdownData_), INTENT(INOUT) :: obj
+    !! the object that receives the data
     CLASS(MarkdownData_), INTENT(IN) :: obj2
+    !! the object to copy from
   END SUBROUTINE obj_Copy
 END INTERFACE
 

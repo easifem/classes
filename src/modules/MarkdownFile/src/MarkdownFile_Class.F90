@@ -37,16 +37,18 @@ PUBLIC :: MarkdownFile_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-31
-! summary: Data type for MarkdownFile_
+! summary: Text file type with methods to write Markdown
 !
-!# MarkdownFile_
+! `MarkdownFile_` extends [[TxtFile_]]. It adds methods that write
+! Markdown elements: frontmatter, headings, code fences and lists.
+! All other file operations come from the parent type.
 !
-! MarkdownFile_ is a child of [TxtFile](../TxtFile). It handles
-! reading and writing markdown files.
+! Each method writes its element with the inherited `WRITE` method.
 
 TYPE, EXTENDS(TxtFile_) :: MarkdownFile_
   PRIVATE
   CHARACTER(3) :: frontmatterSep = "---"
+  !! separator that encloses the frontmatter
 
 CONTAINS
   PRIVATE
@@ -72,22 +74,31 @@ END TYPE MarkdownFile_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-09
-! summary: Write frontmatter to markdown file.
+! summary: Writes the frontmatter block to a Markdown file
 !
-!# WriteFrontMatter
+! Writes the frontmatter `val` to the file.
+! If `val` is empty, the method writes nothing.
 !
-! This method write frontmatter (given by val) to markdown file.
-! If frontmatter is empty then it will not write anything.
-! It will check if frontmatter starts with '---'. If there is not
-! frontmatter separator then will enclose the frontmatter between
-! frontmatter separator.
+! If `val` starts with `---`, the method writes it as it is.
+! Otherwise the method writes `---`, then `val`, then `---`.
+!
+! @note
+! When `val` starts with `---`, the method does not add a closing
+! `---`. The text in `val` must contain it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|MarkdownFile/examples/WriteFrontmatter_test_1.F90)
+!
+! See also: [[MarkdownFile_:WriteH1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_WriteFrontmatter(obj, val)
     CLASS(MarkdownFile_), INTENT(INOUT) :: obj
     !! markdown file
     TYPE(String), INTENT(IN) :: val
-    !! frontmatter
+    !! frontmatter text, with or without the `---` separators
   END SUBROUTINE obj_WriteFrontmatter
 END INTERFACE
 
@@ -97,18 +108,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-09
-! summary: Write h1 heading
+! summary: Writes a level 1 heading to a Markdown file
 !
-!# WriteH1
+! Writes the line `# val` to the file.
+! The method also writes a blank line before and after the heading.
 !
-! This method append val with `#` and write the line.
+! Examples
+!
+! - [test 1](|classes|MarkdownFile/examples/WriteH1_test_1.F90)
+!
+! See also: [[MarkdownFile_:WriteH2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_WriteH1(obj, val)
     CLASS(MarkdownFile_), INTENT(INOUT) :: obj
     !! markdown file
     TYPE(String), INTENT(IN) :: val
-    !! h1 heading
+    !! heading text, without the leading `#`
   END SUBROUTINE obj_WriteH1
 END INTERFACE
 
@@ -118,18 +134,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-09
-! summary: Write H2 heading
+! summary: Writes a level 2 heading to a Markdown file
 !
-!# WriteH2
+! Writes the line `## val` to the file.
+! The method also writes a blank line before and after the heading.
 !
-! This method append val with `##` and write the line.
+! Examples
+!
+! - [test 1](|classes|MarkdownFile/examples/WriteH2_test_1.F90)
+!
+! See also: [[MarkdownFile_:WriteH1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_WriteH2(obj, val)
     CLASS(MarkdownFile_), INTENT(INOUT) :: obj
     !! markdown file
     TYPE(String), INTENT(IN) :: val
-    !! H2 heading
+    !! heading text, without the leading `##`
   END SUBROUTINE obj_WriteH2
 END INTERFACE
 
@@ -139,18 +160,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-09
-! summary: Write the start of code fence
+! summary: Writes the opening line of a fenced code block
 !
-!# StartCodeFence
+! Writes a blank line, then the line "```lang" that opens a code block.
+! Close the block with [[MarkdownFile_:EndCodeFence]].
 !
-! This method write the start of code fence.
+! Examples
+!
+! - [test 1](|classes|MarkdownFile/examples/StartCodeFence_test_1.F90)
+!
+! See also: [[MarkdownFile_:EndCodeFence]]
 
 INTERFACE
   MODULE SUBROUTINE obj_StartCodeFence(obj, lang)
     CLASS(MarkdownFile_), INTENT(INOUT) :: obj
     !! markdown file
     CHARACTER(*), INTENT(IN) :: lang
-    !! code fence language
+    !! language name written after the opening fence, such as `fortran`
   END SUBROUTINE obj_StartCodeFence
 END INTERFACE
 
@@ -160,11 +186,15 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-09
-! summary: Write the end of code fence.
+! summary: Writes the closing line of a fenced code block
 !
-!# EndCodeFence
+! Writes the line "```" that closes a code block, then a blank line.
 !
-! This method write the end of code fence.
+! Examples
+!
+! - [test 1](|classes|MarkdownFile/examples/EndCodeFence_test_1.F90)
+!
+! See also: [[MarkdownFile_:StartCodeFence]]
 
 INTERFACE
   MODULE SUBROUTINE obj_EndCodeFence(obj)
@@ -179,18 +209,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-09
-! summary: Write a list entry
+! summary: Writes a list item to a Markdown file
 !
-!# WriteList
+! Writes the line `- val` to the file.
+! If `val` is empty, the method writes nothing.
 !
-! This method write a list entry, which starts with `-`.
+! Examples
+!
+! - [test 1](|classes|MarkdownFile/examples/WriteList_test_1.F90)
+!
+! See also: [[MarkdownFile_:WriteSublist]]
 
 INTERFACE
   MODULE SUBROUTINE obj_WriteList(obj, val)
     CLASS(MarkdownFile_), INTENT(INOUT) :: obj
     !! markdown file
     TYPE(String), INTENT(IN) :: val
-    !! list entry
+    !! text of the list item
   END SUBROUTINE obj_WriteList
 END INTERFACE
 
@@ -200,18 +235,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-09
-! summary: Write a sublist entry
+! summary: Writes a nested list item to a Markdown file
 !
-!# WriteList
+! Writes the line `  - val` to the file, indented by two spaces.
+! If `val` is empty, the method writes nothing.
 !
-! This method write a sublist entry, which starts with `-`.
+! Examples
+!
+! - [test 1](|classes|MarkdownFile/examples/WriteSublist_test_1.F90)
+!
+! See also: [[MarkdownFile_:WriteList]]
 
 INTERFACE
   MODULE SUBROUTINE obj_WriteSublist(obj, val)
     CLASS(MarkdownFile_), INTENT(INOUT) :: obj
     !! markdown file
     TYPE(String), INTENT(IN) :: val
-    !! list entry
+    !! text of the nested list item
   END SUBROUTINE obj_WriteSublist
 END INTERFACE
 
