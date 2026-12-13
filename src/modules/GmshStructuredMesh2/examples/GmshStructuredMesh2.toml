@@ -1,0 +1,24 @@
+# Input of ImportFromToml_test_1.F90 and ImportFromToml_test_2.F90
+
+# A 3 x 3 grid with all the options.
+# meshTypeOnAxis1 and coeffOnAxis1 have one value; it is used on
+# every segment of axis 1.
+[mesh]
+filename = "toml_mesh.msh"
+recombineAll = false
+pointsOnAxis1 = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [3.0, 0.0, 0.0]]
+pointsOnAxis2 = [[0.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 4.0, 0.0]]
+transfinitePointsOnAxis1 = [3, 5]
+transfinitePointsOnAxis2 = [2, 4]
+meshTypeOnAxis1 = ["Bump"]
+meshTypeOnAxis2 = ["Progression", "bump"]
+coeffOnAxis1 = [0.5]
+coeffOnAxis2 = [1.1, 0.2]
+
+# A 2 x 2 grid with the required keys only.
+[minimal]
+filename = "minimal.msh"
+pointsOnAxis1 = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]
+pointsOnAxis2 = [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+transfinitePointsOnAxis1 = [4]
+transfinitePointsOnAxis2 = [6]
