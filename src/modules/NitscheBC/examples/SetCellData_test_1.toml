@@ -1,0 +1,13 @@
+# Input file for SetCellData_test_1 and Deallocate_test_1.
+# One Nitsche condition on curve 1 (the bottom edge y = 0) of
+# very_small_quad4_mesh.h5. The domain is read in the test program.
+
+[[nitscheBC]]
+name = "bottom"
+idof = 1
+nodalValueType = "Constant"
+value = 1.0
+[nitscheBC.boundary]
+isSelectionByMeshID = true
+[nitscheBC.boundary.meshID]
+line = [1]

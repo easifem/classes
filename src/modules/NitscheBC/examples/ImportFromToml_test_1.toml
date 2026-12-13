@@ -4,7 +4,7 @@
 # (one face).
 
 [domain]
-filename = "../../ScalarField/examples/meshdata/square_3x2.h5"
+filename = "./meshdata/square_3x2.h5"
 totalMedium = 1
 
 [[nitscheBC]]
