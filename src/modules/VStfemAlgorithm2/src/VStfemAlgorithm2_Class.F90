@@ -34,14 +34,27 @@ PUBLIC :: VStfemAlgorithm2_
 
 !> author: Vikas Sharma
 ! date: 2025-12-12
-! summary:  Displacement based time discontinuous Galerkin algorithm
+! summary: Time discontinuous Galerkin algorithm with velocity unknowns
 !
-!# VStfemAlgorithm2_
+! This type holds the time-integration coefficients of a space-time finite
+! element algorithm. The unknowns are the velocity values at the time
+! nodes of one time element.
 !
+! The type adds no components to [[AbstractStfemAlgorithm2_]].
+! Call `Initiate` before use. It fills the matrices `kt` and `mt`, the
+! arrays `dis`, `vel` and `acc`, and the coefficients `massMatCoeff`,
+! `dampMatCoeff`, `stiffMatCoeff` and `forceCoeff`.
+!
+! Examples
+!
+! - [test 1](|classes|VStfemAlgorithm2/examples/Initiate_test_1.F90)
+!
+! See also: [[AbstractStfemAlgorithm2_]]
 
 TYPE, EXTENDS(AbstractStfemAlgorithm2_) :: VStfemAlgorithm2_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Initiates the algorithm from the time shape data
 END TYPE VStfemAlgorithm2_
 
 !----------------------------------------------------------------------------
@@ -50,15 +63,42 @@ END TYPE VStfemAlgorithm2_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-21
-! summary: Initiate VStfemAlgorithm2
+! summary: Initiates the algorithm from the time shape data
 !
-! Initiate VStfemAlgorithm2. Default value of scalingOpt is "M"
+! This routine sets up `obj` for one time element.
+!
+! 1. It marks `obj` as initiated.
+! 2. It sets `nrow` and `ncol` to the number of time nodes, `elemsd%nns`.
+! 3. It allocates the data of `obj`.
+! 4. It computes the coefficients for the chosen scaling.
+! 5. It sets the zero flags of the coefficients.
+!
+! The scaling multiplies the equation from the left by a matrix. The
+! option `scalingOpt` selects it.
+!
+! - `"M"` uses the inverse of `mt`, so `massMatCoeff` is the identity.
+!   This is the default.
+! - `"K"` makes `stiffMatCoeff` the identity.
+! - `"I"` uses the identity matrix, so `forceCoeff` is the identity.
+!
+! Any other value behaves like `"M"`. The routine converts a lower case
+! letter to upper case.
+!
+! If `scalingOpt` is absent, `obj%scalingOpt` keeps its current value.
+! A new object has the value `"M"`.
+!
+! Examples
+!
+! - [test 1](|classes|VStfemAlgorithm2/examples/Initiate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, elemsd, facetElemsd, scalingOpt)
     CLASS(VStfemAlgorithm2_), INTENT(INOUT) :: obj
+    !! the algorithm to initiate
     TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
+    !! shape data of the time element and of its facets
     CHARACTER(1), OPTIONAL, INTENT(IN) :: scalingOpt
+    !! scaling option, "M", "K" or "I"; default is the current value
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
