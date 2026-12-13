@@ -1,0 +1,37 @@
+[plot]
+filename = "my_plot"
+output = "my_plot.png"
+commandline = "gnuplot"
+options = ["set grid", "set key left"]
+scripts = ["plot sin(x)"]
+useDefaultPreset = false
+runAfterWrite = false
+pauseAfterDraw = true
+
+[plot.term]
+termType = "pngcairo"
+termSize = [800, 600]
+termFont = "Arial"
+termFontSize = 12
+
+[plot.x.label]
+text = "time"
+color = "red"
+fontname = "Arial"
+fontsize = 14
+rotate = 45
+
+[plot.x.tick]
+plotScale = "log"
+logBase = 2
+lims = [1.0, 100.0]
+
+[plot.plotOpts]
+dataStyle = "lines"
+dataScale = ["1.0", "2.0"]
+
+[plot.splotOpts]
+fill = true
+numLevels = 5
+levels = [0.0, 0.5, 1.0]
+paletteName = "viridis"
