@@ -1,0 +1,13 @@
+# Input for GetValue_test_2.F90, GetValue__test_1.F90 and
+# TomlArrayLength_test_1.F90
+ivec = [1, 2, 3]
+rvec = [1.5, 2.5, 3.5]
+iscalar = 7
+rscalar = 4.5
+empty = []
+ivecTxt = "GetValue_test_2_ivec.txt"
+rvecTxt = "GetValue_test_2_rvec.txt"
+ivecCsv1 = "GetValue_test_2_v1.csv"
+ivecCsv2 = "GetValue_test_2_v2.csv"
+ivecCsv3 = "GetValue_test_2_v3.csv"
+rvecCsv3 = "GetValue_test_2_rv3.csv"

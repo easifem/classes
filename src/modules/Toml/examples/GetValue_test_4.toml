@@ -1,0 +1,6 @@
+# Input for GetValue_test_4.F90 and GetValue__test_3.F90
+names = ["a", "bb", "ccc"]
+name = "solo"
+grid = [["a", "b", "c"], ["d", "e", "f"]]
+flags = [true, false, true]
+flag = false

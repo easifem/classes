@@ -1,0 +1,4 @@
+# integer vector, one value per line
+10
+20
+30
