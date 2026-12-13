@@ -5,7 +5,7 @@
 # Time: order 1 Lagrange, two DOFs.
 
 [domain]
-filename = "../../STScalarField/examples/meshdata/square_3x2.h5"
+filename = "./meshdata/square_3x2.h5"
 totalMedium = 1
 
 [u]
