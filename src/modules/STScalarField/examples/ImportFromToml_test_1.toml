@@ -1,0 +1,58 @@
+# Input file for ImportFromToml_test_1.F90.
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements,
+# six nodes. Space: order 1 Lagrange, six DOFs.
+# [w] has no time FEDOF: timeCompo = 3 is read from the table.
+# [x] has a time FEDOF of order 1 (two DOFs): timeCompo = 2 comes from
+# the time FEDOF, the key timeCompo = 3 is not used.
+
+[domain]
+filename = "./meshdata/square_3x2.h5"
+totalMedium = 1
+
+[w]
+name = "w"
+engine = "NATIVE_SERIAL"
+fieldType = "Normal"
+timeCompo = 3
+fedofName = "space"
+geofedofName = "geofedof"
+
+[w.geofedof]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+
+[w.space]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+order = 1
+scaleForQuadOrder = 2
+quadOptName = "quadOpt"
+
+[w.space.quadOpt]
+isHomogeneous = true
+quadratureType = "GaussLegendre"
+
+[x]
+name = "x"
+engine = "NATIVE_SERIAL"
+fieldType = "Normal"
+timeCompo = 3
+fedofName = "space"
+geofedofName = "geofedof"
+timefedofName = "time"
+
+[x.time]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+order = 1
+scaleForQuadOrder = 2
+quadOptName = "quadOpt"
+
+[x.time.quadOpt]
+quadratureType = "GaussLegendre"

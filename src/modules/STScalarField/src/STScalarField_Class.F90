@@ -16,7 +16,16 @@
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-06-28
-! summary: Space-time scalar field data type is defined
+! summary: Space-time scalar field
+!
+! This module defines [[STScalarField_]], a scalar field for
+! space-time finite elements. The field has one space component and
+! several time components. It stores its values in a node field.
+!
+! The module also defines `STScalarFieldPointer_`, the helper
+! `STScalarFieldDeallocate` and the helper `STScalarFieldSafeAllocate`.
+!
+! See also: [[STScalarField_]]
 
 MODULE STScalarField_Class
 USE AbstractDomain_Class, ONLY: AbstractDomain_
@@ -61,45 +70,50 @@ PUBLIC :: STScalarFieldSafeAllocate
 ! date: 2021-06-25
 ! summary: Space-time scalar field
 !
-! A space-time scalar field has one physical variable with one space
-! component and timeCompo time components. For a space-time finite
-! element, timeCompo is the number of DOFs of the time element
-! (timefedof); for example two for order 1 Lagrange in time.
+! A space-time scalar field has one physical variable. It has one space
+! component and `timeCompo` time components.
 !
-! The values are stored in the vector of AbstractNodeField_ in the DOF
-! storage format: first the values of all space DOFs of time component
-! 1, then those of time component 2, and so on. The value of space DOF
-! i (the node number for order 1 Lagrange) and time component a is
-! entry (a - 1) * tNodes + i, where tNodes is the number of space DOFs
-! of fedof. idofs = [1, ..., timeCompo] are the DOF numbers of the time
-! components in the DOF object.
+! `timeCompo` is the number of DOFs of the time element `timefedof`.
+! For order 1 Lagrange in time, it is two.
 !
-! The values are set by Set, SetByFunction, SetFromScalarField, the
-! boundary condition methods (ApplyDirichletBC, ...) and the methods
-! of AbstractNodeField_, and they are read by Get, GetFEVariable and
-! SetToScalarField.
+! The field keeps its values in the vector of [[AbstractNodeField_]]. It
+! uses the DOF storage format. The vector holds first the values of
+! all space DOFs for time component 1. Then it holds those for time
+! component 2, and so on.
 !
-! Bindings without PUBLIC are private (PRIVATE after CONTAINS); the
-! Set and Get generics are the API.
+! Let `tNodes` be the number of space DOFs of `fedof`. The value of
+! space DOF `i` at time component `a` is entry `(a - 1) * tNodes + i`.
+! For order 1 Lagrange, the space DOF `i` is the node number `i`.
 !
-! See also: [[ScalarField_]], [[AbstractNodeField_]],
-! [[STScalarFieldLis_]]
+! You set the values with `Set`, `SetByFunction` and
+! `SetFromScalarField`. The boundary condition methods, such as
+! `ApplyDirichletBC`, and the methods of [[AbstractNodeField_]] also
+! change them. You read the values with `Get`, `GetFEVariable` and
+! `SetToScalarField`.
+!
+! @note
+! The specific bindings of the generics `Set`, `Get`,
+! `ApplyDirichletBC` and `ApplyBodySource`, such as `Set1`, are
+! private. Call them through the generic.
+! @endnote
+!
+! See also: [[ScalarField_]], [[AbstractNodeField_]]
 
 TYPE, EXTENDS(AbstractNodeField_) :: STScalarField_
   INTEGER(I4B), PUBLIC :: timeCompo = 0_I4B
-  !! number of time components (DOFs of the time element)
+  !! number of time components, the DOFs of the time element
   INTEGER(I4B), ALLOCATABLE :: idofs(:)
-  !! DOF numbers of the time components, idofs = [1, ..., timeCompo]
+  !! DOF numbers of the time components, `[1, ..., timeCompo]`
 CONTAINS
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate1 => obj_Initiate1
   !! Initiate by copying another node field
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate2 => obj_Initiate2
-  !! Initiate an instance of STScalarField_ by passing arguments
+  !! Initiate an instance of `STScalarField_` by passing arguments
   GENERIC, PUBLIC :: Initiate => Initiate2
   !! Generic method to initiate a space-time scalar field
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-  !! Deallocate the data stored inside the STScalarField_ object
+  !! Deallocate the data stored inside the `STScalarField_` object
   FINAL :: obj_Final
   !! Finalizer
 
@@ -107,11 +121,11 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
   !! Initiate a space-time scalar field from a toml table
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
-  !! Display the content of STScalarField_
+  !! Display the content of `STScalarField_`
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-  !! Import the content of STScalarField_ from an HDF5 file
+  !! Import the content of `STScalarField_` from an HDF5 file
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-  !! Export the content of STScalarField_ to an HDF5 file
+  !! Export the content of `STScalarField_` to an HDF5 file
 
   ! @SetMethods
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set1 => obj_Set1
@@ -139,7 +153,7 @@ CONTAINS
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set12 => obj_Set12
   !! Set all entries to one value
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set13 => obj_Set13
-  !! Copy another space-time scalar field, CALL obj%Set(VALUE=...)
+  !! Copy another space-time scalar field, `CALL obj%Set(VALUE=...)`
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set14 => obj_Set14
   !! obj = [obj +] scale * VALUE, VALUE of any engine
   GENERIC, PUBLIC :: Set => Set1, Set2, Set3, Set4, Set5, Set6, &
@@ -208,17 +222,26 @@ CONTAINS
   ! @SurfaceNBCMethods
   PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: ApplySurfaceNeumannBC => &
     obj_ApplySurfaceNeumannBC
-  !! Apply Surface neumann boundary condition
+  !! Add the load of the surface Neumann boundary conditions
 
   ! @PointNBCMethods
   PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: ApplyPointNeumannBC => &
     obj_ApplyPointNeumannBC
-  !! Apply point neumann boundary condition
+  !! Add the load of the point Neumann boundary conditions
 END TYPE STScalarField_
 
 !----------------------------------------------------------------------------
 !                                                     STScalarFieldPointer_
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a space-time scalar field
+!
+! This type wraps a pointer to [[STScalarField_]]. Use it to build
+! arrays of pointers to space-time scalar fields.
+!
+! See also: [[STScalarField_]]
 
 TYPE :: STScalarFieldPointer_
   CLASS(STScalarField_), POINTER :: ptr => NULL()
@@ -233,12 +256,20 @@ END TYPE STScalarFieldPointer_
 ! date: 2023-03-29
 ! summary: Initiate by copying another node field
 !
-! The node field data of obj2 (name, engine, sizes, DOF data, FEDOF and
-! boundary condition pointers, values) are copied by
-! AbstractNodeFieldInitiate. When obj2 is a STScalarField_, timeCompo
-! and idofs are copied as well.
+! Initiates `obj` as a copy of the node field `obj2`.
+! If `obj` is already initiated, the routine deallocates it first.
 !
-! See also: [[obj_Initiate2]] (contains an example)
+! The copy covers the name, engine, sizes, DOF data, FEDOF pointers,
+! boundary condition pointers and values of `obj2`.
+! If `obj2` is a `STScalarField_`, the routine copies `timeCompo` and
+! `idofs` too.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/Initiate_test_1.F90)
+!   copy of a field with `copyFull`
+!
+! See also: [[obj_Initiate2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate1( &
@@ -246,13 +277,13 @@ INTERFACE
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field to be initiated
     CLASS(AbstractField_), INTENT(INOUT) :: obj2
-    !! It should be a child of AbstractNodeField_
+    !! node field to copy, a child of `AbstractNodeField_`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: copyFull
-    !! passed to AbstractNodeFieldInitiate
+    !! passed to `AbstractNodeField_` `Initiate`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: copyStructure
-    !! passed to AbstractNodeFieldInitiate
+    !! passed to `AbstractNodeField_` `Initiate`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: usePointer
-    !! passed to AbstractNodeFieldInitiate
+    !! passed to `AbstractNodeField_` `Initiate`
   END SUBROUTINE obj_Initiate1
 END INTERFACE
 
@@ -262,97 +293,33 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-19
-! summary: Initiates by passing arguments
+! summary: Initiates a space-time scalar field by passing arguments
 !
-! obj is deallocated first. timeCompo is the total number of DOFs of
-! timefedof when timefedof is present and initiated, otherwise it is
-! timeCompo (an error is raised in debug mode if it is missing).
-! idofs is set to [1, ..., timeCompo]. The node field has one physical
-! variable (named by the first character of name), one space
-! component, timeCompo time components and fedof%GetTotalDOF() space
-! DOFs, so its size is fedof%GetTotalDOF() * timeCompo.
+! Initiates `obj` with one physical variable and one space component.
+! If `obj` is already initiated, the routine deallocates it first.
 !
-! ImportFromToml calls this method; the TimeFEDOF is made from the
-! table named by timefedofName.
+! The number of time components, `timeCompo`, comes from one of two
+! sources.
+!
+! 1. If `timefedof` is present and initiated, `timeCompo` is the total
+!    DOF of `timefedof`.
+! 2. Otherwise `timeCompo` is the argument `timeCompo`.
+!
+! The array `idofs` becomes `[1, ..., timeCompo]`.
+! The size of the field is `fedof%GetTotalDOF() * timeCompo`.
+! The first character of `name` names the physical variable.
+!
+! @note
+! In debug mode, the routine raises an error if it needs `timeCompo`
+! and `timeCompo` is missing.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
+! - [test 1](|classes|STScalarField/examples/Initiate_test_1.F90)
+!   with `timefedof` and with `timeCompo`
 !
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u, v, w, c
-! REAL(DFP) :: found(12), want(12)
-! INTEGER(I4B) :: ii, tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-!
-! ! Test 1: field from the toml file
-! CALL OK(u%IsInitiated(), "u: IsInitiated")
-! CALL OK(u%timeCompo .EQ. 2, "u: timeCompo")
-! CALL OK(u%SIZE() .EQ. 12, "u: Size")
-! CALL OK(u%GetTotalPhysicalVars() .EQ. 1, "u: one physical variable")
-!
-! ! Test 2: timeCompo from timefedof
-! BLOCK
-!   CALL v%Initiate(NAME="v", engine="NATIVE_SERIAL", fedof=fedof, &
-!                   geofedof=geofedof, timefedof=timefedof)
-!   CALL OK(v%timeCompo .EQ. timefedof%GetTotalDOF(), &
-!           "v: timeCompo = time DOF")
-!   CALL OK(v%SIZE() .EQ. fedof%GetTotalDOF() * v%timeCompo, &
-!           "v: Size = space DOF * timeCompo")
-! END BLOCK
-!
-! ! Test 3: timeCompo given without timefedof
-! BLOCK
-!   CALL w%Initiate(NAME="w", engine="NATIVE_SERIAL", fedof=fedof, &
-!                   geofedof=geofedof, timeCompo=3)
-!   CALL OK(w%timeCompo .EQ. 3, "w: timeCompo")
-!   CALL OK(w%SIZE() .EQ. 18, "w: Size")
-! END BLOCK
-!
-! ! Test 4: copy of u, with its values
-! BLOCK
-!   want = [(REAL(ii, DFP), ii=1, 12)]
-!   CALL u%SetMultiple(istart=1, iend=12, stride=1, VALUE=want)
-!   CALL c%Initiate(obj2=u, copyFull=math%yes)
-!   CALL OK(c%timeCompo .EQ. u%timeCompo, "copy: timeCompo")
-!   CALL OK(c%SIZE() .EQ. u%SIZE(), "copy: Size")
-!   CALL c%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, &
-!                      tsize=tsize)
-!   CALL OK(ALL(ABS(found - want) .LT. tol), "copy: values")
-! END BLOCK
-!
-! CALL c%DEALLOCATE()
-! CALL w%DEALLOCATE()
-! CALL v%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate1]]
+! See also: [[obj_Initiate1]], [[obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate2(obj, name, engine, fedof, geofedof, &
@@ -369,24 +336,21 @@ INTERFACE
     CLASS(FEDOF_), TARGET, INTENT(IN) :: geofedof
     !! FEDOF of the geometry
     INTEGER(I4B), INTENT(IN), OPTIONAL :: fieldType
-    !! field type, default is FIELD_TYPE_NORMAL
-    !! following options are available
-    !! FIELD_TYPE_NORMAL
-    !! FIELD_TYPE_CONSTANT
+    !! field type, default `FIELD_TYPE_NORMAL`
+    !! options are `FIELD_TYPE_NORMAL` and `FIELD_TYPE_CONSTANT`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: comm
-    !! communication group
-    !! Only needed for parallel environment
+    !! communication group, used in a parallel environment
     INTEGER(I4B), INTENT(IN), OPTIONAL :: local_n
-    !! local size of field on each processor
-    !! Only needed for parallel environment
+    !! local size of the field on each processor,
+    !! used in a parallel environment
     INTEGER(I4B), INTENT(IN), OPTIONAL :: global_n
-    !! global size of field on distributed on processors
-    !! Only needed for parallel environment
+    !! global size of the field over all processors,
+    !! used in a parallel environment
     INTEGER(I4B), INTENT(IN), OPTIONAL :: timeCompo
-    !! number of time components, used when timefedof is not present
+    !! number of time components, used when `timefedof` is absent
     !! or not initiated
     CLASS(TimeFEDOF_), TARGET, INTENT(IN), OPTIONAL :: timefedof
-    !! FEDOF in time; if it is initiated, timeCompo is its total DOF
+    !! FEDOF in time; if initiated, `timeCompo` is its total DOF
   END SUBROUTINE obj_Initiate2
 END INTERFACE
 
@@ -396,12 +360,16 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-06-25
-! summary: Deallocate the data stored inside the STScalarField_ obj
+! summary: Deallocate the data stored inside a space-time scalar field
 !
-! timeCompo is set to zero, idofs is deallocated and the node field
-! data are deallocated by AbstractNodeFieldDeallocate.
+! Sets `timeCompo` to zero, frees `idofs` and frees the data of the
+! parent node field.
 !
-! See also: [[obj_Initiate2]] (contains an example)
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/Deallocate_test_1.F90)
+!
+! See also: [[obj_Initiate2]]
 
 INTERFACE STScalarFieldDeallocate
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -418,9 +386,22 @@ END INTERFACE STScalarFieldDeallocate
 ! date: 2024-09-25
 ! summary: Safely allocate a vector of STScalarFieldPointer_
 !
-! obj is allocated with newsize entries if it is not allocated. If its
-! size is less than newsize, it is deallocated (STScalarFieldDeallocate)
-! and allocated again with newsize entries. Otherwise nothing is done.
+! Makes sure `obj` has at least `newsize` entries.
+!
+! 1. If `obj` is not allocated, it is allocated with `newsize` entries.
+! 2. If `obj` has fewer than `newsize` entries, it is deallocated and
+!    allocated again with `newsize` entries.
+! 3. Otherwise `obj` is not changed.
+!
+! @note
+! In case 2, the old entries are lost.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/STScalarFieldSafeAllocate_test_1.F90)
+!
+! See also: [[obj_Deallocate_ptr_vector]]
 
 INTERFACE STScalarFieldSafeAllocate
   MODULE SUBROUTINE obj_STScalarFieldSafeAllocate1(obj, newsize)
@@ -439,7 +420,14 @@ END INTERFACE STScalarFieldSafeAllocate
 ! date: 2024-09-25
 ! summary: Deallocate a vector of STScalarFieldPointer_
 !
-! Each associated field is deallocated, then obj is deallocated.
+! Deallocates each field that an entry of `obj` points to.
+! Then it deallocates `obj`.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/Deallocate_test_1.F90)
+!
+! See also: [[obj_Deallocate]]
 
 INTERFACE STScalarFieldDeallocate
   MODULE SUBROUTINE obj_Deallocate_ptr_vector(obj)
@@ -454,7 +442,10 @@ END INTERFACE STScalarFieldDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-06-25
-! summary: Finalizer, calls Deallocate
+! summary: Finalizer, deallocates the field
+!
+! The compiler calls this routine when a `STScalarField_` is finalized.
+! It does the same as [[obj_Deallocate]].
 !
 ! See also: [[obj_Deallocate]]
 
@@ -473,55 +464,29 @@ END INTERFACE
 ! date: 2026-11-15
 ! summary: Initiate a space-time scalar field from a toml table
 !
-! Reads name, engine, fieldType and timeCompo from table, initiates
-! fedof, geofedof (and timefedof, if present) from table if they are not
-! initiated, and calls [[obj_Initiate2]]. Then the boundary conditions
-! are read from table.
-! The key spaceCompo is not used.
+! Initiates the field from the toml table `table`.
 !
-! The other ImportFromToml methods (from a file, or from a table
-! name) of AbstractNodeField_ call this method.
+! 1. It reads `name`, `engine`, `fieldType` and `timeCompo` from `table`.
+! 2. It initiates `fedof`, `geofedof` and `timefedof` from `table`, if
+!    they are not initiated yet.
+! 3. It initiates the field with [[obj_Initiate2]].
+! 4. It reads the boundary conditions from `table`.
+!
+! The key `spaceCompo` is not used.
+!
+! @note
+! In debug mode, an error is raised if `table` has no `timeCompo` and
+! `timefedof` is not present.
+! @endnote
+!
+! The ImportFromToml methods of `AbstractNodeField_` that read a file or
+! a table name call this method.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
+! - [test 1](|classes|STScalarField/examples/ImportFromToml_test_1.F90)
 !
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarField_test.toml"
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u
-!
-! CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-!
-! CALL OK(u%IsInitiated(), "IsInitiated")
-! CALL OK(u%Size() .EQ. timefedof%GetTotalDOF() * fedof%GetTotalDOF(), &
-!         "Size")
-!
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate2]],
-! [[AbstractNodeField_:obj_ReadOptsFromToml]]
+! See also: [[obj_Initiate2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, fedof, geofedof, &
@@ -534,8 +499,8 @@ INTERFACE
     !! FEDOF of the field and of the geometry, initiated from table
     !! if they are not initiated
     CLASS(TimeFEDOF_), TARGET, OPTIONAL, INTENT(INOUT) :: timefedof
-    !! FEDOF in time, initiated from table if it is not initiated;
-    !! if it is not present, timeCompo is read from table
+    !! FEDOF in time, initiated from table if it is not initiated.
+    !! If it is absent, `timeCompo` is read from table.
     CLASS(AbstractDomain_), OPTIONAL, TARGET, INTENT(IN) :: dom
     !! domain, needed when fedof or geofedof is not initiated
   END SUBROUTINE obj_ImportFromToml1
@@ -549,7 +514,12 @@ END INTERFACE
 ! date: 2021-06-26
 ! summary: Display the content of [[STScalarField_]]
 !
-! Displays the node field (AbstractNodeFieldDisplay) and timeCompo.
+! Prints the node field data, then `timeCompo`, to the unit `unitno`.
+! The message `msg` is printed first.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
@@ -570,105 +540,23 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Import the field from an HDF5 file
 !
-! Reads a field written by [[obj_Export]]. The node field data
-! (DOF, size and values) are read by AbstractNodeFieldImport; the FEDOFs
-! and the TimeFEDOF are given as arguments. Then timeCompo is read from
-! group/IntR0/timeCompo and idofs from group/IntR1/idofs. In debug mode
-! an error is raised if one of these datasets is missing.
+! Reads a field written by [[obj_Export]] from the group `group` of
+! the HDF5 file `hdf5`.
+! If `obj` is already initiated, it is deallocated first.
+!
+! 1. It reads the node field data (DOF, size and values).
+!    The FEDOFs and the TimeFEDOF are not stored in the file.
+!    Pass them as arguments.
+! 2. It reads `timeCompo` from `group/IntR0/timeCompo`.
+! 3. It reads `idofs` from `group/IntR1/idofs`.
+!
+! @note
+! In debug mode, an error is raised if one of these datasets is missing.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE HDF5File_Class, ONLY: HDF5File_
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarField_test.toml"
-! CHARACTER(*), PARAMETER :: filename = "Import_test_1.h5"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u, y, z
-! TYPE(HDF5File_) :: h5
-! REAL(DFP) :: src(12), found(12)
-! INTEGER(I4B) :: ii, tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-! CALL z%Initiate(NAME="z", engine="NATIVE_SERIAL", fedof=fedof, &
-!                 geofedof=geofedof, timefedof=timefedof)
-!
-! src = [(REAL(ii, DFP), ii=1, 12)]
-! CALL u%SetMultiple(istart=1, iend=12, stride=1, VALUE=src)
-! CALL z%SetMultiple(istart=1, iend=12, stride=1, VALUE=-src)
-!
-! CALL h5%Initiate(filename=filename, mode="NEW")
-! CALL h5%OPEN()
-! CALL u%Export(hdf5=h5, group="/u")
-! CALL z%Export(hdf5=h5, group="/z")
-! CALL h5%DEALLOCATE()
-!
-! CALL h5%Initiate(filename=filename, mode="READ")
-! CALL h5%OPEN()
-!
-! ! Test 1: timeCompo, idofs and size of the imported field
-! BLOCK
-!   CALL y%IMPORT(hdf5=h5, group="/u", fedof=fedof, geofedof=geofedof, &
-!                 timefedof=timefedof)
-!   CALL OK(y%IsInitiated(), "Import: IsInitiated")
-!   CALL OK(y%timeCompo .EQ. 2, "Import: timeCompo")
-!   CALL OK(ALL(y%idofs .EQ. [1, 2]), "Import: idofs")
-!   CALL OK(y%SIZE() .EQ. 12, "Import: Size")
-! END BLOCK
-!
-! ! Test 2: values, and Get by node (value (I, a) has index (a-1)*6 + I)
-! BLOCK
-!   CALL y%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, &
-!                      tsize=tsize)
-!   CALL OK(ALL(ABS(found - src) .LT. tol), "Import: values")
-!   CALL y%Get(VALUE=found, tsize=tsize, globalNode=3)
-!   CALL OK(tsize .EQ. 2 .AND. &
-!           ALL(ABS(found(1:2) - [3.0_DFP, 9.0_DFP]) .LT. tol), &
-!           "Import: Get node")
-! END BLOCK
-!
-! ! Test 3: import into an initiated field, from another group
-! BLOCK
-!   CALL y%IMPORT(hdf5=h5, group="/z", fedof=fedof, geofedof=geofedof, &
-!                 timefedof=timefedof)
-!   CALL OK(y%timeCompo .EQ. 2 .AND. y%SIZE() .EQ. 12, &
-!           "Import again: timeCompo, Size")
-!   CALL y%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, &
-!                      tsize=tsize)
-!   CALL OK(ALL(ABS(found + src) .LT. tol), "Import again: values")
-! END BLOCK
-!
-! CALL h5%DEALLOCATE()
-!
-! CALL z%DEALLOCATE()
-! CALL y%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! Full example: src/modules/STScalarField/examples/Import_test_1.F90
+! - [test 1](|classes|STScalarField/examples/Import_test_1.F90)
 !
 ! See also: [[obj_Export]]
 
@@ -700,86 +588,17 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Export the field to an HDF5 file
 !
-! Writes the node field data in group (AbstractNodeFieldExport),
-! timeCompo in group/IntR0/timeCompo and idofs in group/IntR1/idofs.
-! The field can be read back by [[obj_Import]].
+! Writes the field to the group `group` of the HDF5 file `hdf5`.
+!
+! 1. It writes the node field data (DOF, size and values) in `group`.
+! 2. It writes `timeCompo` in `group/IntR0/timeCompo`.
+! 3. It writes `idofs` in `group/IntR1/idofs`.
+!
+! [[obj_Import]] reads the field back.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE HDF5File_Class, ONLY: HDF5File_
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarField_test.toml"
-! CHARACTER(*), PARAMETER :: filename = "Export_test_1.h5"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u, y
-! TYPE(HDF5File_) :: h5
-! REAL(DFP) :: src(12), found(12)
-! INTEGER(I4B) :: ii, tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-!
-! src = [(REAL(ii, DFP), ii=1, 12)]
-! CALL u%SetMultiple(istart=1, iend=12, stride=1, VALUE=src)
-!
-! CALL h5%Initiate(filename=filename, mode="NEW")
-! CALL h5%OPEN()
-! CALL u%Export(hdf5=h5, group="/u")
-! CALL h5%DEALLOCATE()
-!
-! CALL h5%Initiate(filename=filename, mode="READ")
-! CALL h5%OPEN()
-! CALL y%IMPORT(hdf5=h5, group="/u", fedof=fedof, geofedof=geofedof, &
-!               timefedof=timefedof)
-! CALL h5%DEALLOCATE()
-!
-! ! Test 1: data of the field
-! CALL OK(y%IsInitiated(), "Import: IsInitiated")
-! CALL OK(y%timeCompo .EQ. 2, "Import: timeCompo")
-! CALL OK(y%SIZE() .EQ. 12, "Import: Size")
-!
-! ! Test 2: values
-! BLOCK
-!   CALL y%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, &
-!                      tsize=tsize)
-!   CALL OK(ALL(ABS(found - src) .LT. tol), "Import: values")
-! END BLOCK
-!
-! ! Test 3: Get by node on the imported field
-! BLOCK
-!   found = 0.0_DFP
-!   CALL y%Get(VALUE=found, tsize=tsize, globalNode=3)
-!   CALL OK(tsize .EQ. 2, "Import: Get node, tsize")
-!   CALL OK(ALL(ABS(found(1:2) - [3.0_DFP, 9.0_DFP]) .LT. tol), &
-!           "Import: Get node, values")
-! END BLOCK
-!
-! CALL y%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|STScalarField/examples/Export_test_1.F90)
 !
 ! See also: [[obj_Import]]
 
@@ -802,95 +621,26 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Set all time components of one node
 !
-! VALUE(a) is the value of time component a at globalNode,
-! SIZE(VALUE) = obj%timeCompo. The entries become scale * VALUE, or
-! scale * VALUE is added when addContribution is true (SetMultiple with
-! the indices of the node). In debug mode an error is raised if obj is
-! not initiated, is a constant field, or SIZE(VALUE) is not timeCompo.
+! Sets the values of all time components at the node `globalNode`.
+! `VALUE(a)` is the value of time component `a`.
+!
+! By default, each entry becomes `scale * VALUE(a)`.
+! If `addContribution` is true, it adds `scale * VALUE(a)` to the
+! current entry instead.
+!
+! @note
+! `islocal` must be true. In debug mode, any other value raises an error.
+! @endnote
+!
+! In debug mode, the routine also raises an error in three cases.
+! The field `obj` is not initiated.
+! The field `obj` is a constant field.
+! `SIZE(VALUE)` differs from `obj%timeCompo`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u
-! REAL(DFP) :: found(12), val
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-!
-! ! Test 1: all entries to one value
-! BLOCK
-!   CALL u%Set(VALUE=1.0_DFP)
-!   CALL u%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, &
-!                      tsize=tsize)
-!   CALL OK(ALL(ABS(found - 1.0_DFP) .LT. tol), "Set all")
-! END BLOCK
-!
-! ! Test 2: all time components of one node
-! BLOCK
-!   CALL u%Set(globalNode=2, islocal=math%yes, VALUE=[5.0_DFP, 6.0_DFP])
-!   CALL u%Get(VALUE=found, tsize=tsize, globalNode=2)
-!   CALL OK(ALL(ABS(found(1:2) - [5.0_DFP, 6.0_DFP]) .LT. tol), &
-!           "Set node")
-!   ! DOF format: node 2 is entry 2 (time 1) and entry 8 (time 2)
-!   CALL u%GetMultiple(indx=[2, 8], VALUE=found, tsize=tsize)
-!   CALL OK(ALL(ABS(found(1:2) - [5.0_DFP, 6.0_DFP]) .LT. tol), &
-!           "Set node: DOF format")
-!
-!   CALL u%Set(globalNode=2, islocal=math%yes, VALUE=[1.0_DFP, 1.0_DFP], &
-!              scale=2.0_DFP, addContribution=math%yes)
-!   CALL u%Get(VALUE=found, tsize=tsize, globalNode=2)
-!   CALL OK(ALL(ABS(found(1:2) - [7.0_DFP, 8.0_DFP]) .LT. tol), &
-!           "Set node: add 2 * value")
-! END BLOCK
-!
-! ! Test 3: one entry
-! BLOCK
-!   CALL u%Set(VALUE=9.0_DFP, globalNode=3, islocal=math%yes, timeCompo=2)
-!   CALL u%Get(VALUE=val, globalNode=3, islocal=math%yes, timeCompo=2)
-!   CALL OK(ABS(val - 9.0_DFP) .LT. tol, "Set single")
-!   CALL u%Get(VALUE=val, globalNode=3, islocal=math%yes, timeCompo=1)
-!   CALL OK(ABS(val - 1.0_DFP) .LT. tol, "Set single: other time")
-! END BLOCK
-!
-! ! Test 4: one value for each time component, all nodes
-! BLOCK
-!   CALL u%Set(VALUE=[2.0_DFP, 3.0_DFP])
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - 2.0_DFP) .LT. tol), &
-!           "Set time values: time 1")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - 3.0_DFP) .LT. tol), &
-!           "Set time values: time 2")
-! END BLOCK
-!
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|STScalarField/examples/Set_test_1.F90)
+!   sets one node, with and without `addContribution`
 !
 ! See also: [[obj_Set7]], [[obj_Set10]]
 
@@ -900,12 +650,12 @@ INTERFACE
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number
+    !! local node number
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node number is local node number
+    !! must be true; the number is a local node number
     REAL(DFP), INTENT(IN) :: VALUE(:)
-    !! values to be set @globalNode, obj = value
-    !! value(a) denotes the value at time node `a`
+    !! values at the node, `SIZE(VALUE) = obj%timeCompo`
+    !! `VALUE(a)` is the value of time component `a`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -921,20 +671,33 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Set time component a of all nodes to VALUE(a)
 !
-! For each time component a, all its entries become scale * VALUE(a)
-! (or scale * VALUE(a) is added when addContribution is true).
-! SIZE(VALUE) = obj%timeCompo. Not callable for a constant field.
+! Sets every entry of time component `a` to one number, `VALUE(a)`.
+! This is done for each time component.
 !
-! See also: [[obj_Set1]] (contains an example), [[obj_Set12]]
+! By default, the entries become `scale * VALUE(a)`.
+! If `addContribution` is true, it adds `scale * VALUE(a)` to the
+! current entries instead.
+!
+! In debug mode, the routine raises an error in three cases.
+! The field `obj` is not initiated.
+! The field `obj` is a constant field.
+! `SIZE(VALUE)` differs from `obj%timeCompo`.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/Set_test_1.F90)
+!   one value for each time component
+!
+! See also: [[obj_Set1]], [[obj_Set12]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set2(obj, VALUE, scale, addContribution)
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     REAL(DFP), INTENT(IN) :: VALUE(:)
-    !! values to be set, obj = value
-    !! the size of value should be equal to obj%timeCompo
-    !! value(i) is value at ith time node
+    !! one value for each time component
+    !! `SIZE(VALUE) = obj%timeCompo`
+    !! `VALUE(a)` is the value of time component `a`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -950,108 +713,33 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Set one time component of all nodes to one value
 !
-! All entries of time component timeCompo become scale * VALUE, or
-! scale * VALUE is added when addContribution is true. The other time
-! components are not changed.
+! Sets every entry of time component `timeCompo` to one number.
+! The other time components stay unchanged.
+!
+! By default, the entries become `scale * VALUE`.
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries instead.
+!
+! In debug mode, the routine raises an error in three cases.
+! The field `obj` is not initiated.
+! The field `obj` is a constant field.
+! `timeCompo` is outside `[1, obj%timeCompo]`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u
-! REAL(DFP) :: found(12), want(6)
-! INTEGER(I4B) :: ii, tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-!
-! want = [(REAL(ii, DFP), ii=1, 6)]
-! CALL u%Set(VALUE=0.0_DFP)
-!
-! ! Test 1: one time component to one value
-! BLOCK
-!   CALL u%Set(VALUE=4.0_DFP, timeCompo=1)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - 4.0_DFP) .LT. tol), "timeCompo = 1")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6)) .LT. tol), "time 2 unchanged")
-! END BLOCK
-!
-! ! Test 2: one time component from a vector
-! BLOCK
-!   CALL u%Set(VALUE=want, timeCompo=2)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - want) .LT. tol), "timeCompo = 2: vector")
-!
-!   CALL u%Set(VALUE=want, timeCompo=2, scale=-1.0_DFP, &
-!              addContribution=math%yes)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6)) .LT. tol), "timeCompo = 2: add -1 * vector")
-! END BLOCK
-!
-! ! Test 3: one time component at selected nodes
-! BLOCK
-!   CALL u%Set(VALUE=[10.0_DFP, 20.0_DFP], globalNode=[1, 3], &
-!              islocal=math%yes, timeCompo=1)
-!   CALL u%Get(VALUE=found, globalNode=[1, 3], tsize=tsize, &
-!              islocal=math%yes, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:2) - [10.0_DFP, 20.0_DFP]) .LT. tol), &
-!           "selected nodes, timeCompo")
-!   CALL u%Get(VALUE=found, tsize=tsize, globalNode=2)
-!   CALL OK(ALL(ABS(found(1:2) - [4.0_DFP, 0.0_DFP]) .LT. tol), &
-!           "other nodes unchanged")
-! END BLOCK
-!
-! ! Test 4: all time components at selected nodes
-! BLOCK
-!   CALL u%Set(VALUE=[-1.0_DFP, -2.0_DFP], globalNode=[5, 6], &
-!              islocal=math%yes)
-!   CALL u%Get(VALUE=found, tsize=tsize, globalNode=5)
-!   CALL OK(ALL(ABS(found(1:2) - [-1.0_DFP, -2.0_DFP]) .LT. tol), &
-!           "selected nodes: node 5")
-!   CALL u%Get(VALUE=found, tsize=tsize, globalNode=6)
-!   CALL OK(ALL(ABS(found(1:2) - [-1.0_DFP, -2.0_DFP]) .LT. tol), &
-!           "selected nodes: node 6")
-! END BLOCK
-!
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|STScalarField/examples/Set_test_2.F90)
+!   one time component set to one value
 !
 ! See also: [[obj_Set5]], [[obj_Set9]], [[obj_Set7]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set3(obj, VALUE, timeCompo, scale, addContribution)
     CLASS(STScalarField_), INTENT(INOUT) :: obj
-    !! obj@timeCompo = value
+    !! space-time scalar field
     REAL(DFP), INTENT(IN) :: VALUE
-    !! value to be set, obj=value
+    !! value to be set in every entry of the time component
     INTEGER(I4B), INTENT(IN) :: timeCompo
-    !! time component
-    !! timecompo should be less than or equal to obj%timeCompo
+    !! time component, `1 <= timeCompo <= obj%timeCompo`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -1067,121 +755,47 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Set all entries from a rank-2 array
 !
-! With storageFMT = DOF format, VALUE(i, a) is the value of space DOF i
-! at time component a (SIZE(VALUE) = [tNodes, timeCompo]); each column
-! is set by Set(VALUE(:), timeCompo). With the NODES format, VALUE(a, i)
-! is used (SIZE(VALUE) = [timeCompo, tNodes]); each column is set by
-! Set(globalNode, islocal, VALUE(:)).
+! Sets all entries of the field from the matrix `VALUE`.
+! The argument `storageFMT` tells how `VALUE` is laid out.
+!
+! 1. With `TypeFieldOpt%storageFormatDOF`, `VALUE(i, a)` is the value
+!    at node `i` for time component `a`.
+!    The shape of `VALUE` is `[tNodes, timeCompo]`.
+! 2. With `TypeFieldOpt%storageFormatNodes`, `VALUE(a, i)` is the value
+!    for time component `a` at node `i`.
+!    The shape of `VALUE` is `[timeCompo, tNodes]`.
+!
+! Here `tNodes` is the number of space nodes.
+! The node number `i` is a local node number.
+!
+! By default, the entries become `scale * VALUE`.
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries instead.
+!
+! In debug mode, the routine raises an error in three cases.
+! The field `obj` is not initiated.
+! The field `obj` is a constant field.
+! The shape of `VALUE` is wrong.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE FieldOpt_Class, ONLY: TypeFieldOpt
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u
-! REAL(DFP) :: vdof(6, 2), vnodes(2, 6), found(6, 6)
-! INTEGER(I4B) :: ii, nrow, ncol
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-!
-! ! value of node i at time component a is 10 * a + i
-! DO ii = 1, 6
-!   vdof(ii, 1:2) = [10.0_DFP, 20.0_DFP] + REAL(ii, DFP)
-! END DO
-! vnodes = TRANSPOSE(vdof)
-!
-! ! Test 1: all entries, DOF format
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%Set(VALUE=vdof, storageFMT=TypeFieldOpt%storageFormatDOF)
-!   CALL u%Get(VALUE=found, nrow=nrow, ncol=ncol, &
-!              storageFMT=TypeFieldOpt%storageFormatDOF)
-!   CALL OK(ALL(ABS(found(1:6, 1:2) - vdof) .LT. tol), "all, DOF")
-! END BLOCK
-!
-! ! Test 2: all entries, NODES format
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%Set(VALUE=vnodes, storageFMT=TypeFieldOpt%storageFormatNodes)
-!   CALL u%Get(VALUE=found, nrow=nrow, ncol=ncol, &
-!              storageFMT=TypeFieldOpt%storageFormatDOF)
-!   CALL OK(ALL(ABS(found(1:6, 1:2) - vdof) .LT. tol), "all, NODES")
-!
-!   CALL u%Set(VALUE=vnodes, storageFMT=TypeFieldOpt%storageFormatNodes, &
-!              scale=-1.0_DFP, addContribution=math%yes)
-!   CALL u%Get(VALUE=found, nrow=nrow, ncol=ncol, &
-!              storageFMT=TypeFieldOpt%storageFormatDOF)
-!   CALL OK(ALL(ABS(found(1:6, 1:2)) .LT. tol), "all, NODES: add -1")
-! END BLOCK
-!
-! ! Test 3: selected nodes, NODES format
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%Set(globalNode=[2, 4], islocal=math%yes, &
-!              VALUE=vnodes(1:2, [2, 4]), &
-!              storageFMT=TypeFieldOpt%storageFormatNodes)
-!   CALL u%Get(VALUE=found, nrow=nrow, ncol=ncol, globalNode=[2, 4], &
-!              islocal=math%yes, storageFMT=TypeFieldOpt%storageFormatNodes)
-!   CALL OK(ALL(ABS(found(1:2, 1:2) - vnodes(1:2, [2, 4])) .LT. tol), &
-!           "selected, NODES")
-!   CALL u%Get(VALUE=found, nrow=nrow, ncol=ncol, globalNode=[1, 3], &
-!              islocal=math%yes, storageFMT=TypeFieldOpt%storageFormatNodes)
-!   CALL OK(ALL(ABS(found(1:2, 1:2)) .LT. tol), "other nodes unchanged")
-! END BLOCK
-!
-! ! Test 4: selected nodes, DOF format
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%Set(globalNode=[5, 6], islocal=math%yes, &
-!              VALUE=vdof([5, 6], 1:2), &
-!              storageFMT=TypeFieldOpt%storageFormatDOF)
-!   CALL u%Get(VALUE=found, nrow=nrow, ncol=ncol, globalNode=[5, 6], &
-!              islocal=math%yes, storageFMT=TypeFieldOpt%storageFormatDOF)
-!   CALL OK(ALL(ABS(found(1:2, 1:2) - vdof([5, 6], 1:2)) .LT. tol), &
-!           "selected, DOF")
-! END BLOCK
-!
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|STScalarField/examples/Set_test_3.F90)
+!   both storage formats, with and without `addContribution`
 !
 ! See also: [[obj_Set8]], [[obj_Get2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set4(obj, VALUE, storageFMT, scale, addContribution)
     CLASS(STScalarField_), INTENT(INOUT) :: obj
-    !! obj = value
+    !! space-time scalar field
     REAL(DFP), INTENT(IN) :: VALUE(:, :)
-    !! values to be set obj = value
-    !! DOF format: SIZE(VALUE) = [tNodes, timeCompo]
-    !! NODES format: SIZE(VALUE) = [timeCompo, tNodes]
+    !! values to be set
+    !! DOF format: `SIZE(VALUE) = [tNodes, timeCompo]`
+    !! NODES format: `SIZE(VALUE) = [timeCompo, tNodes]`
     INTEGER(I4B), INTENT(IN) :: storageFMT
-    !! Storage format of value,
-    !! TypeFieldOpt%storageFormatDOF or TypeFieldOpt%storageFormatNodes
+    !! storage format of `VALUE`, either
+    !! `TypeFieldOpt%storageFormatDOF` or
+    !! `TypeFieldOpt%storageFormatNodes`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -1197,21 +811,35 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Set one time component of all nodes from a vector
 !
-! The entries of time component timeCompo become scale * VALUE(i) for
-! space DOF i, SIZE(VALUE) = number of space DOFs, or they are added
-! when addContribution is true.
+! Sets time component `timeCompo` from the vector `VALUE`.
+! `VALUE(i)` is the value at the `i`-th space node.
+! The other time components stay unchanged.
 !
-! See also: [[obj_Set3]] (contains an example)
+! By default, the entries become `scale * VALUE(i)`.
+! If `addContribution` is true, it adds `scale * VALUE(i)` to the
+! current entries instead.
+!
+! In debug mode, the routine raises an error in four cases.
+! The field `obj` is not initiated.
+! The field `obj` is a constant field.
+! `timeCompo` is outside `[1, obj%timeCompo]`.
+! `SIZE(VALUE)` differs from the number of space nodes.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/Set_test_2.F90)
+!   one time component set from a vector
+!
+! See also: [[obj_Set3]], [[obj_Set9]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set5(obj, VALUE, timeCompo, scale, addContribution)
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     REAL(DFP), INTENT(IN) :: VALUE(:)
-    !! values to be set obj = value
-    !! size of values should be equal to the total number of nodes
+    !! values at the space nodes, one for each space node
     INTEGER(I4B), INTENT(IN) :: timeCompo
-    !! time component
+    !! time component, `1 <= timeCompo <= obj%timeCompo`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -1227,85 +855,28 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Set one time component from a time component of another field
 !
-! Time component objTimeCompo of obj becomes
+! Copies time component `valueTimeCompo` of `VALUE` into time component
+! `objTimeCompo` of `obj`.
+! The other time components of `obj` stay unchanged.
 !
-!   obj(objTimeCompo) = scale * VALUE(valueTimeCompo)
+! By default, the entries become `scale * VALUE`.
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries of `obj` instead.
 !
-! or, when addContribution is true,
+! @note
+! The two time components must have the same number of space nodes.
+! @endnote
 !
-!   obj(objTimeCompo) = obj(objTimeCompo) + scale * VALUE(valueTimeCompo)
-!
-! The other time components of obj are not changed. obj and VALUE must
-! have the same space DOFs. For the native engine the values of VALUE
-! are read from its realVec (GetPointer, no copy); for other engines
-! they are copied by GetMultiple. Not callable for a constant field.
+! In debug mode, the routine raises an error in four cases.
+! Either `obj` or `VALUE` is not initiated.
+! The field `obj` is a constant field.
+! A time component is out of range.
+! The two time components differ in size.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u, v
-! REAL(DFP) :: found(12), src(12)
-! INTEGER(I4B) :: ii, tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-! CALL v%Initiate(NAME="v", engine="NATIVE_SERIAL", fedof=fedof, &
-!                 geofedof=geofedof, timefedof=timefedof)
-!
-! src = [(REAL(ii, DFP), ii=1, 12)]
-! CALL v%SetMultiple(istart=1, iend=12, stride=1, VALUE=src)
-!
-! ! Test 1: u(time 1) = v(time 2)
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%Set(objTimeCompo=1, VALUE=v, valueTimeCompo=2)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - src(7:12)) .LT. tol), "set: time 1")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6)) .LT. tol), "set: time 2 not changed")
-! END BLOCK
-!
-! ! Test 2: u(time 2) = u(time 2) + 2 * v(time 1)
-! BLOCK
-!   CALL u%Set(VALUE=1.0_DFP)
-!   CALL u%Set(objTimeCompo=2, VALUE=v, valueTimeCompo=1, scale=2.0_DFP, &
-!              addContribution=math%yes)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - 1.0_DFP) .LT. tol), &
-!           "add: time 1 not changed")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - (1.0_DFP + 2.0_DFP * src(1:6))) .LT. tol), &
-!           "add: time 2")
-! END BLOCK
-!
-! CALL v%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|STScalarField/examples/Set_test_5.F90)
+!   with and without `addContribution`
 !
 ! See also: [[obj_SetFromScalarField]], [[obj_Set13]]
 
@@ -1313,13 +884,15 @@ INTERFACE
   MODULE SUBROUTINE obj_Set6(obj, objTimeCompo, VALUE, valueTimeCompo, &
                              scale, addContribution)
     CLASS(STScalarField_), INTENT(INOUT) :: obj
-    !! space-time scalar field, obj(objTimeCompo) = value(valueTimeCompo)
+    !! space-time scalar field to be changed
     INTEGER(I4B), INTENT(IN) :: objTimeCompo
-    !! time component of obj to be set, 1 <= objTimeCompo <= obj%timeCompo
+    !! time component of `obj` to be set,
+    !! `1 <= objTimeCompo <= obj%timeCompo`
     CLASS(STScalarField_), INTENT(INOUT) :: VALUE
-    !! space-time scalar field with the same space DOFs as obj
+    !! space-time scalar field with the same space DOFs as `obj`
     INTEGER(I4B), INTENT(IN) :: valueTimeCompo
-    !! time component of value, 1 <= valueTimeCompo <= value%timeCompo
+    !! time component of `VALUE`,
+    !! `1 <= valueTimeCompo <= VALUE%timeCompo`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -1335,11 +908,24 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Set all time components of the selected nodes
 !
-! For each node in globalNode, time component a becomes scale * VALUE(a)
-! (Set1 is called for each node). SIZE(VALUE) = obj%timeCompo; all
-! selected nodes get the same values.
+! Sets all time components at each node of `globalNode`.
+! `VALUE(a)` is the value of time component `a`.
+! All selected nodes get the same values.
 !
-! See also: [[obj_Set3]] (contains an example), [[obj_Set1]]
+! By default, each entry becomes `scale * VALUE(a)`.
+! If `addContribution` is true, it adds `scale * VALUE(a)` to the
+! current entry instead.
+!
+! @note
+! `islocal` must be true. In debug mode, any other value raises an error.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/Set_test_2.F90)
+!   selected nodes, all time components
+!
+! See also: [[obj_Set1]], [[obj_Set3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set7( &
@@ -1347,14 +933,13 @@ INTERFACE
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers
+    !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node number is local node number
+    !! must be true; the numbers are local node numbers
     REAL(DFP), INTENT(IN) :: VALUE(:)
-    !! values to be set, i.e., obj(:, globalNode)=value
-    !! The size of the value should be equal to obj%timeCompo
-    !! value denotes the time component value at globalNodes
-    !! note that all space nodes have same value.
+    !! values to be set, `SIZE(VALUE) = obj%timeCompo`
+    !! `VALUE(a)` is the value of time component `a`
+    !! all selected nodes get the same values
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -1370,11 +955,35 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Set the selected nodes from a rank-2 array
 !
-! With the NODES format VALUE(a, j) is the value of time component a at
-! globalNode(j) (Set1 for each node); with the DOF format VALUE(j, a)
-! is used (Set9 for each time component).
+! Sets the selected nodes from the matrix `VALUE`.
+! The argument `storageFMT` tells how `VALUE` is laid out.
 !
-! See also: [[obj_Set4]] (contains an example), [[obj_Get3]]
+! 1. With `TypeFieldOpt%storageFormatNodes`, `VALUE(a, j)` is the value
+!    of time component `a` at `globalNode(j)`.
+!    The shape of `VALUE` is `[timeCompo, SIZE(globalNode)]`.
+! 2. With `TypeFieldOpt%storageFormatDOF`, `VALUE(j, a)` is the same
+!    value.
+!    The shape of `VALUE` is `[SIZE(globalNode), timeCompo]`.
+!
+! By default, the entries become `scale * VALUE`.
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries instead.
+!
+! @note
+! `islocal` must be true. In debug mode, any other value raises an error.
+! @endnote
+!
+! In debug mode, the routine also raises an error in three cases.
+! The field `obj` is not initiated.
+! The field `obj` is a constant field.
+! The shape of `VALUE` is wrong.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/Set_test_3.F90)
+!   selected nodes in both storage formats
+!
+! See also: [[obj_Set4]], [[obj_Get3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set8( &
@@ -1382,24 +991,17 @@ INTERFACE
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers
+    !! local node numbers
     REAL(DFP), INTENT(IN) :: VALUE(:, :)
-    !! space-time nodal values at globalNode
-    !! The values should be stored in NODES_FMT, that is:
-    !!   - number of rows in value denotes the time nodes
-    !!   - number of columns in value denotes the space nodes
-    !!   - size(value,1) should be obj%timeCompo
-    !!   - size(value,2) should be size(globalNode)
-    !! The values can be stored in DOF_FMT, that is:
-    !!   - number of cols in value denotes the time nodes
-    !!   - number of rows in value denotes the space nodes
-    !!   - size(value,2) should be obj%timeCompo
-    !!   - size(value,1) should be size(globalNode)
+    !! values to be set
+    !! NODES format: `SIZE(VALUE) = [timeCompo, SIZE(globalNode)]`
+    !! DOF format: `SIZE(VALUE) = [SIZE(globalNode), timeCompo]`
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node number is local node number
+    !! must be true; the numbers are local node numbers
     INTEGER(I4B), INTENT(IN) :: storageFMT
-    !! The storage format of value,
-    !! It can be either NODES_FMT or DOF_FMT
+    !! storage format of `VALUE`
+    !! `TypeFieldOpt%storageFormatNodes` or
+    !! `TypeFieldOpt%storageFormatDOF`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -1415,11 +1017,30 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Set one time component of the selected nodes
 !
-! The entry of time component timeCompo at globalNode(j) becomes
-! scale * VALUE(j), SIZE(VALUE) = SIZE(globalNode), or it is added when
-! addContribution is true.
+! Sets time component `timeCompo` at the nodes in `globalNode`.
+! `VALUE(j)` is the value at `globalNode(j)`.
+! The other time components stay unchanged.
 !
-! See also: [[obj_Set3]] (contains an example), [[obj_Get4]]
+! By default, the entries become `scale * VALUE(j)`.
+! If `addContribution` is true, it adds `scale * VALUE(j)` to the
+! current entries instead.
+!
+! @note
+! `islocal` must be true. In debug mode, any other value raises an error.
+! @endnote
+!
+! In debug mode, the routine also raises an error in four cases.
+! The field `obj` is not initiated.
+! The field `obj` is a constant field.
+! `timeCompo` is outside `[1, obj%timeCompo]`.
+! `SIZE(VALUE)` differs from `SIZE(globalNode)`.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/Set_test_2.F90)
+!   one time component at selected nodes
+!
+! See also: [[obj_Set3]], [[obj_Get4]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set9( &
@@ -1427,15 +1048,14 @@ INTERFACE
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     REAL(DFP), INTENT(IN) :: VALUE(:)
-    !! values to be set, i.e., obj(:, globalNode)=value
-    !! these are values at space nodes
-    !! the size of value should be equal to sie of globalnode
+    !! values to be set, one for each node of `globalNode`
+    !! `SIZE(VALUE) = SIZE(globalNode)`
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local nodes
+    !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node number is local node number
+    !! must be true; the numbers are local node numbers
     INTEGER(I4B), INTENT(IN) :: timeCompo
-    !! time component
+    !! time component, `1 <= timeCompo <= obj%timeCompo`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -1451,11 +1071,27 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Set one time component of one node
 !
-! The entry of time component timeCompo at globalNode becomes
-! scale * VALUE (SetSingle), or it is added when addContribution is
-! true.
+! Sets time component `timeCompo` at the node `globalNode` to one value.
 !
-! See also: [[obj_Set1]] (contains an example), [[obj_Get5]]
+! By default, the entry becomes `scale * VALUE`.
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entry instead.
+!
+! @note
+! `islocal` must be true. In debug mode, any other value raises an error.
+! @endnote
+!
+! In debug mode, the routine also raises an error in three cases.
+! The field `obj` is not initiated.
+! The field `obj` is a constant field.
+! `timeCompo` is outside `[1, obj%timeCompo]`.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/Set_test_1.F90)
+!   one entry
+!
+! See also: [[obj_Set1]], [[obj_Get5]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set10( &
@@ -1463,13 +1099,13 @@ INTERFACE
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     REAL(DFP), INTENT(IN) :: VALUE
-    !! values to be set, i.e., obj(:, globalNode)=value
+    !! value to be set
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node number
+    !! local node number
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node number is local node number
+    !! must be true; the number is a local node number
     INTEGER(I4B), INTENT(IN) :: timeCompo
-    !! time component
+    !! time component, `1 <= timeCompo <= obj%timeCompo`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -1485,27 +1121,33 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Set the selected nodes from an FEVariable
 !
-! VALUE must be a nodal, scalar, space-time FEVariable whose values are
-! stored as val(j, a), the value at globalNode(j) of time component a
-! (s = [SIZE(globalNode), timeCompo]). This is the easifemBase layout
-! (space first) and the layout returned by Get6 and GetFEVariable. The
-! values are used in place from VALUE%val, so no copy is made: each
-! time component is set by Set9. In debug mode an error is raised for
-! another vartype.
+! Sets the values of all time components at the nodes `globalNode`.
+! The values come from a nodal, scalar, space-time `FEVariable_`.
+!
+! By default, each entry becomes `scale * VALUE`.
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entry instead.
+!
+! `VALUE%val(j, a)` is the value at `globalNode(j)` for time component
+! `a`. The shape `VALUE%s` is `[SIZE(globalNode), obj%timeCompo]`.
+! This is the layout that [[obj_Get6]] and [[obj_GetFeVariable]] return.
+!
+! @note
+! `islocal` must be true. In debug mode, any other value raises an error.
+! @endnote
+!
+! In debug mode, the routine also raises an error in four cases.
+! The field `obj` is not initiated.
+! The field `obj` is a constant field.
+! The shape of `VALUE` does not match.
+! The variable type is not space-time.
 !
 ! Examples
 !
-!```fortran
-! vals(1, 1:2) = [1.0_DFP, 2.0_DFP]
-! vals(2, 1:2) = [3.0_DFP, 4.0_DFP]
-! fevar = NodalVariable(vals, TypeFEVariableScalar, &
-!                       TypeFEVariableSpaceTime)
-! CALL u%Set(VALUE=fevar, globalNode=[1, 2], islocal=math%yes)
-!```
+! - [test 4](|classes|STScalarField/examples/Set_test_4.F90)
+!   `FEVariable_` at two nodes
 !
-! Full example: src/modules/STScalarField/examples/Set_test_4.F90
-!
-! See also: [[obj_Get6]], [[obj_Set8]]
+! See also: [[obj_Get6]], [[obj_Set9]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set11( &
@@ -1513,12 +1155,12 @@ INTERFACE
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     TYPE(FEVariable_), INTENT(IN) :: VALUE
-    !! value in FEVariable
-    !! It should be nodal scalar space-time variable
+    !! nodal, scalar, space-time `FEVariable_`,
+    !! `VALUE%s = [SIZE(globalNode), obj%timeCompo]`
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers
+    !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node number is local node number
+    !! must be true; `globalNode` holds local node numbers
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -1534,17 +1176,25 @@ END INTERFACE
 ! date: 2022-01-24
 ! summary: Set all entries to one value
 !
-! All entries become scale * VALUE (SetAll), or scale * VALUE is added
-! when addContribution is true.
+! Sets every entry of the field to `scale * VALUE`.
+! This covers all time components at all nodes.
 !
-! See also: [[obj_Set1]] (contains an example)
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries instead.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/Set_test_1.F90)
+!   all entries to one value
+!
+! See also: [[obj_Set1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Set12(obj, VALUE, scale, addContribution)
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     REAL(DFP), INTENT(IN) :: VALUE
-    !! scalar value to be set
+    !! value for every entry
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
     !! scale, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
@@ -1560,26 +1210,32 @@ END INTERFACE
 ! date: 2022-01-24
 ! summary: Copy another space-time scalar field, obj = VALUE
 !
-! Calls [[obj_Set14]] with scale = 1 and addContribution = false, so
-! VALUE can use any engine (native or LIS).
+! Copies the values of `VALUE` into `obj`.
+! `VALUE` can use any engine, native or LIS.
+! This is [[obj_Set14]] with `scale = 1`.
+! It uses `addContribution = .FALSE.`.
+!
+! @warning
+! Use `CALL obj%Set(VALUE=...)`. Do not write `obj = VALUE`. That is the
+! intrinsic assignment. It copies the FEDOF pointers and `lis_ptr`.
+! It does not copy the values.
+! @endwarning
+!
+! In debug mode, the routine raises an error if `obj` is not initiated.
 !
 ! Changes:
-!   - 2026-11-15: VALUE of any engine; before, a LIS VALUE was copied
-!     from its stale realVec; used for ASSIGNMENT(=) (#624)
-!   - 2026-11-18: no longer bound to ASSIGNMENT(=), because VALUE is
-!     INTENT(INOUT) (Get methods take obj INTENT(INOUT)). Use
-!     CALL obj%Set(VALUE=...); `obj = VALUE` is now the intrinsic
-!     assignment, a shallow copy of the FEDOF pointers and lis_ptr,
-!     and must not be used.
+!   - 2026-11-15: `VALUE` of any engine; before, a LIS `VALUE` was
+!     copied from its stale `realVec`; used for `ASSIGNMENT(=)` (#624)
+!   - 2026-11-18: no longer bound to `ASSIGNMENT(=)`, because `VALUE`
+!     is `INTENT(INOUT)`. The Get methods take `obj` as `INTENT(INOUT)`.
+!     Use `CALL obj%Set(VALUE=...)`. Now `obj = VALUE` is the intrinsic
+!     assignment. It is a shallow copy of the FEDOF pointers and
+!     `lis_ptr`. Do not use it.
 !
 ! Examples
 !
-!```fortran
-! CALL u%SetMultiple(istart=1, iend=12, stride=1, VALUE=src)
-! CALL v%Set(VALUE=u)
-!```
-!
-! Full example: src/modules/STScalarField/examples/Set_test_4.F90
+! - [test 4](|classes|STScalarField/examples/Set_test_4.F90)
+!   copy of another field
 !
 ! See also: [[obj_Set14]]
 
@@ -1600,21 +1256,22 @@ END INTERFACE
 ! date: 2026-11-15
 ! summary: obj = [obj +] scale * VALUE, another space-time scalar field
 !
-! All values of VALUE are copied, scaled or added into obj by
-! SetMultiple. A native VALUE gives its Fortran vector (GetPointer),
-! another VALUE (LIS) is first read into a temporary array by
-! GetMultiple, so obj and VALUE can use any engine: a native field and
-! a STScalarFieldLis_ can be copied into each other.
-! Both fields must be initiated and have the same size
-! (checked in debug mode).
+! Sets `obj` to `scale * VALUE`, entry by entry.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries of `obj` instead.
+!
+! `obj` and `VALUE` can use different engines. For example, a native
+! field and a `STScalarFieldLis_` can be copied into each other.
+!
+! In debug mode, the routine raises an error in two cases.
+! Either `obj` or `VALUE` is not initiated.
+! Their sizes differ.
 !
 ! Examples
 !
-!```fortran
-! CALL v%Set(VALUE=u, scale=2.0_DFP, addContribution=math%yes)
-!```
-!
-! Full example: src/modules/STScalarField/examples/Set_test_4.F90
+! - [test 4](|classes|STScalarField/examples/Set_test_4.F90)
+!   `v = v + 2 * u`
 !
 ! See also: [[obj_Set13]], [[obj_Set6]]
 
@@ -1636,7 +1293,7 @@ END INTERFACE
 !                                                             Set@SetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
+! author: Vikas Sharma, Ph. D.
 ! date:  2023-03-29
 ! summary: Set the STScalarField
 
@@ -1662,21 +1319,24 @@ END INTERFACE
 ! date: 2023-03-29
 ! summary: Set one time component from a scalar field
 !
-! The entries of time component timeCompo become scale times the
-! values of the scalar field VALUE, or they are added when
-! addContribution is true. VALUE must have the same space FEDOF. For
-! the native engine the values of VALUE are read from its realVec
-! (GetPointer, no copy); for other engines they are copied by
-! GetMultiple.
+! Sets time component `timeCompo` of `obj` from the scalar field `VALUE`.
+! Other time components stay unchanged.
+!
+! By default, each entry becomes `scale * VALUE`.
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entry instead.
+!
+! `VALUE` must use the same space FEDOF as `obj`.
+!
+! In debug mode, the routine raises an error in three cases.
+! Either `obj` or `VALUE` is not initiated.
+! The field `obj` is a constant field.
+! `timeCompo` is outside `[1, obj%timeCompo]`.
 !
 ! Examples
 !
-!```fortran
-! CALL s%Set(VALUE=want)
-! CALL u%SetFromScalarField(timeCompo=2, VALUE=s)
-!```
-!
-! Full example: src/modules/STScalarField/examples/Set_test_4.F90
+! - [test 4](|classes|STScalarField/examples/Set_test_4.F90)
+!   time component 2 from a scalar field
 !
 ! See also: [[obj_SetToScalarField]]
 
@@ -1704,27 +1364,29 @@ END INTERFACE
 ! date: 2023-03-29
 ! summary: Set a scalar field from one time component
 !
-! The values of the scalar field VALUE become scale times the entries
-! of time component timeCompo of obj, or they are added when
-! addContribution is true. VALUE must have the same space FEDOF. For
-! the native engine the values of obj are read from its realVec
-! (GetPointer, no copy); for other engines they are copied by
-! GetMultiple. timeCompo and the size of VALUE are checked in debug
-! mode.
+! Sets the scalar field `VALUE` from time component `timeCompo` of `obj`.
+!
+! By default, each entry of `VALUE` becomes `scale` times the matching
+! entry of the time component.
+! If `addContribution` is true, it adds that product to the current
+! entry of `VALUE` instead.
+!
+! `VALUE` must use the same space FEDOF as `obj`.
+!
+! In debug mode, the routine raises an error in three cases.
+! Either `obj` or `VALUE` is not initiated.
+! `timeCompo` is outside `[1, obj%timeCompo]`.
+! The size of `VALUE` differs from the size of one time component.
 !
 ! Changes:
-!   - 2026-11-17: debug checks of the timeCompo range and of
-!     VALUE%SIZE(); before, an out-of-range timeCompo or a smaller
-!     VALUE read or wrote out of bounds without an error
+!   - 2026-11-17: debug checks of the `timeCompo` range and of
+!     `VALUE%SIZE()`. Before, an out-of-range `timeCompo` or a smaller
+!     `VALUE` read or wrote out of bounds without an error.
 !
 ! Examples
 !
-!```fortran
-! CALL u%SetToScalarField(timeCompo=1, VALUE=s)
-! CALL s%Get(VALUE=found, tsize=tsize)
-!```
-!
-! Full example: src/modules/STScalarField/examples/Set_test_4.F90
+! - [test 4](|classes|STScalarField/examples/Set_test_4.F90)
+!   scalar field from time component 1
 !
 ! See also: [[obj_SetFromScalarField]]
 
@@ -1752,96 +1414,28 @@ END INTERFACE
 ! date: 2023-12-18
 ! summary: Set by a user function
 !
-! For each node of the mesh, func(x, y, z, t) is evaluated at the node
-! coordinates. When times is present, time component a uses
-! t = times(a), SIZE(times) = obj%timeCompo; otherwise t = 0 and the
-! same value is used for all time components. The values are set at
-! the node number (Set1), that is, the mesh node number is used as the
-! space DOF number.
+! Sets the field from the user function `func(x, y, z, t)`.
+! The routine evaluates `func` at the coordinates of each mesh node.
 !
-! Only order 1 Lagrange interpolation in space is supported. In debug
-! mode a non-Lagrange interpolation raises an error. For a Lagrange
-! space of order greater than 1 the DOFs that are not mesh nodes are
-! not set; this is not checked.
+! If `times` is present, time component `a` uses `t = times(a)`.
+! Then `SIZE(times)` must equal `obj%timeCompo`.
+! Otherwise, `t = 0` and all time components get the same value.
+!
+! The routine uses the mesh node number as the space DOF number.
+!
+! @note
+! The routine supports order 1 Lagrange interpolation in space.
+! In debug mode, it raises an error for other interpolation types.
+! For a Lagrange space of order above 1, it leaves the DOFs that are
+! not mesh nodes unchanged. It does not check this.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE BaseType, ONLY: TypeFEVariableOpt
-! USE BaseType, ONLY: InterfaceScalarSubroutine
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! USE UserFunction_Class, ONLY: UserFunction_
-! IMPLICIT NONE
+! - [test 1](|classes|STScalarField/examples/SetByFunction_test_1.F90)
+!   with and without `times`
 !
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
-! REAL(DFP), PARAMETER :: f0(6) = [1.0_DFP, 11.0_DFP, 31.0_DFP, &
-!                                  21.0_DFP, 6.0_DFP, 26.0_DFP]
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u
-! TYPE(UserFunction_) :: func
-! PROCEDURE(InterfaceScalarSubroutine), POINTER :: procptr
-! REAL(DFP) :: found(12)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL func%Initiate(NAME="func", returnType=TypeFEVariableOpt%scalar, &
-!                    argType=TypeFEVariableOpt%space, numArgs=4, &
-!                    numReturns=1)
-! procptr => linearFunc
-! CALL func%SetScalarFunctionPointer(func=procptr)
-!
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-!
-! ! Test 1: one time for each time component
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%SetByFunction(func=func, times=[0.0_DFP, 1.0_DFP])
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - f0) .LT. tol), "times: t = 0")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - f0 - 3.0_DFP) .LT. tol), "times: t = 1")
-! END BLOCK
-!
-! ! Test 2: without times, f at t = 0 for all time components
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%SetByFunction(func=func)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - f0) .LT. tol), "no times")
-! END BLOCK
-!
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-!
-! CONTAINS
-!
-! SUBROUTINE linearFunc(args, nargs, ans)
-!   REAL(DFP), INTENT(IN) :: args(:)
-!   INTEGER(I4B), INTENT(IN) :: nargs
-!   REAL(DFP), INTENT(INOUT) :: ans
-!   ans = 1.0_DFP + args(1) + 2.0_DFP * args(2) + 3.0_DFP * args(4)
-! END SUBROUTINE linearFunc
-!
-! END PROGRAM main
-!```
+! See also: [[obj_Set1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetByFunction( &
@@ -1851,7 +1445,7 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: func
     !! User function, scalar with 4 arguments (x, y, z, t)
     REAL(DFP), OPTIONAL, INTENT(IN) :: times(:)
-    !! times of the time components, SIZE(times) = obj%timeCompo
+    !! times of the time components, `SIZE(times) = obj%timeCompo`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ivar
     !! ivar (not used)
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: idof
@@ -1871,32 +1465,28 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Get all time components of one node, or one time component
 !
-! If globalNode is present, VALUE(1:timeCompo) are the values of all
-! time components at globalNode and tsize = timeCompo. globalNode is a
-! local node number: islocal, if present, must be true (checked in
-! debug mode, as in [[obj_Get4]]). If timeCompo is present,
-! VALUE(1:tNodes) are the values of all space DOFs of this time
-! component and tsize = tNodes.
-! Exactly one of globalNode and timeCompo must be present (checked in
-! debug mode).
+! Returns the values of one node, or of one time component, in `VALUE`.
+! Pass one of `globalNode` and `timeCompo`, never both.
 !
-! Examples
+! 1. With `globalNode`, `VALUE(1:timeCompo)` holds the values of all
+!    time components at that node. Then `tsize = obj%timeCompo`.
+! 2. With `timeCompo`, `VALUE(1:tNodes)` holds the values of all space
+!    DOFs of that time component. Then `tsize = tNodes`.
 !
-!```fortran
-! src = [(REAL(ii, DFP), ii=1, 12)]
-! CALL u%SetMultiple(istart=1, iend=12, stride=1, VALUE=src)
-! CALL u%Get(VALUE=found, tsize=tsize, globalNode=4)
-! CALL OK(ALL(ABS(found(1:2) - [4.0_DFP, 10.0_DFP]) .LT. tol), &
-!         "node: values")
-! CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-! CALL OK(ALL(ABS(found(1:6) - src(7:12)) .LT. tol), &
-!         "timeCompo: values")
-!```
+! `globalNode` is a local node number. If `islocal` is present, it must
+! be true.
 !
-! Full example: src/modules/STScalarField/examples/Get_test_1.F90
+! In debug mode, the routine raises an error if both or neither of
+! `globalNode` and `timeCompo` are present. It also raises an error if
+! `VALUE` is too small or if `islocal` is false.
 !
 ! Changes:
 !   - 2026-11-15: optional argument islocal (#624)
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/Get_test_1.F90)
+!   one node, and one time component
 !
 ! See also: [[obj_Get4]], [[obj_Get5]]
 
@@ -1906,20 +1496,17 @@ INTERFACE
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     REAL(DFP), INTENT(INOUT) :: VALUE(:)
-    !! Value to be returned
+    !! values returned
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! total size of data written in value
+    !! number of values written in `VALUE`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: globalNode
-    !! global node number (it is local node number)
-    !! In this case all the time nodal values of scalar at globalNode
-    !! will be returned
-    !! in this case tsize will be timeCompo
+    !! local node number; returns all time components at this node,
+    !! and `tsize = obj%timeCompo`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: timeCompo
-    !! In this case all the space nodal values of obj at timeCompo
-    !! will be returned.
-    !! In this case tsize will be tnodes
+    !! time component; returns all space DOFs of this component,
+    !! and `tsize` is the number of space DOFs
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! globalNode is a local node number, must be true if present
+    !! `globalNode` is a local node number; must be true if present
   END SUBROUTINE obj_Get1
 END INTERFACE
 
@@ -1931,19 +1518,22 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Get all values in a rank-2 array
 !
-! With the NODES format VALUE(a, i) is the value of time component a at
-! space DOF i (nrow = timeCompo, ncol = tNodes); with the DOF format
-! VALUE(i, a) (nrow = tNodes, ncol = timeCompo).
+! Returns the values of all time components at all space DOFs in the
+! matrix `VALUE`. The argument `storageFMT` selects the layout.
+!
+! 1. With `TypeFieldOpt%storageFormatNodes`, `VALUE(a, i)` is time
+!    component `a` at space DOF `i`. Then `nrow = obj%timeCompo` and
+!    `ncol = tNodes`.
+! 2. With `TypeFieldOpt%storageFormatDOF`, `VALUE(i, a)` is the same
+!    value. Then `nrow = tNodes` and `ncol = obj%timeCompo`.
+!
+! In debug mode, the routine raises an error if `obj` is not initiated
+! or if `VALUE` is smaller than `nrow` by `ncol`.
 !
 ! Examples
 !
-!```fortran
-! CALL u%Get(VALUE=v2, nrow=nrow, ncol=ncol, &
-!            storageFMT=TypeFieldOpt%storageFormatNodes)
-! CALL OK(nrow .EQ. 2 .AND. ncol .EQ. 6, "all, NODES: shape")
-!```
-!
-! Full example: src/modules/STScalarField/examples/Get_test_1.F90
+! - [test 1](|classes|STScalarField/examples/Get_test_1.F90)
+!   both layouts
 !
 ! See also: [[obj_Set4]], [[obj_Get3]]
 
@@ -1954,14 +1544,14 @@ INTERFACE
     REAL(DFP), INTENT(INOUT) :: VALUE(:, :)
     !! values, SIZE(VALUE, 1) >= nrow, SIZE(VALUE, 2) >= ncol
     INTEGER(I4B), INTENT(OUT) :: nrow
-    !! number of rows written in value
+    !! number of rows written in `VALUE`
     INTEGER(I4B), INTENT(OUT) :: ncol
-    !! number of cols written in value
+    !! number of columns written in `VALUE`
     INTEGER(I4B), INTENT(IN) :: storageFMT
-    !! if storageFMT is NODES_FMT then
-    !! nrow = obj%timeCompo, ncol = number of space DOFs
-    !! if stroageFMT is DOF_FMT then
-    !! nrow = number of space DOFs, ncol = obj%timeCompo
+    !! `TypeFieldOpt%storageFormatNodes`: `nrow = obj%timeCompo`,
+    !! `ncol` is the number of space DOFs.
+    !! `TypeFieldOpt%storageFormatDOF`: `nrow` is the number of space
+    !! DOFs, `ncol = obj%timeCompo`.
   END SUBROUTINE obj_Get2
 END INTERFACE
 
@@ -1973,18 +1563,26 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Get the values of the selected nodes in a rank-2 array
 !
-! With the NODES format VALUE(a, j) is the value of time component a at
-! globalNode(j) (nrow = timeCompo, ncol = SIZE(globalNode)); with the
-! DOF format VALUE(j, a) (nrow = SIZE(globalNode), ncol = timeCompo).
+! Returns the values of all time components at the nodes `globalNode`
+! in the matrix `VALUE`. The argument `storageFMT` selects the layout.
+!
+! 1. With `TypeFieldOpt%storageFormatNodes`, `VALUE(a, j)` is time
+!    component `a` at `globalNode(j)`. Then `nrow = obj%timeCompo` and
+!    `ncol = SIZE(globalNode)`.
+! 2. With `TypeFieldOpt%storageFormatDOF`, `VALUE(j, a)` is the same
+!    value. Then `nrow = SIZE(globalNode)` and `ncol = obj%timeCompo`.
+!
+! @note
+! `islocal` must be true. In debug mode, any other value raises an error.
+! @endnote
+!
+! In debug mode, the routine also raises an error if `obj` is not
+! initiated or if `VALUE` is smaller than `nrow` by `ncol`.
 !
 ! Examples
 !
-!```fortran
-! CALL u%Get(VALUE=v2, nrow=nrow, ncol=ncol, globalNode=[2, 5], &
-!            islocal=math%yes, storageFMT=TypeFieldOpt%storageFormatDOF)
-!```
-!
-! Full example: src/modules/STScalarField/examples/Get_test_1.F90
+! - [test 1](|classes|STScalarField/examples/Get_test_1.F90)
+!   selected nodes, both layouts
 !
 ! See also: [[obj_Set8]], [[obj_Get2]]
 
@@ -1996,18 +1594,18 @@ INTERFACE
     REAL(DFP), INTENT(INOUT) :: VALUE(:, :)
     !! values, SIZE(VALUE, 1) >= nrow, SIZE(VALUE, 2) >= ncol
     INTEGER(I4B), INTENT(OUT) :: nrow
-    !! number of rows written in value
+    !! number of rows written in `VALUE`
     INTEGER(I4B), INTENT(OUT) :: ncol
-    !! number of cols written in value
+    !! number of columns written in `VALUE`
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers
+    !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node number is local node number
+    !! must be true; `globalNode` holds local node numbers
     INTEGER(I4B), INTENT(IN) :: storageFMT
-    !! if storageFMT is NODES_FMT then
-    !! nrow = obj%timeCompo, ncol = size(globalNode)
-    !! if storageFMT is DOF_FMT then
-    !! nrow = size(globalNode), ncol = obj%timeCompo
+    !! `TypeFieldOpt%storageFormatNodes`: `nrow = obj%timeCompo`,
+    !! `ncol = SIZE(globalNode)`.
+    !! `TypeFieldOpt%storageFormatDOF`: `nrow = SIZE(globalNode)`,
+    !! `ncol = obj%timeCompo`.
   END SUBROUTINE obj_Get3
 END INTERFACE
 
@@ -2019,17 +1617,20 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Get one time component of the selected nodes
 !
-! VALUE(j) is the value of time component timeCompo at globalNode(j),
-! tsize = SIZE(globalNode).
+! Returns one time component at the selected nodes.
+!
+! `VALUE(j)` is the value of time component `timeCompo` at
+! `globalNode(j)`. The output `tsize` equals `SIZE(globalNode)`.
+!
+! @note
+! `islocal` must be true. In debug mode, any other value raises an
+! error.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! CALL u%Get(VALUE=found, globalNode=[3, 6], tsize=tsize, &
-!            islocal=math%yes, timeCompo=2)
-!```
-!
-! Full example: src/modules/STScalarField/examples/Get_test_1.F90
+! - [test 1](|classes|STScalarField/examples/Get_test_1.F90)
+!   nodes 3 and 6, time component 2
 !
 ! See also: [[obj_Set9]]
 
@@ -2039,16 +1640,15 @@ INTERFACE
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     REAL(DFP), INTENT(INOUT) :: VALUE(:)
-    !! values to be returned
-    !! size should be equal to the size of globalNode
+    !! returned values, `SIZE(VALUE) >= SIZE(globalNode)`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! total size of data written in value
+    !! number of values written in `VALUE`
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node
+    !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node number is local node number
+    !! must be true; `globalNode` holds local node numbers
     INTEGER(I4B), INTENT(IN) :: timeCompo
-    !! time component, it should be <= obj%timeCompo
+    !! time component, `1 <= timeCompo <= obj%timeCompo`
   END SUBROUTINE obj_Get4
 END INTERFACE
 
@@ -2058,18 +1658,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-06-25
-! summary: Get single entry
+! summary: Get one time component at one node
 !
-! VALUE is the value of time component timeCompo at globalNode
-! (GetSingle).
+! Returns the value of time component `timeCompo` at the node
+! `globalNode`.
+!
+! @note
+! `islocal` must be true. In debug mode, any other value raises an
+! error.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! CALL u%Get(VALUE=val, globalNode=6, islocal=math%yes, timeCompo=1)
-!```
-!
-! Full example: src/modules/STScalarField/examples/Get_test_1.F90
+! - [test 1](|classes|STScalarField/examples/Get_test_1.F90)
+!   node 6, time component 1
 !
 ! See also: [[obj_Set10]]
 
@@ -2078,13 +1680,13 @@ INTERFACE
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     REAL(DFP), INTENT(INOUT) :: VALUE
-    !! value to be returned
+    !! returned value
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global or local node
+    !! local node number
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node number is local node number
+    !! must be true; `globalNode` is a local node number
     INTEGER(I4B), INTENT(IN) :: timeCompo
-    !! time component, it should <= obj%timeCompo
+    !! time component, `1 <= timeCompo <= obj%timeCompo`
   END SUBROUTINE obj_Get5
 END INTERFACE
 
@@ -2096,25 +1698,36 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Get the values of the selected nodes in an FEVariable
 !
-! VALUE becomes a nodal, scalar, space-time FEVariable with
-! val(j, a) = value at globalNode(j) of time component a
-! (s = [SIZE(globalNode), timeCompo]), from Get3 with the DOF format.
-! This is the easifemBase layout (space first), so VALUE can be passed
-! to the easifemBase space-time routines (STForceVector_, ...).
+! Returns the values at the selected nodes as an `FEVariable_`.
 !
-! See also: [[obj_Set11]] (contains an example), [[obj_GetFeVariable]]
+! `VALUE` is a nodal, scalar, space-time `FEVariable_`. Its entry
+! `(j, a)` is the value of time component `a` at `globalNode(j)`. Its
+! shape is `[SIZE(globalNode), obj%timeCompo]`.
+!
+! This layout has space first. It matches the space-time routines of
+! the base library, such as `STForceVector_`.
+!
+! @note
+! `islocal` must be true. In debug mode, any other value raises an
+! error.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|STScalarField/examples/Get_test_2.F90)
+!
+! See also: [[obj_Set11]], [[obj_GetFeVariable]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Get6(obj, VALUE, globalNode, islocal)
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     TYPE(FEVariable_), INTENT(INOUT) :: VALUE
-    !! returned value in FEVariable format
-    !! Space-time nodal values of scalar field
+    !! returned space-time nodal values
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node numbers
+    !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node number is local node number
+    !! must be true; `globalNode` holds local node numbers
   END SUBROUTINE obj_Get6
 END INTERFACE
 
@@ -2126,17 +1739,14 @@ END INTERFACE
 ! date: 2023-03-28
 ! summary: Get the values of the selected nodes in an FEVariable
 !
-! Same as Get(VALUE=fevar, globalNode, islocal) (Get6); ivar is not
-! used.
+! Returns the values at the selected nodes as an `FEVariable_`.
+!
+! This does the same as `Get` with an `FEVariable_` argument, see
+! [[obj_Get6]]. The argument `ivar` is not used.
 !
 ! Examples
 !
-!```fortran
-! CALL u%GetFEVariable(globalNode=[2, 1], islocal=math%yes, VALUE=fevar)
-! CALL OK(ALL(fevar%s(1:2) .EQ. [2, 2]), "GetFEVariable: shape")
-!```
-!
-! Full example: src/modules/STScalarField/examples/Set_test_4.F90
+! - [test 2](|classes|STScalarField/examples/Get_test_2.F90)
 !
 ! See also: [[obj_Get6]]
 
@@ -2145,14 +1755,13 @@ INTERFACE
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global or local node number
+    !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! if true then global node number is local node number
+    !! must be true; `globalNode` holds local node numbers
     TYPE(FEVariable_), INTENT(INOUT) :: VALUE
-    !! returned value in FEVariable format (nodal, space, time, scalar)
+    !! returned space-time nodal values
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ivar
-    !! This argument is not used
-    !! Physical component
+    !! not used
   END SUBROUTINE obj_GetFeVariable
 END INTERFACE
 
@@ -2164,85 +1773,19 @@ END INTERFACE
 ! date: 2021-01-22
 ! summary: Apply one Dirichlet boundary condition
 !
-! The node numbers and the values of dbc at the time nodes (times) are
-! obtained (dbc%Get with fedof, geofedof and timefedof), and for each
-! time component the entries of these nodes are set to the values
-! (Set9). Only the boundary entries are changed.
+! Sets the field values on the boundary nodes of one Dirichlet boundary
+! condition.
+!
+! The routine takes the boundary nodes from `dbc`. It also takes the
+! values of `dbc` at the time nodes `times`. For each time component,
+! it then sets the field at those nodes to the values.
+!
+! The field values at all other nodes stay as they are.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE DirichletBC_Class, ONLY: DirichletBCDeallocate
-! USE DirichletBC_Class, ONLY: DirichletBCImportFromToml
-! USE DirichletBC_Class, ONLY: DirichletBCPointer_
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "ApplyDirichletBC_test_1.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! REAL(DFP), PARAMETER :: times(2) = [0.0_DFP, 1.0_DFP]
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u
-! TYPE(DirichletBCPointer_), ALLOCATABLE :: extDBC(:)
-! REAL(DFP) :: found(12), want(6)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-! CALL DirichletBCImportFromToml(obj=extDBC, dom=dom, tomlName="extDBC", &
-!                                filename=tomlFileName)
-!
-! ! Test 1: internal list of Dirichlet BCs
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%ApplyDirichletBC(times=times)
-!   want = [1.0_DFP, 2.0_DFP, 2.0_DFP, 1.0_DFP, 0.0_DFP, 0.0_DFP]
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - want) .LT. tol), "internal dbc: time 1")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - want) .LT. tol), "internal dbc: time 2")
-! END BLOCK
-!
-! ! Test 2: vector of DirichletBCPointer_
-! BLOCK
-!   CALL u%Set(VALUE=-1.0_DFP)
-!   CALL u%ApplyDirichletBC(dbc=extDBC, times=times)
-!   want = [7.0_DFP, 7.0_DFP, -1.0_DFP, -1.0_DFP, 7.0_DFP, -1.0_DFP]
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - want) .LT. tol), "dbc vector")
-! END BLOCK
-!
-! ! Test 3: single DirichletBC_
-! BLOCK
-!   CALL u%Set(VALUE=3.0_DFP)
-!   CALL u%ApplyDirichletBC(dbc=extDBC(1)%ptr, times=times)
-!   want = [7.0_DFP, 7.0_DFP, 3.0_DFP, 3.0_DFP, 7.0_DFP, 3.0_DFP]
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - want) .LT. tol), "single dbc")
-! END BLOCK
-!
-! CALL DirichletBCDeallocate(extDBC)
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|STScalarField/examples/ApplyDirichletBC_test_1.F90)
+!   one `DirichletBC_`, a vector of them, and the internal list
 !
 ! See also: [[obj_ApplyDirichletBC2]], [[obj_ApplyDirichletBC3]]
 
@@ -2253,7 +1796,7 @@ INTERFACE
     CLASS(DirichletBC_), INTENT(INOUT) :: dbc
     !! Dirichlet boundary condition
     REAL(DFP), INTENT(IN) :: times(:)
-    !! times of the time nodes, SIZE(times) = obj%timeCompo
+    !! times of the time nodes, `SIZE(times) = obj%timeCompo`
   END SUBROUTINE obj_ApplyDirichletBC1
 END INTERFACE
 
@@ -2265,10 +1808,19 @@ END INTERFACE
 ! date: 2021-01-22
 ! summary: Apply a vector of Dirichlet boundary conditions
 !
-! Same as [[obj_ApplyDirichletBC1]] for each associated pointer of dbc,
-! in order.
+! Sets the field values on the boundary nodes of several Dirichlet
+! boundary conditions.
 !
-! See also: [[obj_ApplyDirichletBC1]] (contains an example)
+! The routine applies the conditions in the order of `dbc`, as
+! [[obj_ApplyDirichletBC1]] does for one condition. It skips null
+! pointers. If two conditions share a node, the later one wins.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/ApplyDirichletBC_test_1.F90)
+!   a vector of `DirichletBCPointer_`
+!
+! See also: [[obj_ApplyDirichletBC1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ApplyDirichletBC2(obj, dbc, times)
@@ -2277,7 +1829,7 @@ INTERFACE
     TYPE(DirichletBCPointer_), INTENT(INOUT) :: dbc(:)
     !! Dirichlet boundary conditions, null pointers are skipped
     REAL(DFP), INTENT(IN) :: times(:)
-    !! times of the time nodes, SIZE(times) = obj%timeCompo
+    !! times of the time nodes, `SIZE(times) = obj%timeCompo`
   END SUBROUTINE obj_ApplyDirichletBC2
 END INTERFACE
 
@@ -2289,17 +1841,26 @@ END INTERFACE
 ! date: 2021-01-22
 ! summary: Apply the Dirichlet boundary conditions of the field
 !
-! Same as [[obj_ApplyDirichletBC2]] with the internal list obj%dbc (for
-! example the dirichletBC tables of the toml file).
+! Sets the field values on the boundary nodes of the conditions that
+! the field itself holds.
 !
-! See also: [[obj_ApplyDirichletBC1]] (contains an example)
+! The field holds its conditions in `obj%dbc`. For example, it reads
+! them from the `dirichletBC` tables of a toml file. The routine
+! applies them as [[obj_ApplyDirichletBC2]] does.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarField/examples/ApplyDirichletBC_test_1.F90)
+!   the internal list
+!
+! See also: [[obj_ApplyDirichletBC1]], [[obj_ApplyDirichletBC2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ApplyDirichletBC3(obj, times)
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field
     REAL(DFP), INTENT(IN) :: times(:)
-    !! times of the time nodes, SIZE(times) = obj%timeCompo
+    !! times of the time nodes, `SIZE(times) = obj%timeCompo`
   END SUBROUTINE obj_ApplyDirichletBC3
 END INTERFACE
 
@@ -2311,11 +1872,16 @@ END INTERFACE
 ! date: 2025-11-19
 ! summary: Add the body source given by a user function
 !
-! For each element, the integral over the element and the time slab
-! times(1) to times(2) of the space test functions N_I, the time test
-! functions T_a and the body source is computed by quadrature
-! (STForceVector_), and scale times this integral is added to the
-! entry of node I and time component a.
+! Adds the weighted integral of a body source to the field. The body
+! source is a user function of space and time.
+!
+! For each element, the routine integrates the product of three
+! factors over the element and the time slab. The factors are the
+! space test function `N_I`, the time test function `T_a` and the body
+! source. It adds `scale` times this integral to the entry of node `I`
+! and time component `a`.
+!
+! The routine adds to the current values. It does not reset them.
 !
 ! Formula:
 !   $$ u_{Ia} = u_{Ia} + s \int_{t} \int_{\Omega} N_I T_a f(x, y, z, t)
@@ -2323,117 +1889,22 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE BaseType, ONLY: TypeFEVariableOpt
-! USE BaseType, ONLY: InterfaceScalarSubroutine
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! USE UserFunction_Class, ONLY: UserFunction_
-! IMPLICIT NONE
+! - [test 1](|classes|STScalarField/examples/ApplyBodySource_test_1.F90)
+!   body sources `1` and `t`
 !
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
-! REAL(DFP), PARAMETER :: times(2) = [0.0_DFP, 1.0_DFP]
-! REAL(DFP), PARAMETER :: space(6) = [12.5_DFP, 12.5_DFP, 12.5_DFP, &
-!                                     12.5_DFP, 25.0_DFP, 25.0_DFP]
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u
-! TYPE(UserFunction_) :: funcOne, funcT
-! PROCEDURE(InterfaceScalarSubroutine), POINTER :: procptr
-! REAL(DFP) :: found(12)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL funcOne%Initiate(NAME="one", returnType=TypeFEVariableOpt%scalar, &
-!                       argType=TypeFEVariableOpt%space, numArgs=4, &
-!                       numReturns=1)
-! procptr => oneFunc
-! CALL funcOne%SetScalarFunctionPointer(func=procptr)
-! CALL funcT%Initiate(NAME="t", returnType=TypeFEVariableOpt%scalar, &
-!                     argType=TypeFEVariableOpt%space, numArgs=4, &
-!                     numReturns=1)
-! procptr => tFunc
-! CALL funcT%SetScalarFunctionPointer(func=procptr)
-!
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-!
-! ! Test 1: f = 1
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%ApplyBodySource(bodySource=funcOne, scale=1.0_DFP, times=times)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - 0.5_DFP * space) .LT. tol), &
-!           "f = 1: time 1")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - 0.5_DFP * space) .LT. tol), &
-!           "f = 1: time 2")
-! END BLOCK
-!
-! ! Test 2: f = t, added with scale 6
-! BLOCK
-!   CALL u%Set(VALUE=1.0_DFP)
-!   CALL u%ApplyBodySource(bodySource=funcT, scale=6.0_DFP, times=times)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - (1.0_DFP + space)) .LT. tol), &
-!           "f = t: time 1")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - (1.0_DFP + 2.0_DFP * space)) .LT. tol), &
-!           "f = t: time 2")
-! END BLOCK
-!
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-!
-! CONTAINS
-!
-! SUBROUTINE oneFunc(args, nargs, ans)
-!   REAL(DFP), INTENT(IN) :: args(:)
-!   INTEGER(I4B), INTENT(IN) :: nargs
-!   REAL(DFP), INTENT(INOUT) :: ans
-!   ans = 1.0_DFP
-! END SUBROUTINE oneFunc
-!
-! SUBROUTINE tFunc(args, nargs, ans)
-!   REAL(DFP), INTENT(IN) :: args(:)
-!   INTEGER(I4B), INTENT(IN) :: nargs
-!   REAL(DFP), INTENT(INOUT) :: ans
-!   ans = args(4)
-! END SUBROUTINE tFunc
-!
-! END PROGRAM main
-!```
-!
-! See also: [[obj_ApplyBodySource3]]
+! See also: [[obj_ApplyBodySource2]], [[obj_ApplyBodySource3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ApplyBodySource1(obj, bodySource, scale, times)
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field (right hand side)
     CLASS(UserFunction_), INTENT(INOUT) :: bodySource
-    !! Body source user function
-    !! It should be a scalar function with
-    !! total arguments 4 (x, y, z, time)
+    !! body source, a scalar user function with four arguments
+    !! (x, y, z, time)
     REAL(DFP), INTENT(IN) :: scale
-    !! scale for body source
-    !! obj = obj + scale * bodySource integral
+    !! factor applied to the body source before it is added
     REAL(DFP), INTENT(IN) :: times(:)
-    !! times of the time slab, passed to the time element
+    !! times that define the time slab
   END SUBROUTINE obj_ApplyBodySource1
 END INTERFACE
 
@@ -2445,119 +1916,36 @@ END INTERFACE
 ! date: 2025-11-19
 ! summary: Add the body source given by a space-time scalar field
 !
-! The body source f is interpolated from the nodal values of the
-! space-time scalar field bodySource,
+! Adds the weighted integral of a body source to the field. The body
+! source is itself a space-time scalar field.
 !
-!   f(x, t) = sum_J sum_b N_J(x) T_b(t) f(J, b),
+! The routine interpolates the body source `f` from its nodal values
+! in space and time. For each element and each time component `a`, it
+! adds `scale * integral of N_I T_a f` to the entry of node `I` and
+! time component `a`. Here `N_I` and `T_a` are the test functions of
+! `obj` in space and time. The time integral runs over the slab given
+! by `times`, as in [[obj_ApplyBodySource1]].
 !
-! and for each element and each time component a
+! The routine handles two cases.
 !
-!   obj(I, a) = obj(I, a) + scale * integral N_I T_a f dx dt
+! 1. `obj` and `bodySource` share the same `fedof` and `timefedof`. It
+!    then uses the nodal values of `bodySource` on each element
+!    directly.
+! 2. They have different `fedof` or `timefedof`, for example another
+!    order. It then evaluates the shape functions of `bodySource` at
+!    the quadrature points of `obj`.
 !
-! is added, where the time integral is over the time slab given by
-! times (as in [[obj_ApplyBodySource1]]).
-!
-! obj and bodySource must be defined on the same mesh; in debug mode
-! an error is raised otherwise. Two cases are handled separately:
-!
-!- bodySource has the same fedof and timefedof as obj (the pointers
-!  are associated with the same targets): the nodal values of
-!  bodySource on each element are used directly,
-!- otherwise (another fedof or timefedof, for example another order):
-!  the shape functions of bodySource are evaluated at the quadrature
-!  points of obj and f is interpolated there.
-!
-! See ApplyBodySource_test_4.F90 for the second case.
+! @note
+! `obj` and `bodySource` must be defined on the same mesh. In debug
+! mode, any other case raises an error.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
-! REAL(DFP), PARAMETER :: times(2) = [0.0_DFP, 1.0_DFP]
-! REAL(DFP), PARAMETER :: space(6) = [12.5_DFP, 12.5_DFP, 12.5_DFP, &
-!                                     12.5_DFP, 25.0_DFP, 25.0_DFP]
-! REAL(DFP), PARAMETER :: xnode(6) = [0.0_DFP, 10.0_DFP, 10.0_DFP, &
-!                                     0.0_DFP, 5.0_DFP, 5.0_DFP]
-! REAL(DFP), PARAMETER :: spaceX(6) = [125.0_DFP / 6.0_DFP, &
-!                                      625.0_DFP / 6.0_DFP, &
-!                                      625.0_DFP / 6.0_DFP, &
-!                                      125.0_DFP / 6.0_DFP, &
-!                                      125.0_DFP, 125.0_DFP]
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u, f
-! REAL(DFP) :: found(12)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-! CALL f%Initiate(NAME="f", engine="NATIVE_SERIAL", fedof=fedof, &
-!                 geofedof=geofedof, timefedof=timefedof)
-!
-! ! Test 1: f = 1
-! BLOCK
-!   CALL f%Set(VALUE=1.0_DFP)
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%ApplyBodySource(bodySource=f, scale=1.0_DFP, times=times)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - 0.5_DFP * space) .LT. tol), &
-!           "f = 1: time 1")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - 0.5_DFP * space) .LT. tol), &
-!           "f = 1: time 2")
-! END BLOCK
-!
-! ! Test 2: f = t (0 at time node 1, 1 at time node 2), added with scale 6
-! BLOCK
-!   CALL f%Set(VALUE=[0.0_DFP, 1.0_DFP])
-!   CALL u%Set(VALUE=1.0_DFP)
-!   CALL u%ApplyBodySource(bodySource=f, scale=6.0_DFP, times=times)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - (1.0_DFP + space)) .LT. tol), &
-!           "f = t: time 1")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - (1.0_DFP + 2.0_DFP * space)) .LT. tol), &
-!           "f = t: time 2")
-! END BLOCK
-!
-! ! Test 3: f = x (same nodal values at both time nodes)
-! BLOCK
-!   CALL f%SetMultiple(istart=1, iend=12, stride=1, VALUE=[xnode, xnode])
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%ApplyBodySource(bodySource=f, scale=1.0_DFP, times=times)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - 0.5_DFP * spaceX) .LT. tol), &
-!           "f = x: time 1")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - 0.5_DFP * spaceX) .LT. tol), &
-!           "f = x: time 2")
-! END BLOCK
-!
-! CALL f%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 3](|classes|STScalarField/examples/ApplyBodySource_test_3.F90)
+!   same `fedof` and `timefedof`
+! - [test 4](|classes|STScalarField/examples/ApplyBodySource_test_4.F90)
+!   different `timefedof`
 !
 ! See also: [[obj_ApplyBodySource1]], [[obj_ApplyBodySource3]]
 
@@ -2565,14 +1953,12 @@ INTERFACE
   MODULE SUBROUTINE obj_ApplyBodySource2(obj, bodySource, scale, times)
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field (right hand side)
-    !! The test function will be corresponding to the obj
     CLASS(STScalarField_), INTENT(INOUT) :: bodySource
-    !! Body source as a space-time scalar field on the same mesh as obj
+    !! body source, a space-time scalar field on the same mesh as `obj`
     REAL(DFP), INTENT(IN) :: scale
-    !! scale for body source
-    !! obj = obj + scale * bodySource integral
+    !! factor applied to the body source before it is added
     REAL(DFP), INTENT(IN) :: times(:)
-    !! times of the time slab, passed to the time element
+    !! times that define the time slab
   END SUBROUTINE obj_ApplyBodySource2
 END INTERFACE
 
@@ -2584,100 +1970,25 @@ END INTERFACE
 ! date: 2025-11-19
 ! summary: Add the body source at one time given by a user function
 !
-! For each element, the space force vector
+! Adds a space load, evaluated at the single time `times`, to one time
+! component of the field.
 !
-!   F_I = scale * integral over the element of N_I f(x, y, z, times)
+! For each element, the routine computes the space force vector
+! `F_I = scale * integral of N_I f(x, y, z, times)` over the element.
+! Here `N_I` is the shape function of node `I`.
+! It adds `F_I` to the entry of node `I` and time component `timeCompo`.
 !
-! is computed (ForceVector_) and added to the entry of node I and time
-! component timeCompo (Set9). The other time components are not
-! changed. This is the space load at one time instant, for example at
-! the time node of timeCompo; it is not integrated in time. Use
-! [[obj_ApplyBodySource1]] to integrate over a time slab.
+! The other time components do not change.
+! The load is not integrated in time.
+! Use [[obj_ApplyBodySource1]] to integrate over a time slab.
+!
+! In debug mode, the routine raises an error if `timeCompo` is outside
+! `1` to `obj%timeCompo`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE BaseType, ONLY: TypeFEVariableOpt
-! USE BaseType, ONLY: InterfaceScalarSubroutine
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! USE UserFunction_Class, ONLY: UserFunction_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
-! REAL(DFP), PARAMETER :: space(6) = [12.5_DFP, 12.5_DFP, 12.5_DFP, &
-!                                     12.5_DFP, 25.0_DFP, 25.0_DFP]
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u
-! TYPE(UserFunction_) :: func
-! PROCEDURE(InterfaceScalarSubroutine), POINTER :: procptr
-! REAL(DFP) :: found(12)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL func%Initiate(NAME="f", returnType=TypeFEVariableOpt%scalar, &
-!                    argType=TypeFEVariableOpt%space, numArgs=4, &
-!                    numReturns=1)
-! procptr => onePlusT
-! CALL func%SetScalarFunctionPointer(func=procptr)
-!
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-!
-! ! Test 1: f = 1 + t at t = 2, scale 2, added to time component 2
-! BLOCK
-!   CALL u%Set(VALUE=1.0_DFP)
-!   CALL u%ApplyBodySource(bodySource=func, scale=2.0_DFP, times=2.0_DFP, &
-!                          timeCompo=2)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - 1.0_DFP) .LT. tol), &
-!           "timeCompo 2: time 1 not changed")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - (1.0_DFP + 6.0_DFP * space)) .LT. tol), &
-!           "timeCompo 2: time 2")
-! END BLOCK
-!
-! ! Test 2: f = 1 + t at t = 0, scale 1, added to time component 1
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%ApplyBodySource(bodySource=func, scale=1.0_DFP, times=0.0_DFP, &
-!                          timeCompo=1)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - space) .LT. tol), "timeCompo 1: time 1")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6)) .LT. tol), "timeCompo 1: time 2 not changed")
-! END BLOCK
-!
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-!
-! CONTAINS
-!
-! SUBROUTINE onePlusT(args, nargs, ans)
-!   REAL(DFP), INTENT(IN) :: args(:)
-!   INTEGER(I4B), INTENT(IN) :: nargs
-!   REAL(DFP), INTENT(INOUT) :: ans
-!   ans = 1.0_DFP + args(4)
-! END SUBROUTINE onePlusT
-!
-! END PROGRAM main
-!```
+! - [test 2](|classes|STScalarField/examples/ApplyBodySource_test_2.F90)
+!   adds `1 + t` to one time component
 !
 ! See also: [[obj_ApplyBodySource1]]
 
@@ -2687,18 +1998,15 @@ INTERFACE
     CLASS(STScalarField_), INTENT(INOUT) :: obj
     !! space-time scalar field (right hand side)
     CLASS(UserFunction_), INTENT(INOUT) :: bodySource
-    !! Body source user function
-    !! It should be a scalar function with
-    !! total arguments 4 (x, y, z, time)
+    !! body source, a scalar user function with four arguments
+    !! (x, y, z, time)
     REAL(DFP), INTENT(IN) :: scale
-    !! scale for body source
-    !! obj = obj + scale * bodySource integral
+    !! factor applied to the body source before it is added
     REAL(DFP), INTENT(IN) :: times
-    !! time, which will be passed to the body source function
-    !! This time can also represent a quadrature point time
+    !! time passed as the fourth argument of `bodySource`
     INTEGER(I4B), INTENT(IN) :: timeCompo
-    !! time component which receives the space force vector,
-    !! 1 <= timeCompo <= obj%timeCompo
+    !! time component that receives the force vector,
+    !! `1 <= timeCompo <= obj%timeCompo`
   END SUBROUTINE obj_ApplyBodySource3
 END INTERFACE
 
@@ -2708,20 +2016,36 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-09-06
-! summary: Add Contribution of neumann boundary condition
+! summary: Add the load of the surface Neumann boundary conditions
 !
-! For each Neumann boundary condition of the field, nbcField is set to zero
-! and only this boundary condition is applied to it as Dirichlet values
-! (extension of its boundary data to the domain). Then the integral of the
-! test functions times nbcField over the facets of this boundary condition and
-! the time interval is computed, and scale times this integral is added to
-! obj. So each facet gets only the data of its own boundary condition (also at
-! nodes shared by two boundaries), and the contributions of several boundary
-! conditions add up. Nothing is done if the field has no Neumann boundary
+! Adds the load of every Neumann boundary condition of the field to
+! the field values. The load is the integral of the test functions
+! times the boundary data over the facets of the boundary condition
+! and over the time slab.
+!
+! The method does these steps for each Neumann boundary condition.
+!
+! 1. It sets `nbcField` to zero.
+! 2. It applies only this boundary condition to `nbcField`.
+!    This extends the boundary data to the whole domain.
+! 3. It integrates `nbcField` over the facets of this boundary
+!    condition.
+! 4. It adds `scale` times the integral to `obj`.
+!
+! Each facet therefore sees only the data of its own boundary
+! condition. This holds also at nodes shared by two boundaries. The
+! loads of several boundary conditions add up.
+!
+! The method does nothing if the field has no Neumann boundary
 ! condition.
 !
-! In a broken space, the integral of each facet goes to the DOFs of its
-! cell. This gives zero for order 0, which has no DOF on the facet.
+! In a broken space, the load of a facet goes to all DOFs of its cell.
+! For order 0 the facet has no DOF, so the load is zero.
+!
+! @note
+! `nbcField` is a work field. It must have the same structure as `obj`.
+! Its values are overwritten.
+! @endnote
 !
 ! Changes:
 !   - 2026-11-02: integrate each Neumann boundary condition with its own
@@ -2730,79 +2054,22 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = &
-!                            "ApplySurfaceNeumannBC_test_1.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
-! REAL(DFP), PARAMETER :: times(2) = [0.0_DFP, 1.0_DFP]
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u, nbcField
-! REAL(DFP) :: found(12), want(6)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-! CALL nbcField%Initiate(obj2=u, copyFull=math%no, &
-!                        copyStructure=math%yes, usePointer=math%yes)
-!
-! CALL OK(u%GetTotalNBC() .EQ. 2, "GetTotalNBC")
-!
-! want = [6.25_DFP, 11.25_DFP, 5.0_DFP, 0.0_DFP, 12.5_DFP, 0.0_DFP]
-!
-! ! Test 1: values of both time components
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%ApplySurfaceNeumannBC(nbcField=nbcField, scale=1.0_DFP, &
-!                                times=times)
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - want) .LT. tol), "time 1")
-!   CALL OK(ABS(SUM(found(1:6)) - 35.0_DFP) .LT. tol, "time 1: total")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - want) .LT. tol), "time 2")
-! END BLOCK
-!
-! CALL nbcField%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 1](|classes|STScalarField/examples/ApplySurfaceNeumannBC_test_1.F90),
-! [test 2](|classes|STScalarField/examples/ApplySurfaceNeumannBC_test_2.F90)
+! - [test 1](|classes|STScalarField/examples/ApplySurfaceNeumannBC_test_1.F90)
+! - [test 2](|classes|STScalarField/examples/ApplySurfaceNeumannBC_test_2.F90)
 !
 ! See also: [[obj_ApplyPointNeumannBC]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ApplySurfaceNeumannBC(obj, nbcField, scale, times)
     CLASS(STScalarField_), INTENT(INOUT) :: obj
-    !! Scalar field
+    !! space-time scalar field that receives the load
     CLASS(STScalarField_), INTENT(INOUT) :: nbcField
-    !! Scalar field where we will keep the neumann boundary condition
-    !! extension to the entire domain
+    !! work field that holds the extension of the boundary data to the
+    !! whole domain
     REAL(DFP), INTENT(IN) :: scale
-    !! Scale for neumann boundary condition
+    !! factor that multiplies the load before it is added
     REAL(DFP), INTENT(IN) :: times(:)
-    !! times of the time slab
+    !! start and end time of the time slab
   END SUBROUTINE obj_ApplySurfaceNeumannBC
 END INTERFACE
 
@@ -2812,14 +2079,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-09-06
-! summary: Add Contribution of point neumann boundary condition
+! summary: Add the load of the point Neumann boundary conditions
 !
-! For each point Neumann boundary condition (obj%nbc_point), the node
-! numbers and the values at the time nodes are obtained. The load of
-! time component a is the integral of T_a(t) f(t) over the time slab:
-! the nodal values f_b are multiplied by the time mass matrix
-! ct(a, b), and scale times the result is added to the entries of the
-! nodes. Nothing is done if the field has no point Neumann boundary
+! Adds the load of every point Neumann boundary condition of the field
+! to the field values. The boundary conditions are the ones stored in
+! `obj%nbc_point`.
+!
+! The load on time component `a` of a node is the time integral of
+! `T_a(t) f(t)` over the time slab. Here `T_a` is the time shape
+! function `a`, and `f(t)` is the boundary data of the node.
+! The method does these steps for each boundary condition.
+!
+! 1. It reads the node numbers and the data `f_b` at the time nodes.
+! 2. It multiplies the data by the mass matrix of the time element.
+! 3. It adds `scale` times the result to the entries of those nodes.
+!
+! The method does nothing if the field has no point Neumann boundary
 ! condition.
 !
 ! Formula:
@@ -2827,77 +2102,18 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = &
-!                            "ApplyPointNeumannBC_test_1.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! REAL(DFP), PARAMETER :: times(2) = [0.0_DFP, 1.0_DFP]
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarField_) :: u
-! REAL(DFP) :: found(12), want(6)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-!
-! ! Test 1: number of point Neumann BCs
-! CALL OK(u%GetTotalPointNBC() .EQ. 2, "GetTotalPointNBC")
-!
-! ! Test 2: scale = 1
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%ApplyPointNeumannBC(scale=1.0_DFP, times=times)
-!   want = [1.0_DFP, 0.0_DFP, 2.0_DFP, 0.0_DFP, 0.0_DFP, 0.0_DFP]
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=1)
-!   CALL OK(ALL(ABS(found(1:6) - want) .LT. tol), "scale = 1: time 1")
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - want) .LT. tol), "scale = 1: time 2")
-! END BLOCK
-!
-! ! Test 3: added to the current values, scale = 0.5
-! BLOCK
-!   CALL u%Set(VALUE=1.0_DFP)
-!   CALL u%ApplyPointNeumannBC(scale=0.5_DFP, times=times)
-!   want = [1.5_DFP, 1.0_DFP, 2.0_DFP, 1.0_DFP, 1.0_DFP, 1.0_DFP]
-!   CALL u%Get(VALUE=found, tsize=tsize, timeCompo=2)
-!   CALL OK(ALL(ABS(found(1:6) - want) .LT. tol), "add with scale = 0.5")
-! END BLOCK
-!
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|STScalarField/examples/ApplyPointNeumannBC_test_1.F90)
 !
 ! See also: [[obj_ApplySurfaceNeumannBC]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ApplyPointNeumannBC(obj, scale, times)
     CLASS(STScalarField_), INTENT(INOUT) :: obj
-    !! Scalar field
+    !! space-time scalar field that receives the load
     REAL(DFP), INTENT(IN) :: scale
-    !! scale for neumann boundary condition
+    !! factor `s` that multiplies the load before it is added
     REAL(DFP), INTENT(IN) :: times(:)
-    !! times of the time slab
+    !! start and end time of the time slab
   END SUBROUTINE obj_ApplyPointNeumannBC
 END INTERFACE
 
