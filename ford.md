@@ -36,6 +36,33 @@ src_dir: src/modules/H1FE/src/
          src/modules/SDAlgorithm2/src/
          src/modules/TDGAlgorithm1/src/
          src/modules/TDGAlgorithm2/src/
+         src/modules/CPUTime/src/
+         src/modules/TimeOpt/src/
+         src/modules/CSVFile/src/
+         src/modules/ExceptionHandler/src/
+         src/modules/MarkdownData/src/
+         src/modules/DirichletBC/src/
+         src/modules/FortranFile/src/
+         src/modules/MarkdownFile/src/
+         src/modules/UserTypeData/src/
+         src/modules/InputFile/src/
+         src/modules/FortranModuleFile/src/
+         src/modules/TxtFile/src/
+         src/modules/ProcedureData/src/
+         src/modules/XMLFile/src/
+         src/modules/VTKFile/src/
+         src/modules/MSHFile/src/
+         src/modules/FieldOpt/src/
+         src/modules/CoordOpt/src/
+         src/modules/Engine/src/
+         src/modules/Tree3R/src/
+         src/modules/ElasticityOpt/src/
+         src/modules/BinaryTree/src/
+         src/modules/PVDFile/src/
+         src/modules/Toml/src/
+         src/modules/EquationParser/src/
+         src/modules/LinSolverOpt/src/
+         src/modules/IterationData/src/
 media_dir: docs/media
 page_dir: docs/pages
 output_dir: /tmp/formal/classes
