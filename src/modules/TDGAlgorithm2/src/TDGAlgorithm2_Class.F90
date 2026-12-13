@@ -63,13 +63,14 @@ CHARACTER(*), PARAMETER :: modName = "TDGAlgorithm2_Class()"
 ! 2. The block `a` of the right hand side gets `rhs_m_v1(a) M v0` and
 !    `rhs_k_u1(a) K u0`. Here `u0` and `v0` are the values at `tn`.
 ! 3. The new displacement is
-!    `u(tn+1) = dis(1) u0 + dis(2) dt v0 + dis(3) dt^2 a0`
+!    `u(tn+1) = dis(1) u0 + dis(2) v0 + dis(3) a0`
 !    `+ SUM(dis(i+3) sol(i))`.
 !    The new velocity and acceleration use `vel` and `acc` in the same
 !    way.
 !
-! `Initiate` computes the coefficients. They contain the time step size.
-! The kernel does not scale them by `dt`.
+! `Initiate` computes the coefficients from shape data in global time.
+! They already hold the time step size `dt`. No coefficient is multiplied
+! by a power of `dt`.
 !
 ! - `ct(i, j)` is the integral of `T_i T_j`.
 ! - `mt(i, j)` is the integral of `T_i dT_j/dt` plus
@@ -82,8 +83,16 @@ CHARACTER(*), PARAMETER :: modName = "TDGAlgorithm2_Class()"
 !   `vel(i+3) = T_i(tn+1)` and `acc(i+3) = dT_i/dt(tn+1)`.
 !
 ! `jumpDis` and `jumpVel` give the jumps of displacement and velocity at
-! `tn`. Each coefficient array has a flag array `*_zero`. It is true
-! where the coefficient is zero, so a kernel can skip the term.
+! `tn`. `Initiate` sets `jumpDis(1) = at(tn) - 1`,
+! `jumpDis(i+3) = bt_left(i)`, `jumpVel(2) = -1` and
+! `jumpVel(i+3) = T_i(tn+)`.
+!
+! `Initiate` sets no other entry of `initialGuess`, `jumpDis`, `jumpVel`,
+! `dis`, `vel` and `acc`. They stay zero, as do the `rhs_*` arrays not
+! named above.
+!
+! Each coefficient array has a flag array `*_zero`. It is true where the
+! coefficient is zero, so a kernel can skip the term.
 !
 ! `Initiate` allocates the arrays. Their sizes depend on `nrow` and on
 ! the number of time quadrature points `nips`.
@@ -105,59 +114,66 @@ TYPE :: TDGAlgorithm2_
 
   REAL(DFP), ALLOCATABLE :: initialGuess(:)
   !! coefficient for initial guess of solution, size nrow + 3
+  !! `Initiate` leaves it zero
   LOGICAL(LGT), ALLOCATABLE :: initialGuess_zero(:)
+  !! true where `initialGuess` is zero
 
   REAL(DFP), ALLOCATABLE :: jumpDis(:)
-  !! coefficient for computing jump of displacement
-  !! jumpDisp = jumpDis(1)*Un+jumpDis(2)*Vn*dt +jumpDis(3)*An*dt^2 &
-  !!          + jumpDis(4)*sol(1) + ...
+  !! coefficient for computing jump of displacement, size nrow + 3
+  !! jump = jumpDis(1)*Un + jumpDis(2)*Vn + jumpDis(3)*An
+  !!      + jumpDis(4)*sol(1) + ...
   !! jumpDis(1) coefficient of displacement at time tn
   !! jumpDis(2) coefficient of velocity at time tn
   !! jumpDis(3) coefficient of acceleration at time tn
   !! jumpDis(4:nrow+3) coefficient of solution dof at time
   !! t1, t2, ...
   LOGICAL(LGT), ALLOCATABLE :: jumpDis_zero(:)
+  !! true where `jumpDis` is zero
 
   REAL(DFP), ALLOCATABLE :: jumpVel(:)
-  !! coefficient for computing jump of velocity
-  !! jumpVel = jumpVel(1)*Un+jumpVel(2)*Vn*dt +jumpVel(3)*An*dt^2 &
-  !!          + jumpVel(4)*sol(1) + ...
+  !! coefficient for computing jump of velocity, size nrow + 3
+  !! jump = jumpVel(1)*Un + jumpVel(2)*Vn + jumpVel(3)*An
+  !!      + jumpVel(4)*sol(1) + ...
   !! jumpVel(1) coefficient of displacement at time tn
-  !! jumpVel(2) coefficient of velocity at time tn
+  !! jumpVel(2) coefficient of velocity at time tn, equal to -1
   !! jumpVel(3) coefficient of acceleration at time tn
   !! jumpVel(4:nrow+3) coefficient of solution dof at time
   !! t1, t2, ...
   LOGICAL(LGT), ALLOCATABLE :: jumpVel_zero(:)
+  !! true where `jumpVel` is zero
 
   REAL(DFP), ALLOCATABLE :: dis(:)
-  !! dis coefficient for displacement update
-  !! displacement = dis(1)*Un+dis(2)*Vn*dt +dis(3)*An*dt^2 &
-  !!              + dis(4)*sol(1) * dt + ...
+  !! coefficient for displacement update, size nrow + 3
+  !! displacement = dis(1)*Un + dis(2)*Vn + dis(3)*An
+  !!              + dis(4)*sol(1) + ...
   !! dis(1) coefficient of displacement at time tn
   !! dis(2) coefficient of velocity at time tn
   !! dis(3) coefficient of acceleration at time tn
   !! dis(4:nrow+3) coefficient of solution dof at time t1, t2, ...
   LOGICAL(LGT), ALLOCATABLE :: dis_zero(:)
+  !! true where `dis` is zero
 
   REAL(DFP), ALLOCATABLE :: vel(:)
-  !! vel coefficient for velocity update
-  !! velocity = vel(1)*Un / dt + vel(2) * Vn  + vel(3)*An *dt &
-  !!          + vel(4) * sol(1) + ...
+  !! coefficient for velocity update, size nrow + 3
+  !! velocity = vel(1)*Un + vel(2)*Vn + vel(3)*An
+  !!          + vel(4)*sol(1) + ...
   !! vel(1) coefficient of displacement at time tn
   !! vel(2) coefficient of velocity at time tn
   !! vel(3) coefficient of acceleration at time tn
   !! vel(4:nrow+3) coefficient of solution dof at time t1, t2, ...
   LOGICAL(LGT), ALLOCATABLE :: vel_zero(:)
+  !! true where `vel` is zero
 
   REAL(DFP), ALLOCATABLE :: acc(:)
-  !! acc coefficient for acceleration update
-  !! acceleration = acc(1)*Un / dt^2 + acc(2) * Vn / dt + acc(3) * An &
-  !!              + acc(4) * sol(1) / dt + ...
+  !! coefficient for acceleration update, size nrow + 3
+  !! acceleration = acc(1)*Un + acc(2)*Vn + acc(3)*An
+  !!              + acc(4)*sol(1) + ...
   !! acc(1) coefficient of displacement at time tn
   !! acc(2) coefficient of velocity at time tn
   !! acc(3) coefficient of acceleration at time tn
   !! acc(4:nrow+3) coefficient of solution dof at time t1, t2, ...
   LOGICAL(LGT), ALLOCATABLE :: acc_zero(:)
+  !! true where `acc` is zero
 
   REAL(DFP), ALLOCATABLE :: mt(:, :)
   !! coefficient for mass matrix M
@@ -255,37 +271,20 @@ END TYPE TDGAlgorithm2_
 ! date: 2025-11-27
 ! summary: Returns true if the coefficients are computed
 !
+! The function returns true if the object holds computed coefficients.
+! A new object is not initiated. `Initiate` makes it initiated.
+! `Deallocate` and `ImportFromToml` make it not initiated again.
+!
 ! Returns:
 !   ans : LOGICAL(LGT) - true after Initiate, false after Deallocate or
 !   ImportFromToml
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: ElemShapeData_
-! USE OneDimLagrangeFE_Class, ONLY: OneDimLagrangeFE_
-! USE TDGAlgorithm2_Class, ONLY: TDGAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(TDGAlgorithm2_) :: obj
-! TYPE(OneDimLagrangeFE_) :: fe
-! TYPE(ElemShapeData_) :: elemsd, facetElemsd
-!
-! ! fe: time element; elemsd, facetElemsd: its shape data and the shape
-! ! data at its ends, see the test for a helper that builds them
-!
-! CALL OK(.NOT. obj%IsInitiated(), "not initiated")
-! CALL obj%Initiate(elemsd=elemsd, facetElemsd=facetElemsd, fe=fe)
-! CALL OK(obj%IsInitiated(), "initiated")
-!
-! END PROGRAM main
-!```
-!
 ! - [test 1](|classes|TDGAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 2](|classes|TDGAlgorithm2/examples/Deallocate_test_1.F90)
 !
-! See also: [[obj_Initiate]]
+! See also: [[obj_Initiate]], [[obj_Deallocate]]
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
@@ -332,30 +331,10 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: ElemShapeData_
-! USE OneDimLagrangeFE_Class, ONLY: OneDimLagrangeFE_
-! USE TDGAlgorithm2_Class, ONLY: TDGAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(TDGAlgorithm2_) :: obj
-! TYPE(OneDimLagrangeFE_) :: fe
-! TYPE(ElemShapeData_) :: elemsd, facetElemsd
-!
-! ! fe: time element; elemsd, facetElemsd: its shape data and the shape
-! ! data at its ends, see the test for a helper that builds them
-!
-! CALL obj%Initiate(elemsd=elemsd, facetElemsd=facetElemsd, fe=fe, &
-!                   alpha=1.0_DFP)
-! CALL OK(obj%nrow .EQ. elemsd%nns, "nrow")
-! CALL OK(ABS(obj%dis(1) - 1.0_DFP) .LT. 1.0E-10, "dis(1) = 1")
-!
-! END PROGRAM main
-!```
-!
 ! - [test 1](|classes|TDGAlgorithm2/examples/Initiate_test_1.F90)
+!   linear element, `alpha = 1` and `alpha = 0`
+! - [test 2](|classes|TDGAlgorithm2/examples/Initiate_test_2.F90)
+!   identities for orders 1 to 3 and several `alpha`
 !
 ! See also: [[obj_IsInitiated]], [[obj_ImportFromToml1]]
 
@@ -419,21 +398,26 @@ END INTERFACE
 ! coefficient is zero. A kernel can skip the terms with a zero
 ! coefficient. `Initiate` calls it.
 !
-! A coefficient counts as zero if it is small compared with the other
-! coefficients of its array. The relative tolerance is `1.0E-12`. This
-! treats round-off from the inverse of `mt` as zero.
+! A coefficient counts as zero if its absolute value is at most `1.0E-12`
+! times a reference value. This treats round-off from the inverse of `mt`
+! as zero.
 !
-! In `initialGuess`, `jumpDis`, `jumpVel`, `dis`, `vel` and `acc` the
-! first three entries multiply `u0`, `v0 dt` and `a0 dt^2`. They are
-! compared with 1. The other entries are compared with the largest of
-! them.
+! - In `initialGuess`, `jumpDis`, `jumpVel`, `dis`, `vel` and `acc`, the
+!   first three entries multiply `u0`, `v0` and `a0`. The reference
+!   value for them is 1.
+! - The other entries of these arrays use the largest absolute value
+!   among them as the reference value.
+! - In each `rhs_*` array, the reference value is the largest absolute
+!   value of the array.
+!
+! If all reference entries are zero, all of them count as zero.
 !
 ! Changes:
 !   - 2026-12-05: Uses a relative tolerance instead of `.approxeq.`.
 !
 ! Examples
 !
-! - [test 1](|classes|TDGAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 1](|classes|TDGAlgorithm2/examples/MakeZeros_test_1.F90)
 !
 ! See also: [[obj_Initiate]]
 
@@ -457,27 +441,6 @@ END INTERFACE
 ! and their zero flags.
 !
 ! Examples
-!
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: ElemShapeData_
-! USE OneDimLagrangeFE_Class, ONLY: OneDimLagrangeFE_
-! USE TDGAlgorithm2_Class, ONLY: TDGAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(TDGAlgorithm2_) :: obj
-! TYPE(OneDimLagrangeFE_) :: fe
-! TYPE(ElemShapeData_) :: elemsd, facetElemsd
-!
-! ! fe: time element; elemsd, facetElemsd: its shape data and the shape
-! ! data at its ends, see the test for a helper that builds them
-!
-! CALL obj%Initiate(elemsd=elemsd, facetElemsd=facetElemsd, fe=fe)
-! CALL obj%Display("TDGAlgorithm2")
-!
-! END PROGRAM main
-!```
 !
 ! - [test 1](|classes|TDGAlgorithm2/examples/Display_test_1.F90)
 
@@ -509,29 +472,6 @@ END INTERFACE
 !     zero.
 !
 ! Examples
-!
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: ElemShapeData_
-! USE OneDimLagrangeFE_Class, ONLY: OneDimLagrangeFE_
-! USE TDGAlgorithm2_Class, ONLY: TDGAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(TDGAlgorithm2_) :: obj
-! TYPE(OneDimLagrangeFE_) :: fe
-! TYPE(ElemShapeData_) :: elemsd, facetElemsd
-!
-! ! fe: time element; elemsd, facetElemsd: its shape data and the shape
-! ! data at its ends, see the test for a helper that builds them
-!
-! CALL obj%Initiate(elemsd=elemsd, facetElemsd=facetElemsd, fe=fe, &
-!                   alpha=0.5_DFP)
-! CALL obj%DEALLOCATE()
-! CALL OK(.NOT. obj%IsInitiated(), "not initiated")
-!
-! END PROGRAM main
-!```
 !
 ! - [test 1](|classes|TDGAlgorithm2/examples/Deallocate_test_1.F90)
 
@@ -597,12 +537,24 @@ END INTERFACE
 ! date: 2023-11-08
 ! summary: Import from a toml file
 !
-! The routine reads the toml file, finds the table `tomlName`, and calls
-! [[obj_ImportFromToml1]] with it. The table must exist.
+! The routine reads a toml file, finds the table `tomlName`, and calls
+! [[obj_ImportFromToml1]] with it. Give the file as an open `afile` or
+! by its `filename`.
+!
+! @note
+! The table `tomlName` must exist. Only a debug build checks this and
+! raises an error.
+! @endnote
+!
+! @note
+! The argument `printToml` is not used.
+! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|TDGAlgorithm2/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
@@ -614,9 +566,9 @@ INTERFACE
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
     !! toml file, open
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! name of the toml file, used when afile is absent
+    !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if present, print the table in debug mode
+    !! not used
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
