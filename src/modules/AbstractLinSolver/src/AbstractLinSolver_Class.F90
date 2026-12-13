@@ -15,9 +15,15 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: An abstract class for solving system of linear equation.
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Abstract class for solving a system of linear equations
+!
+! This module defines `AbstractLinSolver_`, the parent type of the
+! linear solvers, and `AbstractLinSolverPointer_`, a pointer to it.
+! The generic interfaces `AbstractLinSolverInitiate`,
+! `AbstractLinSolverDeallocate` and `AbstractLinSolverDisplay` act on the
+! data of the parent type only.
 
 MODULE AbstractLinSolver_Class
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixField_
@@ -50,95 +56,101 @@ CHARACTER(*), PARAMETER :: modName = "AbstractLinSolver_Class"
 !                                                        AbstractLinSolver_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: It is an abstract class
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Abstract class for solving a system of linear equations
 !
-!# Introduction
-!
-! [[AbstractLinSolver_]] is an abstract class for solving system of linear
-! equation
+! `AbstractLinSolver_` is the parent of all linear solvers.
+! It stores the solver state: the options, the tolerance, the error
+! values and a pointer to the matrix.
+! Child classes add the solver engine and implement `Set` and `Solve`.
 !
 ! @note
-! It is important to node that [[AbstractLinSolver_]] is created to build an
-! interface between `EASIFEM` library and other existing open-source
-! and powerful linear solver libraries.
+! This class is an interface between `EASIFEM` and other open-source
+! linear solver libraries.
 ! @endnote
 
 TYPE, ABSTRACT :: AbstractLinSolver_
   LOGICAL(LGT) :: isInit = .FALSE.
-  !! is object initiated?
+  !! true if the solver is initiated
   INTEGER(I4B) :: ierr = 0
-  !! Error code returned by the solver
+  !! error code returned by the solver
   INTEGER(I4B) :: iter = 0
-  !! Current iteration number
+  !! current iteration number
   INTEGER(I4B) :: verbosity = 0
-  !! level of verbosity for checking the performance of linsolver
+  !! verbosity level for monitoring the solver
   REAL(DFP) :: tol = 0.0_DFP
-  !! Tolerance for testing convergence
+  !! tolerance for the convergence test
   REAL(DFP) :: normRes = 0.0_DFP
-  !! norm Residual
+  !! norm of the residual
   REAL(DFP) :: error0 = 0.0_DFP
-  !! initial error res or sol
+  !! initial error in the residual or the solution
   REAL(DFP) :: ERROR = 0.0_DFP
-  !! final error in res of sol
+  !! final error in the residual or the solution
   TYPE(LinSolverOpt_) :: opt
-  !! Linear solver option
+  !! options of the linear solver
   REAL(DFP), ALLOCATABLE :: res(:)
-  !! Residual in each iteration
+  !! residual at each iteration
   CLASS(AbstractMatrixField_), POINTER :: amat => NULL()
-  !! Pointer to child of [[AbstractMatrixField_]]
+  !! pointer to the matrix, a child of [[AbstractMatrixField_]]
 
 CONTAINS
   PRIVATE
 
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiate the object with arguments
+  !! initiates the solver
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-  !! Deallocate Data
+  !! deallocates the data of the solver
 
   ! @SetMethods
   PROCEDURE(obj_Set), PUBLIC, DEFERRED, PASS(obj) :: Set
-  !! Set the matrix and preconditioning matrix
+  !! sets the matrix (deferred)
   PROCEDURE, PUBLIC, PASS(obj) :: SetParam => obj_SetParam
-  !! Set param
+  !! sets the parameters of the solver
 
   ! @GetMethods
   PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: IsInitiated => &
     obj_IsInitiated
-  !! returns isInit
+  !! returns true if the solver is initiated
   PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: GetMatrixPointer => &
     obj_GetMatrixPointer
-  !! Get pointer to amat
+  !! returns a pointer to the matrix
   PROCEDURE, PUBLIC, PASS(obj) :: GetParam => obj_GetParam
-  !! Get paramereters from abstractlin solver
+  !! gets the parameters of the solver
   PROCEDURE(obj_solve), PUBLIC, DEFERRED, PASS(obj) :: Solve
-  !! Solve system of linear equation
+  !! solves the system of linear equations (deferred)
 
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_display
-  !! Display the content
+  !! displays the solver
 
   ! @HDFMethods
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-  !! Importing linsolver from external file
+  !! initiates the solver from an HDF5 file
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-  !! Exporting linsolver from external file
+  !! writes the solver to an HDF5 file
 
   ! @TomlMethods
   PROCEDURE, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
   PROCEDURE, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
-  !! Import abstract kernel from toml
+  !! initiates the solver from a toml table or file
 END TYPE AbstractLinSolver_
 
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Holds a pointer to a linear solver
+!
+! Use this type to build arrays of pointers to [[AbstractLinSolver_]].
+
 TYPE :: AbstractLinSolverPointer_
   CLASS(AbstractLinSolver_), POINTER :: ptr => NULL()
+  !! pointer to the linear solver
 END TYPE
 
 !----------------------------------------------------------------------------
@@ -147,11 +159,23 @@ END TYPE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-15
-! summary: Initiate the linear solver
+! summary: Initiates the linear solver
+!
+! Marks `obj` as initiated.
+! It sets `ierr`, `iter`, `tol`, `normRes`, `error0` and `ERROR` to zero.
+! It deallocates `res` and nullifies `amat`.
+! It leaves `verbosity` and the options `opt` unchanged.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractLinSolver/examples/Initiate_test_1.F90)
+!
+! See also: [[AbstractLinSolver_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj)
     CLASS(AbstractLinSolver_), INTENT(INOUT) :: obj
+    !! the linear solver
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -165,13 +189,20 @@ END INTERFACE AbstractLinSolverInitiate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-15
-! summary:  Set the linear solver
+! summary:  Sets the matrix of the linear solver
+!
+! Deferred. Each child class gives the solver the matrix `amat` to
+! solve with.
+!
+! See also: [[AbstractLinSolver_:Solve]]
 
 ABSTRACT INTERFACE
   SUBROUTINE obj_Set(obj, amat)
     IMPORT :: AbstractLinSolver_, AbstractMatrixField_
     CLASS(AbstractLinSolver_), INTENT(INOUT) :: obj
+    !! the linear solver
     CLASS(AbstractMatrixField_), TARGET, INTENT(INOUT) :: amat
+    !! the matrix of the linear system
   END SUBROUTINE obj_Set
 END INTERFACE
 
@@ -181,14 +212,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-15
-! summary: Solve the system of linear equations
+! summary: Solves the system of linear equations
+!
+! Deferred. Each child class solves `A sol = rhs` for `sol`.
+! `A` is the matrix given by `Set`.
+!
+! @note
+! Call `Set` before `Solve`, so that the solver has a matrix.
+! @endnote
+!
+! See also: [[AbstractLinSolver_:Set]]
 
 ABSTRACT INTERFACE
   SUBROUTINE obj_Solve(obj, sol, rhs)
     IMPORT :: AbstractLinSolver_, AbstractNodeField_
     CLASS(AbstractLinSolver_), INTENT(INOUT) :: obj
+    !! the linear solver
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: sol
+    !! solution field
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: rhs
+    !! right-hand side field
   END SUBROUTINE obj_Solve
 END INTERFACE
 
@@ -198,13 +241,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-15
-! summary: Display the linear solver object
+! summary: Displays the linear solver
+!
+! Prints `msg`, then the state of `obj`.
+! If `obj` is not initiated, it prints only the value of `isInitiated`.
+! Otherwise it prints the options, the verbosity, the error code, the
+! iteration number, the tolerance and the errors.
+! It also reports whether `obj%amat` is associated.
+! If so, it displays the matrix too.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractLinSolver/examples/Display_test_1.F90)
 
 INTERFACE AbstractLinSolverDisplay
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(AbstractLinSolver_), INTENT(IN) :: obj
+    !! the linear solver
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: Unitno
+    !! unit number of the output; the default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE AbstractLinSolverDisplay
 
@@ -212,15 +269,22 @@ END INTERFACE AbstractLinSolverDisplay
 !                                                   Import@ImportHDFMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 Aug 2021
-! summary: This routine intiates the linear solver from import
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-25
+! summary: Imports the linear solver from an HDF5 file
+!
+! This routine is not implemented yet.
+! In a debug build, it raises a work-in-progress error.
+! In other builds, it does nothing.
 
 INTERFACE AbstractLinSolverImport
   MODULE SUBROUTINE obj_Import(obj, hdf5, group)
     CLASS(AbstractLinSolver_), INTENT(INOUT) :: obj
+    !! the linear solver
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! the HDF5 file to read from
     CHARACTER(*), INTENT(IN) :: group
+    !! the path of the HDF5 group that holds the data
   END SUBROUTINE obj_Import
 END INTERFACE AbstractLinSolverImport
 
@@ -230,12 +294,29 @@ END INTERFACE AbstractLinSolverImport
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate param from the toml file
+! summary:  Initiates the linear solver from a TOML table
+!
+! This routine reads the solver options from `table`.
+! It first deallocates `obj`, so earlier settings disappear.
+! Then it initiates `obj` with the values read.
+!
+! The table holds the keys of [[LinSolverOpt_]].
+! It can also hold the key `verbosity`, an integer.
+! The default of `verbosity` is 0.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractLinSolver/examples/ImportFromToml_test_1.F90)
+!   reads a table node
+!
+! See also: [[AbstractLinSolver_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(AbstractLinSolver_), INTENT(INOUT) :: obj
+    !! the linear solver
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! the TOML table that holds the solver options
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -249,16 +330,37 @@ END INTERFACE AbstractLinSolverImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate kernel from the toml file
+! summary:  Initiates the linear solver from a TOML file
+!
+! This routine reads a TOML file and finds the table named `tomlName`.
+! It then initiates `obj` from that table.
+!
+! Give the file as `afile` or as `filename`.
+!
+! @note
+! `printToml` is not used.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractLinSolver/examples/ImportFromToml_test_1.F90)
+!   reads a file by name
+!
+! See also: [[AbstractLinSolver_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
                                         printToml)
     CLASS(AbstractLinSolver_), INTENT(INOUT) :: obj
+    !! the linear solver
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! the name of the table that holds the solver options
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! the TOML file, already opened
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! the name of the TOML file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! not used
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -270,15 +372,22 @@ END INTERFACE AbstractLinSolverImportFromToml
 !                                                   Export@ExportHDFMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 Aug 2021
-! summary: This routine exports the linear solver to external file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-25
+! summary: Exports the linear solver to an HDF5 file
+!
+! This routine is not implemented yet.
+! In a debug build, it raises a work-in-progress error.
+! In other builds, it does nothing.
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(AbstractLinSolver_), INTENT(IN) :: obj
+    !! the linear solver
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! the HDF5 file to write to
     CHARACTER(*), INTENT(IN) :: group
+    !! the path of the HDF5 group that receives the data
   END SUBROUTINE obj_Export
 END INTERFACE
 
@@ -292,11 +401,23 @@ END INTERFACE AbstractLinSolverExport
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-15
-! summary: Deallocate the linear solver
+! summary: Deallocates the linear solver
+!
+! Resets the options and all the counters, tolerances and errors of `obj`.
+! It deallocates `obj%res` and nullifies `obj%amat`.
+! The matrix itself is not deallocated.
+! After the call, `obj` is not initiated.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractLinSolver/examples/Initiate_test_1.F90)
+!
+! See also: [[AbstractLinSolver_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(AbstractLinSolver_), INTENT(INOUT) :: obj
+    !! the linear solver
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -307,6 +428,29 @@ END INTERFACE AbstractLinSolverDeallocate
 !----------------------------------------------------------------------------
 !                                                         SetParam@SetMethods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Sets the parameters of the linear solver
+!
+! This routine sets the arguments you give.
+! Other parameters keep their values.
+!
+! The run data are `isInitiated`, `ierr`, `iter`, `tol`, `normRes`,
+! `error0`, `ERROR`, `res` and `amat`.
+! The solver stores them itself.
+! `amat` is a pointer to the matrix, so the matrix must have the
+! `TARGET` attribute.
+!
+! All other arguments are options.
+! The routine hands them to the option object `obj%opt`, of type
+! [[LinSolverOpt_]].
+!
+! Examples
+!
+! - [test 1](|classes|AbstractLinSolver/examples/SetParam_test_1.F90)
+!
+! See also: [[AbstractLinSolver_:GetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetParam( &
@@ -332,9 +476,9 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ierr
     !! Error code returned by the solver
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: preconditionOption
-    !! Name of preconditioner;
-    !! NO_PRECONDITION ! LEFT_PRECONDITION ! RIGHT_PRECONDITION
-    !! LEFT_RIGHT_PRECONDITON
+    !! Preconditioner option. It is one of `NO_PRECONDITION`,
+    !! `LEFT_PRECONDITION`, `RIGHT_PRECONDITION` and
+    !! `LEFT_RIGHT_PRECONDITON`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: iter
     !! Current iteration number
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: maxIter
@@ -356,8 +500,8 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: convergenceType
     !! relative/ absolute convergence
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: relativeToRHS
-    !! In case of relative convergence isConvergence is relative to
-    !! right hand side
+    !! For relative convergence, if true, the convergence test is
+    !! relative to the right hand side.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: krylovSubspaceSize
     !! Useful for GMRES type algorithm
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: globalNumRow, globalNumColumn
@@ -365,10 +509,11 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: localNumRow, localNumColumn
     !! Size of the problem on a single process
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: scale
-    !! LIS, Solver digonal scaling
-    !! scale_none: No scaling
-    !! scale_jacobi: jacobi scaling inv(D)Ax = inv(D)b
-    !! scale_symm_diag: sqrt(inv(D)) A sqrt(inv(D)) x = sqrt(inv(D))b
+    !! Diagonal scaling of the system, used by LIS.
+    !! `scale_none`: no scaling.
+    !! `scale_jacobi`: Jacobi scaling, inv(D)Ax = inv(D)b.
+    !! `scale_symm_diag`: symmetric scaling,
+    !! sqrt(inv(D)) A sqrt(inv(D)) x = sqrt(inv(D))b.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: bicgstab_ell
     !! Needed for solver BiCGSTABL
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: p_ilu_lfil
@@ -393,8 +538,8 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: sor_omega
     !! The relaxation coefficient
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: p_name
-    !! if preconditionOption .ne. NO_PRECONDITION
-    !! then p_name should be present
+    !! Name code of the preconditioner.
+    !! Give it when `preconditionOption` is not `NO_PRECONDITION`.
     REAL(DFP), OPTIONAL, INTENT(IN) :: p_is_alpha
     !! I+S, The parameter alpha of $I + \alpha {S}^{m}$
     REAL(DFP), OPTIONAL, INTENT(IN) :: p_ilu_droptol
@@ -422,7 +567,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: p_iluc_rate
     !! Crout ILU, The ratio of the maximum fill-in
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: initx_zeros
-    !! if True, then we Set sol=0.0 as initial guess.
+    !! If true, the initial guess of the solution is zero.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: p_adds
     !! ilut Additive Schwarz, default is true
     REAL(DFP), OPTIONAL, INTENT(IN) :: res(:)
@@ -438,12 +583,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-19
-! summary: Returns isInit
+! summary: Returns true if the linear solver is initiated
+!
+! Returns the value of `obj%isInit`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractLinSolver/examples/Initiate_test_1.F90)
+!
+! See also: [[AbstractLinSolver_:Initiate]]
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
     CLASS(AbstractLinSolver_), INTENT(in) :: obj
+    !! the linear solver
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if `obj` is initiated
   END FUNCTION obj_IsInitiated
 END INTERFACE
 
@@ -453,12 +608,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-21
-! summary: Get pointer to amat
+! summary: Returns a pointer to the matrix of the linear solver
+!
+! Returns a pointer to `obj%amat`.
+! The pointer is not associated if no matrix has been set.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractLinSolver/examples/Initiate_test_1.F90)
+!
+! See also: [[AbstractLinSolver_:Set]]
 
 INTERFACE
   MODULE FUNCTION obj_GetMatrixPointer(obj) RESULT(ans)
     CLASS(AbstractLinSolver_), INTENT(in) :: obj
+    !! the linear solver
     CLASS(AbstractMatrixField_), POINTER :: ans
+    !! pointer to the matrix, null if no matrix is set
   END FUNCTION obj_GetMatrixPointer
 END INTERFACE
 
@@ -468,7 +634,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-18
-! summary:  Get the parameters of the linear solver
+! summary:  Gets the parameters of the linear solver
+!
+! This routine returns the arguments you give.
+!
+! The run data are `isInitiated`, `ierr`, `iter`, `tol`, `normRes`,
+! `error0`, `ERROR`, `res` and `amat`.
+! The option arguments come from `obj%opt`, of type [[LinSolverOpt_]].
+!
+! `res` is an allocatable array. It receives the residual history.
+! `amat` returns a pointer to the matrix of the solver.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractLinSolver/examples/GetParam_test_1.F90)
+!
+! See also: [[AbstractLinSolver_:SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetParam( &
@@ -494,9 +675,9 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: ierr
     !! Error code returned by the solver
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: preconditionOption
-    !! Name of preconditioner;
-    !! NO_PRECONDITION ! LEFT_PRECONDITION ! RIGHT_PRECONDITION
-    !! LEFT_RIGHT_PRECONDITON
+    !! Preconditioner option. It is one of `NO_PRECONDITION`,
+    !! `LEFT_PRECONDITION`, `RIGHT_PRECONDITION` and
+    !! `LEFT_RIGHT_PRECONDITON`.
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: iter
     !! Current iteration number
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: maxIter
@@ -518,8 +699,8 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: convergenceType
     !! relative/ absolute convergence
     LOGICAL(LGT), OPTIONAL, INTENT(INOUT) :: relativeToRHS
-    !! In case of relative convergence isConvergence is relative to
-    !! right hand side
+    !! For relative convergence, if true, the convergence test is
+    !! relative to the right hand side.
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: krylovSubspaceSize
     !! Useful for GMRES type algorithm
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: globalNumRow, globalNumColumn
@@ -527,10 +708,11 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: localNumRow, localNumColumn
     !! Size of the problem on a single process
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: scale
-    !! LIS, Solver digonal scaling
-    !! scale_none: No scaling
-    !! scale_jacobi: jacobi scaling inv(D)Ax = inv(D)b
-    !! scale_symm_diag: sqrt(inv(D)) A sqrt(inv(D)) x = sqrt(inv(D))b
+    !! Diagonal scaling of the system, used by LIS.
+    !! `scale_none`: no scaling.
+    !! `scale_jacobi`: Jacobi scaling, inv(D)Ax = inv(D)b.
+    !! `scale_symm_diag`: symmetric scaling,
+    !! sqrt(inv(D)) A sqrt(inv(D)) x = sqrt(inv(D))b.
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: bicgstab_ell
     !! Needed for solver BiCGSTABL
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: p_ilu_lfil
@@ -555,8 +737,8 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: sor_omega
     !! The relaxation coefficient
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: p_name
-    !! if preconditionOption .ne. NO_PRECONDITION
-    !! then p_name should be present
+    !! Name code of the preconditioner.
+    !! Give it when `preconditionOption` is not `NO_PRECONDITION`.
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: p_is_alpha
     !! I+S, The parameter alpha of $I + \alpha {S}^{m}$
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: p_ilu_droptol
@@ -584,7 +766,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: p_iluc_rate
     !! Crout ILU, The ratio of the maximum fill-in
     LOGICAL(LGT), OPTIONAL, INTENT(INOUT) :: initx_zeros
-    !! if True, then we Set sol=0.0 as initial guess.
+    !! If true, the initial guess of the solution is zero.
     LOGICAL(LGT), OPTIONAL, INTENT(INOUT) :: p_adds
     !! ilut Additive Schwarz, default is true
     REAL(DFP), ALLOCATABLE, OPTIONAL, INTENT(INOUT) :: res(:)
