@@ -1,0 +1,8 @@
+[algoK]
+scalingOpt = "k"
+
+[algoMass]
+scalingOpt = "Mass"
+
+[algoI]
+scalingOpt = "I"

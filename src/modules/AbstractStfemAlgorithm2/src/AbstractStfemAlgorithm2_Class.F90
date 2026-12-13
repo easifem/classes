@@ -36,65 +36,52 @@ PUBLIC :: AbstractStfemAlgorithm2_
 
 !> author: Vikas Sharma
 ! date: 2025-12-12
-! summary:  Displacement based time discontinuous Galerkin algorithm
+! summary: Base type of displacement based time discontinuous Galerkin
+!  algorithms.
 !
-!# AbstractStfemAlgorithm2_
+! This type stores the coefficients of a space-time finite element
+! algorithm. The stiffness matrix coefficient `stiffMatCoeff` is not the
+! identity matrix.
 !
-! The stiffness matrix coefficient stiffMatCoeff is not identity.
+! Let `Un`, `Vn` and `An` be the displacement, velocity and acceleration
+! at time `tn`. Let `sol(1)`, `sol(2)`, ... be the solution dofs at the
+! time nodes `t1`, `t2`, ... The coefficient vectors have `nnt + 3`
+! entries. The first three entries multiply `Un`, `Vn` and `An`. The
+! rest multiply the solution dofs.
 !
-! rhs_m_u1: coefficient for initial guess of solution
-! jumpDis: coefficient for computing jump of displacement
-!          jumpDisp = jumpDis(1)*Un+jumpDis(2)*Vn*dt +jumpDis(3)*An*dt^2 &
-!                   + jumpDis(4)*sol(1) + ...
-!          jumpDis(1) coefficient of displacement at time tn
-!          jumpDis(2) coefficient of velocity at time tn
-!          jumpDis(3) coefficient of acceleration at time tn
-!          jumpDis(4:MAX_ORDER_TIME+4) coefficient of solution dof at time
-!          t1, t2, ...
-! jumpVel: coefficient for computing jump of displacement
-!          jumpVel = jumpVel(1)*Un+jumpVel(2)*Vn*dt +jumpVel(3)*An*dt^2 &
-!                   + jumpVel(4)*sol(1) + ...
-!          jumpVel(1) coefficient of displacement at time tn
-!          jumpVel(2) coefficient of velocity at time tn
-!          jumpVel(3) coefficient of acceleration at time tn
-!          jumpVel(4:MAX_ORDER_TIME+4) coefficient of solution dof at time
-!          t1, t2, ...
-! dis: coefficient for displacement update
-!     displacement = dis(1)*Un+dis(2)*Vn*dt +dis(3)*An*dt^2 &
-!                  + dis(4)*sol(1) * dt + ...
-!     dis(1) coefficient of displacement at time tn
-!     dis(2) coefficient of velocity at time tn
-!     dis(3) coefficient of acceleration at time tn
-!     dis(4:MAX_ORDER_TIME+4) coefficient of solution dof at t1, t2, ...
-! vel: coefficient for velocity update
-!      velocity = vel(1)*Un / dt + vel(2) * Vn  + vel(3)*An *dt &
-!               + vel(4) * sol(1) + ...
-!      vel(1) coefficient of displacement at time tn
-!      vel(2) coefficient of velocity at time tn
-!      vel(3) coefficient of acceleration at time tn
-!      vel(4:MAX_ORDER_TIME+4) coefficient of solution dof at t1, t2, ...
-! acc: coefficient for acceleration update
-!      acceleration = (1)*Un / dt^2 + acc(2) * Vn^2  + acc(3) * An &
-!                   + acc(4) * sol(1) / dt + ...
-!      acc(1) coefficient of displacement at time tn
-!      acc(2) coefficient of velocity at time tn
-!      acc(3) coefficient of acceleration at time tn
-!      acc(4:MAX_ORDER_TIME+4) coefficient of solution dof at t1, t2, ...
-! mt: (T,dTdt)_In + TnxTn
-! kt: (T,T)_In
-! invKt: inverse of kt matrix
-! massMatCoeff: coefficient for mass matrix M
-! dampMatCoeff: coefficient for damping matrix C
-! stiffMatCoeff: coefficient for stiffness matrix K
-! forceCoeff: coefficient for external force vector
+! - `jumpDis` gives the jump of displacement:
+!   `jumpDis(1)*Un + jumpDis(2)*Vn*dt + jumpDis(3)*An*dt^2` plus
+!   `jumpDis(4)*sol(1) + ...`
+! - `jumpVel` gives the jump of velocity in the same form.
+! - `dis` gives the displacement update:
+!   `dis(1)*Un + dis(2)*Vn*dt + dis(3)*An*dt^2 + dis(4)*sol(1)*dt + ...`
+! - `vel` gives the velocity update:
+!   `vel(1)*Un/dt + vel(2)*Vn + vel(3)*An*dt + vel(4)*sol(1) + ...`
+! - `acc` gives the acceleration update:
+!   `acc(1)*Un/dt^2 + acc(2)*Vn^2 + acc(3)*An + acc(4)*sol(1)/dt + ...`
+!
+! The matrix `mt` is `(T,dTdt)_In + TnxTn`. The matrix `kt` is
+! `(T,T)_In`. The inverse of `kt` is `kt_inv`.
+!
+! Each real vector has a logical vector with the suffix `_zero`. It
+! flags the entries that are approximately zero. Call
+! [[AbstractStfemAlgorithm2_:MakeZeros]] to update the flags.
+!
+! [[AbstractStfemAlgorithm2_:AllocateData]] allocates the components.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractStfemAlgorithm2/examples/AllocateData_test_1.F90)
+!
+! See also: [[AbstractStfemAlgorithm2_:Initiate]]
 
 TYPE :: AbstractStfemAlgorithm2_
   CHARACTER(1) :: scalingOpt = 'M'
-  !! Scaling option
+  !! scaling option; the letters "I", "K" and "M" are expected
   LOGICAL(LGT) :: isInit = math%no
-  !! Flag to check if the object is initiated
+  !! `.TRUE.` if the object is initiated
   INTEGER(I4B) :: nrow = math%zero_i, ncol = math%zero_i
-  !! Number of rows and columns in ct, mt, mtplus matrices
+  !! number of rows and columns of the time matrices
   LOGICAL(LGT), ALLOCATABLE, DIMENSION(:) :: rhs_m_u1_zero, &
                                              rhs_k_u1_zero, &
                                              rhs_c_u1_zero, &
@@ -107,6 +94,8 @@ TYPE :: AbstractStfemAlgorithm2_
                                              dis_zero, &
                                              vel_zero, &
                                              acc_zero
+  !! flags for the vector with the same name without `_zero`;
+  !! an entry is `.TRUE.` if the vector entry is approximately zero
   REAL(DFP), ALLOCATABLE, DIMENSION(:) :: rhs_m_u1, &
                                           rhs_k_u1, &
                                           rhs_c_u1, &
@@ -122,6 +111,11 @@ TYPE :: AbstractStfemAlgorithm2_
                                           stvel_u0, &
                                           stdisp_u0, &
                                           kt_inv_tn
+  !! coefficient vectors. `initialGuess`, `jumpDis`, `jumpVel`, `dis`,
+  !! `vel` and `acc` have `nnt + 3` entries. The others have `nnt`
+  !! entries. The `rhs_` vectors hold right-hand side coefficients.
+  !! Their name gives the matrix (m, k, c) and the quantity (u1, v1).
+  !! A TODO in AllocateData says to remove `kt_inv_tn`.
   REAL(DFP), ALLOCATABLE, DIMENSION(:, :) :: massMatCoeff, &
                                              dampMatCoeff, &
                                              stiffMatCoeff, &
@@ -136,22 +130,35 @@ TYPE :: AbstractStfemAlgorithm2_
                                              mt_inv_kt, &
                                              kt_mt_inv, &
                                              mt_kt_inv
+  !! matrices with `nnt` rows and `nnt` columns. `massMatCoeff`,
+  !! `dampMatCoeff`, `stiffMatCoeff` and `forceCoeff` multiply the mass,
+  !! damping and stiffness matrices and the force vector. `kt` and `mt`
+  !! are the time matrices. Names with `inv` hold inverses and products.
 CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     IsInitiated => obj_IsInitiated
+  !! Checks if the object is initiated
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Initiates the algorithm; under development
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     AllocateData => obj_AllocateData
+  !! Allocates the data arrays
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     DEALLOCATE => obj_Deallocate
+  !! Deallocates the data and resets the object
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     Display => obj_Display
+  !! Displays the content of the object
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     MakeZeros => obj_MakeZeros
+  !! Updates the zero flags from the coefficient vectors
   PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+  !! Imports the settings from a toml table
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: &
     ImportFromToml2 => obj_ImportFromToml2
+  !! Imports the settings from a named table of a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
+  !! Imports the settings from toml data
 END TYPE AbstractStfemAlgorithm2_
 
 !----------------------------------------------------------------------------
@@ -160,12 +167,22 @@ END TYPE AbstractStfemAlgorithm2_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-27
-! summary: Check if the object is initiated
+! summary: Checks if the object is initiated.
+!
+! This function returns the value of the `isInit` component.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractStfemAlgorithm2/examples/IsInitiated_test_1.F90)
+!
+! See also: [[AbstractStfemAlgorithm2_:Initiate]]
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
     CLASS(AbstractStfemAlgorithm2_), INTENT(IN) :: obj
+    !! the algorithm object
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if the object is initiated, `.FALSE.` otherwise
   END FUNCTION obj_IsInitiated
 END INTERFACE
 
@@ -175,12 +192,30 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: AllocateData Newmark-Beta method
+! summary: Allocates the data arrays of the object for `nnt` time nodes.
+!
+! This routine allocates every vector and matrix component of `obj`.
+! The vectors `initialGuess`, `jumpDis`, `jumpVel`, `dis`, `vel` and
+! `acc` get `nnt + 3` entries.
+! The other vectors get `nnt` entries.
+! The matrices get `nnt` rows and `nnt` columns.
+! Each zero flag gets the same size as the vector it describes.
+!
+! The routine does not fill the arrays with values. It does not set
+! `isInit`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractStfemAlgorithm2/examples/AllocateData_test_1.F90)
+!
+! See also: [[AbstractStfemAlgorithm2_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AllocateData(obj, nnt)
     CLASS(AbstractStfemAlgorithm2_), INTENT(INOUT) :: obj
+    !! the algorithm object
     INTEGER(I4B), INTENT(IN) :: nnt
+    !! number of time nodes, used to size the arrays
   END SUBROUTINE obj_AllocateData
 END INTERFACE
 
@@ -190,13 +225,25 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Initiate Newmark-Beta method
+! summary: Initiates the algorithm from element shape data.
+!
+! This routine is still under development. In a debug build it raises
+! an error. In a release build it does nothing.
+!
+! @warning
+! Do not use this routine yet. It does not set any component of `obj`.
+! @endwarning
+!
+! See also: [[AbstractStfemAlgorithm2_:ImportFromToml]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, elemsd, facetElemsd, scalingOpt)
     CLASS(AbstractStfemAlgorithm2_), INTENT(INOUT) :: obj
+    !! the algorithm object
     TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
+    !! shape data of the element and of its facet
     CHARACTER(1), OPTIONAL, INTENT(IN) :: scalingOpt
+    !! scaling option, not used yet
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -206,11 +253,30 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Reset the AbstractStfemAlgorithm2_ object to zero values
+! summary: Updates the zero flags from the coefficient vectors.
+!
+! For each coefficient vector, this routine sets the matching zero flag.
+! An entry of the flag is `.TRUE.` when the entry of the vector is
+! approximately zero. For example, `dis_zero` comes from `dis`.
+! The routine covers `rhs_m_u1`, `rhs_k_u1`, `rhs_c_u1`, `rhs_m_v1`,
+! `rhs_k_v1`, `rhs_c_v1`, `initialGuess`, `jumpDis`, `jumpVel`, `dis`,
+! `vel` and `acc`.
+!
+! @note
+! Call [[AbstractStfemAlgorithm2_:AllocateData]] first. The routine
+! needs allocated vectors.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractStfemAlgorithm2/examples/MakeZeros_test_1.F90)
+!
+! See also: [[AbstractStfemAlgorithm2_:AllocateData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_MakeZeros(obj)
     CLASS(AbstractStfemAlgorithm2_), INTENT(INOUT) :: obj
+    !! the algorithm object
     ! internal varibales
     REAL(DFP), PARAMETER :: myzero = 0.0_DFP
   END SUBROUTINE obj_MakeZeros
@@ -222,13 +288,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Display the content
+! summary: Displays the content of the object.
+!
+! This routine prints `msg` and the value of `isInit`.
+! If the object is not initiated, it stops there.
+!
+! Otherwise it also prints `nrow` and `ncol`.
+! Then it prints the coefficient vectors, the zero flags and the
+! matrices `massMatCoeff`, `dampMatCoeff` and `stiffMatCoeff`.
+! It uses `nrow` as the number of time nodes.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractStfemAlgorithm2/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(AbstractStfemAlgorithm2_), INTENT(INOUT) :: obj
+    !! the algorithm object
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number to print to
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -238,11 +319,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary:  Deallocate the object
+! summary: Deallocates the data and resets the object.
+!
+! This routine resets `scalingOpt` to `"M"` and `isInit` to `.FALSE.`.
+! It sets `nrow` and `ncol` to zero.
+! It frees the zero flags and most vectors and matrices.
+!
+! @note
+! It does not free `stvel_u0`, `stdisp_u0`, `stvel_sol`, `stdisp_sol`,
+! `kt_mt_inv` and `mt_kt_inv`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractStfemAlgorithm2/examples/Deallocate_test_1.F90)
+!
+! See also: [[AbstractStfemAlgorithm2_:AllocateData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(AbstractStfemAlgorithm2_), INTENT(INOUT) :: obj
+    !! the algorithm object
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -252,63 +349,39 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Import data from toml table
+! summary: Imports the algorithm settings from a toml table.
 !
-! This method imports the data from the toml table into the object.
-! It is a private method and is called by the public method ImportFromToml.
-! The toml table is passed as an argument to this method.
+! This routine first calls [[AbstractStfemAlgorithm2_:Deallocate]].
+! Then it reads the key `scalingOpt` from `table`.
+! It stores the first letter of the value, in upper case, in
+! `obj%scalingOpt`.
+! If the key is missing, a debug build raises an error.
+! A release build then uses `"I"`.
+! The expected letters are `"I"`, `"K"` and `"M"`.
 !
-! Examples
+! The routine does not read the key `name`. It does not set `isInit`.
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B, DFP, LGT
-! USE AbstractStfemAlgorithm2_Class, ONLY: AbstractStfemAlgorithm2_
-! USE StfemAlgorithm2FactoryUtility, ONLY: StfemAlgorithm2Factory
-! USE TomlUtility, ONLY: GetValue
-! USE tomlf, ONLY: toml_table
-! USE tomlf, ONLY: toml_get => get_value
-! USE BaseType, ONLY: math => TypeMathOpt
-! IMPLICIT NONE
+! This specific procedure is private. Call the generic `ImportFromToml`.
 !
-! CLASS(AbstractStfemAlgorithm2_), POINTER :: obj
-! TYPE(toml_table), ALLOCATABLE :: table
-! TYPE(toml_table), POINTER :: node
-! INTEGER(I4B) :: origin, stat
-! CHARACTER(*), PARAMETER :: tomlName = "UStfemAlgorithm2"
-! CHARACTER(*), PARAMETER :: filename = "StfemAlgorithm2_test_1.toml"
-!
-! obj => NULL()
-! node => NULL()
-!
-! CALL GetValue(table=table, filename=filename)
-!
-! CALL toml_get(table, tomlName, node, origin=origin, &
-!               requested=math%no, stat=stat)
-!
-! obj => StfemAlgorithm2Factory(table)
-!
-! CALL obj%ImportFromToml(tomlName=tomlName, filename=filename)
-!
-! END PROGRAM main
-!```
-!
-! Example of config file
+! Example of a toml table:
 !
 ! ```toml
 ! [UStfemAlgorithm2]
-! name = "UStfemAlgorithm2"
-! scalingOpt="K"
+! scalingOpt = "K"
+! ```
 !
-! [VStfemAlgorithm2]
-! name = "UStfemAlgorithm2"
-! scalingOpt="K"
-!```
+! Examples
+!
+! - [test 1](|classes|AbstractStfemAlgorithm2/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[AbstractStfemAlgorithm2_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(AbstractStfemAlgorithm2_), INTENT(INOUT) :: obj
+    !! the algorithm object
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table that holds the key `scalingOpt`
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -318,16 +391,39 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate kernel from the toml file
+! summary: Imports the algorithm settings from a named toml table.
+!
+! This routine reads the toml data from `afile` or from `filename`.
+! It finds the table called `tomlName`.
+! Then it imports that table as in
+! [[AbstractStfemAlgorithm2_:ImportFromToml1]].
+!
+! This specific procedure is private. Call the generic `ImportFromToml`.
+!
+! @note
+! In a debug build, the routine raises an error if the table `tomlName`
+! is not in the file.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|AbstractStfemAlgorithm2/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[AbstractStfemAlgorithm2_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, tomlName, afile, filename, printToml)
     CLASS(AbstractStfemAlgorithm2_), INTENT(INOUT) :: obj
+    !! the algorithm object
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the toml table to read
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! text file that holds the toml data
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! not used by this routine
     ! internal variables
     CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
     TYPE(toml_table), ALLOCATABLE :: table
