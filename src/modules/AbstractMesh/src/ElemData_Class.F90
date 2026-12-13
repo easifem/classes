@@ -42,7 +42,6 @@ PRIVATE
 PUBLIC :: Elemdata_
 PUBLIC :: ElemdataPointer_
 PUBLIC :: Display
-PUBLIC :: TypeElem
 PUBLIC :: TypeElemdataOpt
 PUBLIC :: Elemdata_Set
 PUBLIC :: Elemdata_Pointer
@@ -227,7 +226,6 @@ TYPE ElemdataOpt_
   INTEGER(I4B) :: ghost = GHOST_ELEMENT
 END TYPE ElemdataOpt_
 
-TYPE(ElemdataOpt_), PARAMETER :: TypeElem = ElemdataOpt_()
 TYPE(ElemdataOpt_), PARAMETER :: TypeElemdataOpt = ElemdataOpt_()
 
 !----------------------------------------------------------------------------
@@ -1769,8 +1767,8 @@ END SUBROUTINE Elemdata_FindEdge
 FUNCTION Elemdata_IsBoundaryElement(obj) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj
   LOGICAL(LGT) :: ans
-  ans = (obj%elementType .EQ. TypeElem%boundary) .OR. &
-        (obj%elementType .EQ. TypeElem%domainBoundary)
+  ans = (obj%elementType .EQ. TypeElemdataOpt%boundary) .OR. &
+        (obj%elementType .EQ. TypeElemdataOpt%domainBoundary)
 END FUNCTION Elemdata_IsBoundaryElement
 
 !----------------------------------------------------------------------------
