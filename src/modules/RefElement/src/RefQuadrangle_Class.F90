@@ -34,28 +34,47 @@ PUBLIC :: RefQuadranglePointer_
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 9 Aug 2022
-! summary:         RefQuadrangle class is defined
+! date: 2022-08-09
+! summary: Reference element for a quadrangle
 !
-!{!pages/docs-api/RefQuadrangle/RefQuadrangle_.md!}
+! `RefQuadrangle_` is the reference element of a quadrangle with four
+! nodes.
+! The four facets are line elements.
+! It extends `AbstractRefElement_` and adds no components.
+! It implements the three deferred methods.
+!
+! Call `Initiate` before you use the other methods.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetName_test_1.F90)
+! - [test 2](|classes|RefElement/examples/RefCoord_test_1.F90)
 
 TYPE, EXTENDS(AbstractRefElement_) :: RefQuadrangle_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetName => refelem_GetName
-  !! Return the name of the element
+  !! returns the element type `Quadrangle4`
   PROCEDURE, PUBLIC, PASS(obj) :: GetFacetElements => &
     & refelem_GetFacetElements
-  !! Returns the facet elements
+  !! returns the four line facets
   PROCEDURE, PUBLIC, PASS(obj) :: RefCoord => refelem_RefCoord
-  !! returns coordiantes of linear reference elements
+  !! returns the reference coordinates of the nodes
 END TYPE RefQuadrangle_
 
 !----------------------------------------------------------------------------
 !                                            RefQuadranglePointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a quadrangle reference element
+!
+! This type wraps a pointer to a `RefQuadrangle_`.
+! You can build an array of it.
+
 TYPE :: RefQuadranglePointer_
   CLASS(RefQuadrangle_), POINTER :: ptr => NULL()
+  !! pointer to the quadrangle element, null by default
 END TYPE RefQuadranglePointer_
 
 !----------------------------------------------------------------------------
@@ -64,15 +83,27 @@ END TYPE RefQuadranglePointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-09
-! summary: Return the reference coordiante of linear element
+! summary: Returns the reference coordinates of the quadrangle element
+!
+! This function returns the coordinates of the four nodes.
+! The quadrangle is the biunit square with corners at -1 and 1.
+! The result does not depend on `baseInterpolation` or `baseContinuity`.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/RefCoord_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION refelem_RefCoord(obj, baseInterpolation, baseContinuity) &
      & RESULT(ans)
     CLASS(RefQuadrangle_), INTENT(IN) :: obj
+    !! quadrangle element
     CHARACTER(*), INTENT(IN) :: baseInterpolation
+    !! basis interpolation type, not used
     CHARACTER(*), INTENT(IN) :: baseContinuity
+    !! basis continuity, not used
     REAL(DFP), ALLOCATABLE :: ans(:, :)
+    !! nodal coordinates, one column per node, x in the first row
   END FUNCTION refelem_RefCoord
 END INTERFACE
 
@@ -82,12 +113,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 25 July 2022
-! summary: Returns the name of the element
+! summary: Returns the name of the quadrangle element
+!
+! This function returns the integer element name `Quadrangle4`.
+! You can call it before `Initiate`.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetName_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION refelem_GetName(obj) RESULT(ans)
     CLASS(RefQuadrangle_), INTENT(IN) :: obj
+    !! quadrangle element
     INTEGER(I4B) :: ans
+    !! element name, `Quadrangle4`
   END FUNCTION refelem_GetName
 END INTERFACE
 
@@ -97,16 +137,25 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 16 June 2021
-! summary: This routine returns the facet elements
+! summary: Returns the facet elements of the quadrangle element
 !
-!# Introduction
+! The facets of a quadrangle are its four edges.
+! This routine allocates `ans` with four entries.
+! Each entry points to a new `RefLine_`.
+! Each line gets the space dimension, `baseContinuity` and
+! `baseInterpolation` of `obj`.
 !
-! Returns the facet elements.
+! @note
+! Call `Initiate` on `obj` first.
+! The routine reads the settings of `obj`.
+! @endnote
 
 INTERFACE
   MODULE SUBROUTINE refelem_GetFacetElements(obj, ans)
     CLASS(RefQuadrangle_), INTENT(IN) :: obj
+    !! quadrangle element
     TYPE(AbstractRefElementPointer_), ALLOCATABLE :: ans(:)
+    !! the four line facets, allocated by the routine
   END SUBROUTINE refelem_GetFacetElements
 END INTERFACE
 

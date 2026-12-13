@@ -36,27 +36,47 @@ PUBLIC :: RefHexahedronPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 9 Aug 2022
-! summary:         RefHexahedron class is defined
+! summary: Reference element for a hexahedron
 !
-!{!pages/docs-api/RefHexahedron/RefHexahedron_.md!}
+! `RefHexahedron_` is the reference element of a hexahedron with eight
+! nodes.
+! The six facets are quadrangle elements.
+! It extends `AbstractRefElement_` and adds no components.
+! It implements the three deferred methods.
+!
+! Call `Initiate` before you use the other methods.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetName_test_1.F90)
+! - [test 2](|classes|RefElement/examples/RefCoord_test_1.F90)
+! - [test 3](|classes|RefElement/examples/GetFacetElements_test_1.F90)
 
 TYPE, EXTENDS(AbstractRefElement_) :: RefHexahedron_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetName => refelem_GetName
-  !! Return the name of the element
+  !! returns the element type `Hexahedron8`
   PROCEDURE, PUBLIC, PASS(obj) :: GetFacetElements => &
     & refelem_GetFacetElements
-  !! Returns the facet elements
+  !! returns the six quadrangle facets
   PROCEDURE, PUBLIC, PASS(obj) :: RefCoord => refelem_RefCoord
-  !! returns coordiantes of linear reference elements
+  !! returns the reference coordinates of the nodes
 END TYPE RefHexahedron_
 
 !----------------------------------------------------------------------------
 !                                            RefHexahedronPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a hexahedron reference element
+!
+! This type wraps a pointer to a `RefHexahedron_`.
+! You can build an array of it.
+
 TYPE :: RefHexahedronPointer_
   CLASS(RefHexahedron_), POINTER :: ptr => NULL()
+  !! pointer to the hexahedron element, null by default
 END TYPE RefHexahedronPointer_
 
 !----------------------------------------------------------------------------
@@ -65,15 +85,27 @@ END TYPE RefHexahedronPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-09
-! summary: Return the reference coordiante of linear element
+! summary: Returns the reference coordinates of the hexahedron element
+!
+! This function returns the coordinates of the eight nodes.
+! The hexahedron is the biunit cube with corners at -1 and 1.
+! The result does not depend on `baseInterpolation` or `baseContinuity`.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/RefCoord_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION refelem_RefCoord(obj, baseInterpolation, baseContinuity) &
      & RESULT(ans)
     CLASS(RefHexahedron_), INTENT(IN) :: obj
+    !! hexahedron element
     CHARACTER(*), INTENT(IN) :: baseInterpolation
+    !! basis interpolation type, not used
     CHARACTER(*), INTENT(IN) :: baseContinuity
+    !! basis continuity, not used
     REAL(DFP), ALLOCATABLE :: ans(:, :)
+    !! nodal coordinates, one column per node, x in the first row
   END FUNCTION refelem_RefCoord
 END INTERFACE
 
@@ -82,13 +114,22 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 25 July 2022
-! summary: Returns the name of the element
+! date: 2022-07-25
+! summary: Returns the name of the hexahedron element
+!
+! This function returns the integer element name `Hexahedron8`.
+! You can call it before `Initiate`.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetName_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION refelem_GetName(obj) RESULT(ans)
     CLASS(RefHexahedron_), INTENT(IN) :: obj
+    !! hexahedron element
     INTEGER(I4B) :: ans
+    !! element name, `Hexahedron8`
   END FUNCTION refelem_GetName
 END INTERFACE
 
@@ -97,13 +138,30 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 16 June 2021
-! summary: This routine returns the facet elements
+! date: 2021-06-16
+! summary: Returns the facet elements of the hexahedron element
+!
+! The facets of a hexahedron are its six faces.
+! This routine allocates `ans` with six entries.
+! Each entry points to a new `RefQuadrangle_`.
+! Each quadrangle gets the space dimension, `baseContinuity` and
+! `baseInterpolation` of `obj`.
+!
+! @note
+! Call `Initiate` on `obj` first.
+! The routine reads the settings of `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetFacetElements_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE refelem_GetFacetElements(obj, ans)
     CLASS(RefHexahedron_), INTENT(IN) :: obj
+    !! hexahedron element
     TYPE(AbstractRefElementPointer_), ALLOCATABLE :: ans(:)
+    !! the six quadrangle facets, allocated by the routine
   END SUBROUTINE refelem_GetFacetElements
 END INTERFACE
 

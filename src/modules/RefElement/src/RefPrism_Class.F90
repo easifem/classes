@@ -17,7 +17,7 @@
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 9 Aug 2022
-! summary:         Reference element for point is implemented
+! summary: Reference element for a prism
 
 MODULE RefPrism_Class
 USE GlobalData
@@ -35,28 +35,47 @@ PUBLIC :: RefPrismPointer_
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 9 Aug 2022
-! summary:         RefPrism class is defined
+! date: 2022-08-09
+! summary: Reference element for a prism
 !
-!{!pages/docs-api/RefPrism/RefPrism_.md!}
+! `RefPrism_` is the reference element of a prism with six nodes.
+! The five facets are two triangles and three quadrangles.
+! It extends `AbstractRefElement_` and adds no components.
+! It implements the three deferred methods.
+!
+! Call `Initiate` before you use the other methods.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetName_test_1.F90)
+! - [test 2](|classes|RefElement/examples/GetNNE_test_1.F90)
+! - [test 3](|classes|RefElement/examples/GetElementTopology_test_1.F90)
 
 TYPE, EXTENDS(AbstractRefElement_) :: RefPrism_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetName => refelem_GetName
-  !! Return the name of the element
+  !! returns the element type `Prism6`
   PROCEDURE, PUBLIC, PASS(obj) :: GetFacetElements => &
     & refelem_GetFacetElements
-  !! Returns the facet elements
+  !! returns the five facets, two triangles and three quadrangles
   PROCEDURE, PUBLIC, PASS(obj) :: RefCoord => refelem_RefCoord
-  !! returns coordiantes of linear reference elements
+  !! returns the reference coordinates of the nodes
 END TYPE RefPrism_
 
 !----------------------------------------------------------------------------
 !                                            RefPrismPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a prism reference element
+!
+! This type wraps a pointer to a `RefPrism_`.
+! You can build an array of it.
+
 TYPE :: RefPrismPointer_
   CLASS(RefPrism_), POINTER :: ptr => NULL()
+  !! pointer to the prism element, null by default
 END TYPE RefPrismPointer_
 
 !----------------------------------------------------------------------------
@@ -65,15 +84,37 @@ END TYPE RefPrismPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-09
-! summary: Return the reference coordiante of linear element
+! summary: Returns the reference coordinates of the prism element
+!
+! This function returns the coordinates of the six nodes.
+! The coordinates depend on `baseInterpolation`.
+!
+! 1. For Lagrange and serendipity interpolation, the prism is the unit
+!    prism.
+! 2. For hierarchy and orthogonal interpolation, the prism is the biunit
+!    prism.
+!
+! The names ignore case.
+! A `baseContinuity` other than `"H1"` raises an error.
+! Hermit interpolation also raises an error.
+!
+! @warning
+! The base routine `RefCoord_Prism` has no body yet.
+! It returns a 3 by 6 array of zeros for both domains.
+! The nodes of a prism from `Initiate` are all at the origin.
+! @endwarning
 
 INTERFACE
   MODULE FUNCTION refelem_RefCoord(obj, baseInterpolation, baseContinuity) &
     & RESULT(ans)
     CLASS(RefPrism_), INTENT(IN) :: obj
+    !! prism element
     CHARACTER(*), INTENT(IN) :: baseInterpolation
+    !! basis interpolation type, for example `"Lagrange"` or `"Orthogonal"`
     CHARACTER(*), INTENT(IN) :: baseContinuity
+    !! basis continuity, must be `"H1"`
     REAL(DFP), ALLOCATABLE :: ans(:, :)
+    !! nodal coordinates, one column per node, x in the first row
   END FUNCTION refelem_RefCoord
 END INTERFACE
 
@@ -82,13 +123,22 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 25 July 2022
-! summary: Returns the name of the element
+! date: 2022-07-25
+! summary: Returns the name of the prism element
+!
+! This function returns the integer element name `Prism6`.
+! You can call it before `Initiate`.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetName_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION refelem_GetName(obj) RESULT(ans)
     CLASS(RefPrism_), INTENT(IN) :: obj
+    !! prism element
     INTEGER(I4B) :: ans
+    !! element name, `Prism6`
   END FUNCTION refelem_GetName
 END INTERFACE
 
@@ -97,17 +147,28 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 16 June 2021
-! summary: This routine returns the facet elements
+! date: 2021-06-16
+! summary: Returns the facet elements of the prism element
 !
-!# Introduction
+! The facets of a prism are its five faces.
+! This routine allocates `ans` with five entries.
+! Entries 1 and 5 point to a new `RefTriangle_`.
+! Entries 2, 3 and 4 point to a new `RefQuadrangle_`.
+! Each facet gets the space dimension of `obj`.
 !
-! Returns the facet elements.
+! @warning
+! The routine calls `Initiate` of each facet without `xij`,
+! `baseContinuity` or `baseInterpolation`.
+! `Initiate` then raises an error, and the program stops.
+! This routine does not work yet.
+! @endwarning
 
 INTERFACE
   MODULE SUBROUTINE refelem_GetFacetElements(obj, ans)
     CLASS(RefPrism_), INTENT(IN) :: obj
+    !! prism element
     TYPE(AbstractRefElementPointer_), ALLOCATABLE :: ans(:)
+    !! the five facets, allocated by the routine
   END SUBROUTINE refelem_GetFacetElements
 END INTERFACE
 

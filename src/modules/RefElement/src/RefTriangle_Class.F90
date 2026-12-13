@@ -34,28 +34,47 @@ PUBLIC :: RefTrianglePointer_
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 9 Aug 2022
-! summary: RefTriangle class is defined
+! date: 2022-08-09
+! summary: Reference element for a triangle
 !
-!{!pages/docs-api/RefTriangle/RefTriangle_.md!}
+! `RefTriangle_` is the reference element of a triangle with three nodes.
+! The three facets are line elements.
+! It extends `AbstractRefElement_` and adds no components.
+! It implements the three deferred methods.
+!
+! Call `Initiate` before you use the other methods.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetName_test_1.F90)
+! - [test 2](|classes|RefElement/examples/RefCoord_test_1.F90)
+! - [test 3](|classes|RefElement/examples/GetFacetElements_test_1.F90)
 
 TYPE, EXTENDS(AbstractRefElement_) :: RefTriangle_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetName => refelem_GetName
-  !! Return the name of the element
+  !! returns the element type `Triangle3`
   PROCEDURE, PUBLIC, PASS(obj) :: GetFacetElements => &
     & refelem_GetFacetElements
-  !! Returns the facet elements
+  !! returns the three line facets
   PROCEDURE, PUBLIC, PASS(obj) :: RefCoord => refelem_RefCoord
-  !! returns coordiantes of linear reference elements
+  !! returns the reference coordinates of the nodes
 END TYPE RefTriangle_
 
 !----------------------------------------------------------------------------
 !                                            RefTrianglePointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a triangle reference element
+!
+! This type wraps a pointer to a `RefTriangle_`.
+! You can build an array of it.
+
 TYPE :: RefTrianglePointer_
   CLASS(RefTriangle_), POINTER :: ptr => NULL()
+  !! pointer to the triangle element, null by default
 END TYPE RefTrianglePointer_
 
 !----------------------------------------------------------------------------
@@ -64,15 +83,35 @@ END TYPE RefTrianglePointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-09
-! summary: Return the reference coordiante of linear element
+! summary: Returns the reference coordinates of the triangle element
+!
+! This function returns the coordinates of the three nodes.
+! The coordinates depend on `baseInterpolation`.
+!
+! 1. For Lagrange and serendipity interpolation, the triangle is the unit
+!    triangle with corners (0,0), (1,0) and (0,1).
+! 2. For hierarchy and orthogonal interpolation, the triangle is the
+!    biunit triangle.
+!
+! The names ignore case.
+! A `baseContinuity` other than `"H1"` raises an error.
+! Hermit interpolation also raises an error.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/RefCoord_test_1.F90)
 
 INTERFACE
  MODULE FUNCTION refelem_RefCoord(obj, baseInterpolation, baseContinuity)  &
   & RESULT(ans)
     CLASS(RefTriangle_), INTENT(IN) :: obj
+    !! triangle element
     CHARACTER(*), INTENT(IN) :: baseInterpolation
+    !! basis interpolation type, for example `"LagrangePolynomial"`
     CHARACTER(*), INTENT(IN) :: baseContinuity
+    !! basis continuity, must be `"H1"`
     REAL(DFP), ALLOCATABLE :: ans(:, :)
+    !! nodal coordinates, one column per node, x in the first row
   END FUNCTION refelem_RefCoord
 END INTERFACE
 
@@ -81,13 +120,22 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 25 July 2022
-! summary: Returns the name of the element
+! date: 2022-07-25
+! summary: Returns the name of the triangle element
+!
+! This function returns the integer element name `Triangle3`.
+! You can call it before `Initiate`.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetName_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION refelem_GetName(obj) RESULT(ans)
     CLASS(RefTriangle_), INTENT(IN) :: obj
+    !! triangle element
     INTEGER(I4B) :: ans
+    !! element name, always `Triangle3`
   END FUNCTION refelem_GetName
 END INTERFACE
 
@@ -96,17 +144,30 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 16 June 2021
-! summary: This routine returns the facet elements
+! date: 2021-06-16
+! summary: Returns the facet elements of the triangle element
 !
-!# Introduction
+! The facets of a triangle are its three edges.
+! This routine allocates `ans` with three entries.
+! Each entry points to a new `RefLine_`.
+! Each line gets the space dimension, `baseContinuity` and
+! `baseInterpolation` of `obj`.
 !
-! Returns the facet elements.
+! @note
+! Call `Initiate` on `obj` first.
+! The routine reads the settings of `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetFacetElements_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE refelem_GetFacetElements(obj, ans)
     CLASS(RefTriangle_), INTENT(IN) :: obj
+    !! triangle element
     TYPE(AbstractRefElementPointer_), ALLOCATABLE :: ans(:)
+    !! the three line facets, allocated with size 3
   END SUBROUTINE refelem_GetFacetElements
 END INTERFACE
 
