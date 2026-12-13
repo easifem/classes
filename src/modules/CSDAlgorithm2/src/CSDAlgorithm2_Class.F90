@@ -19,6 +19,11 @@
 ! date: 2026-07-03
 ! summary: Composite semi discrete algorithms for second order systems
 !
+! This module defines [[CSDAlgorithm2_]]. It holds the coefficients of
+! composite time integration methods for `M A + C V + K U = F`. The
+! Newmark-beta and Bathe methods are available. A kernel uses the
+! coefficients to assemble and solve each substep.
+!
 ! Changes:
 ! - 2026-11-13: Independent of SDAlgorithm2_. Coefficients of every
 !   substep are stored in arrays indexed by the substep and the history.
@@ -46,48 +51,63 @@ PUBLIC :: CSDAlgorithm2_
 ! date: 2026-07-03
 ! summary: Composite semi discrete algorithm
 !
-! A composite method advances M A + C V + K U = F from tn to t(n+1) in
-! K substeps (K = totalSubstep). Substep k solves one linear system for
-! its unknown sol_k at the time tn + substepTime(k) dt. The history of
-! substep k is
+! A composite method advances `M A + C V + K U = F` from `tn` to
+! `t(n+1)` in `K` substeps, where `K = totalSubstep`.
+! Substep `k` solves one linear system for its unknown `sol_k`.
+! The unknown belongs to the time `tn + substepTime(k) dt`.
 !
-! x = [Un, Vn, An, sol_1, ..., sol_K]   (j = 1, 2, 3, 3+1, ..., 3+K)
+! The history of substep `k` is the list
 !
-! where only the entries j < 3+k are used by substep k. The kernel
-! assembles, for substep k,
+! `x = [Un, Vn, An, sol_1, ..., sol_K]`, with index `j = 1, ..., 3+K`.
 !
-! T   = tanmat(1,k) M + tanmat(2,k) C + tanmat(3,k) K
-! RHS = sum_j (rhs(1,j,k) M + rhs(2,j,k) C + rhs(3,j,k) K) x_j
-!     + rhs_f1(k) F(tn) + rhs_f2(k) F2
+! Substep `k` uses the entries with `j < 3+k`.
+! For substep `k`, the kernel assembles
 !
-! and after the last substep the state at t(n+1) is
+! `T   = tanmat(1,k) M + tanmat(2,k) C + tanmat(3,k) K`
 !
-! U = sum_j dis(j) x_j,  V = sum_j vel(j) x_j,  A = sum_j acc(j) x_j
+! `RHS = sum_j (rhs(1,j,k) M + rhs(2,j,k) C + rhs(3,j,k) K) x_j`
+! `      + rhs_f1(k) F(tn) + rhs_f2(k) F2`
 !
-! The initial guess of sol_k is sum_j initialGuess(j,k) x_j. Dirichlet
-! values of substep k are given at `GetSubstepTime(tn, k)`.
+! After the last substep, the state at `t(n+1)` is
+!
+! `U = sum_j dis(j) x_j`, `V = sum_j vel(j) x_j`, `A = sum_j acc(j) x_j`
+!
+! The initial guess of `sol_k` is `sum_j initialGuess(j,k) x_j`.
+! The Dirichlet values of substep `k` belong to the time
+! `GetSubstepTime(tn, k)`.
 !
 ! A method routine (`NewmarkBetaMethod`, `BatheMethod`) or
-! `ImportFromToml` sets only the parameters. `Initiate(dt)` allocates
-! and computes the coefficients, which contain dt; call it again
-! whenever dt changes.
+! `ImportFromToml` sets the parameters, nothing else.
+! `Initiate(dt)` allocates and computes the coefficients.
+! The coefficients depend on `dt`, so call `Initiate` again whenever
+! `dt` changes.
 !
-! In the u-form (default, form = "U") sol_k is a displacement, in the
-! a-form (form = "A") it is an acceleration. The coefficient of the
-! force is 1 in both forms, so RHS has the units of force.
+! In the u-form (the default, `form = "U"`), `sol_k` is a displacement.
+! In the a-form (`form = "A"`), `sol_k` is an acceleration.
+! The coefficient of the force is 1 in both forms.
+! Hence `RHS` has the units of a force.
 !
-! Substep k writes the balance at the force time tn + forceTime(k) dt.
-! With forceEvaluation = "I" (interpolate, default) F2 = F(t(n+1)) and
-! the weights are rhs_f1 = 1 - forceTime, rhs_f2 = forceTime. With "E"
-! (evaluate) F2 is the force at `GetForceTime(tn, k)`, rhs_f1 = 0 and
-! rhs_f2 = 1.
+! Substep `k` writes the balance at the force time
+! `tn + forceTime(k) dt`.
 !
-! Available methods:
+! - With `forceEvaluation = "I"` (interpolate, the default),
+!   `F2 = F(t(n+1))`. The weights are `rhs_f1 = 1 - forceTime`
+!   and `rhs_f2 = forceTime`.
+! - With `forceEvaluation = "E"` (evaluate), `F2` is the force at
+!   `GetForceTime(tn, k)`. Then `rhs_f1 = 0` and `rhs_f2 = 1`.
 !
-! - Newmark-beta (K = 1, name NEWM)
-! - Bathe (K = 2, name BATH): trapezoidal rule over splittingRatio dt,
-!   then the three point backward Euler rule over dt with parameters
-!   b0, b1, b2 (gamma-Bathe, rho-infinity-Bathe, beta1/beta2-Bathe)
+! The type offers these methods.
+!
+! - Newmark-beta has one substep. Its name is `NEWM`.
+! - Bathe has two substeps. Its name is `BATH`.
+!   The first substep is the trapezoidal rule over `splittingRatio dt`.
+!   The second is the three point backward Euler rule over `dt`.
+!   Its weights are `b0`, `b1` and `b2`.
+!   The variants are gamma-Bathe, rho-infinity-Bathe and
+!   beta1/beta2-Bathe.
+!
+! See also: [[obj_NewmarkBetaMethod]], [[obj_BatheMethod]],
+! [[obj_Initiate]]
 
 TYPE :: CSDAlgorithm2_
   CHARACTER(4) :: name = "BATH"
@@ -101,7 +121,7 @@ TYPE :: CSDAlgorithm2_
   INTEGER(I4B) :: totalSubstep = math%zero_i
   !! number of substeps K, set by Initiate
   INTEGER(I4B) :: currentSubstep = math%one_i
-  !! current substep, 1 <= currentSubstep <= totalSubstep
+  !! current substep, `1 <= currentSubstep <= totalSubstep`
   REAL(DFP) :: dt = math%zero
   !! time step size used in the last Initiate
 
@@ -110,7 +130,7 @@ TYPE :: CSDAlgorithm2_
   REAL(DFP) :: gamma = math%half
   !! Newmark gamma parameter
   REAL(DFP) :: splittingRatio = math%half
-  !! Bathe: the first substep ends at tn + splittingRatio dt
+  !! Bathe: the first substep ends at `tn + splittingRatio dt`
   REAL(DFP) :: rhoInf = math%zero
   !! Bathe: spectral radius at infinite frequency (rho-infinity-Bathe)
   REAL(DFP) :: beta1 = math%zero
@@ -120,7 +140,7 @@ TYPE :: CSDAlgorithm2_
   REAL(DFP) :: b0 = math%zero
   !! Bathe: weight of tn in the second substep
   REAL(DFP) :: b1 = math%zero
-  !! Bathe: weight of tn + splittingRatio dt in the second substep
+  !! Bathe: weight of `tn + splittingRatio dt` in the second substep
   REAL(DFP) :: b2 = math%zero
   !! Bathe: weight of t(n+1) in the second substep
 
@@ -129,22 +149,23 @@ TYPE :: CSDAlgorithm2_
   LOGICAL(LGT), ALLOCATABLE :: tanmat_zero(:, :)
   !! true where tanmat is zero
   REAL(DFP), ALLOCATABLE :: rhs(:, :, :)
-  !! rhs(i, j, k): coefficient of M (i=1), C (i=2), K (i=3) times the
-  !! history x_j in the RHS of substep k, size (3, 3+K, K)
+  !! `rhs(i, j, k)` multiplies the history `x_j` in the RHS of substep
+  !! `k`. It is the coefficient of M (`i=1`), C (`i=2`) or K (`i=3`).
+  !! Size is `(3, 3+K, K)`.
   LOGICAL(LGT), ALLOCATABLE :: rhs_zero(:, :, :)
   !! true where rhs is zero
   REAL(DFP), ALLOCATABLE :: rhs_f1(:)
   !! coefficient of F(tn) in the RHS of substep k, size K
   LOGICAL(LGT), ALLOCATABLE :: rhs_f1_zero(:)
-  !! true where rhs_f1 is zero
+  !! true where `rhs_f1` is zero
   REAL(DFP), ALLOCATABLE :: rhs_f2(:)
   !! coefficient of F2 in the RHS of substep k, size K
   LOGICAL(LGT), ALLOCATABLE :: rhs_f2_zero(:)
-  !! true where rhs_f2 is zero
+  !! true where `rhs_f2` is zero
   REAL(DFP), ALLOCATABLE :: forceTime(:)
-  !! force time of substep k is tn + forceTime(k) dt, size K
+  !! force time of substep `k` is `tn + forceTime(k) dt`, size `K`
   REAL(DFP), ALLOCATABLE :: substepTime(:)
-  !! substep k ends at tn + substepTime(k) dt, size K
+  !! substep `k` ends at `tn + substepTime(k) dt`, size `K`
   REAL(DFP), ALLOCATABLE :: dis(:)
   !! coefficients of the history in U(n+1), size 3+K
   LOGICAL(LGT), ALLOCATABLE :: dis_zero(:)
@@ -158,10 +179,10 @@ TYPE :: CSDAlgorithm2_
   LOGICAL(LGT), ALLOCATABLE :: acc_zero(:)
   !! true where acc is zero
   REAL(DFP), ALLOCATABLE :: initialGuess(:, :)
-  !! coefficients of the history in the initial guess of sol_k,
-  !! size (3+K, K)
+  !! coefficients of the history in the initial guess of `sol_k`,
+  !! size `(3+K, K)`
   LOGICAL(LGT), ALLOCATABLE :: initialGuess_zero(:, :)
-  !! true where initialGuess is zero
+  !! true where `initialGuess` is zero
 
 CONTAINS
 
@@ -178,19 +199,19 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Compute the coefficients for a time step size
   PROCEDURE, PUBLIC, PASS(obj) :: IsInitiated => obj_IsInitiated
-  !! True if the coefficients are computed
+  !! True after `Initiate` computed the coefficients
   PROCEDURE, PUBLIC, PASS(obj) :: SetForm => obj_SetForm
   !! Select the u-form or the a-form
   PROCEDURE, PUBLIC, PASS(obj) :: GetForm => obj_GetForm
   !! Get the form, U or A
   PROCEDURE, PUBLIC, PASS(obj) :: SetForceEvaluation => &
     obj_SetForceEvaluation
-  !! Select how the force is obtained, interpolate or evaluate
+  !! Select how the force enters, interpolate or evaluate
   PROCEDURE, PUBLIC, PASS(obj) :: GetForceEvaluation => &
     obj_GetForceEvaluation
-  !! Get how the force is obtained, I or E
+  !! Get how the force enters, I or E
   PROCEDURE, PUBLIC, PASS(obj) :: GetForceTime => obj_GetForceTime
-  !! Get the time at which the force of a substep is evaluated
+  !! Get the time of the force of a substep
   PROCEDURE, PUBLIC, PASS(obj) :: GetSubstepTime => obj_GetSubstepTime
   !! Get the end time of a substep
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalSubstep => obj_GetTotalSubstep
@@ -216,29 +237,22 @@ END TYPE CSDAlgorithm2_
 ! date: 2026-11-13
 ! summary: Set the parameters of Newmark-beta method
 !
-! The routine resets the object and stores beta, gamma and the form of
-! Newmark-beta method, which is the composite method with one substep.
-! It does not compute the coefficients; call `Initiate(dt)` afterwards.
+! Selects the Newmark-beta method and stores `beta`, `gamma` and `form`.
+! This method is a composite method with one substep.
+!
+! The routine first resets the object to its defaults. Then it stores
+! the parameters. It does not compute the coefficients. Call
+! `Initiate(dt)` afterwards.
+!
 ! The coefficients are the same as those of `SDAlgorithm2_`.
+!
+! @note
+! In the u-form, `beta` must not be zero.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(CSDAlgorithm2_) :: obj
-!
-! CALL obj%NewmarkBetaMethod(beta=0.25_DFP, gamma=0.5_DFP)
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(obj%GetTotalSubstep() .EQ. 1, "one substep")
-! CALL OK(ABS(obj%tanmat(1, 1) - 400.0_DFP) .LT. 1.0E-10_DFP, "tanmat")
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|CSDAlgorithm2/examples/NewmarkBetaMethod_test_1.F90)
 !
 ! See also: [[obj_Initiate]]
 
@@ -263,27 +277,39 @@ END INTERFACE
 ! date: 2026-07-03
 ! summary: Set the parameters of Bathe method
 !
-! The routine resets the object and stores the parameters and the form
-! of Bathe method. It does not compute the coefficients; call
-! `Initiate(dt)` afterwards.
+! Selects the Bathe method and stores its parameters and `form`.
+! This method is a composite method with two substeps.
+!
+! The routine first resets the object to its defaults. Then it stores
+! the parameters and computes the weights `b0`, `b1` and `b2`. It does
+! not compute the other coefficients. Call `Initiate(dt)` afterwards.
 !
 ! The first substep is the trapezoidal rule from tn to
-! tn + splittingRatio dt. The second substep is the three point
-! backward Euler rule from tn to t(n+1),
-! V(n+1) = Vn + dt (b0 An + b1 A(n+s) + b2 A(n+1)) and
-! U(n+1) = Un + dt (b0 Vn + b1 V(n+s) + b2 V(n+1)), where
-! s = splittingRatio. The weights depend on the variant:
+! tn + s dt, where s is `splittingRatio`. The second substep is the
+! three point backward Euler rule from tn to t(n+1).
+! It uses the weights in these two updates.
 !
-! - rhoInf present: rho-infinity-Bathe,
-!   b1 = (rhoInf + 1)/(2 s (rhoInf - 1) + 4), b0 = 1/2 + (s - 1) b1,
-!   b2 = 1/2 - s b1
-! - beta1 or beta2 present: beta1/beta2-Bathe (default beta1 = 1/3,
-!   beta2 = 1 - beta1), b0 = (1 - beta1) s,
-!   b1 = (1 - beta2)(1 - s) + beta1 s, b2 = (1 - s) beta2
-! - otherwise: gamma-Bathe, b0 = b1 = 1/(2 (2 - s)),
-!   b2 = (1 - s)/(2 - s)
+! $$ V_{n+1} = V_n + dt (b_0 A_n + b_1 A_{n+s} + b_2 A_{n+1}) $$
+! $$ U_{n+1} = U_n + dt (b_0 V_n + b_1 V_{n+s} + b_2 V_{n+1}) $$
 !
-! In every variant b0 + b1 + b2 = 1. b2 must not be zero.
+! The weights depend on the arguments you give.
+!
+! - If `rhoInf` is present, the method is rho-infinity-Bathe.
+!   Let r be `rhoInf`.
+!   Then b1 = (r + 1)/(2 s (r - 1) + 4).
+!   Also b0 = 1/2 + (s - 1) b1 and b2 = 1/2 - s b1.
+! - Else, if `beta1` or `beta2` is present, the method is
+!   beta1/beta2-Bathe. The defaults are beta1 = 1/3 and
+!   beta2 = 1 - beta1. Then b0 = (1 - beta1) s.
+!   Also b1 = (1 - beta2)(1 - s) + beta1 s and b2 = (1 - s) beta2.
+! - Otherwise the method is gamma-Bathe.
+!   Then b0 = b1 = 1/(2 (2 - s)) and b2 = (1 - s)/(2 - s).
+!
+! In every variant, b0 + b1 + b2 = 1.
+!
+! @note
+! `b2` must not be zero.
+! @endnote
 !
 ! Changes:
 !   - 2026-11-13: Only sets parameters; added form. The beta1/beta2
@@ -292,24 +318,9 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(CSDAlgorithm2_) :: obj
-!
-! CALL obj%BatheMethod(splittingRatio=0.5_DFP)
-! CALL OK(ABS(obj%b2 - 1.0_DFP / 3.0_DFP) .LT. 1.0E-10_DFP, "b2")
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(obj%GetTotalSubstep() .EQ. 2, "two substeps")
-! CALL OK(ABS(obj%GetSubstepTime(1.0_DFP, 1) - 1.05_DFP) &
-!         .LT. 1.0E-10_DFP, "end of the first substep")
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|CSDAlgorithm2/examples/BatheMethod_test_1.F90)
+! - [test 2](|classes|CSDAlgorithm2/examples/BatheMethod_test_2.F90)
+!   accuracy and dissipation
 !
 ! See also: [[obj_Initiate]]
 
@@ -319,10 +330,10 @@ INTERFACE
     CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     REAL(DFP), OPTIONAL, INTENT(IN) :: splittingRatio
-    !! end of the first substep / dt, 0 < splittingRatio < 2,
-    !! default is 0.5
+    !! end of the first substep divided by `dt`,
+    !! `0 < splittingRatio < 2`, default is 0.5
     REAL(DFP), OPTIONAL, INTENT(IN) :: rhoInf
-    !! spectral radius at infinite frequency, 0 <= rhoInf <= 1
+    !! spectral radius at infinite frequency, `0 <= rhoInf <= 1`
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta1
     !! parameter of beta1/beta2-Bathe, default 1/3
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta2
@@ -340,32 +351,24 @@ END INTERFACE
 ! date: 2026-11-13
 ! summary: Compute the coefficients for a time step size
 !
-! The routine allocates and computes all coefficients (tanmat, rhs,
-! rhs_f1, rhs_f2, forceTime, substepTime, dis, vel, acc, initialGuess)
-! from the stored parameters, the method name, the form and
-! forceEvaluation. The coefficients contain dt. currentSubstep is set to
-! 1. Call it again whenever dt or a parameter changes.
+! Computes all coefficients of the method for the time step size `dt`.
+! The coefficients depend on the method, its parameters, the form and
+! the force evaluation option.
+!
+! The routine also sets `currentSubstep` to 1 and marks the object as
+! initiated.
+!
+! @note
+! Call `Initiate` again whenever `dt` or any parameter changes.
+! @endnote
+!
+! @note
+! In the u-form, `beta` must not be zero.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(CSDAlgorithm2_) :: obj
-!
-! CALL obj%BatheMethod(form="A")
-! CALL OK(.NOT. obj%IsInitiated(), "not initiated")
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(obj%IsInitiated(), "initiated")
-! CALL OK(ABS(obj%tanmat(2, 1) - 0.025_DFP) .LT. 1.0E-10_DFP, &
-!         "a-form tanmat of the first substep")
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|CSDAlgorithm2/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_IsInitiated]]
 
@@ -384,30 +387,20 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2026-11-13
-! summary: Returns true if the coefficients are computed
+! summary: Returns true if the coefficients are up to date
+!
+! Tells whether the coefficients are up to date.
+!
+! The answer is true after `Initiate`. It becomes false after
+! `NewmarkBetaMethod`, `BatheMethod`, `SetForm`, `SetForceEvaluation`
+! or `Deallocate`.
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true after Initiate, false after a method
-!   routine, SetForm, SetForceEvaluation or Deallocate
+!   ans : LOGICAL(LGT) - true if `Initiate` has run since the last change
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(CSDAlgorithm2_) :: obj
-!
-! CALL obj%BatheMethod()
-! CALL OK(.NOT. obj%IsInitiated(), "not initiated")
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(obj%IsInitiated(), "initiated")
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|CSDAlgorithm2/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_Initiate]]
 
@@ -428,25 +421,19 @@ END INTERFACE
 ! date: 2026-11-13
 ! summary: Select the u-form or the a-form
 !
-! The routine stores the form ("U" or "A", case insensitive) and marks
-! the object as not initiated, so `Initiate(dt)` must be called again.
+! Stores the form of the algorithm. The u-form takes the displacement
+! as the unknown. The a-form takes the acceleration as the unknown.
+!
+! The routine reads the first letter of `form` and ignores the case.
+!
+! @note
+! The routine marks the object as not initiated.
+! Call `Initiate(dt)` again afterwards.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(CSDAlgorithm2_) :: obj
-!
-! CALL obj%BatheMethod()
-! CALL obj%SetForm("a")
-! CALL OK(obj%GetForm() .EQ. "A", "GetForm")
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|CSDAlgorithm2/examples/SetForm_test_1.F90)
 !
 ! See also: [[obj_GetForm]]
 
@@ -467,25 +454,15 @@ END INTERFACE
 ! date: 2026-11-13
 ! summary: Get the form
 !
+! Returns the form of the algorithm. The default is "U".
+!
 ! Returns:
-!   ans : CHARACTER(1) - "U" if displacement is the unknown, "A" if
-!   acceleration is the unknown
+!   ans : CHARACTER(1) - "U" if the displacement is the unknown,
+!   "A" if the acceleration is the unknown
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(CSDAlgorithm2_) :: obj
-!
-! CALL obj%BatheMethod()
-! CALL OK(obj%GetForm() .EQ. "U", "default form")
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|CSDAlgorithm2/examples/SetForm_test_1.F90)
 !
 ! See also: [[obj_SetForm]]
 
@@ -504,34 +481,26 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2026-11-13
-! summary: Select how the force of a substep is obtained
+! summary: Select how the force of a substep enters the algorithm
 !
-! The routine stores the option ("interpolate" or "evaluate"; only the
-! first letter is used, case insensitive) and marks the object as not
-! initiated, so `Initiate(dt)` must be called again. With interpolate
-! the kernel passes F(tn) and F(t(n+1)) for every substep. With
-! evaluate the kernel passes the force at `GetForceTime(tn, k)` as F2.
+! Selects how the kernel supplies the force of each substep.
+! The default is "interpolate".
+!
+! - With "interpolate", the kernel passes F(tn) and F(t(n+1)) for every
+!   substep. The algorithm interpolates between them.
+! - With "evaluate", the kernel passes the force at the time given by
+!   `GetForceTime(tn, k)` as `F2`.
+!
+! The routine reads the first letter of `option` and ignores the case.
+!
+! @note
+! The routine marks the object as not initiated.
+! Call `Initiate(dt)` again afterwards.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(CSDAlgorithm2_) :: obj
-!
-! CALL obj%BatheMethod(splittingRatio=0.5_DFP)
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(ABS(obj%rhs_f2(1) - 0.5_DFP) .LT. 1.0E-10_DFP, "interpolate")
-! CALL obj%SetForceEvaluation("evaluate")
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(ABS(obj%rhs_f2(1) - 1.0_DFP) .LT. 1.0E-10_DFP, "evaluate")
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|CSDAlgorithm2/examples/SetForceEvaluation_test_1.F90)
 !
 ! See also: [[obj_GetForceTime]], [[obj_GetForceEvaluation]]
 
@@ -550,26 +519,17 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2026-11-13
-! summary: Get how the force of a substep is obtained
+! summary: Get how the force of a substep enters the algorithm
+!
+! Returns the option that selects how the kernel supplies the force.
+! The default is "I".
 !
 ! Returns:
 !   ans : CHARACTER(1) - "I" for interpolate, "E" for evaluate
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(CSDAlgorithm2_) :: obj
-!
-! CALL obj%BatheMethod()
-! CALL OK(obj%GetForceEvaluation() .EQ. "I", "default is interpolate")
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|CSDAlgorithm2/examples/SetForceEvaluation_test_1.F90)
 !
 ! See also: [[obj_SetForceEvaluation]]
 
@@ -588,34 +548,25 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2026-11-13
-! summary: Get the time at which the force of a substep is evaluated
+! summary: Get the time of the force of a substep
 !
-! The routine returns t + forceTime(substep) dt, where t is tn and dt
-! is the time step size of the last Initiate. A kernel that uses
-! forceEvaluation = "evaluate" evaluates its loads at this time. The
-! object must be initiated.
+! Returns the time of the force of a substep.
+! The time is `t + forceTime(substep) * dt`, where `t` is the start of
+! the step and `dt` is the time step size of the last `Initiate`.
+!
+! A kernel that uses the "evaluate" option evaluates its loads at this
+! time.
+!
+! @note
+! Call `Initiate` before this function.
+! @endnote
 !
 ! Returns:
 !   ans : REAL(DFP) - force time of the substep
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(CSDAlgorithm2_) :: obj
-!
-! CALL obj%BatheMethod(splittingRatio=0.6_DFP)
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(ABS(obj%GetForceTime(1.0_DFP, 1) - 1.06_DFP) &
-!         .LT. 1.0E-10_DFP, "force time of the first substep")
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|CSDAlgorithm2/examples/GetSubstepTime_test_1.F90)
 !
 ! See also: [[obj_GetSubstepTime]]
 
@@ -626,7 +577,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: t
     !! time tn at the start of the step
     INTEGER(I4B), INTENT(IN) :: substep
-    !! substep number, 1 <= substep <= totalSubstep
+    !! substep number, `1 <= substep <= totalSubstep`
     REAL(DFP) :: ans
     !! force time of the substep
   END FUNCTION obj_GetForceTime
@@ -640,31 +591,23 @@ END INTERFACE
 ! date: 2026-11-13
 ! summary: Get the end time of a substep
 !
-! The routine returns t + substepTime(substep) dt, where t is tn. The
-! unknown of the substep and its Dirichlet values belong to this time.
-! The object must be initiated.
+! Returns the end time of a substep.
+! The time is `t + substepTime(substep) * dt`, where `t` is the start
+! of the step.
+!
+! The unknown of the substep and its Dirichlet values belong to this
+! time.
+!
+! @note
+! Call `Initiate` before this function.
+! @endnote
 !
 ! Returns:
 !   ans : REAL(DFP) - end time of the substep
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(CSDAlgorithm2_) :: obj
-!
-! CALL obj%BatheMethod(splittingRatio=0.5_DFP)
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(ABS(obj%GetSubstepTime(0.0_DFP, 2) - 0.1_DFP) &
-!         .LT. 1.0E-10_DFP, "end of the second substep")
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|CSDAlgorithm2/examples/GetSubstepTime_test_1.F90)
 !
 ! See also: [[obj_GetForceTime]]
 
@@ -675,7 +618,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: t
     !! time tn at the start of the step
     INTEGER(I4B), INTENT(IN) :: substep
-    !! substep number, 1 <= substep <= totalSubstep
+    !! substep number, `1 <= substep <= totalSubstep`
     REAL(DFP) :: ans
     !! end time of the substep
   END FUNCTION obj_GetSubstepTime
@@ -689,26 +632,17 @@ END INTERFACE
 ! date: 2026-07-03
 ! summary: Get the number of substeps
 !
+! Returns the number of substeps in one time step.
+! `Initiate` sets it. It is 0 before `Initiate`.
+!
 ! Returns:
-!   ans : INTEGER(I4B) - number of substeps, set by Initiate
+!   ans : INTEGER(I4B) - number of substeps
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(CSDAlgorithm2_) :: obj
-!
-! CALL obj%BatheMethod()
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(obj%GetTotalSubstep() .EQ. 2, "Bathe has two substeps")
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|CSDAlgorithm2/examples/UpdateCurrentSubstep_test_1.F90)
+! - [test 2](|classes|CSDAlgorithm2/examples/Deallocate_test_1.F90)
+!   after `Deallocate`
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalSubstep(obj) RESULT(ans)
@@ -727,30 +661,15 @@ END INTERFACE
 ! date: 2026-07-03
 ! summary: Get the current substep
 !
+! Returns the number of the current substep.
+! It starts at 1 and changes with `UpdateCurrentSubstep`.
+!
 ! Returns:
 !   ans : INTEGER(I4B) - current substep
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(CSDAlgorithm2_) :: obj
-!
-! CALL obj%BatheMethod()
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(obj%GetCurrentSubstep() .EQ. 1, "first substep")
-! CALL obj%UpdateCurrentSubstep()
-! CALL OK(obj%GetCurrentSubstep() .EQ. 2, "second substep")
-! CALL obj%UpdateCurrentSubstep()
-! CALL OK(obj%GetCurrentSubstep() .EQ. 1, "back to the first substep")
-!
-! END PROGRAM main
-!```
+! - [test 1](|classes|CSDAlgorithm2/examples/UpdateCurrentSubstep_test_1.F90)
 !
 ! See also: [[obj_UpdateCurrentSubstep]]
 
@@ -771,11 +690,14 @@ END INTERFACE
 ! date: 2026-07-03
 ! summary: Go to the next substep
 !
-! After the last substep the current substep goes back to 1.
+! Moves the current substep to the next one. After the last substep,
+! the current substep goes back to 1.
 !
 ! Examples
 !
-! See the example of [[obj_GetCurrentSubstep]].
+! - [test 1](|classes|CSDAlgorithm2/examples/UpdateCurrentSubstep_test_1.F90)
+!
+! See also: [[obj_GetCurrentSubstep]]
 
 INTERFACE
   MODULE SUBROUTINE obj_UpdateCurrentSubstep(obj)
@@ -792,7 +714,19 @@ END INTERFACE
 ! date: 2026-07-03
 ! summary: Set the zero flags from the coefficients
 !
-! The routine is called by Initiate.
+! Sets the zero flags from the coefficients. Each flag is true if the
+! matching coefficient is close to zero. The flags cover `tanmat`,
+! `rhs`, `rhs_f1`, `rhs_f2`, `dis`, `vel`, `acc` and `initialGuess`.
+! Other routines use them to skip work.
+!
+! If the coefficients are not allocated, it does nothing.
+! `Initiate` calls this routine.
+!
+! Examples
+!
+! - [test 1](|classes|CSDAlgorithm2/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_MakeZeros(obj)
@@ -808,6 +742,17 @@ END INTERFACE
 !> author: Shion Shimizu
 ! date: 2026-07-03
 ! summary: Reset parameters and deallocate coefficients
+!
+! Resets the object to its defaults. The method is "BATH", the form is
+! "U" and the force evaluation option is "I". The object is no longer
+! initiated, and the current substep is 1.
+!
+! It resets `dt` and all method parameters, and frees the coefficients.
+! The number of substeps becomes 0.
+!
+! Examples
+!
+! - [test 1](|classes|CSDAlgorithm2/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -823,13 +768,24 @@ END INTERFACE
 !> author: Shion Shimizu
 ! date: 2026-07-03
 ! summary: Display the content
+!
+! Writes `msg` first. Then it writes the name, form, force evaluation
+! option, initiation flag, substep counts, `dt` and the method
+! parameters.
+!
+! If the coefficients exist, it also writes them for each substep.
+! It then writes `dis`, `vel` and `acc`.
+!
+! Examples
+!
+! - [test 1](|classes|CSDAlgorithm2/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     CHARACTER(*), INTENT(IN) :: msg
-    !! message
+    !! message written before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number, default is stdout
   END SUBROUTINE obj_Display
@@ -843,20 +799,35 @@ END INTERFACE
 ! date: 2026-07-03
 ! summary: Import data from toml table
 !
-! The table gives `methodName` (default "Bathe"; only the first four
-! letters are used, case insensitive), an optional `form` ("U" default
-! or "A"), an optional `forceEvaluation` ("interpolate" default or
-! "evaluate"), an optional `dt` and a sub table named after
-! `methodName` with the parameters of the method:
+! Sets the algorithm from a toml table.
+! The routine first resets the object to its defaults.
 !
-! - Bathe ("Bathe", also "GammaBathe", "GBathe", "BetaBathe", "BBathe",
-!   "RhoBathe", "RBathe"): splittingRatio (or gamma), rhoInf, beta1,
-!   beta2. "Rho..." uses rhoInf = 0 and "Beta..." uses beta1 = 1/3 if
-!   they are not given.
-! - Newmark ("Newmark" or "Trapezoidal"): beta, gamma
+! The table has these keys.
 !
-! A missing parameter takes the default of the method routine. If `dt`
-! is given, `Initiate(dt)` is called; otherwise the kernel must call it.
+! - `methodName` selects the method. The default is "Bathe". The routine
+!   reads the first four letters and ignores the case.
+! - `form` is "U" (default) or "A".
+! - `forceEvaluation` is "interpolate" (default) or "evaluate".
+! - `dt` is the time step size. It is optional.
+! - A sub table named after `methodName` holds the method parameters.
+!
+! The sub table of a Bathe method can hold `splittingRatio` (or `gamma`),
+! `rhoInf`, `beta1` and `beta2`. The names "Bathe", "GammaBathe",
+! "GBathe", "BetaBathe", "BBathe", "RhoBathe" and "RBathe" select it.
+! If a "Rho" name has no `rhoInf`, the routine uses `rhoInf = 0`.
+! If a "Beta" name has no `beta1` and `beta2`, it uses `beta1 = 1/3`.
+!
+! The sub table of a Newmark method can hold `beta` and `gamma`.
+! The names "Newmark" and "Trapezoidal" select it.
+!
+! A missing parameter takes the default of the method routine.
+! If `dt` is present, the routine calls `Initiate(dt)`.
+! Otherwise the kernel must call `Initiate` before use.
+!
+! @note
+! An unknown `methodName` raises an error in debug mode. Release builds
+! skip the check and keep the default parameters.
+! @endnote
 !
 ! ```toml
 ! [timeIntegration]
@@ -872,6 +843,12 @@ END INTERFACE
 !   - 2026-11-13: Added form, forceEvaluation and dt keys, the Newmark
 !     method and the splittingRatio key. Removed the single step methods
 !     through SDAlgorithm2_.
+!
+! Examples
+!
+! - [test 1](|classes|CSDAlgorithm2/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
@@ -890,7 +867,22 @@ END INTERFACE
 ! date: 2026-07-03
 ! summary: Import data from a toml file
 !
-! The table tomlName of the file is passed to ImportFromToml1.
+! Reads the table `tomlName` of a toml file and sets the algorithm from
+! it. The keys of the table are the same as in [[obj_ImportFromToml1]].
+!
+! Give the toml content in one of two ways.
+!
+! - Pass an open file in `afile`.
+! - Pass the name of the file in `filename`.
+!
+! In debug mode, the routine stops with an error if the table is not
+! found. It also prints the table if `printToml` is present.
+!
+! Examples
+!
+! - [test 1](|classes|CSDAlgorithm2/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
