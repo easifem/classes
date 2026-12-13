@@ -27,16 +27,34 @@ PRIVATE
 !                                                              Polynomial1D_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 July 2022
-! summary: Polynomial1D class is defined
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-26
+! summary: Polynomial in one variable, a sum of monomials with coefficients
 !
+! A `Polynomial1D_` stores the polynomial
+! $$ p(x) = \sum_{i=1}^{n} c_i x^{d_i} $$
+! as a list of degrees `d_i` and coefficients `c_i`.
+! The degrees are distinct and sorted in increasing order.
+!
+! It extends [[AbstractFunction1D_]]. The variable name is the component
+! `varname` of the parent type.
+!
+! Use [[Polynomial1D]] or [[Polynomial1D_Pointer]] to create one.
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Polynomial1D_test_1.F90)
+!
+! See also: [[Monomial1D_]], [[Polynomial1DPointer_]]
 
 TYPE, EXTENDS(AbstractFunction1D_) :: Polynomial1D_
   PRIVATE
   INTEGER(I4B), ALLOCATABLE :: degree(:)
+  !! degree of each monomial, sorted in increasing order, no repeats
   REAL(DFP), ALLOCATABLE :: coeff(:)
+  !! coefficient of each monomial, same size as `degree`
   TYPE(Monomial1D_), ALLOCATABLE :: x(:)
+  !! monomial of each term, same size as `degree`
 CONTAINS
   !!
   !! @ConstructorMethods
@@ -203,8 +221,22 @@ PUBLIC :: Polynomial1D_
 !                                                         Polynomial1DPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer wrapper for [[Polynomial1D_]]
+!
+! This type holds one pointer to a [[Polynomial1D_]].
+! It lets you build arrays of pointers to polynomials.
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Polynomial1D_Pointer_test_1.F90)
+!
+! See also: [[Polynomial1D_Pointer]]
+
 TYPE :: Polynomial1DPointer_
   CLASS(Polynomial1D_), POINTER :: ptr => NULL()
+  !! pointer to the polynomial, disassociated by default
 END TYPE Polynomial1DPointer_
 
 PUBLIC :: Polynomial1DPointer_
@@ -213,21 +245,40 @@ PUBLIC :: Polynomial1DPointer_
 !                                             Polynomial1D@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Polynomial1D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Creates a polynomial from coefficients and degrees
+!
+! Returns the polynomial with the term `coeff(i) * varname**degree(i)`
+! for each `i`.
+!
+! The function sorts the terms by increasing degree.
+! If a degree appears more than once, it adds the matching coefficients.
+!
+! @note
+! `coeff` and `degree` must have the same size, and at least one entry.
+! @endnote
+!
+! Returns:
+!   ans : [[Polynomial1D_]] - the polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Polynomial1D_test_1.F90)
+!
+! See also: [[Polynomial1D_Pointer]]
 
 INTERFACE
   MODULE PURE FUNCTION func_Polynomial1D1(coeff, degree, varname) &
     & RESULT(ans)
     REAL(DFP), INTENT(IN) :: coeff(:)
-      !! coefficient of monomial
+      !! coefficient of each term
     INTEGER(I4B), INTENT(IN) :: degree(:)
-      !! degree of monomial
+      !! degree of each term, `SIZE(degree) = SIZE(coeff)`
     CHARACTER(*), INTENT(IN) :: varname
-      !! variable name
+      !! name of the variable
     TYPE(Polynomial1D_) :: ans
-      !! instance of polynomial
+      !! the polynomial
   END FUNCTION func_Polynomial1D1
 END INTERFACE
 
@@ -241,21 +292,41 @@ PUBLIC :: Polynomial1D
 !                                     Polynomial1D_Pointer@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Polynomial1D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Creates a pointer to a new polynomial
+!
+! Allocates a new polynomial and returns a pointer to it.
+! The terms are `coeff(i) * varname**degree(i)`.
+!
+! The function sorts the terms by increasing degree.
+! If a degree appears more than once, it adds the matching coefficients.
+!
+! @note
+! The caller owns the pointer and must deallocate it.
+! `coeff` and `degree` must have the same size, and at least one entry.
+! @endnote
+!
+! Returns:
+!   ans : pointer to the new [[Polynomial1D_]]
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Polynomial1D_Pointer_test_1.F90)
+!
+! See also: [[Polynomial1D]]
 
 INTERFACE
   MODULE FUNCTION func_Polynomial1D_Pointer1(coeff, degree, varname) &
     & RESULT(ans)
     REAL(DFP), INTENT(IN) :: coeff(:)
-      !! coefficient of polynomials
+      !! coefficient of each term
     INTEGER(I4B), INTENT(IN) :: degree(:)
-      !! degreee of monomials
+      !! degree of each term, `SIZE(degree) = SIZE(coeff)`
     CHARACTER(*), INTENT(IN) :: varname
-      !! variable names
+      !! name of the variable
     CLASS(Polynomial1D_), POINTER :: ans
-      !! resultant polynomial
+      !! pointer to the new polynomial
   END FUNCTION func_Polynomial1D_Pointer1
 END INTERFACE
 
@@ -269,13 +340,24 @@ PUBLIC :: Polynomial1D_Pointer
 !                                              Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Deallocate the object
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Deallocates the data of a polynomial
+!
+! Frees the degrees, the coefficients and the monomials of `obj`.
+! It also clears the data of the parent type.
+! The polynomial has no terms afterwards.
+!
+! `Polynomial1DDeallocate` is the generic name of this routine.
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE func_Deallocate(obj)
     CLASS(Polynomial1D_), INTENT(INOUT) :: obj
+    !! the polynomial to clear
   END SUBROUTINE func_Deallocate
 END INTERFACE
 
@@ -285,9 +367,19 @@ END INTERFACE Polynomial1DDeallocate
 
 PUBLIC :: Polynomial1DDeallocate
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finalizer of [[Polynomial1D_]]
+!
+! The compiler calls it when a polynomial goes out of scope.
+! It calls `Deallocate` on `obj`.
+!
+! See also: [[func_Deallocate]]
+
 INTERFACE
   MODULE SUBROUTINE func_Final(obj)
     TYPE(Polynomial1D_), INTENT(INOUT) :: obj
+    !! the polynomial to finalize
   END SUBROUTINE func_Final
 END INTERFACE
 
@@ -295,15 +387,32 @@ END INTERFACE
 !                                                            Eval@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Evaluate the function
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Evaluates the polynomial at one point
+!
+! Returns the value `p(x)` of the polynomial at the point `x`.
+!
+! Returns:
+!   ans : REAL(DFP) - value of the polynomial at `x`
+!
+! Formula:
+!   $$ ans = \sum_{i=1}^{n} c_i x^{d_i} $$
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/EvalScalar_test_1.F90)
+!
+! See also: [[func_EvalVector]], [[func_EvalGradient]]
 
 INTERFACE
   MODULE RECURSIVE PURE FUNCTION func_evalscalar(obj, x) RESULT(ans)
     CLASS(Polynomial1D_), INTENT(IN) :: obj
+    !! the polynomial
     REAL(DFP), INTENT(IN) :: x
+    !! evaluation point
     REAL(DFP) :: ans
+    !! value of the polynomial at `x`
   END FUNCTION func_evalscalar
 END INTERFACE
 
@@ -311,15 +420,29 @@ END INTERFACE
 !                                                            Eval@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Evaluate the function
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Evaluates the polynomial at many points
+!
+! Returns the value of the polynomial at each entry of `x`.
+!
+! Returns:
+!   ans : REAL(DFP) - vector with `ans(i) = p(x(i))`
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/EvalVector_test_1.F90)
+!
+! See also: [[func_evalscalar]]
 
 INTERFACE
   MODULE RECURSIVE PURE FUNCTION func_evalvector(obj, x) RESULT(ans)
     CLASS(Polynomial1D_), INTENT(IN) :: obj
+    !! the polynomial
     REAL(DFP), INTENT(IN) :: x(:)
+    !! evaluation points
     REAL(DFP) :: ans(SIZE(x))
+    !! values of the polynomial, `ans(i) = p(x(i))`
   END FUNCTION func_evalvector
 END INTERFACE
 
@@ -327,15 +450,30 @@ END INTERFACE
 !                                                   EvalGradient@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Evaluate the first derivative of function f(x)
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Evaluates the first derivative of the polynomial at a point
+!
+! Returns the value of the derivative `dp/dx` at the point `x`.
+! It returns 0 if the polynomial has no terms.
+!
+! Returns:
+!   ans : REAL(DFP) - value of the derivative at `x`
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/EvalGradient_test_1.F90)
+!
+! See also: [[func_Grad]], [[func_evalscalar]]
 
 INTERFACE
   MODULE RECURSIVE PURE FUNCTION func_EvalGradient(obj, x) RESULT(ans)
     CLASS(Polynomial1D_), INTENT(IN) :: obj
+    !! the polynomial
     REAL(DFP), INTENT(IN) :: x
+    !! evaluation point of the derivative
     REAL(DFP) :: ans
+    !! value of the derivative at `x`
   END FUNCTION func_EvalGradient
 END INTERFACE
 
@@ -343,14 +481,34 @@ END INTERFACE
 !                                                            Grad@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Returns the Gradient of polynomials as polynomial
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Returns the derivative of the polynomial as a polynomial
+!
+! Returns a new polynomial equal to the first derivative of `obj`.
+! It uses the same variable name as `obj`.
+!
+! Use `obj%Grad()` or `.Grad. obj`.
+!
+! @note
+! If `obj` has no terms, the result is not set and has no terms either.
+! @endnote
+!
+! Returns:
+!   ans : [[Polynomial1D_]] - the derivative
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Grad_test_1.F90)
+!
+! See also: [[func_EvalGradient]]
 
 INTERFACE
   MODULE RECURSIVE PURE FUNCTION func_Grad(obj) RESULT(ans)
     CLASS(Polynomial1D_), INTENT(IN) :: obj
+    !! the polynomial
     TYPE(Polynomial1D_) :: ans
+    !! the derivative of `obj`
   END FUNCTION func_Grad
 END INTERFACE
 
@@ -358,14 +516,30 @@ END INTERFACE
 !                                                 GetStringForUID@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Returns the string for UID
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Returns the string that identifies the monomials of a polynomial
+!
+! Joins the UID strings of the monomials of `obj`, in the stored order.
+! The stored order is increasing degree.
+! The coefficients are not part of the string.
+! If `obj` has no terms, the string is empty.
+!
+! Returns:
+!   ans : String - the joined UID strings, for example `x^0x^2`
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/GetStringForUID_test_1.F90)
+!
+! See also: [[func_GetDisplayString]]
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION func_GetStringForUID(obj) RESULT(ans)
     CLASS(Polynomial1D_), INTENT(IN) :: obj
+    !! the polynomial
     TYPE(String) :: ans
+    !! the UID string
   END FUNCTION func_GetStringForUID
 END INTERFACE
 
@@ -373,14 +547,28 @@ END INTERFACE
 !                                                       GetDegree@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Returns the degree of monomials in the polynomial
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Returns the degrees of the monomials in the polynomial
+!
+! Returns one degree for each term of `obj`.
+! If `obj` has no terms, it returns an array of size 0.
+!
+! Returns:
+!   ans : INTEGER(I4B) allocatable array - the degrees, one per term
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/GetDegree_test_1.F90)
+!
+! See also: [[func_GetCoeff]], [[func_GetOrder]]
 
 INTERFACE
   MODULE PURE FUNCTION func_GetDegree(obj) RESULT(ans)
     CLASS(Polynomial1D_), INTENT(IN) :: obj
+    !! the polynomial
     INTEGER(I4B), ALLOCATABLE :: ans(:)
+    !! the degrees, `SIZE(ans)` is the number of terms
   END FUNCTION func_GetDegree
 END INTERFACE
 
@@ -388,14 +576,30 @@ END INTERFACE
 !                                                 GetStringForUID@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Get the display string
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Returns the polynomial as a printable string
+!
+! Writes each term as its coefficient followed by its monomial.
+! Positive coefficients get a leading `+`.
+! The string omits terms with a zero coefficient.
+! If `obj` has no terms, the string is empty.
+!
+! Returns:
+!   ans : String - the printable form of `obj`
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/GetDisplayString_test_1.F90)
+!
+! See also: [[func_Display]], [[func_GetStringForUID]]
 
 INTERFACE
   MODULE FUNCTION func_GetDisplayString(obj) RESULT(ans)
     CLASS(Polynomial1D_), INTENT(IN) :: obj
+    !! the polynomial
     TYPE(String) :: ans
+    !! the printable form
   END FUNCTION func_GetDisplayString
 END INTERFACE
 
@@ -403,14 +607,29 @@ END INTERFACE
 !                                                       GetCoeff@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Returns the coefficient of the polynomials
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Returns the coefficients of the polynomial
+!
+! Returns one coefficient for each term of `obj`.
+! The order matches [[func_GetDegree]].
+! If `obj` has no terms, it returns an array of size 0.
+!
+! Returns:
+!   ans : REAL(DFP) allocatable array - the coefficients, one per term
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/GetCoeff_test_1.F90)
+!
+! See also: [[func_GetDegree]]
 
 INTERFACE
   MODULE PURE FUNCTION func_GetCoeff(obj) RESULT(ans)
     CLASS(Polynomial1D_), INTENT(IN) :: obj
+    !! the polynomial
     REAL(DFP), ALLOCATABLE :: ans(:)
+    !! the coefficients, `SIZE(ans)` is the number of terms
   END FUNCTION func_GetCoeff
 END INTERFACE
 
@@ -418,14 +637,28 @@ END INTERFACE
 !                                                        GetOrder@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 July 2022
-! summary: Get the order of the polynomial
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-27
+! summary: Returns the order of the polynomial
+!
+! The order is the largest degree among the terms of `obj`.
+! If `obj` has no terms, the order is 0.
+!
+! Returns:
+!   ans : INTEGER(I4B) - the largest degree
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/GetOrder_test_1.F90)
+!
+! See also: [[func_GetDegree]]
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION func_GetOrder(obj) RESULT(ans)
     CLASS(Polynomial1D_), INTENT(IN) :: obj
+    !! the polynomial
     INTEGER(I4B) :: ans
+    !! the largest degree
   END FUNCTION func_GetOrder
 END INTERFACE
 
@@ -433,15 +666,27 @@ END INTERFACE
 !                                                          Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Display the content of Polynomial1D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Prints the polynomial
+!
+! Prints `msg` and then the string from [[func_GetDisplayString]].
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Display_test_1.F90)
+!
+! See also: [[func_GetDisplayString]]
 
 INTERFACE
   MODULE SUBROUTINE func_Display(obj, msg, unitno)
     CLASS(Polynomial1D_), INTENT(IN) :: obj
+    !! the polynomial
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the polynomial
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output file; default is the current setting
+    !! of `Display`
   END SUBROUTINE func_Display
 END INTERFACE
 
