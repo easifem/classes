@@ -1,0 +1,53 @@
+# Input file for SetFromToml_test_1.
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements,
+# six nodes. With order 1 Lagrange the field has six DOFs.
+#
+# [constValue]   : constant value 3.5
+# [defaultValue] : constant, no value key, so the value is 0
+# [explicitFalse]: isUserFunction = false, constant value -2
+
+[domain]
+filename = "./meshdata/square_3x2.h5"
+totalMedium = 1
+
+[u]
+name = "u"
+engine = "NATIVE_SERIAL"
+fieldType = "Normal"
+spaceCompo = 1
+timeCompo = 1
+fedofName = "space"
+geofedofName = "geofedof"
+
+[u.geofedof]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+brokenSpace = false
+ipType = "Equidistance"
+basisType = "Monomial"
+
+[u.space]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+brokenSpace = false
+ipType = "Equidistance"
+basisType = "Monomial"
+order = 1
+scaleForQuadOrder = 2
+quadOptName = "quadOpt"
+
+[u.space.quadOpt]
+isHomogeneous = true
+quadratureType = "GaussLegendre"
+
+[constValue]
+nodalValueType = "Constant"
+value = 3.5
+
+[defaultValue]
+nodalValueType = "Constant"
+
+[explicitFalse]
+isUserFunction = false
+nodalValueType = "constant"
+value = -2.0

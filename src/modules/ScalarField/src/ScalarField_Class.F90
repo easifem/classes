@@ -15,12 +15,15 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 !> author: Vikas Sharma, Ph. D.
-! date: 28 June 2021
+! date: 2021-06-28
 ! summary: Scalar field, a node field with one physical variable
 !
 ! Defines [[ScalarField_]] and its pointer wrapper
 ! [[ScalarFieldPointer_]]. `ScalarFieldDeallocate` and
 ! `ScalarFieldSafeAllocate` manage vectors of these pointers.
+!
+! A scalar field stores one real value for each degree of freedom of
+! its FEDOF. It extends [[AbstractNodeField_]].
 
 MODULE ScalarField_Class
 USE AbstractDomain_Class, ONLY: AbstractDomain_
@@ -248,7 +251,7 @@ END TYPE ScalarFieldPointer_
 !
 ! Makes `obj` a copy of `obj2`.
 !
-! 1. If `obj` is initiated, it deallocates `obj` first.
+! 1. If `obj` holds data, it deallocates `obj` first.
 ! 2. It copies the name, the engine, the DOF data and the values.
 ! 3. It shares the FEDOFs and the boundary conditions by pointers.
 !
@@ -262,58 +265,7 @@ END TYPE ScalarFieldPointer_
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FEDOF_Class, ONLY: FEDOF_
-!   USE FEDomain_Class, ONLY: FEDomain_
-!   USE GlobalData, ONLY: DFP
-!   USE GlobalData, ONLY: I4B
-!   USE ScalarField_Class, ONLY: ScalarField_
-!   USE Test_Method, ONLY: OK
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: tomlFileName = "AbstractNodeField_test.toml"
-!   REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-!   TYPE(FEDomain_) :: dom
-!   TYPE(FEDOF_), TARGET :: fedof, geofedof
-!   TYPE(ScalarField_) :: x, y
-!   REAL(DFP) :: src(6), found(6)
-!   INTEGER(I4B) :: tsize
-!
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!   CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-!   CALL x%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                         filename=tomlFileName, tomlName="u")
-!
-!   src = [1.0_DFP, 2.0_DFP, 3.0_DFP, 4.0_DFP, 5.0_DFP, 6.0_DFP]
-!   CALL x%SetMultiple(istart=1, iend=6, stride=1, VALUE=src)
-!
-!   CALL y%Initiate(obj2=x)
-!   CALL OK(y%IsInitiated(), "Initiate: IsInitiated")
-!   CALL OK(y%Size() .EQ. x%Size(), "Initiate: Size")
-!   CALL OK(y%GetTotalPhysicalVars() .EQ. 1, "Initiate: physical vars")
-!   CALL y%GetMultiple(istart=1, iend=6, stride=1, VALUE=found, &
-!                      tsize=tsize)
-!   CALL OK(ALL(ABS(found - src) .LT. tol), "Initiate: values")
-!
-!   CALL y%DEALLOCATE()
-!   CALL OK(.NOT. y%IsInitiated(), "DEALLOCATE: not initiated")
-!   CALL OK(y%Size() .EQ. 0, "DEALLOCATE: Size = 0")
-!   CALL x%GetMultiple(istart=1, iend=6, stride=1, VALUE=found, &
-!                      tsize=tsize)
-!   CALL OK(ALL(ABS(found - src) .LT. tol), "DEALLOCATE: x unchanged")
-!
-!   CALL x%DEALLOCATE()
-!   CALL fedof%DEALLOCATE()
-!   CALL geofedof%DEALLOCATE()
-!   CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 1](|classes|AbstractNodeField/examples/Initiate_test_1.F90)
+! - [test 3](|classes|ScalarField/examples/Initiate_test_3.F90)
 !
 ! See also: [[obj_Initiate2]], [[obj_Set7]],
 ! [[AbstractNodeField_:obj_Initiate1]]
@@ -355,56 +307,8 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE FieldOpt_Class, ONLY: TypeFieldOpt
-! USE GlobalData, ONLY: I4B
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "Initiate_test_1.toml"
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u, v
-! CHARACTER(1) :: names(1)
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-!
-! CALL v%Initiate(NAME="v", engine="NATIVE_SERIAL", fedof=fedof, &
-!                 geofedof=geofedof)
-!
-! CALL OK(v%IsInitiated(), "IsInitiated")
-! CALL OK(v%SIZE() .EQ. fedof%GetTotalDOF(), "Size = total DOF")
-! CALL OK(v%SIZE() .EQ. 6, "Size = 6")
-! CALL OK(v%GetTotalPhysicalVars() .EQ. 1, "GetTotalPhysicalVars")
-! CALL v%GetPhysicalNames(names)
-! CALL OK(names(1) .EQ. "v", "GetPhysicalNames")
-! CALL OK(ALL(v%GetSpaceCompo(1) .EQ. [1]), "GetSpaceCompo")
-! CALL OK(ALL(v%GetTimeCompo(1) .EQ. [1]), "GetTimeCompo")
-! CALL OK(v%GetStorageFMT() .EQ. TypeFieldOpt%storageFormatDOF, &
-!         "GetStorageFMT")
-!
-! CALL v%DEALLOCATE()
-! CALL OK(.NOT. v%IsInitiated(), "DEALLOCATE")
-!
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 1](|classes|ScalarField/examples/Initiate_test_1.F90)
-! [test 2](|classes|ScalarField/examples/Initiate_test_2.F90)
+! - [test 1](|classes|ScalarField/examples/Initiate_test_1.F90)
+! - [test 2](|classes|ScalarField/examples/Initiate_test_2.F90)
 !
 ! See also: [[AbstractNodeField_:obj_Initiate2]], [[obj_Size]],
 ! [[obj_ImportFromToml1]]
@@ -426,11 +330,11 @@ INTERFACE
     !! field type, `TypeFieldOpt%normal` (default) or
     !! `TypeFieldOpt%constant`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: comm
-    !! communication group, needed only in parallel runs
+    !! communication group, needed in parallel runs
     INTEGER(I4B), INTENT(IN), OPTIONAL :: local_n
-    !! number of values on this process, needed only in parallel runs
+    !! number of values on this process, needed in parallel runs
     INTEGER(I4B), INTENT(IN), OPTIONAL :: global_n
-    !! number of values on all processes, needed only in parallel runs
+    !! number of values on all processes, needed in parallel runs
   END SUBROUTINE obj_Initiate2
 END INTERFACE
 
@@ -474,6 +378,10 @@ END INTERFACE
 ! these fields see empty fields afterwards.
 ! @endwarning
 !
+! Examples
+!
+! - [test 1](|classes|ScalarField/examples/ScalarFieldSafeAllocate_test_1.F90)
+!
 ! See also: [[obj_ScalarFieldSafeAllocate1]]
 
 INTERFACE ScalarFieldDeallocate
@@ -503,6 +411,10 @@ END INTERFACE ScalarFieldDeallocate
 ! When `obj` is too small, `ScalarFieldDeallocate` also deallocates
 ! the fields it points to.
 ! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|ScalarField/examples/ScalarFieldSafeAllocate_test_1.F90)
 !
 ! See also: [[obj_Deallocate_ptr_vector]]
 
@@ -537,73 +449,11 @@ END INTERFACE ScalarFieldSafeAllocate
 ! - `islocal` is `.FALSE.`.
 !
 ! `Set(VALUE)` without `globalNode` sets all entries. See
-! [[obj_Set2]]. The example shows both calls.
+! [[obj_Set2]].
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "Set_test_1.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! REAL(DFP) :: val, found(6)
-! INTEGER(I4B) :: ii
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-!
-! ! all entries
-! CALL u%Set(VALUE=math%one)
-! DO ii = 1, 6
-!   CALL u%Get(VALUE=found(ii), globalNode=ii, islocal=math%yes)
-! END DO
-! CALL OK(ALL(ABS(found - math%one) .LE. tol), "Set all: ")
-!
-! CALL u%Set(VALUE=math%one, scale=math%two, addContribution=math%yes)
-! CALL u%Get(VALUE=val, globalNode=4, islocal=math%yes)
-! CALL OK(ABS(val - math%three) .LE. tol, "Set all: add 2 * 1")
-!
-! ! Single entry
-! ! Make sure islocal is true
-! CALL u%Set(globalNode=2, islocal=math%yes, VALUE=5.0_DFP)
-! CALL u%Get(VALUE=val, globalNode=2, islocal=math%yes)
-! CALL OK(ABS(val - 5.0_DFP) .LT. tol, "Set single")
-!
-! CALL u%Set(globalNode=2, islocal=math%yes, VALUE=5.0_DFP, &
-!            scale=2.0_DFP)
-! CALL u%Get(VALUE=val, globalNode=2, islocal=math%yes)
-! CALL OK(ABS(val - 10.0_DFP) .LT. tol, "Set single: scale")
-!
-! CALL u%Set(globalNode=2, islocal=math%yes, VALUE=1.0_DFP, &
-!            scale=3.0_DFP, addContribution=math%yes)
-! CALL u%Get(VALUE=val, globalNode=2, islocal=math%yes)
-! CALL OK(ABS(val - 13.0_DFP) .LT. tol, "Set single: add 3 * 1")
-!
-! CALL u%Get(VALUE=val, globalNode=1, islocal=math%yes)
-! CALL OK(ABS(val - 3.0_DFP) .LT. tol, "other entries unchanged")
-!
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 1](|classes|ScalarField/examples/Set_test_1.F90)
+! - [test 1](|classes|ScalarField/examples/Set_test_1.F90)
 !
 ! See also: [[obj_Set2]], [[obj_Get1]],
 ! [[AbstractNodeField_:obj_SetSingle]]
@@ -640,9 +490,9 @@ END INTERFACE
 ! If `addContribution` is true, it adds `scale * VALUE` to every
 ! entry instead.
 !
-! The example of [[obj_Set1]] shows this call.
+! Examples
 !
-! [test 1](|classes|ScalarField/examples/Set_test_1.F90)
+! - [test 1](|classes|ScalarField/examples/Set_test_1.F90)
 !
 ! See also: [[obj_Set1]], [[AbstractNodeField_:obj_SetAll]]
 
@@ -683,80 +533,11 @@ END INTERFACE
 !
 ! `Set(globalNode, islocal, VALUE)` sets selected entries. See
 ! [[obj_Set4]] for a scalar `VALUE` and [[obj_Set5]] for a vector.
-! The example shows all three calls.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "Set_test_2.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! REAL(DFP) :: found(6), want(6)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-!
-! ! all entries from a vector
-! want = [1.0_DFP, 2.0_DFP, 3.0_DFP, 4.0_DFP, 5.0_DFP, 6.0_DFP]
-! CALL u%Set(VALUE=want)
-! CALL u%Get(VALUE=found, tsize=tsize)
-! CALL OK(tsize .EQ. 6, "Get all: tsize")
-! CALL OK(ALL(ABS(found - want) .LT. tol), "Set vector")
-!
-! CALL u%Set(VALUE=want, scale=2.0_DFP, addContribution=math%yes)
-! CALL u%Get(VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - 3.0_DFP * want) .LT. tol), &
-!         "Set vector: add 2 * value")
-!
-! ! Selected entries to one value
-! CALL u%Set(VALUE=want)
-! CALL u%Set(globalNode=[1, 3, 5], islocal=math%yes, VALUE=0.0_DFP)
-! CALL u%Get(VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - [0.0_DFP, 2.0_DFP, 0.0_DFP, 4.0_DFP, &
-!                          0.0_DFP, 6.0_DFP]) .LT. tol), &
-!         "Set selected: one value")
-!
-! ! selected entries to given values
-! CALL u%Set(globalNode=[2, 4], islocal=math%yes, &
-!            VALUE=[20.0_DFP, 40.0_DFP])
-! CALL u%Get(VALUE=found, globalNode=[2, 4], islocal=math%yes, &
-!            tsize=tsize)
-! CALL OK(tsize .EQ. 2, "Get selected: tsize")
-! CALL OK(ALL(ABS(found(1:2) - [20.0_DFP, 40.0_DFP]) .LT. tol), &
-!         "Set selected: values")
-!
-! CALL u%Set(globalNode=[2, 4], islocal=math%yes, &
-!            VALUE=[1.0_DFP, 1.0_DFP], scale=-1.0_DFP, &
-!            addContribution=math%yes)
-! CALL u%Get(VALUE=found, globalNode=[2, 4], islocal=math%yes, &
-!            tsize=tsize)
-! CALL OK(ALL(ABS(found(1:2) - [19.0_DFP, 39.0_DFP]) .LT. tol), &
-!         "Set selected: add -1 * values")
-!
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 2](|classes|ScalarField/examples/Set_test_2.F90)
+! - [test 2](|classes|ScalarField/examples/Set_test_2.F90)
+!   sets all entries and selected entries
 !
 ! See also: [[obj_Set4]], [[obj_Set5]], [[obj_Get2]], [[obj_Get3]]
 
@@ -795,9 +576,9 @@ END INTERFACE
 ! - `obj` is a constant field.
 ! - `islocal` is `.FALSE.`.
 !
-! The example of [[obj_Set3]] shows this call.
+! Examples
 !
-! [test 2](|classes|ScalarField/examples/Set_test_2.F90)
+! - [test 2](|classes|ScalarField/examples/Set_test_2.F90)
 !
 ! See also: [[obj_Set3]], [[obj_Set5]]
 
@@ -843,9 +624,9 @@ END INTERFACE
 ! - `VALUE` is too short.
 ! - `islocal` is `.FALSE.`.
 !
-! The example of [[obj_Set3]] shows this call.
+! Examples
 !
-! [test 2](|classes|ScalarField/examples/Set_test_2.F90)
+! - [test 2](|classes|ScalarField/examples/Set_test_2.F90)
 !
 ! See also: [[obj_Set3]], [[obj_Set4]]
 
@@ -893,70 +674,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE BaseType, ONLY: FEVariable_
-! USE BaseType, ONLY: TypeFEVariableScalar
-! USE BaseType, ONLY: TypeFEVariableSpace
-! USE BaseType, ONLY: TypeFEVariableConstant
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE FEVariable_Method, ONLY: NodalVariable
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "Set_test_3.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(FEVariable_) :: fevar
-! REAL(DFP) :: want(6), found(6)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL u%Set(VALUE=0.0_DFP)
-!
-! ! constant FEVariable: one value for all selected nodes
-! fevar = NodalVariable(7.0_DFP, TypeFEVariableScalar, &
-!                       TypeFEVariableConstant)
-! CALL u%Set(globalNode=[1, 2], islocal=math%yes, VALUE=fevar)
-!
-! ! space FEVariable: one value for each selected node
-! fevar = NodalVariable([3.0_DFP, 5.0_DFP], TypeFEVariableScalar, &
-!                       TypeFEVariableSpace)
-! CALL u%Set(globalNode=[5, 6], islocal=math%yes, VALUE=fevar)
-!
-! CALL u%Get(VALUE=found, tsize=tsize)
-! want = [7.0_DFP, 7.0_DFP, 0.0_DFP, 0.0_DFP, 3.0_DFP, 5.0_DFP]
-! CALL OK(ALL(ABS(found - want) .LT. tol), "Set with FEVariable")
-!
-! ! get the selected entries in an FEVariable
-! fevar = NodalVariable(6, TypeFEVariableScalar, TypeFEVariableSpace)
-! CALL u%Get(VALUE=fevar, globalNode=[6, 1], islocal=math%yes)
-! CALL OK(fevar%len .EQ. 2, "Get FEVariable: len")
-! CALL OK(ALL(ABS(fevar%val(1:2) - [5.0_DFP, 7.0_DFP]) .LT. tol), &
-!         "Get FEVariable: values")
-!
-! CALL u%GetFEVariable(globalNode=[5], islocal=math%yes, VALUE=fevar)
-! CALL OK(ABS(fevar%val(1) - 3.0_DFP) .LT. tol, "GetFEVariable")
-!
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 3](|classes|ScalarField/examples/Set_test_3.F90)
+! - [test 3](|classes|ScalarField/examples/Set_test_3.F90)
 !
 ! See also: [[obj_Get4]], [[obj_GetFeVariable]]
 
@@ -987,11 +705,13 @@ END INTERFACE
 ! summary: Copy the values of another scalar field
 !
 ! Copies the values of `VALUE` into `obj`. Call it as
-! `CALL obj%Set(VALUE=VALUE)`. Do not write `obj = VALUE`: since
-! 2026-11-18 it is not bound to this method and is the intrinsic
-! assignment, a shallow copy of the FEDOF pointers and lis_ptr.
+! `CALL obj%Set(VALUE=VALUE)`.
 !
-! `obj` must be initiated. Both fields must have the same DOF
+! Do not write `obj = VALUE`. Since 2026-11-18, this is the intrinsic
+! assignment and no longer calls this method. It makes a shallow copy
+! of the FEDOF pointers and of `lis_ptr`.
+!
+! Initiate `obj` before the call. Both fields must have the same DOF
 ! layout. Nothing checks this.
 ! `VALUE` can use any engine.
 !
@@ -1000,54 +720,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "Set_test_4.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u, v
-! REAL(DFP) :: found(6), want(6)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL v%Initiate(NAME="v", engine="NATIVE_SERIAL", fedof=fedof, &
-!                 geofedof=geofedof)
-!
-! want = [1.0_DFP, 2.0_DFP, 3.0_DFP, 4.0_DFP, 5.0_DFP, 6.0_DFP]
-! CALL u%Set(VALUE=want)
-! CALL v%Set(VALUE=0.0_DFP)
-!
-! v = u
-! CALL v%Get(VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - want) .LT. tol), "v = u")
-!
-! CALL v%Set(VALUE=u, scale=2.0_DFP, addContribution=math%yes)
-! CALL v%Get(VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - 3.0_DFP * want) .LT. tol), "v = v + 2 * u")
-!
-! CALL v%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 4](|classes|ScalarField/examples/Set_test_4.F90)
+! - [test 4](|classes|ScalarField/examples/Set_test_4.F90)
 !
 ! See also: [[obj_Set8]]
 
@@ -1073,7 +746,7 @@ END INTERFACE
 ! If `addContribution` is true, it adds `scale * VALUE` to `obj`
 ! instead.
 !
-! Both fields must be initiated. Debug builds check this.
+! Initiate both fields before the call. Debug builds check this.
 ! Both fields must have the same DOF layout. Nothing checks this.
 !
 ! `VALUE` can use any engine, native or LIS. This method also
@@ -1085,74 +758,9 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "ScalarField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u, v
-! REAL(DFP) :: found(6), want(6)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL v%Initiate(NAME="v", engine="NATIVE_SERIAL", fedof=fedof, &
-!                 geofedof=geofedof)
-!
-! want = [1.0_DFP, 2.0_DFP, 3.0_DFP, 4.0_DFP, 5.0_DFP, 6.0_DFP]
-! CALL u%Set(VALUE=want)
-!
-! ! Test 1: Size
-! BLOCK
-!   CALL OK(u%SIZE() .EQ. 6, "u%Size()")
-!   CALL OK(v%SIZE() .EQ. fedof%GetTotalDOF(), "v%Size() = total DOF")
-! END BLOCK
-!
-! ! Test 2: v = scale * u, the old values of v are discarded
-! BLOCK
-!   CALL v%Set(VALUE=9.0_DFP)
-!   CALL v%Set(VALUE=u, scale=-3.0_DFP, addContribution=math%no)
-!   CALL v%Get(VALUE=found, tsize=tsize)
-!   CALL OK(tsize .EQ. 6, "tsize")
-!   CALL OK(ALL(ABS(found + 3.0_DFP * want) .LT. tol), "v = -3 * u")
-! END BLOCK
-!
-! ! Test 3: v = v - u
-! BLOCK
-!   CALL v%Set(VALUE=u, scale=-1.0_DFP, addContribution=math%yes)
-!   CALL v%Get(VALUE=found, tsize=tsize)
-!   CALL OK(ALL(ABS(found + 4.0_DFP * want) .LT. tol), "v = v - u")
-! END BLOCK
-!
-! ! Test 4: u is not changed
-! BLOCK
-!   CALL u%Get(VALUE=found, tsize=tsize)
-!   CALL OK(ALL(ABS(found - want) .LT. tol), "u unchanged")
-! END BLOCK
-!
-! CALL v%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 5](|classes|ScalarField/examples/Set_test_5.F90)
-! [test 4](|classes|ScalarFieldLis/examples/Set_test_4.F90)
+! - [test 5](|classes|ScalarField/examples/Set_test_5.F90)
+! - [test 4](|classes|ScalarFieldLis/examples/Set_test_4.F90)
+!   with a `ScalarFieldLis_` as `VALUE`
 !
 ! See also: [[obj_Set7]]
 
@@ -1187,85 +795,8 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE AbstractMesh_Class, ONLY: AbstractMesh_
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE BaseType, ONLY: TypeFEVariableOpt
-! USE BaseType, ONLY: InterfaceScalarSubroutine
-! USE ExceptionHandler_Class, ONLY: e
-! USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! USE UserFunction_Class, ONLY: UserFunction_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "./toml/SetByFunction_test_1.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(UserFunction_) :: func
-! PROCEDURE(InterfaceScalarSubroutine), POINTER :: procptr
-! CLASS(AbstractMesh_), POINTER :: mesh
-! REAL(DFP), ALLOCATABLE :: xij(:, :)
-! REAL(DFP) :: found, want
-! INTEGER(I4B) :: ii, nrow, ncol
-! LOGICAL(LGT) :: isok
-!
-! CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-! CALL func%Initiate(NAME="func", returnType=TypeFEVariableOpt%scalar, &
-!                    argType=TypeFEVariableOpt%space, numArgs=4, &
-!                    numReturns=1)
-! procptr => linearFunc
-! CALL func%SetScalarFunctionPointer(func=procptr)
-!
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-!
-! CALL u%Set(VALUE=0.0_DFP)
-! CALL u%SetByFunction(func=func)
-!
-! mesh => dom%GetMeshPointer()
-! ALLOCATE (xij(3, mesh%GetTotalNodes()))
-! CALL mesh%GetNodeCoord(nodeCoord=xij, nrow=nrow, ncol=ncol)
-!
-! isok = .TRUE.
-! DO ii = 1, ncol
-!   CALL u%Get(VALUE=found, globalNode=ii, islocal=math%yes)
-!   CALL linearFunc(xij(:, ii), 3, want)
-!   isok = isok .AND. ABS(found - want) .LT. tol
-! END DO
-! CALL OK(ncol .EQ. 6, "number of nodes")
-! CALL OK(isok, "u = f at the nodes")
-!
-! NULLIFY (mesh)
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-!
-! CONTAINS
-!
-! SUBROUTINE linearFunc(args, nargs, ans)
-!   REAL(DFP), INTENT(IN) :: args(:)
-!   INTEGER(I4B), INTENT(IN) :: nargs
-!   REAL(DFP), INTENT(INOUT) :: ans
-!   ans = 1.0_DFP + 2.0_DFP * args(1) + 3.0_DFP * args(2)
-! END SUBROUTINE linearFunc
-!
-! END PROGRAM main
-!```
-!
-! [test 1](|classes|ScalarField/examples/SetByFunction_test_1.F90)
-! [test 2](|classes|ScalarField/examples/SetByFunction_test_2.F90)
+! - [test 1](|classes|ScalarField/examples/SetByFunction_test_1.F90)
+! - [test 2](|classes|ScalarField/examples/SetByFunction_test_2.F90)
 !
 ! See also: [[obj_SetLagrangeDOF]]
 
@@ -1307,93 +838,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: INT8
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "SetLagrangeDOF_test_1.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof, fedof2, geofedof2
-! TYPE(ScalarField_) :: u, w
-! INTEGER(I4B), ALLOCATABLE :: connectivity(:), offsets(:)
-! INTEGER(INT8), ALLOCATABLE :: types(:)
-! REAL(DFP), ALLOCATABLE :: points(:, :), VALUE(:), found(:)
-! REAL(DFP) :: xij(2, 6), uval(6)
-! INTEGER(I4B) :: ii, tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL w%ImportFromToml(fedof=fedof2, geofedof=geofedof2, dom=dom, &
-!                       filename=tomlFileName, tomlName="w")
-!
-! ! Test 1: sizes of the two fields
-! CALL OK(u%SIZE() .EQ. 6, "size of u")
-! CALL OK(w%SIZE() .EQ. 15, "size of w")
-!
-! ! Test 2: a constant field gives constant Lagrange DOFs
-! BLOCK
-!   CALL u%Set(VALUE=4.0_DFP)
-!   CALL w%Set(VALUE=0.0_DFP)
-!   CALL w%SetLagrangeDOF(obj2=u)
-!   ALLOCATE (found(w%SIZE()))
-!   CALL w%Get(VALUE=found, tsize=tsize)
-!   CALL OK(ALL(ABS(found(1:tsize) - 4.0_DFP) .LT. tol), "constant")
-! END BLOCK
-!
-! ! Test 3: bilinear field, compared at the VTK points of w
-! BLOCK
-!   xij(1, :) = [0.0_DFP, 10.0_DFP, 10.0_DFP, 0.0_DFP, 5.0_DFP, 5.0_DFP]
-!   xij(2, :) = [0.0_DFP, 0.0_DFP, 10.0_DFP, 10.0_DFP, 0.0_DFP, 10.0_DFP]
-!   DO ii = 1, 6
-!     uval(ii) = f(xij(:, ii))
-!   END DO
-!   CALL u%Set(VALUE=uval)
-!   CALL w%Set(VALUE=0.0_DFP)
-!   CALL w%SetLagrangeDOF(obj2=u)
-!
-!   CALL w%GetVtkUnstructuredGridData(points=points, &
-!                                     connectivity=connectivity, &
-!                                     offsets=offsets, types=types)
-!   CALL w%GetVtkUnstructuredValue(VALUE=VALUE)
-!   CALL OK(SIZE(VALUE) .EQ. SIZE(points, 2), "one value for each point")
-!   DO ii = 1, SIZE(VALUE)
-!     VALUE(ii) = VALUE(ii) - f(points(1:2, ii))
-!   END DO
-!   CALL OK(MAXVAL(ABS(VALUE)) .LT. tol, "w = f at VTK points")
-! END BLOCK
-!
-! CALL w%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof2%DEALLOCATE()
-! CALL geofedof2%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-!
-! CONTAINS
-!
-! PURE FUNCTION f(x) RESULT(ans)
-!   REAL(DFP), INTENT(IN) :: x(2)
-!   REAL(DFP) :: ans
-!   ans = 1.0_DFP + 2.0_DFP * x(1) + 3.0_DFP * x(2) + 0.1_DFP * x(1) * x(2)
-! END FUNCTION f
-!
-! END PROGRAM main
-!```
-!
-! [test 1](|classes|ScalarField/examples/SetLagrangeDOF_test_1.F90)
+! - [test 1](|classes|ScalarField/examples/SetLagrangeDOF_test_1.F90)
 !
 ! See also: [[obj_SetByFunction]]
 
@@ -1505,10 +950,10 @@ END INTERFACE
 ! `SIZE(globalNode)`.
 !
 ! @note
-! `VALUE` must be initiated before the call. It needs room for
+! Initiate `VALUE` before the call. It needs room for
 ! `SIZE(globalNode)` values. For example, create it by
 ! `NodalVariable(n, TypeFEVariableScalar, TypeFEVariableSpace)`.
-! Debug builds check that `VALUE` is initiated.
+! Debug builds check this.
 ! @endnote
 !
 ! `globalNode` holds local node numbers. Pass `islocal = .TRUE.`.
@@ -1571,7 +1016,12 @@ END INTERFACE
 ! Returns:
 !   ans : INTEGER(I4B) - number of values
 !
-! See also: [[obj_Set8]] (contains an example), [[obj_Initiate2]]
+! Examples
+!
+! - [test 5](|classes|ScalarField/examples/Set_test_5.F90)
+!   checks `Size()` of two fields
+!
+! See also: [[obj_Initiate2]]
 
 INTERFACE
   MODULE FUNCTION obj_Size(obj, dims) RESULT(ans)
@@ -1605,6 +1055,10 @@ END INTERFACE
 ! space values. Each element has room for the largest number of
 ! interpolation points over all elements.
 !
+! Examples
+!
+! - [test 1](|classes|ScalarField/examples/GetMeshField_test_1.F90)
+!
 ! See also: [[MeshField_]]
 
 INTERFACE
@@ -1637,90 +1091,8 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE BaseType, ONLY: TypeFEVariableOpt
-! USE BaseType, ONLY: InterfaceScalarSubroutine
-! USE ExceptionHandler_Class, ONLY: e
-! USE ExceptionHandler_Class, ONLY: EXCEPTION_DEBUG
-! USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: INT8
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! USE UserFunction_Class, ONLY: UserFunction_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = &
-!                            "GetVtkUnstructuredGridData_test_1.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! INTEGER(I4B), ALLOCATABLE :: connectivity(:), offsets(:)
-! INTEGER(INT8), ALLOCATABLE :: types(:)
-! REAL(DFP), ALLOCATABLE :: points(:, :), VALUE(:), fvals(:)
-! TYPE(UserFunction_) :: func
-! PROCEDURE(InterfaceScalarSubroutine), POINTER :: procptr
-! INTEGER(I4B) :: ii
-!
-! CALL e%SetQuietMode(EXCEPTION_DEBUG, math%yes)
-! CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-! ! user function
-! CALL func%Initiate(NAME="func1", returnType=TypeFEVariableOpt%scalar, &
-!                    argType=TypeFEVariableOpt%space, numArgs=4, &
-!                    numReturns=1)
-! procptr => scalarFunc
-! CALL func%SetScalarFunctionPointer(func=procptr)
-!
-! ! domain and u = f
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL u%Set(math%zero)
-! CALL u%SetByFunction(func=func)
-!
-! ! grid and values
-! CALL u%GetVtkUnstructuredGridData(points=points, &
-!                                   connectivity=connectivity, &
-!                                   offsets=offsets, types=types)
-! CALL u%GetVtkUnstructuredValue(VALUE=VALUE)
-!
-! CALL OK(SIZE(VALUE) .EQ. 32, "size of value")
-! CALL OK(SIZE(VALUE) .EQ. SIZE(points, 2), "one value for each point")
-! CALL OK(SIZE(VALUE) .EQ. fedof%GetSumElemTotalDOF(), &
-!         "size = GetSumElemTotalDOF")
-!
-! ALLOCATE (fvals(SIZE(VALUE)))
-! DO ii = 1, SIZE(VALUE)
-!   CALL scalarFunc(points(:, ii), 3, fvals(ii))
-! END DO
-! CALL OK(MAXVAL(ABS(VALUE - fvals)) .LT. tol, "value = f at points")
-!
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-!
-! CONTAINS
-!
-! SUBROUTINE scalarFunc(args, nargs, ans)
-!   REAL(DFP), INTENT(IN) :: args(:)
-!   INTEGER(I4B), INTENT(IN) :: nargs
-!   REAL(DFP), INTENT(INOUT) :: ans
-!   ans = args(1) * (args(1) - 10.0_DFP) * args(2) * (args(2) - 10.0_DFP)
-! END SUBROUTINE scalarFunc
-!
-! END PROGRAM main
-!```
-!
-! [test 1](|classes|ScalarField/examples/GetVtkUnstructuredGridValue_test_1.F90)
-! [test 2](|classes|ScalarField/examples/GetVtkUnstructuredGridValue_test_2.F90)
+! - [test 1](|classes|ScalarField/examples/GetVtkUnstructuredGridValue_test_1.F90)
+! - [test 2](|classes|ScalarField/examples/GetVtkUnstructuredGridValue_test_2.F90)
 !
 ! See also: [[obj_GetVtkUnstructuredValue2]],
 ! [[VtkHDF5File_:obj_WritePointData1]]
@@ -1757,17 +1129,17 @@ END INTERFACE
 !
 ! @note
 ! The method fixes the orientation of each element on its
-! connectivity. This works only for Lagrange elements on quadrangles
-! and triangles.
+! connectivity. This works for Lagrange elements on quadrangles and
+! triangles, and for no other element.
 ! @endnote
 !
 ! Debug builds check the sizes of `VALUE` and the work arrays.
 !
 ! Changes:
-!   - 2026-10-29: vtkindx removed; the number of points of a cell is the
-!     number of interpolation points of its order
-!   - 2026-10-29: local shape functions and FixOrientOfNptrs; elemCoord
-!     removed; shape data reused for the same topology and order
+!   - 2026-10-29: `vtkindx` removed. A cell has one point for each
+!     interpolation point of its order.
+!   - 2026-10-29: local shape functions and `FixOrientOfNptrs`.
+!     `elemCoord` removed; shape data reused for the same topology and order
 !
 ! See also: [[obj_GetVtkUnstructuredValue1]] (contains an example)
 
@@ -1811,74 +1183,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE DirichletBC_Class, ONLY: DirichletBCDeallocate
-! USE DirichletBC_Class, ONLY: DirichletBCImportFromToml
-! USE DirichletBC_Class, ONLY: DirichletBCPointer_
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "ApplyDirichletBC_test_1.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(DirichletBCPointer_), ALLOCATABLE :: extDBC(:)
-! REAL(DFP) :: found(6), want(6)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL DirichletBCImportFromToml(obj=extDBC, dom=dom, tomlName="extDBC", &
-!                                filename=tomlFileName)
-!
-! ! Test 1: internal list of Dirichlet BCs
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%ApplyDirichletBC(times=0.0_DFP)
-!   CALL u%Get(VALUE=found, tsize=tsize)
-!   want = [1.0_DFP, 2.0_DFP, 2.0_DFP, 1.0_DFP, 0.0_DFP, 0.0_DFP]
-!   CALL OK(ALL(ABS(found - want) .LT. tol), "internal dbc")
-! END BLOCK
-!
-! ! Test 2: vector of DirichletBCPointer_
-! BLOCK
-!   CALL OK(SIZE(extDBC) .EQ. 1, "size of extDBC")
-!   CALL u%Set(VALUE=-1.0_DFP)
-!   CALL u%ApplyDirichletBC(dbc=extDBC, times=0.0_DFP)
-!   CALL u%Get(VALUE=found, tsize=tsize)
-!   want = [7.0_DFP, 7.0_DFP, -1.0_DFP, -1.0_DFP, 7.0_DFP, -1.0_DFP]
-!   CALL OK(ALL(ABS(found - want) .LT. tol), "dbc vector")
-! END BLOCK
-!
-! ! Test 3: single DirichletBC_
-! BLOCK
-!   CALL u%Set(VALUE=3.0_DFP)
-!   CALL u%ApplyDirichletBC(dbc=extDBC(1)%ptr, times=0.0_DFP)
-!   CALL u%Get(VALUE=found, tsize=tsize)
-!   want = [7.0_DFP, 7.0_DFP, 3.0_DFP, 3.0_DFP, 7.0_DFP, 3.0_DFP]
-!   CALL OK(ALL(ABS(found - want) .LT. tol), "single dbc")
-! END BLOCK
-!
-! CALL DirichletBCDeallocate(extDBC)
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 1](|classes|ScalarField/examples/ApplyDirichletBC_test_1.F90)
+! - [test 1](|classes|ScalarField/examples/ApplyDirichletBC_test_1.F90)
 !
 ! See also: [[obj_ApplyDirichletBC2]], [[obj_ApplyDirichletBC3]],
 ! [[obj_ApplyZeroDirichletBC1]]
@@ -1956,73 +1261,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE DirichletBC_Class, ONLY: DirichletBCDeallocate
-! USE DirichletBC_Class, ONLY: DirichletBCImportFromToml
-! USE DirichletBC_Class, ONLY: DirichletBCPointer_
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "ApplyDirichletBC_test_1.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! TYPE(DirichletBCPointer_), ALLOCATABLE :: extDBC(:)
-! REAL(DFP) :: found(6), want(6)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL DirichletBCImportFromToml(obj=extDBC, dom=dom, tomlName="extDBC", &
-!                                filename=tomlFileName)
-!
-! ! Test 1: internal list of Dirichlet BCs
-! BLOCK
-!   CALL u%Set(VALUE=3.0_DFP)
-!   CALL u%ApplyZeroDirichletBC()
-!   CALL u%Get(VALUE=found, tsize=tsize)
-!   want = [0.0_DFP, 0.0_DFP, 0.0_DFP, 0.0_DFP, 3.0_DFP, 3.0_DFP]
-!   CALL OK(ALL(ABS(found - want) .LT. tol), "internal dbc")
-! END BLOCK
-!
-! ! Test 2: vector of DirichletBCPointer_
-! BLOCK
-!   CALL u%Set(VALUE=3.0_DFP)
-!   CALL u%ApplyZeroDirichletBC(dbc=extDBC)
-!   CALL u%Get(VALUE=found, tsize=tsize)
-!   want = [0.0_DFP, 0.0_DFP, 3.0_DFP, 3.0_DFP, 0.0_DFP, 3.0_DFP]
-!   CALL OK(ALL(ABS(found - want) .LT. tol), "dbc vector")
-! END BLOCK
-!
-! ! Test 3: single DirichletBC_
-! BLOCK
-!   CALL u%Set(VALUE=-2.0_DFP)
-!   CALL u%ApplyZeroDirichletBC(dbc=extDBC(1)%ptr)
-!   CALL u%Get(VALUE=found, tsize=tsize)
-!   want = [0.0_DFP, 0.0_DFP, -2.0_DFP, -2.0_DFP, 0.0_DFP, -2.0_DFP]
-!   CALL OK(ALL(ABS(found - want) .LT. tol), "single dbc")
-! END BLOCK
-!
-! CALL DirichletBCDeallocate(extDBC)
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 1](|classes|ScalarField/examples/ApplyZeroDirichletBC_test_1.F90)
+! - [test 1](|classes|ScalarField/examples/ApplyZeroDirichletBC_test_1.F90)
 !
 ! See also: [[obj_ApplyZeroDirichletBC2]],
 ! [[obj_ApplyZeroDirichletBC3]], [[obj_ApplyDirichletBC1]]
@@ -2032,7 +1271,7 @@ INTERFACE
     CLASS(ScalarField_), INTENT(INOUT) :: obj
     !! scalar field
     CLASS(DirichletBC_), INTENT(INOUT) :: dbc
-    !! Dirichlet boundary condition; gives only its nodes
+    !! Dirichlet boundary condition; its nodes matter, not its values
   END SUBROUTINE obj_ApplyZeroDirichletBC1
 END INTERFACE
 
@@ -2056,7 +1295,7 @@ INTERFACE
     CLASS(ScalarField_), INTENT(INOUT) :: obj
     !! scalar field
     TYPE(DirichletBCPointer_), INTENT(INOUT) :: dbc(:)
-    !! Dirichlet boundary conditions; give only their nodes
+    !! Dirichlet boundary conditions; their nodes matter, not their values
   END SUBROUTINE obj_ApplyZeroDirichletBC2
 END INTERFACE
 
@@ -2097,61 +1336,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = &
-!                            "ApplyPointNeumannBC_test_1.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! REAL(DFP) :: found(6), want(6)
-! INTEGER(I4B) :: tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-!
-! ! Test 1: number of point Neumann BCs
-! CALL OK(u%GetTotalPointNBC() .EQ. 2, "GetTotalPointNBC")
-!
-! ! Test 2: add the point loads with scale = 1
-! BLOCK
-!   CALL u%Set(VALUE=0.0_DFP)
-!   CALL u%ApplyPointNeumannBC(scale=1.0_DFP, times=0.0_DFP)
-!   CALL u%Get(VALUE=found, tsize=tsize)
-!   want = [2.0_DFP, 0.0_DFP, 4.0_DFP, 0.0_DFP, 0.0_DFP, 0.0_DFP]
-!   CALL OK(ALL(ABS(found - want) .LT. tol), "scale = 1")
-! END BLOCK
-!
-! ! Test 3: loads are added to the current values, with scale = 0.5
-! BLOCK
-!   CALL u%Set(VALUE=1.0_DFP)
-!   CALL u%ApplyPointNeumannBC(scale=0.5_DFP, times=0.0_DFP)
-!   CALL u%Get(VALUE=found, tsize=tsize)
-!   want = [2.0_DFP, 1.0_DFP, 3.0_DFP, 1.0_DFP, 1.0_DFP, 1.0_DFP]
-!   CALL OK(ALL(ABS(found - want) .LT. tol), "add with scale = 0.5")
-! END BLOCK
-!
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 1](|classes|ScalarField/examples/ApplyPointNeumannBC_test_1.F90)
+! - [test 1](|classes|ScalarField/examples/ApplyPointNeumannBC_test_1.F90)
 !
 ! See also: [[obj_ApplySurfaceNeumannBC1]]
 
@@ -2179,14 +1364,14 @@ END INTERFACE
 ! these steps.
 !
 ! 1. It sets `nbcField` to zero.
-! 2. It applies this condition to `nbcField` as Dirichlet values. So
-!    `nbcField` holds the boundary data of this condition only.
+! 2. It applies this condition to `nbcField` as Dirichlet values.
+!    Now `nbcField` holds the boundary data of this condition alone.
 ! 3. It integrates the test functions times `nbcField` over the
 !    facets of this condition.
 ! 4. It adds `scale` times this integral to `obj`.
 !
-! Each facet gets only the data of its own condition. This holds also
-! at nodes shared by two boundaries. The contributions of several
+! Each facet gets the data of its own condition. This holds at nodes
+! shared by two boundaries too. The contributions of several
 ! conditions add up.
 !
 ! It does nothing if the field has no Neumann boundary condition.
@@ -2201,7 +1386,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-11-02: integrate each Neumann boundary condition with its own
-!     data only (before, the data of all conditions was used)
+!     data. Before, it used the data of all conditions.
 !   - 2026-12-11: support broken spaces
 !
 ! Formula:
@@ -2209,62 +1394,8 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = &
-!                            "ApplySurfaceNeumannBC_test_1.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: u, nbcField
-! REAL(DFP) :: val, total, expected(6)
-! INTEGER(I4B) :: inode
-!
-! CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL nbcField%Initiate(NAME="nbcField", engine="NATIVE_SERIAL", &
-!                        fedof=fedof, geofedof=geofedof)
-!
-! CALL OK(u%GetTotalNBC() .EQ. 2, "GetTotalNBC")
-!
-! CALL u%Set(VALUE=0.0_DFP)
-! CALL u%ApplySurfaceNeumannBC(nbcField=nbcField, scale=1.0_DFP, &
-!                              times=0.0_DFP)
-!
-! expected = [12.5_DFP, 22.5_DFP, 10.0_DFP, 0.0_DFP, 25.0_DFP, 0.0_DFP]
-!
-! total = 0.0_DFP
-! DO inode = 1, 6
-!   CALL u%Get(VALUE=val, globalNode=inode, islocal=math%yes)
-!   CALL OK(ABS(val - expected(inode)) .LT. tol, &
-!           "node "//CHAR(48 + inode))
-!   total = total + val
-! END DO
-! CALL OK(ABS(total - 70.0_DFP) .LT. tol, "total flux = (2 + 5) * 10")
-!
-! CALL nbcField%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 1](|classes|ScalarField/examples/ApplySurfaceNeumannBC_test_1.F90),
-! [test 2](|classes|ScalarField/examples/ApplySurfaceNeumannBC_test_2.F90)
+! - [test 1](|classes|ScalarField/examples/ApplySurfaceNeumannBC_test_1.F90)
+! - [test 2](|classes|ScalarField/examples/ApplySurfaceNeumannBC_test_2.F90)
 !
 ! See also: [[obj_ApplySurfaceNeumannBC2]], [[obj_ApplyPointNeumannBC]]
 
@@ -2302,7 +1433,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-10-29: use nbc(ibc)%ptr, not the boundary conditions of obj
 !   - 2026-11-02: integrate each Neumann boundary condition with its own
-!     data only (before, the data of all conditions was used)
+!     data. Before, it used the data of all conditions.
 !   - 2026-12-11: support broken spaces
 !
 ! See also: [[obj_ApplySurfaceNeumannBC1]] (contains an example)
@@ -2343,18 +1474,7 @@ END INTERFACE
 !
 ! Examples
 !
-! The test is long. This short example shows only the calls.
-!
-!```fortran
-! ! u: scalar field, f: scalar user function of (x, y, z, t)
-! CALL u%Set(VALUE=0.0_DFP)
-! CALL u%ApplyBodySource(bodySource=f, scale=1.0_DFP, times=0.0_DFP)
-!
-! ! v: scalar field with the same FEDOF as u
-! CALL u%ApplyBodySource(bodySource=v, scale=1.0_DFP)
-!```
-!
-! [test 1](|classes|ScalarField/examples/ApplyBodySource_test_1.F90)
+! - [test 1](|classes|ScalarField/examples/ApplyBodySource_test_1.F90)
 !
 ! See also: [[obj_ApplyBodySource2]]
 
@@ -2390,7 +1510,7 @@ END INTERFACE
 ! Formula:
 !   $$ u_I = u_I + s \int_{\Omega} N_I f_h \, d\Omega $$
 !
-! See also: [[obj_ApplyBodySource1]] (contains an example)
+! See also: [[obj_ApplyBodySource1]] (its test uses this method too)
 
 INTERFACE
   MODULE SUBROUTINE obj_ApplyBodySource2(obj, bodySource, scale)
@@ -2414,8 +1534,8 @@ END INTERFACE
 ! Initiates `obj` from the toml table `table`. It does these steps.
 !
 ! 1. It reads `name`, `engine` and `fieldType` from `table`.
-! 2. It initiates `fedof` and `geofedof` from `table`. It skips each
-!    one that is already initiated.
+! 2. It initiates `fedof` and `geofedof` from `table`. If
+!    `IsInitiated()` of one of them returns true, it keeps that one.
 ! 3. It calls [[obj_Initiate2]].
 ! 4. It reads the Dirichlet, Neumann and point Neumann boundary
 !    conditions from `table`.
@@ -2437,8 +1557,8 @@ INTERFACE
     TYPE(toml_table), INTENT(INOUT) :: table
     !! toml table of the field
     CLASS(FEDOF_), TARGET, INTENT(INOUT) :: fedof, geofedof
-    !! FEDOF of the field and of the geometry; each one is initiated
-    !! from `table` if it is not initiated
+    !! FEDOF of the field and of the geometry; the method initiates
+    !! each one from `table` if `IsInitiated()` returns false
     CLASS(TimeFEDOF_), TARGET, OPTIONAL, INTENT(INOUT) :: timefedof
     !! not used
     CLASS(AbstractDomain_), OPTIONAL, TARGET, INTENT(IN) :: dom
@@ -2469,6 +1589,10 @@ END INTERFACE
 ! `obj`.
 ! @endwarning
 !
+! Examples
+!
+! - [test 1](|classes|ScalarField/examples/SetFromToml_test_1.F90)
+!
 ! See also: [[obj_SetByFunction]], [[obj_ImportFromToml1]]
 
 INTERFACE
@@ -2488,95 +1612,16 @@ END INTERFACE
 ! date: 2026-07-01
 ! summary: Import the scalar field from an HDF5 file
 !
-! Reads the field from the group `group` of `hdf5`. If `obj` is
-! initiated, it deallocates `obj` first. [[obj_Export]] writes the data
+! Reads the field from the group `group` of `hdf5`. If `obj` holds
+! data already, it deallocates `obj` first. [[obj_Export]] writes the data
 ! that this method reads.
 !
 ! It does not use `timefedof` and `timefedofs`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE HDF5File_Class, ONLY: HDF5File_
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "ScalarField_test.toml"
-! CHARACTER(*), PARAMETER :: filename = "Import_test_1.h5"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(ScalarField_) :: x, y, z
-! TYPE(HDF5File_) :: h5
-! REAL(DFP) :: src(6), found(6), areal
-! INTEGER(I4B) :: ii, tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL x%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="u")
-! CALL z%Initiate(NAME="z", engine="NATIVE_SERIAL", fedof=fedof, &
-!                 geofedof=geofedof)
-!
-! src = [(REAL(ii, DFP), ii=1, 6)]
-! CALL x%SetMultiple(istart=1, iend=6, stride=1, VALUE=src)
-! CALL z%SetMultiple(istart=1, iend=6, stride=1, VALUE=10.0_DFP * src)
-!
-! CALL h5%Initiate(filename=filename, mode="NEW")
-! CALL h5%OPEN()
-! CALL x%Export(hdf5=h5, group="/x")
-! CALL z%Export(hdf5=h5, group="/z")
-! CALL h5%DEALLOCATE()
-!
-! CALL h5%Initiate(filename=filename, mode="READ")
-! CALL h5%OPEN()
-!
-! ! Test 1: data and values of the imported field
-! BLOCK
-!   CALL y%IMPORT(hdf5=h5, group="/x", fedof=fedof, geofedof=geofedof)
-!   CALL OK(y%IsInitiated(), "Import: IsInitiated")
-!   CALL OK(y%SIZE() .EQ. 6, "Import: Size")
-!   CALL y%GetMultiple(istart=1, iend=6, stride=1, VALUE=found, &
-!                      tsize=tsize)
-!   CALL OK(ALL(ABS(found - src) .LT. tol), "Import: values")
-! END BLOCK
-!
-! ! Test 2: Get by node on the imported field
-! BLOCK
-!   CALL y%Get(VALUE=areal, globalNode=3, islocal=math%yes)
-!   CALL OK(ABS(areal - 3.0_DFP) .LT. tol, "Import: Get node")
-! END BLOCK
-!
-! ! Test 3: import into an initiated field, from another group
-! BLOCK
-!   CALL y%IMPORT(hdf5=h5, group="/z", fedof=fedof, geofedof=geofedof)
-!   CALL OK(y%SIZE() .EQ. 6, "Import again: Size")
-!   CALL y%GetMultiple(istart=1, iend=6, stride=1, VALUE=found, &
-!                      tsize=tsize)
-!   CALL OK(ALL(ABS(found - 10.0_DFP * src) .LT. tol), &
-!           "Import again: values")
-! END BLOCK
-!
-! CALL h5%DEALLOCATE()
-!
-! CALL z%DEALLOCATE()
-! CALL y%DEALLOCATE()
-! CALL x%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! [test 1](|classes|ScalarField/examples/Import_test_1.F90)
+! - [test 1](|classes|ScalarField/examples/Import_test_1.F90)
+!   exports two fields, imports them, and checks size and values
 !
 ! See also: [[obj_Export]], [[AbstractNodeField_:obj_Import]]
 
