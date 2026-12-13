@@ -34,14 +34,30 @@ PUBLIC :: UStfemAlgorithm2_
 
 !> author: Vikas Sharma
 ! date: 2025-12-12
-! summary:  Displacement based time discontinuous Galerkin algorithm
+! summary: Displacement based time discontinuous Galerkin algorithm
 !
-!# UStfemAlgorithm2_
+! This type holds the coefficients of the displacement based space-time
+! finite element algorithm. It uses a time discontinuous Galerkin
+! method in time.
 !
+! The type adds no components. All data lives in the parent type
+! [[AbstractStfemAlgorithm2_]], including the matrices `kt` and `mt`,
+! the coefficients `massMatCoeff`, `dampMatCoeff`, `stiffMatCoeff` and
+! `forceCoeff`, and the update coefficients `dis`, `vel` and `acc`.
+!
+! The type overrides one method, `Initiate`. It fills the data from the
+! shape functions of a time element.
+!
+! Examples
+!
+! - [test 1](|classes|UStfemAlgorithm2/examples/UStfemAlgorithm2_test_1.F90)
+!
+! See also: [[UStfemAlgorithm2_Class:obj_Initiate]]
 
 TYPE, EXTENDS(AbstractStfemAlgorithm2_) :: UStfemAlgorithm2_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Fills the coefficients from the time shape data
 END TYPE UStfemAlgorithm2_
 
 !----------------------------------------------------------------------------
@@ -52,13 +68,41 @@ END TYPE UStfemAlgorithm2_
 ! date: 2026-10-21
 ! summary: Initiate UStfemAlgorithm2
 !
-! Initiate UStfemAlgorithm2. Default value of scalingOpt is "M"
+! Builds all coefficients of the algorithm from the shape functions of
+! one time element.
+!
+! The number of time nodes is `elemsd%nns`. The matrices `kt` and `mt`
+! have this size in each direction.
+!
+! The option `scalingOpt` selects the scaling of the coefficients.
+!
+! - `"K"` multiplies the system by the inverse of `kt`.
+! - `"I"` uses the identity as the coefficient of the force.
+! - `"M"` makes the coefficient of the mass matrix the identity.
+!
+! Any other letter selects `"M"`.
+!
+! @note
+! If `scalingOpt` is absent, `obj%scalingOpt` keeps its current value.
+! The initial value is `"M"`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|UStfemAlgorithm2/examples/Initiate_test_1.F90)
+!
+! See also: [[AbstractStfemAlgorithm2_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, elemsd, facetElemsd, scalingOpt)
     CLASS(UStfemAlgorithm2_), INTENT(INOUT) :: obj
+    !! the algorithm object to fill
     TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
+    !! `elemsd`: shape data of the time element, with `elemsd%nns` nodes
+    !! `facetElemsd`: shape data at the two end points of the element
     CHARACTER(1), OPTIONAL, INTENT(IN) :: scalingOpt
+    !! scaling option: `"K"`, `"I"` or `"M"`, in upper or lower case
+    !! default: the current `obj%scalingOpt`, which starts as `"M"`
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
