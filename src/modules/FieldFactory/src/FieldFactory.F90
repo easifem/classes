@@ -15,9 +15,24 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 Aug 2021
-! summary: This modules is a factory for linear solver, vector and matrix
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-26
+! summary: Factory functions that allocate fields for a chosen engine
+!
+! This module has two groups of procedures.
+!
+! The factory functions allocate a field of the type that fits an engine.
+! They return a pointer to the field.
+! The field is allocated but not initiated.
+! The caller initiates it and deallocates it.
+!
+! The `Initiate...Fields` generics allocate and initiate a vector of
+! field pointers.
+!
+! The engine is `"NATIVE_SERIAL"` or `"LIS_OMP"`.
+! The `"LIS_OMP"` engine gives the `Lis` child types.
+! Not every factory supports every engine.
+! See the docblock of each function.
 
 MODULE FieldFactory
 USE GlobalData, ONLY: I4B, LGT, DFP
@@ -62,15 +77,39 @@ PUBLIC :: InitiateSTVectorFields
 !                                                        MatrixFieldFactory
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 Aug 2021
-! summary: This function returns child of [[AbstractMatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-26
+! summary: Allocate a matrix field chosen by engine and name
+!
+! The function allocates a child of [[AbstractMatrixField_]].
+! The type depends on `engine` and `name`:
+!
+! - `"NATIVE_SERIAL"` and `"MATRIX"`: [[MatrixField_]]
+! - `"NATIVE_SERIAL"` and `"BLOCKMATRIX"`: [[BlockMatrixField_]]
+! - `"LIS_OMP"` and `"MATRIX"`: [[MatrixFieldLis_]]
+! - `"LIS_OMP"` and `"BLOCKMATRIX"`: [[BlockMatrixFieldLis_]]
+!
+! The match ignores letter case.
+! The result is allocated but not initiated.
+! The caller deallocates it.
+!
+! For any other combination, the function raises an error.
+! It then allocates a [[MatrixField_]].
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/AbstractMatrixFieldFactory_test_1.F90)
+!
+! See also: [[MatrixFieldFactory]], [[BlockMatrixFieldFactory]]
 
 INTERFACE
   MODULE FUNCTION AbstractMatrixFieldFactory(engine, name) RESULT(Ans)
     CLASS(AbstractMatrixField_), POINTER :: ans
+    !! allocated field, not initiated
     CHARACTER(*), INTENT(IN) :: engine
+    !! name of the engine, `"NATIVE_SERIAL"` or `"LIS_OMP"`
     CHARACTER(*), INTENT(IN) :: name
+    !! kind of matrix, `"MATRIX"` or `"BLOCKMATRIX"`
   END FUNCTION AbstractMatrixFieldFactory
 END INTERFACE
 
@@ -78,14 +117,36 @@ END INTERFACE
 !                                                        MatrixFieldFactory
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 Aug 2021
-! summary: This function returns child of [[AbstractMatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-26
+! summary: Allocate a [[MatrixField_]] or a child of it for an engine
+!
+! The type of the result depends on `engine`:
+!
+! - `"NATIVE_SERIAL"`: [[MatrixField_]]
+! - `"LIS_OMP"`: [[MatrixFieldLis_]]
+!
+! The match ignores letter case.
+! The result is allocated but not initiated.
+! The caller deallocates it.
+!
+! @note
+! For any other engine, the result stays unallocated.
+! A debug build also raises an error.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/MatrixFieldFactory_test_1.F90)
+!
+! See also: [[AbstractMatrixFieldFactory]]
 
 INTERFACE
   MODULE FUNCTION MatrixFieldFactory(engine) RESULT(Ans)
     CLASS(MatrixField_), POINTER :: ans
+    !! allocated field, not initiated
     CHARACTER(*), INTENT(IN) :: engine
+    !! name of the engine, `"NATIVE_SERIAL"` or `"LIS_OMP"`
   END FUNCTION MatrixFieldFactory
 END INTERFACE
 
@@ -93,14 +154,34 @@ END INTERFACE
 !                                                   BlockMatrixFieldFactory
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 Aug 2021
-! summary: This function returns child of [[AbstractMatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-26
+! summary: Allocate a [[BlockMatrixField_]] or a child of it for an engine
+!
+! The type of the result depends on `engine`:
+!
+! - `"NATIVE_SERIAL"`: [[BlockMatrixField_]]
+! - `"LIS_OMP"`: [[BlockMatrixFieldLis_]]
+!
+! The match ignores letter case.
+! The result is allocated but not initiated.
+! The caller deallocates it.
+!
+! For any other engine, the function raises an error.
+! It then allocates a [[BlockMatrixField_]].
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/BlockMatrixFieldFactory_test_1.F90)
+!
+! See also: [[AbstractMatrixFieldFactory]]
 
 INTERFACE
   MODULE FUNCTION BlockMatrixFieldFactory(engine) RESULT(Ans)
     CLASS(BlockMatrixField_), POINTER :: ans
+    !! allocated field, not initiated
     CHARACTER(*), INTENT(IN) :: engine
+    !! name of the engine, `"NATIVE_SERIAL"` or `"LIS_OMP"`
   END FUNCTION BlockMatrixFieldFactory
 END INTERFACE
 
@@ -108,15 +189,45 @@ END INTERFACE
 !                                                         NodeFieldFactory
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 Aug 2021
-! summary: This function returns child of [[AbstractNodeField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-26
+! summary: Allocate a node field chosen by engine and data type
+!
+! The function allocates a child of [[AbstractNodeField_]].
+! Only the engine `"NATIVE_SERIAL"` works.
+! Then `datatype` selects the type:
+!
+! - `"SCALAR"`: [[ScalarField_]]
+! - `"ST_SCALAR"`: [[STScalarField_]]
+! - `"VECTOR"`: [[VectorField_]]
+! - `"ST_VECTOR"`: [[STVectorField_]]
+! - `"BLOCK"`: [[BlockNodeField_]]
+!
+! The match is case sensitive.
+! The result is allocated but not initiated.
+! The caller deallocates it.
+!
+! @note
+! The engine `"LIS_OMP"` raises an error here.
+! Use [[ScalarFieldFactory]], [[VectorFieldFactory]] and the related
+! functions to get the `Lis` types.
+! @endnote
+!
+! Other engines and unknown data types raise an error.
+! The result then stays unassociated.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/NodeFieldFactory_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION NodeFieldFactory(engine, datatype) RESULT(Ans)
     CHARACTER(*), INTENT(IN) :: engine
+    !! name of the engine, `"NATIVE_SERIAL"`
     CHARACTER(*), INTENT(IN) :: datatype
+    !! `"SCALAR"`, `"ST_SCALAR"`, `"VECTOR"`, `"ST_VECTOR"` or `"BLOCK"`
     CLASS(AbstractNodeField_), POINTER :: ans
+    !! allocated field, not initiated
   END FUNCTION NodeFieldFactory
 END INTERFACE
 
@@ -124,14 +235,28 @@ END INTERFACE
 !                                                      BlockNodeFieldFactory
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 Aug 2021
-! summary: Returns child of [[BlockNodeField_]] based on engine
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-26
+! summary: Allocate a [[BlockNodeField_]] for an engine
+!
+! Only the engine `"NATIVE_SERIAL"` works.
+! The match is case sensitive.
+! The result is allocated but not initiated.
+! The caller deallocates it.
+!
+! Other engines, including `"LIS_OMP"`, raise an error.
+! The result then stays unallocated.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/BlockNodeFieldFactory_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION BlockNodeFieldFactory(engine) RESULT(Ans)
     CHARACTER(*), INTENT(IN) :: engine
+    !! name of the engine, `"NATIVE_SERIAL"`
     CLASS(BlockNodeField_), POINTER :: ans
+    !! allocated field, not initiated
   END FUNCTION BlockNodeFieldFactory
 END INTERFACE
 
@@ -139,14 +264,34 @@ END INTERFACE
 !                                                         ScalarFieldFactory
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 Aug 2021
-! summary: Returns child of [[AbstractNodeField_]] based on engine
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-26
+! summary: Allocate a [[ScalarField_]] or a child of it for an engine
+!
+! The type of the result depends on `engine`:
+!
+! - `"NATIVE_SERIAL"`: [[ScalarField_]]
+! - `"LIS_OMP"`: [[ScalarFieldLis_]]
+!
+! The match ignores letter case.
+! The result is allocated but not initiated.
+! The caller deallocates it.
+!
+! @note
+! For any other engine, the result stays unallocated.
+! A debug build also raises an error.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/ScalarFieldFactory_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION ScalarFieldFactory(engine) RESULT(Ans)
     CHARACTER(*), INTENT(IN) :: engine
+    !! name of the engine, `"NATIVE_SERIAL"` or `"LIS_OMP"`
     CLASS(ScalarField_), POINTER :: ans
+    !! allocated field, not initiated
   END FUNCTION ScalarFieldFactory
 END INTERFACE
 
@@ -154,8 +299,8 @@ END INTERFACE
 !                                                         VectorFieldFactory
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 Aug 2021
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-26
 ! summary: Allocate a [[VectorField_]] or a child of it for an engine
 !
 ! The type of the result depends on `engine`:
@@ -163,8 +308,10 @@ END INTERFACE
 ! - `"NATIVE_SERIAL"`: [[VectorField_]]
 ! - `"LIS_OMP"`: [[VectorFieldLis_]]
 !
-! Other engines raise an error. The result is allocated but not
-! initiated. The caller deallocates it.
+! The match is case sensitive.
+! The result is allocated but not initiated.
+! The caller deallocates it.
+! Other engines raise an error.
 !
 ! @note
 ! With `"LIS_OMP"` the program must initialize LIS before it uses the
@@ -191,8 +338,8 @@ END INTERFACE
 !                                                      STScalarFieldFactory
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 Aug 2021
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-26
 ! summary: Allocate a [[STScalarField_]] or a child of it for an engine
 !
 ! The type of the result depends on `engine`:
@@ -200,8 +347,10 @@ END INTERFACE
 ! - `"NATIVE_SERIAL"`: [[STScalarField_]]
 ! - `"LIS_OMP"`: [[STScalarFieldLis_]]
 !
-! Other engines raise an error. The result is allocated but not
-! initiated. The caller deallocates it.
+! The match is case sensitive.
+! The result is allocated but not initiated.
+! The caller deallocates it.
+! Other engines raise an error.
 !
 ! @note
 ! With `"LIS_OMP"` the program must initialize LIS before it uses the
@@ -228,8 +377,8 @@ END INTERFACE
 !                                                      STVectorFieldFactory
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 Aug 2021
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-26
 ! summary: Allocate a [[STVectorField_]] or a child of it for an engine
 !
 ! The type of the result depends on `engine`:
@@ -237,8 +386,10 @@ END INTERFACE
 ! - `"NATIVE_SERIAL"`: [[STVectorField_]]
 ! - `"LIS_OMP"`: [[STVectorFieldLis_]]
 !
-! Other engines raise an error. The result is allocated but not
-! initiated. The caller deallocates it.
+! The match is case sensitive.
+! The result is allocated but not initiated.
+! The caller deallocates it.
+! Other engines raise an error.
 !
 ! @note
 ! With `"LIS_OMP"` the program must initialize LIS before it uses the
@@ -267,37 +418,36 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-29
-! summary: Initiate a vector of ScalarFieldPointer_
+! summary: Initiate several scalar fields that share one setup
 !
-!# Introduction
+! Allocates and initiates the scalar fields in `obj`.
+! All fields use the same `fieldType`, `engine`, `fedof` and `geofedof`.
+! The names differ.
 !
-! This routine initiates several vector of ScalarField and
-! its subclasses.
+! This is a module routine. It is not a method of [[ScalarField_]].
+! Use the generic name `InitiateScalarFields`.
 !
-! Many times we need to initiate the scalar field of same structures.
-! Calling intiate methods on each field increases the
-! code repeatition.
-! Therefore, we can call this method  instead. This method
-! will create ScalarField of same type. They just have different
-! names.
+! @warning
+! This routine is not implemented yet.
+! It does not touch `obj`.
+! A debug build raises an error.
+! @endwarning
 !
-! NOTE: This is a module routine not a Method to ScalarField_
+! See also: [[ScalarField_Initiate2]]
 
 INTERFACE
   MODULE SUBROUTINE ScalarField_Initiate1(obj, names, fieldType, engine, &
                                           fedof, geofedof)
     TYPE(ScalarFieldPointer_), INTENT(INOUT) :: obj(:)
-    !! A vector of pointer to ScalarField or subclass
-    !! NOTE: It should be allocated
+    !! pointers to the scalar fields, none may be associated
     TYPE(String), INTENT(IN) :: names(:)
-    !! names of vector field
-    !! NOTE: The size of names should be at least the size of obj
+    !! names of the fields, `SIZE(names)` must not exceed `SIZE(obj)`
     INTEGER(I4B), INTENT(IN) :: fieldType
-    !! NOTE: Field type, for info see documentation of AbstractNodeField_
+    !! field type of all fields, see [[AbstractNodeField_]]
     CHARACTER(*), INTENT(IN) :: engine
-    !! Engine, for info see documentation of AbstractNodeField_
+    !! engine of all fields, for example `"NATIVE_SERIAL"`
     CLASS(FEDOF_), TARGET, INTENT(IN) :: fedof, geofedof
-    !! pointer to the domain
+    !! degrees of freedom of the field and of the geometry
   END SUBROUTINE ScalarField_Initiate1
 END INTERFACE
 
@@ -311,39 +461,37 @@ END INTERFACE InitiateScalarFields
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-29
-! summary: Initiate a vector of ScalarFieldPointer_
+! summary: Initiate several scalar fields with individual setups
 !
-!# Introduction
+! Allocates and initiates the scalar fields in `obj`.
+! Field `ii` uses `names(ii)`, `fieldType(ii)`, `engine(ii)`,
+! `fedof(ii)` and `geofedof(ii)`.
 !
-! This routine initiates several vector of ScalarField and
-! its subclasses.
+! This is a module routine. It is not a method of [[ScalarField_]].
+! Use the generic name `InitiateScalarFields`.
 !
-! Many times we need to initiate the scalar field of same structures.
-! Calling intiate methods on each field increases the
-! code repeatition.
-! Therefore, we can call this method  instead. This method
-! will create instances of ScalarField and its subclass.
+! @warning
+! This routine is not implemented yet.
+! It does not touch `obj`.
+! A debug build raises an error.
+! @endwarning
 !
-! INFO: This routine is same as ScalarField_Initiate1 but
-! here, we can set different properties to each vector field.
-!
-! NOTE: This is a module routine not a Method to ScalarField_
+! See also: [[ScalarField_Initiate1]]
 
 INTERFACE
   MODULE SUBROUTINE ScalarField_Initiate2( &
     obj, names, fieldType, engine, fedof, geofedof)
     TYPE(ScalarFieldPointer_), INTENT(INOUT) :: obj(:)
-    !! A vector of pointer to ScalarField or subclass
-    !! NOTE: It should be allocated
+    !! pointers to the scalar fields, none may be associated
     TYPE(String), INTENT(IN) :: names(:)
-    !! names of vector field
-    !! NOTE: The size of names should be at least the size of obj
+    !! names of the fields, same size as `obj`
     INTEGER(I4B), INTENT(IN) :: fieldType(:)
-    !! NOTE: Field type, for info see documentation of AbstractNodeField_
+    !! field type of each field, same size as `obj`
     TYPE(String), INTENT(IN) :: engine(:)
-    !! Engine, for info see documentation of AbstractNodeField_
+    !! engine of each field, same size as `obj`
     TYPE(FEDOFPointer_), INTENT(IN) :: fedof(:), geofedof(:)
-    !! pointer to the domain
+    !! degrees of freedom of each field and of its geometry,
+    !! same size as `obj`, every pointer must point to a target
   END SUBROUTINE ScalarField_Initiate2
 END INTERFACE
 
@@ -357,32 +505,38 @@ END INTERFACE InitiateScalarFields
 
 !> author: Shion Shimizu
 ! date:  2023-12-16
-! summary: Initiate a vector of STScalarFieldPointer_
+! summary: Initiate several space-time scalar fields that share one setup
 !
-!# Introduction
+! Allocates and initiates the space-time scalar fields in `obj`.
+! All fields use the same `timeCompo`, `fieldType`, `engine`, `fedof`
+! and `geofedof`. The names differ.
 !
-! This routine initiates several vector of STScalarField and
-! its subclasses.
+! This is a module routine. It is not a method of [[STScalarField_]].
+! Use the generic name `InitiateSTScalarFields`.
 !
-! NOTE: This is a module routine not a Method to STScalarField_
+! @warning
+! This routine is not implemented yet.
+! It does not touch `obj`.
+! A debug build raises an error.
+! @endwarning
+!
+! See also: [[STScalarField_Initiate2]]
 
 INTERFACE
   MODULE SUBROUTINE STScalarField_Initiate1( &
     obj, names, timeCompo, fieldType, engine, fedof, geofedof)
     TYPE(STScalarFieldPointer_), INTENT(INOUT) :: obj(:)
-    !! A vector of pointer to STScalarField or subclass
-    !! NOTE: It should be allocated
+    !! pointers to the fields, none may be associated
     TYPE(String), INTENT(IN) :: names(:)
-    !! names of vector field
-    !! NOTE: The size of names should be at least the size of obj
+    !! names of the fields, `SIZE(names)` must not exceed `SIZE(obj)`
     INTEGER(I4B), INTENT(IN) :: timeCompo
-    !! temporal components in STScalarField
+    !! number of time components of all fields
     INTEGER(I4B), INTENT(IN) :: fieldType
-    !! NOTE: Field type, for info see documentation of AbstractNodeField_
+    !! field type of all fields, see [[AbstractNodeField_]]
     CHARACTER(*), INTENT(IN) :: engine
-    !! Engine, for info see documentation of AbstractNodeField_
+    !! engine of all fields, for example `"NATIVE_SERIAL"`
     CLASS(FEDOF_), TARGET, INTENT(IN) :: fedof, geofedof
-    !! pointer to the domain
+    !! degrees of freedom of the field and of the geometry
   END SUBROUTINE STScalarField_Initiate1
 END INTERFACE
 
@@ -396,35 +550,39 @@ END INTERFACE InitiateSTScalarFields
 
 !> author: Shion Shimizu
 ! date:  2023-12-16
-! summary: Initiate a vector of STScalarFieldPointer_
+! summary: Initiate several space-time scalar fields with individual setups
 !
-!# Introduction
+! Allocates and initiates the space-time scalar fields in `obj`.
+! Field `ii` uses `names(ii)`, `timeCompo(ii)`, `fieldType(ii)`,
+! `engine(ii)`, `fedof(ii)` and `geofedof(ii)`.
 !
-! This routine initiates several vector of STScalarField and
-! its subclasses.
+! This is a module routine. It is not a method of [[STScalarField_]].
+! Use the generic name `InitiateSTScalarFields`.
 !
-! INFO: This routine is same as STScalarField_Initiate1 but
-! here, we can set different properties to each vector field.
+! @warning
+! This routine is not implemented yet.
+! It does not touch `obj`.
+! A debug build raises an error.
+! @endwarning
 !
-! NOTE: This is a module routine not a Method to ScalarField_
+! See also: [[STScalarField_Initiate1]]
 
 INTERFACE
   MODULE SUBROUTINE STScalarField_Initiate2( &
     obj, names, timeCompo, fieldType, engine, fedof, geofedof)
     TYPE(STScalarFieldPointer_), INTENT(INOUT) :: obj(:)
-    !! A vector of pointer to STScalarField or subclass
-    !! NOTE: It should be allocated
+    !! pointers to the fields, none may be associated
     TYPE(String), INTENT(IN) :: names(:)
-    !! names of vector field
-    !! NOTE: The size of names should be at least the size of obj
+    !! names of the fields, same size as `obj`
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
-    !! temporal components in STScalarField
+    !! number of time components of each field, same size as `obj`
     INTEGER(I4B), INTENT(IN) :: fieldType(:)
-    !! NOTE: Field type, for info see documentation of AbstractNodeField_
+    !! field type of each field, same size as `obj`
     TYPE(String), INTENT(IN) :: engine(:)
-    !! Engine, for info see documentation of AbstractNodeField_
+    !! engine of each field, same size as `obj`
     TYPE(FEDOFPointer_), INTENT(IN) :: fedof(:), geofedof(:)
-    !! pointer to the domain
+    !! degrees of freedom of each field and of its geometry,
+    !! same size as `obj`, every pointer must point to a target
   END SUBROUTINE STScalarField_Initiate2
 END INTERFACE
 
@@ -438,39 +596,38 @@ END INTERFACE InitiateSTScalarFields
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-29
-! summary: Initiate a vector of VectorFieldPointer_
+! summary: Initiate several vector fields that share one setup
 !
-!# Introduction
+! Allocates and initiates the vector fields in `obj`.
+! All fields use the same `spaceCompo`, `fieldType`, `engine`, `fedof`
+! and `geofedof`. The names differ.
 !
-! This routine initiates several vector of VectorField and
-! its subclasses.
+! This is a module routine. It is not a method of [[VectorField_]].
+! Use the generic name `InitiateVectorFields`.
 !
-! Many times we need to initiate the vector field of same structures.
-! Calling intiate methods on each vector field increases the
-! code repeatition.
-! Therefore, we can call this method  instead. This method
-! will create vectorfield of same type. They just have different
-! names.
+! @warning
+! This routine is not implemented yet.
+! It does not touch `obj`.
+! A debug build raises an error.
+! @endwarning
 !
-! NOTE: This is a module routine not a Method to VectorField_
+! See also: [[VectorField_Initiate2]]
 
 INTERFACE
   MODULE SUBROUTINE VectorField_Initiate1( &
     obj, names, spaceCompo, fieldType, engine, fedof, geofedof)
     TYPE(VectorFieldPointer_), INTENT(INOUT) :: obj(:)
-    !! A vector of pointer to VectorField or subclass
-    !! NOTE: It should be allocated
+    !! pointers to the vector fields, none may be associated
     TYPE(String), INTENT(IN) :: names(:)
-    !! names of vector field
-    !! NOTE: The size of names should be at least the size of obj
+    !! names of the fields, `SIZE(names)` must not exceed `SIZE(obj)`
     INTEGER(I4B), INTENT(IN) :: spaceCompo
-    !! spatial components in vector field
+    !! number of space components of all fields
     INTEGER(I4B), INTENT(IN) :: fieldType
-    !! NOTE: Field type, for info see documentation of AbstractNodeField_
+    !! field type of all fields, see [[AbstractNodeField_]]
     CHARACTER(*), INTENT(IN) :: engine
-    !! Engine, for info see documentation of AbstractNodeField_
+    !! engine of all fields, for example `"NATIVE_SERIAL"`
     CLASS(FEDOF_), TARGET, INTENT(IN) :: fedof, geofedof
-    !! pointer to the domain
+    !! degrees of freedom of the field and of the geometry
   END SUBROUTINE VectorField_Initiate1
 END INTERFACE
 
@@ -484,41 +641,39 @@ END INTERFACE InitiateVectorFields
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-29
-! summary: Initiate a vector of VectorFieldPointer_
+! summary: Initiate several vector fields with individual setups
 !
-!# Introduction
+! Allocates and initiates the vector fields in `obj`.
+! Field `ii` uses `names(ii)`, `spaceCompo(ii)`, `fieldType(ii)`,
+! `engine(ii)`, `fedof(ii)` and `geofedof(ii)`.
 !
-! This routine initiates several vector of VectorField and
-! its subclasses.
+! This is a module routine. It is not a method of [[VectorField_]].
+! Use the generic name `InitiateVectorFields`.
 !
-! Many times we need to initiate the vector field of same structures.
-! Calling intiate methods on each vector field increases the
-! code repeatition.
-! Therefore, we can call this method  instead. This method
-! will create instances of vectorfield and its subclass.
+! @warning
+! This routine is not implemented yet.
+! It does not touch `obj`.
+! A debug build raises an error.
+! @endwarning
 !
-! INFO: This routine is same as VectorField_Initiate1 but
-! here, we can set different properties to each vector field.
-!
-! NOTE: This is a module routine not a Method to VectorField_
+! See also: [[VectorField_Initiate1]]
 
 INTERFACE
   MODULE SUBROUTINE VectorField_Initiate2( &
     obj, names, spaceCompo, fieldType, engine, fedof, geofedof)
     TYPE(VectorFieldPointer_), INTENT(INOUT) :: obj(:)
-    !! A vector of pointer to VectorField or subclass
-    !! NOTE: It should be allocated
+    !! pointers to the vector fields, none may be associated
     TYPE(String), INTENT(IN) :: names(:)
-    !! names of vector field
-    !! NOTE: The size of names should be at least the size of obj
+    !! names of the fields, same size as `obj`
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
-    !! spatial components in vector field
+    !! number of space components of each field, same size as `obj`
     INTEGER(I4B), INTENT(IN) :: fieldType(:)
-    !! NOTE: Field type, for info see documentation of AbstractNodeField_
+    !! field type of each field, same size as `obj`
     TYPE(String), INTENT(IN) :: engine(:)
-    !! Engine, for info see documentation of AbstractNodeField_
+    !! engine of each field, same size as `obj`
     TYPE(FEDOFPointer_), INTENT(IN) :: fedof(:), geofedof(:)
-    !! pointer to the domain
+    !! degrees of freedom of each field and of its geometry,
+    !! same size as `obj`, every pointer must point to a target
   END SUBROUTINE VectorField_Initiate2
 END INTERFACE
 
@@ -532,34 +687,40 @@ END INTERFACE InitiateVectorFields
 
 !> author: Shion Shimizu
 ! date:  2023-12-16
-! summary: Initiate a vector of STVectorFieldPointer_
+! summary: Initiate several space-time vector fields that share one setup
 !
-!# Introduction
+! Allocates and initiates the space-time vector fields in `obj`.
+! All fields use the same `spaceCompo`, `timeCompo`, `fieldType`,
+! `engine`, `fedof` and `geofedof`. The names differ.
 !
-! This routine initiates several vector of STVectorField and
-! its subclasses.
+! This is a module routine. It is not a method of [[STVectorField_]].
+! Use the generic name `InitiateSTVectorFields`.
 !
-! NOTE: This is a module routine not a Method to STVectorField_
+! @warning
+! This routine is not implemented yet.
+! It does not touch `obj`.
+! A debug build raises an error.
+! @endwarning
+!
+! See also: [[STVectorField_Initiate2]]
 
 INTERFACE
   MODULE SUBROUTINE STVectorField_Initiate1( &
     obj, names, spaceCompo, timeCompo, fieldType, engine, fedof, geofedof)
     TYPE(STVectorFieldPointer_), INTENT(INOUT) :: obj(:)
-    !! A vector of pointer to STVectorField or subclass
-    !! NOTE: It should be allocated
+    !! pointers to the fields, none may be associated
     TYPE(String), INTENT(IN) :: names(:)
-    !! names of vector field
-    !! NOTE: The size of names should be at least the size of obj
+    !! names of the fields, `SIZE(names)` must not exceed `SIZE(obj)`
     INTEGER(I4B), INTENT(IN) :: spaceCompo
-    !! spatial components in vector field
+    !! number of space components of all fields
     INTEGER(I4B), INTENT(IN) :: timeCompo
-    !! temporal components in vector field
+    !! number of time components of all fields
     INTEGER(I4B), INTENT(IN) :: fieldType
-    !! NOTE: Field type, for info see documentation of AbstractNodeField_
+    !! field type of all fields, see [[AbstractNodeField_]]
     CHARACTER(*), INTENT(IN) :: engine
-    !! Engine, for info see documentation of AbstractNodeField_
+    !! engine of all fields, for example `"NATIVE_SERIAL"`
     CLASS(FEDOF_), TARGET, INTENT(IN) :: fedof, geofedof
-    !! pointer to the domain
+    !! degrees of freedom of the field and of the geometry
   END SUBROUTINE STVectorField_Initiate1
 END INTERFACE
 
@@ -573,37 +734,41 @@ END INTERFACE InitiateSTVectorFields
 
 !> author: Shion Shimizu
 ! date:  2023-12-16
-! summary: Initiate a vector of STVectorFieldPointer_
+! summary: Initiate several space-time vector fields with individual setups
 !
-!# Introduction
+! Allocates and initiates the space-time vector fields in `obj`.
+! Field `ii` uses `names(ii)`, `spaceCompo(ii)`, `timeCompo(ii)`,
+! `fieldType(ii)`, `engine(ii)`, `fedof(ii)` and `geofedof(ii)`.
 !
-! This routine initiates several vector of STVectorField and
-! its subclasses.
+! This is a module routine. It is not a method of [[STVectorField_]].
+! Use the generic name `InitiateSTVectorFields`.
 !
-! INFO: This routine is same as STVectorField_Initiate1 but
-! here, we can set different properties to each vector field.
+! @warning
+! This routine is not implemented yet.
+! It does not touch `obj`.
+! A debug build raises an error.
+! @endwarning
 !
-! NOTE: This is a module routine not a Method to STVectorField_
+! See also: [[STVectorField_Initiate1]]
 
 INTERFACE
   MODULE SUBROUTINE STVectorField_Initiate2( &
     obj, names, spaceCompo, timeCompo, fieldType, engine, fedof, geofedof)
     TYPE(STVectorFieldPointer_), INTENT(INOUT) :: obj(:)
-    !! A vector of pointer to VectorField or subclass
-    !! NOTE: It should be allocated
+    !! pointers to the fields, none may be associated
     TYPE(String), INTENT(IN) :: names(:)
-    !! names of vector field
-    !! NOTE: The size of names should be at least the size of obj
+    !! names of the fields, same size as `obj`
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
-    !! spatial components in vector field
+    !! number of space components of each field, same size as `obj`
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
-    !! temporal components in vector field
+    !! number of time components of each field, same size as `obj`
     INTEGER(I4B), INTENT(IN) :: fieldType(:)
-    !! NOTE: Field type, for info see documentation of AbstractNodeField_
+    !! field type of each field, same size as `obj`
     TYPE(String), INTENT(IN) :: engine(:)
-    !! Engine, for info see documentation of AbstractNodeField_
+    !! engine of each field, same size as `obj`
     TYPE(FEDOFPointer_), INTENT(IN) :: fedof(:), geofedof(:)
-    !! pointer to the domain
+    !! degrees of freedom of each field and of its geometry,
+    !! same size as `obj`, every pointer must point to a target
   END SUBROUTINE STVectorField_Initiate2
 END INTERFACE
 
@@ -617,30 +782,43 @@ END INTERFACE InitiateSTVectorFields
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-29
-! summary: Initiate a vector of MatrixFieldPointer_
+! summary: Initiate several matrix fields that share one setup
+!
+! Allocates and initiates the matrix fields in `obj`.
+! All fields use the same `matrixProps`, `spaceCompo`, `timeCompo`,
+! `fieldType`, `engine`, `fedof` and `geofedof`. The names differ.
+!
+! This is a module routine. It is not a method of [[MatrixField_]].
+! Use the generic name `InitiateMatrixFields`.
+!
+! @warning
+! This routine is not implemented yet.
+! It does not touch `obj`.
+! A debug build raises an error.
+! @endwarning
+!
+! See also: [[MatrixField_Initiate2]]
 
 INTERFACE
   MODULE SUBROUTINE MatrixField_Initiate1( &
     obj, names, matrixProps, spaceCompo, timeCompo, fieldType, engine, &
     fedof, geofedof)
     TYPE(MatrixFieldPointer_), INTENT(INOUT) :: obj(:)
-    !! A vector of pointer to MatrixField or subclass
-    !! NOTE: It should be allocated
+    !! pointers to the matrix fields, none may be associated
     TYPE(String), INTENT(IN) :: names(:)
-    !! names of MatrixField
-    !! NOTE: The size of names should be at least the size of obj
+    !! names of the fields, `SIZE(names)` must not exceed `SIZE(obj)`
     CHARACTER(*), INTENT(IN) :: matrixProps
-    !! properties of of MatrixField
+    !! matrix properties of all fields, see [[AbstractMatrixField_]]
     INTEGER(I4B), INTENT(IN) :: spaceCompo
-    !! spatial components in MatrixField
+    !! number of space components of all fields
     INTEGER(I4B), INTENT(IN) :: timeCompo
-    !! temporal components in MatrixField
+    !! number of time components of all fields
     INTEGER(I4B), INTENT(IN) :: fieldType
-    !! NOTE: Field type, for info see documentation of AbstractNodeField_
+    !! field type of all fields, see [[AbstractNodeField_]]
     CHARACTER(*), INTENT(IN) :: engine
-    !! Engine, for info see documentation of AbstractNodeField_
+    !! engine of all fields, for example `"NATIVE_SERIAL"`
     CLASS(FEDOF_), TARGET, INTENT(IN) :: fedof, geofedof
-    !! pointer to the domain
+    !! degrees of freedom of the field and of the geometry
   END SUBROUTINE MatrixField_Initiate1
 END INTERFACE
 
@@ -654,30 +832,45 @@ END INTERFACE InitiateMatrixFields
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-29
-! summary: Initiate a vector of MatrixFieldPointer_
+! summary: Initiate several matrix fields with individual setups
+!
+! Allocates and initiates the matrix fields in `obj`.
+! Field `ii` uses `names(ii)`, `matrixProps(ii)`, `spaceCompo(ii)`,
+! `timeCompo(ii)`, `fieldType(ii)`, `engine(ii)`, `fedof(ii)` and
+! `geofedof(ii)`.
+!
+! This is a module routine. It is not a method of [[MatrixField_]].
+! Use the generic name `InitiateMatrixFields`.
+!
+! @warning
+! This routine is not implemented yet.
+! It does not touch `obj`.
+! A debug build raises an error.
+! @endwarning
+!
+! See also: [[MatrixField_Initiate1]]
 
 INTERFACE
   MODULE SUBROUTINE MatrixField_Initiate2( &
     obj, names, matrixProps, spaceCompo, timeCompo, fieldType, engine, &
     fedof, geofedof)
     TYPE(MatrixFieldPointer_), INTENT(INOUT) :: obj(:)
-    !! A vector of pointer to MatrixField or subclass
-    !! NOTE: It should be allocated
+    !! pointers to the matrix fields, none may be associated
     TYPE(String), INTENT(IN) :: names(:)
-    !! names of MatrixField
-    !! NOTE: The size of names should be at least the size of obj
+    !! names of the fields, same size as `obj`
     TYPE(String), INTENT(IN) :: matrixProps(:)
-    !! properties of of MatrixField
+    !! matrix properties of each field, same size as `obj`
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
-    !! spatial components in MatrixField
+    !! number of space components of each field, same size as `obj`
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
-    !! temporal components in MatrixField
+    !! number of time components of each field, same size as `obj`
     INTEGER(I4B), INTENT(IN) :: fieldType(:)
-    !! NOTE: Field type, for info see documentation of AbstractNodeField_
+    !! field type of each field, same size as `obj`
     TYPE(String), INTENT(IN) :: engine(:)
-    !! Engine, for info see documentation of AbstractNodeField_
+    !! engine of each field, same size as `obj`
     TYPE(FEDOFPointer_), INTENT(IN) :: fedof(:), geofedof(:)
-    !! pointer to the domain
+    !! degrees of freedom of each field and of its geometry,
+    !! same size as `obj`, every pointer must point to a target
   END SUBROUTINE MatrixField_Initiate2
 END INTERFACE
 
