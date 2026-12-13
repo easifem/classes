@@ -25,17 +25,34 @@ PRIVATE
 !                                                               Lagrange2D_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 July 2022
-! summary: Lagrange2D class is defined
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-26
+! summary: A Lagrange polynomial in two variables
+!
+! `Lagrange2D_` extends `Polynomial2D_`. It adds no components. It holds
+! one Lagrange polynomial of a triangle or a quadrangle, stored as a
+! 2D polynomial with coefficients and degrees.
+!
+! The `i`th polynomial is 1 at the `i`th interpolation point and 0 at
+! the other points.
+!
+! The type-bound procedures `Initiate1`, `Initiate2` and `Initiate3`
+! are private. Create an object with the generic function `Lagrange2D`
+! instead. All other methods come from `Polynomial2D_`.
+!
+! See also: [[Polynomial2D_]], [[Lagrange2D]]
 
 TYPE, EXTENDS(Polynomial2D_) :: Lagrange2D_
 CONTAINS
   PRIVATE
   PROCEDURE, PASS(obj) :: Initiate1
+  !! Initiate from the interpolation points
   PROCEDURE, PASS(obj) :: Initiate2
+  !! Initiate from the Vandermonde matrix
   PROCEDURE, PASS(obj) :: Initiate3
+  !! Initiate from the LU decomposition of the Vandermonde matrix
   FINAL :: func_Final
+  !! Finalizer, it deallocates the object
 END TYPE Lagrange2D_
 
 PUBLIC :: Lagrange2D_
@@ -44,8 +61,15 @@ PUBLIC :: Lagrange2D_
 !                                                        Lagrange2DPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Wrapper of a pointer to `Lagrange2D_`
+!
+! Use this type to build arrays of pointers to `Lagrange2D_` objects.
+
 TYPE :: Lagrange2DPointer_
   CLASS(Lagrange2D_), POINTER :: ptr => NULL()
+  !! Pointer to a `Lagrange2D_` object, null by default
 END TYPE Lagrange2DPointer_
 
 PUBLIC :: Lagrange2DPointer_
@@ -54,13 +78,17 @@ PUBLIC :: Lagrange2DPointer_
 !                                                  Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 28 July 2022
-! summary: Finalizer
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-28
+! summary: Finalizer of `Lagrange2D_`
+!
+! Fortran calls this routine when a `Lagrange2D_` object goes out of scope.
+! It deallocates the object.
 
 INTERFACE
   MODULE SUBROUTINE func_final(obj)
     TYPE(Lagrange2D_), INTENT(INOUT) :: obj
+    !! The object to finalize
   END SUBROUTINE func_final
 END INTERFACE
 
@@ -68,16 +96,41 @@ END INTERFACE
 !                                             Lagrange2D@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Initiate the `i`th Lagrange polynomial from the points
+!
+! This routine sets `obj` to the `i`th Lagrange polynomial of the given
+! order. The polynomial is 1 at point `i` of `xij` and 0 at the other
+! points.
+!
+! The routine builds the Vandermonde matrix of the points and solves a
+! linear system with LAPACK.
+!
+! @note
+! The number of columns of `xij` must equal the number of terms of the
+! polynomial space of `order` on `elemType`.
+! @endnote
+!
+! See also: [[Lagrange2D]]
+
 INTERFACE
   MODULE SUBROUTINE Initiate1(obj, i, xij, order, &
     & varname1, varname2, elemType)
     CLASS(Lagrange2D_), INTENT(INOUT) :: obj
+    !! the Lagrange polynomial to initiate
     INTEGER(I4B), INTENT(IN) :: i
+    !! index of the polynomial, `1 <= i <= SIZE(xij, 2)`
     REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! interpolation points, one point per column
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
+    !! element type, `Triangle` or `Quadrangle`
   END SUBROUTINE Initiate1
 END INTERFACE
 
@@ -85,17 +138,43 @@ END INTERFACE
 !                                             Lagrange2D@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Initiate the `i`th Lagrange polynomial from a Vandermonde matrix
+!
+! This routine sets `obj` to the `i`th Lagrange polynomial of the given
+! order. The caller supplies the Vandermonde matrix of the interpolation
+! points.
+!
+! The routine solves a linear system with LAPACK. It works on a copy of
+! `v`, so `v` does not change.
+!
+! @note
+! `isVandermonde` tells this routine apart from `Initiate1`. The
+! routine ignores its value.
+! @endnote
+!
+! See also: [[Lagrange2D]]
+
 INTERFACE
   MODULE SUBROUTINE Initiate2(obj, i, v, order, varname1, varname2, &
     & elemType, isVandermonde)
     CLASS(Lagrange2D_), INTENT(INOUT) :: obj
+    !! the Lagrange polynomial to initiate
     INTEGER(I4B), INTENT(IN) :: i
+    !! index of the polynomial, `1 <= i <= SIZE(v, 1)`
     REAL(DFP), INTENT(IN) :: v(:, :)
+    !! Vandermonde matrix of the interpolation points
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
+    !! element type, `Triangle` or `Quadrangle`
     LOGICAL(LGT), INTENT(IN) :: isVandermonde
+    !! tells the overloads apart; the routine ignores its value
   END SUBROUTINE Initiate2
 END INTERFACE
 
@@ -103,17 +182,38 @@ END INTERFACE
 !                                             Lagrange2D@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Initiate the `i`th Lagrange polynomial from an LU decomposition
+!
+! This routine sets `obj` to the `i`th Lagrange polynomial of the given
+! order. The caller supplies the LU decomposition of the Vandermonde
+! matrix and the pivot indices.
+!
+! Use this routine to build several polynomials on the same points. Compute
+! the decomposition once and reuse it.
+!
+! See also: [[Lagrange2D]]
+
 INTERFACE
   MODULE SUBROUTINE Initiate3(obj, i, v, ipiv, order, varname1, &
     & varname2, elemType)
     CLASS(Lagrange2D_), INTENT(INOUT) :: obj
+    !! the Lagrange polynomial to initiate
     INTEGER(I4B), INTENT(IN) :: i
+    !! index of the polynomial, `1 <= i <= SIZE(v, 1)`
     REAL(DFP), INTENT(INOUT) :: v(:, :)
+    !! LU decomposition of the Vandermonde matrix
     INTEGER(I4B), INTENT(IN) :: ipiv(:)
+    !! pivot indices from the LU decomposition, `SIZE(ipiv) = SIZE(v, 1)`
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
+    !! element type, `Triangle` or `Quadrangle`
   END SUBROUTINE Initiate3
 END INTERFACE
 
@@ -122,23 +222,34 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 18 Oct 2022
-! summary:         Constructor
+! date: 2022-10-18
+! summary: Initiate all Lagrange polynomials of an element
+!
+! This routine sets every entry of `obj` to one Lagrange polynomial.
+! Entry `ii` is 1 at point `ii` of `xij` and 0 at the other points.
+!
+! It is not a type-bound procedure. The function `Lagrange2D` calls it.
+!
+! @note
+! `obj` must have `SIZE(xij, 2)` entries.
+! @endnote
+!
+! See also: [[Lagrange2D]]
 
 INTERFACE
   MODULE SUBROUTINE Initiate4(obj, xij, order, varname1, varname2, elemType)
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! interpolation points in xij format
+    !! interpolation points, one point per column
     TYPE(Lagrange2D_), INTENT(INOUT) :: obj(SIZE(xij, 2))
-    !! n lagrange polynomials
+    !! the Lagrange polynomials, one per interpolation point
     INTEGER(I4B), INTENT(IN) :: order
-    !! order of approximation
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable name
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable name
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! element type
+    !! element type, `Triangle` or `Quadrangle`
   END SUBROUTINE Initiate4
 END INTERFACE
 
@@ -146,32 +257,39 @@ END INTERFACE
 !                                             Lagrange2D@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange polynomial in 2D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Construct the `i`th Lagrange polynomial from the points
 !
-!# Introduction
+! This function returns the `i`th Lagrange polynomial. It is 1 at point
+! `i` of `xij` and 0 at the other points.
 !
-!- This routine constructs the lagrange polynomial in 2D
-!- It solves a linear system by LU decomposition by using Lapack lib
+! The function builds the Vandermonde matrix of the points and solves a
+! linear system with LAPACK.
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Lagrange2D_test_1.F90)
+!
+! See also: [[Lagrange2D_:Initiate1]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange2D1(i, xij, order, varname1, varname2, &
     & elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
-    !! ith lagrange polynomial
+    !! index of the polynomial, `1 <= i <= SIZE(xij, 2)`
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! interpolation points in $x_{iJ}$ format
+    !! interpolation points, one point per column
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! Triangle, Quadrangle
+    !! element type, `Triangle` or `Quadrangle`
     TYPE(Lagrange2D_) :: ans
-    !! Polynomial in 2D
+    !! the `i`th Lagrange polynomial
   END FUNCTION func_Lagrange2D1
 END INTERFACE
 
@@ -185,34 +303,46 @@ PUBLIC :: Lagrange2D
 !                                              Lagrange2D@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange2D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Construct the `i`th Lagrange polynomial from a Vandermonde matrix
 !
-!# Introduction
+! This function returns the `i`th Lagrange polynomial. The caller
+! supplies the Vandermonde matrix of the interpolation points.
 !
-!- This routine returns the Lagrange polynomial in 2D
-!- User provides the vandermonde matrix
-!- the routine copies vandermonde matrix internally and solves a
-! linear system by using Lapack lib
+! The function solves a linear system with LAPACK. It works on a copy
+! of `v`, so `v` does not change.
+!
+! @note
+! `isVandermonde` tells this function apart from `func_Lagrange2D1`.
+! The function ignores its value.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Lagrange2D_test_1.F90)
+!
+! See also: [[Lagrange2D_:Initiate2]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange2D2(i, v, order, varname1, varname2, &
     & elemType, isVandermonde) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
-    !! ith lagrange polynomial
+    !! index of the polynomial, `1 <= i <= SIZE(v, 1)`
     REAL(DFP), INTENT(IN) :: v(:, :)
-    !! Vandermonde matrix
+    !! Vandermonde matrix of the interpolation points
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! "Triangle" or "Quadrangle"
+    !! element type, `Triangle` or `Quadrangle`
     LOGICAL(LGT), INTENT(IN) :: isVandermonde
-    !! This is just to resolve interface issue
+    !! tells the overloads apart; the routine ignores its value
     TYPE(Lagrange2D_) :: ans
+    !! the `i`th Lagrange polynomial
   END FUNCTION func_Lagrange2D2
 END INTERFACE
 
@@ -224,36 +354,42 @@ END INTERFACE Lagrange2D
 !                                              Lagrange2D@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange2D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Construct the `i`th Lagrange polynomial from an LU decomposition
 !
-!# Introduction
+! This function returns the `i`th Lagrange polynomial. The caller
+! supplies the LU decomposition of the Vandermonde matrix and the pivot
+! indices.
 !
-!- This routine returns the Lagrange polynomial in 2D
-!- User provides the LU deomposition of vandermonde matrix
-!- The LU decomposition should be obtained by calling Lapack lib
-!- The GetLU method should be used to obtain LU decomposition and ipiv
-!- linear system of equations is solved by using Lapack lib
+! Compute the decomposition once with the `GetLU` method. Then reuse it
+! to build all polynomials on the same points.
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Lagrange2D_test_1.F90)
+!
+! See also: [[Lagrange2D_:Initiate3]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange2D3(i, v, order, ipiv, varname1, &
     & varname2, elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
-    !! ith lagrange polynomial
+    !! index of the polynomial, `1 <= i <= SIZE(v, 1)`
     REAL(DFP), INTENT(INOUT) :: v(:, :)
-    !! LU decomposition of Vandermonde matrix
+    !! LU decomposition of the Vandermonde matrix
     INTEGER(I4B), INTENT(IN) :: order
-    !! order of element
+    !! polynomial order
     INTEGER(I4B), INTENT(IN) :: ipiv(:)
-    !! inverse pivoting mapping, compes from LU decomposition
+    !! pivot indices from the LU decomposition, `SIZE(ipiv) = SIZE(v, 1)`
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! "Triangle" or "Quadrangle"
+    !! element type, `Triangle` or `Quadrangle`
     TYPE(Lagrange2D_) :: ans
+    !! the `i`th Lagrange polynomial
   END FUNCTION func_Lagrange2D3
 END INTERFACE
 
@@ -265,30 +401,37 @@ END INTERFACE Lagrange2D
 !                                             Lagrange2D@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange polynomial in 2D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Construct all Lagrange polynomials of an element
 !
-!# Introduction
+! This function returns all Lagrange polynomials of the element in one
+! array. Entry `i` is 1 at point `i` of `xij` and 0 at the other points.
 !
-!- This routine constructs the lagrange polynomial in 2D
-!- It solves a linear system by LU decomposition by using Lapack lib
+! The function builds the Vandermonde matrix of the points and solves a
+! linear system with LAPACK.
+!
+! Examples
+!
+! - [test 2](|classes|Lagrange2D/examples/Lagrange2D_test_2.F90)
+!
+! See also: [[func_Lagrange2D1]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange2D4(xij, order, varname1, varname2, elemType) &
     & RESULT(ans)
     REAL(DFP), INTENT(IN) :: xij(:, :)
-  !! interpolation points in $x_{iJ}$ format
+    !! interpolation points, one point per column
     INTEGER(I4B), INTENT(IN) :: order
-  !! order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-  !! variable varname
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-  !! variable varname
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
-  !! Triangle, Quadrangle
+    !! element type, `Triangle` or `Quadrangle`
     TYPE(Lagrange2D_) :: ans(SIZE(xij, 2))
-  !! Lagrange polynomials in 2D
+    !! the Lagrange polynomials, one per point
   END FUNCTION func_Lagrange2D4
 END INTERFACE
 
@@ -300,32 +443,43 @@ END INTERFACE Lagrange2D
 !                                                Lagrange2D_Pointer@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange polynomial in 2D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Return a pointer to the `i`th Lagrange polynomial
 !
-!# Introduction
+! This function allocates a new `Lagrange2D_` and returns a pointer to
+! it. The polynomial is 1 at point `i` of `xij` and 0 at the other points.
 !
-!- This routine constructs the lagrange polynomial in 2D
-!- It solves a linear system by LU decomposition by using Lapack lib
+! The function builds the Vandermonde matrix of the points and solves a
+! linear system with LAPACK.
+!
+! @note
+! The caller owns the returned pointer. Deallocate it when done.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Lagrange2D_Pointer_test_1.F90)
+!
+! See also: [[func_Lagrange2D1]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange2P1(i, xij, order, varname1, varname2, &
     & elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
-    !! ith lagrange polynomial
+    !! index of the polynomial, `1 <= i <= SIZE(xij, 2)`
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! interpolation points in $x_{iJ}$ format
+    !! interpolation points, one point per column
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! Triangle, Quadrangle
+    !! element type, `Triangle` or `Quadrangle`
     CLASS(Lagrange2D_), POINTER :: ans
-    !! Polynomial in 2D
+    !! pointer to the `i`th Lagrange polynomial
   END FUNCTION func_Lagrange2P1
 END INTERFACE
 
@@ -339,34 +493,44 @@ PUBLIC :: Lagrange2D_Pointer
 !                                                Lagrange2D_Pointer@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange2D_Pointer
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Return a pointer to the `i`th Lagrange polynomial from a
+!   Vandermonde matrix
 !
-!# Introduction
+! This function allocates a new `Lagrange2D_` and returns a pointer to
+! it. You pass the Vandermonde matrix of the interpolation points in `v`.
+! The function copies `v` and solves a linear system with LAPACK.
 !
-!- This routine returns the Lagrange polynomial in 2D
-!- User provides the vandermonde matrix
-!- the routine copies vandermonde matrix internally and solves a
-! linear system by using Lapack lib
+! @note
+! The caller owns the returned pointer. Deallocate it when done.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Lagrange2D_Pointer_test_1.F90)
+!
+! See also: [[func_Lagrange2P1]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange2P2(i, v, order, varname1, varname2, &
     & elemType, isVandermonde) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
-    !! ith lagrange polynomial
+    !! index of the polynomial, `1 <= i <= SIZE(v, 1)`
     REAL(DFP), INTENT(IN) :: v(:, :)
-    !! Vandermonde matrix
+    !! Vandermonde matrix of the interpolation points
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! "Triangle" or "Quadrangle"
+    !! element type, `Triangle` or `Quadrangle`
     LOGICAL(LGT), INTENT(IN) :: isVandermonde
-    !! This is just to resolve interface issue
+    !! tells the overloads apart; the routine ignores its value
     CLASS(Lagrange2D_), POINTER :: ans
+    !! pointer to the `i`th Lagrange polynomial
   END FUNCTION func_Lagrange2P2
 END INTERFACE
 
@@ -378,36 +542,46 @@ END INTERFACE Lagrange2D_Pointer
 !                                                Lagrange2D_Pointer@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange2D_Pointer
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Return a pointer to the `i`th Lagrange polynomial from an LU
+!   decomposition
 !
-!# Introduction
+! This function allocates a new `Lagrange2D_` and returns a pointer to
+! it. You pass the LU decomposition of the Vandermonde matrix in `v` and
+! the pivot indices in `ipiv`. Call `GetLU` to compute both.
 !
-!- This routine returns the Lagrange polynomial in 2D
-!- User provides the LU deomposition of vandermonde matrix
-!- The LU decomposition should be obtained by calling Lapack lib
-!- The GetLU method should be used to obtain LU decomposition and ipiv
-!- linear system of equations is solved by using Lapack lib
+! The function then solves the linear system with LAPACK.
+!
+! @note
+! The caller owns the returned pointer. Deallocate it when done.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Lagrange2D_Pointer_test_1.F90)
+!
+! See also: [[func_Lagrange2P1]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange2P3(i, v, order, ipiv, varname1, &
     & varname2, elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
-    !! ith lagrange polynomial
+    !! index of the polynomial, `1 <= i <= SIZE(v, 1)`
     REAL(DFP), INTENT(INOUT) :: v(:, :)
-    !! LU decomposition of Vandermonde matrix
+    !! LU decomposition of the Vandermonde matrix
     INTEGER(I4B), INTENT(IN) :: order
-    !! order of element
+    !! polynomial order
     INTEGER(I4B), INTENT(IN) :: ipiv(:)
-    !! inverse pivoting mapping, compes from LU decomposition
+    !! pivot indices from the LU decomposition
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! "Triangle" or "Quadrangle"
+    !! element type, `Triangle` or `Quadrangle`
     CLASS(Lagrange2D_), POINTER :: ans
+    !! pointer to the `i`th Lagrange polynomial
   END FUNCTION func_Lagrange2P3
 END INTERFACE
 
