@@ -15,9 +15,12 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 23 Oct 2021
-! summary: This modules is a factory for linear solver
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-23
+! summary: Factory that creates a linear solver for a given engine
+!
+! This module provides [[LinSolverFactory:LinearSolverFactory]].
+! It allocates a linear solver object chosen by the name of the engine.
 
 MODULE LinSolverFactory
 USE AbstractLinSolver_Class, ONLY: AbstractLinSolver_
@@ -34,14 +37,43 @@ PUBLIC :: LinearSolverFactory
 !                                                         LinSolverFactory
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 Aug 2021
-! summary: Returns child of [[AbstractLinSolver_]] based on engine
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-26
+! summary: Returns a new child of [[AbstractLinSolver_]] for an engine
+!
+! This function allocates a linear solver of the type that belongs
+! to `engine` and returns a pointer to it.
+!
+! The supported values of `engine` are:
+!
+! - `"NATIVE_SERIAL"` allocates a `LinSolver_`.
+! - `"LIS_OMP"` allocates a `LinSolverLis_`.
+!
+! For any other value, the function raises an error.
+!
+! The new solver is not initiated. Initiate it, for example with
+! `ImportFromToml`.
+!
+! @note
+! The caller owns the returned pointer. Deallocate it when you no
+! longer need the solver.
+! @endnote
+!
+! Returns:
+!   ans : `CLASS(AbstractLinSolver_), POINTER` - the new solver
+!
+! Examples
+!
+! - [test](|classes|LinSolverFactory/examples/LinearSolverFactory_test_1.F90)
+!
+! See also: [[LinSolver_]], [[LinSolverLis_]]
 
 INTERFACE
   MODULE FUNCTION LinearSolverFactory(engine) RESULT(Ans)
     CHARACTER(*), INTENT(IN) :: engine
+    !! name of the engine, `"NATIVE_SERIAL"` or `"LIS_OMP"`
     CLASS(AbstractLinSolver_), POINTER :: ans
+    !! pointer to the newly allocated solver
   END FUNCTION LinearSolverFactory
 END INTERFACE
 
