@@ -67,11 +67,20 @@ CONTAINS
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-03-07
-! summary:  Copy
+! summary:  Copies a face
+! Copies the nodes and the id of `obj2` into `obj1`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/FaceData_Initiate_test_1.F90)
+!
+! See also: [[FaceData_Initiate]]
 
 SUBROUTINE FaceData_Copy(obj1, obj2)
   TYPE(FaceData_), INTENT(INOUT) :: obj1
+  !! face that receives the copy
   TYPE(FaceData_), INTENT(IN) :: obj2
+  !! face to copy
 
   obj1%VALUE = obj2%VALUE
   obj1%id = obj2%id
@@ -83,10 +92,18 @@ END SUBROUTINE FaceData_Copy
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  Deallocate tree data
+! summary:  Resets a face to its default values
+! Sets all nodes and the id of the face to 0.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/FaceData_Initiate_test_1.F90)
+!
+! See also: [[FaceData_Initiate]]
 
 SUBROUTINE FaceData_Deallocate(obj)
   TYPE(FaceData_), INTENT(INOUT) :: obj
+  !! face to reset
   obj%VALUE = 0
   obj%id = 0
 END SUBROUTINE FaceData_Deallocate
@@ -97,12 +114,21 @@ END SUBROUTINE FaceData_Deallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  Display data
+! summary:  Displays the nodes of a face
+! Writes the nodes of the face.
+! The title is `msg` followed by the face id in parentheses.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/FaceData_Initiate_test_1.F90)
 
 SUBROUTINE FaceData_Display(obj, msg, unitno)
   TYPE(FaceData_), INTENT(IN) :: obj
+  !! face to display
   CHARACTER(*), INTENT(IN) :: msg
+  !! title written before the nodes
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+  !! unit to write to; if absent, `Display` uses its default unit
   CALL Display(obj%VALUE, msg//"("//tostring(obj%id)//"):", unitno=unitno)
 END SUBROUTINE FaceData_Display
 
@@ -112,12 +138,27 @@ END SUBROUTINE FaceData_Display
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  Lesser than
+! summary:  Tests if a face is less than another face
+! Returns `.TRUE.` if the first node of `obj` is less than the first node
+! of `obj2`.
+! The other nodes and the id are not compared.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - result of the test
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/FaceData_Initiate_test_1.F90)
+!
+! See also: [[FaceData_eq]]
 
 FUNCTION FaceData_lt(obj, obj2) RESULT(ans)
   TYPE(FaceData_), INTENT(IN) :: obj
+  !! left face
   TYPE(FaceData_), INTENT(IN) :: obj2
+  !! right face
   LOGICAL(LGT) :: ans
+  !! `.TRUE.` if the first node of `obj` is less than that of `obj2`
   ans = obj%VALUE(1) .LT. obj2%VALUE(1)
 END FUNCTION FaceData_lt
 
@@ -127,12 +168,27 @@ END FUNCTION FaceData_lt
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  equality
+! summary:  Tests if two faces are equal
+! Returns `.TRUE.` if all nodes of `obj` equal those of `obj2`.
+! The order of the nodes matters.
+! The id is not compared.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - result of the test
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/FaceData_Initiate_test_1.F90)
+!
+! See also: [[FaceData_lt]]
 
 FUNCTION FaceData_eq(obj, obj2) RESULT(ans)
   TYPE(FaceData_), INTENT(IN) :: obj
+  !! left face
   TYPE(FaceData_), INTENT(IN) :: obj2
+  !! right face
   LOGICAL(LGT) :: ans
+  !! `.TRUE.` if all nodes are equal
   ans = ALL(obj%VALUE .EQ. obj2%VALUE)
 END FUNCTION FaceData_eq
 
@@ -142,11 +198,29 @@ END FUNCTION FaceData_eq
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  Initiate the data
+! summary:  Sets the nodes of a face
+! Sets the first `SIZE(VALUE)` nodes of the face to `VALUE`.
+! The other nodes and the id are not changed.
+! A triangle face needs three nodes, so its fourth node stays 0.
+!
+! The generic names `Initiate` and `ASSIGNMENT(=)` both call this routine.
+! Hence `obj = VALUE` does the same as `CALL Initiate(obj, VALUE)`.
+!
+! @note
+! `VALUE` can have at most 4 entries.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/FaceData_Initiate_test_1.F90)
+!
+! See also: [[FaceData_Pointer]], [[FaceData_Copy]]
 
 SUBROUTINE FaceData_Initiate(obj, VALUE)
   TYPE(FaceData_), INTENT(INOUT) :: obj
+  !! face to set
   INTEGER(I4B), INTENT(IN) :: VALUE(:)
+  !! node numbers of the face, 3 or 4 entries
 
   ! internal variables
   INTEGER(I4B) :: ii
@@ -161,11 +235,29 @@ END SUBROUTINE FaceData_Initiate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  FaceData_Pointer
+! summary:  Returns a pointer to a new face
+! Allocates a new face, sets its nodes to `VALUE` and returns a pointer
+! to it.
+! The id of the new face has its default value, 0.
+!
+! @note
+! The caller owns the new face and must deallocate it.
+! @endnote
+!
+! Returns:
+!   ans : TYPE(`FaceData_`), POINTER - the new face
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/FaceData_Initiate_test_1.F90)
+!
+! See also: [[FaceData_Initiate]]
 
 FUNCTION FaceData_Pointer(VALUE) RESULT(ans)
   INTEGER(I4B), INTENT(IN) :: VALUE(:)
+  !! node numbers of the face, 3 or 4 entries
   TYPE(FaceData_), POINTER :: ans
+  !! pointer to the new face
   ALLOCATE (ans)
   CALL FaceData_Initiate(ans, VALUE)
 END FUNCTION FaceData_Pointer
@@ -176,11 +268,19 @@ END FUNCTION FaceData_Pointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  Initiate the data
+! summary:  Sets the id of a face
+! Sets the id of `obj` to `id`.
+! The nodes are not changed.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/FaceData_Initiate_test_1.F90)
 
 SUBROUTINE FaceData_SetID(obj, id)
   TYPE(FaceData_), INTENT(INOUT) :: obj
+  !! face to change
   INTEGER(I4B), INTENT(IN) :: id
+  !! new id of the face
   obj%id = id
 END SUBROUTINE FaceData_SetID
 

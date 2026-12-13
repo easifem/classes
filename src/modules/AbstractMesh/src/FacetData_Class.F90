@@ -54,9 +54,9 @@ TYPE FacetData_
   INTEGER(I4B) :: slaveLocalFacetID = 0
     !! slave facet ID in slave cell
   INTEGER(I4B) :: elementType = 0
-  !! INTERNAL_ELEMENT
-  !! BOUNDARY_ELEMENT
-  !! DOMAIN_BOUNDARY_ELEMENT
+  !! `INTERNAL_ELEMENT`
+  !! `BOUNDARY_ELEMENT`
+  !! `DOMAIN_BOUNDARY_ELEMENT`
 END TYPE FacetData_
 
 !----------------------------------------------------------------------------
@@ -88,10 +88,9 @@ END TYPE InternalFacetData_
 !
 !# Introduction
 !
-! DomainFacet elements are those boundary elements which are located
-! on the boundary of the domain. Ofcourse domainFacet elements are
-! located on the mesh Boundary with only difference that these elements do
-! not have slaveCellNumber
+! A `domainFacet` element is a boundary element on the boundary of
+! the domain. It also lies on the mesh boundary, but it has no
+! `slaveCellNumber`.
 
 TYPE BoundaryFacetData_
   INTEGER(I4B) :: masterCellNumber = 0
@@ -111,17 +110,32 @@ CONTAINS
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-04-14
-! summary: Display the instance of InternalFacetData
+! summary: Sets the data of a facet
+!
+! Sets the components of `obj` that are present in the call.
+! Components whose argument is absent keep their values.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/FacetData_SetParam_test_1.F90)
+!
+! See also: [[FacetData_GetParam]]
 
 SUBROUTINE FacetData_SetParam(obj, elementType, masterCellNumber, &
                               slaveCellNumber, masterLocalFacetID, &
                               slaveLocalFacetID)
   CLASS(FacetData_), INTENT(INOUT) :: obj
+  !! facet data to update
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: elementType
+  !! element type, for example `INTERNAL_ELEMENT`
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: masterCellNumber
+  !! number of the master cell
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: slaveCellNumber
+  !! number of the slave cell
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: masterLocalFacetID
+  !! local facet number in the master cell
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: slaveLocalFacetID
+  !! local facet number in the slave cell
 
   IF (PRESENT(elementType)) obj%elementType = elementType
   IF (PRESENT(masterCellNumber)) obj%masterCellNumber = masterCellNumber
@@ -136,17 +150,31 @@ END SUBROUTINE FacetData_SetParam
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-04-14
-! summary: Display the instance of InternalFacetData
+! summary: Gets the data of a facet
+!
+! Returns the components of `obj` for the arguments that are present.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/FacetData_SetParam_test_1.F90)
+!
+! See also: [[FacetData_SetParam]]
 
 SUBROUTINE FacetData_GetParam(obj, elementType, masterCellNumber, &
                               slaveCellNumber, masterLocalFacetID, &
                               slaveLocalFacetID)
   CLASS(FacetData_), INTENT(IN) :: obj
+  !! facet data
   INTEGER(I4B), OPTIONAL, INTENT(OUT) :: elementType
+  !! element type, for example `INTERNAL_ELEMENT`
   INTEGER(I4B), OPTIONAL, INTENT(OUT) :: masterCellNumber
+  !! number of the master cell
   INTEGER(I4B), OPTIONAL, INTENT(OUT) :: slaveCellNumber
+  !! number of the slave cell
   INTEGER(I4B), OPTIONAL, INTENT(OUT) :: masterLocalFacetID
+  !! local facet number in the master cell
   INTEGER(I4B), OPTIONAL, INTENT(OUT) :: slaveLocalFacetID
+  !! local facet number in the slave cell
 
   IF (PRESENT(elementType)) elementType = obj%elementType
   IF (PRESENT(masterCellNumber)) masterCellNumber = obj%masterCellNumber
@@ -161,12 +189,23 @@ END SUBROUTINE FacetData_GetParam
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-04-14
-! summary: Display the instance of InternalFacetData
+! summary: Displays the data of a facet
+!
+! Prints `msg`, then the element type, the master and slave cell numbers
+! and the master and slave local facet numbers.
+! It prints the element type as a name, for example
+! `INTERNAL_FACET_ELEMENT`.
+! It prints an unknown type as `UNKNOWN_FACET_ELEMENT`.
+!
+! See also: [[FacetData_Display_Filter]]
 
 SUBROUTINE FacetData_Display(obj, msg, unitno)
   CLASS(FacetData_), INTENT(IN) :: obj
+  !! facet data
   CHARACTER(*), INTENT(IN) :: msg
+  !! title printed first
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+  !! unit number of the output; default is the standard output
 
   CALL Display(TRIM(msg), unitno=unitno)
 
@@ -198,13 +237,29 @@ END SUBROUTINE FacetData_Display
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-04-14
-! summary: Display the instance of InternalFacetData
+! summary: Displays the data of a facet when the filter is valid
+!
+! Calls [[FacetData_Display]] when `filter` is `INTERNAL_ELEMENT`,
+! `BOUNDARY_ELEMENT` or `DOMAIN_BOUNDARY_ELEMENT`.
+! For any other `filter`, it prints nothing.
+!
+! @note
+! The routine does not compare `filter` with the element type of `obj`.
+! Use [[FacetData_Iselement]] for that check.
+! @endnote
+!
+! See also: [[FacetData_Display]], [[FacetData_Iselement]]
 
 SUBROUTINE FacetData_Display_Filter(obj, filter, msg, unitno)
   CLASS(FacetData_), INTENT(IN) :: obj
+  !! facet data
   INTEGER(I4B), INTENT(IN) :: filter
+  !! element type: `INTERNAL_ELEMENT`, `BOUNDARY_ELEMENT` or
+  !! `DOMAIN_BOUNDARY_ELEMENT`
   CHARACTER(*), INTENT(IN) :: msg
+  !! title printed first
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+  !! unit number of the output; default is the standard output
 
   SELECT CASE (filter)
   CASE (INTERNAL_ELEMENT)
@@ -223,12 +278,25 @@ END SUBROUTINE FacetData_Display_Filter
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-04-14
-! summary: Display the instance of InternalFacetData
+! summary: Checks the element type of a facet
+!
+! Returns `.TRUE.` when the element type of `obj` equals `filter`.
+! The function is elemental, so `obj` can be an array.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - `.TRUE.` if `obj%elementType` equals `filter`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/FacetData_SetParam_test_1.F90)
 
 PURE ELEMENTAL FUNCTION FacetData_Iselement(obj, filter) RESULT(ans)
   CLASS(FacetData_), INTENT(IN) :: obj
+  !! facet data
   INTEGER(I4B), INTENT(IN) :: filter
+  !! element type, for example `INTERNAL_ELEMENT`
   LOGICAL(LGT) :: ans
+  !! `.TRUE.` if the element type of `obj` is `filter`
   ans = obj%elementType .EQ. filter
 END FUNCTION FacetData_Iselement
 
@@ -237,13 +305,19 @@ END FUNCTION FacetData_Iselement
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 13 April 2022
-! summary: Display the instance of InternalFacetData
+! date: 2022-04-13
+! summary: Displays the data of an internal facet
+!
+! Prints `msg`, then the element type `INTERNAL_ELEMENT`, the master and
+! slave cell numbers and the master and slave local facet numbers.
 
 SUBROUTINE InternalFacetData_Display(obj, msg, unitno)
   CLASS(InternalFacetData_), INTENT(IN) :: obj
+  !! internal facet data
   CHARACTER(*), INTENT(IN) :: msg
+  !! title printed first
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+  !! unit number of the output; default is the standard output
 
   CALL Display(TRIM(msg), unitno=unitno)
   CALL Display("elementType: INTERNAL_ELEMENT", unitno=unitno)
@@ -262,13 +336,22 @@ END SUBROUTINE InternalFacetData_Display
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 13 April 2022
-! summary: Display the instance of DomainFacetData_
+! date: 2022-04-13
+! summary: Displays the data of a boundary facet
+!
+! Prints `msg`, then the element type, the master cell number and the
+! master local facet number.
+! It prints the element type as `INTERNAL_ELEMENT`, `BOUNDARY_ELEMENT`
+! or `DOMAIN_BOUNDARY_ELEMENT`.
+! For any other type, it prints no element type line.
 
 SUBROUTINE BoundaryFacetData_Display(obj, msg, unitno)
   CLASS(BoundaryFacetData_), INTENT(IN) :: obj
+  !! boundary facet data
   CHARACTER(*), INTENT(IN) :: msg
+  !! title printed first
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+  !! unit number of the output; default is the standard output
 
   CALL Display(TRIM(msg), unitno=unitno)
   SELECT CASE (obj%elementType)
