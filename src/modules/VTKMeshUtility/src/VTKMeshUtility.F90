@@ -17,27 +17,32 @@
 
 !> author: Shion Shimizu
 ! date: 2026-10-24
-! summary: Build VTK unstructured grid data from mesh, FEDOF, and fields
+! summary: Builds VTK unstructured grid data from a mesh, FEDOF and fields
 !
-! This module converts easifem data to the arrays of a VTK unstructured
-! grid, which are used by VTK writers (VtkHDF5File_, etc.):
+! This module converts EASIFEM data into the arrays of a VTK
+! unstructured grid. The VTK writers, such as `VtkHDF5File_`, use them.
+! The arrays are:
 !
-! - points(3, nPoints): coordinates of points
-! - connectivity(:): zero based point ids, VTK local node ordering
-! - offsets(0:nCells): offsets(i) is the end of cell i in connectivity
-! - types(nCells): VTK cell types
+! - `points(3, nPoints)`: coordinates of the points.
+! - `connectivity(:)`: zero based point ids of the cells, in VTK node
+!   order.
+! - `offsets(nCells + 1)`: the point ids of cell `i` are
+!   `connectivity(offsets(i) + 1 : offsets(i + 1))`.
+! - `types(nCells)`: VTK cell types.
 !
-! Two kinds of grids are supported:
+! The module supports two kinds of grids.
 !
-! - Linear grid: the points are the nodes of the mesh, and the cells
-!   are the (geometric) elements of the mesh. Point data are the
-!   vertex DOFs of the fields.
-! - Lagrange grid: each cell has its own (not shared) Lagrange
-!   interpolation points of the order of FEDOF (equidistance points).
-!   The field is evaluated at these points by using the shape
-!   functions of FEDOF. Therefore, any FEDOF (Lagrange, hierarchical,
-!   etc.) is supported, and higher order solutions are visualized with
-!   higher order (Lagrange) VTK cells.
+! - Linear grid. The points are the nodes of the mesh. The cells are
+!   the elements of the mesh. Point data are the vertex DOFs of a field.
+! - Lagrange grid. Each cell has its own Lagrange points, which are
+!   equidistant and have the order of the FEDOF. Neighbouring cells do
+!   not share points. The shape functions of the FEDOF give the field
+!   at these points. Hence any FEDOF works, for example Lagrange or
+!   hierarchical. Higher order VTK Lagrange cells show a higher order
+!   solution.
+!
+! See also: [[VTKGetLinearGrid]], [[VTKGetLagrangeGrid]],
+! [[VTKGetVertexValues]], [[VTKGetLagrangeValues]], [[VTKGetFieldCompo]]
 
 MODULE VTKMeshUtility
 USE AbstractMesh_Class, ONLY: AbstractMesh_
@@ -63,54 +68,33 @@ PUBLIC :: VTKGetFieldCompo
 ! date: 2026-10-24
 ! summary: VTK unstructured grid from the nodes and elements of a mesh
 !
-! The points are all the nodes of the mesh in local node order.
-! The cells are the active elements of the mesh. The VTK cell type and
-! node ordering are obtained from GetVTKElementType_ (easifemBase).
-! Inactive elements are skipped. Meshes with different element types
-! are supported.
+! This routine builds the VTK grid of a mesh.
+! The points are all the nodes of the mesh, in local node order.
+! The cells are the active elements of the mesh.
+! The routine skips inactive elements.
+! The mesh may hold elements of different types.
+!
+! The routine takes the VTK cell type and node order of each element
+! from its element type. It reallocates all output arrays.
+! The coordinates not stored in the mesh, such as `z` in 2D, are zero.
+! The point ids are zero based.
+!
+! If an element has no VTK cell type, the routine raises an error and
+! returns.
+!
+! @note
+! `nCells` is the number of active elements. It can be smaller than
+! the number of elements in the mesh.
+! @endnote
 !
 ! Formula:
-!
-! The point ids of cell \(i\) are
-!
-! $$ \text{connectivity}(\text{offsets}(i)+1:\text{offsets}(i+1)) $$
+!   The point ids of cell `i` are
+!   $$ \text{connectivity}(\text{offsets}(i)+1 : \text{offsets}(i+1)) $$
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-! USE FEMesh_Class, ONLY: FEMesh_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: INT8
-! USE HDF5File_Class, ONLY: HDF5File_
-! USE Test_Method, ONLY: OK
-! USE VTKMeshUtility, ONLY: VTKGetLinearGrid
-! IMPLICIT NONE
-! TYPE(HDF5File_) :: meshfile
-! TYPE(FEMesh_) :: amesh
-! REAL(DFP), ALLOCATABLE :: points(:, :)
-! INTEGER(I4B), ALLOCATABLE :: connectivity(:), offsets(:)
-! INTEGER(INT8), ALLOCATABLE :: types(:)
-! CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-! CALL meshfile%Initiate(fileName="./meshdata/small_tri3_mesh.h5", &
-!                        MODE="READ")
-! CALL meshfile%OPEN()
-! CALL amesh%Initiate(hdf5=meshfile, dim=2)
-! CALL VTKGetLinearGrid(mesh=amesh, points=points, &
-!                       connectivity=connectivity, offsets=offsets, &
-!                       types=types)
-! CALL OK(SIZE(points, 2) .EQ. amesh%GetTotalNodes(), "nPoints")
-! CALL OK(SIZE(types) .EQ. amesh%GetTotalElements(), "nCells")
-! CALL OK(ALL(types .EQ. 5_INT8), "VTK_TRIANGLE")
-! CALL OK(offsets(SIZE(offsets)) .EQ. SIZE(connectivity), "offsets")
-! CALL amesh%DEALLOCATE()
-! CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|VTKMeshUtility/examples/VTKGetLinearGrid_test_1.F90)
+! - [test 2](|classes|VTKMeshUtility/examples/VTKGetLinearGrid_test_2.F90)
 !
 ! See also: [[VTKGetLagrangeGrid]], [[VTKGetVertexValues]]
 
@@ -118,18 +102,16 @@ INTERFACE
   MODULE SUBROUTINE VTKGetLinearGrid(mesh, points, connectivity, &
                                      offsets, types)
     CLASS(AbstractMesh_), INTENT(INOUT) :: mesh
-    !! mesh
+    !! mesh, its nodes become the points
     REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: points(:, :)
-    !! coordinates of points, shape (3, nPoints)
-    !! SIZE(points) = (3, nPoints)
+    !! coordinates of the points, `SIZE(points) = (3, nPoints)`
     INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: connectivity(:)
-    !! zero based point ids of cells
+    !! zero based point ids of the cells
     INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: offsets(:)
-    !! offsets of cells in connectivity, size nCells + 1
-    !! SIZE(offsets) = nCells + 1, offsets(1) = 0
+    !! end of each cell in `connectivity`
+    !! `SIZE(offsets) = nCells + 1`, `offsets(1) = 0`
     INTEGER(INT8), ALLOCATABLE, INTENT(INOUT) :: types(:)
-    !! VTK cell types, size nCells
-    !! SIZE(types) = nCells
+    !! VTK cell types, `SIZE(types) = nCells`
   END SUBROUTINE VTKGetLinearGrid
 END INTERFACE
 
@@ -139,65 +121,35 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2026-10-24
-! summary: VTK unstructured grid of Lagrange cells from FEDOF
+! summary: VTK unstructured grid of Lagrange cells from a FEDOF
 !
-! For each active element of the mesh of fedof:
+! This routine builds a VTK grid with one Lagrange cell for each active
+! element of the mesh of `fedof`. The order of a cell is the cell order
+! of `fedof`. The routine reallocates all output arrays.
 !
-! 1. The cell order \(p\) is obtained from fedof%GetCellOrder.
-! 2. The VTK cell type and node ordering for the topology and order
-!    are obtained from GetVTKElementTypeFromTopology_ (easifemBase),
-!    e.g., VTK_QUADRATIC_TRIANGLE for a triangle with \(p=2\), and
-!    VTK_LAGRANGE_QUADRILATERAL for a quadrangle with \(p \ge 3\).
-! 3. The equidistance interpolation points of order \(p\) are
-!    computed in the reference element and mapped to the physical
-!    element by using the shape functions of geofedof.
+! For each active element, the routine does the following.
 !
-! The points are not shared between cells (discontinuous grid). The
-! same loop is used in [[VTKGetLagrangeValues]], so the values
-! computed there match the points computed here.
+! 1. It reads the cell order `p` from `fedof`.
+! 2. It picks the VTK cell type and node order from the element
+!    topology and `p`. For example, a triangle with `p = 2` gives
+!    `VTK_QUADRATIC_TRIANGLE`.
+! 3. It computes the equidistant Lagrange points of order `p` in the
+!    reference element.
+! 4. It maps these points to the physical element with the shape
+!    functions of `geofedof`.
 !
-! An error is raised if a VTK cell type is not available for a
-! topology and order (e.g., triangle with \(p \ge 3\)).
+! Cells do not share points, so the grid is discontinuous.
+! The point order is the same as in [[VTKGetLagrangeValues]]. Hence the
+! values computed there match the points computed here.
+!
+! If no VTK cell type exists for a topology and order, the routine
+! raises an error and returns. For example, a triangle with `p >= 3`
+! has no VTK cell type.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: INT8
-! USE ScalarField_Class, ONLY: ScalarField_
-! USE Test_Method, ONLY: OK
-! USE VTKMeshUtility, ONLY: VTKGetLagrangeGrid
-! IMPLICIT NONE
-! CHARACTER(*), PARAMETER :: tomlFileName = "VtkHDF5File_test.toml"
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_) :: fedof, geofedof
-! TYPE(ScalarField_) :: u
-! REAL(DFP), ALLOCATABLE :: points(:, :)
-! INTEGER(I4B), ALLOCATABLE :: connectivity(:), offsets(:)
-! INTEGER(INT8), ALLOCATABLE :: types(:)
-! CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-! CALL dom%ImportFromToml(fileName=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       fileName=tomlFileName, tomlName="u")
-! CALL VTKGetLagrangeGrid(fedof=fedof, geofedof=geofedof, &
-!                         points=points, connectivity=connectivity, &
-!                         offsets=offsets, types=types)
-! ! order 2 triangle: VTK_QUADRATIC_TRIANGLE with 6 points
-! CALL OK(ALL(types .EQ. 22_INT8), "VTK_QUADRATIC_TRIANGLE")
-! CALL OK(SIZE(points, 2) .EQ. 6 * SIZE(types), "nPoints")
-! CALL u%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|VTKMeshUtility/examples/VTKGetLagrangeGrid_test_1.F90)
+! - [test 2](|classes|VTKMeshUtility/examples/VTKGetLagrangeGrid_test_2.F90)
 !
 ! See also: [[VTKGetLagrangeValues]], [[VTKGetLinearGrid]]
 
@@ -205,20 +157,18 @@ INTERFACE
   MODULE SUBROUTINE VTKGetLagrangeGrid(fedof, geofedof, points, &
                                        connectivity, offsets, types)
     CLASS(FEDOF_), INTENT(INOUT) :: fedof
-    !! FEDOF of the field
+    !! FEDOF of the field, it sets the cell order
     CLASS(FEDOF_), INTENT(INOUT) :: geofedof
-    !! FEDOF of the geometry
+    !! FEDOF of the geometry, it maps points to the physical element
     REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: points(:, :)
-    !! coordinates of points, shape (3, nPoints)
-    !! SIZE(points) = (3, nPoints)
+    !! coordinates of the points, `SIZE(points) = (3, nPoints)`
     INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: connectivity(:)
-    !! zero based point ids of cells
+    !! zero based point ids of the cells
     INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: offsets(:)
-    !! offsets of cells in connectivity, size nCells + 1
-    !! SIZE(offsets) = nCells + 1, offsets(1) = 0
+    !! end of each cell in `connectivity`
+    !! `SIZE(offsets) = nCells + 1`, `offsets(1) = 0`
     INTEGER(INT8), ALLOCATABLE, INTENT(INOUT) :: types(:)
-    !! VTK cell types, size nCells
-    !! SIZE(types) = nCells
+    !! VTK cell types, `SIZE(types) = nCells`
   END SUBROUTINE VTKGetLagrangeGrid
 END INTERFACE
 
@@ -230,27 +180,37 @@ END INTERFACE
 ! date: 2026-10-24
 ! summary: Values of a nodal field at the points of the linear grid
 !
-! The first nPoints DOFs (vertex DOFs, in local node order of the mesh)
-! of the field are returned. This is consistent with the points of
-! [[VTKGetLinearGrid]].
+! This routine returns the vertex values of a field. They match the
+! points of [[VTKGetLinearGrid]]. The routine takes the first `nPoints`
+! DOFs of the field, which are the vertex DOFs in local node order.
 !
-! - ScalarField_: values(1, nPoints)
-! - VectorField_: values(3, nPoints), missing components are zero
+! - For a `ScalarField_`, `values` has one row.
+! - For a `VectorField_`, `values` has three rows. Missing components
+!   are zero.
 !
-! An error is raised for other field types.
+! For other field types, the routine raises an error and returns.
+! It also raises an error when the field has fewer than `nPoints` DOFs.
+!
+! @note
+! Use the number of points of the grid as `nPoints`. The field must
+! live on the mesh of that grid.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|VTKMeshUtility/examples/VTKGetVertexValues_test_1.F90)
 !
 ! See also: [[VTKGetLinearGrid]], [[VTKGetFieldCompo]]
-! (an example is given in VtkHDF5File_Class, WritePointData)
 
 INTERFACE
   MODULE SUBROUTINE VTKGetVertexValues(field, nPoints, values)
     CLASS(AbstractNodeField_), INTENT(INOUT) :: field
-    !! nodal field (ScalarField_ or VectorField_)
+    !! nodal field, `ScalarField_` or `VectorField_`
     INTEGER(I4B), INTENT(IN) :: nPoints
-    !! number of points
+    !! number of points of the linear grid
     REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: values(:, :)
-    !! values, shape (ncomp, nPoints)
-    !! SIZE(values) = (ncomp, nPoints)
+    !! values at the points, `SIZE(values) = (ncomp, nPoints)`
+    !! `ncomp` is 1 for a scalar field and 3 for a vector field
   END SUBROUTINE VTKGetVertexValues
 END INTERFACE
 
@@ -262,25 +222,39 @@ END INTERFACE
 ! date: 2026-10-24
 ! summary: Values of a nodal field at the points of the Lagrange grid
 !
-! The field is evaluated at the equidistance interpolation points of
-! each active cell (see [[VTKGetLagrangeGrid]]) by using the shape
-! functions of field%fedof:
+! This routine evaluates a field at the Lagrange points of each active
+! cell. These are the points of [[VTKGetLagrangeGrid]], in the same
+! order. The routine uses the shape functions of the FEDOF of `field`.
 !
-! $$ u(\xi_k) = \sum_{I} N^I(\xi_k) u_I $$
+! - For a `ScalarField_`, `values` has one row.
+! - For a `VectorField_`, `values` has three rows. Missing components
+!   are zero.
 !
-! - ScalarField_: values(1, nPoints)
-! - VectorField_: values(3, nPoints), missing components are zero
+! If `field` has no FEDOF or no geometry FEDOF, the routine raises an
+! error and returns. It does the same for other field types.
+!
+! @note
+! Build the grid with the `fedof` and `geofedof` of the same field.
+! Then the columns of `values` match the columns of `points`.
+! @endnote
+!
+! Formula:
+!   The value at a Lagrange point $\xi_k$ is
+!   $$ u(\xi_k) = \sum_{I} N^I(\xi_k) u_I $$
+!
+! Examples
+!
+! - [test 1](|classes|VTKMeshUtility/examples/VTKGetLagrangeValues_test_1.F90)
 !
 ! See also: [[VTKGetLagrangeGrid]], [[VTKGetFieldCompo]]
-! (an example is given in VtkHDF5File_Class, WritePointData)
 
 INTERFACE
   MODULE SUBROUTINE VTKGetLagrangeValues(field, values)
     CLASS(AbstractNodeField_), INTENT(INOUT) :: field
-    !! nodal field (ScalarField_ or VectorField_)
+    !! nodal field, `ScalarField_` or `VectorField_`
     REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: values(:, :)
-    !! values, shape (ncomp, nPoints)
-    !! SIZE(values) = (ncomp, nPoints)
+    !! values at the points, `SIZE(values) = (ncomp, nPoints)`
+    !! `ncomp` is 1 for a scalar field and 3 for a vector field
   END SUBROUTINE VTKGetLagrangeValues
 END INTERFACE
 
@@ -292,11 +266,16 @@ END INTERFACE
 ! date: 2026-10-24
 ! summary: Number of VTK components of a nodal field
 !
-! Returns 1 for ScalarField_, 3 for VectorField_, and 0 for the field
-! types which are not supported by VTK writers.
+! This function returns the number of components that a VTK writer
+! uses for a field. It returns 1 for a `ScalarField_` and 3 for a
+! `VectorField_`. It returns 0 for any other field type.
 !
 ! Returns:
-!   ans : INTEGER(I4B) - number of components (0, 1, or 3)
+!   ans : INTEGER(I4B) - number of components, 0, 1 or 3
+!
+! Examples
+!
+! - [test 1](|classes|VTKMeshUtility/examples/VTKGetFieldCompo_test_1.F90)
 !
 ! See also: [[VTKGetVertexValues]], [[VTKGetLagrangeValues]]
 
