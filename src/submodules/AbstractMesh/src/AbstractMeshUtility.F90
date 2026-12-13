@@ -23,7 +23,7 @@ USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 USE ElemData_Class, ONLY: ElemData_
 USE ElemData_Class, ONLY: ElemDataPointer_
-USE ElemData_Class, ONLY: TypeElem
+USE ElemData_Class, ONLY: TypeElem => TypeElemdataOpt
 USE ElemData_Class, ONLY: DOMAIN_BOUNDARY_ELEMENT
 USE ElemData_Class, ONLY: INTERNAL_ELEMENT
 USE ElemData_Class, ONLY: ElemData_GetGlobalFaces

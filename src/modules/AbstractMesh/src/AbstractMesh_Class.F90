@@ -35,18 +35,18 @@ USE ElemDataBinaryTree_Class, ONLY: ElemDataBinaryTree_
 USE ElemDataList_Class, ONLY: ElemDataList_
 USE ExceptionHandler_Class, ONLY: e
 USE FacetData_Class, ONLY: FacetData_
-USE Files, ONLY: HDF5File_
-USE files, ONLY: VTKFile_
 USE GlobalData, ONLY: DFP, I4B, LGT
 USE GlobalData, ONLY: INT8
-USE Kdtree2_Module, ONLY: Kdtree2_, Kdtree2Result_
-USE NodeData_Class, ONLY: NodeData_, NodeDataPointer_
+USE HDF5File_Class, ONLY: HDF5File_
+USE Kdtree2_Module, ONLY: Kdtree2_
+USE Kdtree2_Module, ONLY: Kdtree2Result_
+USE NodeData_Class, ONLY: NodeData_
+USE NodeData_Class, ONLY: NodeDataPointer_
 USE NodeDataBinaryTree_Class, ONLY: NodeDataBinaryTree_
 USE NodeDataList_Class, ONLY: NodeDataList_
 USE String_Class, ONLY: String
-
+USE VTKFile_Class, ONLY: VTKFile_
 IMPLICIT NONE
-
 PRIVATE
 
 PUBLIC :: AbstractMesh_
