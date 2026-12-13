@@ -19,25 +19,25 @@
 ! date: 2021-05-02
 ! summary: Abstract base type for files
 !
-! The development of this module is inspired from the
-! `FileType_Base.F90` of Futility package. The original source is
-! located at
+! This module defines `AbstractFile_`, the base type of all file types.
+! The extended types are, for example, [[FortranFile_]], [[HDF5File_]],
+! and [[XMLFile_]].
+!
+! `AbstractFile_` stores the path, name, and extension of a file.
+! It also stores the state of the file. The state tells whether the
+! file is open, and whether it has read or write access.
+! The module provides methods to get and set all these values.
+!
+! The extended types implement `Open`, `Close`, and `Delete`.
+! The module declares them as deferred bindings.
+!
+! The module follows the `FileType_Base.F90` of the Futility package.
+! Its source is at
 ! https://github.com/CASL/Futility/blob/master/src/FileType_Base.F90.
-!
-! The original code has been modified as per the code-standard of
-! easifem library.
-!
-! AbstractFile_ is an abstract type, so it has no specific
-! implementation. It exists only to provide a base for the extended
-! types (for example [[FortranFile_]], [[HDF5File_]], and
-! [[XMLFile_]]). It stores the path, name, and extension of a file,
-! and some basic attributes of a file, such as whether or not it is
-! open and whether it is open for reading or writing. Methods to get
-! and set all these attributes are also provided. Open, Close, and
-! Delete are deferred and implemented by the extended types.
+! We adapted it to the code standard of the easifem library.
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 
 MODULE AbstractFile_Class
 USE ExceptionHandler_Class, ONLY: e
@@ -61,29 +61,33 @@ PUBLIC :: AbstractFileDeallocate
 ! date: 2021-05-02
 ! summary: Abstract file type, base of all file types
 !
-! The full name of the file is made of three parts: path, fileName,
-! and ext (which starts with a dot, for example `.txt`). How the full
-! name is built from these parts depends on the extended type; for
-! example [[FortranFile_]] uses `path // fileName // ext`, where path
-! ends with the directory separator (for example `./`). The lengths
-! of these parts (without trailing blanks) are stored in pathlen,
-! fnamelen, and extlen.
+! The full name of a file has three parts: `path`, `fileName`, and
+! `ext`. The extension starts with a dot, for example `.txt`. The
+! extended type decides how the parts form the full name. For
+! example, [[FortranFile_]] uses `path // fileName // ext`. There the
+! path ends with the directory separator, for example `./`. The
+! components `pathlen`, `fnamelen`, and `extlen` hold the lengths of
+! the parts without trailing blanks.
 !
-! The logical components store the state of the file: openstat (the
-! file is open), EOFstat (the end of file has been reached), readstat
-! and writestat (the file has read and write access). The path, name,
-! extension, read status, and write status can be changed only while
-! the file is not open.
+! Four logical components hold the state of the file.
+! `openstat` is true if the file is open.
+! `EOFstat` is true at the end of the file.
+! `readstat` and `writestat` are true if the file has read or write
+! access.
 !
-! The type has no default initialization method; extended types set
-! the components with the Set methods (for example in Initiate) and
-! reset them with [[AbstractFileDeallocate]].
+! In a debug build, some Set methods raise an error for an open file.
+! These are the methods for the path, name, extension, read status,
+! and write status.
 !
-! Open, Close, and Delete are deferred bindings, see [[obj_Open]],
-! [[obj_Close]], and [[obj_Delete]].
+! The type has no initialization method of its own. Extended types
+! set the components with the Set methods, often in `Initiate`.
+! [[AbstractFileDeallocate]] resets them.
+!
+! The extended types must provide `Open`, `Close`, and `Delete`.
+! See [[obj_Open]], [[obj_Close]], and [[obj_Delete]].
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 
 TYPE, ABSTRACT :: AbstractFile_
   PRIVATE
@@ -94,7 +98,7 @@ TYPE, ABSTRACT :: AbstractFile_
   INTEGER(I4B) :: extlen = 0
   !! length of the file name extension
   TYPE(String) :: path
-  !! path of the file (directory part of the full name)
+  !! path of the file, the directory part of the full name
   TYPE(String) :: fileName
   !! name of the file (without the file extension)
   TYPE(String) :: ext
@@ -102,7 +106,7 @@ TYPE, ABSTRACT :: AbstractFile_
   LOGICAL(LGT) :: openstat = .FALSE.
   !! true if the file is open
   LOGICAL(LGT) :: EOFstat = .FALSE.
-  !! true if the end of file has been reached
+  !! true at the end of the file
   LOGICAL(LGT) :: readstat = .FALSE.
   !! true if the file has read access
   LOGICAL(LGT) :: writestat = .FALSE.
@@ -148,7 +152,7 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: IsOpen => obj_IsOpen
   !! Returns true if the file is open
   PROCEDURE, PUBLIC, PASS(obj) :: IsEOF => obj_IsEOF
-  !! Returns true if the end of file has been reached
+  !! Returns true at the end of the file
   PROCEDURE, PUBLIC, PASS(obj) :: IsRead => obj_IsRead
   !! Returns true if the file has read access
   PROCEDURE, PUBLIC, PASS(obj) :: IsWrite => obj_IsWrite
@@ -170,10 +174,11 @@ END TYPE AbstractFile_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-05-02
-! summary: Container of a pointer to AbstractFile_
+! summary: Container of a pointer to `AbstractFile_`
 !
-! It is used to store pointers to files of different extended types,
-! for example in an array.
+! Holds one pointer to a file of any extended type of
+! [[AbstractFile_]]. Use it to build arrays of files of different
+! types.
 !
 ! Changes:
 !   - 2026-10-27: docs
@@ -191,54 +196,26 @@ END TYPE AbstractFilePointer_
 ! date: 2022-05-08
 ! summary: Reset the path, name, extension, and status of the file
 !
-! The path, fileName, and ext are set to empty strings, their lengths
-! are set to zero, and the open, end of file, read, and write status
-! are set to false. The file itself is not closed or deleted, and the
-! Delete argument is not used by this routine.
+! Resets `obj` to its empty state.
 !
-! The extended types override the Deallocate binding, close or delete
-! the file, and then call AbstractFileDeallocate by name (it is a
-! public routine of this module).
+! 1. The path, name, and extension become empty strings.
+! 2. Their stored lengths become zero.
+! 3. The open, end of file, read, and write statuses become false.
+!
+! The file is not closed or deleted. The argument `Delete` is not
+! used here.
+!
+! Extended types override the `Deallocate` binding. They close or
+! delete the file first, and then call `AbstractFileDeallocate`.
 !
 ! Changes:
 !   - 2026-10-27: docs
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE AbstractFile_Class, ONLY: AbstractFileDeallocate
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_DEBUG
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FortranFile_Class, ONLY: FortranFile_
-!   USE String_Class, ONLY: String
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = "./Deallocate_test_1.txt"
-!   TYPE(FortranFile_) :: obj
-!   TYPE(String) :: path, fname, ext
-!
-!   CALL e%SetQuietMode(EXCEPTION_DEBUG, math%yes)
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL obj%Initiate(filename=filename)
-!   CALL AbstractFileDeallocate(obj)
-!
-!   CALL obj%GetFileParts(path=path, fileName=fname, ext=ext)
-!   CALL OK(path%Chars() .EQ. "", "Deallocate: path")
-!   CALL OK(fname%Chars() .EQ. "", "Deallocate: fileName")
-!   CALL OK(ext%Chars() .EQ. "", "Deallocate: ext")
-!   CALL OK(.NOT. obj%IsOpen(), "Deallocate: IsOpen")
-!   CALL OK(.NOT. obj%IsRead(), "Deallocate: IsRead")
-!   CALL OK(.NOT. obj%IsWrite(), "Deallocate: IsWrite")
-!
-!   CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractFile/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|AbstractFile/examples/Deallocate_test_2.F90)
+!   with the parts set by the Set methods
 !
 ! See also: [[FortranFile_]]
 
@@ -259,56 +236,21 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Set the path of the file
 !
-! The path and its length (without trailing blanks) are stored in
-! obj. How the path is used to build the full name of the file
-! depends on the extended type; for example [[FortranFile_]] uses
-! `path // fileName // ext`, so there the path ends with the
-! directory separator, for example `./output/`.
+! Stores the path `path` and its length without trailing blanks.
 !
-! The path cannot be changed while the file is open; in that case an
-! error is raised and the path is not changed.
+! The extended type decides how the path forms the full name. For
+! example, [[FortranFile_]] uses `path // fileName // ext`. There the
+! path must end with the directory separator, for example
+! `./output/`.
+!
+! In a debug build, the routine raises an error if the file is open.
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_DEBUG
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FortranFile_Class, ONLY: FortranFile_
-!   USE String_Class, ONLY: String
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = "./SetFilePath_test_1.txt"
-!   TYPE(FortranFile_) :: obj
-!   TYPE(String) :: path, fname, ext
-!
-!   CALL e%SetQuietMode(EXCEPTION_DEBUG, math%yes)
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL obj%Initiate(filename=filename)
-!
-!   path = "./output/"
-!   CALL obj%SetFilePath(path)
-!   fname = "result"
-!   CALL obj%SetFileName(fname)
-!   ext = ".dat"
-!   CALL obj%SetFileExt(ext)
-!
-!   CALL obj%GetFileParts(path=path, fileName=fname, ext=ext)
-!   CALL OK(path%Chars() .EQ. "./output/", "SetFilePath")
-!   CALL OK(fname%Chars() .EQ. "result", "SetFileName")
-!   CALL OK(ext%Chars() .EQ. ".dat", "SetFileExt")
-!
-!   CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractFile/examples/SetFilePath_test_1.F90)
 !
 ! See also: [[obj_SetFileName]], [[obj_SetFileExt]],
 ! [[obj_GetFilePath]], [[obj_GetFileParts]]
@@ -330,17 +272,19 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Set the name of the file (without extension)
 !
-! The file name and its length (without trailing blanks) are stored
-! in obj. The name does not contain the path or the extension.
+! Stores the file name `fileName` and its length without trailing
+! blanks. The name holds neither the path nor the extension.
 !
-! The name cannot be changed while the file is open; in that case an
-! error is raised and the name is not changed.
+! In a debug build, the routine raises an error if the file is open.
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
-! See also: [[obj_SetFilePath]] (contains an example),
-! [[obj_GetFileName]]
+! Examples
+!
+! - [test 1](|classes|AbstractFile/examples/SetFileName_test_1.F90)
+!
+! See also: [[obj_SetFilePath]], [[obj_GetFileName]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetFileName(obj, fileName)
@@ -359,17 +303,20 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Set the extension of the file
 !
-! The extension and its length (without trailing blanks) are stored
-! in obj. The extension includes the dot, for example `.txt`.
+! Stores the extension `ext` and its length without trailing blanks.
+! The extension includes the dot, for example `.txt`.
 !
-! The extension cannot be changed while the file is open; in that
-! case an error is raised and the extension is not changed.
+! In a debug build, the routine raises an error if the file is open.
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
-! See also: [[obj_SetFilePath]] (contains an example),
-! [[obj_GetFileExt]]
+! Examples
+!
+! - [test 1](|classes|AbstractFile/examples/SetFileName_test_1.F90)
+!   sets the name, then the extension
+!
+! See also: [[obj_SetFilePath]], [[obj_GetFileExt]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetFileExt(obj, Ext)
@@ -388,48 +335,15 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Set the end of file status of the file
 !
-! The end of file status can be changed only if the file is open. If
-! the file is not open, a debug message is raised and the status is
-! not changed.
+! Sets the end of file status of `obj` to `STAT`.
+! The file itself is not changed.
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_DEBUG
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FortranFile_Class, ONLY: FortranFile_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = "./SetEOFStat_test_1.txt"
-!   TYPE(FortranFile_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_DEBUG, math%yes)
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL obj%Initiate(filename=filename)
-!   CALL OK(.NOT. obj%IsEOF(), "IsEOF: default")
-!
-!   CALL obj%SetEOFStat(math%yes)
-!   CALL OK(.NOT. obj%IsEOF(), "SetEOFStat: ignored on closed file")
-!
-!   CALL obj%OPEN()
-!   CALL obj%SetEOFStat(math%yes)
-!   CALL OK(obj%IsEOF(), "SetEOFStat: true")
-!   CALL obj%SetEOFStat(math%no)
-!   CALL OK(.NOT. obj%IsEOF(), "SetEOFStat: false")
-!
-!   CALL obj%Delete()
-!   CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractFile/examples/SetEOFStat_test_1.F90)
 !
 ! See also: [[obj_IsEOF]]
 
@@ -450,43 +364,19 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Set the open status of the file
 !
-! Only the flag returned by IsOpen is changed; the file is not opened
-! or closed. This routine is called by the Open and Close methods of
-! the extended types.
+! Sets the open status of `obj` to `STAT`.
+! This changes the flag that `IsOpen` returns.
+! It does not open or close the file.
+!
+! The `Open` and `Close` methods of the extended types call this
+! routine.
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_DEBUG
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FortranFile_Class, ONLY: FortranFile_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = "./SetOpenStat_test_1.txt"
-!   TYPE(FortranFile_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_DEBUG, math%yes)
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL obj%Initiate(filename=filename)
-!
-!   CALL obj%SetOpenStat(math%yes)
-!   CALL OK(obj%IsOpen(), "SetOpenStat: true")
-!
-!   CALL obj%SetOpenStat(math%no)
-!   CALL OK(.NOT. obj%IsOpen(), "SetOpenStat: false")
-!
-!   CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractFile/examples/SetOpenStat_test_1.F90)
 !
 ! See also: [[obj_IsOpen]]
 
@@ -507,44 +397,17 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Set the read access status of the file
 !
-! The read status can be changed only if the file is not open. If the
-! file is open, a debug message is raised and the status is not
-! changed.
+! Sets the read access status of `obj` to `STAT`.
+! The file itself is not changed.
+!
+! In a debug build, the routine raises an error if the file is open.
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_DEBUG
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FortranFile_Class, ONLY: FortranFile_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = "./SetReadStat_test_1.txt"
-!   TYPE(FortranFile_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_DEBUG, math%yes)
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL obj%Initiate(filename=filename, action="WRITE")
-!   CALL OK(.NOT. obj%IsRead(), "IsRead: WRITE")
-!
-!   CALL obj%SetReadStat(math%yes)
-!   CALL OK(obj%IsRead(), "SetReadStat: true")
-!
-!   CALL obj%SetWriteStat(math%no)
-!   CALL OK(.NOT. obj%IsWrite(), "SetWriteStat: false")
-!
-!   CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractFile/examples/SetReadStat_test_1.F90)
 !
 ! See also: [[obj_SetWriteStat]], [[obj_IsRead]]
 
@@ -565,14 +428,19 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Set the write access status of the file
 !
-! The write status can be changed only if the file is not open. If
-! the file is open, a debug message is raised and the status is not
-! changed.
+! Sets the write access status of `obj` to `STAT`.
+! The file itself is not changed.
+!
+! In a debug build, the routine raises an error if the file is open.
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
-! See also: [[obj_SetReadStat]] (contains an example), [[obj_IsWrite]]
+! Examples
+!
+! - [test 1](|classes|AbstractFile/examples/SetWriteStat_test_1.F90)
+!
+! See also: [[obj_SetReadStat]], [[obj_IsWrite]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetWriteStat(obj, STAT)
@@ -592,15 +460,21 @@ END INTERFACE
 ! summary: Returns the path of the file
 !
 ! Returns the path of the file.
+! This is the path you give to [[obj_SetFilePath]].
+! It is empty until you set it.
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
 ! Returns:
 !   path : TYPE(String) - path of the file
 !
-! See also: [[obj_GetFileParts]] (contains an example),
-! [[obj_SetFilePath]]
+! Examples
+!
+! - [test 1](|classes|AbstractFile/examples/GetFileParts_test_1.F90)
+!   calls `GetFilePath` and the other Get methods
+!
+! See also: [[obj_GetFileParts]], [[obj_SetFilePath]]
 
 INTERFACE
   MODULE FUNCTION obj_GetFilePath(obj) RESULT(path)
@@ -620,16 +494,21 @@ END INTERFACE
 ! summary: Returns the name of the file (without extension)
 !
 ! Returns the name of the file without path and extension.
+! This is the name you give to [[obj_SetFileName]].
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
 ! Returns:
-!   fileName : TYPE(String) - name of the file without path and
+!   `fileName` : TYPE(String) - name of the file without path and
 !     extension
 !
-! See also: [[obj_GetFileParts]] (contains an example),
-! [[obj_SetFileName]]
+! Examples
+!
+! - [test 1](|classes|AbstractFile/examples/GetFileParts_test_1.F90)
+!   calls `GetFileName` and the other Get methods
+!
+! See also: [[obj_GetFileParts]], [[obj_SetFileName]]
 
 INTERFACE
   MODULE FUNCTION obj_GetFileName(obj) RESULT(fileName)
@@ -649,15 +528,20 @@ END INTERFACE
 ! summary: Returns the extension of the file
 !
 ! Returns the extension of the file, including the dot.
+! This is the extension you give to [[obj_SetFileExt]].
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
 ! Returns:
 !   Ext : TYPE(String) - extension of the file, including the dot
 !
-! See also: [[obj_GetFileParts]] (contains an example),
-! [[obj_SetFileExt]]
+! Examples
+!
+! - [test 1](|classes|AbstractFile/examples/GetFileParts_test_1.F90)
+!   calls `GetFileExt` and the other Get methods
+!
+! See also: [[obj_GetFileParts]], [[obj_SetFileExt]]
 
 INTERFACE
   MODULE FUNCTION obj_GetFileExt(obj) RESULT(Ext)
@@ -676,53 +560,18 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Returns the path, name, and extension of the file
 !
-! These are the three parts stored by the Set methods. How the full
-! name of the file is built from them depends on the extended type.
+! Returns the path, the name, and the extension of the file in one
+! call. These are the three parts stored by the Set methods.
+! A part you never set is an empty string.
+!
+! The extended type decides how the three parts form the full name.
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_DEBUG
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FortranFile_Class, ONLY: FortranFile_
-!   USE String_Class, ONLY: String
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = "./GetFileParts_test_1.txt"
-!   TYPE(FortranFile_) :: obj
-!   TYPE(String) :: path, fname, ext
-!
-!   CALL e%SetQuietMode(EXCEPTION_DEBUG, math%yes)
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL obj%Initiate(filename=filename)
-!
-!   path = obj%GetFilePath()
-!   CALL OK(path%Chars() .EQ. "./", "GetFilePath")
-!
-!   fname = obj%GetFileName()
-!   CALL OK(fname%Chars() .EQ. "GetFileParts_test_1", "GetFileName")
-!
-!   ext = obj%GetFileExt()
-!   CALL OK(ext%Chars() .EQ. ".txt", "GetFileExt")
-!
-!   CALL obj%GetFileParts(path=path, fileName=fname, ext=ext)
-!   CALL OK(path%Chars() .EQ. "./", "GetFileParts: path")
-!   CALL OK(fname%Chars() .EQ. "GetFileParts_test_1", &
-!           "GetFileParts: fileName")
-!   CALL OK(ext%Chars() .EQ. ".txt", "GetFileParts: ext")
-!
-!   CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractFile/examples/GetFileParts_test_1.F90)
 !
 ! See also: [[obj_GetFilePath]], [[obj_GetFileName]],
 ! [[obj_GetFileExt]], [[obj_SetFilePath]]
@@ -748,50 +597,20 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Returns true if the file is open
 !
-! The open status is set by the Open, Close, and Delete methods of the
-! extended types (through [[obj_SetOpenStat]]).
+! Returns true if the file is open, and false otherwise.
+! The extended types update this status in `Open`, `Close`, and
+! `Delete`, with [[obj_SetOpenStat]].
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the file is open
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_DEBUG
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FortranFile_Class, ONLY: FortranFile_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = "./IsOpen_test_1.txt"
-!   TYPE(FortranFile_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_DEBUG, math%yes)
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL obj%Initiate(filename=filename)
-!   CALL OK(.NOT. obj%IsOpen(), "IsOpen: after Initiate")
-!
-!   CALL obj%OPEN()
-!   CALL OK(obj%IsOpen(), "IsOpen: after Open")
-!
-!   CALL obj%CLOSE()
-!   CALL OK(.NOT. obj%IsOpen(), "IsOpen: after Close")
-!
-!   CALL obj%OPEN()
-!   CALL obj%Delete()
-!   CALL OK(.NOT. obj%IsOpen(), "IsOpen: after Delete")
-!
-!   CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractFile/examples/IsOpen_test_1.F90)
+!   checks the status after Open, Close, and Delete
 !
 ! See also: [[obj_SetOpenStat]], [[obj_Open]], [[obj_Close]],
 ! [[obj_Delete]]
@@ -811,24 +630,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2022-05-08
-! summary: Returns true if the end of the file has been reached
+! summary: Returns true at the end of the file
 !
-! Returns true if the end of file has been reached, and false otherwise.
+! Returns the end of file status of `obj`.
+! You change the status with [[obj_SetEOFStat]].
+! It is false for a new file.
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true if the end of file has been reached
+!   ans : LOGICAL(LGT) - true at the end of the file
 !
-! See also: [[obj_SetEOFStat]] (contains an example)
+! Examples
+!
+! - [test 1](|classes|AbstractFile/examples/SetEOFStat_test_1.F90)
+!   sets the status, then reads it with `IsEOF`
+!
+! See also: [[obj_SetEOFStat]]
 
 INTERFACE
   MODULE FUNCTION obj_IsEOF(obj) RESULT(ans)
     CLASS(AbstractFile_), INTENT(IN) :: obj
     !! file
     LOGICAL(LGT) :: ans
-    !! true if the end of file has been reached
+    !! true at the end of the file
   END FUNCTION obj_IsEOF
 END INTERFACE
 
@@ -841,43 +667,18 @@ END INTERFACE
 ! summary: Returns true if the file has read access
 !
 ! Returns true if the file has read access, and false otherwise.
+! You change the status with [[obj_SetReadStat]].
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the file has read access
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_DEBUG
-!   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
-!   USE FortranFile_Class, ONLY: FortranFile_
-!   USE Test_Method, ONLY: OK
-!
-!   IMPLICIT NONE
-!
-!   CHARACTER(*), PARAMETER :: filename = "./IsRead_test_1.txt"
-!   TYPE(FortranFile_) :: obj
-!
-!   CALL e%SetQuietMode(EXCEPTION_DEBUG, math%yes)
-!   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
-!
-!   CALL obj%Initiate(filename=filename, action="READWRITE")
-!   CALL OK(obj%IsRead(), "IsRead: READWRITE")
-!   CALL OK(obj%IsWrite(), "IsWrite: READWRITE")
-!   CALL obj%DEALLOCATE()
-!
-!   CALL obj%Initiate(filename=filename, action="WRITE")
-!   CALL OK(.NOT. obj%IsRead(), "IsRead: WRITE")
-!   CALL OK(obj%IsWrite(), "IsWrite: WRITE")
-!   CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|AbstractFile/examples/IsRead_test_1.F90)
+!   checks `IsRead` and `IsWrite` for two access modes
 !
 ! See also: [[obj_IsWrite]], [[obj_SetReadStat]]
 
@@ -899,14 +700,20 @@ END INTERFACE
 ! summary: Returns true if the file has write access
 !
 ! Returns true if the file has write access, and false otherwise.
+! You change the status with [[obj_SetWriteStat]].
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the file has write access
 !
-! See also: [[obj_IsRead]] (contains an example), [[obj_SetWriteStat]]
+! Examples
+!
+! - [test 1](|classes|AbstractFile/examples/IsRead_test_1.F90)
+!   checks `IsRead` and `IsWrite` for two access modes
+!
+! See also: [[obj_IsRead]], [[obj_SetWriteStat]]
 
 INTERFACE
   MODULE FUNCTION obj_IsWrite(obj) RESULT(ans)
@@ -925,14 +732,19 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Open the file (deferred)
 !
-! Abstract interface of the deferred binding OPEN. The extended types
-! open the file and set the open status with [[obj_SetOpenStat]].
+! Abstract interface of the deferred binding `Open`.
+! The extended types must provide it. It opens the file and sets the
+! open status to true with [[obj_SetOpenStat]].
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
-! See also: [[obj_IsOpen]] (contains an example), [[obj_Close]],
-! [[obj_Delete]]
+! Examples
+!
+! - [test 1](|classes|AbstractFile/examples/IsOpen_test_1.F90)
+!   opens a `FortranFile_` and checks the status
+!
+! See also: [[obj_IsOpen]], [[obj_Close]], [[obj_Delete]]
 
 ABSTRACT INTERFACE
   SUBROUTINE obj_Open(obj)
@@ -950,15 +762,19 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Close the file (deferred)
 !
-! Abstract interface of the deferred binding CLOSE. The extended types
-! close the file and set the open status to false with
-! [[obj_SetOpenStat]].
+! Abstract interface of the deferred binding `Close`.
+! The extended types must provide it. It closes the file and sets the
+! open status to false with [[obj_SetOpenStat]].
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
-! See also: [[obj_IsOpen]] (contains an example), [[obj_Open]],
-! [[obj_Delete]]
+! Examples
+!
+! - [test 1](|classes|AbstractFile/examples/IsOpen_test_1.F90)
+!   closes a `FortranFile_` and checks the status
+!
+! See also: [[obj_IsOpen]], [[obj_Open]], [[obj_Delete]]
 
 ABSTRACT INTERFACE
   SUBROUTINE obj_Close(obj)
@@ -976,15 +792,20 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Delete the file (deferred)
 !
-! Abstract interface of the deferred binding Delete. The extended
-! types delete the file from the disk; the exact rules (for example
-! whether the file has to be open) depend on the extended type.
+! Abstract interface of the deferred binding `Delete`.
+! The extended types must provide it. It deletes the file from the disk.
+! The exact rules, for example whether the file must be open, depend
+! on the extended type.
 !
 ! Changes:
-!   - 2026-10-27: renamed aFile_* to obj_*, docs
+!   - 2026-10-27: renamed the procedures to the `obj_` prefix
 !
-! See also: [[obj_IsOpen]] (contains an example), [[obj_Open]],
-! [[obj_Close]]
+! Examples
+!
+! - [test 1](|classes|AbstractFile/examples/IsOpen_test_1.F90)
+!   opens a `FortranFile_`, deletes it, and checks the status
+!
+! See also: [[obj_IsOpen]], [[obj_Open]], [[obj_Close]]
 
 ABSTRACT INTERFACE
   SUBROUTINE obj_Delete(obj)
