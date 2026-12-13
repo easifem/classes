@@ -161,35 +161,17 @@ END TYPE TDGAlgorithm1_
 ! date: 2025-11-27
 ! summary: Returns true if the coefficients are computed
 !
+! The function returns true after `Initiate`. It returns false for a new
+! object, and after `Deallocate` or `ImportFromToml`.
+!
 ! Returns:
-!   ans : LOGICAL(LGT) - true after Initiate, false after Deallocate or
-!   ImportFromToml
+!   ans : LOGICAL(LGT) - true if the object is initiated
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: ElemShapeData_
-! USE TDGAlgorithm1_Class, ONLY: TDGAlgorithm1_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
+! - [test 1](|classes|TDGAlgorithm1/examples/IsInitiated_test_1.F90)
 !
-! TYPE(TDGAlgorithm1_) :: obj
-! TYPE(ElemShapeData_) :: elemsd, facetElemsd
-!
-! ! elemsd, facetElemsd: shape data of the time element and its facets,
-! ! see the test for a helper that builds them
-!
-! CALL OK(.NOT. obj%IsInitiated(), "not initiated")
-! CALL obj%Initiate(elemsd=elemsd, facetElemsd=facetElemsd)
-! CALL OK(obj%IsInitiated(), "initiated")
-!
-! END PROGRAM main
-!```
-!
-! - [test 1](|classes|TDGAlgorithm1/examples/Initiate_test_1.F90)
-!
-! See also: [[obj_Initiate]]
+! See also: [[obj_Initiate]], [[obj_Deallocate]]
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
@@ -232,26 +214,6 @@ END INTERFACE
 !     The order has no maximum.
 !
 ! Examples
-!
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: ElemShapeData_
-! USE TDGAlgorithm1_Class, ONLY: TDGAlgorithm1_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(TDGAlgorithm1_) :: obj
-! TYPE(ElemShapeData_) :: elemsd, facetElemsd
-!
-! ! elemsd, facetElemsd: shape data of the time element and its facets,
-! ! see the test for a helper that builds them
-!
-! CALL obj%Initiate(elemsd=elemsd, facetElemsd=facetElemsd)
-! CALL OK(obj%nrow .EQ. elemsd%nns, "nrow")
-! CALL OK(SIZE(obj%dis) .EQ. obj%nrow + 2, "size of dis")
-!
-! END PROGRAM main
-!```
 !
 ! - [test 1](|classes|TDGAlgorithm1/examples/Initiate_test_1.F90)
 !
@@ -303,8 +265,8 @@ END INTERFACE
 ! summary: Set the zero flags from the coefficients
 !
 ! The routine sets each `*_zero` flag to true where the matching
-! coefficient is zero. A kernel can skip the terms with a zero
-! coefficient. `Initiate` calls it.
+! coefficient is zero, within a small tolerance. A kernel can skip the
+! terms with a zero coefficient. `Initiate` calls it.
 !
 ! @note
 ! The coefficient arrays must be allocated, so call it only after
@@ -313,7 +275,7 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 1](|classes|TDGAlgorithm1/examples/Initiate_test_1.F90)
+! - [test 1](|classes|TDGAlgorithm1/examples/MakeZeros_test_1.F90)
 !
 ! See also: [[obj_Initiate]]
 
@@ -336,26 +298,9 @@ END INTERFACE
 ! it also displays the name, `nrow`, `ncol`, the coefficients and their
 ! zero flags.
 !
+! If the object is not initiated, it displays only `msg` and `isInit`.
+!
 ! Examples
-!
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: ElemShapeData_
-! USE TDGAlgorithm1_Class, ONLY: TDGAlgorithm1_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(TDGAlgorithm1_) :: obj
-! TYPE(ElemShapeData_) :: elemsd, facetElemsd
-!
-! ! elemsd, facetElemsd: shape data of the time element and its facets,
-! ! see the test for a helper that builds them
-!
-! CALL obj%Initiate(elemsd=elemsd, facetElemsd=facetElemsd)
-! CALL obj%Display("TDGAlgorithm1")
-!
-! END PROGRAM main
-!```
 !
 ! - [test 1](|classes|TDGAlgorithm1/examples/Display_test_1.F90)
 
@@ -387,27 +332,6 @@ END INTERFACE
 !     zero.
 !
 ! Examples
-!
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: ElemShapeData_
-! USE TDGAlgorithm1_Class, ONLY: TDGAlgorithm1_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(TDGAlgorithm1_) :: obj
-! TYPE(ElemShapeData_) :: elemsd, facetElemsd
-!
-! ! elemsd, facetElemsd: shape data of the time element and its facets,
-! ! see the test for a helper that builds them
-!
-! CALL obj%Initiate(elemsd=elemsd, facetElemsd=facetElemsd)
-! CALL obj%DEALLOCATE()
-! CALL OK(.NOT. obj%IsInitiated(), "not initiated")
-! CALL OK(.NOT. ALLOCATED(obj%mt), "mt not allocated")
-!
-! END PROGRAM main
-!```
 !
 ! - [test 1](|classes|TDGAlgorithm1/examples/Deallocate_test_1.F90)
 
@@ -454,7 +378,10 @@ END INTERFACE
 ! summary: Import from a toml file
 !
 ! The routine reads the toml file, finds the table `tomlName`, and calls
-! [[obj_ImportFromToml1]] with it. The table must exist.
+! [[obj_ImportFromToml1]] with it. The table must exist. A debug build
+! raises an error if it is missing.
+!
+! Give either `afile` or `filename` to select the file.
 !
 ! Examples
 !
@@ -472,7 +399,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file, used when afile is absent
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if present, print the table in debug mode
+    !! not used
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
