@@ -43,6 +43,7 @@ PUBLIC :: Elemdata_
 PUBLIC :: ElemdataPointer_
 PUBLIC :: Display
 PUBLIC :: TypeElem
+PUBLIC :: TypeElemdataOpt
 PUBLIC :: Elemdata_Set
 PUBLIC :: Elemdata_Pointer
 PUBLIC :: Elemdata_Deallocate
@@ -219,14 +220,15 @@ END TYPE ElemdataPointer_
 ! date:  2024-03-07
 ! summary:  List of element data type
 
-TYPE ElemdataType_
+TYPE ElemdataOpt_
   INTEGER(I4B) :: internal = INTERNAL_ELEMENT
   INTEGER(I4B) :: boundary = BOUNDARY_ELEMENT
   INTEGER(I4B) :: domainBoundary = DOMAIN_BOUNDARY_ELEMENT
   INTEGER(I4B) :: ghost = GHOST_ELEMENT
-END TYPE ElemdataType_
+END TYPE ElemdataOpt_
 
-TYPE(ElemdataType_), PARAMETER :: TypeElem = ElemdataType_()
+TYPE(ElemdataOpt_), PARAMETER :: TypeElem = ElemdataOpt_()
+TYPE(ElemdataOpt_), PARAMETER :: TypeElemdataOpt = ElemdataOpt_()
 
 !----------------------------------------------------------------------------
 !
