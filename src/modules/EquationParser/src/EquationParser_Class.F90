@@ -86,20 +86,61 @@ PUBLIC :: EquationParserPointer_
 !                                                            EquationParser_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Parser that turns a function string into bytecode and
+!   evaluates it
+!
+! `EquationParser_` reads a function string such as `"a*b + c"` and a
+! list of variable names. It compiles the string once into bytecode.
+! You can then evaluate the function again and again for different
+! values of the variables.
+!
+! Typical use:
+!
+! 1. Call `Initiate` with the function string and the variable names.
+! 2. Call `Evaluate` with one value for each variable, in the order of
+!    the variable names.
+! 3. Call `Deallocate` when you no longer need the parser.
+!
+! `ImportFromToml` initiates the parser from a TOML table instead.
+!
+! The original code comes from the function parser of Jacopo
+! Chevallard.
+!
+! The components are private. Use the bindings to work with the object.
+!
+! Examples
+!
+! - [test 1](|classes|EquationParser/examples/EquationParser_test_1.F90)
+!
+! See also: [[EquationParser_:Initiate]], [[EquationParser_:Evaluate]],
+! [[EquationParserPointer_]]
+
 TYPE :: EquationParser_
   PRIVATE
 
   INTEGER(I4B), ALLOCATABLE :: byteCode(:)
+  !! compiled function, a list of operation codes
   INTEGER(I4B) :: byteCodeSize = 0
+  !! number of bytes in `byteCode`
   REAL(DFP), ALLOCATABLE :: immed(:)
+  !! numbers that appear in the function string
   INTEGER(I4B) :: immedSize = 0
+  !! number of values in `immed`
   REAL(DFP), ALLOCATABLE :: stack(:)
+  !! work space used by `Evaluate`
   INTEGER(I4B) :: stackSize = 0
+  !! largest depth of the stack that the function needs
   INTEGER(I4B) :: stackPtr = 0
+  !! current depth of the stack while compiling
   CHARACTER(len=TypeUserFunctionOpt%maxlen) :: funcString = ''
+  !! function string without spaces
   CHARACTER(len=TypeUserFunctionOpt%maxlen) :: funcStringOrig = ''
+  !! function string as the user gave it
   CHARACTER(len=TypeUserFunctionOpt%maxVarLen), ALLOCATABLE :: &
     variableNames(:)
+  !! names of the variables, in the order of the `Evaluate` values
 
 CONTAINS
 
@@ -121,17 +162,19 @@ CONTAINS
   PROCEDURE, PASS(obj) :: CompileSubstr => obj_CompileSubstr
   !! Compile substring of function string into bytecode
   PROCEDURE, PASS(obj) :: MathItemIndex => obj_MathItemIndex
-  !! Return math item index, if item is real number,
+  !! Return the bytecode value of a number or a variable
   PROCEDURE, PASS(obj) :: CheckSyntax => obj_CheckSyntax
   !! Check syntax of function string
 
   ! IO:
   ! @TomlMethods
   PROCEDURE, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+  !! Initiate from a TOML table
   PROCEDURE, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
+  !! Initiate from a named table of a TOML file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, &
     ImportFromToml2
-  !! Import equation parser from toml
+  !! Initiate the equation parser from TOML data
 END TYPE EquationParser_
 
 !----------------------------------------------------------------------------
@@ -140,10 +183,24 @@ END TYPE EquationParser_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-16
-! summary: a vector of pointers to EquationParser_ objects
+! summary: Wrapper that holds a pointer to an `EquationParser_` object
+!
+! Use it to build an array of pointers to parsers, for example one
+! parser for each field. Fortran does not allow an array of pointers
+! directly.
+!
+! `ptr` is not associated by default. The owner of the parser must free
+! it with `Deallocate` and then `DEALLOCATE` the pointer.
+!
+! Examples
+!
+! - [test](|classes|EquationParser/examples/EquationParser_Pointer_test_1.F90)
+!
+! See also: [[EquationParser_]]
 
 TYPE :: EquationParserPointer_
   TYPE(EquationParser_), POINTER :: ptr => NULL()
+  !! pointer to a parser
 END TYPE EquationParserPointer_
 
 !----------------------------------------------------------------------------
@@ -153,10 +210,18 @@ END TYPE EquationParserPointer_
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-14
 ! summary:  Deallocate the data stored in the equation parser object
+!
+! Frees the bytecode, constants, stack and variable names.
+! It also clears the function strings and resets all sizes to zero.
+!
+! Examples
+!
+! - [test 1](|classes|EquationParser/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(EquationParser_), INTENT(INOUT) :: obj
+    !! equation parser object
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -166,16 +231,45 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-14
-! summary: Constructor method for EquationParser class
+! summary: Initiate the equation parser from a function string
+!
+! Sets up `obj` so that [[EquationParser_:Evaluate]] can compute the
+! function.
+!
+! 1. It deallocates the old content of `obj`.
+! 2. It stores `funcStr` and the variable names `var`.
+! 3. It parses and compiles the function string.
+!
+! @note
+! The function string may use only the names in `var` as variables.
+! Names are case sensitive; function names such as `sin` are not.
+! @endnote
+!
+! @warning
+! The parser has these limits.
+!
+! - A sign right after an operator needs brackets: write `x^(-1)`,
+!   not `x^-1`.
+! - A chain of powers runs from left to right: `2^3^2` is 64.
+! - A variable name must not start with a function name, such as
+!   `cost` or `expo`.
+! - A name has at most `TypeUserFunctionOpt%maxVarLen` characters.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|EquationParser/examples/Initiate_test_1.F90)
+!
+! See also: [[EquationParser_:Parse]], [[EquationParser_:Evaluate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, funcStr, var)
     CLASS(EquationParser_), INTENT(INOUT) :: obj
-    !! equation parser object to be initialized
+    !! equation parser object
     CHARACTER(LEN=*), INTENT(IN) :: funcStr
-    !! Function string
+    !! function string, for example `"x**2 + y"`
     CHARACTER(LEN=*), DIMENSION(:), INTENT(IN) :: var
-    !! Array with variable names
+    !! names of the variables used in `funcStr`
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -185,14 +279,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-14
-! summary: constructor function
+! summary: Function that returns an initiated equation parser
+!
+! Creates an [[EquationParser_]] object from `funcStr` and `var`.
+! Call it through the generic name `EquationParser`.
+!
+! Examples
+!
+! - [test 1](|classes|EquationParser/examples/EquationParser_test_1.F90)
+!
+! See also: [[EquationParser_:Initiate]]
 
 INTERFACE
   MODULE FUNCTION Constructor1(funcStr, var) RESULT(ans)
     CHARACTER(LEN=*), INTENT(IN) :: funcStr
-    !! Function string
+    !! function string, for example `"x**2 + y"`
     CHARACTER(LEN=*), DIMENSION(:), INTENT(IN) :: var
-    !! Array with variable names
+    !! names of the variables used in `funcStr`
     TYPE(EquationParser_) :: ans
     !! equation parser object
   END FUNCTION Constructor1
@@ -208,16 +311,28 @@ END INTERFACE EquationParser
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-14
-! summary: constructor function
+! summary: Function that returns a pointer to a new equation parser
+!
+! Allocates a new [[EquationParser_]] object and initiates it with
+! `funcStr` and `var`. It returns a pointer to this object.
+! Call it through the generic name `EquationParser_Pointer`.
+!
+! The caller owns the object. Deallocate it when it is no longer needed.
+!
+! Examples
+!
+! - [test](|classes|EquationParser/examples/EquationParser_Pointer_test_1.F90)
+!
+! See also: [[EquationParser_:Initiate]]
 
 INTERFACE
   MODULE FUNCTION Constructor_1(funcStr, var) RESULT(ans)
     CHARACTER(LEN=*), INTENT(IN) :: funcStr
-    !! Function string
+    !! function string, for example `"x**2 + y"`
     CHARACTER(LEN=*), DIMENSION(:), INTENT(IN) :: var
-    !! Array with variable names
+    !! names of the variables used in `funcStr`
     TYPE(EquationParser_), POINTER :: ans
-    !! equation parser object
+    !! pointer to the new equation parser object
   END FUNCTION Constructor_1
 END INTERFACE
 
@@ -232,12 +347,23 @@ END INTERFACE EquationParser_Pointer
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-15
 ! summary: Display the content of equation parser object
+!
+! Prints `msg`, then the sizes, the function strings, the bytecode,
+! the constants, the stack and the variable names of `obj`.
+! For each array, it says whether the array is allocated.
+!
+! Examples
+!
+! - [test 1](|classes|EquationParser/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(EquationParser_), INTENT(IN) :: obj
+    !! equation parser object
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number of the output; default is `stdout`
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -247,11 +373,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-14
-! summary:  Parse ith function string FuncStr and compile it into bytecode
+! summary:  Parse the function string and compile it into bytecode
+!
+! Prepares the stored function string and compiles it.
+!
+! 1. It rewrites the power operator `**` as `^`.
+! 2. It removes all spaces from the string.
+! 3. It checks the syntax.
+! 4. It compiles the string into bytecode.
+!
+! [[EquationParser_:Initiate]] calls this routine, so you do not need
+! to call it yourself.
+!
+! See also: [[EquationParser_:CheckSyntax]], [[EquationParser_:Compile]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Parse(obj)
     CLASS(EquationParser_) :: obj
+    !! equation parser object, with function string and variable names
   END SUBROUTINE obj_Parse
 END INTERFACE
 
@@ -261,15 +400,35 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-14
-! summary: Evaluate bytecode of ith function for the values passed in
-! array Val(:)
+! summary: Evaluate the compiled function for given variable values
+!
+! Runs the bytecode with the values in `val` and returns the result.
+! `val(i)` is the value of the `i`-th variable name given to
+! [[EquationParser_:Initiate]].
+!
+! @note
+! Math errors raise an error in a debug build (`DEBUG_VER`) only.
+! These are division by zero, a negative argument of `log` or `sqrt`,
+! and an argument outside [-1, 1] for `asin` or `acos`.
+! A release build does not check them, and the result is then wrong.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|EquationParser/examples/Evaluate_test_1.F90)
+! - [test 2](|classes|EquationParser/examples/Evaluate_test_2.F90)
+! - [test 3](|classes|EquationParser/examples/Evaluate_test_3.F90)
+!
+! See also: [[EquationParser_:Initiate]]
 
 INTERFACE
   MODULE FUNCTION obj_Evaluate(obj, val) RESULT(ans)
     CLASS(EquationParser_), INTENT(INOUT) :: obj
+    !! equation parser object, already initiated
     REAL(DFP), DIMENSION(:), INTENT(IN) :: val
-    ! Variable values, arguments
+    !! values of the variables, one per variable name
     REAL(DFP) :: ans
+    !! value of the function
   END FUNCTION obj_Evaluate
 END INTERFACE
 
@@ -279,11 +438,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-14
-! summary: Check syntax of function string,  returns 0 if syntax is ok
+! summary: Check the syntax of the function string
+!
+! Scans the condensed function string and stops with an error when the
+! syntax is wrong. It checks for:
+!
+! - a missing operand or operator,
+! - two operators in a row,
+! - mismatched or empty parentheses,
+! - a function name without its opening parenthesis,
+! - a wrong number format,
+! - a name that is not in the list of variable names.
+!
+! If the syntax is correct, the routine returns without a message.
+!
+! @note
+! The checks run only in a debug build (`DEBUG_VER`). A release build
+! does not report syntax errors.
+! @endnote
+!
+! See also: [[EquationParser_:Parse]]
 
 INTERFACE
   MODULE SUBROUTINE obj_CheckSyntax(obj)
     CLASS(EquationParser_), INTENT(INOUT) :: obj
+    !! equation parser object
   END SUBROUTINE obj_CheckSyntax
 END INTERFACE
 
@@ -293,11 +472,25 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-14
-! summary: Compile i-th function string F into bytecode
+! summary: Compile the function string into bytecode
+!
+! Translates the stored function string into bytecode that
+! [[EquationParser_:Evaluate]] can run.
+!
+! 1. It frees any bytecode, constants and stack from an earlier compile.
+! 2. It compiles the string once to find the sizes of these arrays.
+! 3. It allocates the arrays.
+! 4. It compiles the string again and fills the arrays.
+!
+! Call it on a checked function string without blanks, as made by
+! [[EquationParser_:Parse]].
+!
+! See also: [[EquationParser_:Parse]], [[EquationParser_:Evaluate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Compile(obj)
     CLASS(EquationParser_), INTENT(INOUT) :: obj
+    !! equation parser object
   END SUBROUTINE obj_Compile
 END INTERFACE
 
@@ -307,13 +500,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-14
-! summary:  Add compiled byte to bytecode
+! summary:  Add one byte to the bytecode of the parser
+!
+! Increases the bytecode size by one and stores `b` in the new slot.
+! The byte is stored only if the bytecode array is already allocated.
+! Before that, the call only counts the byte. [[EquationParser_:Compile]]
+! relies on this to find the size of the bytecode.
+!
+! This is an internal helper of the compiler.
+!
+! See also: [[EquationParser_:Compile]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AddCompiledByte(obj, b)
     CLASS(EquationParser_) :: obj
+    !! equation parser object
     INTEGER(I4B), INTENT(IN) :: b
-    !! Value of byte to be added
+    !! value of the byte to add
   END SUBROUTINE obj_AddCompiledByte
 END INTERFACE
 
@@ -323,15 +526,35 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-14
-! summary:  Return math item index, if item is real number,
-!           enter it into Comp-structure
+! summary:  Return the bytecode value of a number or a variable
+!
+! Reads the item `funcString(b:l)` and returns its bytecode value.
+!
+! - If the item starts with a digit or a point, it is a number. The
+!   routine stores the number as a constant and returns the code for
+!   a constant.
+! - Otherwise the item is a variable name. The routine returns the code
+!   of that variable.
+!
+! It returns 0 if the name is not in the list of variable names.
+!
+! The routine writes the constant into the constants array when that
+! array exists. Before that, the call counts the constant.
+!
+! This is an internal helper of the compiler.
+!
+! See also: [[EquationParser_:CompileSubstr]]
 
 INTERFACE
   MODULE FUNCTION obj_MathItemIndex(obj, b, l) RESULT(ans)
-    ! Return math item index, if item is real number, enter it into Comp-structure
     CLASS(EquationParser_), INTENT(INOUT) :: obj
-    INTEGER, INTENT(IN) :: b, l ! First and last pos. of substring
-    INTEGER(I4B) :: ans ! Byte value of math item
+    !! equation parser object
+    INTEGER, INTENT(IN) :: b
+    !! first position of the item in the function string
+    INTEGER, INTENT(IN) :: l
+    !! last position of the item in the function string
+    INTEGER(I4B) :: ans
+    !! bytecode value of the item, 0 if the item is unknown
   END FUNCTION obj_MathItemIndex
 END INTERFACE
 
@@ -339,12 +562,43 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Compile a part of the function string into bytecode
+!
+! Compiles the part `funcString(b:l)` and appends its bytes to the
+! bytecode. The routine calls itself for each sub-part.
+!
+! It handles the part in this order.
+!
+! 1. It skips a leading `+`.
+! 2. It drops brackets that enclose the whole part.
+! 3. A call `fcn(...)` compiles the argument, then adds the function.
+! 4. A leading `-` before a bracket or a function adds a negation
+!    after the compiled part.
+! 5. Otherwise it looks for a binary operator outside brackets.
+!    It tries `+`, `-`, `*`, `/` and `^`, in this order.
+!    It takes the last match, compiles the left and right parts,
+!    then adds the operator.
+! 6. If nothing matches, the part is a number or a variable. The routine
+!    adds its index and a negation if the part starts with `-`.
+!
+! The routine also updates the stack depth that
+! [[EquationParser_:Compile]] needs.
+!
+! This is an internal helper of the compiler.
+!
+! See also: [[EquationParser_:Compile]],
+! [[EquationParser_:AddCompiledByte]]
+
 INTERFACE
   MODULE RECURSIVE SUBROUTINE obj_CompileSubstr(obj, b, l)
-    ! Compile i-th function string funcString into bytecode
     CLASS(EquationParser_) :: obj
-    INTEGER, INTENT(IN) :: b, l
-    ! Begin and end position substring
+    !! equation parser object
+    INTEGER, INTENT(IN) :: b
+    !! first position of the part in the function string
+    INTEGER, INTENT(IN) :: l
+    !! last position of the part in the function string
   END SUBROUTINE obj_CompileSubstr
 END INTERFACE
 
@@ -354,12 +608,41 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate param from the toml file
+! summary:  Initiate the equation parser from a TOML table
+!
+! Reads two keys from `table` and initiates the parser with them.
+!
+! - `expression` is the function string.
+! - `vars` holds the variable names. It is one string or an array of
+!   strings.
+!
+! The order of `vars` is the order of the values you pass to
+! [[EquationParser_:Evaluate]].
+!
+! The routine first frees any earlier content of `obj`.
+!
+! @note
+! In debug builds, a missing `vars` or `expression` key raises an error.
+! @endnote
+!
+! @warning
+! An array of more than one name in `vars` may keep only the first
+! name. The `isScalar` flag that `GetValue` of `TomlUtility` returns is
+! never set, so the routine may read it as true. The tests use one name.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|EquationParser/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[EquationParser_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(EquationParser_), INTENT(INOUT) :: obj
+    !! equation parser object
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! TOML table with the keys `expression` and `vars`
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -369,16 +652,53 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate kernel from the toml file
+! summary:  Initiate the equation parser from a table of a TOML file
+!
+! Opens a TOML file, finds the table named `tomlName` and initiates
+! the parser from it.
+!
+! You pass the file as `afile` or by its `filename`.
+!
+! The table must have the keys `expression` and `vars`.
+! [[EquationParser_:ImportFromToml1]] describes them.
+!
+! Example of a TOML file with two tables:
+!
+! ```toml
+! [parser]
+! expression = "a*b + c"
+! vars = ["a", "b", "c"]
+!
+! [heat]
+! expression = "exp(-k*t)*sin(x)"
+! vars = ["x", "t", "k"]
+! ```
+!
+! With `tomlName="heat"` the parser uses the second table.
+!
+! @note
+! In debug builds, a missing table raises an error.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|EquationParser/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[EquationParser_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, tomlName, afile, filename, printToml)
     CLASS(EquationParser_), INTENT(INOUT) :: obj
+    !! equation parser object
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the TOML table that holds the parser data
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! TOML file object
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the TOML file, used when `afile` is absent
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! not used by this routine
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

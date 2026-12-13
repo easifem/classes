@@ -1,0 +1,7 @@
+[parser]
+expression = "x*x + 2*x + 1"
+vars = ["x"]
+
+[heat]
+expression = "exp(-0.1*x)*sin(x)"
+vars = "x"
