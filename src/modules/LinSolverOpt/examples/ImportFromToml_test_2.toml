@@ -1,0 +1,99 @@
+[iluSolver]
+engine = "NATIVE_SERIAL"
+solverName = "BICGSTAB"
+maxIter = 300
+rtol = 1.0e-10
+bicgstab_ell = 4
+sor_omega = 1.5
+
+[iluSolver.precondition]
+option = "LEFT"
+name = "ILU"
+
+[iluSolver.precondition.ILU]
+lfil = 9
+mbloc = 20
+fill = 3
+droptol = 0.001
+permtol = 0.25
+alpha = 0.8
+
+[hybridSolver]
+engine = "LIS_OMP"
+solverName = "GMRES"
+
+[hybridSolver.precondition]
+option = "RIGHT"
+name = "HYBRID"
+
+[hybridSolver.precondition.HYBRID]
+name = "GMRES"
+maxIter = 12
+ell = 3
+restart = 30
+tol = 1.0e-4
+omega = 1.25
+
+[isSolver]
+solverName = "CG"
+
+[isSolver.precondition]
+option = "LEFT"
+name = "IS"
+
+[isSolver.precondition.IS]
+m = 4
+alpha = 0.5
+
+[addsSolver]
+solverName = "CG"
+
+[addsSolver.precondition]
+option = "LEFT"
+name = "ADDS"
+
+[addsSolver.precondition.ADDS]
+iter = 3
+isAdditiveSchwarz = false
+
+[ssorSolver]
+solverName = "CG"
+
+[ssorSolver.precondition]
+option = "LEFT"
+name = "SSOR"
+
+[ssorSolver.precondition.SSOR]
+omega = 0.7
+
+[sainvSolver]
+solverName = "CG"
+
+[sainvSolver.precondition]
+option = "LEFT"
+name = "SAINV"
+
+[sainvSolver.precondition.SAINV]
+drop = 0.2
+
+[saamgSolver]
+solverName = "CG"
+
+[saamgSolver.precondition]
+option = "LEFT"
+name = "SAAMG"
+
+[saamgSolver.precondition.SAAMG]
+theta = 0.1
+unsym = true
+
+[ilucSolver]
+solverName = "CG"
+
+[ilucSolver.precondition]
+option = "LEFT"
+name = "ILUC"
+
+[ilucSolver.precondition.ILUC]
+drop = 0.02
+rate = 4.0
