@@ -64,3 +64,6 @@ compile_commands.json
 bugs-report
 
 plans/
+easifem-doc-gen-plan/
+easifem-doc-gen-plan/README.md
+src/modules/MeshSelection/examples/hdf5/.gitkeep
