@@ -34,28 +34,57 @@ PUBLIC :: GmshLineImportFromToml
 !                                                                  GmshLine_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: A straight line of a Gmsh geometry
+!
+! `GmshLine_` describes one straight line between two points.
+! It holds the tags of the two end points and the tag of the line.
+! The method `CreateGmshModel` adds the line to a Gmsh model.
+!
+! The tag of the line starts at 1.
+! The end points have no default, so call `Initiate` before use.
+!
+! Examples
+!
+! - [test 1](|classes|GmshLine/examples/Initiate_test_1.F90)
+!
+! See also: [[GmshLine_:Initiate]], [[GmshLine_:CreateGmshModel]]
+
 TYPE :: GmshLine_
   PRIVATE
   INTEGER(I4B) :: pointId(2)
+  !! tags of the start point and the end point of the line
   INTEGER(I4B) :: indx = math%one_i
+  !! tag of the line; the default is 1, and 0 lets Gmsh pick the tag
 
 CONTAINS
 
   ! @Methods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Sets the end points and the tag of the line
   PROCEDURE, PUBLIC, PASS(obj) :: SetPointId => obj_SetPointId
+  !! Sets the end points of the line
   PROCEDURE, PUBLIC, PASS(obj) :: SetIndx => obj_SetIndx
+  !! Sets the tag of the line
   PROCEDURE, PUBLIC, PASS(obj) :: GetPointId => obj_GetPointId
+  !! Returns the end points of the line
   PROCEDURE, PUBLIC, PASS(obj) :: GetIndx => obj_GetIndx
+  !! Returns the tag of the line
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
+  !! Prints the line
 
   ! @TomlMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+  !! Initiates the line from a toml table
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
+  !! Initiates the line from a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
+  !! Initiates the line from toml data
 
   ! @GmshMethods
   PROCEDURE, PUBLIC, PASS(obj) :: CreateGmshModel => obj_CreateGmshModel
+  !! Adds the line to a Gmsh model
 END TYPE GmshLine_
 
 !----------------------------------------------------------------------------
@@ -72,17 +101,25 @@ END TYPE GmshLinePointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Initiate GmshLine
+! summary: Initiate a Gmsh line from its two end points and its tag
 !
-!# Initiate
+! Sets the end points and the tag of the line.
+! A second call replaces both values.
 !
-! Initiate GmshLine.
+! Examples
+!
+! - [test 1](|classes|GmshLine/examples/Initiate_test_1.F90)
+!
+! See also: [[GmshLine_:SetPointId]], [[GmshLine_:SetIndx]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, pointId, indx)
     CLASS(GmshLine_), INTENT(INOUT) :: obj
+    !! the line
     INTEGER(I4B), INTENT(IN) :: pointId(2)
+    !! tags of the start point and the end point of the line
     INTEGER(I4B), INTENT(IN) :: indx
+    !! tag of the line; 0 lets Gmsh pick the tag
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -92,16 +129,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set pointId in GmshLine
+! summary: Set the end points of a Gmsh line
 !
-!# SetPointId
+! Sets the tags of the start point and the end point of the line.
+! The tag of the line does not change.
 !
-! Set pointId in GmshLine.
+! Examples
+!
+! - [test 1](|classes|GmshLine/examples/SetPointId_test_1.F90)
+!
+! See also: [[GmshLine_:GetPointId]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetPointId(obj, pointId)
     CLASS(GmshLine_), INTENT(INOUT) :: obj
+    !! the line
     INTEGER(I4B), INTENT(IN) :: pointId(2)
+    !! tags of the start point and the end point of the line
   END SUBROUTINE obj_SetPointId
 END INTERFACE
 
@@ -111,16 +155,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set indx GmshLine
+! summary: Set the tag of a Gmsh line
 !
-!# SetIndx
+! Sets the tag of the line.
+! The end points do not change.
 !
-! Set indx in GmshLine
+! Examples
+!
+! - [test 1](|classes|GmshLine/examples/SetIndx_test_1.F90)
+!
+! See also: [[GmshLine_:GetIndx]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetIndx(obj, indx)
     CLASS(GmshLine_), INTENT(INOUT) :: obj
+    !! the line
     INTEGER(I4B), INTENT(IN) :: indx
+    !! tag of the line; 0 lets Gmsh pick the tag
   END SUBROUTINE obj_SetIndx
 END INTERFACE
 
@@ -130,16 +181,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Get pointId from GmshLine
+! summary: Get the end points of a Gmsh line
 !
-!# GetPointId
+! Returns the tags of the start point and the end point of the line.
 !
-! Get pointId from GmshLine.
+! Examples
+!
+! - [test 1](|classes|GmshLine/examples/Initiate_test_1.F90)
+!
+! See also: [[GmshLine_:SetPointId]]
 
 INTERFACE
   MODULE FUNCTION obj_GetPointId(obj) RESULT(ans)
     CLASS(GmshLine_), INTENT(IN) :: obj
+    !! the line
     INTEGER(I4B) :: ans(2)
+    !! tags of the start point and the end point of the line
   END FUNCTION obj_GetPointId
 END INTERFACE
 
@@ -149,16 +206,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Get indx from GmshLine
+! summary: Get the tag of a Gmsh line
 !
-!# GetIndx
+! Returns the tag of the line.
+! A line that was never initiated has the tag 1.
 !
-! Get indx from GmshLine.
+! @note
+! The result has type `REAL(DFP)`, although the tag is an integer.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshLine/examples/Initiate_test_1.F90)
+!
+! See also: [[GmshLine_:SetIndx]]
 
 INTERFACE
   MODULE FUNCTION obj_GetIndx(obj) RESULT(ans)
     CLASS(GmshLine_), INTENT(IN) :: obj
+    !! the line
     REAL(DFP) :: ans
+    !! tag of the line
   END FUNCTION obj_GetIndx
 END INTERFACE
 
@@ -168,17 +236,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Display GmshLine
+! summary: Display a Gmsh line
 !
-!# Display
+! Prints the message `msg`, then the end points and the tag of the line.
 !
-! Display GmshLine.
+! Examples
+!
+! - [test 1](|classes|GmshLine/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(GmshLine_), INTENT(INOUT) :: obj
+    !! the line
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the values
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output file; the default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -188,16 +261,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Import from toml table.
+! summary: Initiate a Gmsh line from a toml table
 !
-!# ImportFromToml
+! Reads the keys below from `table` and initiates the line.
 !
-! Import GmshLine from toml table.
+! - `point` is an array of two integers, the tags of the end points.
+!   The key must be present.
+! - `id` is an integer, the tag of the line. The default is 0.
+!
+! Examples
+!
+! - [test 1](|classes|GmshLine/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[GmshLine_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(GmshLine_), INTENT(INOUT) :: obj
+    !! the line
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table that holds the keys `point` and `id`
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -207,34 +290,32 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Import GmshLine from toml file
+! summary: Initiate a Gmsh line from a toml file
 !
-!# ImportFromToml
+! Reads the toml table `tomlName` from a file and initiates the line
+! from it.
+! Pass the file as `afile` or give its name as `filename`.
+! The table holds the keys `point` and `id`.
 !
-! Import GmshLine from toml file. After getting the toml table from
-! the provided file, this method calls ImportFromToml1.
+! Examples
 !
-!## Examples
+! - [test 1](|classes|GmshLine/examples/ImportFromToml_test_1.F90)
 !
-!```fortran
-!{{% fortran-code file="examples/ImportFromToml_test_1.F90" %}}
-!```
+! See also: [[GmshLine_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, tomlName, afile, filename, printToml)
     CLASS(GmshLine_), INTENT(INOUT) :: obj
-    !! GmshLine
+    !! the line
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the key
+    !! name of the toml table that describes the line
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! txt file where toml config is stored
+    !! text file that holds the toml configuration
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! you can pass the filename, then we will make
-    !! the file, open it and read the toml config and
-    !! close the file.
+    !! name of the toml file; the method opens and closes the file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if it is true then we will print the toml config
+    !! not used yet; the method ignores it
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -244,15 +325,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary: Initiate a vector of GmshLine_ from the toml table
+! summary: Import a vector of Gmsh lines from a toml table
+!
+! Reads the array of tables `tomlName` from `table`.
+! Each element of the array describes one line, with the keys `point`
+! and `id`.
+! If the key is missing, `obj` gets size 0.
+!
+! If `obj` is not allocated, the routine allocates it with one element
+! per table.
+! A pointer in `obj` that is not associated gets a new `GmshLine_`.
+!
+! Examples
+!
+! - [test 1](|classes|GmshLine/examples/GmshLineImportFromToml_test_1.F90)
+!
+! See also: [[GmshLine_:ImportFromToml1]]
 
 INTERFACE GmshLineImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml3(obj, table, tomlName)
     TYPE(GmshLinePointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Should be allocated outside
+    !! the lines; the caller may allocate it first
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! Toml table to returned
+    !! toml table that holds the array `tomlName`
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the array of tables
   END SUBROUTINE obj_ImportFromToml3
 END INTERFACE GmshLineImportFromToml
 
@@ -262,23 +359,32 @@ END INTERFACE GmshLineImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-25
-! summary: Import a vector of GmshLinePointer_ from toml file
+! summary: Import a vector of Gmsh lines from a toml file
+!
+! Reads the array of tables `tomlName` from a file.
+! Each element of the array describes one line.
+! Pass the file as `afile` or give its name as `filename`.
+! The rules for `obj` are the same as in [[GmshLine_:ImportFromToml3]].
+!
+! Examples
+!
+! - [test 1](|classes|GmshLine/examples/GmshLineImportFromToml_test_1.F90)
+!
+! See also: [[GmshLine_:ImportFromToml3]]
 
 INTERFACE GmshLineImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml4( &
     obj, tomlName, afile, filename, printToml)
     TYPE(GmshLinePointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Gmsh point
+    !! the lines; the caller may allocate it first
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the key
+    !! name of the array of tables
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! txt file where toml config is stored
+    !! text file that holds the toml configuration
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! you can pass the filename, then we will make
-    !! the file, open it and read the toml config and
-    !! close the file.
+    !! name of the toml file; the method opens and closes the file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if it is true then we will print the toml config
+    !! not used yet; the method ignores it
   END SUBROUTINE obj_ImportFromToml4
 END INTERFACE GmshLineImportFromToml
 
@@ -288,16 +394,27 @@ END INTERFACE GmshLineImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-26
-! summary: Create gmsh model for GmshCurveLoop_
+! summary: Add the line to the geometry of a Gmsh model
 !
-!# CreateGmshModel
+! Adds the line to the built-in geometry of `gmsh`.
+! The line runs from the first to the second end point.
+! The points must exist in the model already.
 !
-! Create gmsh model for GmshCurveLoop_
+! If the tag of the line is not 0, the line gets this tag.
+! If the tag is 0, Gmsh picks a tag, and `obj` stores it.
+!
+! Examples
+!
+! - [test 1](|classes|GmshLine/examples/CreateGmshModel_test_1.F90)
+!
+! See also: [[GmshLine_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_CreateGmshModel(obj, gmsh)
     CLASS(GmshLine_), INTENT(INOUT) :: obj
+    !! the line; a tag of 0 on input gets the tag from Gmsh
     TYPE(Gmsh_), INTENT(INOUT) :: gmsh
+    !! the Gmsh instance that holds the model
   END SUBROUTINE obj_CreateGmshModel
 END INTERFACE
 

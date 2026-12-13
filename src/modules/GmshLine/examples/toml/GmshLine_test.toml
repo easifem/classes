@@ -1,0 +1,25 @@
+# One line from point 3 to point 8 with tag 5
+[line]
+point = [3, 8]
+id = 5
+
+# A line without id: the tag defaults to 0 (Gmsh picks it)
+[noid]
+point = [1, 2]
+
+# A list of lines (the edges of a square)
+[[lines]]
+point = [1, 2]
+id = 1
+
+[[lines]]
+point = [2, 3]
+id = 2
+
+[[lines]]
+point = [3, 4]
+id = 3
+
+[[lines]]
+point = [4, 1]
+id = 4
