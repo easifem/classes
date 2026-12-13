@@ -19,7 +19,7 @@
 ! date: 2026-10-29
 ! summary: Basis configuration, quadrature and H1 shape-function operations
 !
-! Defines BasisOpt_ and the immutable TypeBasisOpt default value. Public
+! Defines `BasisOpt_` and the immutable `TypeBasisOpt` default value. Public
 ! bindings configure and evaluate line, triangle and quadrangle bases.
 !
 MODULE BasisOpt_Class
@@ -58,225 +58,179 @@ PUBLIC :: TypeBasisOpt
 ! date: 2025-07-09
 ! summary: Configuration and workspaces for multidimensional basis functions
 !
-! BasisOpt stores private flags, geometry/topology metadata,
-! approximation degrees, orientations, polynomial parameters,
-! reference coordinates, quadrature options and reusable allocatable
+! `BasisOpt_` holds the settings of a multidimensional basis.
+! It also holds the quadrature options and reusable work arrays.
+!
+! The settings are:
+!
+! - element and topology data;
+! - polynomial orders and orientations;
+! - polynomial parameters and reference coordinates.
+!
+! The defaults come from [[TypeBasisOpt]]. They describe an object that is
+! not initiated, with zero dimensions and zero DOFs. The basis is scalar H1
+! Lagrange, with equidistant points and a Monomial polynomial basis.
+! The Jacobi parameters `alpha` and `beta` are 0 and `lambda` is 0.5.
+!
+! Layout of the array components:
+!
+! - Directional data has three entries, one for each direction.
+! - Face arrays have three rows and one column for each face.
+! - Edge arrays have one entry for each edge.
+! - `refelemCoord` has shape (3, 8), one column for each vertex.
+!
+! The order and orientation of an entity type share one active size
+! counter, for example `tFaceOrder` for faces.
+!
+! @note
+! Call `Initiate` to set the topology and quadrature data consistently.
+! The low-level setters do not recompute the derived values.
+! @endnote
+!
+! The shape-function methods can resize the work arrays and change
+! `firstCall`. Call `DEALLOCATE` to restore the defaults and release the
 ! work arrays.
-!
-! TypeBasisOpt supplies default values: uninitialized, zero
-! dimensions and DOFs, scalar H1 Lagrange,
-! equidistant points, Monomial basis, alpha=beta=0 and lambda=0.5.
-!
-! Directional data use three entries.
-!
-! Face arrays use three rows and maxFaces columns;
-! edge arrays use maxEdges entries.
-!
-! Reference vertices use a (3,8) array.
-!
-! Entity order and orientation methods share the same active size counters.
-!
-! Use Initiate to establish consistent topology and quadrature metadata;
-! low-level setters do not recompute all derived values.
-!
-! Shape methods may resize internal caches and modify firstCall.
-! Call DEALLOCATE to restore defaults and release work arrays.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: order, basis(3), dofs(4), transform
-! REAL(DFP) :: alpha(3), beta(3), lambda(3)
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(order=order, basisType=basis, dofType=dofs, &
-!   transformType=transform, alpha=alpha, beta=beta, lambda=lambda)
-! CALL OK(order == 2_I4B, "Initial order")
-! CALL OK(obj%GetNSD() == 2_I4B, "Spatial dimension")
-! CALL OK(obj%GetTotalDOF() == 6_I4B, "Quadratic triangle DOF count")
-! CALL OK(ALL(dofs == 1_I4B), "Default DOF types")
-! CALL OK(ALL(ABS(alpha) < 1.0E-12_DFP), "Default Jacobi alpha")
-! CALL OK(ALL(ABS(beta) < 1.0E-12_DFP), "Default Jacobi beta")
-! CALL OK(ALL(ABS(lambda - 0.5_DFP) < 1.0E-12_DFP), "Default lambda")
-! CALL obj%DEALLOCATE()
-! CALL OK(obj%GetNSD() == 0_I4B, "Deallocate restores default dimension")
-! CALL OK(obj%GetTotalDOF() == 0_I4B, "Deallocate resets DOF count")
-! END PROGRAM main
-!```
+! - [test 1](|classes|BasisOpt/examples/Initiate_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Initiate_test_2.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_SetOrder]], [[obj_Deallocate]]
 
 TYPE :: BasisOpt_
   PRIVATE
   LOGICAL(LGT) :: firstCall = math%yes
-  !! Whether the next Lagrange evaluation must construct its coefficients.
+  !! True if the next Lagrange evaluation must build its coefficients.
   LOGICAL(LGT) :: isInit = math%no
-  !! It is set tomath%yesat the time of constructor
+  !! True after `Initiate` has run.
   LOGICAL(LGT) :: isIsotropicOrder = math%no
-  !! flag to check if the order is isotropic or not
-  !! see order
+  !! True if the isotropic order `order` is set.
   LOGICAL(LGT) :: isAnisotropicOrder = math%no
-  !! flag to check if the order is anisotropic or not
-  !! see anisoOrder
+  !! True if the directional orders `anisoOrder` are set.
   LOGICAL(LGT) :: isIpType = math%no
-  !! Whether an interpolation point type was explicitly supplied.
+  !! True if the caller gave an interpolation point type.
   LOGICAL(LGT) :: isEdgeOrder = math%no
-  !!math%yesif we set the edge order
+  !! True if the edge orders are set.
   LOGICAL(LGT) :: isFaceOrder = math%no
-  !!math%yesif we set the face order
+  !! True if the face orders are set.
   LOGICAL(LGT) :: isCellOrder = math%no
-  !!math%yesif we set the cell order
+  !! True if the cell orders are set.
   LOGICAL(LGT) :: isCellOrient = math%no
-  !!math%yesif we set the cell orientation
+  !! True if the cell orientation is set.
   LOGICAL(LGT) :: isFaceOrient = math%no
-  !!math%yesif we set the face orientation
+  !! True if the face orientation is set.
   LOGICAL(LGT) :: isEdgeOrient = math%no
-  !!math%yesif we set the edge orientation
+  !! True if the edge orientation is set.
   LOGICAL(LGT) :: isBrokenSpace = math%no
-  !!math%yesif we are dealing with broken Spaces
+  !! True for a broken space.
   INTEGER(I4B) :: tdof = math%zero_i
-  !! total number of degrees of freedom
+  !! Total number of degrees of freedom.
   INTEGER(I4B) :: nsd = math%zero_i
-  !! number of spatial dimensions
+  !! Number of spatial dimensions.
   INTEGER(I4B) :: xidim = math%zero_i
-  !! Reference coordinate dimension (not the codimension).
+  !! Dimension of the reference element, not its codimension.
   INTEGER(I4B) :: topoType = math%zero_i
-  !! Topology type of element, also see topoType_char
-  !! point, line, triangle, quadrangle, tetrahedron, hexahedron,
-  !! prism, pyramid
+  !! Topology code of the element: point, line, triangle, quadrangle,
+  !! tetrahedron, hexahedron, prism or pyramid.
   INTEGER(I4B) :: elemType = math%zero_i
-  !! Topology type of reference element
-  !! line, triangle, quadrangle, tetrahedron, hexahedron,
-  !! prism, pyramid
+  !! Element type code.
   INTEGER(I4B) :: elemIndx = math%zero_i
-  !! Element index of topoType
+  !! Index of `topoType` in the list of topologies.
   INTEGER(I4B) :: feType = fevaropt%Scalar
-  !! Type of finite element, Scalar, Vector, Matrix
-  !! Numeric value type; feType_char is maintained separately.
+  !! Finite element value type code: scalar, vector or matrix.
   INTEGER(I4B) :: tEdgeOrder = math%zero_i
-  !! Active size shared by edgeOrder and edgeOrient.
+  !! Active size of `edgeOrder` and `edgeOrient`.
   INTEGER(I4B) :: tFaceOrder = math%zero_i
-  !! Active column count shared by faceOrder and faceOrient.
+  !! Active number of columns of `faceOrder` and `faceOrient`.
   INTEGER(I4B) :: tCellOrder = math%zero_i
-  !! Active size shared by cellOrder and cellOrient.
+  !! Active size of `cellOrder` and `cellOrient`.
   INTEGER(I4B) :: transformType = math%zero_i
-  !! Currently it is not used
-  !! Type of Tranformation usef for polynomial space
-  !! Initiate currently leaves this at its default zero.
+  !! Transformation type of the polynomial space.
+  !! It is not used yet. `Initiate` leaves it at zero.
   INTEGER(I4B) :: ipType = ipopt%Equidistance
-  !! Type of lattice point for interpol (i.e., interpolation point type)
-  !! Used for constructing Lagrange interpolation points.
-  !! ipType_char is separate display metadata.
+  !! Interpolation point type, used to build Lagrange points.
   INTEGER(I4B) :: order = math%zero_i
-  !! isotropic order of the basis function
+  !! Isotropic order of the basis function.
   INTEGER(I4B) :: anisoOrder(3) = math%zero_i
-  !! anisotropic order of the basis function in x, y, z direction
+  !! Anisotropic order of the basis function in the x, y and z directions.
   INTEGER(I4B) :: edgeOrder(eleminfo%maxEdges) = math%zero_i
-  !! Order on each edge of the element
+  !! Order on each edge of the element.
   INTEGER(I4B) :: edgeOrient(eleminfo%maxEdges) = math%one_i
-  !! Orientation on each edge of the element
+  !! Orientation of each edge of the element.
   INTEGER(I4B) :: faceOrder(3, eleminfo%maxFaces) = math%zero_i
-  !! Order of approximation on each face of the element
+  !! Order of approximation on each face of the element.
   INTEGER(I4B) :: faceOrient(3, eleminfo%maxFaces) = math%one_i
-  !! orientation on each face
+  !! Orientation of each face.
   INTEGER(I4B) :: cellOrder(3) = math%zero_i
-  !! Order of approximation inside the element
+  !! Order of approximation inside the element.
   INTEGER(I4B) :: cellOrient(3) = math%one_i
-  !! Orientation of each cell
+  !! Orientation of the cell.
   INTEGER(I4B) :: dofType(4) = _DEFAULT_DOF_TYPE_
-  !! Currently it is not used
-  !! dofType(1): Type of dof for shape function defined on vertex
-  !! dofType(2): Type of dof for shape functions on edge
-  !! dofType(3): Type of dof for shape functions on face
-  !! dofType(4): Type of dof for shape functions in cell
-  !! These shape functions can take following values:
-  !! - FE_DOF_POINT_EVAL
+  !! DOF type of the shape functions. It is not used yet.
+  !! Entry 1 is for vertices, 2 for edges, 3 for faces and 4 for the cell.
   INTEGER(I4B) :: basisType(3) = polyopt%Monomial
-  !! Integer code for basis type in x, y, and z direction
-  !! Monomial, Jacobi, Legendre, Chebyshev, Lobatto
-  !! Ultraspherical
-  !! basisType_char is separate display metadata.
+  !! Polynomial basis code in the x, y and z directions.
+  !! Examples are Monomial, Jacobi, Legendre, Chebyshev, Lobatto and
+  !! Ultraspherical.
   REAL(DFP) :: alpha(3) = math%zero
-  !! Jacobi parameters
+  !! Jacobi parameter alpha in each direction.
   REAL(DFP) :: beta(3) = math%zero
-  !! Jacobi parameters
+  !! Jacobi parameter beta in each direction.
   REAL(DFP) :: lambda(3) = math%half
-  !! Ultraspherical parameters
+  !! Ultraspherical parameter in each direction.
   CHARACTER(1) :: refelemDomain = "B"
-  !! Reference domain code used for coordinates, basis and quadrature.
-  !! It can take following values:
-  !! - UNIT "U"
-  !! - BIUNIT "B"
+  !! Reference domain code, used for coordinates, basis and quadrature.
+  !! It is "U" for the unit domain or "B" for the biunit domain.
   CHARACTER(2) :: baseContinuity = "H1"
-  !! Two-character continuity code; initialized from the uppercased prefix.
-  !! H1, HC (HCurl), HD (HDiv), or DG.
+  !! Continuity code: "H1", "HC" (HCurl), "HD" (HDiv) or "DG".
+  !! `Initiate` sets it from the first two characters, in uppercase.
   CHARACTER(4) :: baseInterpolation = "LAGR"
-  !! Four-character family code used for interpolation on the reference
-  !! element, Following values are allowed
-  !! LagrangeInterpolation, Lagrange
-  !! HierarchyInterpolation, Hierarchy
-  !! OrthogonalInterpolation, Orthogonal
-  !! HermitInterpolation, Hermit
-  !! SerendipityInterpolation, Serendipity
+  !! Interpolation family code. `Initiate` sets it from the first four
+  !! characters, in uppercase.
+  !! The families are Lagrange, Hierarchy, Orthogonal, Hermit and
+  !! Serendipity.
   REAL(DFP) :: refelemCoord(3, 8) = math%zero
-  !! Reference vertex coordinates; active columns depend on topology.
+  !! Reference vertex coordinates. The active columns depend on the
+  !! topology.
   CHARACTER(128) :: basisType_char(3) = "MONOMIAL"
-  !! basis type in string format
+  !! Name of the polynomial basis in each direction.
   CHARACTER(128) :: ipType_char = "EQUIDISTANCE"
-  !! interpolation type in string format
+  !! Name of the interpolation point type.
   CHARACTER(6) :: feType_char = "SCALAR"
-  !! finite element type in string format
-  !! scalar, vector, matrix
+  !! Name of the finite element type: scalar, vector or matrix.
   TYPE(QuadratureOpt_) :: quadOpt
-  !! Quadrature options
+  !! Quadrature options.
   REAL(DFP), ALLOCATABLE :: coeff(:, :), xx(:, :)
-  !! coefficient necessary for lagrange Interpolation
-  !! coefficient matrix needed for Lagrange interpolation
-  !! Coeff helps us in reducing the computation time for Lagrange polynomials
-  !! xx is evaluation of basis points
+  !! Work arrays of the Lagrange interpolation.
+  !! `coeff` holds the polynomial coefficients. It saves computation time.
+  !! `xx` holds the evaluation of the basis points.
   REAL(DFP), ALLOCATABLE :: xij(:, :)
-  !! Interpolation points used for Lagrange interpolation
-  !! Private scratch storage used during local shape evaluation.
+  !! Interpolation points of the Lagrange interpolation.
   REAL(DFP), ALLOCATABLE :: temp(:, :, :)
-  !! temporary array used in case of Lagrange Interpolation
-  !! Private scratch storage used during local shape evaluation.
+  !! Scratch array of the local shape-function evaluation.
 
 CONTAINS
 
   !@ConstructorMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: DEALLOCATE => &
     obj_Deallocate
-  !! Restore default settings and release working arrays.
+  !! Restore the default settings and release the work arrays.
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initialize basis and quadrature options.
+  !! Initiate the basis and quadrature options.
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Copy => obj_Copy
-  !! Copy basis options and allocated working arrays.
+  !! Copy the basis options and the allocated work arrays.
   GENERIC, PUBLIC :: ASSIGNMENT(=) => Copy
-  !! Initiate by copy
+  !! Assignment `obj1 = obj2` copies `obj2` into `obj1`.
 
   !@IOMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Display => obj_Display
-  !! Display configuration and working-array allocation state.
+  !! Display the settings and the allocation state of the work arrays.
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: MdEncode => obj_MdEncode
-  !! Encode selected basis options as Markdown.
+  !! Encode selected basis options as a Markdown table.
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: ReactEncode => &
     obj_ReactEncode
-  !! Encode selected basis options as React markup.
+  !! Encode selected basis options as a React table.
   PROCEDURE, NON_OVERRIDABLE, PRIVATE, PASS(obj) :: ImportFromToml1 => &
     obj_ImportFromToml1
   !! Import basis and quadrature configuration from a TOML table.
@@ -324,24 +278,24 @@ CONTAINS
   !! Set Quadrature Type for a quadrangle.
   PROCEDURE, PUBLIC, PASS(obj) :: SetCellOrientation => obj_SetCellOrientation
   !! Set cell orientation data and activity state.
-  !! The method does not set orientation for brokenSpaces
+  !! It does nothing when `isBrokenSpace` is true.
   PROCEDURE, PUBLIC, PASS(obj) :: SetFaceOrientation => &
     obj_SetFaceOrientation
   !! Set face orientation data and activity state.
-  !! The method does not set orientation for brokenSpaces
+  !! It does nothing when `isBrokenSpace` is true.
   PROCEDURE, PUBLIC, PASS(obj) :: SetEdgeOrientation => &
     obj_SetEdgeOrientation
   !! Set edge orientation data and activity state.
-  !! The method does not set orientation for brokenSpaces
+  !! It does nothing when `isBrokenSpace` is true.
   PROCEDURE, PUBLIC, PASS(obj) :: Line_FixOrientOfNptrs
   !! Orient line connectivity.
-  !! The method does not fix orientation for brokenSpaces
+  !! It does nothing when `isBrokenSpace` is true.
   PROCEDURE, PUBLIC, PASS(obj) :: Quadrangle_FixOrientOfNptrs
   !! Orient quadrangle connectivity.
-  !! The method does not fix orientation for brokenSpaces
+  !! It does nothing when `isBrokenSpace` is true.
   PROCEDURE, PUBLIC, PASS(obj) :: Triangle_FixOrientOfNptrs
   !! Orient triangle connectivity.
-  !! The method does not fix orientation for brokenSpaces
+  !! It does nothing when `isBrokenSpace` is true.
 
   ! @GetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalFace => obj_GetTotalFace
@@ -377,7 +331,7 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetEdgeOrder => obj_GetEdgeOrder
   !! Copy active edge polynomial orders.
   PROCEDURE, PUBLIC, PASS(obj) :: GetIsBrokenSpace => obj_GetIsBrokenSpace
-  !! Get isBrokenSpace from obj
+  !! Return whether the space is broken.
   PROCEDURE, PUBLIC, PASS(obj) :: Line_GetQuadraturePoints
   !! Get Quadrature Points for a line.
   PROCEDURE, PUBLIC, PASS(obj) :: Triangle_GetQuadraturePoints
@@ -385,7 +339,7 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Quadrangle_GetQuadraturePoints
   !! Get Quadrature Points for a quadrangle.
   PROCEDURE, PUBLIC, PASS(obj) :: Line_GetFacetQuadraturePoints
-  !! Get Facet Quadrature Points for a line.
+  !! Get Facet Quadrature Points for a line. Not implemented yet.
   PROCEDURE, PUBLIC, PASS(obj) :: Triangle_GetFacetQuadraturePoints
   !! Get Facet Quadrature Points for a triangle.
   PROCEDURE, PUBLIC, PASS(obj) :: Quadrangle_GetFacetQuadraturePoints
@@ -395,7 +349,7 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: LineH1LagFE_GetLocalElemShapeData
   !! Evaluate local cell shapes for Line H1 Lagrange.
   PROCEDURE, PUBLIC, PASS(obj) :: LineH1LagFE_GetLocalFacetElemShapeData
-  !! Evaluate local facet shapes for Line H1 Lagrange.
+  !! Evaluate local facet shapes for Line H1 Lagrange. Not implemented yet.
   PROCEDURE, PUBLIC, PASS(obj) :: LineH1LagFE_GetGlobalElemShapeData
   !! Map cell shapes to physical coordinates for Line H1 Lagrange.
 
@@ -403,7 +357,7 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: LineH1HieFE_GetLocalElemShapeData
   !! Evaluate local cell shapes for Line H1 hierarchical.
   PROCEDURE, PUBLIC, PASS(obj) :: LineH1HieFE_GetLocalFacetElemShapeData
-  !! Evaluate local facet shapes for Line H1 hierarchical.
+  !! Evaluate local facet shapes for Line H1 hierarchical. Not implemented.
   PROCEDURE, PUBLIC, PASS(obj) :: LineH1HieFE_GetGlobalElemShapeData
   !! Map cell shapes to physical coordinates for Line H1 hierarchical.
 
@@ -456,31 +410,18 @@ END TYPE BasisOpt_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Immutable factory defaults for BasisOpt_
+! summary: Constant with the default values of BasisOpt_
 !
-! Assign to an object to copy factory defaults, or call DEALLOCATE to also
-! release existing working arrays. Copying an unallocated source workspace
-! does not itself release an allocated destination workspace.
+! `TypeBasisOpt` is a `BasisOpt_` constant with all default values.
+! Its work arrays are not allocated.
+!
+! Assign it to an object to copy the defaults into that object.
+! The assignment does not release work arrays that the object already
+! owns. Call `DEALLOCATE` to restore the defaults and release them.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BasisOpt_Class, ONLY: TypeBasisOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-!
-! obj = TypeBasisOpt
-! CALL OK(obj%GetNSD() == 0_I4B, "Default spatial dimension")
-! CALL OK(obj%GetTotalDOF() == 0_I4B, "Default DOF count")
-! CALL OK(obj%GetBaseInterpolation() == "LAGR", "Default family")
-! CALL OK(obj%GetBaseContinuity() == "H1", "Default continuity")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|BasisOpt/examples/Defaults_test_1.F90)
 !
 ! See also: [[obj_Copy]], [[obj_Deallocate]]
 !
@@ -495,12 +436,13 @@ TYPE(BasisOpt_), PARAMETER :: TypeBasisOpt = BasisOpt_( &
 ! date: 2025-07-09
 ! summary: Private pointer wrapper for BasisOpt_
 !
-! This type is not exported. Its pointer has no default initialization;
-! establish its association status before using the private cleanup helper.
+! This type is not exported. Its pointer has no default initialization.
+! Set the association status of `ptr` before you call the private
+! cleanup helper.
 
 TYPE :: BasisOptPointer_
   CLASS(BasisOpt_), POINTER :: ptr
-  !! Pointer target; association status is not initialized by this type.
+  !! Pointer to a `BasisOpt_` object. It starts undefined.
 END TYPE BasisOptPointer_
 
 !----------------------------------------------------------------------------
@@ -509,19 +451,19 @@ END TYPE BasisOptPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-09
-! summary: Reserved hierarchical validation interface
+! summary: Reserved interface to validate a hierarchical basis
 !
-! Private declaration with no matching module procedure implementation in the
-! active BasisOpt submodules. It is not bound to BasisOpt_ and cannot be
-! called through the public API. The legacy ParameterConstructorMethods file
-! is excluded from the submodule CMake source list.
+! This interface is private and has no implementation in the active
+! submodules. It is not bound to `BasisOpt_`. Callers cannot use it.
+! The legacy `ParameterConstructorMethods` file is not part of the
+! build.
 !
 ! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_CheckErrorHierarchical(obj)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! The basis options object.
   END SUBROUTINE obj_CheckErrorHierarchical
 END INTERFACE
 
@@ -533,119 +475,35 @@ END INTERFACE
 ! date: 2025-07-09
 ! summary: Initialize basis and quadrature options
 !
-! Resets the object to TypeBasisOpt, sets initialization state, computes
-! topology, reference dimension and reference vertex coordinates, and stores
-! the basis family and continuity codes. Initializes orders and orientations
-! through SetOrder, then initializes quadOpt. One-element basisType, alpha,
-! beta and lambda arrays broadcast over xidim. dofType and transformType are
-! accepted but currently not assigned. Approximation order handling depends on
-! the selected basis family.
+! Initiates the object from an element type and a basis family.
+! It also initiates the quadrature options `quadOpt`.
+!
+! The routine does these steps:
+!
+! 1. It restores the defaults, as `DEALLOCATE` does.
+! 2. It sets `isInit` to true and stores `elemType`, `nsd`,
+!    `baseContinuity` and `baseInterpolation`.
+! 3. It computes the topology, the reference dimension, the reference
+!    domain and the reference vertex coordinates.
+! 4. It stores the optional `ipType`, `basisType`, `alpha`, `beta` and
+!    `lambda`.
+! 5. It sets the orders and orientations with `SetOrder`.
+! 6. It initiates `quadOpt`.
+!
+! In step 4, an array of one entry is copied to every direction of the
+! reference element. How the order arguments are used depends on the
+! basis family. See `SetOrder`.
+!
+! @note
+! `dofType` and `transformType` are accepted but not used yet.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: order, basis(3), dofs(4), transform
-! REAL(DFP) :: alpha(3), beta(3), lambda(3)
+! - [test 1](|classes|BasisOpt/examples/Initiate_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Initiate_test_2.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(order=order, basisType=basis, dofType=dofs, &
-!   transformType=transform, alpha=alpha, beta=beta, lambda=lambda)
-! CALL OK(order == 2_I4B, "Initial order")
-! CALL OK(obj%GetNSD() == 2_I4B, "Spatial dimension")
-! CALL OK(obj%GetTotalDOF() == 6_I4B, "Quadratic triangle DOF count")
-! CALL OK(ALL(dofs == 1_I4B), "Default DOF types")
-! CALL OK(ALL(ABS(alpha) < 1.0E-12_DFP), "Default Jacobi alpha")
-! CALL OK(ALL(ABS(beta) < 1.0E-12_DFP), "Default Jacobi beta")
-! CALL OK(ALL(ABS(lambda - 0.5_DFP) < 1.0E-12_DFP), "Default lambda")
-! CALL obj%DEALLOCATE()
-! CALL OK(obj%GetNSD() == 0_I4B, "Deallocate restores default dimension")
-! CALL OK(obj%GetTotalDOF() == 0_I4B, "Deallocate resets DOF count")
-! END PROGRAM main
-!```
-!
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[1_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! CALL obj%TriangleH1HieFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%TriangleH1HieFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:3, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Vertex partition of unity")
-! CALL obj%TriangleH1HieFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%TriangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%TriangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%TriangleH1HieFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_SetOrder]], [[obj_GetParam]], [[obj_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate( &
@@ -657,36 +515,38 @@ INTERFACE
     quadratureIsNips, quadratureAlpha, quadratureBeta, quadratureLambda, &
     isBrokenSpace)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! The basis options object.
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! Element type code from TypeElemNameOpt.
+    !! Element type code from `TypeElemNameOpt`.
     INTEGER(I4B), INTENT(IN) :: nsd
     !! Number of physical spatial dimensions.
     CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! Continuity name; Initiate uppercases its first two characters.
+    !! Continuity name. `Initiate` keeps its first two characters, in
+    !! uppercase.
     CHARACTER(*), INTENT(IN) :: baseInterpolation
-    !! Family name; Initiate uppercases its first four characters.
+    !! Family name. `Initiate` keeps its first four characters, in
+    !! uppercase.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ipType
-    !! Interpolation point type; defaults to Equidistance on initialization.
+    !! Interpolation point type. The default is Equidistance.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: basisType(:)
-    !! Polynomial basis codes by reference direction; default Monomial.
+    !! Polynomial basis codes by reference direction. The default is
+    !! Monomial.
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha(:)
-    !! Jacobi alpha values by reference direction; default zero.
+    !! Jacobi alpha values by reference direction. The default is zero.
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta(:)
-    !! Jacobi beta values by reference direction; default zero.
+    !! Jacobi beta values by reference direction. The default is zero.
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda(:)
-    !! Ultraspherical parameters by reference direction; default 0.5.
+    !! Ultraspherical parameters by reference direction. The default is 0.5.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: feType
-    !! Finite element value type code; default scalar.
+    !! Finite element value type code. The default is scalar.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: dofType(:)
-    !! Four DOF classification codes; default [1,1,1,1]. Currently accepted
-    !! but ignored by Initiate.
+    !! Four DOF type codes. The default is [1,1,1,1].
+    !! `Initiate` ignores it for now.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: transformType
-    !! Transformation classification code; default zero. Currently accepted
-    !! but ignored by Initiate.
+    !! Transformation type code. The default is zero.
+    !! `Initiate` ignores it for now.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! Isotropic polynomial degree, or quadrature accuracy in quadrature
-    !! setters.
+    !! Isotropic polynomial order.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
     !! Directional polynomial degrees; one entry broadcasts over xidim.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
@@ -698,7 +558,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
     !! Cell orientation data; one entry broadcasts over the active size.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
-    !! Face orientations; shape (3, tFace), or one entry for broadcast.
+    !! Face orientations; shape (3, `tFace`), or one entry for broadcast.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrient(:)
     !! Edge orientation data; one entry broadcasts over the active size.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tcell
@@ -708,7 +568,8 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tedge
     !! Active size of edge data.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional request for DEBUG validation where implemented; defaultmath%no
+    !! If true, it asks for extra checks in debug builds where they
+    !! exist. The default is false.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: quadratureIsHomogeneous
     !! Whether the same quadrature settings apply in all directions.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureType(:)
@@ -728,7 +589,7 @@ INTERFACE
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureLambda(:)
     !! Quadrature ultraspherical parameters by direction.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isBrokenSpace
-    !! If true then we are dealing with broken space
+    !! If true, the space is a broken space. The default is false.
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -740,61 +601,31 @@ END INTERFACE
 ! date: 2025-07-09
 ! summary: Copy basis options and allocated working arrays
 !
-! Copies scalar fields, fixed-size arrays and quadOpt. Allocated source work
-! arrays are copied by intrinsic allocatable assignment. If a source work
-! array is unallocated, the corresponding destination array is left as it was;
-! this procedure does not first deallocate the destination. Defined assignment
-! uses this same procedure.
+! Copies all settings, `quadOpt` and the allocated work arrays of `obj2`
+! into `obj`. The copy is independent of the source.
+!
+! A work array that is not allocated in `obj2` is not copied. The matching
+! array of `obj` stays as it was, because the routine does not release the
+! arrays of `obj` first.
+!
+! The defined assignment `obj = obj2` calls this routine.
+!
+! @note
+! To get an exact copy, call `DEALLOCATE` on `obj` before the copy.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: other
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-! INTEGER(I4B) :: order
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! CALL obj%TriangleH1LagFE_GetLocalElemShapeData(shapes, quad)
-! CALL other%Copy(obj)
-! CALL obj%DEALLOCATE()
-! CALL other%GetParam(order=order)
-! CALL OK(order == 2_I4B, "Copied order survives source cleanup")
-! CALL other%TriangleH1LagFE_GetLocalElemShapeData(shapes, quad)
-! CALL OK(shapes%nns == 6_I4B, "Copied shape workspace remains usable")
-! obj = other
-! CALL other%SetIsotropicOrder(order=1_I4B)
-! CALL OK(obj%GetTotalDOF() == 6_I4B, "Assignment is independent")
-! CALL obj%DEALLOCATE()
-! CALL other%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|BasisOpt/examples/Copy_test_1.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Copy(obj, obj2)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! The destination object.
     CLASS(BasisOpt_), INTENT(IN) :: obj2
-    !! Source options; allocated working arrays are copied by value.
+    !! The source object. Its allocated work arrays are copied by value.
   END SUBROUTINE obj_Copy
 END INTERFACE
 
@@ -806,54 +637,23 @@ END INTERFACE
 ! date: 2025-07-09
 ! summary: Restore default settings and release working arrays
 !
-! Copies TypeBasisOpt and explicitly deallocates coeff, xx, xij and temp when
-! allocated. Resets dimensions and DOF count to zero, clears activity flags
-! and restores basis and quadrature defaults. The object remains available for
-! reuse.
+! Restores all settings of `obj` to the defaults of [[TypeBasisOpt]]
+! and releases the work arrays `coeff`, `xx`, `xij` and `temp`.
+!
+! This sets the dimensions and the DOF count to zero, clears the flags and
+! restores the basis and quadrature defaults. The object can be used
+! again, for example with `Initiate`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: order, basis(3), dofs(4), transform
-! REAL(DFP) :: alpha(3), beta(3), lambda(3)
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(order=order, basisType=basis, dofType=dofs, &
-!   transformType=transform, alpha=alpha, beta=beta, lambda=lambda)
-! CALL OK(order == 2_I4B, "Initial order")
-! CALL OK(obj%GetNSD() == 2_I4B, "Spatial dimension")
-! CALL OK(obj%GetTotalDOF() == 6_I4B, "Quadratic triangle DOF count")
-! CALL OK(ALL(dofs == 1_I4B), "Default DOF types")
-! CALL OK(ALL(ABS(alpha) < 1.0E-12_DFP), "Default Jacobi alpha")
-! CALL OK(ALL(ABS(beta) < 1.0E-12_DFP), "Default Jacobi beta")
-! CALL OK(ALL(ABS(lambda - 0.5_DFP) < 1.0E-12_DFP), "Default lambda")
-! CALL obj%DEALLOCATE()
-! CALL OK(obj%GetNSD() == 0_I4B, "Deallocate restores default dimension")
-! CALL OK(obj%GetTotalDOF() == 0_I4B, "Deallocate resets DOF count")
-! END PROGRAM main
-!```
+! - [test 1](|classes|BasisOpt/examples/Deallocate_test_1.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_GetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! The basis options object.
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -865,17 +665,24 @@ END INTERFACE
 ! date: 2026-10-29
 ! summary: Reset and detach a vector of pointer wrappers
 !
-! Private helper behind the private DEALLOCATE generic. Resets each associated
-! target, nullifies its wrapper and deallocates the wrapper array. Target
-! allocations are not freed. BasisOptPointer_ and this generic are not
-! exported from the module.
+! Releases a vector of `BasisOptPointer_` wrappers. This is a private
+! helper. It extends the private generic `DEALLOCATE`.
 !
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! If `obj` is allocated, then for each wrapper whose pointer is associated,
+! it:
+!
+! 1. restores the target to its defaults with `DEALLOCATE`;
+! 2. nullifies the pointer.
+!
+! Then it deallocates the vector. It does not free the targets
+! themselves. Neither `BasisOptPointer_` nor this generic is exported.
+!
+! See also: [[obj_Deallocate]]
 
 INTERFACE DEALLOCATE
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
     TYPE(BasisOptPointer_), ALLOCATABLE :: obj(:)
-    !! Basis options object.
+    !! The vector of pointer wrappers. It is allocatable.
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE DEALLOCATE
 
@@ -887,49 +694,35 @@ END INTERFACE DEALLOCATE
 ! date: 2025-07-09
 ! summary: Display configuration and working-array allocation state
 !
-! Writes the message, initialization state, basis options and allocated-array
-! shapes through Display_Method, then displays quadOpt. Returns after the
-! initialization flag when the object is not initialized. notFull is currently
-! unused. Output-unit behavior depends on the base display utility.
+! Prints the state of the object. It prints `msg` first, then `isInit`.
+!
+! If the object is not initiated, the output stops after `isInit`.
+! Otherwise it also prints:
+!
+! 1. the flags, sizes, orders and basis settings;
+! 2. whether each work array is allocated, with its shape if it is;
+! 3. the quadrature options `quadOpt`.
+!
+! The orders and orientations of edges, faces and the cell are printed
+! only when they are set.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-!
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Display(msg="Basis options")
-! CALL OK(obj%GetTotalDOF() == 6_I4B, "Display preserves basis options")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|BasisOpt/examples/Display_test_1.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno, notFull)
     CLASS(BasisOpt_), INTENT(IN) :: obj
-    !! Basis options object.
+    !! The basis options object.
     CHARACTER(*), INTENT(IN) :: msg
-    !! Message printed before the object state.
+    !! Message printed before the state of the object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
-    !! Optional output unit passed to Display.
+    !! Output unit. The default is set by the `Display` routines of the
+    !! base library.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: notFull
-    !! Accepted for compatibility; not used by the implementation.
+    !! Not used. It is kept for compatibility.
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -941,49 +734,33 @@ END INTERFACE
 ! date: 2026-10-29
 ! summary: Encode selected basis options as Markdown
 !
-! Builds a 21-row table containing dimension, family, polynomial parameters
-! and order flags. The face-order row is currently emitted as a blank value
-! even when face orders are active. Uses the base ToString and Markdown
-! encoding utilities.
+! Returns a Markdown table of selected basis settings. The table has
+! 21 rows. Each row has the name of a setting and its value.
+!
+! The rows cover the dimension, element type, polynomial parameters,
+! the basis family and the order flags. The rows for the edge and cell
+! orders are blank unless those orders are set.
+!
+! @note
+! The row for the face orders is always blank, even when the face orders
+! are set.
+! @endnote
 !
 ! Returns:
-! ans : TYPE(String) - Markdown table encoding of the selected basis settings.
+!   ans : TYPE(String) - Markdown table of the selected basis settings
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE String_Class, ONLY: String
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(String) :: text
+! - [test 1](|classes|BasisOpt/examples/MdEncode_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! text = obj%MdEncode()
-! CALL OK(LEN(text%chars()) > 0, "MdEncode produces output")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_ReactEncode]], [[obj_Display]]
 
 INTERFACE
   MODULE FUNCTION obj_MdEncode(obj) RESULT(ans)
     CLASS(BasisOpt_), INTENT(IN) :: obj
-    !! Basis options object.
+    !! The basis options object.
     TYPE(String) :: ans
-    !! Markdown table encoding of the selected basis settings.
+    !! Markdown table of the selected basis settings.
   END FUNCTION obj_MdEncode
 END INTERFACE
 
@@ -995,48 +772,31 @@ END INTERFACE
 ! date: 2026-10-29
 ! summary: Encode selected basis options as React markup
 !
-! Builds a 21-row table through the base React encoding utilities. Includes
-! scalar settings and selected order arrays. The face-order row is currently
-! emitted as a blank value even when face orders are active.
+! Returns the table of [[obj_MdEncode]] wrapped in a React tab item
+! with the label "Finite Element". The tab item sits inside a tab group.
+!
+! The table has the same 21 rows as the Markdown table.
+!
+! @note
+! The row for the face orders is always blank, even when the face orders
+! are set.
+! @endnote
 !
 ! Returns:
-! ans : TYPE(String) - React table encoding of the selected basis settings.
+!   ans : TYPE(String) - React markup with the table of basis settings
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE String_Class, ONLY: String
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(String) :: text
+! - [test 1](|classes|BasisOpt/examples/ReactEncode_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! text = obj%ReactEncode()
-! CALL OK(LEN(text%chars()) > 0, "ReactEncode produces output")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_MdEncode]], [[obj_Display]]
 
 INTERFACE
   MODULE FUNCTION obj_ReactEncode(obj) RESULT(ans)
     CLASS(BasisOpt_), INTENT(IN) :: obj
-    !! Basis options object.
+    !! The basis options object.
     TYPE(String) :: ans
-    !! React table encoding of the selected basis settings.
+    !! React markup with the table of selected basis settings.
   END FUNCTION obj_ReactEncode
 END INTERFACE
 
@@ -1046,52 +806,30 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2022-08-27
-! summary: Assign selected stored configuration values
+! summary: Sets the stored configuration values that are supplied
 !
-! Assigns supplied fields directly and forwards quadrature settings to
-! quadOpt%SetParam. It does not recompute topology from elemType, reference
-! coordinates from topology, activity flags from orders, DOF count or basis
-! workspaces. Supply mutually consistent values. Directional fixed-size arrays
-! must have three entries and dofType four. The current faceOrder assignment
-! uses SIZE(faceOrder) as its column bound; see the bug report before using
-! this argument.
+! Copies each supplied argument into the matching component of `obj`.
+! It passes the quadrature arguments to `quadOpt%SetParam`. It also
+! passes `nsd`, `xidim`, `topoType`, `refelemCoord` and `refElemDomain`.
+!
+! This routine only stores values. It does not check them.
+! It does not derive the topology, the reference coordinates, the
+! activity flags, the DOF count or the shape workspaces.
+! Pass values that agree with each other.
+!
+! Array arguments are assigned as they are. They are not broadcast.
+! `anisoOrder`, `basisType`, `alpha`, `beta` and `lambda` need three
+! entries. `dofType` needs four.
+!
+! @warning
+! Do not pass `faceOrder`. The copy uses `SIZE(faceOrder)` as the column
+! bound. That counts all entries, so the shapes do not match.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: basis(3), dofs(4), transform
-! REAL(DFP) :: alpha(3), beta(3), lambda(3)
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetParam(alpha=[0.1_DFP, 0.2_DFP, 0.3_DFP], &
-!   beta=[0.4_DFP, 0.5_DFP, 0.6_DFP], &
-!   lambda=[0.7_DFP, 0.8_DFP, 0.9_DFP], &
-!   dofType=[2_I4B, 2_I4B, 2_I4B, 2_I4B], transformType=2_I4B)
-! CALL obj%GetParam(alpha=alpha, beta=beta, lambda=lambda, &
-!   dofType=dofs, transformType=transform)
-! CALL OK(ABS(alpha(2) - 0.2_DFP) < 1.0E-12_DFP, "Alpha updated")
-! CALL OK(ABS(beta(2) - 0.5_DFP) < 1.0E-12_DFP, "Beta updated")
-! CALL OK(ABS(lambda(2) - 0.8_DFP) < 1.0E-12_DFP, "Lambda updated")
-! CALL OK(ALL(dofs == 2_I4B), "DOF types updated")
-! CALL OK(transform == 2_I4B, "Transform type updated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|BasisOpt/examples/SetParam_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/SetParam_test_2.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
 
@@ -1114,123 +852,127 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nsd
-    !! Number of physical spatial dimensions.
+    !! Number of spatial dimensions. Also passed to the quadrature options.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: xidim
-    !! Reference coordinate dimension; distinct from physical nsd.
+    !! Dimension of the reference element. Also passed to the quadrature
+    !! options.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! Isotropic polynomial degree, or quadrature accuracy in quadrature
-    !! setters.
+    !! Isotropic polynomial order. The flag `isIsotropicOrder` is not
+    !! changed.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
-    !! Directional approximation degrees; SIZE(anisoOrder) = 3.
+    !! Polynomial order in each direction, `SIZE(anisoOrder) = 3`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
-    !! Edge polynomial orders; one entry broadcasts over the active size.
+    !! Edge orders. Copied into the first `SIZE(edgeOrder)` entries.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
-    !! Face-order input; current column-bound handling is defective (see
-    !! report).
+    !! Face orders. Do not use; see the warning in the description.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell polynomial orders; one entry broadcasts over the active size.
+    !! Cell orders. Copied into the first `SIZE(cellOrder)` entries.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fetype
-    !! Finite element value type code; default scalar.
+    !! Finite element type code.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: elemType
-    !! Element type code from TypeElemNameOpt.
+    !! Element type code, from `TypeElemNameOpt`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: topoType
-    !! Reference element topology code.
+    !! Topology type of the element. Also passed to the quadrature options.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: elemIndx
-    !! Reference element index.
+    !! Index of the reference element.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ipType
-    !! Interpolation point type; defaults to Equidistance on initialization.
+    !! Interpolation point type.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: basisType(:)
-    !! Polynomial basis codes; SIZE(basisType) = 3.
+    !! Basis type in each direction, `SIZE(basisType) = 3`.
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha(:)
-    !! Jacobi alpha values; SIZE(alpha) = 3.
+    !! Jacobi parameter alpha in each direction, `SIZE(alpha) = 3`.
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta(:)
-    !! Jacobi beta values; SIZE(beta) = 3.
+    !! Jacobi parameter beta in each direction, `SIZE(beta) = 3`.
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda(:)
-    !! Ultraspherical parameters; SIZE(lambda) = 3.
+    !! Ultraspherical parameter in each direction, `SIZE(lambda) = 3`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: dofType(:)
-    !! Four DOF classification codes; default [1,1,1,1].
+    !! DOF type codes, `SIZE(dofType) = 4`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: transformType
-    !! Transformation classification code; default zero.
+    !! Transformation type code.
     CHARACTER(*), OPTIONAL, INTENT(IN) :: baseContinuity
-    !! Continuity name; Initiate uppercases its first two characters.
+    !! Continuity name, such as `"H1"`. Only the first two characters are
+    !! stored.
     CHARACTER(*), OPTIONAL, INTENT(IN) :: baseInterpolation
-    !! Family name; Initiate uppercases its first four characters.
+    !! Interpolation family name, such as `"Lagrange"`. Only the first four
+    !! characters are stored.
     CHARACTER(*), OPTIONAL, INTENT(IN) :: refElemDomain
-    !! Reference domain code; only the first character is stored.
+    !! Domain of the reference element. Only the first character is stored.
+    !! Also passed to the quadrature options.
     REAL(DFP), INTENT(IN), OPTIONAL :: refelemCoord(:, :)
-    !! Reference vertex coordinate array; stored shape is (3, 8).
+    !! Coordinates of the reference element. It must have the shape of
+    !! `obj%refelemCoord`. Also passed to the quadrature options.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isIsotropicOrder
-    !! Whether isotropic approximation order is active.
+    !! If true, the isotropic order is active.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isAnisotropicOrder
-    !! Whether anisotropic approximation orders are active.
+    !! If true, the anisotropic orders are active.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isEdgeOrder
-    !! Whether edge-specific approximation orders are active.
+    !! If true, the edge orders are active.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isFaceOrder
-    !! Whether face-specific approximation orders are active.
+    !! If true, the face orders are active.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isCellOrder
-    !! Whether cell-specific approximation orders are active.
+    !! If true, the cell orders are active.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdgeOrder
     !! Number of active edge orders.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFaceOrder
-    !! Number of active face-order columns.
+    !! Number of active face orders (columns).
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCellOrder
     !! Number of active cell orders.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: quadratureIsHomogeneous
-    !! Whether the same quadrature settings apply in all directions.
+    !! If true, all directions share the same quadrature settings.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
-    !! Quadrature rule type codes by reference direction.
+    !! Quadrature type in each direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType1
-    !! Quadrature rule type codes by reference direction in direction 1.
+    !! Quadrature type in direction 1.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType2
-    !! Quadrature rule type codes by reference direction in direction 2.
+    !! Quadrature type in direction 2.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType3
-    !! Quadrature rule type codes by reference direction in direction 3.
+    !! Quadrature type in direction 3.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder(:)
-    !! Quadrature accuracy orders by reference direction.
+    !! Quadrature order in each direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder1
-    !! Quadrature accuracy orders by reference direction in direction 1.
+    !! Quadrature order in direction 1.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder2
-    !! Quadrature accuracy orders by reference direction in direction 2.
+    !! Quadrature order in direction 2.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder3
-    !! Quadrature accuracy orders by reference direction in direction 3.
+    !! Quadrature order in direction 3.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: quadratureIsOrder
-    !! Whether quadrature is specified by accuracy order.
+    !! If true, the quadrature is given by its order.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureNips(:)
-    !! Quadrature point counts by reference direction.
+    !! Number of quadrature points in each direction.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureNips1
-    !! Quadrature point counts by reference direction in direction 1.
+    !! Number of quadrature points in direction 1.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureNips2
-    !! Quadrature point counts by reference direction in direction 2.
+    !! Number of quadrature points in direction 2.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureNips3
-    !! Quadrature point counts by reference direction in direction 3.
+    !! Number of quadrature points in direction 3.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: quadratureIsNips
-    !! Whether quadrature is specified by point count.
+    !! If true, the quadrature is given by its number of points.
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureAlpha(:)
-    !! Quadrature Jacobi alpha parameters by direction.
+    !! Jacobi parameter alpha of the quadrature in each direction.
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureAlpha1
-    !! Quadrature Jacobi alpha parameters by direction in direction 1.
+    !! Jacobi parameter alpha of the quadrature in direction 1.
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureAlpha2
-    !! Quadrature Jacobi alpha parameters by direction in direction 2.
+    !! Jacobi parameter alpha of the quadrature in direction 2.
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureAlpha3
-    !! Quadrature Jacobi alpha parameters by direction in direction 3.
+    !! Jacobi parameter alpha of the quadrature in direction 3.
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureBeta(:)
-    !! Quadrature Jacobi beta parameters by direction.
+    !! Jacobi parameter beta of the quadrature in each direction.
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureBeta1
-    !! Quadrature Jacobi beta parameters by direction in direction 1.
+    !! Jacobi parameter beta of the quadrature in direction 1.
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureBeta2
-    !! Quadrature Jacobi beta parameters by direction in direction 2.
+    !! Jacobi parameter beta of the quadrature in direction 2.
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureBeta3
-    !! Quadrature Jacobi beta parameters by direction in direction 3.
+    !! Jacobi parameter beta of the quadrature in direction 3.
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureLambda(:)
-    !! Quadrature ultraspherical parameters by direction.
+    !! Ultraspherical parameter of the quadrature in each direction.
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureLambda1
-    !! Quadrature ultraspherical parameters by direction in direction 1.
+    !! Ultraspherical parameter of the quadrature in direction 1.
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureLambda2
-    !! Quadrature ultraspherical parameters by direction in direction 2.
+    !! Ultraspherical parameter of the quadrature in direction 2.
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureLambda3
-    !! Quadrature ultraspherical parameters by direction in direction 3.
+    !! Ultraspherical parameter of the quadrature in direction 3.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isBrokenSpace
-    !! If true then we are dealing with broken space
+    !! If true, the space is a broken space.
   END SUBROUTINE obj_SetParam
 END INTERFACE
 
@@ -1240,71 +982,42 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-13
-! summary: Set cell orientation data and activity state
+! summary: Sets the cell orientation data and its active flag
 !
-! Sets the corresponding activity flag from PRESENT(cellOrient).
+! Copies `cellOrient` into `obj` and sets `obj%isCellOrient` to true.
+! A single entry is copied to every active position.
 !
-! If tCell is supplied, updates the shared active order/orientation size
-! for this entity.
+! If `cellOrient` is absent, it sets `obj%isCellOrient` to false.
+! The stored values and the active size stay as they are.
 !
-! Copies supplied values, broadcasting a one-entry input. With no data, clears
-! the activity flag without clearing stored values or active size.
+! If `tCell` is present, it also sets `obj%tCellOrder`.
+! The cell orders share this size.
 !
-! Optional errCheck enables DEBUG shape and presence checks where applicable.
-! Does not recompute tdof or reset shape caches.
+! It does not recompute the DOF count.
 !
-!@note
-! In case of brokenSpaces, this method will not set the orientation.
-! Also isCellOrder will be set to false.
-!@endnote
+! @note
+! In a broken space, this routine sets `obj%isCellOrient` to false and
+! returns. It stores nothing.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nptrs(10), orient(3, 3), ii
+! - [test 1](|classes|BasisOpt/examples/SetCellOrientation_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetOrder(order=3_I4B)
-! nptrs = [(ii, ii=1,10)]
-! orient = 1_I4B
-! orient(1, 1) = -1_I4B
-! CALL obj%SetCellOrientation(cellOrient=[-1_I4B], tCell=1_I4B)
-! CALL obj%SetEdgeOrientation(edgeOrient=[1_I4B], tEdge=1_I4B)
-! CALL obj%SetFaceOrientation(faceOrient=orient, tFace=3_I4B)
-! CALL obj%Triangle_FixOrientOfNptrs(nptrs=nptrs, tsize=10_I4B)
-! CALL OK(ALL(nptrs(1:3) == [(ii, ii=1,3)]), "Vertices retained")
-! CALL OK(ALL(nptrs(4:5) == [5_I4B, 4_I4B]), &
-!   "Reversed first edge")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_Initiate]], [[obj_SetCellOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetCellOrientation(obj, cellOrient, tCell, errCheck)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
-    !! Cell orientation data; one entry broadcasts over the active size.
+    !! Cell orientations. A single entry is copied to all `tCell` positions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Number of cell orientations. It sets `obj%tCellOrder`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional request for DEBUG validation where implemented; defaultmath%no
+    !! If true, checks the arguments in debug builds. Default is `.FALSE.`.
+    !! The checks need `cellOrient` and `tCell`.
+    !! The size of `cellOrient` must be at least `tCell`.
   END SUBROUTINE obj_SetCellOrientation
 END INTERFACE
 
@@ -1314,73 +1027,43 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-13
-! summary: Set face orientation data and activity state
+! summary: Sets the face orientation data and its active flag
 !
-! Sets the corresponding activity flag from PRESENT(faceOrient).
+! Copies `faceOrient` into `obj` and sets `obj%isFaceOrient` to true.
+! A single entry is copied to every active position.
 !
-! If tFace is supplied, updates the shared active order/orientation size
-! for this entity.
+! If `faceOrient` is absent, it sets `obj%isFaceOrient` to false.
+! The stored values and the active size stay as they are.
 !
-! Copies supplied values, broadcasting a one-entry input.
+! If `tFace` is present, it also sets `obj%tFaceOrder`.
+! The face orders share this size.
 !
-! With no data, clears the activity flag without clearing stored values
-! or active size.
+! It does not recompute the DOF count.
 !
-! Optional errCheck enables DEBUG shape and presence checks where
-! applicable. Does not recompute tdof or reset shape caches.
-!
-!@note
-! In case of brokenSpace this method does not set orientation.
-! And isEdgeOrder is set to falser.
-!@endnote
+! @note
+! In a broken space, this routine sets `obj%isFaceOrient` to false and
+! returns. It stores nothing.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nptrs(10), orient(3, 3), ii
+! - [test 1](|classes|BasisOpt/examples/SetFaceOrientation_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetOrder(order=3_I4B)
-! nptrs = [(ii, ii=1,10)]
-! orient = 1_I4B
-! orient(1, 1) = -1_I4B
-! CALL obj%SetCellOrientation(cellOrient=[-1_I4B], tCell=1_I4B)
-! CALL obj%SetEdgeOrientation(edgeOrient=[1_I4B], tEdge=1_I4B)
-! CALL obj%SetFaceOrientation(faceOrient=orient, tFace=3_I4B)
-! CALL obj%Triangle_FixOrientOfNptrs(nptrs=nptrs, tsize=10_I4B)
-! CALL OK(ALL(nptrs(1:3) == [(ii, ii=1,3)]), "Vertices retained")
-! CALL OK(ALL(nptrs(4:5) == [5_I4B, 4_I4B]), &
-!   "Reversed first edge")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_Initiate]], [[obj_SetFaceOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetFaceOrientation(obj, faceOrient, tFace, errCheck)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
-    !! Face orientations; shape (3, tFace), or one entry for broadcast.
+    !! Face orientations, shape `(3, tFace)`. A single entry is copied to
+    !! all positions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Number of face orientations (columns). It sets `obj%tFaceOrder`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional request for DEBUG validation where implemented; defaultmath%no
+    !! If true, checks the arguments in debug builds. Default is `.FALSE.`.
+    !! The checks run only if `obj%xidim >= 2`. They need `tFace` and
+    !! `faceOrient` with three rows and at least `tFace` columns.
   END SUBROUTINE obj_SetFaceOrientation
 END INTERFACE
 
@@ -1390,74 +1073,38 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-13
-! summary: Set edge orientation data and activity state
+! summary: Sets the edge orientation data and its active flag
 !
-! Sets the corresponding activity flag from PRESENT(edgeOrient).
+! Copies `edgeOrient` into `obj` and sets `obj%isEdgeOrient` to true.
+! A single entry is copied to every active position.
 !
-! If tEdge is supplied, updates the shared active order/orientation size
-! for this entity.
+! If `edgeOrient` is absent, it sets `obj%isEdgeOrient` to false.
+! The stored values and the active size stay as they are.
 !
-! Copies supplied values, broadcasting a one-entry input.
+! If `tEdge` is present, it also sets `obj%tEdgeOrder`.
+! The edge orders share this size.
 !
-! With no data, clears the activity flag without clearing stored values or
-! active size.
+! It does not recompute the DOF count.
 !
-! Optional errCheck enables DEBUG shape and presence checks where applicable.
+! @note
+! In a broken space, this routine sets `obj%isEdgeOrient` to false and
+! returns. It stores nothing.
+! @endnote
 !
-! Does not recompute tdof or reset shape caches.
-!
-!@note
-! In case of brokenSpaces, this method does not set orientation.
-! We set isEdgeOrient to false in case of brokenSpace.
-!@endnote
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nptrs(10), orient(3, 3), ii
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetOrder(order=3_I4B)
-! nptrs = [(ii, ii=1,10)]
-! orient = 1_I4B
-! orient(1, 1) = -1_I4B
-! CALL obj%SetCellOrientation(cellOrient=[-1_I4B], tCell=1_I4B)
-! CALL obj%SetEdgeOrientation(edgeOrient=[1_I4B], tEdge=1_I4B)
-! CALL obj%SetFaceOrientation(faceOrient=orient, tFace=3_I4B)
-! CALL obj%Triangle_FixOrientOfNptrs(nptrs=nptrs, tsize=10_I4B)
-! CALL OK(ALL(nptrs(1:3) == [(ii, ii=1,3)]), "Vertices retained")
-! CALL OK(ALL(nptrs(4:5) == [5_I4B, 4_I4B]), &
-!   "Reversed first edge")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_Initiate]], [[obj_SetEdgeOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetEdgeOrientation(obj, edgeOrient, tEdge, errCheck)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrient(:)
-    !! Edge orientation data; one entry broadcasts over the active size.
+    !! Edge orientations. A single entry is copied to all `tEdge` positions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Number of edge orientations. It sets `obj%tEdgeOrder`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional request for DEBUG validation where implemented; defaultmath%no
+    !! If true, checks the arguments in debug builds. Default is `.FALSE.`.
+    !! The checks run only if `obj%xidim >= 3`. They need `edgeOrient` and
+    !! `tEdge`. The size of `edgeOrient` must be at least `tEdge`.
   END SUBROUTINE obj_SetEdgeOrientation
 END INTERFACE
 
@@ -1467,56 +1114,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-18
-! summary: Orient line connectivity
+! summary: Fixes the orientation of line connectivity
 !
-! This method does nothing, as we do not require fixing nptrs for line
-! elements.
+! This routine does nothing. A line needs no fix of `nptrs`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nptrs(4), orient(3, 2), ii
+! - [test 1](|classes|BasisOpt/examples/Line/FixOrientOfNptrs_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetOrder(order=3_I4B)
-! nptrs = [(ii, ii=1,4)]
-! orient = 1_I4B
-! orient(1, 1) = -1_I4B
-! CALL obj%SetCellOrientation(cellOrient=[-1_I4B], tCell=1_I4B)
-! CALL obj%SetEdgeOrientation(edgeOrient=[1_I4B], tEdge=1_I4B)
-! CALL obj%SetFaceOrientation(faceOrient=orient, tFace=2_I4B)
-! CALL obj%Line_FixOrientOfNptrs(nptrs=nptrs, tsize=4_I4B)
-! CALL OK(ALL(nptrs(1:2) == [(ii, ii=1,2)]), "Vertices retained")
-! CALL OK(ALL(nptrs == [1_I4B, 2_I4B, 3_I4B, 4_I4B]), &
-!   "Line connectivity fixer currently leaves entries unchanged")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_Initiate]], [[Triangle_FixOrientOfNptrs]]
 
 INTERFACE
   MODULE SUBROUTINE Line_FixOrientOfNptrs(obj, nptrs, tsize)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! Node connectivity array; first tsize entries are active.
+    !! Node numbers of the element. Not changed.
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! Number of active connectivity entries; currently unused.
+    !! Size of `nptrs`. Not used.
   END SUBROUTINE Line_FixOrientOfNptrs
 END INTERFACE
 
@@ -1526,66 +1141,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-18
-! summary: Orient quadrangle connectivity
+! summary: Fixes the orientation of quadrangle connectivity
 !
-! For isotropic degree greater than two and active face orientations, reverses
-! each edge-interior block whose faceOrient(1,iface) is -1.
+! Reverses the node numbers of each edge whose orientation is `-1`.
+! Edge `i` is reversed if `obj%faceOrient(1, i)` is `-1`.
 !
-! The first 4 vertex entries and cell-interior entries stay unchanged.
+! The array `nptrs` holds 4 vertices, then the nodes inside each edge,
+! then the nodes inside the element. Each edge has `obj%order - 1`
+! interior nodes. Only these edge blocks change.
 !
-! The active connectivity layout must match the polynomial degree.
+! Nothing changes if `obj%order` is not greater than 2.
+! Nothing changes if the face orientation is not active.
 !
-! tsize is accepted but not used by this implementation.
-!
-!@note
-! We do not fix orientation in case for brokenSpace.
-!@endnote
+! @note
+! In a broken space the face orientation is never active, so `nptrs`
+! stays as it is.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nptrs(16), orient(3, 4), ii
+! - [test 1](|classes|BasisOpt/examples/Quadrangle/Quadrangle_FixOrientOfNptrs_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetOrder(order=3_I4B)
-! nptrs = [(ii, ii=1,16)]
-! orient = 1_I4B
-! orient(1, 1) = -1_I4B
-! CALL obj%SetCellOrientation(cellOrient=[-1_I4B], tCell=1_I4B)
-! CALL obj%SetEdgeOrientation(edgeOrient=[1_I4B], tEdge=1_I4B)
-! CALL obj%SetFaceOrientation(faceOrient=orient, tFace=4_I4B)
-! CALL obj%Quadrangle_FixOrientOfNptrs(nptrs=nptrs, tsize=16_I4B)
-! CALL OK(ALL(nptrs(1:4) == [(ii, ii=1,4)]), "Vertices retained")
-! CALL OK(ALL(nptrs(5:6) == [6_I4B, 5_I4B]), &
-!   "Reversed first edge")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_Initiate]], [[obj_SetFaceOrientation]]
 
 INTERFACE
   MODULE SUBROUTINE Quadrangle_FixOrientOfNptrs(obj, nptrs, tsize)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! Node connectivity array; first tsize entries are active.
+    !! Node numbers of the element. The edge blocks are reversed in place.
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! Number of active connectivity entries; currently unused.
+    !! Size of `nptrs`. Not used.
   END SUBROUTINE Quadrangle_FixOrientOfNptrs
 END INTERFACE
 
@@ -1595,68 +1181,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-18
-! summary: Orient triangle connectivity
+! summary: Fixes the orientation of triangle connectivity
 !
-! For isotropic degree greater than two and active face orientations, reverses
-! each edge-interior block whose faceOrient(1,iface) is -1.
+! Reverses the node numbers of each edge whose orientation is `-1`.
+! Edge `i` is reversed if `obj%faceOrient(1, i)` is `-1`.
 !
-! The first 3 vertex
-! entries and cell-interior entries stay unchanged.
+! The array `nptrs` holds 3 vertices, then the nodes inside each edge,
+! then the nodes inside the element. Each edge has `obj%order - 1`
+! interior nodes. Only these edge blocks change.
 !
-! The active connectivity
-! layout must match the polynomial degree.
+! Nothing changes if `obj%order` is not greater than 2.
+! Nothing changes if the face orientation is not active.
 !
-! tsize is accepted but not used by this implementation.
-!
-!@note
-! We do not fix orientation for brokenSpace
-!@endnote
+! @note
+! In a broken space the face orientation is never active, so `nptrs`
+! stays as it is.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nptrs(10), orient(3, 3), ii
+! - [test 1](|classes|BasisOpt/examples/Triangle/Triangle_FixOrientOfNptrs_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetOrder(order=3_I4B)
-! nptrs = [(ii, ii=1,10)]
-! orient = 1_I4B
-! orient(1, 1) = -1_I4B
-! CALL obj%SetCellOrientation(cellOrient=[-1_I4B], tCell=1_I4B)
-! CALL obj%SetEdgeOrientation(edgeOrient=[1_I4B], tEdge=1_I4B)
-! CALL obj%SetFaceOrientation(faceOrient=orient, tFace=3_I4B)
-! CALL obj%Triangle_FixOrientOfNptrs(nptrs=nptrs, tsize=10_I4B)
-! CALL OK(ALL(nptrs(1:3) == [(ii, ii=1,3)]), "Vertices retained")
-! CALL OK(ALL(nptrs(4:5) == [5_I4B, 4_I4B]), &
-!   "Reversed first edge")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_Initiate]], [[obj_SetFaceOrientation]]
 
 INTERFACE
   MODULE SUBROUTINE Triangle_FixOrientOfNptrs(obj, nptrs, tsize)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! Node connectivity array; first tsize entries are active.
+    !! Node numbers of the element. The edge blocks are reversed in place.
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! Number of active connectivity entries; currently unused.
+    !! Size of `nptrs`. Not used.
   END SUBROUTINE Triangle_FixOrientOfNptrs
 END INTERFACE
 
@@ -1666,82 +1221,43 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-13
-! summary: Select approximation orders and compute the DOF count
+! summary: Sets the approximation orders and the DOF count
 !
-! Dispatches using the first character of baseInterpolation. For Lagrange,
-! updates supplied orientations, applies isotropic order, then anisotropic
-! order; if both orders are present the anisotropic one takes precedence. For
-! Hierarchy, updates orientations and entity orders and computes
-! HierarchicalDOF. Other family codes are rejected in DEBUG mode. This
-! routine does not release or explicitly reset cached shape workspaces.
+! What it does depends on the first letter of `obj%baseInterpolation`.
+!
+! For a Lagrange basis, it does these steps.
+!
+! 1. Sets the cell, face and edge orientations that are supplied.
+! 2. Sets the isotropic order from `order`, and the DOF count.
+! 3. Sets the anisotropic orders from `anisoOrder`, and the DOF count.
+!
+! The Lagrange branch ignores `cellOrder`, `faceOrder` and `edgeOrder`.
+!
+! For a hierarchical basis, it does these steps.
+!
+! 1. Sets the cell, face and edge orientations that are supplied.
+! 2. Sets the cell, face and edge orders that are supplied.
+! 3. Computes the DOF count from the stored orders.
+!
+! The hierarchical branch ignores `order` and `anisoOrder`.
+!
+! Any other family is an error in debug builds. Otherwise nothing happens.
+!
+! @note
+! Setting the isotropic order switches off the anisotropic orders, and
+! the reverse. In the Lagrange branch, if you pass neither `order` nor
+! `anisoOrder`, both flags become false.
+! @endnote
+!
+! @note
+! The sizes `tcell`, `tface` and `tedge` are shared by the orders and the
+! orientations of the same entity.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: order, aniso(3)
-! LOGICAL(LGT) :: isotropic, anisotropic
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetIsotropicOrder(order=3_I4B)
-! CALL OK(obj%GetTotalDOF() == 10_I4B, "Isotropic cubic DOF count")
-! CALL obj%ResetIsotropicOrder()
-! CALL obj%GetParam(order=order, isIsotropicOrder=isotropic)
-! CALL OK(order == 0_I4B .AND. .NOT. isotropic, "Reset isotropic state")
-! CALL obj%SetOrder(order=1_I4B)
-! CALL OK(obj%GetTotalDOF() == 3_I4B, "SetOrder recomputes DOFs")
-! CALL obj%SetTotalDOF(tdof=7_I4B)
-! CALL OK(obj%GetTotalDOF() == 7_I4B, "Explicit DOF override")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: cell(3), faces(3, 3), tsize, nrow, ncol
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetOrder(cellOrder=[3_I4B], tcell=2_I4B, &
-!   faceOrder=RESHAPE([3_I4B], [1, 1]), tface=3_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]))
-! CALL obj%GetCellOrder(ans=cell, tsize=tsize)
-! CALL obj%GetFaceOrder(ans=faces, nrow=nrow, ncol=ncol)
-! CALL OK(tsize == 2_I4B .AND. ALL(cell(1:tsize) == 3_I4B), "Cell order")
-! CALL OK(ncol == 3_I4B .AND. ALL(faces == 3_I4B), "Facet orders")
-! CALL OK(obj%GetTotalDOF() == 10_I4B, "Cubic hierarchical triangle DOFs")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|BasisOpt/examples/SetOrder_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/SetOrder_test_2.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
 
@@ -1752,30 +1268,34 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! Isotropic polynomial degree, or quadrature accuracy in quadrature
-    !! setters.
+    !! Isotropic polynomial order. Used by a Lagrange basis.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
-    !! Directional polynomial degrees; one entry broadcasts over xidim.
+    !! Polynomial order in each direction. Used by a Lagrange basis.
+    !! A single entry is copied to all `obj%xidim` directions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell polynomial orders; one entry broadcasts over the active size.
+    !! Cell orders. Used by a hierarchical basis. A single entry is copied
+    !! to all `tcell` positions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
-    !! Face polynomial orders, three rows and one column per active face.
+    !! Face orders, shape `(3, tface)`. Used by a hierarchical basis.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
-    !! Edge polynomial orders; one entry broadcasts over the active size.
+    !! Edge orders. Used by a hierarchical basis. A single entry is copied
+    !! to all `tedge` positions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
-    !! Cell orientation data; one entry broadcasts over the active size.
+    !! Cell orientations. A single entry is copied to all `tcell` positions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
-    !! Face orientations; shape (3, tFace), or one entry for broadcast.
+    !! Face orientations, shape `(3, tface)`. A single entry is copied to
+    !! all positions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrient(:)
-    !! Edge orientation data; one entry broadcasts over the active size.
+    !! Edge orientations. A single entry is copied to all `tedge` positions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tcell
-    !! Active size of cell order or orientation data.
+    !! Number of cell orders and orientations.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tface
-    !! Active number of face columns.
+    !! Number of face orders and orientations (columns).
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tedge
-    !! Active size of edge data.
+    !! Number of edge orders and orientations.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional request for DEBUG validation where implemented; defaultmath%no
+    !! If true, checks the arguments in debug builds. Default is `.FALSE.`.
+    !! The Lagrange branch does not check the orientations.
   END SUBROUTINE obj_SetOrder
 END INTERFACE
 
@@ -1785,56 +1305,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-13
-! summary: Set cell order data and activity state
+! summary: Sets the cell order data and its active flag
 !
-! Sets the corresponding activity flag from PRESENT(cellOrder). If tCell is
-! supplied, updates the shared active order/orientation size for this entity.
-! Copies supplied values, broadcasting a one-entry input. With no data, clears
-! the activity flag without clearing stored values or active size. Optional
-! errCheck enables DEBUG shape and presence checks where applicable. Does not
-! recompute tdof or reset shape caches.
+! Copies `cellOrder` into `obj` and sets `obj%isCellOrder` to true.
+! A single entry is copied to every active position.
+!
+! If `cellOrder` is absent, it sets `obj%isCellOrder` to false.
+! The stored values and the active size stay as they are.
+!
+! If `tCell` is present, it also sets `obj%tCellOrder`.
+! The cell orientations share this size.
+!
+! It does not recompute the DOF count.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: cell(3), face(3, 4), edge(12), nrow, ncol, tsize
-! LOGICAL(LGT) :: active
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetCellOrder(cellOrder=[3_I4B, 2_I4B], tCell=2_I4B)
-! CALL obj%GetCellOrder(ans=cell, tsize=tsize)
-! CALL OK(tsize == 2_I4B, "Active cell orders")
-! CALL OK(ALL(cell(1:tsize) == [3_I4B, 2_I4B]), "Cell-order values")
-! face = 2_I4B
-! CALL obj%SetFaceOrder(faceOrder=face, tFace=4_I4B)
-! CALL obj%GetFaceOrder(ans=face, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 4_I4B, "Face-order dimensions")
-! CALL OK(ALL(face == 2_I4B), "Face-order values")
-! edge = 3_I4B
-! CALL obj%SetEdgeOrder(edgeOrder=edge, tEdge=4_I4B)
-! CALL obj%GetEdgeOrder(ans=edge, tsize=tsize)
-! CALL OK(tsize == 4_I4B .AND. ALL(edge(1:tsize) == 3_I4B), "Edge orders")
-! CALL obj%SetEdgeOrder()
-! CALL obj%GetParam(isEdgeOrder=active)
-! CALL OK(.NOT. active, "Omitted edgeOrder clears the active flag")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|BasisOpt/examples/SetCellOrder_test_1.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
 
@@ -1843,11 +1329,13 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell polynomial orders; one entry broadcasts over the active size.
+    !! Cell orders. A single entry is copied to all `tCell` positions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Number of cell orders. It sets `obj%tCellOrder`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional request for DEBUG validation where implemented; defaultmath%no
+    !! If true, checks the arguments in debug builds. Default is `.FALSE.`.
+    !! The checks need `cellOrder` and `tCell`.
+    !! The size of `cellOrder` must be at least `tCell`.
   END SUBROUTINE obj_SetCellOrder
 END INTERFACE
 
@@ -1857,56 +1345,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-13
-! summary: Set face order data and activity state
+! summary: Sets the face order data and its active flag
 !
-! Sets the corresponding activity flag from PRESENT(faceOrder). If tFace is
-! supplied, updates the shared active order/orientation size for this entity.
-! Copies supplied values, broadcasting a one-entry input. With no data, clears
-! the activity flag without clearing stored values or active size. Optional
-! errCheck enables DEBUG shape and presence checks where applicable. Does not
-! recompute tdof or reset shape caches.
+! Copies `faceOrder` into `obj` and sets `obj%isFaceOrder` to true.
+! A single entry is copied to every active position.
+!
+! If `faceOrder` is absent, it sets `obj%isFaceOrder` to false.
+! The stored values and the active size stay as they are.
+!
+! If `tFace` is present, it also sets `obj%tFaceOrder`.
+! The face orientations share this size.
+!
+! It does not recompute the DOF count.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: cell(3), face(3, 4), edge(12), nrow, ncol, tsize
-! LOGICAL(LGT) :: active
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetCellOrder(cellOrder=[3_I4B, 2_I4B], tCell=2_I4B)
-! CALL obj%GetCellOrder(ans=cell, tsize=tsize)
-! CALL OK(tsize == 2_I4B, "Active cell orders")
-! CALL OK(ALL(cell(1:tsize) == [3_I4B, 2_I4B]), "Cell-order values")
-! face = 2_I4B
-! CALL obj%SetFaceOrder(faceOrder=face, tFace=4_I4B)
-! CALL obj%GetFaceOrder(ans=face, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 4_I4B, "Face-order dimensions")
-! CALL OK(ALL(face == 2_I4B), "Face-order values")
-! edge = 3_I4B
-! CALL obj%SetEdgeOrder(edgeOrder=edge, tEdge=4_I4B)
-! CALL obj%GetEdgeOrder(ans=edge, tsize=tsize)
-! CALL OK(tsize == 4_I4B .AND. ALL(edge(1:tsize) == 3_I4B), "Edge orders")
-! CALL obj%SetEdgeOrder()
-! CALL obj%GetParam(isEdgeOrder=active)
-! CALL OK(.NOT. active, "Omitted edgeOrder clears the active flag")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|BasisOpt/examples/SetFaceOrder_test_1.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
 
@@ -1915,11 +1369,14 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
-    !! Face polynomial orders, three rows and one column per active face.
+    !! Face orders, shape `(3, tFace)`. A single entry is copied to all
+    !! positions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Number of face orders (columns). It sets `obj%tFaceOrder`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional request for DEBUG validation where implemented; defaultmath%no
+    !! If true, checks the arguments in debug builds. Default is `.FALSE.`.
+    !! The checks run only if `obj%xidim >= 2`. They need `tFace` and
+    !! `faceOrder` with three rows and at least `tFace` columns.
   END SUBROUTINE obj_SetFaceOrder
 END INTERFACE
 
@@ -1929,69 +1386,42 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-13
-! summary: Set edge order data and activity state
+! summary: Set the polynomial orders of the edges
 !
-! Sets the corresponding activity flag from PRESENT(edgeOrder). If tEdge is
-! supplied, updates the shared active order/orientation size for this entity.
-! Copies supplied values, broadcasting a one-entry input. With no data, clears
-! the activity flag without clearing stored values or active size. Optional
-! errCheck enables DEBUG shape and presence checks where applicable. Does not
-! recompute tdof or reset shape caches.
+! Stores the edge orders of `obj`.
+! The edge flag is true if `edgeOrder` is present.
+! Otherwise the flag becomes false and the stored orders stay as they are.
+!
+! If `tEdge` is present, it becomes the number of active edge orders.
+! If `edgeOrder` is present, its values are copied into `obj`.
+! A single entry is copied to all `tEdge` edges.
+!
+! The routine does not compute the DOF count.
+!
+! @note
+! With `errCheck` true, a debug build checks the arguments.
+! The checks run only if `obj%xidim` is at least 3.
+! They need `edgeOrder` and `tEdge`, and `edgeOrder` must hold at least
+! `tEdge` entries.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: cell(3), face(3, 4), edge(12), nrow, ncol, tsize
-! LOGICAL(LGT) :: active
+! - [test 1](|classes|BasisOpt/examples/SetEdgeOrder_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetCellOrder(cellOrder=[3_I4B, 2_I4B], tCell=2_I4B)
-! CALL obj%GetCellOrder(ans=cell, tsize=tsize)
-! CALL OK(tsize == 2_I4B, "Active cell orders")
-! CALL OK(ALL(cell(1:tsize) == [3_I4B, 2_I4B]), "Cell-order values")
-! face = 2_I4B
-! CALL obj%SetFaceOrder(faceOrder=face, tFace=4_I4B)
-! CALL obj%GetFaceOrder(ans=face, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 4_I4B, "Face-order dimensions")
-! CALL OK(ALL(face == 2_I4B), "Face-order values")
-! edge = 3_I4B
-! CALL obj%SetEdgeOrder(edgeOrder=edge, tEdge=4_I4B)
-! CALL obj%GetEdgeOrder(ans=edge, tsize=tsize)
-! CALL OK(tsize == 4_I4B .AND. ALL(edge(1:tsize) == 3_I4B), "Edge orders")
-! CALL obj%SetEdgeOrder()
-! CALL obj%GetParam(isEdgeOrder=active)
-! CALL OK(.NOT. active, "Omitted edgeOrder clears the active flag")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_SetFaceOrder]], [[obj_SetCellOrder]], [[obj_SetOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetEdgeOrder(obj, edgeOrder, tEdge, errCheck)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
-    !! Edge polynomial orders; one entry broadcasts over the active size.
+    !! Polynomial order of each edge.
+    !! It has one entry or at least `tEdge` entries.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Number of active edge orders. It sets `obj%tEdgeOrder`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional request for DEBUG validation where implemented; defaultmath%no
+    !! If true, checks the arguments in debug builds. Default is `.FALSE.`.
   END SUBROUTINE obj_SetEdgeOrder
 END INTERFACE
 
@@ -2001,59 +1431,36 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-14
-! summary: Set isotropic degree and recompute Lagrange DOFs
+! summary: Set one Lagrange order for all directions
 !
-! Sets the isotropic activity flag from PRESENT(order). When supplied, resets
-! anisotropic state, stores order and computes LagrangeDOF for topoType. With
-! no order, only clears the isotropic activity flag; the stored order and DOF
-! count remain unchanged. errCheck is currently unused.
+! Sets the isotropic order of `obj` and the number of DOF.
+! The isotropic flag is true if `order` is present.
+! Otherwise the flag becomes false and nothing else changes.
+!
+! If `order` is present, the routine does these steps.
+!
+! 1. It resets the anisotropic order.
+! 2. It stores `order`.
+! 3. It computes the DOF count from `order` and the element topology.
+!
+! @note
+! `errCheck` is not used.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: order, aniso(3)
-! LOGICAL(LGT) :: isotropic, anisotropic
+! - [test 1](|classes|BasisOpt/examples/SetIsotropicOrder_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetIsotropicOrder(order=3_I4B)
-! CALL OK(obj%GetTotalDOF() == 10_I4B, "Isotropic cubic DOF count")
-! CALL obj%ResetIsotropicOrder()
-! CALL obj%GetParam(order=order, isIsotropicOrder=isotropic)
-! CALL OK(order == 0_I4B .AND. .NOT. isotropic, "Reset isotropic state")
-! CALL obj%SetOrder(order=1_I4B)
-! CALL OK(obj%GetTotalDOF() == 3_I4B, "SetOrder recomputes DOFs")
-! CALL obj%SetTotalDOF(tdof=7_I4B)
-! CALL OK(obj%GetTotalDOF() == 7_I4B, "Explicit DOF override")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_SetAnisotropicOrder]], [[obj_SetOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetIsotropicOrder(obj, order, errCheck)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! Isotropic polynomial degree, or quadrature accuracy in quadrature
-    !! setters.
+    !! Polynomial order used in every direction.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional request for DEBUG validation where implemented; defaultmath%no
+    !! Not used.
   END SUBROUTINE obj_SetIsotropicOrder
 END INTERFACE
 
@@ -2063,58 +1470,39 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-14
-! summary: Set directional degrees and recompute Lagrange DOFs
+! summary: Set a different Lagrange order in each direction
 !
-! Sets the anisotropic activity flag from PRESENT(anisoOrder). When supplied,
-! resets isotropic state, copies or broadcasts the first xidim degrees and
-! computes LagrangeDOF using the stored directional degrees. With no array,
-! only clears the activity flag. errCheck is currently unused.
+! Sets the anisotropic order of `obj` and the number of DOF.
+! The anisotropic flag is true if `anisoOrder` is present.
+! Otherwise the flag becomes false and nothing else changes.
+!
+! If `anisoOrder` is present, the routine does these steps.
+!
+! 1. It resets the isotropic order.
+! 2. It stores the first `obj%xidim` entries of `anisoOrder`.
+!    A single entry is copied to every direction.
+! 3. It computes the DOF count from the stored orders and the element
+!    topology.
+!
+! @note
+! `errCheck` is not used.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: orders(3)
-! LOGICAL(LGT) :: isAniso, isIso
+! - [test 1](|classes|BasisOpt/examples/SetAnisotropicOrder_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetAnisotropicOrder(anisoOrder=[2_I4B, 3_I4B])
-! CALL obj%GetParam(anisoOrder=orders, isAnisotropicOrder=isAniso, &
-!   isIsotropicOrder=isIso)
-! CALL OK(isAniso .AND. .NOT. isIso, "Anisotropic mode")
-! CALL OK(ALL(orders(1:2) == [2_I4B, 3_I4B]), "Directional orders")
-! CALL OK(obj%GetTotalDOF() == 12_I4B, "Tensor-product DOF count")
-! CALL obj%ResetAnisotropicOrder()
-! CALL obj%GetParam(anisoOrder=orders, isAnisotropicOrder=isAniso)
-! CALL OK(.NOT. isAniso .AND. ALL(orders == 0_I4B), "Reset aniso state")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_SetIsotropicOrder]], [[obj_SetOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetAnisotropicOrder(obj, anisoOrder, errCheck)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
-    !! Directional polynomial degrees; one entry broadcasts over xidim.
+    !! Polynomial order in each direction.
+    !! It has one entry or at least `obj%xidim` entries.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional request for DEBUG validation where implemented; defaultmath%no
+    !! Not used.
   END SUBROUTINE obj_SetAnisotropicOrder
 END INTERFACE
 
@@ -2124,58 +1512,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set Quadrature Order for a line
+! summary: Set the quadrature order of accuracy for a line
 !
-! Delegates to quadOpt%Line_SetOrder. Changes quadrature accuracy without
-! changing approximation orders. Accuracy and point-count interpretation
-! follow QuadratureOpt_.
+! Sets the order of accuracy of the quadrature rule of the line to `order`.
+! The call is passed on to the quadrature options stored in `obj`.
+! The approximation orders do not change.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|BasisOpt/examples/Line_SetQuadratureOrder_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Line_SetQuadratureOrder(order=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Line_SetQuadratureType(quadratureType=types(1))
-! CALL obj%Line_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Line_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]]
+! See also: [[obj_Initiate]], [[Line_SetQuadratureType]]
 
 INTERFACE
   MODULE SUBROUTINE Line_SetQuadratureOrder(obj, order)
     CLASS(BasisOpt_), INTENT(inout) :: obj
     !! Basis options object.
     INTEGER(I4B), INTENT(IN) :: order
-    !! Quadrature accuracy, or directional accuracy array for a quadrangle.
+    !! Order of accuracy of the quadrature rule.
   END SUBROUTINE Line_SetQuadratureOrder
 END INTERFACE
 
@@ -2185,58 +1539,25 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set Quadrature Order for a triangle
+! summary: Set the quadrature order of accuracy for a triangle
 !
-! Delegates to quadOpt%Triangle_SetOrder. Changes quadrature accuracy without
-! changing approximation orders. Accuracy and point-count interpretation
-! follow QuadratureOpt_.
+! Sets the order of accuracy of the quadrature rule of the triangle to
+! `order` in every direction.
+! The call is passed on to the quadrature options stored in `obj`.
+! The approximation orders do not change.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|BasisOpt/examples/Triangle_SetQuadratureOrder_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Triangle_SetQuadratureOrder(order=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Triangle_SetQuadratureType(quadratureType=types(1))
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]]
+! See also: [[obj_Initiate]], [[Line_SetQuadratureOrder]]
 
 INTERFACE
   MODULE SUBROUTINE Triangle_SetQuadratureOrder(obj, order)
     CLASS(BasisOpt_), INTENT(inout) :: obj
     !! Basis options object.
     INTEGER(I4B), INTENT(IN) :: order
-    !! Quadrature accuracy, or directional accuracy array for a quadrangle.
+    !! Order of accuracy of the quadrature rule.
   END SUBROUTINE Triangle_SetQuadratureOrder
 END INTERFACE
 
@@ -2246,65 +1567,40 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set Quadrature Order for a quadrangle
+! summary: Set the quadrature order of accuracy for a quadrangle
 !
-! Delegates to quadOpt%Quadrangle_SetOrder. Changes quadrature accuracy
-! without changing approximation orders. Accuracy and point-count
-! interpretation follow QuadratureOpt_. Supports an array or separate
-! directional scalar settings.
+! Sets the order of accuracy of the quadrature rule of the quadrangle.
+! The call is passed on to the quadrature options stored in `obj`.
+! The approximation orders do not change.
+!
+! Give the orders in one of these ways.
+!
+! 1. `order` with one entry sets both directions to that entry.
+! 2. `order` with two entries sets the two directions separately.
+! 3. `order1` and `order2` set the two directions separately.
+! 4. A single `order1` or `order2` sets its own direction.
+!    The other direction changes only if the rule is not homogeneous.
+!
+! @note
+! Pass at least one of `order`, `order1` and `order2`.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|BasisOpt/examples/Quadrangle_SetQuadratureOrder_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Quadrangle_SetQuadratureOrder(order=[8_I4B, 8_I4B])
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Quadrangle_SetQuadratureType(quadratureType=types(1:2))
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]]
+! See also: [[obj_Initiate]], [[Line_SetQuadratureOrder]]
 
 INTERFACE
   MODULE SUBROUTINE Quadrangle_SetQuadratureOrder(obj, order, order1, order2)
     CLASS(BasisOpt_), INTENT(inout) :: obj
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order(:)
-    !! Quadrature accuracy, or directional accuracy array for a quadrangle.
+    !! Order of accuracy with one entry or one entry per direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order1
-    !! Isotropic polynomial degree, or quadrature accuracy in quadrature
-    !! setters in direction 1.
+    !! Order of accuracy in direction 1.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order2
-    !! Isotropic polynomial degree, or quadrature accuracy in quadrature
-    !! setters in direction 2.
+    !! Order of accuracy in direction 2.
   END SUBROUTINE Quadrangle_SetQuadratureOrder
 END INTERFACE
 
@@ -2314,47 +1610,15 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-12
-! summary: Restore default directional degrees and activity flag
+! summary: Reset the anisotropic orders to their default
 !
-! Restores anisoOrder and isAnisotropicOrder from TypeBasisOpt. Does not
-! recompute tdof or alter isotropic state.
+! Sets `obj%anisoOrder` and `obj%isAnisotropicOrder` to the defaults of
+! `TypeBasisOpt`.
+! It does not change the DOF count or the isotropic order.
 !
-! Examples
+! This binding is private. `SetIsotropicOrder` calls it.
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: orders(3)
-! LOGICAL(LGT) :: isAniso, isIso
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetAnisotropicOrder(anisoOrder=[2_I4B, 3_I4B])
-! CALL obj%GetParam(anisoOrder=orders, isAnisotropicOrder=isAniso, &
-!   isIsotropicOrder=isIso)
-! CALL OK(isAniso .AND. .NOT. isIso, "Anisotropic mode")
-! CALL OK(ALL(orders(1:2) == [2_I4B, 3_I4B]), "Directional orders")
-! CALL OK(obj%GetTotalDOF() == 12_I4B, "Tensor-product DOF count")
-! CALL obj%ResetAnisotropicOrder()
-! CALL obj%GetParam(anisoOrder=orders, isAnisotropicOrder=isAniso)
-! CALL OK(.NOT. isAniso .AND. ALL(orders == 0_I4B), "Reset aniso state")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_SetAnisotropicOrder]], [[obj_ResetIsotropicOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ResetAnisotropicOrder(obj)
@@ -2369,47 +1633,15 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-12
-! summary: Restore default isotropic degree and activity flag
+! summary: Reset the isotropic order to its default
 !
-! Restores order and isIsotropicOrder from TypeBasisOpt. Does not recompute
-! tdof or alter anisotropic state.
+! Sets `obj%order` and `obj%isIsotropicOrder` to the defaults of
+! `TypeBasisOpt`.
+! It does not change the DOF count or the anisotropic order.
 !
-! Examples
+! This binding is private. `SetAnisotropicOrder` calls it.
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: order, aniso(3)
-! LOGICAL(LGT) :: isotropic, anisotropic
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetIsotropicOrder(order=3_I4B)
-! CALL OK(obj%GetTotalDOF() == 10_I4B, "Isotropic cubic DOF count")
-! CALL obj%ResetIsotropicOrder()
-! CALL obj%GetParam(order=order, isIsotropicOrder=isotropic)
-! CALL OK(order == 0_I4B .AND. .NOT. isotropic, "Reset isotropic state")
-! CALL obj%SetOrder(order=1_I4B)
-! CALL OK(obj%GetTotalDOF() == 3_I4B, "SetOrder recomputes DOFs")
-! CALL obj%SetTotalDOF(tdof=7_I4B)
-! CALL OK(obj%GetTotalDOF() == 7_I4B, "Explicit DOF override")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_SetIsotropicOrder]], [[obj_ResetAnisotropicOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ResetIsotropicOrder(obj)
@@ -2424,54 +1656,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-12
-! summary: Assign the stored DOF count
+! summary: Set the stored number of degrees of freedom (DOF)
 !
-! Stores tdof directly without changing approximation orders, activity flags
-! or allocated workspaces.
+! Stores `tdof` as the DOF count of `obj`.
+! It does not check the value against the element or the orders.
+! It does not change the orders or the activity flags.
+!
+! @note
+! Later calls to `SetOrder`, `SetIsotropicOrder` or
+! `SetAnisotropicOrder` overwrite the stored value.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: order, aniso(3)
-! LOGICAL(LGT) :: isotropic, anisotropic
+! - [test 1](|classes|BasisOpt/examples/SetTotalDOF_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetIsotropicOrder(order=3_I4B)
-! CALL OK(obj%GetTotalDOF() == 10_I4B, "Isotropic cubic DOF count")
-! CALL obj%ResetIsotropicOrder()
-! CALL obj%GetParam(order=order, isIsotropicOrder=isotropic)
-! CALL OK(order == 0_I4B .AND. .NOT. isotropic, "Reset isotropic state")
-! CALL obj%SetOrder(order=1_I4B)
-! CALL OK(obj%GetTotalDOF() == 3_I4B, "SetOrder recomputes DOFs")
-! CALL obj%SetTotalDOF(tdof=7_I4B)
-! CALL OK(obj%GetTotalDOF() == 7_I4B, "Explicit DOF override")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_SetOrder]], [[obj_SetIsotropicOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetTotalDOF(obj, tdof)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), INTENT(IN) :: tdof
-    !! Total DOF count to store; no other settings are updated.
+    !! Number of DOF to store in `obj%tdof`.
   END SUBROUTINE obj_SetTotalDOF
 END INTERFACE
 
@@ -2481,57 +1688,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set Quadrature Type for a line
+! summary: Set the quadrature type for a line
 !
-! Delegates to quadOpt%Line_SetQuadratureType. Changes the quadrature rule
-! type without changing the approximation family.
+! Sets the quadrature rule type of the line element to `quadratureType`.
+! The call is passed on to the quadrature options stored in `obj`.
+! The accuracy of the rule does not change.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|BasisOpt/examples/Line_SetQuadratureType_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Line_SetQuadratureOrder(order=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Line_SetQuadratureType(quadratureType=types(1))
-! CALL obj%Line_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Line_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]]
+! See also: [[obj_Initiate]], [[Line_SetQuadratureOrder]]
 
 INTERFACE
   MODULE SUBROUTINE Line_SetQuadratureType(obj, quadratureType)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), INTENT(IN) :: quadratureType
-    !! Quadrature rule type codes by reference direction.
+    !! Quadrature rule type code. It applies to the line direction.
   END SUBROUTINE Line_SetQuadratureType
 END INTERFACE
 
@@ -2543,55 +1717,23 @@ END INTERFACE
 ! date: 2025-07-17
 ! summary: Set Quadrature Type for a triangle
 !
-! Delegates to quadOpt%Triangle_SetQuadratureType. Changes the quadrature rule
-! type without changing the approximation family.
+! Sets the quadrature type of a triangle to `quadratureType`.
+! The call goes to the quadrature options stored in `obj`.
+! The type applies to every direction.
+! The basis family does not change.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|BasisOpt/examples/Triangle_SetQuadratureType_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Triangle_SetQuadratureOrder(order=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Triangle_SetQuadratureType(quadratureType=types(1))
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]]
+! See also: [[Quadrangle_SetQuadratureType]], [[Line_SetQuadratureType]]
 
 INTERFACE
   MODULE SUBROUTINE Triangle_SetQuadratureType(obj, quadratureType)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), INTENT(IN) :: quadratureType
-    !! Quadrature rule type codes by reference direction.
+    !! Quadrature type code.
   END SUBROUTINE Triangle_SetQuadratureType
 END INTERFACE
 
@@ -2603,49 +1745,28 @@ END INTERFACE
 ! date: 2025-07-17
 ! summary: Set Quadrature Type for a quadrangle
 !
-! Delegates to quadOpt%Quadrangle_SetQuadratureType. Changes the quadrature
-! rule type without changing the approximation family. Supports an array or
-! separate directional scalar settings.
+! Sets the quadrature type in the two directions of a quadrangle.
+! The call goes to the quadrature options stored in `obj`.
+! The basis family does not change.
+!
+! 1. If `quadratureType` has one entry, both directions get it.
+! 2. If `quadratureType` has more entries, directions 1 and 2 get the
+!    first two.
+! 3. If `quadratureType1` and `quadratureType2` are both present,
+!    they set directions 1 and 2.
+! 4. If only one of them is present and the quadrature is homogeneous,
+!    both directions get that value.
+! 5. If only one of them is present and the quadrature is not
+!    homogeneous, only its own direction changes.
+!
+! The quadrature is homogeneous after step 1. It is not homogeneous
+! after steps 2 and 3.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|BasisOpt/examples/Quadrangle_SetQuadratureType_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Quadrangle_SetQuadratureOrder(order=[8_I4B, 8_I4B])
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Quadrangle_SetQuadratureType(quadratureType=types(1:2))
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]]
+! See also: [[Triangle_SetQuadratureType]], [[Line_SetQuadratureType]]
 
 INTERFACE
   MODULE SUBROUTINE Quadrangle_SetQuadratureType( &
@@ -2653,11 +1774,11 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
-    !! Quadrature rule type codes by reference direction.
+    !! Quadrature type codes, one or two entries.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType1
-    !! Quadrature rule type codes by reference direction in direction 1.
+    !! Quadrature type code in direction 1.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType2
-    !! Quadrature rule type codes by reference direction in direction 2.
+    !! Quadrature type code in direction 2.
   END SUBROUTINE Quadrangle_SetQuadratureType
 END INTERFACE
 
@@ -2669,51 +1790,18 @@ END INTERFACE
 ! date: 2025-10-30
 ! summary: Return the number of reference facets
 !
-! Calls GetTotalFaces for the stored topology code.
+! Returns the number of facets of the reference element.
+! A facet is an edge in 2D and a face in 3D.
+! The count follows from the stored topology code.
 !
 ! Returns:
-! ans : INTEGER(I4B) - Number of facets for the stored reference topology.
+! ans : INTEGER(I4B) - Number of facets of the reference element.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nrow, ncol, basis(3), orders(3), ipType
-! REAL(DFP) :: coords(3, 8), alpha(3)
-! CHARACTER(4) :: interpolation
-! CHARACTER(2) :: continuity
+! - [test 1](|classes|BasisOpt/examples/GetTotalFace_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(basisType=basis, anisoOrder=orders, alpha=alpha, &
-!   ipType=ipType, baseInterpolation=interpolation, baseContinuity=continuity)
-! CALL OK(obj%GetTotalVertex() == 3_I4B, "Triangle vertices")
-! CALL OK(obj%GetTotalFace() == 3_I4B, "Triangle facets")
-! CALL OK(obj%GetTopologyType() == TypeElemNameOpt%Triangle, "Topology")
-! CALL OK(obj%GetBaseInterpolation() == "LAGR", "Interpolation code")
-! CALL OK(obj%GetBaseContinuity() == "H1", "Continuity code")
-! CALL OK(obj%GetIpType() == TypeInterpolationOpt%Equidistance, "Point type")
-! CALL obj%GetRefElemCoord(ans=coords, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 3_I4B, "Reference coordinate shape")
-! CALL OK(ALL(ABS(coords(3, 1:3)) < 1.0E-12_DFP), "Reference plane")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_GetTotalVertex]], [[obj_Initiate]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalFace(obj) RESULT(ans)
@@ -2732,52 +1820,18 @@ END INTERFACE
 ! date: 2025-10-30
 ! summary: Return the number of reference vertices
 !
-! Calls GetTotalNodes for the stored topology code; this is the reference
-! vertex count, not the polynomial interpolation point count.
+! Returns the number of vertices of the reference element.
+! The count follows from the stored topology code.
+! It does not count other interpolation points.
 !
 ! Returns:
 ! ans : INTEGER(I4B) - Number of reference vertices.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nrow, ncol, basis(3), orders(3), ipType
-! REAL(DFP) :: coords(3, 8), alpha(3)
-! CHARACTER(4) :: interpolation
-! CHARACTER(2) :: continuity
+! - [test 1](|classes|BasisOpt/examples/GetTotalVertex_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(basisType=basis, anisoOrder=orders, alpha=alpha, &
-!   ipType=ipType, baseInterpolation=interpolation, baseContinuity=continuity)
-! CALL OK(obj%GetTotalVertex() == 3_I4B, "Triangle vertices")
-! CALL OK(obj%GetTotalFace() == 3_I4B, "Triangle facets")
-! CALL OK(obj%GetTopologyType() == TypeElemNameOpt%Triangle, "Topology")
-! CALL OK(obj%GetBaseInterpolation() == "LAGR", "Interpolation code")
-! CALL OK(obj%GetBaseContinuity() == "H1", "Continuity code")
-! CALL OK(obj%GetIpType() == TypeInterpolationOpt%Equidistance, "Point type")
-! CALL obj%GetRefElemCoord(ans=coords, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 3_I4B, "Reference coordinate shape")
-! CALL OK(ALL(ABS(coords(3, 1:3)) < 1.0E-12_DFP), "Reference plane")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_GetTotalFace]], [[obj_GetRefElemCoord]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalVertex(obj) RESULT(ans)
@@ -2796,51 +1850,18 @@ END INTERFACE
 ! date: 2025-10-30
 ! summary: Return the physical spatial dimension
 !
-! Returns the stored nsd. Reference coordinate dimension is a separate field.
+! Returns the number of spatial dimensions that `obj` stores.
+! This is the dimension of the physical space.
+! It can differ from the dimension of the reference element.
 !
 ! Returns:
 ! ans : INTEGER(I4B) - Physical spatial dimension.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nrow, ncol, basis(3), orders(3), ipType
-! REAL(DFP) :: coords(3, 8), alpha(3)
-! CHARACTER(4) :: interpolation
-! CHARACTER(2) :: continuity
+! - [test 1](|classes|BasisOpt/examples/GetNSD_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(basisType=basis, anisoOrder=orders, alpha=alpha, &
-!   ipType=ipType, baseInterpolation=interpolation, baseContinuity=continuity)
-! CALL OK(obj%GetTotalVertex() == 3_I4B, "Triangle vertices")
-! CALL OK(obj%GetTotalFace() == 3_I4B, "Triangle facets")
-! CALL OK(obj%GetTopologyType() == TypeElemNameOpt%Triangle, "Topology")
-! CALL OK(obj%GetBaseInterpolation() == "LAGR", "Interpolation code")
-! CALL OK(obj%GetBaseContinuity() == "H1", "Continuity code")
-! CALL OK(obj%GetIpType() == TypeInterpolationOpt%Equidistance, "Point type")
-! CALL obj%GetRefElemCoord(ans=coords, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 3_I4B, "Reference coordinate shape")
-! CALL OK(ALL(ABS(coords(3, 1:3)) < 1.0E-12_DFP), "Reference plane")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_Initiate]], [[obj_GetParam]]
 
 INTERFACE
   MODULE FUNCTION obj_GetNSD(obj) RESULT(ans)
@@ -2859,61 +1880,31 @@ END INTERFACE
 ! date: 2025-10-13
 ! summary: Copy reference vertex coordinates
 !
-! Writes three coordinate rows and GetTotalNodes(topoType) vertex columns to
-! ans. Inactive output entries are not written. Coordinates are reference
-! vertices rather than all polynomial interpolation points.
+! Copies the coordinates of the reference element vertices into `ans`.
+! Each column of `ans` is one vertex.
+! The routine writes three rows and one column for each vertex.
+! It leaves the other entries of `ans` unchanged.
+!
+! The coordinates belong to the vertices only.
+! They do not include other interpolation points.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nrow, ncol, basis(3), orders(3), ipType
-! REAL(DFP) :: coords(3, 8), alpha(3)
-! CHARACTER(4) :: interpolation
-! CHARACTER(2) :: continuity
+! - [test 1](|classes|BasisOpt/examples/GetRefElemCoord_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(basisType=basis, anisoOrder=orders, alpha=alpha, &
-!   ipType=ipType, baseInterpolation=interpolation, baseContinuity=continuity)
-! CALL OK(obj%GetTotalVertex() == 3_I4B, "Triangle vertices")
-! CALL OK(obj%GetTotalFace() == 3_I4B, "Triangle facets")
-! CALL OK(obj%GetTopologyType() == TypeElemNameOpt%Triangle, "Topology")
-! CALL OK(obj%GetBaseInterpolation() == "LAGR", "Interpolation code")
-! CALL OK(obj%GetBaseContinuity() == "H1", "Continuity code")
-! CALL OK(obj%GetIpType() == TypeInterpolationOpt%Equidistance, "Point type")
-! CALL obj%GetRefElemCoord(ans=coords, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 3_I4B, "Reference coordinate shape")
-! CALL OK(ALL(ABS(coords(3, 1:3)) < 1.0E-12_DFP), "Reference plane")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_GetTotalVertex]], [[obj_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetRefElemCoord(obj, ans, nrow, ncol)
     CLASS(BasisOpt_), INTENT(IN) :: obj
     !! Basis options object.
     REAL(DFP), INTENT(INOUT) :: ans(:, :)
-    !! Coordinate output; SIZE(ans,1) >= 3 and SIZE(ans,2) >= vertex count.
+    !! Vertex coordinates.
+    !! It needs at least 3 rows and one column for each vertex.
     INTEGER(I4B), INTENT(OUT) :: nrow
-    !! Number of active rows written to ans.
+    !! Number of rows written to `ans`. It is always 3.
     INTEGER(I4B), INTENT(OUT) :: ncol
-    !! Number of active columns written to ans.
+    !! Number of columns written to `ans`. It is the number of vertices.
   END SUBROUTINE obj_GetRefElemCoord
 END INTERFACE
 
@@ -2925,50 +1916,23 @@ END INTERFACE
 ! date: 2026-10-29
 ! summary: Read selected stored configuration values
 !
-! Copies requested scalar fields and fixed-size vectors; copies only the
-! active edge, face and cell order ranges. Requests quadrature settings from
-! quadOpt%GetParam. Inactive parts of entity-order output arrays are not
-! written. Full-vector outputs require three entries, except dofType, which
-! requires four.
+! Copies the stored values that you ask for. Every argument except
+! `obj` is optional. Arguments you leave out are not touched.
+!
+! Output arrays must be large enough.
+! `anisoOrder`, `basisType`, `alpha`, `beta` and `lambda` are copied
+! whole, so they need three entries. `dofType` needs four entries.
+!
+! The routine copies only the active part of the order arrays.
+! `edgeOrder` and `cellOrder` get one value for each of `tEdgeOrder`
+! and `tCellOrder`. `faceOrder` gets `tFaceOrder` columns of three
+! values. The rest of these arrays stays unchanged.
+!
+! The `quadrature*` arguments come from the quadrature options of `obj`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nrow, ncol, basis(3), orders(3), ipType
-! REAL(DFP) :: coords(3, 8), alpha(3)
-! CHARACTER(4) :: interpolation
-! CHARACTER(2) :: continuity
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(basisType=basis, anisoOrder=orders, alpha=alpha, &
-!   ipType=ipType, baseInterpolation=interpolation, baseContinuity=continuity)
-! CALL OK(obj%GetTotalVertex() == 3_I4B, "Triangle vertices")
-! CALL OK(obj%GetTotalFace() == 3_I4B, "Triangle facets")
-! CALL OK(obj%GetTopologyType() == TypeElemNameOpt%Triangle, "Topology")
-! CALL OK(obj%GetBaseInterpolation() == "LAGR", "Interpolation code")
-! CALL OK(obj%GetBaseContinuity() == "H1", "Continuity code")
-! CALL OK(obj%GetIpType() == TypeInterpolationOpt%Equidistance, "Point type")
-! CALL obj%GetRefElemCoord(ans=coords, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 3_I4B, "Reference coordinate shape")
-! CALL OK(ALL(ABS(coords(3, 1:3)) < 1.0E-12_DFP), "Reference plane")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|BasisOpt/examples/GetParam_test_1.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_Deallocate]]
 
@@ -2987,80 +1951,83 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nsd
     !! Number of physical spatial dimensions.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: order
-    !! Isotropic polynomial degree, or quadrature accuracy in quadrature
-    !! setters.
+    !! Isotropic polynomial order.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: anisoOrder(3)
-    !! Directional approximation degrees; SIZE(anisoOrder) = 3.
+    !! Polynomial orders in the three directions.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: edgeOrder(:)
-    !! Edge polynomial orders; one entry broadcasts over the active size.
+    !! Polynomial orders of the edges.
+    !! The routine writes the first `tEdgeOrder` entries.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: faceOrder(:, :)
-    !! Face polynomial orders, three rows and one column per active face.
+    !! Polynomial orders of the faces, three rows for each face.
+    !! The routine writes the first `tFaceOrder` columns.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: cellOrder(:)
-    !! Cell polynomial orders; one entry broadcasts over the active size.
+    !! Polynomial orders of the cell.
+    !! The routine writes the first `tCellOrder` entries.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: fetype
-    !! Finite element value type code; default scalar.
+    !! Finite element value type code. The default is scalar.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: elemType
-    !! Element type code from TypeElemNameOpt.
+    !! Element type code, as in `TypeElemNameOpt`.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: topoType
     !! Reference element topology code.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: elemIndx
     !! Reference element index.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: ipType
-    !! Interpolation point type; defaults to Equidistance on initialization.
+    !! Interpolation point type code.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: basisType(:)
-    !! Polynomial basis codes; SIZE(basisType) = 3.
+    !! Polynomial basis codes, one for each direction, size 3.
     REAL(DFP), OPTIONAL, INTENT(OUT) :: alpha(:)
-    !! Jacobi alpha values; SIZE(alpha) = 3.
+    !! Jacobi parameter `alpha`, size 3.
     REAL(DFP), OPTIONAL, INTENT(OUT) :: beta(:)
-    !! Jacobi beta values; SIZE(beta) = 3.
+    !! Jacobi parameter `beta`, size 3.
     REAL(DFP), OPTIONAL, INTENT(OUT) :: lambda(:)
-    !! Ultraspherical parameters; SIZE(lambda) = 3.
+    !! Ultraspherical parameter `lambda`, size 3.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: dofType(:)
-    !! Four DOF classification codes; default [1,1,1,1].
+    !! Four DOF type codes, size 4.
+    !! The default is `[1, 1, 1, 1]`.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: transformType
-    !! Transformation classification code; default zero.
+    !! Transformation type code. The default is zero.
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: baseContinuity
-    !! Continuity name; Initiate uppercases its first two characters.
+    !! Continuity name, for example `"H1"`.
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: baseInterpolation
-    !! Family name; Initiate uppercases its first four characters.
+    !! Basis family name, for example `"LAGR"`.
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: refElemDomain
-    !! Reference domain code; only the first character is stored.
+    !! Reference domain code. It holds one character.
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isIsotropicOrder
-    !! Whether isotropic approximation order is active.
+    !! True if one isotropic order is in use.
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isAnisotropicOrder
-    !! Whether anisotropic approximation orders are active.
+    !! True if directional orders are in use.
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isEdgeOrder
-    !! Whether edge-specific approximation orders are active.
+    !! True if edge orders are in use.
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isFaceOrder
-    !! Whether face-specific approximation orders are active.
+    !! True if face orders are in use.
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isCellOrder
-    !! Whether cell-specific approximation orders are active.
+    !! True if cell orders are in use.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: tEdgeOrder
-    !! Number of active edge orders.
+    !! Number of stored edge orders.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: tFaceOrder
-    !! Number of active face-order columns.
+    !! Number of stored face-order columns.
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: tCellOrder
-    !! Number of active cell orders.
+    !! Number of stored cell orders.
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: quadratureIsHomogeneous
-    !! Whether the same quadrature settings apply in all directions.
+    !! True if the quadrature settings are the same in all directions.
     INTEGER(I4B), INTENT(OUT), OPTIONAL :: quadratureType(:)
-    !! Quadrature rule type codes by reference direction.
+    !! Quadrature type codes, one for each direction.
     INTEGER(I4B), INTENT(OUT), OPTIONAL :: quadratureOrder(:)
-    !! Quadrature accuracy orders by reference direction.
+    !! Quadrature orders, one for each direction.
     INTEGER(I4B), INTENT(OUT), OPTIONAL :: quadratureNips(:)
-    !! Quadrature point counts by reference direction.
+    !! Numbers of quadrature points, one for each direction.
     REAL(DFP), INTENT(OUT), OPTIONAL :: quadratureAlpha(:)
-    !! Quadrature Jacobi alpha parameters by direction.
+    !! Quadrature Jacobi parameters `alpha`, one for each direction.
     REAL(DFP), INTENT(OUT), OPTIONAL :: quadratureBeta(:)
-    !! Quadrature Jacobi beta parameters by direction.
+    !! Quadrature Jacobi parameters `beta`, one for each direction.
     REAL(DFP), INTENT(OUT), OPTIONAL :: quadratureLambda(:)
-    !! Quadrature ultraspherical parameters by direction.
+    !! Quadrature ultraspherical parameters, one for each direction.
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: quadratureIsOrder
-    !! Whether quadrature is specified by accuracy order.
+    !! True if the quadrature is set by order.
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: quadratureIsNips
-    !! Whether quadrature is specified by point count.
+    !! True if the quadrature is set by number of points.
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isBrokenSpace
-    !! Get isBrokenSpace
+    !! True for a broken space.
   END SUBROUTINE obj_GetParam
 END INTERFACE
 
@@ -3072,53 +2039,17 @@ END INTERFACE
 ! date: 2023-09-05
 ! summary: Get Facet Quadrature Points for a line
 !
-! Delegates to quadOpt%Line_GetFacetQuadraturePoints. Populates cell reference
-! coordinates restricted to localFaceNumber and the corresponding facet
-! reference points. Face numbering follows the reference topology.
+! Is meant to give the quadrature points on one end point of a line.
+! The call goes to the quadrature options stored in `obj`.
 !
-! The delegated line-facet quadrature routine is currently a WIP placeholder
-! and reports an error in DEBUG mode; the example exposes this unsupported
-! operation.
+! @warning
+! This routine is not implemented yet.
+! It leaves `quad` and `facetQuad` unchanged.
+! Debug builds report an error.
+! @endwarning
 !
-! Examples
-!
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Line_SetQuadratureOrder(order=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Line_SetQuadratureType(quadratureType=types(1))
-! CALL obj%Line_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Line_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]]
+! See also: [[Triangle_GetFacetQuadraturePoints]],
+! [[Quadrangle_GetFacetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Line_GetFacetQuadraturePoints(obj, quad, facetQuad, &
@@ -3126,11 +2057,11 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Would hold the points on the face in the cell coordinates.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
-    !! Prepared facet quadrature points in facet reference coordinates.
+    !! Would hold the points in the face coordinates.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Local face number of the line.
   END SUBROUTINE Line_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -3142,49 +2073,19 @@ END INTERFACE
 ! date: 2023-09-05
 ! summary: Get Facet Quadrature Points for a triangle
 !
-! Delegates to quadOpt%Triangle_GetFacetQuadraturePoints. Populates cell
-! reference coordinates restricted to localFaceNumber and the corresponding
-! facet reference points. Face numbering follows the reference topology.
+! Builds the quadrature points on one edge of a reference triangle.
+! It returns them in the cell coordinates and in the edge coordinates.
+!
+! The call goes to the quadrature options stored in `obj`.
+! Those options decide the number of points and the rule.
+! Set them with [[obj_Initiate]] or `Triangle_SetQuadratureOrder`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|BasisOpt/examples/Triangle_GetFacetQuadraturePoints_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Triangle_SetQuadratureOrder(order=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Triangle_SetQuadratureType(quadratureType=types(1))
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]]
+! See also: [[Quadrangle_GetFacetQuadraturePoints]],
+! [[Triangle_GetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Triangle_GetFacetQuadraturePoints(obj, quad, facetQuad, &
@@ -3192,11 +2093,13 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Quadrature points on the edge in the cell coordinates.
+    !! The last row holds the weights.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
-    !! Prepared facet quadrature points in facet reference coordinates.
+    !! Quadrature points on the line `[-1, 1]`.
+    !! The first row holds the coordinates and the second row the weights.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Local edge number of the triangle, from 1 to 3.
   END SUBROUTINE Triangle_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -3208,49 +2111,19 @@ END INTERFACE
 ! date: 2023-09-05
 ! summary: Get Facet Quadrature Points for a quadrangle
 !
-! Delegates to quadOpt%Quadrangle_GetFacetQuadraturePoints. Populates cell
-! reference coordinates restricted to localFaceNumber and the corresponding
-! facet reference points. Face numbering follows the reference topology.
+! Builds the quadrature points on one edge of a reference quadrangle.
+! It returns them in the cell coordinates and in the edge coordinates.
+!
+! The call goes to the quadrature options stored in `obj`.
+! Those options decide the number of points and the rule.
+! Set them with [[obj_Initiate]] or `Quadrangle_SetQuadratureOrder`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|BasisOpt/examples/Quadrangle_GetFacetQuadraturePoints_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Quadrangle_SetQuadratureOrder(order=[8_I4B, 8_I4B])
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Quadrangle_SetQuadratureType(quadratureType=types(1:2))
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]]
+! See also: [[Triangle_GetFacetQuadraturePoints]],
+! [[Quadrangle_GetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Quadrangle_GetFacetQuadraturePoints(obj, quad, &
@@ -3259,11 +2132,13 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Quadrature points on the edge in the cell coordinates.
+    !! The last row holds the weights.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
-    !! Prepared facet quadrature points in facet reference coordinates.
+    !! Quadrature points on the line `[-1, 1]`.
+    !! The first row holds the coordinates and the second row the weights.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Local edge number of the quadrangle, from 1 to 4.
   END SUBROUTINE Quadrangle_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -3275,58 +2150,28 @@ END INTERFACE
 ! date: 2025-07-15
 ! summary: Return the configured cell quadrature point count
 !
-! Delegates to quadOpt%GetTotalQuadraturePoints without populating a
-! QuadraturePoint_ container.
+! Returns the number of quadrature points on the cell.
+! The count comes from the quadrature options stored in `obj`, in
+! `obj%quadOpt`.
+! The routine does not build the points.
+! Use the `GetQuadraturePoints` methods to get the points themselves.
 !
 ! Returns:
-! ans : INTEGER(I4B) - Configured cell quadrature point count.
+!   ans : INTEGER(I4B) - number of cell quadrature points
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|BasisOpt/examples/GetTotalQuadraturePoints_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Quadrangle_SetQuadratureOrder(order=[8_I4B, 8_I4B])
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Quadrangle_SetQuadratureType(quadratureType=types(1:2))
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_Initiate]], [[Line_GetQuadraturePoints]],
+! [[Triangle_GetQuadraturePoints]], [[Quadrangle_GetQuadraturePoints]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalQuadraturePoints(obj) RESULT(ans)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     INTEGER(I4B) :: ans
-    !! Configured cell quadrature point count.
+    !! Number of cell quadrature points.
   END FUNCTION obj_GetTotalQuadraturePoints
 END INTERFACE
 
@@ -3338,58 +2183,26 @@ END INTERFACE
 ! date: 2025-07-14
 ! summary: Return the reference topology code
 !
-! Returns the stored topoType.
+! Returns the topology of the reference element.
+! The topology is the basic shape of the element.
+! For example, a six-node triangle has the topology of a triangle.
+! The code is one of the values in `TypeElemNameOpt`.
 !
 ! Returns:
-! ans : INTEGER(I4B) - Reference topology code.
+!   ans : INTEGER(I4B) - reference topology code
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nrow, ncol, basis(3), orders(3), ipType
-! REAL(DFP) :: coords(3, 8), alpha(3)
-! CHARACTER(4) :: interpolation
-! CHARACTER(2) :: continuity
+! - [test 1](|classes|BasisOpt/examples/GetTopologyType_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(basisType=basis, anisoOrder=orders, alpha=alpha, &
-!   ipType=ipType, baseInterpolation=interpolation, baseContinuity=continuity)
-! CALL OK(obj%GetTotalVertex() == 3_I4B, "Triangle vertices")
-! CALL OK(obj%GetTotalFace() == 3_I4B, "Triangle facets")
-! CALL OK(obj%GetTopologyType() == TypeElemNameOpt%Triangle, "Topology")
-! CALL OK(obj%GetBaseInterpolation() == "LAGR", "Interpolation code")
-! CALL OK(obj%GetBaseContinuity() == "H1", "Continuity code")
-! CALL OK(obj%GetIpType() == TypeInterpolationOpt%Equidistance, "Point type")
-! CALL obj%GetRefElemCoord(ans=coords, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 3_I4B, "Reference coordinate shape")
-! CALL OK(ALL(ABS(coords(3, 1:3)) < 1.0E-12_DFP), "Reference plane")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_GetTotalVertex]], [[obj_GetTotalFace]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTopologyType(obj) RESULT(ans)
     CLASS(BasisOpt_), INTENT(IN) :: obj
     !! Basis options object.
     INTEGER(I4B) :: ans
-    !! Reference topology code.
+    !! Reference topology code, from `TypeElemNameOpt`.
   END FUNCTION obj_GetTopologyType
 END INTERFACE
 
@@ -3399,61 +2212,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-14
-! summary: Return the stored basis DOF count
+! summary: Return the stored number of basis DOFs
 !
-! Returns tdof. Individual entity setters and low-level SetParam do not
-! recompute this value.
+! Returns the number of degrees of freedom (DOFs) of the basis.
+! The routine only reads the stored value.
+! It does not compute the count again.
+! Use `SetOrder` or `SetTotalDOF` to change the stored value.
 !
 ! Returns:
-! ans : INTEGER(I4B) - Stored total basis DOF count.
+!   ans : INTEGER(I4B) - number of basis DOFs
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nrow, ncol, basis(3), orders(3), ipType
-! REAL(DFP) :: coords(3, 8), alpha(3)
-! CHARACTER(4) :: interpolation
-! CHARACTER(2) :: continuity
+! - [test 1](|classes|BasisOpt/examples/GetTotalDOF_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(basisType=basis, anisoOrder=orders, alpha=alpha, &
-!   ipType=ipType, baseInterpolation=interpolation, baseContinuity=continuity)
-! CALL OK(obj%GetTotalVertex() == 3_I4B, "Triangle vertices")
-! CALL OK(obj%GetTotalFace() == 3_I4B, "Triangle facets")
-! CALL OK(obj%GetTopologyType() == TypeElemNameOpt%Triangle, "Topology")
-! CALL OK(obj%GetBaseInterpolation() == "LAGR", "Interpolation code")
-! CALL OK(obj%GetBaseContinuity() == "H1", "Continuity code")
-! CALL OK(obj%GetIpType() == TypeInterpolationOpt%Equidistance, "Point type")
-! CALL obj%GetRefElemCoord(ans=coords, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 3_I4B, "Reference coordinate shape")
-! CALL OK(ALL(ABS(coords(3, 1:3)) < 1.0E-12_DFP), "Reference plane")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_SetOrder]], [[obj_SetTotalDOF]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalDOF(obj) RESULT(ans)
     CLASS(BasisOpt_), INTENT(IN) :: obj
     !! Basis options object.
     INTEGER(I4B) :: ans
-    !! Stored total basis DOF count.
+    !! Number of basis DOFs.
   END FUNCTION obj_GetTotalDOF
 END INTERFACE
 
@@ -3465,56 +2245,55 @@ END INTERFACE
 ! date: 2025-07-12
 ! summary: Import basis and quadrature configuration from a TOML table
 !
-! Resets the object and reads baseInterpolation, baseContinuity, ipType,
-! basisType, alpha, beta, lambda, feType and optional elemType. Scalar
-! polynomial parameters broadcast to three directions; vector inputs update up
-! to three entries. Optional nsd and elemType arguments override the table.
-! Reads quadrature through quadOptName (default quadOpt). This path does not
-! import approximation orders, orientations or DOF count; set them afterward.
+! Resets `obj` and then reads the basis options from a TOML table.
+! The table can hold these keys.
+!
+! - `baseInterpolation`: the basis family. Only the first four
+!   characters are kept, in upper case.
+! - `baseContinuity`: the continuity. Only the first two characters are
+!   kept, in upper case.
+! - `ipType`: the interpolation point type.
+! - `basisType`: the basis type, one value or one per direction.
+! - `alpha`, `beta` and `lambda`: the polynomial parameters.
+! - `brokenSpace`: the broken-space flag. The default is false.
+! - `feType`: the finite element variable type.
+! - `elemType`: the element type name.
+! - `quadOptName`: the name of the quadrature sub-table. The default
+!   is `"quadOpt"`.
+!
+! A scalar `basisType`, `alpha`, `beta` or `lambda` is used for all
+! three directions.
+! An array sets its first three entries.
+! A key that is missing keeps the default value.
+!
+! If `elemType` is present, it replaces the `elemType` key of the table.
+! If `nsd` is present, it sets the number of spatial dimensions.
+! If the table has the quadrature sub-table, the routine reads it too.
+!
+! @note
+! The routine does not read approximation orders, orientations or the
+! DOF count.
+! Set them after the import, for example with `SetOrder`.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE Test_Method, ONLY: OK
-! USE tomlf, ONLY: toml_table
-! USE tomlf, ONLY: set_value
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(toml_table) :: table
-! REAL(DFP) :: alpha(3)
+! - [test 1](|classes|BasisOpt/examples/ImportFromToml_test_1.F90)
 !
-! CALL set_value(table, "baseContinuity", "H1")
-! CALL set_value(table, "baseInterpolation", "Lagrange")
-! CALL set_value(table, "alpha", 0.25_DFP)
-! CALL obj%ImportFromToml(table=table, elemType=TypeElemNameOpt%Triangle, &
-!   nsd=2_I4B)
-! CALL obj%GetParam(alpha=alpha)
-! CALL OK(obj%GetNSD() == 2_I4B, "TOML dimension override")
-! CALL OK(obj%GetBaseInterpolation() == "LAGR", "TOML basis family")
-! CALL OK(ALL(ABS(alpha - 0.25_DFP) < 1.0E-12_DFP), "Scalar expansion")
-! CALL obj%SetOrder(order=1_I4B)
-! CALL OK(obj%GetTotalDOF() == 3_I4B, "Set approximation order after import")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_ImportFromToml2]], [[obj_SetOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, elemType, nsd)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! TOML table containing basis options.
+    !! TOML table that holds the basis options.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: elemType
-    !! Element type code from TypeElemNameOpt.
+    !! Element type code from `TypeElemNameOpt`.
+    !! If present, it replaces the `elemType` key of the table.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nsd
-    !! Number of physical spatial dimensions.
+    !! Number of spatial dimensions.
+    !! If present, it sets `nsd` of `obj`.
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -3526,42 +2305,29 @@ END INTERFACE
 ! date: 2023-11-08
 ! summary: Import a named basis table from a TOML document
 !
-! Reads the document from filename or afile, selects tomlName and calls the
-! table overload. A missing table is diagnosed in DEBUG mode. If printToml is
-! present, the selected table is printed in DEBUG mode regardless of its
-! logical value.
+! Reads a TOML document from a file and imports one table of it.
+! The table is the one named `tomlName`.
+! Pass either `afile` or `filename` to say where the document is.
+!
+! The routine finds the table and then calls the table version of
+! `ImportFromToml`.
+! That version resets `obj` and sets `elemType` and `nsd`.
+! Read [[obj_ImportFromToml1]] for the keys it reads.
+!
+! @note
+! In debug builds, the routine reports an error when the file has no
+! table named `tomlName`.
+! @endnote
+!
+! @note
+! The argument `printToml` is not used. It has no effect.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER :: unitno
+! - [test 2](|classes|BasisOpt/examples/ImportFromToml_test_2.F90)
 !
-! OPEN(NEWUNIT=unitno, FILE="basisopt_example.toml", &
-!   STATUS="replace", ACTION="write")
-! WRITE(unitno, '(A)') '[basis]'
-! WRITE(unitno, '(A)') 'baseContinuity = "H1"'
-! WRITE(unitno, '(A)') 'baseInterpolation = "Lagrange"'
-! CLOSE(unitno)
-! CALL obj%ImportFromToml(tomlName="basis", &
-!   filename="basisopt_example.toml", &
-!   elemType=TypeElemNameOpt%Triangle, nsd=2_I4B)
-! CALL OK(obj%GetTopologyType() == TypeElemNameOpt%Triangle, "TOML topology")
-! CALL OK(obj%GetBaseContinuity() == "H1", "TOML continuity")
-! CALL obj%DEALLOCATE()
-! OPEN(NEWUNIT=unitno, FILE="basisopt_example.toml", &
-!   STATUS="old", ACTION="read")
-! CLOSE(unitno, STATUS="delete")
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
@@ -3569,17 +2335,21 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! Name of the finite element table in the TOML document.
+    !! Name of the table to read from the TOML document.
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! Optional text-file handle passed to the TOML reader.
+    !! Text file that holds the TOML document.
+    !! Use it instead of `filename`.
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! Optional TOML input filename.
+    !! Name of the TOML file.
+    !! Use it instead of `afile`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! If present, prints the selected table in DEBUG, even whenmath%no
+    !! Not used. The routine ignores it.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: elemType
-    !! Element type code from TypeElemNameOpt.
+    !! Element type code from `TypeElemNameOpt`.
+    !! If present, it replaces the `elemType` key of the table.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nsd
-    !! Number of physical spatial dimensions.
+    !! Number of spatial dimensions.
+    !! If present, it sets `nsd` of `obj`.
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -3591,58 +2361,25 @@ END INTERFACE
 ! date: 2025-07-16
 ! summary: Return the four-character basis family code
 !
-! Returns the stored baseInterpolation code, for example LAGR or HIER.
+! Returns the family of the basis as a four-character code.
+! For example, `"LAGR"` means Lagrange and `"HIER"` means hierarchical.
+! The code is in upper case.
 !
 ! Returns:
-! ans : CHARACTER(4) - Four-character interpolation family code.
+!   ans : CHARACTER(4) - basis family code
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nrow, ncol, basis(3), orders(3), ipType
-! REAL(DFP) :: coords(3, 8), alpha(3)
-! CHARACTER(4) :: interpolation
-! CHARACTER(2) :: continuity
+! - [test 1](|classes|BasisOpt/examples/GetBaseInterpolation_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(basisType=basis, anisoOrder=orders, alpha=alpha, &
-!   ipType=ipType, baseInterpolation=interpolation, baseContinuity=continuity)
-! CALL OK(obj%GetTotalVertex() == 3_I4B, "Triangle vertices")
-! CALL OK(obj%GetTotalFace() == 3_I4B, "Triangle facets")
-! CALL OK(obj%GetTopologyType() == TypeElemNameOpt%Triangle, "Topology")
-! CALL OK(obj%GetBaseInterpolation() == "LAGR", "Interpolation code")
-! CALL OK(obj%GetBaseContinuity() == "H1", "Continuity code")
-! CALL OK(obj%GetIpType() == TypeInterpolationOpt%Equidistance, "Point type")
-! CALL obj%GetRefElemCoord(ans=coords, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 3_I4B, "Reference coordinate shape")
-! CALL OK(ALL(ABS(coords(3, 1:3)) < 1.0E-12_DFP), "Reference plane")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_GetBaseContinuity]], [[obj_GetIpType]]
 
 INTERFACE
   MODULE FUNCTION obj_GetBaseInterpolation(obj) RESULT(ans)
     CLASS(BasisOpt_), INTENT(IN) :: obj
     !! Basis options object.
     CHARACTER(4) :: ans
-    !! Four-character interpolation family code.
+    !! Basis family code, for example `"LAGR"` or `"HIER"`.
   END FUNCTION obj_GetBaseInterpolation
 END INTERFACE
 
@@ -3654,121 +2391,56 @@ END INTERFACE
 ! date: 2026-10-29
 ! summary: Return the two-character continuity code
 !
-! Returns the stored baseContinuity code, for example H1.
+! Returns the continuity of the basis as a two-character code.
+! For example, `"H1"` means the basis is continuous across elements.
+! The code is in upper case.
 !
 ! Returns:
-! ans : CHARACTER(2) - Two-character continuity code.
+!   ans : CHARACTER(2) - continuity code
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nrow, ncol, basis(3), orders(3), ipType
-! REAL(DFP) :: coords(3, 8), alpha(3)
-! CHARACTER(4) :: interpolation
-! CHARACTER(2) :: continuity
+! - [test 1](|classes|BasisOpt/examples/GetBaseContinuity_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(basisType=basis, anisoOrder=orders, alpha=alpha, &
-!   ipType=ipType, baseInterpolation=interpolation, baseContinuity=continuity)
-! CALL OK(obj%GetTotalVertex() == 3_I4B, "Triangle vertices")
-! CALL OK(obj%GetTotalFace() == 3_I4B, "Triangle facets")
-! CALL OK(obj%GetTopologyType() == TypeElemNameOpt%Triangle, "Topology")
-! CALL OK(obj%GetBaseInterpolation() == "LAGR", "Interpolation code")
-! CALL OK(obj%GetBaseContinuity() == "H1", "Continuity code")
-! CALL OK(obj%GetIpType() == TypeInterpolationOpt%Equidistance, "Point type")
-! CALL obj%GetRefElemCoord(ans=coords, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 3_I4B, "Reference coordinate shape")
-! CALL OK(ALL(ABS(coords(3, 1:3)) < 1.0E-12_DFP), "Reference plane")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_GetBaseInterpolation]], [[obj_GetIpType]]
 
 INTERFACE
   MODULE FUNCTION obj_GetBaseContinuity(obj) RESULT(ans)
     CLASS(BasisOpt_), INTENT(IN) :: obj
     !! Basis options object.
     CHARACTER(2) :: ans
-    !! Two-character continuity code.
+    !! Continuity code, for example `"H1"`.
   END FUNCTION obj_GetBaseContinuity
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                GetBaseContinuity@GetMethods
+!                                                        GetIpType@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
 ! summary: Return the interpolation point type code
 !
-! Returns the stored ipType.
+! Returns the integer code of the interpolation point type.
+! The basis uses these points when it is a Lagrange basis.
+! The code is one of the values in `TypeInterpolationOpt`, for example
+! `TypeInterpolationOpt%Equidistance`.
 !
 ! Returns:
-! ans : INTEGER(I4B) - Interpolation point type code.
+!   ans : INTEGER(I4B) - interpolation point type code
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: nrow, ncol, basis(3), orders(3), ipType
-! REAL(DFP) :: coords(3, 8), alpha(3)
-! CHARACTER(4) :: interpolation
-! CHARACTER(2) :: continuity
+! - [test 1](|classes|BasisOpt/examples/GetIpType_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%GetParam(basisType=basis, anisoOrder=orders, alpha=alpha, &
-!   ipType=ipType, baseInterpolation=interpolation, baseContinuity=continuity)
-! CALL OK(obj%GetTotalVertex() == 3_I4B, "Triangle vertices")
-! CALL OK(obj%GetTotalFace() == 3_I4B, "Triangle facets")
-! CALL OK(obj%GetTopologyType() == TypeElemNameOpt%Triangle, "Topology")
-! CALL OK(obj%GetBaseInterpolation() == "LAGR", "Interpolation code")
-! CALL OK(obj%GetBaseContinuity() == "H1", "Continuity code")
-! CALL OK(obj%GetIpType() == TypeInterpolationOpt%Equidistance, "Point type")
-! CALL obj%GetRefElemCoord(ans=coords, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 3_I4B, "Reference coordinate shape")
-! CALL OK(ALL(ABS(coords(3, 1:3)) < 1.0E-12_DFP), "Reference plane")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_GetBaseInterpolation]], [[obj_GetBaseContinuity]]
 
 INTERFACE
   MODULE FUNCTION obj_GetIpType(obj) RESULT(ans)
     CLASS(BasisOpt_), INTENT(IN) :: obj
     !! Basis options object.
     INTEGER(I4B) :: ans
-    !! Interpolation point type code.
+    !! Interpolation point type code, from `TypeInterpolationOpt`.
   END FUNCTION obj_GetIpType
 END INTERFACE
 
@@ -3778,64 +2450,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-17
-! summary: Copy active cell polynomial orders
+! summary: Copy the stored cell polynomial orders
 !
-! Copies the first tCellOrder entries of stored cell orders and returns their
-! active size. Caller supplies a large enough output buffer; inactive entries
-! remain unchanged.
+! Copies the stored cell orders into `ans`.
+! It returns the number of copied entries in `tsize`.
+!
+! @note
+! The routine writes only `ans(1:tsize)`.
+! `ans` must be at least that large.
+! The other entries of `ans` keep their values.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: cell(3), face(3, 4), edge(12), nrow, ncol, tsize
-! LOGICAL(LGT) :: active
+! - [test 1](|classes|BasisOpt/examples/GetCellOrder_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetCellOrder(cellOrder=[3_I4B, 2_I4B], tCell=2_I4B)
-! CALL obj%GetCellOrder(ans=cell, tsize=tsize)
-! CALL OK(tsize == 2_I4B, "Active cell orders")
-! CALL OK(ALL(cell(1:tsize) == [3_I4B, 2_I4B]), "Cell-order values")
-! face = 2_I4B
-! CALL obj%SetFaceOrder(faceOrder=face, tFace=4_I4B)
-! CALL obj%GetFaceOrder(ans=face, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 4_I4B, "Face-order dimensions")
-! CALL OK(ALL(face == 2_I4B), "Face-order values")
-! edge = 3_I4B
-! CALL obj%SetEdgeOrder(edgeOrder=edge, tEdge=4_I4B)
-! CALL obj%GetEdgeOrder(ans=edge, tsize=tsize)
-! CALL OK(tsize == 4_I4B .AND. ALL(edge(1:tsize) == 3_I4B), "Edge orders")
-! CALL obj%SetEdgeOrder()
-! CALL obj%GetParam(isEdgeOrder=active)
-! CALL OK(.NOT. active, "Omitted edgeOrder clears the active flag")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_SetCellOrder]], [[obj_GetFaceOrder]], [[obj_GetEdgeOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetCellOrder(obj, ans, tsize)
     CLASS(BasisOpt_), INTENT(IN) :: obj
     !! Basis options object.
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! Order output; SIZE(ans) must fit the active entity-order count.
+    !! Cell orders. Needs `SIZE(ans) >= tsize`.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Number of active entries copied into ans.
+    !! Number of entries written to `ans`, the stored cell-order count.
   END SUBROUTINE obj_GetCellOrder
 END INTERFACE
 
@@ -3845,66 +2484,35 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-17
-! summary: Copy active face polynomial orders
+! summary: Copy the stored face polynomial orders
 !
-! Returns nrow=3 and ncol=tFaceOrder, and copies the active face-order
-! columns. Caller supplies a large enough output buffer; inactive entries
-! remain unchanged.
+! Copies the stored face orders into `ans`.
+! Each column holds the three orders of one face, so `nrow` is always 3.
+! `ncol` is the number of faces that have stored orders.
+!
+! @note
+! The routine writes only `ans(1:nrow, 1:ncol)`.
+! `ans` must be at least that large.
+! The other entries of `ans` keep their values.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: cell(3), face(3, 4), edge(12), nrow, ncol, tsize
-! LOGICAL(LGT) :: active
+! - [test 1](|classes|BasisOpt/examples/GetFaceOrder_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetCellOrder(cellOrder=[3_I4B, 2_I4B], tCell=2_I4B)
-! CALL obj%GetCellOrder(ans=cell, tsize=tsize)
-! CALL OK(tsize == 2_I4B, "Active cell orders")
-! CALL OK(ALL(cell(1:tsize) == [3_I4B, 2_I4B]), "Cell-order values")
-! face = 2_I4B
-! CALL obj%SetFaceOrder(faceOrder=face, tFace=4_I4B)
-! CALL obj%GetFaceOrder(ans=face, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 4_I4B, "Face-order dimensions")
-! CALL OK(ALL(face == 2_I4B), "Face-order values")
-! edge = 3_I4B
-! CALL obj%SetEdgeOrder(edgeOrder=edge, tEdge=4_I4B)
-! CALL obj%GetEdgeOrder(ans=edge, tsize=tsize)
-! CALL OK(tsize == 4_I4B .AND. ALL(edge(1:tsize) == 3_I4B), "Edge orders")
-! CALL obj%SetEdgeOrder()
-! CALL obj%GetParam(isEdgeOrder=active)
-! CALL OK(.NOT. active, "Omitted edgeOrder clears the active flag")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_SetFaceOrder]], [[obj_GetCellOrder]], [[obj_GetEdgeOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetFaceOrder(obj, ans, nrow, ncol)
     CLASS(BasisOpt_), INTENT(IN) :: obj
     !! Basis options object.
     INTEGER(I4B), INTENT(INOUT) :: ans(:, :)
-    !! Order output; SIZE(ans,1) >= 3, SIZE(ans,2) >= tFaceOrder.
+    !! Face orders, one column per face.
+    !! Needs `SIZE(ans, 1) >= 3` and `SIZE(ans, 2) >= ncol`.
     INTEGER(I4B), INTENT(OUT) :: nrow
-    !! Number of active rows written to ans.
+    !! Number of rows written to `ans`; always 3.
     INTEGER(I4B), INTENT(OUT) :: ncol
-    !! Number of active columns written to ans.
+    !! Number of columns written to `ans`, the stored face-order count.
   END SUBROUTINE obj_GetFaceOrder
 END INTERFACE
 
@@ -3914,64 +2522,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-17
-! summary: Copy active edge polynomial orders
+! summary: Copy the stored edge polynomial orders
 !
-! Copies the first tEdgeOrder entries of stored edge orders and returns their
-! active size. Caller supplies a large enough output buffer; inactive entries
-! remain unchanged.
+! Copies the stored edge orders into `ans`.
+! The number of copied entries is returned in `tsize`.
+! Entries of `ans` after `tsize` stay unchanged.
+!
+! @note
+! `tsize` is zero until the edge orders are set with `SetEdgeOrder`.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: LGT
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! INTEGER(I4B) :: cell(3), face(3, 4), edge(12), nrow, ncol, tsize
-! LOGICAL(LGT) :: active
+! - [test 1](|classes|BasisOpt/examples/GetEdgeOrder_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetCellOrder(cellOrder=[3_I4B, 2_I4B], tCell=2_I4B)
-! CALL obj%GetCellOrder(ans=cell, tsize=tsize)
-! CALL OK(tsize == 2_I4B, "Active cell orders")
-! CALL OK(ALL(cell(1:tsize) == [3_I4B, 2_I4B]), "Cell-order values")
-! face = 2_I4B
-! CALL obj%SetFaceOrder(faceOrder=face, tFace=4_I4B)
-! CALL obj%GetFaceOrder(ans=face, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 3_I4B .AND. ncol == 4_I4B, "Face-order dimensions")
-! CALL OK(ALL(face == 2_I4B), "Face-order values")
-! edge = 3_I4B
-! CALL obj%SetEdgeOrder(edgeOrder=edge, tEdge=4_I4B)
-! CALL obj%GetEdgeOrder(ans=edge, tsize=tsize)
-! CALL OK(tsize == 4_I4B .AND. ALL(edge(1:tsize) == 3_I4B), "Edge orders")
-! CALL obj%SetEdgeOrder()
-! CALL obj%GetParam(isEdgeOrder=active)
-! CALL OK(.NOT. active, "Omitted edgeOrder clears the active flag")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[obj_SetEdgeOrder]], [[obj_GetCellOrder]],
+! [[obj_GetFaceOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetEdgeOrder(obj, ans, tsize)
     CLASS(BasisOpt_), INTENT(IN) :: obj
     !! Basis options object.
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! Order output; SIZE(ans) must fit the active entity-order count.
+    !! Edge orders. Needs `SIZE(ans) >= tsize`.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Number of active entries copied into ans.
+    !! Number of stored edge orders, written to `ans(1:tsize)`.
   END SUBROUTINE obj_GetEdgeOrder
 END INTERFACE
 
@@ -3981,12 +2556,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-11-01
-! summary: Get isBrokenSpace from obj
+! summary: Return whether the space is broken
 !
+! Returns the stored `isBrokenSpace` flag.
+! The flag is `.FALSE.` by default.
+! Set it with `Initiate` or `SetParam`.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - `.TRUE.` for a broken space
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/GetIsBrokenSpace_test_1.F90)
+!
+! See also: [[obj_Initiate]], [[obj_SetParam]]
+
 INTERFACE
   MODULE FUNCTION obj_GetIsBrokenSpace(obj) RESULT(ans)
     CLASS(BasisOpt_), INTENT(IN) :: obj
+    !! Basis options object.
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if the space is broken.
   END FUNCTION obj_GetIsBrokenSpace
 END INTERFACE
 !
@@ -3998,55 +2588,29 @@ END INTERFACE
 ! date: 2025-07-15
 ! summary: Get Quadrature Points for a line
 !
-! Delegates to quadOpt%Line_GetQuadraturePoints. Populates the cell quadrature
-! container using the configured rule and accuracy.
+! Fills `quad` with the cell quadrature points of the reference line.
+! The rule follows the quadrature settings stored in `obj`.
+! Each column of `quad` is one point.
+! The first rows hold the coordinates and the last row holds the weight.
+!
+! @note
+! Set the quadrature settings first, with `Initiate` or the
+! `Line_SetQuadrature*` methods.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|BasisOpt/examples/Line_GetQuadraturePoints_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Line_SetQuadratureOrder(order=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Line_SetQuadratureType(quadratureType=types(1))
-! CALL obj%Line_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Line_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]]
+! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]],
+! [[Line_GetFacetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Line_GetQuadraturePoints(obj, quad)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! Basis options object with the quadrature settings.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Cell quadrature points of the reference line.
   END SUBROUTINE Line_GetQuadraturePoints
 END INTERFACE
 
@@ -4058,55 +2622,29 @@ END INTERFACE
 ! date: 2025-07-15
 ! summary: Get Quadrature Points for a triangle
 !
-! Delegates to quadOpt%Triangle_GetQuadraturePoints. Populates the cell
-! quadrature container using the configured rule and accuracy.
+! Fills `quad` with the cell quadrature points of the reference
+! triangle. The rule follows the quadrature settings stored in `obj`.
+! Each column of `quad` is one point.
+! The first rows hold the coordinates and the last row holds the weight.
+!
+! @note
+! Set the quadrature settings first, with `Initiate` or the
+! `Triangle_SetQuadrature*` methods.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|BasisOpt/examples/Triangle/Triangle_GetQuadraturePoints_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Triangle_SetQuadratureOrder(order=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Triangle_SetQuadratureType(quadratureType=types(1))
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]]
+! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]],
+! [[Triangle_GetFacetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Triangle_GetQuadraturePoints(obj, quad)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! Basis options object with the quadrature settings.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Cell quadrature points of the reference triangle.
   END SUBROUTINE Triangle_GetQuadraturePoints
 END INTERFACE
 
@@ -4118,55 +2656,29 @@ END INTERFACE
 ! date: 2025-07-15
 ! summary: Get Quadrature Points for a quadrangle
 !
-! Delegates to quadOpt%Quadrangle_GetQuadraturePoints. Populates the cell
-! quadrature container using the configured rule and accuracy.
+! Fills `quad` with the cell quadrature points of the reference
+! quadrangle. The rule follows the quadrature settings stored in `obj`.
+! Each column of `quad` is one point.
+! The first rows hold the coordinates and the last row holds the weight.
+!
+! @note
+! Set the quadrature settings first, with `Initiate` or the
+! `Quadrangle_SetQuadrature*` methods.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|BasisOpt/examples/Quadrangle/Quadrangle_GetQuadraturePoints_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%Quadrangle_SetQuadratureOrder(order=[8_I4B, 8_I4B])
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) == 8_I4B, "Quadrature accuracy")
-! CALL obj%Quadrangle_SetQuadratureType(quadratureType=types(1:2))
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count == obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count > 0_I4B, "Nonempty quadrature")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]]
+! See also: [[obj_Initiate]], [[obj_GetTotalQuadraturePoints]],
+! [[Quadrangle_GetFacetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Quadrangle_GetQuadraturePoints(obj, quad)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! Basis options object with the quadrature settings.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Cell quadrature points of the reference quadrangle.
   END SUBROUTINE Quadrangle_GetQuadraturePoints
 END INTERFACE
 
@@ -4178,78 +2690,44 @@ END INTERFACE
 ! date: 2025-10-15
 ! summary: Evaluate local cell shapes for Line H1 Lagrange
 !
-! Allocates cell shape storage, copies quadrature weights and evaluates
-! Lagrange basis values N and reference derivatives dNdXi for the configured
-! line. N is stored as (DOF, quadrature point); dNdXi as (DOF, reference
-! direction, quadrature point). Physical coordinates and derivatives require a
-! subsequent global mapping. Reuses and may resize private working arrays.
-! Requires isotropic order and matching interpolation-point and polynomial
-! basis settings.
+! Fills `elemsd` with the Lagrange shape functions on the reference line.
+! The functions are evaluated at the points of `quad`.
+! The routine also copies the quadrature weights into `elemsd`.
+!
+! It sets these arrays:
+!
+! 1. `elemsd%N(i, q)`, the value of function `i` at point `q`.
+! 2. `elemsd%dNdXi(i, k, q)`, its reference derivative in direction `k`.
+!
+! The routine does not compute physical coordinates or derivatives.
+! Use [[LineH1LagFE_GetGlobalElemShapeData]] for them.
+!
+! @note
+! The element must have one isotropic order. The number of functions is
+! `obj%GetTotalDOF()`, which must be positive.
+! @endnote
 !
 ! Formula:
-! $$ N_{iq} = N_i(\xi_q), \qquad
-! (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q). $$
+!   $$ N_{iq} = N_i(\xi_q), \qquad
+!   (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q) $$
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(1, 2)
+! - [test 1](|classes|BasisOpt/examples/LineH1LagFE_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Line/GetLocalElemShapeData_test_2.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=1_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(1, :) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Line_GetQuadraturePoints(quad)
-! CALL obj%LineH1LagFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%LineH1LagFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Partition of unity")
-! CALL obj%LineH1LagFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:1, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[Line_GetQuadraturePoints]],
+! [[LineH1LagFE_GetGlobalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE LineH1LagFE_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Output shape data of the line cell.
+    !! It holds `obj%GetTotalDOF()` functions at the points of `quad`.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Quadrature points on the reference line.
   END SUBROUTINE LineH1LagFE_GetLocalElemShapeData
 END INTERFACE
 
@@ -4259,42 +2737,11 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-09
-! summary: Evaluate local facet shapes for Line H1 Lagrange
+! summary: Evaluate local facet shapes for Line H1 Lagrange (not done)
 !
-! Unimplemented point-facet operation. Reports a WIP error in DEBUG mode and
-! does not populate outputs. The example intentionally exposes this
-! unsupported operation.
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(ElemShapeData_) :: shapes, facets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%LineH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Point-facet shape data populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! This routine is not implemented yet.
+! It leaves all output arguments unchanged.
+! In debug builds it raises a work-in-progress error.
 !
 ! See also: [[LineH1LagFE_GetLocalElemShapeData]]
 
@@ -4304,15 +2751,15 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Unused. Left unchanged.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Solution facet shape data.
+    !! Unused. Left unchanged.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Unused.
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
-    !! Prepared facet quadrature points in facet reference coordinates.
+    !! Unused.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Unused.
   END SUBROUTINE LineH1LagFE_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -4324,77 +2771,43 @@ END INTERFACE
 ! date: 2025-10-13
 ! summary: Map cell shapes to physical coordinates for Line H1 Lagrange
 !
-! Maps prepared solution shape data using xij and required geometry basis
-! values and derivatives from geoelemsd. Populates physical coordinates,
-! Jacobian data and physical derivatives through ElemshapeData_Method%Set.
-! Solution and geometry datasets must use matching quadrature points. When
-! geometry and solution have different DOF counts, eligible higher-order
-! interior blocks are reversed according to the configured orientations.
+! Completes the shape data `elemsd` of a line cell in physical space.
+! It uses the nodal coordinates `xij` and the geometry shape data
+! `geoelemsd`. It sets the physical coordinates, the Jacobian and the
+! physical derivatives of `elemsd`.
+!
+! If `elemsd` and `geoelemsd` have different numbers of functions, the
+! routine may flip the interior functions. It does so when the cell
+! orientation is active, its first entry is `-1`, and `elemsd` has more
+! than three functions. Only the functions after the two vertex
+! functions are flipped.
+!
+! @note
+! Call [[LineH1LagFE_GetLocalElemShapeData]] first, for the solution
+! and for the geometry. Both must use the same quadrature points.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(1, 2)
+! - [test 2](|classes|BasisOpt/examples/Line/GetLocalElemShapeData_test_2.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=1_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(1, :) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Line_GetQuadraturePoints(quad)
-! CALL obj%LineH1LagFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%LineH1LagFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Partition of unity")
-! CALL obj%LineH1LagFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:1, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[LineH1LagFE_GetLocalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE LineH1LagFE_GetGlobalElemShapeData(obj, xij, elemsd, &
                                                        geoelemsd)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! Basis options object of the solution.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry nodes; SIZE(xij,1) >= nsd and columns fit
-    !! geoelemsd%nns.
+    !! Nodal coordinates of the cell, one column per geometry node.
+    !! Needs `SIZE(xij, 1) >= geoelemsd%nsd` and
+    !! `SIZE(xij, 2) >= geoelemsd%nns`.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Shape data of the solution.
+    !! On input it holds the local shapes of the cell.
+    !! On output it also holds the physical data.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Required geometry cell shapes at the same points and reference domain.
+    !! Local shape data of the geometry at the same quadrature points.
   END SUBROUTINE LineH1LagFE_GetGlobalElemShapeData
 END INTERFACE
 
@@ -4406,100 +2819,49 @@ END INTERFACE
 ! date: 2025-10-15
 ! summary: Evaluate local cell shapes for Triangle H1 Lagrange
 !
-! For degree zero, allocate one constant shape with value one and zero
-! reference derivatives. Skip lattice interpolation and private polynomial
-! scratch arrays; this also supports a DG constant cell.
+! Fills `elemsd` with the Lagrange shape functions on the reference
+! triangle. The functions are evaluated at the points of `quad`.
+! The routine also copies the quadrature weights into `elemsd`.
 !
-! Allocates cell shape storage, copies quadrature weights and evaluates
-! Lagrange basis values N and reference derivatives dNdXi for the configured
-! triangle. N is stored as (DOF, quadrature point); dNdXi as (DOF, reference
-! direction, quadrature point). Physical coordinates and derivatives require a
-! subsequent global mapping. Reuses and may resize private working arrays.
-! Requires isotropic order and matching interpolation-point and polynomial
-! basis settings.
+! It sets these arrays:
+!
+! 1. `elemsd%N(i, q)`, the value of function `i` at point `q`.
+! 2. `elemsd%dNdXi(i, k, q)`, its reference derivative in direction `k`.
+!
+! For order zero, the cell has one constant function with value one.
+! Its derivatives are zero. This case serves a constant DG cell.
+!
+! The routine does not compute physical coordinates or derivatives.
+! Use [[TriangleH1LagFE_GetGlobalElemShapeData]] for them.
+!
+! @note
+! The element must have one isotropic order.
+! @endnote
 !
 ! Changes:
 !   - 2026-10-30: Evaluate degree-zero cells directly.
 !
 ! Formula:
-! $$ N_{iq} = N_i(\xi_q), \qquad
-! (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q). $$
+!   $$ N_{iq} = N_i(\xi_q), \qquad
+!   (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q) $$
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
+! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=1_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! CALL obj%TriangleH1LagFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%TriangleH1LagFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Partition of unity")
-! CALL obj%TriangleH1LagFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%TriangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%TriangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%TriangleH1LagFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[Triangle_GetQuadraturePoints]],
+! [[TriangleH1LagFE_GetGlobalElemShapeData]],
+! [[TriangleH1LagFE_GetLocalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE TriangleH1LagFE_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Output shape data of the triangle cell.
+    !! It holds `obj%GetTotalDOF()` functions at the points of `quad`.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Quadrature points on the reference triangle.
   END SUBROUTINE TriangleH1LagFE_GetLocalElemShapeData
 END INTERFACE
 
@@ -4511,77 +2873,29 @@ END INTERFACE
 ! date: 2025-07-09
 ! summary: Evaluate local facet shapes for Triangle H1 Lagrange
 !
-! Evaluates the cell basis at quad, allocates facet shape data and evaluates
-! the Lagrange line basis and derivatives at facetQuad. Both quadrature inputs
-! must describe the same selected face. The cell output contains traces; the
-! facet output uses facet coordinates.
+! Evaluates the shape functions on one edge of a reference triangle.
+! The routine does two things.
+!
+! 1. It fills `elemsd` with the cell shape functions at the points of
+!    `quad`. These are the cell functions on the edge.
+! 2. It fills `facetElemsd` with the line shape functions of the edge at
+!    the points of `facetQuad`.
+!
+! The facet has `obj%order + 1` functions.
+! The routine copies the facet quadrature weights into `facetElemsd`.
+!
+! @note
+! The routine does not use `localFaceNumber`. The caller must build
+! `quad` and `facetQuad` for the same edge, for example with
+! [[Triangle_GetFacetQuadraturePoints]].
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
+! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=1_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! CALL obj%TriangleH1LagFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%TriangleH1LagFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Partition of unity")
-! CALL obj%TriangleH1LagFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%TriangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%TriangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%TriangleH1LagFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[TriangleH1LagFE_GetLocalElemShapeData]]
+! See also: [[TriangleH1LagFE_GetLocalElemShapeData]],
+! [[Triangle_GetFacetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE TriangleH1LagFE_GetLocalFacetElemShapeData( &
@@ -4589,15 +2903,15 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Output cell shape data at the points of `quad`.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Solution facet shape data.
+    !! Output shape data of the edge at the points of `facetQuad`.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Cell quadrature points on the selected edge.
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
-    !! Prepared facet quadrature points in facet reference coordinates.
+    !! Quadrature points on the edge in its own reference coordinates.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! One-based local number of the edge. Not used by this routine.
   END SUBROUTINE TriangleH1LagFE_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -4609,92 +2923,49 @@ END INTERFACE
 ! date: 2025-10-13
 ! summary: Map cell shapes to physical coordinates for Triangle H1 Lagrange
 !
-! Maps prepared solution shape data using xij and required geometry basis
-! values and derivatives from geoelemsd. Populates physical coordinates,
-! Jacobian data and physical derivatives through ElemshapeData_Method%Set.
-! Solution and geometry datasets must use matching quadrature points. When
-! geometry and solution have different DOF counts, eligible higher-order
-! interior blocks are reversed according to the configured orientations.
+! Completes the shape data `elemsd` of a triangle in physical space.
+! It uses the nodal coordinates `xij` and the geometry shape data
+! `geoelemsd`. It sets the physical coordinates, the Jacobian and the
+! physical derivatives of `elemsd`.
+!
+! The routine may also flip the edge functions of `elemsd`. It does so
+! when all three conditions hold.
+!
+! 1. `elemsd` and `geoelemsd` have different numbers of functions.
+! 2. The order of `obj` is above 2.
+! 3. The edge orientation is active for `obj`.
+!
+! Then, for each edge with orientation `-1`, it reverses the order of the
+! interior functions of that edge. These are the functions after the three
+! vertex functions.
+!
+! @note
+! Call [[TriangleH1LagFE_GetLocalElemShapeData]] first, for the solution
+! and for the geometry. Both must use the same quadrature points.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
+! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=1_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! CALL obj%TriangleH1LagFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%TriangleH1LagFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Partition of unity")
-! CALL obj%TriangleH1LagFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%TriangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%TriangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%TriangleH1LagFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[TriangleH1LagFE_GetLocalElemShapeData]],
+! [[TriangleH1LagFE_GetGlobalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE TriangleH1LagFE_GetGlobalElemShapeData(obj, xij, elemsd, &
                                                            geoelemsd)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! Basis options object of the solution.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry nodes; SIZE(xij,1) >= nsd and columns fit
-    !! geoelemsd%nns.
+    !! Nodal coordinates of the cell, one column per geometry node.
+    !! Needs `SIZE(xij, 1) >= geoelemsd%nsd` and
+    !! `SIZE(xij, 2) >= geoelemsd%nns`.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Shape data of the solution.
+    !! On input it holds the local shapes of the cell.
+    !! On output it also holds the physical data.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Required geometry cell shapes at the same points and reference domain.
+    !! Local shape data of the geometry at the same quadrature points.
   END SUBROUTINE TriangleH1LagFE_GetGlobalElemShapeData
 END INTERFACE
 
@@ -4706,95 +2977,55 @@ END INTERFACE
 ! date: 2023-08-15
 ! summary: Map facet shapes and compute normals for Triangle H1 Lagrange
 !
-! Maps cell traces, extracts the two geometry endpoints of the selected facet,
-! maps the facet data and computes facet normals. Requires linear two-node
-! facet geometry and matching quadrature datasets.
+! Completes the shape data of one edge of a triangle in physical space.
+! It maps the cell data and the edge data, and computes the edge normal.
+!
+! 1. It maps `elemsd` as [[TriangleH1LagFE_GetGlobalElemShapeData]]
+!    does, using `geoElemsd`.
+! 2. It takes the two end nodes of edge `localFaceNumber` from `xij`.
+! 3. It sets the physical coordinates, the Jacobian and the physical
+!    derivatives of `facetElemsd` from `geoFacetElemsd`.
+! 4. It computes the normal vectors of `facetElemsd`.
+! 5. If the edge orientation is `-1`, it reverses the interior functions
+!    of `facetElemsd`. These are the functions after the first two.
+!    This happens only if the edge orientation is active for `obj` and
+!    `facetElemsd` has more than three functions.
+!
+! @note
+! The geometry edge must be linear, so `geoFacetElemsd` must hold two
+! functions. Debug builds check this.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
+! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=1_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! CALL obj%TriangleH1LagFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%TriangleH1LagFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Partition of unity")
-! CALL obj%TriangleH1LagFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%TriangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%TriangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%TriangleH1LagFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[TriangleH1LagFE_GetGlobalElemShapeData]],
+! [[TriangleH1LagFE_GetLocalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE TriangleH1LagFE_GetGlobalFacetElemShapeData( &
     obj, elemsd, facetElemsd, localFaceNumber, geoElemsd, geoFacetElemsd, xij)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! Basis options object of the solution.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Shape data of the solution cell at the points of the edge.
+    !! On input it holds the local shapes of the cell.
+    !! On output it also holds the physical data.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Solution facet shape data.
+    !! Shape data of the solution on the edge.
+    !! On input it holds the local shapes of the edge.
+    !! On output it also holds the physical data and the normals.
     TYPE(ElemShapedata_), INTENT(INOUT) :: geoElemsd
-    !! Required geometry cell shapes at the same points and reference domain.
+    !! Local shape data of the geometry cell at the same points as `elemsd`.
     TYPE(ElemShapedata_), INTENT(INOUT) :: geoFacetElemsd
-    !! Required prepared geometry facet data; two geometry nodes.
+    !! Local shape data of the geometry edge, with two functions.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry nodes; SIZE(xij,1) >= nsd and columns fit
-    !! geoelemsd%nns.
+    !! Nodal coordinates of the cell, one column per geometry node.
+    !! Needs `SIZE(xij, 1) >= geoFacetElemsd%nsd` and
+    !! `SIZE(xij, 2) >= geoElemsd%nns`.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! One-based local number of the edge, from 1 to 3.
   END SUBROUTINE TriangleH1LagFE_GetGlobalFacetElemShapeData
 END INTERFACE
 
@@ -4806,101 +3037,49 @@ END INTERFACE
 ! date: 2026-10-29
 ! summary: Evaluate local cell shapes for Quadrangle H1 Lagrange
 !
-! For degree zero, allocate one constant shape with value one and zero
-! reference derivatives. Skip lattice interpolation and private polynomial
-! scratch arrays; this also supports a DG constant cell.
+! Fills `elemsd` with the Lagrange shape functions on the reference
+! quadrangle. The functions are evaluated at the points of `quad`.
+! The routine also copies the quadrature weights into `elemsd`.
 !
-! Allocates cell shape storage, copies quadrature weights and evaluates
-! Lagrange basis values N and reference derivatives dNdXi for the configured
-! quadrangle. N is stored as (DOF, quadrature point); dNdXi as (DOF, reference
-! direction, quadrature point). Physical coordinates and derivatives require a
-! subsequent global mapping. Reuses and may resize private working arrays.
-! Requires isotropic order and matching interpolation-point and polynomial
-! basis settings.
+! It sets these arrays:
+!
+! 1. `elemsd%N(i, q)`, the value of function `i` at point `q`.
+! 2. `elemsd%dNdXi(i, k, q)`, its reference derivative in direction `k`.
+!
+! For order zero, the cell has one constant function with value one.
+! Its derivatives are zero. This case serves a constant DG cell.
+!
+! The routine does not compute physical coordinates or derivatives.
+! Use [[QuadrangleH1LagFE_GetGlobalElemShapeData]] for them.
+!
+! @note
+! The element must have one isotropic order.
+! @endnote
 !
 ! Changes:
 !   - 2026-10-30: Evaluate degree-zero cells directly.
 !
 ! Formula:
-! $$ N_{iq} = N_i(\xi_q), \qquad
-! (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q). $$
+!   $$ N_{iq} = N_i(\xi_q), \qquad
+!   (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q) $$
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 4)
+! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=1_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [1.0_DFP, 1.0_DFP]
-! xij(:, 4) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! CALL obj%QuadrangleH1LagFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%QuadrangleH1LagFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Partition of unity")
-! CALL obj%QuadrangleH1LagFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%QuadrangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%QuadrangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%QuadrangleH1LagFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[Quadrangle_GetQuadraturePoints]],
+! [[QuadrangleH1LagFE_GetGlobalElemShapeData]],
+! [[QuadrangleH1LagFE_GetLocalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE QuadrangleH1LagFE_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Output shape data of the quadrangle cell.
+    !! It holds `obj%GetTotalDOF()` functions at the points of `quad`.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Quadrature points on the reference quadrangle.
   END SUBROUTINE QuadrangleH1LagFE_GetLocalElemShapeData
 END INTERFACE
 
@@ -4912,78 +3091,29 @@ END INTERFACE
 ! date: 2025-07-09
 ! summary: Evaluate local facet shapes for Quadrangle H1 Lagrange
 !
-! Evaluates the cell basis at quad, allocates facet shape data and evaluates
-! the Lagrange line basis and derivatives at facetQuad. Both quadrature inputs
-! must describe the same selected face. The cell output contains traces; the
-! facet output uses facet coordinates.
+! Evaluates the shape functions on one edge of a reference quadrangle.
+! The routine does two things.
+!
+! 1. It fills `elemsd` with the cell shape functions at the points of
+!    `quad`. These are the cell functions on the edge.
+! 2. It fills `facetElemsd` with the line shape functions of the edge at
+!    the points of `facetQuad`.
+!
+! The facet has `obj%order + 1` functions.
+! The routine copies the facet quadrature weights into `facetElemsd`.
+!
+! @note
+! The routine does not use `localFaceNumber`. The caller must build
+! `quad` and `facetQuad` for the same edge, for example with
+! [[Quadrangle_GetFacetQuadraturePoints]].
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 4)
+! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=1_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [1.0_DFP, 1.0_DFP]
-! xij(:, 4) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! CALL obj%QuadrangleH1LagFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%QuadrangleH1LagFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Partition of unity")
-! CALL obj%QuadrangleH1LagFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%QuadrangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%QuadrangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%QuadrangleH1LagFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[QuadrangleH1LagFE_GetLocalElemShapeData]]
+! See also: [[QuadrangleH1LagFE_GetLocalElemShapeData]],
+! [[Quadrangle_GetFacetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE QuadrangleH1LagFE_GetLocalFacetElemShapeData( &
@@ -4991,15 +3121,15 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Output cell shape data at the points of `quad`.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Solution facet shape data.
+    !! Output shape data of the edge at the points of `facetQuad`.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Cell quadrature points on the selected edge.
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
-    !! Prepared facet quadrature points in facet reference coordinates.
+    !! Quadrature points on the edge in its own reference coordinates.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! One-based local number of the edge. Not used by this routine.
   END SUBROUTINE QuadrangleH1LagFE_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -5011,94 +3141,50 @@ END INTERFACE
 ! date: 2025-10-13
 ! summary: Map cell shapes to physical coordinates for Quadrangle H1 Lagrange
 !
-! Maps prepared solution shape data using xij and required geometry basis
-! values and derivatives from geoelemsd. Populates physical coordinates,
-! Jacobian data and physical derivatives through ElemshapeData_Method%Set.
-! Solution and geometry datasets must use matching quadrature points. When
-! geometry and solution have different DOF counts, eligible higher-order
-! interior blocks are reversed according to the configured orientations.
+! Completes the shape data `elemsd` of a quadrangle in physical space.
+! It uses the nodal coordinates `xij` and the geometry shape data
+! `geoelemsd`. It sets the physical coordinates, the Jacobian and the
+! physical derivatives of `elemsd`.
+!
+! The routine may also flip the edge functions of `elemsd`. It does so
+! when all three conditions hold.
+!
+! 1. `elemsd` and `geoelemsd` have different numbers of functions.
+! 2. The order of `obj` is above 2.
+! 3. The edge orientation is active for `obj`.
+!
+! Then, for each edge with orientation `-1`, it reverses the order of the
+! interior functions of that edge. These are the functions after the four
+! vertex functions.
+!
+! @note
+! Call [[QuadrangleH1LagFE_GetLocalElemShapeData]] first, for the solution
+! and for the geometry. Both must use the same quadrature points.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 4)
+! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=1_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [1.0_DFP, 1.0_DFP]
-! xij(:, 4) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! CALL obj%QuadrangleH1LagFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%QuadrangleH1LagFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Partition of unity")
-! CALL obj%QuadrangleH1LagFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%QuadrangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%QuadrangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%QuadrangleH1LagFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[QuadrangleH1LagFE_GetLocalElemShapeData]],
+! [[QuadrangleH1LagFE_GetGlobalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE QuadrangleH1LagFE_GetGlobalElemShapeData(obj, &
                                                              xij, elemsd, &
                                                              geoelemsd)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! Basis options object of the solution.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry nodes; SIZE(xij,1) >= nsd and columns fit
-    !! geoelemsd%nns.
+    !! Nodal coordinates of the cell, one column per geometry node.
+    !! Needs `SIZE(xij, 1) >= geoelemsd%nsd` and
+    !! `SIZE(xij, 2) >= geoelemsd%nns`.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Shape data of the solution.
+    !! On input it holds the local shapes of the cell.
+    !! On output it also holds the physical data.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Required geometry cell shapes at the same points and reference domain.
+    !! Local shape data of the geometry at the same quadrature points.
   END SUBROUTINE QuadrangleH1LagFE_GetGlobalElemShapeData
 END INTERFACE
 
@@ -5110,96 +3196,55 @@ END INTERFACE
 ! date: 2023-08-15
 ! summary: Map facet shapes and compute normals for Quadrangle H1 Lagrange
 !
-! Maps cell traces, extracts the two geometry endpoints of the selected facet,
-! maps the facet data and computes facet normals. Requires linear two-node
-! facet geometry and matching quadrature datasets.
+! Completes the shape data of one edge of a quadrangle in physical space.
+! It maps the cell data and the edge data, and computes the edge normal.
+!
+! 1. It maps `elemsd` as [[QuadrangleH1LagFE_GetGlobalElemShapeData]]
+!    does, using `geoElemsd`.
+! 2. It takes the two end nodes of edge `localFaceNumber` from `xij`.
+! 3. It sets the physical coordinates, the Jacobian and the physical
+!    derivatives of `facetElemsd` from `geoFacetElemsd`.
+! 4. It computes the normal vectors of `facetElemsd`.
+! 5. If the edge orientation is `-1`, it reverses the interior functions
+!    of `facetElemsd`. These are the functions after the first two.
+!    This happens only if the edge orientation is active for `obj` and
+!    `facetElemsd` has more than three functions.
+!
+! @note
+! The geometry edge must be linear, so `geoFacetElemsd` must hold two
+! functions. Debug builds check this.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 4)
+! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=1_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [1.0_DFP, 1.0_DFP]
-! xij(:, 4) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! CALL obj%QuadrangleH1LagFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%QuadrangleH1LagFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Partition of unity")
-! CALL obj%QuadrangleH1LagFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%QuadrangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%QuadrangleH1LagFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%QuadrangleH1LagFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[QuadrangleH1LagFE_GetGlobalElemShapeData]],
+! [[QuadrangleH1LagFE_GetLocalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE QuadrangleH1LagFE_GetGlobalFacetElemShapeData( &
     obj, elemsd, facetElemsd, localFaceNumber, geoElemsd, geoFacetElemsd, xij)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! Basis options object of the solution.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Shape data of the solution cell at the points of the edge.
+    !! On input it holds the local shapes of the cell.
+    !! On output it also holds the physical data.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Solution facet shape data.
+    !! Shape data of the solution on the edge.
+    !! On input it holds the local shapes of the edge.
+    !! On output it also holds the physical data and the normals.
     TYPE(ElemShapedata_), INTENT(INOUT) :: geoElemsd
-    !! Required geometry cell shapes at the same points and reference domain.
+    !! Local shape data of the geometry cell at the same points as `elemsd`.
     TYPE(ElemShapedata_), INTENT(INOUT) :: geoFacetElemsd
-    !! Required prepared geometry facet data; two geometry nodes.
+    !! Local shape data of the geometry edge, with two functions.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry nodes; SIZE(xij,1) >= nsd and columns fit
-    !! geoelemsd%nns.
+    !! Nodal coordinates of the cell, one column per geometry node.
+    !! Needs `SIZE(xij, 1) >= geoFacetElemsd%nsd` and
+    !! `SIZE(xij, 2) >= geoElemsd%nns`.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! One-based local number of the edge, from 1 to 4.
   END SUBROUTINE QuadrangleH1LagFE_GetGlobalFacetElemShapeData
 END INTERFACE
 
@@ -5211,79 +3256,44 @@ END INTERFACE
 ! date: 2025-10-15
 ! summary: Evaluate local cell shapes for Line H1 hierarchical
 !
-! Allocates cell shape storage, copies quadrature weights and evaluates
-! hierarchical basis values N and reference derivatives dNdXi for the
-! configured line. N is stored as (DOF, quadrature point); dNdXi as (DOF,
-! reference direction, quadrature point). Physical coordinates and derivatives
-! require a subsequent global mapping. Reuses and may resize private working
-! arrays. Uses the configured cell and face orders and orientations.
+! Fills `elemsd` with the hierarchical shape functions on the reference
+! line. The functions are evaluated at the points of `quad`.
+! The routine also copies the quadrature weights into `elemsd`.
+!
+! It sets these arrays:
+!
+! 1. `elemsd%N(i, q)`, the value of function `i` at point `q`.
+! 2. `elemsd%dNdXi(i, k, q)`, its reference derivative in direction `k`.
+!
+! The basis uses the cell order `obj%cellOrder(1)` and the cell
+! orientation `obj%cellOrient(1)`.
+! The routine does not compute physical coordinates or derivatives.
+! Use [[LineH1HieFE_GetGlobalElemShapeData]] for them.
+!
+! @note
+! The number of functions is `obj%GetTotalDOF()`, which must be positive.
+! @endnote
 !
 ! Formula:
-! $$ N_{iq} = N_i(\xi_q), \qquad
-! (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q). $$
+!   $$ N_{iq} = N_i(\xi_q), \qquad
+!   (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q) $$
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(1, 2)
+! - [test 1](|classes|BasisOpt/examples/Line/GetLocalElemShapeData_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=1_I4B, &
-!   cellOrient=[1_I4B], &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[1_I4B], tcell=1_I4B, &
-!   cellOrient=[1_I4B], &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(1, :) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Line_GetQuadraturePoints(quad)
-! CALL obj%LineH1HieFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%LineH1HieFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:2, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Vertex partition of unity")
-! CALL obj%LineH1HieFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:1, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[Line_GetQuadraturePoints]],
+! [[LineH1HieFE_GetGlobalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE LineH1HieFE_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Output shape data of the line cell.
+    !! It holds `obj%GetTotalDOF()` functions at the points of `quad`.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Quadrature points on the reference line.
   END SUBROUTINE LineH1HieFE_GetLocalElemShapeData
 END INTERFACE
 
@@ -5293,43 +3303,15 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-09
-! summary: Evaluate local facet shapes for Line H1 hierarchical
+! summary: Evaluate local facet shapes for Line H1 hierarchical (not done)
 !
-! Unimplemented point-facet operation. Reports a WIP error in DEBUG mode and
-! does not populate outputs. The example intentionally exposes this
-! unsupported operation.
+! This routine is not implemented yet.
+! It leaves all output arguments unchanged.
+! In debug builds it raises a work-in-progress error.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(ElemShapeData_) :: shapes, facets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=1_I4B, &
-!   cellOrient=[1_I4B], &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL obj%LineH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Point-facet shape data populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|BasisOpt/examples/Line/GetLocalFacetElemShapeData_test_1.F90)
 !
 ! See also: [[LineH1HieFE_GetLocalElemShapeData]]
 
@@ -5339,15 +3321,15 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Unused. Left unchanged.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Solution facet shape data.
+    !! Unused. Left unchanged.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Unused.
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
-    !! Prepared facet quadrature points in facet reference coordinates.
+    !! Unused.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Unused.
   END SUBROUTINE LineH1HieFE_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -5359,77 +3341,37 @@ END INTERFACE
 ! date: 2025-10-13
 ! summary: Map cell shapes to physical coordinates for Line H1 hierarchical
 !
-! Maps prepared solution shape data using xij and required geometry basis
-! values and derivatives from geoelemsd. Populates physical coordinates,
-! Jacobian data and physical derivatives through ElemshapeData_Method%Set.
-! Solution and geometry datasets must use matching quadrature points.
+! Completes the shape data `elemsd` of a line cell in physical space.
+! It uses the nodal coordinates `xij` and the geometry shape data
+! `geoelemsd`. It sets the physical coordinates, the Jacobian and the
+! physical derivatives of `elemsd`.
+!
+! @note
+! Call [[LineH1HieFE_GetLocalElemShapeData]] first, for the solution
+! and for the geometry. Both must use the same quadrature points.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(1, 2)
+! - [test 1](|classes|BasisOpt/examples/Line/GetLocalElemShapeData_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=1_I4B, &
-!   cellOrient=[1_I4B], &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[1_I4B], tcell=1_I4B, &
-!   cellOrient=[1_I4B], &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(1, :) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Line_GetQuadraturePoints(quad)
-! CALL obj%LineH1HieFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%LineH1HieFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:2, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Vertex partition of unity")
-! CALL obj%LineH1HieFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:1, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[LineH1HieFE_GetLocalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE LineH1HieFE_GetGlobalElemShapeData(obj, xij, elemsd, &
                                                        geoelemsd)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! Basis options object.
+    !! Basis options object of the solution.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry nodes; SIZE(xij,1) >= nsd and columns fit
-    !! geoelemsd%nns.
+    !! Nodal coordinates of the cell, one column per geometry node.
+    !! Needs `SIZE(xij, 1) >= geoelemsd%nsd` and
+    !! `SIZE(xij, 2) >= geoelemsd%nns`.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Shape data of the solution.
+    !! On input it holds the local shapes of the cell.
+    !! On output it also holds the physical data.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Required geometry cell shapes at the same points and reference domain.
+    !! Local shape data of the geometry at the same quadrature points.
   END SUBROUTINE LineH1HieFE_GetGlobalElemShapeData
 END INTERFACE
 
@@ -5441,96 +3383,41 @@ END INTERFACE
 ! date: 2026-10-29
 ! summary: Evaluate local cell shapes for Triangle H1 hierarchical
 !
-! Allocates cell shape storage, copies quadrature weights and evaluates
-! hierarchical basis values N and reference derivatives dNdXi for the
-! configured triangle. N is stored as (DOF, quadrature point); dNdXi as (DOF,
-! reference direction, quadrature point). Physical coordinates and derivatives
-! require a subsequent global mapping. Reuses and may resize private working
-! arrays. Uses the configured cell and face orders and orientations.
+! Fills `elemsd` with the hierarchical shape functions on the reference
+! triangle. The functions are evaluated at the points of `quad`.
+! The routine also copies the quadrature weights into `elemsd`.
+!
+! It sets these arrays:
+!
+! 1. `elemsd%N(i, q)`, the value of function `i` at point `q`.
+! 2. `elemsd%dNdXi(i, k, q)`, its reference derivative in direction `k`.
+!
+! The basis uses the cell order `obj%cellOrder(1)`, the three edge orders
+! and orientations, and the face orientation `obj%cellOrient`.
+! The routine does not compute physical coordinates or derivatives.
+! Use [[TriangleH1HieFE_GetGlobalElemShapeData]] for them.
 !
 ! Formula:
-! $$ N_{iq} = N_i(\xi_q), \qquad
-! (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q). $$
+!   $$ N_{iq} = N_i(\xi_q), \qquad
+!   (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q) $$
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
+! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1HieFE_GetLocalElemShapeData_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[1_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! CALL obj%TriangleH1HieFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%TriangleH1HieFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:3, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Vertex partition of unity")
-! CALL obj%TriangleH1HieFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%TriangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%TriangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%TriangleH1HieFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[Triangle_GetQuadraturePoints]],
+! [[TriangleH1HieFE_GetGlobalElemShapeData]],
+! [[TriangleH1HieFE_GetLocalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE TriangleH1HieFE_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Output shape data of the triangle cell.
+    !! It holds `obj%GetTotalDOF()` functions at the points of `quad`.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Quadrature points on the reference triangle.
   END SUBROUTINE TriangleH1HieFE_GetLocalElemShapeData
 END INTERFACE
 
@@ -5542,82 +3429,35 @@ END INTERFACE
 ! date: 2025-07-09
 ! summary: Evaluate local facet shapes for Triangle H1 hierarchical
 !
-! Evaluates the cell basis at quad, allocates facet shape data and evaluates
-! the hierarchical line basis and derivatives at facetQuad. Both quadrature
-! inputs must describe the same selected face. The cell output contains
-! traces; the facet output uses facet coordinates. The facet evaluation
-! currently does not pass an explicit orientation to the line basis utility.
+! Fills `elemsd` with the cell shapes at the points of `quad`.
+! Fills `facetElemsd` with the hierarchical line shapes of one face at the
+! points of `facetQuad`.
+!
+! The routine does these steps.
+!
+! 1. It fills `elemsd` as [[TriangleH1HieFE_GetLocalElemShapeData]] does.
+! 2. It allocates `facetElemsd` with `obj%faceOrder(1, localFaceNumber) + 1`
+!    functions. Its reference dimension is one less than the cell.
+! 3. It copies the weights of `facetQuad` into `facetElemsd`.
+! 4. It sets `facetElemsd%N` and `facetElemsd%dNdXi` from the line basis
+!    of order `obj%faceOrder(1, localFaceNumber)`.
+!
+! `quad` holds the cell reference points that lie on the face.
+! `facetQuad` holds the points of the face in its own reference coordinates.
+! Use [[Triangle_GetFacetQuadraturePoints]] to get both.
+!
+! @note
+! This routine evaluates the line basis without a face orientation.
+! `obj%faceOrient` does not change `facetElemsd`.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
+! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1HieFE_GetLocalElemShapeData_test_1.F90)
+!   calls the local and global, cell and facet routines in turn
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[1_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! CALL obj%TriangleH1HieFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%TriangleH1HieFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:3, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Vertex partition of unity")
-! CALL obj%TriangleH1HieFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%TriangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%TriangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%TriangleH1HieFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[TriangleH1HieFE_GetLocalElemShapeData]]
+! See also: [[TriangleH1HieFE_GetLocalElemShapeData]],
+! [[TriangleH1HieFE_GetGlobalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE TriangleH1HieFE_GetLocalFacetElemShapeData( &
@@ -5625,15 +3465,16 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Output cell shape data at the points of `quad`.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Solution facet shape data.
+    !! Output facet shape data at the points of `facetQuad`.
+    !! It holds `obj%faceOrder(1, localFaceNumber) + 1` functions.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Cell reference points that lie on the face.
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
-    !! Prepared facet quadrature points in facet reference coordinates.
+    !! Quadrature points of the face in its own reference coordinates.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Local face number, from 1 to 3.
   END SUBROUTINE TriangleH1HieFE_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -5646,81 +3487,24 @@ END INTERFACE
 ! summary: Map cell shapes to physical coordinates for Triangle H1
 !   hierarchical
 !
-! Maps prepared solution shape data using xij and required geometry basis
-! values and derivatives from geoelemsd. Populates physical coordinates,
-! Jacobian data and physical derivatives through ElemshapeData_Method%Set.
-! Solution and geometry datasets must use matching quadrature points.
+! Computes the physical data of `elemsd`. This covers the physical
+! coordinates, the Jacobian and the physical derivatives.
+!
+! The routine takes the geometry nodes from `xij`. It takes the geometry
+! shape functions from `geoelemsd`. It uses the first `geoelemsd%nns`
+! columns of `xij`.
+!
+! Call [[TriangleH1HieFE_GetLocalElemShapeData]] first. Do this once for
+! the solution and once for the geometry. Use the same quadrature points
+! for both.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
+! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1HieFE_GetLocalElemShapeData_test_1.F90)
+!   calls the local and global, cell and facet routines in turn
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[1_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! CALL obj%TriangleH1HieFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%TriangleH1HieFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:3, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Vertex partition of unity")
-! CALL obj%TriangleH1HieFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%TriangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%TriangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%TriangleH1HieFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[TriangleH1HieFE_GetLocalElemShapeData]],
+! [[TriangleH1HieFE_GetGlobalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE TriangleH1HieFE_GetGlobalElemShapeData(obj, xij, elemsd, &
@@ -5728,12 +3512,14 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry nodes; SIZE(xij,1) >= nsd and columns fit
-    !! geoelemsd%nns.
+    !! Physical coordinates of the geometry nodes.
+    !! Column `j` holds node `j`. It needs at least `geoelemsd%nsd` rows
+    !! and `geoelemsd%nns` columns.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Solution cell shape data. It holds the local shapes on input.
+    !! On output it also holds the physical data.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Required geometry cell shapes at the same points and reference domain.
+    !! Local shape data of the geometry at the same quadrature points.
   END SUBROUTINE TriangleH1HieFE_GetGlobalElemShapeData
 END INTERFACE
 
@@ -5745,80 +3531,31 @@ END INTERFACE
 ! date: 2023-08-15
 ! summary: Map facet shapes and compute normals for Triangle H1 hierarchical
 !
-! Maps cell traces, extracts the two geometry endpoints of the selected facet,
-! maps the facet data and computes facet normals. Requires linear two-node
-! facet geometry and matching quadrature datasets.
+! Computes the physical data of `elemsd` and `facetElemsd`. It also
+! computes the normal vectors of the face.
+!
+! The routine does these steps.
+!
+! 1. It maps `elemsd` as [[TriangleH1HieFE_GetGlobalElemShapeData]] does.
+! 2. It takes the two end nodes of the face from `xij`.
+! 3. It maps `facetElemsd` with these nodes and `geoFacetElemsd`.
+! 4. It computes the normal vectors in `facetElemsd`.
+!
+! Call [[TriangleH1HieFE_GetLocalFacetElemShapeData]] first. Do this once
+! for the solution and once for the geometry.
+!
+! @note
+! The geometry of the face must be a straight line with two nodes.
+! A debug build stops when `geoFacetElemsd%nns` is not 2.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
+! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1HieFE_GetLocalElemShapeData_test_1.F90)
+!   calls the local and global, cell and facet routines in turn
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[1_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Triangle_GetQuadraturePoints(quad)
-! CALL obj%TriangleH1HieFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%TriangleH1HieFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:3, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Vertex partition of unity")
-! CALL obj%TriangleH1HieFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Triangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%TriangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%TriangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%TriangleH1HieFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[TriangleH1HieFE_GetLocalFacetElemShapeData]],
+! [[TriangleH1HieFE_GetGlobalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE TriangleH1HieFE_GetGlobalFacetElemShapeData( &
@@ -5826,18 +3563,21 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Solution cell shape data. It holds the local shapes on input.
+    !! On output it also holds the physical data.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Solution facet shape data.
+    !! Solution facet shape data. It holds the local shapes on input.
+    !! On output it also holds the physical data and the normals.
     TYPE(ElemShapedata_), INTENT(INOUT) :: geoElemsd
-    !! Required geometry cell shapes at the same points and reference domain.
+    !! Local cell shape data of the geometry at the same quadrature points.
     TYPE(ElemShapedata_), INTENT(INOUT) :: geoFacetElemsd
-    !! Required prepared geometry facet data; two geometry nodes.
+    !! Local facet shape data of the geometry. It has two nodes.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry nodes; SIZE(xij,1) >= nsd and columns fit
-    !! geoelemsd%nns.
+    !! Physical coordinates of the geometry nodes.
+    !! Column `j` holds node `j`. It needs at least `geoElemsd%nsd` rows
+    !! and `geoElemsd%nns` columns.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Local face number, from 1 to 3.
   END SUBROUTINE TriangleH1HieFE_GetGlobalFacetElemShapeData
 END INTERFACE
 
@@ -5849,98 +3589,42 @@ END INTERFACE
 ! date: 2026-10-29
 ! summary: Evaluate local cell shapes for Quadrangle H1 hierarchical
 !
-! Allocates cell shape storage, copies quadrature weights and evaluates
-! hierarchical basis values N and reference derivatives dNdXi for the
-! configured quadrangle. N is stored as (DOF, quadrature point); dNdXi as
-! (DOF, reference direction, quadrature point). Physical coordinates and
-! derivatives require a subsequent global mapping. Reuses and may resize
-! private working arrays. Uses the configured cell and face orders and
-! orientations.
+! Fills `elemsd` with the hierarchical shape functions on the reference
+! quadrangle. The functions are evaluated at the points of `quad`.
+! The routine also copies the quadrature weights into `elemsd`.
+!
+! It sets these arrays:
+!
+! 1. `elemsd%N(i, q)`, the value of function `i` at point `q`.
+! 2. `elemsd%dNdXi(i, k, q)`, its reference derivative in direction `k`.
+!
+! The basis uses the cell orders `obj%cellOrder(1:2)`, the four edge orders
+! and orientations, and the cell orientation `obj%cellOrient`.
+! The routine does not compute physical coordinates or derivatives.
+! Use [[QuadrangleH1HieFE_GetGlobalElemShapeData]] for them.
 !
 ! Formula:
-! $$ N_{iq} = N_i(\xi_q), \qquad
-! (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q). $$
+!   $$ N_{iq} = N_i(\xi_q), \qquad
+!   (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q) $$
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 4)
+! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1HieFE_GetLocalElemShapeData_test_1.F90)
+!   calls the local and global, cell and facet routines in turn
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[1_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [1.0_DFP, 1.0_DFP]
-! xij(:, 4) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! CALL obj%QuadrangleH1HieFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%QuadrangleH1HieFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:4, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Vertex partition of unity")
-! CALL obj%QuadrangleH1HieFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%QuadrangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%QuadrangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%QuadrangleH1HieFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[Quadrangle_GetQuadraturePoints]],
+! [[QuadrangleH1HieFE_GetGlobalElemShapeData]],
+! [[QuadrangleH1HieFE_GetLocalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE QuadrangleH1HieFE_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Output shape data of the quadrangle cell.
+    !! It holds `obj%GetTotalDOF()` functions at the points of `quad`.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Quadrature points on the reference quadrangle.
   END SUBROUTINE QuadrangleH1HieFE_GetLocalElemShapeData
 END INTERFACE
 
@@ -5952,82 +3636,35 @@ END INTERFACE
 ! date: 2025-07-09
 ! summary: Evaluate local facet shapes for Quadrangle H1 hierarchical
 !
-! Evaluates the cell basis at quad, allocates facet shape data and evaluates
-! the hierarchical line basis and derivatives at facetQuad. Both quadrature
-! inputs must describe the same selected face. The cell output contains
-! traces; the facet output uses facet coordinates.
+! Fills `elemsd` with the cell shapes at the points of `quad`.
+! Fills `facetElemsd` with the hierarchical line shapes of one face at the
+! points of `facetQuad`.
+!
+! The routine does these steps.
+!
+! 1. It fills `elemsd` as [[QuadrangleH1HieFE_GetLocalElemShapeData]] does.
+! 2. It allocates `facetElemsd` with `obj%faceOrder(1, localFaceNumber) + 1`
+!    functions. Its reference dimension is one less than the cell.
+! 3. It copies the weights of `facetQuad` into `facetElemsd`.
+! 4. It sets `facetElemsd%N` and `facetElemsd%dNdXi` from the line basis
+!    of order `obj%faceOrder(1, localFaceNumber)`.
+!
+! `quad` holds the cell reference points that lie on the face.
+! `facetQuad` holds the points of the face in its own reference coordinates.
+! Use [[Quadrangle_GetFacetQuadraturePoints]] to get both.
+!
+! @note
+! This routine evaluates the line basis with the orientation
+! `obj%faceOrient(1, localFaceNumber)`.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 4)
+! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1HieFE_GetLocalElemShapeData_test_1.F90)
+!   calls the local and global, cell and facet routines in turn
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[1_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [1.0_DFP, 1.0_DFP]
-! xij(:, 4) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! CALL obj%QuadrangleH1HieFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%QuadrangleH1HieFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:4, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Vertex partition of unity")
-! CALL obj%QuadrangleH1HieFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%QuadrangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%QuadrangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%QuadrangleH1HieFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[QuadrangleH1HieFE_GetLocalElemShapeData]]
+! See also: [[QuadrangleH1HieFE_GetLocalElemShapeData]],
+! [[QuadrangleH1HieFE_GetGlobalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE QuadrangleH1HieFE_GetLocalFacetElemShapeData( &
@@ -6035,15 +3672,16 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Output cell shape data at the points of `quad`.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Solution facet shape data.
+    !! Output facet shape data at the points of `facetQuad`.
+    !! It holds `obj%faceOrder(1, localFaceNumber) + 1` functions.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Prepared cell quadrature, or cell reference points on a facet.
+    !! Cell reference points that lie on the face.
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
-    !! Prepared facet quadrature points in facet reference coordinates.
+    !! Quadrature points of the face in its own reference coordinates.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Local face number, from 1 to 4.
   END SUBROUTINE QuadrangleH1HieFE_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -6056,82 +3694,24 @@ END INTERFACE
 ! summary: Map cell shapes to physical coordinates for Quadrangle H1
 !   hierarchical
 !
-! Maps prepared solution shape data using xij and required geometry basis
-! values and derivatives from geoelemsd. Populates physical coordinates,
-! Jacobian data and physical derivatives through ElemshapeData_Method%Set.
-! Solution and geometry datasets must use matching quadrature points.
+! Computes the physical data of `elemsd`. This covers the physical
+! coordinates, the Jacobian and the physical derivatives.
+!
+! The routine takes the geometry nodes from `xij`. It takes the geometry
+! shape functions from `geoelemsd`. It uses the first `geoelemsd%nns`
+! columns of `xij`.
+!
+! Call [[QuadrangleH1HieFE_GetLocalElemShapeData]] first. Do this once for
+! the solution and once for the geometry. Use the same quadrature points
+! for both.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 4)
+! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1HieFE_GetLocalElemShapeData_test_1.F90)
+!   calls the local and global, cell and facet routines in turn
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[1_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [1.0_DFP, 1.0_DFP]
-! xij(:, 4) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! CALL obj%QuadrangleH1HieFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%QuadrangleH1HieFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:4, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Vertex partition of unity")
-! CALL obj%QuadrangleH1HieFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%QuadrangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%QuadrangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%QuadrangleH1HieFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[QuadrangleH1HieFE_GetLocalElemShapeData]],
+! [[QuadrangleH1HieFE_GetGlobalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE QuadrangleH1HieFE_GetGlobalElemShapeData(obj, &
@@ -6140,12 +3720,14 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry nodes; SIZE(xij,1) >= nsd and columns fit
-    !! geoelemsd%nns.
+    !! Physical coordinates of the geometry nodes.
+    !! Column `j` holds node `j`. It needs at least `geoelemsd%nsd` rows
+    !! and `geoelemsd%nns` columns.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Solution cell shape data. It holds the local shapes on input.
+    !! On output it also holds the physical data.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Required geometry cell shapes at the same points and reference domain.
+    !! Local shape data of the geometry at the same quadrature points.
   END SUBROUTINE QuadrangleH1HieFE_GetGlobalElemShapeData
 END INTERFACE
 
@@ -6157,81 +3739,31 @@ END INTERFACE
 ! date: 2023-08-15
 ! summary: Map facet shapes and compute normals for Quadrangle H1 hierarchical
 !
-! Maps cell traces, extracts the two geometry endpoints of the selected facet,
-! maps the facet data and computes facet normals. Requires linear two-node
-! facet geometry and matching quadrature datasets.
+! Computes the physical data of `elemsd` and `facetElemsd`. It also
+! computes the normal vectors of the face.
+!
+! The routine does these steps.
+!
+! 1. It maps `elemsd` as [[QuadrangleH1HieFE_GetGlobalElemShapeData]] does.
+! 2. It takes the two end nodes of the face from `xij`.
+! 3. It maps `facetElemsd` with these nodes and `geoFacetElemsd`.
+! 4. It computes the normal vectors in `facetElemsd`.
+!
+! Call [[QuadrangleH1HieFE_GetLocalFacetElemShapeData]] first. Do this once
+! for the solution and once for the geometry.
+!
+! @note
+! The geometry of the face must be a straight line with two nodes.
+! A debug build stops when `geoFacetElemsd%nns` is not 2.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE BasisOpt_Class, ONLY: BasisOpt_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(BasisOpt_) :: obj
-! TYPE(BasisOpt_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 4)
+! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1HieFE_GetLocalElemShapeData_test_1.F90)
+!   calls the local and global, cell and facet routines in turn
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[2_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!   cellOrder=[1_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=math%yes, quadratureIsOrder=math%yes, &
-!   quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [1.0_DFP, 1.0_DFP]
-! xij(:, 4) = [0.0_DFP, 1.0_DFP]
-! CALL obj%Quadrangle_GetQuadraturePoints(quad)
-! CALL obj%QuadrangleH1HieFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%QuadrangleH1HieFE_GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns == obj%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips > 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:4, 1:shapes%nips), &
-!   DIM=1) - 1.0_DFP) < 1.0E-10_DFP), "Vertex partition of unity")
-! CALL obj%QuadrangleH1HieFE_GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) >= -1.0E-10_DFP), &
-!   "Physical coordinates inside the unit cell")
-! CALL obj%Quadrangle_GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%QuadrangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%QuadrangleH1HieFE_GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns == 3_I4B, "Quadratic facet basis size")
-! CALL obj%QuadrangleH1HieFE_GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips > 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
+! See also: [[QuadrangleH1HieFE_GetLocalFacetElemShapeData]],
+! [[QuadrangleH1HieFE_GetGlobalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE QuadrangleH1HieFE_GetGlobalFacetElemShapeData( &
@@ -6239,18 +3771,21 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Solution cell shape data, or cell traces evaluated on a facet.
+    !! Solution cell shape data. It holds the local shapes on input.
+    !! On output it also holds the physical data.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Solution facet shape data.
+    !! Solution facet shape data. It holds the local shapes on input.
+    !! On output it also holds the physical data and the normals.
     TYPE(ElemShapedata_), INTENT(INOUT) :: geoElemsd
-    !! Required geometry cell shapes at the same points and reference domain.
+    !! Local cell shape data of the geometry at the same quadrature points.
     TYPE(ElemShapedata_), INTENT(INOUT) :: geoFacetElemsd
-    !! Required prepared geometry facet data; two geometry nodes.
+    !! Local facet shape data of the geometry. It has two nodes.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry nodes; SIZE(xij,1) >= nsd and columns fit
-    !! geoelemsd%nns.
+    !! Physical coordinates of the geometry nodes.
+    !! Column `j` holds node `j`. It needs at least `geoElemsd%nsd` rows
+    !! and `geoElemsd%nns` columns.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Local face number, from 1 to 4.
   END SUBROUTINE QuadrangleH1HieFE_GetGlobalFacetElemShapeData
 END INTERFACE
 
