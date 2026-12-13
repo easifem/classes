@@ -14,18 +14,18 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 Aug 2021
-! summary: This module defines a class called [[PorousMaterial_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-27
+! summary: Defines the class [[PorousMaterial_]] for porous materials
 !
-!# PorousMaterial_Class
+! This module defines [[PorousMaterial_]], which models a porous material
+! and its behavior.
+! A porous material holds a pointer to a stress-strain model and a
+! pointer to a capillary model.
 !
-! This module defines a class called [[PorousMaterial_]], which defines a
-! Porous material and its behavior. Other than defining the class,
-! this module makes a routine called
-! [[PorousMaterial_Class:SetPorousMaterialParam]] public.
-! This routine can be used for Setting the options in [[ParameterList_]]
-! object.
+! The module also provides the pointer type [[PorousMaterialPointer_]]
+! and the routines that handle vectors of porous materials.
+! These routines deallocate, display, add and read the materials.
 
 MODULE PorousMaterial_Class
 USE GlobalData, ONLY: I4B, LGT, DFP
@@ -57,52 +57,73 @@ PUBLIC :: PorousMaterialDisplay
 !                                                            PorousMaterial_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 1 Oct 2021
-! summary: porousMaterial class for material modeling of Porouss
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-01
+! summary: Material model of a porous medium
 !
-!# Introduction
-! porousMaterial class is a child of [[AbstractMaterial_]].
-! It is used for modeling the behavior of Porouss.
+! `PorousMaterial_` is a child of [[AbstractMaterial_]].
+! It models the behavior of a porous medium.
+! It adds two components to the parent: a stress-strain model and a
+! capillary model.
+! Both are pointers and are null at first.
+! [[PorousMaterial_:obj_Initiate]] can create them.
+!
+! The type has a finalizer that calls `DEALLOCATE`.
+! `DEALLOCATE` deallocates the data of the two models and nullifies
+! the pointers.
 
 TYPE, EXTENDS(AbstractMaterial_) :: PorousMaterial_
   CLASS(AbstractSolidMechanicsModel_), POINTER :: stressStrainModel => NULL()
-  !! Pointer to stress strain material behavior of porous medium
+  !! stress-strain model of the porous medium
   CLASS(AbstractCapillaryModel_), POINTER :: capillaryModel => NULL()
-  !! pointer to capillary model
+  !! capillary model of the porous medium
 CONTAINS
   PRIVATE
 
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Initiates the material with a name and optional models
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
+  !! Deallocates the material and its models
   FINAL :: obj_Final
 
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
+  !! Displays the material
 
   ! @HDFMethods
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
+  !! Reads the material from an HDF5 file
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
+  !! Writes the material to an HDF5 file
 
   ! @TomlMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+  !! Reads the material from a TOML table
 
   ! @GetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetStressStrainModelPointer => &
     obj_GetStressStrainModelPointer
-  !! Get stressStrainModel pointer stored inside PorousMaterial
+  !! Returns the pointer `stressStrainModel`
   PROCEDURE, PUBLIC, PASS(obj) :: GetCapillaryModelPointer => &
     obj_GetCapillaryModelPointer
-  !! Get capillaryModel pointer stored inside PorousMaterial
+  !! Returns the pointer `capillaryModel`
   PROCEDURE, PUBLIC, PASS(obj) :: IsCapillaryModelAssociated => &
     obj_IsCapillaryModelAssociated
-  !! Returns true if capillaryModel pointer is associated
+  !! Returns `.TRUE.` if `capillaryModel` points to a model
 END TYPE PorousMaterial_
 
 !----------------------------------------------------------------------------
 !                                                         TypePorousMaterial
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Constant of type [[PorousMaterial_]]
+!
+! `TypePorousMaterial` is a `PorousMaterial_` object with default
+! components.
+! It is a parameter, so it cannot change.
 
 TYPE(PorousMaterial_), PARAMETER :: TypePorousMaterial = PorousMaterial_()
 
@@ -110,8 +131,18 @@ TYPE(PorousMaterial_), PARAMETER :: TypePorousMaterial = PorousMaterial_()
 !                                                     PorousMaterialPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Wrapper that holds a pointer to a [[PorousMaterial_]]
+!
+! Fortran cannot make an array of pointers directly.
+! Use an array of `PorousMaterialPointer_` instead.
+! Each entry holds one pointer in its component `ptr`.
+! The pointer is null at first.
+
 TYPE :: PorousMaterialPointer_
   CLASS(PorousMaterial_), POINTER :: ptr => NULL()
+  !! pointer to a porous material
 END TYPE PorousMaterialPointer_
 
 !----------------------------------------------------------------------------
@@ -120,38 +151,42 @@ END TYPE PorousMaterialPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-24
-! summary: This routine initiates the instance of `PorousMaterial`
+! summary: Initiates a porous material with a name and optional models
 !
-!# Introduction
-! This routine initiates the instance of `PorousMaterial_`.
-! It reads the arguments and sets the options of `PorousMaterial`
+! Sets the name of the material.
+! If `stressStrainModel` is present, it creates the stress-strain model
+! and stores its pointer in `obj%stressStrainModel`.
+! If `capillaryModel` is present, it creates the capillary model and
+! stores its pointer in `obj%capillaryModel`.
 !
-!- `PorousMaterial/name`
-!- `PorousMaterial/stresStrainModel`
+! The routine creates the models but does not initiate them.
+! After the call, get the model pointer and call `Initiate` on it.
 !
-! This routine calls the [[MaterialFactory:PorousMechanicsModelFactory]] to
-! construct the [[PorousMaterial_:stressStrainModel]].
+! @note
+! Both model pointers of `obj` must be null before the call.
+! If you used `obj` before, call `DEALLOCATE` first.
+! In a debug build, an associated pointer raises an error.
+! @endnote
 !
-! If the `PorousMaterial/stressStrainModel` is already associated, then
-! the routine will produce error, so make sure the
-! [[PorousMaterial_:stressStrainModel]] is nullified before calling it.
+! Examples
 !
-! This method does not initiate the stressStrainModel,
-! after this method call, user should get the pointer of
-! stressStrainModel and call Initiate method on it.
+! - [test 1](|classes|PorousMaterial/examples/Initiate_test_1.F90)
+!
+! See also: [[PorousMaterial_:obj_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, name, stressStrainModel, &
                                  capillaryModel)
     CLASS(PorousMaterial_), INTENT(INOUT) :: obj
+    !! porous material to initiate
     CHARACTER(*), INTENT(IN) :: name
-    !! It is the name of the material
+    !! name of the material
     CHARACTER(*), OPTIONAL, INTENT(IN) :: stressStrainModel
-    !! Name of the child-class of `AbstractPorousMechanicsModel_`
-    !! For example `LinearElasticModel`
+    !! name of the stress-strain model class, for example
+    !! `LinearPoroElasticModel`; if absent, the routine creates no model
     CHARACTER(*), OPTIONAL, INTENT(IN) :: capillaryModel
-    !! Name of the child-class of `AbstractCapillaryModel_`
-    !! For example `VanGanuchetan`
+    !! name of the capillary model class, for example
+    !! `VanGenuchtenMualem`; if absent, the routine creates no model
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -159,23 +194,30 @@ END INTERFACE
 !                                          Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 Aug 2021
-! summary: This routine deallocates the instance
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-27
+! summary: Deallocates a porous material and its models
 !
-!# Introduction
+! Resets the material data, such as the name.
+! If `obj%stressStrainModel` points to a model, it deallocates the model
+! and nullifies the pointer.
+! It does the same for the capillary model.
 !
-! This routine deallocates the memory allocated to the instance of
-! `PorousMaterial_`.
+! @warning
+! The routine deallocates the data of the models that
+! `obj%stressStrainModel` and `obj%capillaryModel` point to.
+! Other pointers to these models then see empty models.
+! The routine does not free the memory of the model objects.
+! @endwarning
 !
-!@warning
-! This routine also deallocates [[PorousMaterial_:stressStrainModel]], if
-! it is associated.
-!@endwarning
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/Deallocate_test_1.F90)
 
 INTERFACE PorousMaterialDeallocate
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(PorousMaterial_), INTENT(INOUT) :: obj
+    !! porous material to deallocate
   END SUBROUTINE obj_Deallocate
 END INTERFACE PorousMaterialDeallocate
 
@@ -183,13 +225,20 @@ END INTERFACE PorousMaterialDeallocate
 !                                          Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 Aug 2021
-! summary: This routine deallocates the instance
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-27
+! summary: Finalizer of `PorousMaterial_`
+!
+! The compiler calls this routine to finalize a `PorousMaterial_`
+! object.
+! It calls `DEALLOCATE` on `obj`.
+!
+! See also: [[PorousMaterial_:obj_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Final(obj)
     TYPE(PorousMaterial_), INTENT(INOUT) :: obj
+    !! porous material to finalize
   END SUBROUTINE obj_Final
 END INTERFACE
 
@@ -199,11 +248,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary:  Deallocate the vector
+! summary:  Deallocates a vector of porous materials
+!
+! Calls `DEALLOCATE` on each entry, then deallocates `obj`.
+! Does nothing if `obj` is not allocated.
+!
+! Examples
+!
+! - [test 2](|classes|PorousMaterial/examples/Deallocate_test_2.F90)
+!
+! See also: [[PorousMaterial_:obj_Deallocate]]
 
 INTERFACE PorousMaterialDeallocate
   MODULE SUBROUTINE Deallocate_Vector(obj)
     TYPE(PorousMaterial_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! vector of porous materials
   END SUBROUTINE Deallocate_Vector
 END INTERFACE PorousMaterialDeallocate
 
@@ -213,11 +272,28 @@ END INTERFACE PorousMaterialDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary:  Deallocate the vector of pointer
+! summary:  Deallocates a vector of porous material pointers
+!
+! For each entry with an associated `ptr`, it calls `DEALLOCATE` on
+! the material and nullifies `ptr`.
+! Then it deallocates `obj`.
+! Does nothing if `obj` is not allocated.
+!
+! @note
+! It frees the data of each material. It does not free the memory of
+! the material itself.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|PorousMaterial/examples/Deallocate_test_2.F90)
+!
+! See also: [[PorousMaterial_:obj_Deallocate]]
 
 INTERFACE PorousMaterialDeallocate
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
     TYPE(PorousMaterialPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! vector of pointers to porous materials
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE PorousMaterialDeallocate
 
@@ -227,12 +303,30 @@ END INTERFACE PorousMaterialDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary:  Reallocate the vector
+! summary:  Gives a vector of porous materials the size `tsize`
+!
+! If `obj` is not allocated, it allocates `obj` with size `tsize`.
+! If `obj` already has size `tsize`, it keeps the entries unchanged.
+! Otherwise it deallocates `obj` and allocates it again with size
+! `tsize`.
+!
+! @warning
+! When the size changes, the routine drops the old entries.
+! The routine does not call `DEALLOCATE` on them first.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/Reallocate_test_1.F90)
+!
+! See also: [[PorousMaterial_:Deallocate_Vector]]
 
 INTERFACE PorousMaterialReallocate
   MODULE SUBROUTINE Reallocate_Vector(obj, tsize)
     TYPE(PorousMaterial_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! vector of porous materials
     INTEGER(I4B), INTENT(IN) :: tsize
+    !! new size of `obj`
   END SUBROUTINE Reallocate_Vector
 END INTERFACE PorousMaterialReallocate
 
@@ -242,12 +336,30 @@ END INTERFACE PorousMaterialReallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary:  Reallocate the vector of pointer
+! summary:  Gives a vector of porous material pointers the size `tsize`
+!
+! If `obj` is not allocated, it allocates `obj` with size `tsize`.
+! If `obj` already has size `tsize`, it nullifies every `ptr`.
+! Otherwise it deallocates `obj`, allocates it again with size `tsize`
+! and nullifies every `ptr`.
+!
+! @warning
+! The routine nullifies the pointers and does nothing more.
+! It does not deallocate the materials they point to.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/Reallocate_test_1.F90)
+!
+! See also: [[PorousMaterial_:Deallocate_Ptr_Vector]]
 
 INTERFACE PorousMaterialReallocate
   MODULE SUBROUTINE Reallocate_Ptr_Vector(obj, tsize)
     TYPE(PorousMaterialPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! vector of pointers to porous materials
     INTEGER(I4B), INTENT(IN) :: tsize
+    !! new size of `obj`
   END SUBROUTINE Reallocate_Ptr_Vector
 END INTERFACE PorousMaterialReallocate
 
@@ -255,19 +367,29 @@ END INTERFACE PorousMaterialReallocate
 !                                                          Import@HDFMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 Aug 2021
-! summary: This routine initiates the instance from hdf5 file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-27
+! summary: Reads a porous material from an HDF5 file
 !
-!# Introduction
-! This routine also deallocates the data associated
-! summary: This routine initiates the instance from hdf5 file
+! Reads the material data, such as the name, from `group`.
+! If the file has no `stressStrainModel` entry under `group`, the
+! routine stops there.
+! Otherwise it reads the name of the model, creates a model of that
+! class, and reads the model data from `group/stressStrainModel`.
+! It then stores the model pointer in `obj%stressStrainModel`.
+!
+! @note
+! The routine does not read `obj%capillaryModel`.
+! @endnote
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group)
     CLASS(PorousMaterial_), INTENT(INOUT) :: obj
+    !! porous material to read
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file to read from
     CHARACTER(*), INTENT(IN) :: group
+    !! path of the HDF5 group that holds the material
   END SUBROUTINE obj_Import
 END INTERFACE
 
@@ -275,15 +397,26 @@ END INTERFACE
 !                                                           Export@HDFMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 Aug 2021
-! summary: This routine exports the information to external hdf5 file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-27
+! summary: Writes a porous material to an HDF5 file
+!
+! Writes the material data, such as the name, to `group`.
+! If `obj%stressStrainModel` points to a model, it also writes that
+! model to `group/stressStrainModel`.
+!
+! @note
+! The routine does not write `obj%capillaryModel`.
+! @endnote
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(PorousMaterial_), INTENT(IN) :: obj
+    !! porous material to write
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file to write to
     CHARACTER(*), INTENT(IN) :: group
+    !! path of the HDF5 group that receives the material
   END SUBROUTINE obj_Export
 END INTERFACE
 
@@ -291,15 +424,27 @@ END INTERFACE
 !                                                          Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 Aug 2021
-! summary: This routine displays the content of the instance
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-27
+! summary: Displays a porous material
+!
+! Writes the message and the data of the material, such as its name.
+! Then it writes whether `obj%stressStrainModel` points to a model.
+! If it does, it displays that model.
+! It does the same for `obj%capillaryModel`.
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/Display_test_1.F90)
 
 INTERFACE PorousMaterialDisplay
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(PorousMaterial_), INTENT(INOUT) :: obj
+    !! porous material to display
     CHARACTER(*), INTENT(IN) :: msg
+    !! message written before the data
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number of the output file; default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE PorousMaterialDisplay
 
@@ -307,15 +452,26 @@ END INTERFACE PorousMaterialDisplay
 !                                                          Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 Aug 2021
-! summary: This routine displays the content of the instance
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-27
+! summary: Displays a vector of porous materials
+!
+! Displays each entry `ii` of `obj` with the message `msg(ii): `.
+!
+! Examples
+!
+! - [test 2](|classes|PorousMaterial/examples/Display_test_2.F90)
+!
+! See also: [[PorousMaterial_:obj_Display]]
 
 INTERFACE PorousMaterialDisplay
   MODULE SUBROUTINE obj_Display_Vector(obj, msg, unitNo)
     TYPE(PorousMaterial_), INTENT(INOUT) :: obj(:)
+    !! vector of porous materials to display
     CHARACTER(*), INTENT(IN) :: msg
+    !! message used as the prefix of each entry
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number of the output file; default is the screen
   END SUBROUTINE obj_Display_Vector
 END INTERFACE PorousMaterialDisplay
 
@@ -323,15 +479,29 @@ END INTERFACE PorousMaterialDisplay
 !                                                          Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 Aug 2021
-! summary: This routine displays the content of the instance
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-27
+! summary: Displays a vector of porous material pointers
+!
+! Writes `msg`.
+! Then, for each entry `ii`, it writes whether `obj(ii)%ptr` points to
+! a material.
+! If it does, it displays the material with the message `msg(ii): `.
+!
+! Examples
+!
+! - [test 2](|classes|PorousMaterial/examples/Display_test_2.F90)
+!
+! See also: [[PorousMaterial_:obj_Display]]
 
 INTERFACE PorousMaterialDisplay
   MODULE SUBROUTINE obj_Display_Ptr_Vector(obj, msg, unitNo)
     TYPE(PorousMaterialPointer_), INTENT(INOUT) :: obj(:)
+    !! vector of pointers to porous materials
     CHARACTER(*), INTENT(IN) :: msg
+    !! message used as the prefix of each entry
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number of the output file; default is the screen
   END SUBROUTINE obj_Display_Ptr_Vector
 END INTERFACE PorousMaterialDisplay
 
@@ -341,38 +511,47 @@ END INTERFACE PorousMaterialDisplay
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-24
-! summary:  Add a Porous material to the vector of PorousMaterialPointer_
+! summary: Adds a porous material to a vector of material pointers
 !
-!# Introduction
+! Creates the material named `materialName` and stores its pointer in
+! `obj(materialNo)%ptr`.
+! The material class comes from the material factory.
+! The routine does this if `materialName` is present.
 !
-! This routine adds a Porous material to the vector of PorousMaterialPointer_.
-! It uses the [[MaterialFactory:PorousMaterialFactory]] to get the
-! correct PorousMaterial_ pointer and set it to
-! obj(materialNo)%ptr.
-! If region and PorousMaterialToMesh are provided,
-! then it sets PorousMaterialToMesh(materialNo) = region.
+! If `region` and `PorousMaterialToMesh` are both present, it also sets
+! `PorousMaterialToMesh(materialNo)` to `region`.
 !
-! Note that this method will not initiate obj(materialNo)%ptr
-! After this call user has to call Initiate method on it
+! @note
+! The routine does not initiate the new material.
+! Call `Initiate` on `obj(materialNo)%ptr` afterwards.
+! @endnote
+!
+! @note
+! `obj(materialNo)%ptr` must be null before the call.
+! In a debug build, an associated pointer raises an error.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/AddPorousMaterial_test_1.F90)
 
 INTERFACE AddPorousMaterial
   MODULE SUBROUTINE obj_AddPorousMaterial( &
     obj, tMaterials, materialNo, materialName, PorousMaterialToMesh, &
     region)
     TYPE(PorousMaterialPointer_), INTENT(INOUT) :: obj(:)
+    !! vector of material pointers
     INTEGER(I4B), INTENT(IN) :: tMaterials
+    !! total number of materials; `materialNo` must not exceed it
     INTEGER(I4B), INTENT(IN) :: materialNo
+    !! index of the entry of `obj` to set
     CHARACTER(*), OPTIONAL, INTENT(IN) :: materialName
-    !! Name of the material
-    !! If it is provided then we call PorousMaterialFactory to
-    !! get a correct PorousMaterial_ pointer and
-    !! set it to obj(materialNo)%ptr
+    !! name of the material class to create; if absent, the routine
+    !! leaves `obj` unchanged
     TYPE(MeshSelection_), OPTIONAL, INTENT(IN) :: region
-    !! If region is present then it is set to the PorousMaterialToMesh
+    !! mesh region of the material; needs `PorousMaterialToMesh`
     TYPE(MeshSelection_), OPTIONAL, INTENT(INOUT) :: PorousMaterialToMesh(:)
-    ! If PorousMaterialToMesh is provided, then we check if region is present.
-    ! If both are present, the we set
-    ! PorousMaterialToMesh(materialNo) = region
+    !! mesh region of each material; entry `materialNo` becomes `region`
   END SUBROUTINE obj_AddPorousMaterial
 END INTERFACE AddPorousMaterial
 
@@ -382,13 +561,23 @@ END INTERFACE AddPorousMaterial
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-12-08
-! summary:  Get a Porous material pointer
+! summary: Returns the pointer to one porous material
+!
+! Returns the pointer `obj(materialNo)%ptr`.
+! The result is null if that entry is not set.
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/GetPorousMaterialPointer_test_1.F90)
 
 INTERFACE GetPorousMaterialPointer
   MODULE FUNCTION obj_GetPorousMaterialPointer(obj, materialNo) RESULT(ans)
     TYPE(PorousMaterialPointer_), INTENT(INOUT) :: obj(:)
+    !! vector of material pointers
     INTEGER(I4B), INTENT(IN) :: materialNo
+    !! index of the entry; at most `SIZE(obj)`
     CLASS(PorousMaterial_), POINTER :: ans
+    !! pointer to the material
   END FUNCTION obj_GetPorousMaterialPointer
 END INTERFACE GetPorousMaterialPointer
 
@@ -398,16 +587,21 @@ END INTERFACE GetPorousMaterialPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-02-10
-! summary: Get stressStrainModel pointer
+! summary: Returns the stress-strain model pointer
 !
-!# GetStressStrainModelPointer
+! Returns the pointer `obj%stressStrainModel`.
+! The result is null if the material has no stress-strain model.
 !
-! Get stressStrainModel pointer stored inside PorousMaterial.
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/GetStressStrainModelPointer_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetStressStrainModelPointer(obj) RESULT(ans)
     CLASS(PorousMaterial_), INTENT(IN) :: obj
+    !! porous material
     CLASS(AbstractSolidMechanicsModel_), POINTER :: ans
+    !! pointer to the stress-strain model
   END FUNCTION obj_GetStressStrainModelPointer
 END INTERFACE
 
@@ -417,16 +611,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-10
-! summary: Get capillaryModel pointer
+! summary: Returns the capillary model pointer
 !
-!# GetCapillaryModelPointer
+! Returns the pointer `obj%capillaryModel`.
+! The result is null if the material has no capillary model.
 !
-! Get capillaryModel pointer from porousMaterial.
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/GetCapillaryModelPointer_test_1.F90)
+!
+! See also: [[PorousMaterial_:obj_IsCapillaryModelAssociated]]
 
 INTERFACE
   MODULE FUNCTION obj_GetCapillaryModelPointer(obj) RESULT(ans)
     CLASS(PorousMaterial_), INTENT(IN) :: obj
+    !! porous material
     CLASS(AbstractCapillaryModel_), POINTER :: ans
+    !! pointer to the capillary model
   END FUNCTION obj_GetCapillaryModelPointer
 END INTERFACE
 
@@ -436,16 +637,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-10
-! summary: Get status of capillaryModel pointer
+! summary: Tells whether the material has a capillary model
 !
-!# IsCapillaryModelAssociated
+! Returns `.TRUE.` if `obj%capillaryModel` points to a model.
+! Otherwise it returns `.FALSE.`.
 !
-! Returns true if capillaryModel pointer from porousMaterial.
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/IsCapillaryModelAssociated_test_1.F90)
+!
+! See also: [[PorousMaterial_:obj_GetCapillaryModelPointer]]
 
 INTERFACE
   MODULE FUNCTION obj_IsCapillaryModelAssociated(obj) RESULT(ans)
     CLASS(PorousMaterial_), INTENT(IN) :: obj
+    !! porous material
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if the capillary model exists
   END FUNCTION obj_IsCapillaryModelAssociated
 END INTERFACE
 
@@ -455,14 +663,35 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate PorousMaterial_ from the toml table
+! summary: Reads one porous material from a TOML table
+!
+! Deallocates `obj`, then reads the material data from `table`.
+! This covers the name and the properties.
+!
+! Next it looks for the keys `stressStrainModel` and `capillaryModel`.
+! The value of each key is the name of a model class and of a
+! sub-table of `table`.
+! For each key found, the routine creates a model of that class.
+! It reads the model data from the sub-table and stores the model
+! pointer in `obj`.
+! A key that is absent leaves the model pointer null.
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[PorousMaterial_:obj_ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, region, dom)
     CLASS(PorousMaterial_), INTENT(INOUT) :: obj
+    !! porous material to read
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! TOML table that holds the material
     TYPE(MeshSelection_), OPTIONAL, INTENT(INOUT) :: region
+    !! mesh region of the material
     CLASS(AbstractDomain_), OPTIONAL, INTENT(IN) :: dom
+    !! domain to which the material belongs
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -472,37 +701,45 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate param from the toml table
+! summary: Reads several porous materials from a TOML table
 !
-!# Introduction
+! For each name in `materialNames`, it looks for a sub-table of `table`
+! with that name.
+! It allocates `obj(ii)%ptr` if it is null, reads the material from the
+! sub-table, and sets the name of the material.
+! If `region` is present, it reads the mesh region of each material too.
 !
-!  This routine initiates several PorousMaterialPointer_ objects
-!  from the array of toml table
-!  If the array of toml is not found then the size of obj will be set to 0
+! `tsize` returns the number of names found in `table`.
+! In a debug build, a missing name raises an error.
+!
+! @note
+! `obj` and `region` must have at least `SIZE(materialNames)` entries.
+! @endnote
+!
+! Examples
+!
+! - [test 3](|classes|PorousMaterial/examples/ImportFromToml_test_3.F90)
+!
+! See also: [[PorousMaterial_:obj_ImportFromToml1]]
 
 INTERFACE PorousMaterialImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, table, materialNames, tsize, region, dom)
     TYPE(PorousMaterialPointer_), INTENT(INOUT) :: obj(:)
-    !! Should be allocated outside
-    !! The size should be atleast size of materialNames
+    !! material pointers to fill; allocate before the call
+    !! with `SIZE(obj) >= SIZE(materialNames)`
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! Toml table to returned
+    !! TOML table that holds one sub-table per material
     TYPE(String), INTENT(IN) :: materialNames(:)
-    !! Material names that will be read from the toml table
-    !! It should be provided by the user
-    !! In the table we will look for nodes with these names
+    !! names of the materials to read; each is a sub-table name
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! How many material read from the toml table
-    !! If tSize equals to the size of materialNames, then
-    !! all the materials are read from the toml table
-    !! Otherwise size(materialNames) - tsize materials are not
-    !! read successfully from the toml table
+    !! number of materials found in `table`;
+    !! equals `SIZE(materialNames)` if `table` has all of them
     TYPE(MeshSelectionPointer_), OPTIONAL, INTENT(INOUT) :: region(:)
-    !! It should be allocated outside
-    !! The size of regions should be alteast size of materialNames
+    !! mesh regions to fill; allocate before the call
+    !! with `SIZE(region) >= SIZE(materialNames)`
     CLASS(AbstractDomain_), OPTIONAL, INTENT(IN) :: dom
-    !! Domain to which the materials belong
+    !! domain to which the materials belong
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE PorousMaterialImportFromToml
 
@@ -512,27 +749,43 @@ END INTERFACE PorousMaterialImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate kernel from the toml file
+! summary: Reads several porous materials from a TOML file
+!
+! 1. Opens the TOML file, given by `afile` or `filename`, and finds
+!    the table `tomlName`.
+! 2. Reads the list `porousMaterialNames` from that table.
+! 3. Resizes `obj`, and `region` if present, to the number of names.
+! 4. Reads each material, as [[PorousMaterial_:obj_ImportFromToml2]]
+!    does.
+!
+! `tsize` returns the number of materials found.
+!
+! Examples
+!
+! - [test 2](|classes|PorousMaterial/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[PorousMaterial_:obj_ImportFromToml2]]
 
 INTERFACE PorousMaterialImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml3( &
     obj, tomlName, afile, filename, printToml, tsize, region, dom)
     TYPE(PorousMaterialPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! material pointers; the routine sizes it
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! tomlName
+    !! name of the TOML table that holds the material names
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! Text file to read the toml file
+    !! text file that holds the TOML data
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! Name of the toml file
+    !! name of the TOML file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! if `.TRUE.`, prints the TOML data
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! See docs of `obj_ImportFromToml2`
+    !! number of materials found; see [[PorousMaterial_:obj_ImportFromToml2]]
     TYPE(MeshSelectionPointer_), OPTIONAL, ALLOCATABLE, INTENT(INOUT) :: &
       region(:)
-    !! It should be allocated outside
-    !! The size of region should be alteast size of materialNames
+    !! mesh regions of the materials; the routine sizes it
     CLASS(AbstractDomain_), OPTIONAL, INTENT(IN) :: dom
-    !! Domain to which the materials belong
+    !! domain to which the materials belong
   END SUBROUTINE obj_ImportFromToml3
 END INTERFACE PorousMaterialImportFromToml
 
@@ -542,39 +795,41 @@ END INTERFACE PorousMaterialImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-30
-! summary:  Read PorousMaterialNames from the toml table
+! summary: Reads the list of porous material names from a TOML table
 !
-!# Introduction
+! Reads the string list with the key `porousMaterialNames` from `table`.
+! The key starts with a lowercase `p`.
+! The routine reallocates `materialNames` and returns its size in `tsize`.
+! In a debug build, a missing key raises an error.
 !
-! This routine reads the PorousMaterialNames (a String) from the toml table
-! It will reallocate materialNames and return the size of it in tsize.
+! Use it as the first step of reading several materials:
 !
-! Then you can allocate a vector of PorousMaterialPointer_ with tsize
-! Then you can call PorousMaterialImportFromToml to read the materials
+! 1. Call `PorousMaterialNamesFromToml` to get `materialNames` and `tsize`.
+! 2. Allocate `obj(tsize)` and, if needed, `region(tsize)`.
+! 3. Call `PorousMaterialImportFromToml` with `table` and `materialNames`.
 !
-! Your toml table looks something like the following (For details
-! see PorousMaterial2.toml):
+! The table looks like this:
 !
 ! ```toml
-! PorousMaterialNames = ['Porous1', 'Porous2', 'Porous3']
+! porousMaterialNames = ['Porous1', 'Porous2', 'Porous3']
 ! # other data
 ! ```
 !
-! To read PorousMaterial2.toml you will do the following tasks:
+! Examples
 !
-! 1. CALL ReadPorousMaterialNamesFromToml(table, materialNames, tsize)
-! 2. ALLOCATE(obj(tsize), region(tsize))
-! 3. CALL PorousMaterialImportFromToml(obj,table,materialNames,tsize,&
-!                                     region,dom)
+! - [test 1](|classes|PorousMaterial/examples/PorousMaterialNamesFromToml_test_1.F90)
+!
+! See also: [[PorousMaterial_:obj_ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE PorousMaterialNamesFromToml( &
     table, materialNames, tsize)
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! TOML table that holds the key `porousMaterialNames`
     TYPE(String), ALLOCATABLE, INTENT(INOUT) :: materialNames(:)
-    !! materialNames to be read from the toml table
+    !! names read from the table; the routine reallocates it
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Size of the materialNames
+    !! number of names, that is `SIZE(materialNames)`
   END SUBROUTINE PorousMaterialNamesFromToml
 END INTERFACE
 

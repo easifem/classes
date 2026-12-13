@@ -1,0 +1,83 @@
+# Input file for the PorousMaterial tests that read toml:
+# ImportFromToml_test_1, ImportFromToml_test_2, ImportFromToml_test_3,
+# PorousMaterialNamesFromToml_test_1 and Display_test_1.
+
+# One porous material with a stress-strain model and a capillary model.
+# The value of stressStrainModel (capillaryModel) names the sub-table
+# that holds the data of the model.
+# Isotropic, plane strain. E = 2.6 and nu = 0.3 give
+# lambda = 1.5 and G = 1.
+[porous]
+name = "sand"
+propNames = ["massDensity"]
+stressStrainModel = "LinearPoroElasticModel"
+capillaryModel = "VanGenuchtenMualem"
+
+[porous.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+numArgs = 0
+numReturns = 1
+value = 2.0
+
+[porous.LinearPoroElasticModel]
+elasticityType = "ISO"
+isPlaneStrain = true
+youngsModulus = 2.6
+poissonRatio = 0.3
+
+[porous.VanGenuchtenMualem]
+ng = 2.0
+pg = 1.0
+smin = 0.1
+smax = 0.9
+k = 0.5
+
+# A list of porous materials. porousMaterialNames gives the names of
+# the sub-tables. The name key of a sub-table is replaced by the
+# sub-table name. clay has no capillary model.
+[kernel]
+porousMaterialNames = ["sand", "clay"]
+
+[kernel.sand]
+name = "sandName"
+propNames = ["massDensity"]
+stressStrainModel = "LinearPoroElasticModel"
+capillaryModel = "Gardner"
+
+[kernel.sand.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+numArgs = 0
+numReturns = 1
+value = 2.0
+
+[kernel.sand.LinearPoroElasticModel]
+elasticityType = "ISO"
+isPlaneStrain = true
+youngsModulus = 2.6
+poissonRatio = 0.3
+
+[kernel.sand.Gardner]
+pe = 1.0
+pg = 2.0
+smin = 0.1
+smax = 0.9
+
+[kernel.clay]
+name = "clayName"
+propNames = ["massDensity"]
+stressStrainModel = "LinearPoroElasticModel"
+
+[kernel.clay.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+numArgs = 0
+numReturns = 1
+value = 1.5
+
+[kernel.clay.LinearPoroElasticModel]
+elasticityType = "ISO"
+isPlaneStrain = true
+youngsModulus = 2.6
+poissonRatio = 0.3
