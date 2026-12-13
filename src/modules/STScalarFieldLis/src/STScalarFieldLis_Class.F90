@@ -44,19 +44,23 @@ PUBLIC :: STScalarFieldLisPointer_
 ! date: 2023-03-23
 ! summary: Space-time scalar field for the LIS_OMP engine
 !
-! STScalarFieldLis_ is a STScalarField_ whose values are stored in a
-! LIS vector (lis_ptr), as ScalarFieldLis_ is for ScalarField_. The
-! layout of the values is the one of STScalarField_: for each time
-! component a, the values of the space DOFs, so the value of space
-! node I and time component a has the index (a-1)*tNodes + I.
+! `STScalarFieldLis_` is a [[STScalarField_]] that keeps its values in
+! a LIS vector. The pointer to the vector is the component `lis_ptr`.
+! [[ScalarFieldLis_]] does the same for [[ScalarField_]].
 !
-! Initiate and ImportFromToml create the LIS vector (local_n values).
-! SetSingle, SetAll, SetMultiple, GetSingle, GetMultiple and the BLAS
-! methods work on the LIS vector; the methods of STScalarField_ (Set,
-! Get, ApplyDirichletBC, ...) call them, so they work on the LIS
-! vector too. The values are not stored in realVec: GetPointer is not
-! available, Display and Export gather the LIS vector into realVec
-! first.
+! The values have the layout of [[STScalarField_]]. The time component
+! groups them. The value at space node `I` and time component `a`
+! has the index `(a-1)*tNodes + I`.
+!
+! `Initiate` and `ImportFromToml` create the LIS vector.
+! The set, get and BLAS methods work on this vector.
+! The inherited methods such as `Set`, `Get` and `ApplyDirichletBC` use
+! them, so they work on the LIS vector too.
+!
+! @note
+! The values are not in `realVec`, so `GetPointer` is not available.
+! `Display` and `Export` copy the LIS vector into `realVec` first.
+! @endnote
 !
 ! Changes:
 !   - 2026-11-14: Initiate creates the LIS vector; storage, Get and
@@ -71,27 +75,27 @@ CONTAINS
   ! CONSTRUCTOR:
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate1 => obj_Initiate1
-  !! Copy another node field and create the LIS vector
+  !! Initiate by copying another node field
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate2 => obj_Initiate2
-  !! Initiate the field and create the LIS vector
+  !! Initiate from arguments and create the LIS vector
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-  !! Destroy the LIS vector and deallocate the object
+  !! Destroy the LIS vector and deallocate the field
   FINAL :: obj_Final
-  !! Finalizer
+  !! Finalizer, calls `DEALLOCATE`
 
   ! IO:
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
-  !! Display the content
+  !! Display the field
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-  !! Import the content
+  !! Import the field from an HDF5 file
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-  !! Export the content
+  !! Export the field to an HDF5 file
 
   ! SET:
   ! @SetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: SetSingle => obj_SetSingle
-  !! Set or add one value
+  !! Set or add one value at an index
   PROCEDURE, PUBLIC, PASS(obj) :: SetAll => obj_SetAll
   !! Set or add one value to all entries
   PROCEDURE, PUBLIC, PASS(obj) :: SetMultiple1 => obj_SetMultiple1
@@ -154,6 +158,13 @@ END TYPE STScalarFieldLis_
 !                                                    STScalarFieldLisPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a [[STScalarFieldLis_]]
+!
+! Use it to build arrays of LIS space-time scalar fields.
+! The component `ptr` is null until you associate it.
+
 TYPE :: STScalarFieldLisPointer_
   CLASS(STScalarFieldLis_), POINTER :: ptr => NULL()
   !! pointer to a LIS space-time scalar field
@@ -168,101 +179,24 @@ END TYPE STScalarFieldLisPointer_
 ! summary: Initiate a LIS space-time scalar field by copying another node
 !   field
 !
-! The data of obj2 are copied into obj by the Initiate1 method of
-! STScalarField_ (node field data, timeCompo and idofs when obj2 is a
-! space-time scalar field). Then a new LIS vector is created for obj
-! (lis_vector_create, lis_vector_set_size, lis_vector_get_range) and
-! the values of obj2 are copied into it: from the LIS vector of obj2
-! when obj2 uses the LIS engine (lis_vector_copy), otherwise from the
-! copied realVec (lis_vector_scatter), and the engine of obj is set to
-! "LIS_OMP". obj and obj2 have separate LIS vectors.
+! Makes `obj` a copy of the node field `obj2`.
+! `obj2` can be a [[STScalarFieldLis_]] or a [[STScalarField_]]
+! with another engine.
+!
+! 1. If `obj` holds data, the routine deallocates it first.
+! 2. It copies the field data of `obj2` into `obj`.
+! 3. It creates a new LIS vector for `obj`.
+! 4. It copies the values of `obj2` into the new vector.
+!
+! If `obj2` is not a LIS field, the engine of `obj` becomes `"LIS_OMP"`.
+!
+! `obj` and `obj2` have separate LIS vectors. Changing one does not
+! change the other.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE LisOmpEngine_Class, ONLY: LisOmpEngine_
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarFieldLis_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(LisOmpEngine_) :: lis
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarFieldLis_) :: u, v, c, c2
-! TYPE(STScalarField_) :: n
-! REAL(DFP) :: found(12), want(12)
-! INTEGER(I4B) :: ii, tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL lis%Initiate()
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-! CALL v%Initiate(NAME="v", engine="LIS_OMP", fedof=fedof, &
-!                 geofedof=geofedof, timefedof=timefedof)
-!
-! ! Test 1: fields from the toml file and from Initiate
-! CALL OK(u%IsInitiated(), "u: IsInitiated")
-! CALL OK(u%timeCompo .EQ. 2, "u: timeCompo")
-! CALL OK(u%SIZE() .EQ. 12, "u: Size")
-! CALL OK(u%lis_ptr .NE. 0, "u: LIS vector created")
-! CALL OK(v%SIZE() .EQ. 12, "v: Size")
-! CALL OK(v%lis_ptr .NE. 0, "v: LIS vector created")
-!
-! ! Test 2: u and v have their own LIS vectors
-! CALL u%SetAll(VALUE=1.0_DFP)
-! CALL v%SetAll(VALUE=2.0_DFP)
-! CALL u%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - 1.0_DFP) .LT. tol), "u: values")
-! CALL v%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - 2.0_DFP) .LT. tol), "v: values")
-!
-! ! Test 3: copy of a LIS field, with its own LIS vector
-! want = [(REAL(ii, DFP), ii=1, 12)]
-! CALL u%SetMultiple(istart=1, iend=12, stride=1, VALUE=want)
-! CALL c%Initiate(obj2=u, copyFull=math%yes)
-! CALL OK(c%timeCompo .EQ. u%timeCompo, "copy: timeCompo")
-! CALL c%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - want) .LT. tol), "copy: values")
-! CALL c%SetAll(VALUE=0.0_DFP)
-! CALL u%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - want) .LT. tol), "copy: u unchanged")
-!
-! ! Test 4: copy of a native space-time field
-! CALL n%Initiate(NAME="n", engine="NATIVE_SERIAL", fedof=fedof, &
-!                 geofedof=geofedof, timefedof=timefedof)
-! CALL n%SetMultiple(istart=1, iend=12, stride=1, VALUE=-want)
-! CALL c2%Initiate(obj2=n, copyFull=math%yes)
-! CALL OK(c2%lis_ptr .NE. 0, "native copy: LIS vector created")
-! CALL OK(c2%GetEngineName() .EQ. "LIS_OMP", "native copy: engine")
-! CALL c2%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found + want) .LT. tol), "native copy: values")
-!
-! CALL c2%DEALLOCATE()
-! CALL n%DEALLOCATE()
-! CALL c%DEALLOCATE()
-! CALL v%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! CALL lis%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|STScalarFieldLis/examples/Initiate_test_1.F90)
+!   copies a LIS field and a native field
 !
 ! See also: [[obj_Initiate2]], [[STScalarField_:obj_Initiate1]]
 
@@ -270,16 +204,15 @@ INTERFACE
   MODULE SUBROUTINE obj_Initiate1(obj, obj2, copyFull, copyStructure, &
                                   usePointer)
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
-    !! LIS space-time scalar field to be initiated
+    !! LIS space-time scalar field to initiate
     CLASS(AbstractField_), INTENT(INOUT) :: obj2
-    !! field to copy, it should be a child of AbstractNodeField_
-    !! (STScalarFieldLis_ or a native STScalarField_)
+    !! field to copy, a child of `AbstractNodeField_`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: copyFull
-    !! passed to the Initiate1 method of STScalarField_
+    !! copy option, see [[STScalarField_:obj_Initiate1]]
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: copyStructure
-    !! passed to the Initiate1 method of STScalarField_
+    !! copy option, see [[STScalarField_:obj_Initiate1]]
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: usePointer
-    !! passed to the Initiate1 method of STScalarField_
+    !! copy option, see [[STScalarField_:obj_Initiate1]]
   END SUBROUTINE obj_Initiate1
 END INTERFACE
 
@@ -291,108 +224,31 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Initiate a LIS space-time scalar field by arguments
 !
-! The space-time scalar field data are set by the Initiate method of
-! STScalarField_ (timeCompo from timefedof, or from timeCompo when
-! there is no timefedof). Then the LIS vector of local size local_n and
-! global size global_n is created (lis_vector_create,
-! lis_vector_set_size) and the local range is, ie is read
-! (lis_vector_get_range). The values of a new vector are zero.
+! Creates a space-time scalar field from the given arguments.
+! The field stores its values in a new LIS vector.
 !
-! The engine of the field is always "LIS_OMP", whatever engine is
-! given, because the values are stored in the LIS vector.
+! 1. The number of time components comes from `timefedof` if it is
+!    present and initiated. Otherwise it is `timeCompo`.
+! 2. It creates the LIS vector with local size `local_n` and global
+!    size `global_n`.
 !
-! ImportFromToml with engine = "LIS_OMP" also calls this method. The
-! LIS library must be started before (LisOmpEngine_%Initiate).
+! The values of the new vector are zero.
+!
+! The engine is always `"LIS_OMP"`, whatever `engine` you pass.
+! The reason is that the field keeps its values in the LIS vector.
+!
+! @note
+! Start the LIS library before this call with `LisOmpEngine_%Initiate`.
+! @endnote
+!
+! `ImportFromToml` also calls this method when its engine is `"LIS_OMP"`.
 !
 ! Changes:
-!   - 2026-11-15: the engine is set to LIS_OMP (#625)
+!   - 2026-11-15: the engine becomes `"LIS_OMP"` (#625)
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE LisOmpEngine_Class, ONLY: LisOmpEngine_
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarFieldLis_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(LisOmpEngine_) :: lis
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarFieldLis_) :: u, v, c, c2
-! TYPE(STScalarField_) :: n
-! REAL(DFP) :: found(12), want(12)
-! INTEGER(I4B) :: ii, tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL lis%Initiate()
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-! CALL v%Initiate(NAME="v", engine="LIS_OMP", fedof=fedof, &
-!                 geofedof=geofedof, timefedof=timefedof)
-!
-! ! Test 1: fields from the toml file and from Initiate
-! CALL OK(u%IsInitiated(), "u: IsInitiated")
-! CALL OK(u%timeCompo .EQ. 2, "u: timeCompo")
-! CALL OK(u%SIZE() .EQ. 12, "u: Size")
-! CALL OK(u%lis_ptr .NE. 0, "u: LIS vector created")
-! CALL OK(v%SIZE() .EQ. 12, "v: Size")
-! CALL OK(v%lis_ptr .NE. 0, "v: LIS vector created")
-!
-! ! Test 2: u and v have their own LIS vectors
-! CALL u%SetAll(VALUE=1.0_DFP)
-! CALL v%SetAll(VALUE=2.0_DFP)
-! CALL u%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - 1.0_DFP) .LT. tol), "u: values")
-! CALL v%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - 2.0_DFP) .LT. tol), "v: values")
-!
-! ! Test 3: copy of a LIS field, with its own LIS vector
-! want = [(REAL(ii, DFP), ii=1, 12)]
-! CALL u%SetMultiple(istart=1, iend=12, stride=1, VALUE=want)
-! CALL c%Initiate(obj2=u, copyFull=math%yes)
-! CALL OK(c%timeCompo .EQ. u%timeCompo, "copy: timeCompo")
-! CALL c%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - want) .LT. tol), "copy: values")
-! CALL c%SetAll(VALUE=0.0_DFP)
-! CALL u%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - want) .LT. tol), "copy: u unchanged")
-!
-! ! Test 4: copy of a native space-time field
-! CALL n%Initiate(NAME="n", engine="NATIVE_SERIAL", fedof=fedof, &
-!                 geofedof=geofedof, timefedof=timefedof)
-! CALL n%SetMultiple(istart=1, iend=12, stride=1, VALUE=-want)
-! CALL c2%Initiate(obj2=n, copyFull=math%yes)
-! CALL OK(c2%lis_ptr .NE. 0, "native copy: LIS vector created")
-! CALL OK(c2%GetEngineName() .EQ. "LIS_OMP", "native copy: engine")
-! CALL c2%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found + want) .LT. tol), "native copy: values")
-!
-! CALL c2%DEALLOCATE()
-! CALL n%DEALLOCATE()
-! CALL c%DEALLOCATE()
-! CALL v%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! CALL lis%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|STScalarFieldLis/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_Initiate1]], [[STScalarField_:obj_Initiate2]]
 
@@ -411,24 +267,21 @@ INTERFACE
     CLASS(FEDOF_), TARGET, INTENT(IN) :: geofedof
     !! FEDOF of the geometry
     INTEGER(I4B), INTENT(IN), OPTIONAL :: fieldType
-    !! field type, default is FIELD_TYPE_NORMAL
-    !! following options are available
-    !! FIELD_TYPE_NORMAL
-    !! FIELD_TYPE_CONSTANT
+    !! field type, default is `FIELD_TYPE_NORMAL`.
+    !! The options are `FIELD_TYPE_NORMAL` and `FIELD_TYPE_CONSTANT`.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: comm
-    !! communication group
-    !! Only needed for parallel environment
+    !! communication group, needed in a parallel run
     INTEGER(I4B), INTENT(IN), OPTIONAL :: local_n
-    !! local size of field on each processor
-    !! Only needed for parallel environment
+    !! local size of the field on each processor, needed in a parallel run
     INTEGER(I4B), INTENT(IN), OPTIONAL :: global_n
-    !! global size of field on distributed on processors
-    !! Only needed for parallel environment
+    !! global size of the field over all processors, needed in a parallel
+    !! run
     INTEGER(I4B), INTENT(IN), OPTIONAL :: timeCompo
-    !! number of time components, used when timefedof is not present
+    !! number of time components, used when `timefedof` is absent
     !! or not initiated
     CLASS(TimeFEDOF_), TARGET, INTENT(IN), OPTIONAL :: timefedof
-    !! FEDOF in time; if it is initiated, timeCompo is its total DOF
+    !! FEDOF in time. If you pass an initiated `timefedof`, the number of
+    !! time components equals its total number of DOFs.
   END SUBROUTINE obj_Initiate2
 END INTERFACE
 
@@ -438,7 +291,10 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-03-23
-! summary: Finalizer, calls Deallocate
+! summary: Finalizer, calls `DEALLOCATE`
+!
+! Runs when an object of this type goes out of scope.
+! It destroys the LIS vector and frees the field data.
 !
 ! See also: [[obj_Deallocate]]
 
@@ -457,9 +313,18 @@ END INTERFACE
 ! date: 2021-06-25
 ! summary: Destroy the LIS vector and deallocate the object
 !
-! The LIS vector is destroyed (lis_vector_destroy), then the data of
-! STScalarField_ are deallocated. The generic name
-! STScalarFieldLisDeallocate is not public.
+! Destroys the LIS vector, then deallocates the data of the parent
+! [[STScalarField_]]. Afterwards `IsInitiated` returns false and
+! `lis_ptr` is 0.
+!
+! The binding is `DEALLOCATE`. The generic name
+! `STScalarFieldLisDeallocate` is private.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarFieldLis/examples/Deallocate_test_1.F90)
+!
+! See also: [[obj_Final]]
 
 INTERFACE STScalarFieldLisDeallocate
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -476,18 +341,23 @@ END INTERFACE STScalarFieldLisDeallocate
 ! date: 2021-06-26
 ! summary: Display the content of [[STScalarFieldLis_]]
 !
-! Displays msg and whether the LIS vector is available. If it is, the
-! values are gathered into realVec (lis_vector_gather) and the field is
-! displayed by the Display method of STScalarField_.
+! Prints `msg`, then says whether the LIS vector exists.
+! If it exists, it also prints the field, including its values.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarFieldLis/examples/Display_test_1.F90)
+!
+! See also: [[STScalarField_:obj_Display]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
     !! LIS space-time scalar field
     CHARACTER(*), INTENT(IN) :: msg
-    !! message displayed first
+    !! message printed first
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitNo
-    !! unit number, default is stdout
+    !! unit number to print to, default is stdout
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -499,105 +369,26 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Import the field from an HDF5 file
 !
-! The LIS vector of obj is destroyed, if any. The field is read by the
-! Import method of STScalarField_ (node field data, timeCompo and
-! idofs), and the engine is set to LIS_OMP, so the file can come from
-! a native field. Then the LIS vector is created and realVec is copied
-! into it (lis_vector_scatter).
+! Reads the field from the group `group` of the HDF5 file `hdf5`.
+! The file can come from a [[STScalarFieldLis_]] or from a
+! [[STScalarField_]] with another engine.
+!
+! 1. If `obj` holds data, the routine deallocates it first.
+! 2. It reads the field data from the file.
+! 3. The engine of `obj` becomes `"LIS_OMP"`.
+! 4. It creates a new LIS vector and fills it with the values read.
+!
+! Pass `fedof` and `geofedof` to describe the field and its geometry.
+! Pass `fedofs` and `geofedofs` for several physical variables.
 !
 ! Changes:
 !   - 2026-11-14: Import is available; it calls the Import method of
-!     STScalarField_ and creates the LIS vector
+!     `STScalarField_` and creates the LIS vector
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE HDF5File_Class, ONLY: HDF5File_
-! USE LisOmpEngine_Class, ONLY: LisOmpEngine_
-! USE STScalarField_Class, ONLY: STScalarField_
-! USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
-! USE Test_Method, ONLY: OK
-! USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "STScalarFieldLis_test.toml"
-! CHARACTER(*), PARAMETER :: filename = "Import_test_1.h5"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(LisOmpEngine_) :: lis
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(TimeFEDOF_), TARGET :: timefedof
-! TYPE(STScalarFieldLis_) :: u, w
-! TYPE(STScalarField_) :: n
-! TYPE(HDF5File_) :: h5
-! REAL(DFP) :: found(12), want(12)
-! INTEGER(I4B) :: ii, tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL lis%Initiate()
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
-!                       fedof=fedof, geofedof=geofedof, &
-!                       timefedof=timefedof, dom=dom)
-! CALL n%Initiate(NAME="n", engine="NATIVE_SERIAL", fedof=fedof, &
-!                 geofedof=geofedof, timefedof=timefedof)
-!
-! want = [(REAL(ii, DFP), ii=1, 12)]
-! CALL u%SetMultiple(istart=1, iend=12, stride=1, VALUE=want)
-! CALL n%SetMultiple(istart=1, iend=12, stride=1, VALUE=-want)
-!
-! CALL h5%Initiate(filename=filename, mode="NEW")
-! CALL h5%OPEN()
-! CALL u%Export(hdf5=h5, group="/u")
-! CALL n%Export(hdf5=h5, group="/n")
-! CALL h5%DEALLOCATE()
-!
-! CALL h5%Initiate(filename=filename, mode="READ")
-! CALL h5%OPEN()
-!
-! ! Test 1: import a field exported by a STScalarFieldLis_
-! BLOCK
-!   CALL w%IMPORT(hdf5=h5, group="/u", fedof=fedof, geofedof=geofedof, &
-!                 timefedof=timefedof)
-!   CALL OK(w%IsInitiated(), "Import LIS: IsInitiated")
-!   CALL OK(w%SIZE() .EQ. 12, "Import LIS: Size")
-!   CALL w%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, &
-!                      tsize=tsize)
-!   CALL OK(ALL(ABS(found - want) .LT. tol), "Import LIS: values")
-! END BLOCK
-!
-! ! Test 2: import again into w (old LIS vector is destroyed), the file
-! ! comes from a native STScalarField_
-! BLOCK
-!   CALL w%IMPORT(hdf5=h5, group="/n", fedof=fedof, geofedof=geofedof, &
-!                 timefedof=timefedof)
-!   CALL OK(w%SIZE() .EQ. 12, "Import native: Size")
-!   CALL w%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, &
-!                      tsize=tsize)
-!   CALL OK(ALL(ABS(found + want) .LT. tol), "Import native: values")
-! END BLOCK
-!
-! CALL h5%DEALLOCATE()
-!
-! CALL w%DEALLOCATE()
-! CALL n%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL timefedof%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! CALL lis%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/Import_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/Import_test_1.F90)
+!   imports a file written by a LIS field and by a native field
 !
 ! See also: [[obj_Export]]
 
@@ -609,15 +400,15 @@ INTERFACE
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
     !! HDF5 file, opened for reading
     CHARACTER(*), INTENT(IN) :: group
-    !! group in the HDF5 file
+    !! name of the group to read from
     CLASS(FEDOF_), TARGET, INTENT(IN), OPTIONAL :: fedof, geofedof
     !! FEDOF of the field and FEDOF of the geometry
     TYPE(FEDOFPointer_), INTENT(IN), OPTIONAL :: fedofs(:), geofedofs(:)
-    !! FEDOFs for multiple physical variables
+    !! FEDOFs of the field and of the geometry for several variables
     CLASS(TimeFEDOF_), TARGET, INTENT(IN), OPTIONAL :: timefedof
-    !! TimeFEDOF (not used)
+    !! FEDOF in time
     TYPE(TimeFEDOFPointer_), INTENT(IN), OPTIONAL :: timefedofs(:)
-    !! TimeFEDOFs (not used)
+    !! FEDOFs in time for several variables
   END SUBROUTINE obj_Import
 END INTERFACE
 
@@ -629,12 +420,18 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Export the field to an HDF5 file
 !
-! The values of the LIS vector are gathered into realVec
-! (lis_vector_gather), then the field is written by the Export method
-! of STScalarField_. In debug mode an error is raised when the LIS
-! vector is not available.
+! Writes the field to the group `group` of the HDF5 file `hdf5`.
+! The values come from the LIS vector.
+! The file has the same layout as one written by [[STScalarField_]].
 !
-! See also: [[STScalarField_:obj_Export]]
+! In debug mode, it raises an error if the LIS vector does not exist.
+!
+! Examples
+!
+! - [test 1](|classes|STScalarFieldLis/examples/Import_test_1.F90)
+!   exports a field, then imports it
+!
+! See also: [[obj_Import]], [[STScalarField_:obj_Export]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
@@ -643,7 +440,7 @@ INTERFACE
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
     !! HDF5 file, opened for writing
     CHARACTER(*), INTENT(IN) :: group
-    !! group in the HDF5 file
+    !! name of the group to write in
   END SUBROUTINE obj_Export
 END INTERFACE
 
@@ -653,20 +450,18 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-11-14
-! summary: Set or add one value, obj(indx) = [obj(indx) +] scale * VALUE
+! summary: Set or add one value at index `indx`
 !
-! Calls lis_vector_set_value with LIS_INS_VALUE (set) or LIS_ADD_VALUE
-! (add). indx is the index of the value in the LIS vector:
-! (a-1)*tNodes + I for space node I and time component a.
+! Sets the entry `indx` of the LIS vector to `scale * VALUE`.
+! If `addContribution` is true, it adds `scale * VALUE` to the entry.
+!
+! The index counts the time components one after another.
+! For space node `I` and time component `a`, it is
+! `(a-1)*tNodes + I`.
 !
 ! Examples
 !
-!```fortran
-! CALL u%SetSingle(indx=8, VALUE=3.0_DFP)
-! CALL u%GetSingle(indx=8, VALUE=areal)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/SetMultiple_test_1.F90)
 !
 ! See also: [[obj_GetSingle]], [[obj_SetMultiple1]]
 
@@ -675,13 +470,13 @@ INTERFACE
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
     !! LIS space-time scalar field
     INTEGER(I4B), INTENT(IN) :: indx
-    !! index of the entry, 1 <= indx <= obj%Size()
+    !! index of the entry, `1 <= indx <= obj%Size()`
     REAL(DFP), INTENT(IN) :: VALUE
-    !! value
+    !! value to set or add
     REAL(DFP), INTENT(IN), OPTIONAL :: scale
-    !! scale, default 1
+    !! scale factor of `VALUE`, default is 1
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
-    !! add (true) or set (false, default)
+    !! if true, add to the entry; if false, set it; default is false
   END SUBROUTINE obj_SetSingle
 END INTERFACE
 
@@ -693,22 +488,18 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Set or add one value to all entries
 !
-! Set: lis_vector_set_all. Add: lis_vector_shift with -scale * VALUE
-! (LIS computes x_i - sigma on the local block of each process).
+! Sets every entry of the field to `scale * VALUE`.
+! If `addContribution` is true, it adds `scale * VALUE` to every entry.
+! Each process updates its own local block.
 !
 ! Changes:
-!   - 2026-11-17: add with lis_vector_shift; before, a loop of
-!     lis_vector_set_value over indices 1..local_n, which was slow and
-!     used local indices as global ones under MPI
+!   - 2026-11-17: the add mode uses one LIS call on the whole local
+!     block. Before, it looped over local indices, which was slow.
+!     Under MPI it also used local indices as global ones.
 !
 ! Examples
 !
-!```fortran
-! CALL u%SetAll(VALUE=1.0_DFP)
-! CALL u%SetAll(VALUE=2.0_DFP, addContribution=math%yes)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/SetMultiple_test_1.F90)
 !
 ! See also: [[obj_SetSingle]], [[obj_SetMultiple4]]
 
@@ -717,7 +508,7 @@ INTERFACE
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
     !! LIS space-time scalar field
     REAL(DFP), INTENT(IN) :: VALUE
-    !! value to be set or add
+    !! value to set or add
     REAL(DFP), INTENT(IN), OPTIONAL :: scale
     !! scale, default 1
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
@@ -733,17 +524,17 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Set or add values at given indices
 !
-! obj(indx(i)) = [obj(indx(i)) +] scale * VALUE(i), by
-! lis_vector_set_values4.
+! Sets the entries listed in `indx` to `scale * VALUE(i)`.
+! Entry `indx(i)` of the field receives `scale * VALUE(i)`.
+! If `addContribution` is true, it adds the values instead.
+!
+! The other `SetMultiple` forms take a range of entries instead of a
+! list. They are [[obj_SetMultiple2]], [[obj_SetMultiple3]],
+! [[obj_SetMultiple4]] and [[obj_SetMultiple5]].
 !
 ! Examples
 !
-!```fortran
-! CALL u%SetMultiple(indx=[2, 7, 12], VALUE=[1.0_DFP, 1.0_DFP, 1.0_DFP], &
-!                    scale=10.0_DFP, addContribution=math%yes)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/SetMultiple_test_1.F90)
 !
 ! See also: [[obj_GetMultiple1]]
 
@@ -752,9 +543,9 @@ INTERFACE
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
     !! LIS space-time scalar field
     INTEGER(I4B), INTENT(IN) :: indx(:)
-    !! indices, SIZE(indx) = SIZE(VALUE)
+    !! indices, `SIZE(indx) = SIZE(VALUE)`
     REAL(DFP), INTENT(IN) :: VALUE(:)
-    !! values, obj(indx(i)) = scale * VALUE(i)
+    !! values, entry `indx(i)` receives `scale * VALUE(i)`
     REAL(DFP), INTENT(IN), OPTIONAL :: scale
     !! scale, default 1
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
@@ -770,16 +561,16 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Set or add values in a range
 !
-! obj(istart:iend:stride) = [obj(...) +] scale * VALUE(1:tsize), by
-! lis_vector_set_values5, tsize = (iend - istart) / stride + 1.
+! Sets a range of the field to `scale` times the first values of an
+! array.
+! The range `istart:iend:stride` of `obj` receives `VALUE(1:tsize)`.
+! Here `tsize` is `(iend - istart) / stride + 1`.
+!
+! If `addContribution` is true, it adds the values instead.
 !
 ! Examples
 !
-!```fortran
-! CALL u%SetMultiple(istart=1, iend=12, stride=1, VALUE=want)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/SetMultiple_test_1.F90)
 !
 ! See also: [[obj_GetMultiple2]], [[obj_SetMultiple3]]
 
@@ -789,9 +580,9 @@ INTERFACE
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
     !! LIS space-time scalar field
     INTEGER(I4B), INTENT(IN) :: istart, iend, stride
-    !! range of entries of obj
+    !! range of entries of `obj`
     REAL(DFP), INTENT(IN) :: VALUE(:)
-    !! values, SIZE(VALUE) >= (iend - istart) / stride + 1
+    !! values, `SIZE(VALUE) >= (iend - istart) / stride + 1`
     REAL(DFP), INTENT(IN), OPTIONAL :: scale
     !! scale, default 1
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
@@ -807,18 +598,16 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Set or add a range of an array in a range
 !
-! obj(istart:iend:stride) = [obj(...) +] scale *
-! VALUE(istart_value:iend_value:stride_value), by
-! lis_vector_set_values8.
+! Sets a range of the field to `scale` times a range of an array.
+! The range `istart:iend:stride` of `obj` receives the range
+! `istart_value:iend_value:stride_value` of `VALUE`.
+! The two ranges must have the same number of entries.
+!
+! If `addContribution` is true, it adds the values instead.
 !
 ! Examples
 !
-!```fortran
-! CALL u%SetMultiple(istart=7, iend=12, stride=1, VALUE=want, &
-!                    istart_value=1, iend_value=6, stride_value=1)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/SetMultiple_test_1.F90
+! - [test 2](|classes|STScalarFieldLis/examples/SetMultiple_test_2.F90)
 !
 ! See also: [[obj_SetMultiple2]], [[obj_GetMultiple3]]
 
@@ -829,11 +618,11 @@ INTERFACE
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
     !! LIS space-time scalar field
     INTEGER(I4B), INTENT(IN) :: istart, iend, stride
-    !! range of entries of obj
+    !! range of entries of `obj`
     REAL(DFP), INTENT(IN) :: VALUE(:)
     !! values
     INTEGER(I4B), INTENT(IN) :: istart_value, iend_value, stride_value
-    !! range of entries of VALUE, same number of entries as obj range
+    !! range of entries of `VALUE`, the same size as the range of `obj`
     REAL(DFP), INTENT(IN), OPTIONAL :: scale
     !! scale, default 1
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
@@ -849,16 +638,12 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Set or add one value in a range
 !
-! obj(istart:iend:stride) = [obj(...) +] scale * VALUE, by
-! lis_vector_set_values6.
+! Sets every entry in the range `istart:iend:stride` to `scale * VALUE`.
+! If `addContribution` is true, it adds `scale * VALUE` to each entry.
 !
 ! Examples
 !
-!```fortran
-! CALL u%SetMultiple(istart=7, iend=12, stride=1, VALUE=-1.0_DFP)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/SetMultiple_test_1.F90
+! - [test 2](|classes|STScalarFieldLis/examples/SetMultiple_test_2.F90)
 !
 ! See also: [[obj_SetAll]]
 
@@ -868,7 +653,7 @@ INTERFACE
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
     !! LIS space-time scalar field
     INTEGER(I4B), INTENT(IN) :: istart, iend, stride
-    !! range of entries of obj
+    !! range of entries of `obj`
     REAL(DFP), INTENT(IN) :: VALUE
     !! one value for all entries in the range
     REAL(DFP), INTENT(IN), OPTIONAL :: scale
@@ -886,27 +671,29 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Set or add a range of another node field in a range
 !
-! obj(istart:iend:stride) = [obj(...) +] scale *
-! VALUE(istart_value:iend_value:stride_value).
+! Sets a range of the field to `scale` times a range of another node
+! field `VALUE`.
+! The range `istart:iend:stride` of `obj` receives the range
+! `istart_value:iend_value:stride_value` of `VALUE`.
+! The two ranges must have the same number of entries.
 !
-! - VALUE is native: its values (GetPointer) are passed to
-!   SetMultiple3, no copy.
-! - VALUE uses the LIS engine: scale times the range of VALUE is set
-!   (or added) in the range of obj (lis_vector_set_values9), no
-!   copy. obj and VALUE can be the same field when the two ranges do
-!   not overlap.
-! - otherwise (other engine) the range of VALUE is copied into
-!   obj%tempVec (GetMultiple), then set (or added) in the range of
-!   obj (lis_vector_set_values8).
+! If `addContribution` is true, it adds the values instead.
+!
+! The engine of `VALUE` sets how the values move.
+!
+! - If `VALUE` is a native field, the call reads its values directly.
+! - If `VALUE` is a LIS field, LIS moves the values with no extra copy.
+! - For any other engine, the call first copies the range of `VALUE`
+!   to a work array.
+!
+! @note
+! `obj` and `VALUE` can be the same LIS field.
+! The two ranges must not overlap.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! CALL v%SetMultiple(istart=7, iend=12, stride=1, VALUE=u, istart_value=1, &
-!                    iend_value=6, stride_value=1)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/SetMultiple_test_1.F90)
 !
 ! See also: [[obj_SetMultiple3]], [[obj_GetMultiple4]]
 
@@ -917,11 +704,11 @@ INTERFACE
     CLASS(STScalarFieldLis_), TARGET, INTENT(INOUT) :: obj
     !! LIS space-time scalar field
     INTEGER(I4B), INTENT(IN) :: istart, iend, stride
-    !! range of entries of obj
+    !! range of entries of `obj`
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: VALUE
-    !! node field from which the values are taken
+    !! node field that supplies the values
     INTEGER(I4B), INTENT(IN) :: istart_value, iend_value, stride_value
-    !! range of entries of VALUE
+    !! range of entries of `VALUE`
     REAL(DFP), INTENT(IN), OPTIONAL :: scale
     !! scale, default 1
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
@@ -937,9 +724,10 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Not available, returns NULL
 !
-! The values are stored in the LIS vector, not in realVec. The
-! result is NULL; in debug mode an error is raised. Use GetMultiple
-! instead.
+! The field keeps its values in a LIS vector, so no Fortran array
+! holds them. The result is always `NULL()`.
+! In a debug build, the call also raises an error.
+! Use `GetMultiple` to read the values.
 !
 ! See also: [[obj_GetMultiple2]]
 
@@ -960,16 +748,13 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Number of values of the field
 !
-! Returns local_n, the number of values stored on this process
-! (number of space DOFs times timeCompo for a serial field).
+! Returns the number of values stored on this process.
+! For a serial field, this is the number of space DOFs times the number
+! of time components.
 !
 ! Examples
 !
-!```fortran
-! CALL OK(u%SIZE() .EQ. 12, "u: Size")
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/Initiate_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_GetMultiple2]]
 
@@ -990,17 +775,13 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-11-14
-! summary: Get one value, VALUE = obj(indx)
+! summary: Get one value, `VALUE = obj(indx)`
 !
-! Calls lis_vector_get_value.
+! Returns the entry `indx` of the field in `VALUE`.
 !
 ! Examples
 !
-!```fortran
-! CALL u%GetSingle(indx=8, VALUE=areal)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/SetMultiple_test_1.F90)
 !
 ! See also: [[obj_SetSingle]]
 
@@ -1009,7 +790,7 @@ INTERFACE
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
     !! LIS space-time scalar field
     INTEGER(I4B), INTENT(IN) :: indx
-    !! index of the entry, 1 <= indx <= obj%Size()
+    !! index of the entry, `1 <= indx <= obj%Size()`
     REAL(DFP), INTENT(OUT) :: VALUE
     !! value of the entry
   END SUBROUTINE obj_GetSingle
@@ -1023,15 +804,12 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Get the values at given indices
 !
-! VALUE(i) = obj(indx(i)), by lis_vector_get_values_from_index.
+! Copies the entries of the field listed in `indx` into `VALUE`.
+! Entry `i` of `VALUE` is the field entry `indx(i)`.
 !
 ! Examples
 !
-!```fortran
-! CALL u%GetMultiple(indx=[2, 7, 12], VALUE=found, tsize=tsize)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/SetMultiple_test_1.F90)
 !
 ! See also: [[obj_SetMultiple1]]
 
@@ -1042,9 +820,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: indx(:)
     !! indices of the entries
     REAL(DFP), INTENT(OUT) :: VALUE(:)
-    !! values, SIZE(VALUE) >= SIZE(indx)
+    !! values, `SIZE(VALUE) >= SIZE(indx)`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values written in VALUE, SIZE(indx)
+    !! number of values written to `VALUE`, equal to `SIZE(indx)`
   END SUBROUTINE obj_GetMultiple1
 END INTERFACE
 
@@ -1056,16 +834,15 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Get the values in a range
 !
-! VALUE(1:tsize) = obj(istart:iend:stride), by
-! lis_vector_get_values_from_range.
+! Copies the entries `istart:iend:stride` of the field into
+! `VALUE(1:tsize)`.
+! The number of values is `tsize = (iend - istart) / stride + 1`.
 !
 ! Examples
 !
-!```fortran
-! CALL u%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/SetMultiple_test_1.F90)
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
+!   reads the field after each update
 !
 ! See also: [[obj_SetMultiple2]], [[obj_GetMultiple3]]
 
@@ -1074,11 +851,11 @@ INTERFACE
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
     !! LIS space-time scalar field
     INTEGER(I4B), INTENT(IN) :: istart, iend, stride
-    !! range of entries of obj
+    !! first entry, last entry and step of the range of `obj`
     REAL(DFP), INTENT(OUT) :: VALUE(:)
-    !! values, SIZE(VALUE) >= tsize
+    !! values, `SIZE(VALUE) >= tsize`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values written in VALUE
+    !! number of values written to `VALUE`
   END SUBROUTINE obj_GetMultiple2
 END INTERFACE
 
@@ -1090,25 +867,20 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Get the values in a range into a range of an array
 !
-! VALUE(istart_value:iend_value:stride_value) =
-! obj(istart:iend:stride), by lis_vector_get_values_from_range2.
+! Copies the entries `istart:iend:stride` of the field into the entries
+! `istart_value:iend_value:stride_value` of `VALUE`.
+! Other entries of `VALUE` do not change.
 !
-! Entries of VALUE outside istart_value:iend_value:stride_value are not
-! changed.
+! Both ranges must hold the same number of entries.
+! The number of copied values is `(iend - istart) / stride + 1`.
 !
 ! Changes:
-!   - 2026-11-18: VALUE is INTENT(INOUT) (it was INTENT(OUT)), so the
-!     entries outside the range keep their values (#620).
+!   - 2026-11-18: `VALUE` is now `INTENT(INOUT)`, was `INTENT(OUT)`.
+!     Entries outside the range keep their values (#620).
 !
 ! Examples
 !
-!```fortran
-! CALL u%GetMultiple(istart=7, iend=12, stride=1, VALUE=found, &
-!                    istart_value=1, iend_value=6, stride_value=1, &
-!                    tsize=tsize)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/GetMultiple_test_1.F90)
 !
 ! See also: [[obj_GetMultiple2]], [[obj_GetMultiple4]]
 
@@ -1119,13 +891,13 @@ INTERFACE
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
     !! LIS space-time scalar field
     INTEGER(I4B), INTENT(IN) :: istart, iend, stride
-    !! range of entries of obj
+    !! first entry, last entry and step of the range of `obj`
     REAL(DFP), INTENT(INOUT) :: VALUE(:)
-    !! values, entries istart_value:iend_value:stride_value are written
+    !! array that receives the values in its range
     INTEGER(I4B), INTENT(IN) :: istart_value, iend_value, stride_value
-    !! range of entries of VALUE, same number of entries as obj range
+    !! first entry, last entry and step of the range of `VALUE`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values written in VALUE
+    !! number of values copied into `VALUE`
   END SUBROUTINE obj_GetMultiple3
 END INTERFACE
 
@@ -1137,22 +909,21 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Set or add scale times a range into a range of an array
 !
-! VALUE(range_v) = [VALUE(range_v) +] scale * obj(range), where
-! range = istart:iend:stride and range_v = istart_value:iend_value:
-! stride_value. Set: lis_vector_get_values_from_range2 writes in
-! VALUE, then the range is scaled. Add: the values are copied into
-! obj%tempVec first. SetMultiple5 of a node field calls this
-! method when VALUE is a LIS field.
+! Reads the entries `istart:iend:stride` of the field. Writes them,
+! times `scale`, into the entries `istart_value:iend_value:stride_value`
+! of `VALUE`.
+!
+! If `addContribution` is true, it adds the scaled entries to `VALUE`.
+! Otherwise it overwrites the range of `VALUE`.
+!
+! Other entries of `VALUE` do not change.
+! Both ranges must hold the same number of entries.
+!
+! [[obj_SetMultiple5]] calls this method when its `VALUE` is a LIS field.
 !
 ! Examples
 !
-!```fortran
-! CALL u%GetMultiple(istart=1, iend=6, stride=1, VALUE=found, &
-!                    istart_value=7, iend_value=12, stride_value=1, &
-!                    scale=2.0_DFP, addContribution=math%yes)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/GetMultiple_test_1.F90)
 !
 ! See also: [[obj_GetMultiple3]], [[obj_SetMultiple5]]
 
@@ -1163,15 +934,15 @@ INTERFACE
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
     !! LIS space-time scalar field
     INTEGER(I4B), INTENT(IN) :: istart, iend, stride
-    !! range of entries of obj
+    !! first entry, last entry and step of the range of `obj`
     REAL(DFP), INTENT(INOUT) :: VALUE(:)
-    !! values are set or added in the range of VALUE
+    !! array that receives or accumulates the values
     INTEGER(I4B), INTENT(IN) :: istart_value, iend_value, stride_value
-    !! range of entries of VALUE
+    !! first entry, last entry and step of the range of `VALUE`
     REAL(DFP), INTENT(IN), OPTIONAL :: scale
-    !! scale, default 1
+    !! factor applied to the entries of `obj`, default 1
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
-    !! add (true) or set (false, default)
+    !! if true, add to `VALUE`; if false, overwrite it; default false
   END SUBROUTINE obj_GetMultiple4
 END INTERFACE
 
@@ -1183,27 +954,25 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: obj = obj + scale * x
 !
-! Calls lis_vector_axpy. x must use the LIS engine and have the same
-! size as obj.
+! Adds `scale * x` to the field.
+!
+! `x` must use the LIS engine and have the same size as `obj`.
+! Debug builds check the engine.
 !
 ! Examples
 !
-!```fortran
-! CALL w%AXPY(x=x, scale=2.0_DFP)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_AXPY2]], [[obj_AXPY3]], [[obj_SCAL]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AXPY1(obj, x, scale)
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
-    !! LIS space-time scalar field, obj = obj + scale * x
+    !! LIS space-time scalar field, updated in place
     CLASS(AbstractNodeField_), INTENT(INOUT) :: x
     !! node field with the LIS engine
     REAL(DFP), INTENT(IN) :: scale
-    !! scale
+    !! factor of `x`
   END SUBROUTINE obj_AXPY1
 END INTERFACE
 
@@ -1215,30 +984,29 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: obj = obj + a1 * x1 + a2 * x2
 !
-! Calls lis_vector_axpy twice. x1 and x2 must use the LIS engine.
+! Adds `a1 * x1` and `a2 * x2` to the field.
+!
+! `x1` and `x2` must use the LIS engine and have the same size as `obj`.
+! Debug builds check the engine.
 !
 ! Examples
 !
-!```fortran
-! CALL w%AXPY(x1=x, x2=y, a1=1.0_DFP, a2=-1.0_DFP)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_AXPY1]], [[obj_AXPY3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AXPY2(obj, x1, x2, a1, a2)
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
-    !! LIS space-time scalar field
+    !! LIS space-time scalar field, updated in place
     CLASS(AbstractNodeField_), INTENT(INOUT) :: x1
     !! first node field with the LIS engine
     CLASS(AbstractNodeField_), INTENT(INOUT) :: x2
     !! second node field with the LIS engine
     REAL(DFP), INTENT(IN) :: a1
-    !! scale of x1
+    !! factor of `x1`
     REAL(DFP), INTENT(IN) :: a2
-    !! scale of x2
+    !! factor of `x2`
   END SUBROUTINE obj_AXPY2
 END INTERFACE
 
@@ -1250,23 +1018,21 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: obj = obj + a1 * x1 + a2 * x2 + a3 * x3
 !
-! Calls lis_vector_axpy three times. x1, x2 and x3 must use the LIS
-! engine.
+! Adds `a1 * x1`, `a2 * x2` and `a3 * x3` to the field.
+!
+! `x1`, `x2` and `x3` must use the LIS engine and have the same size as
+! `obj`. Debug builds check the engine.
 !
 ! Examples
 !
-!```fortran
-! CALL w%AXPY(x1=y, x2=z, x3=x, a1=1.0_DFP, a2=0.1_DFP, a3=-1.0_DFP)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_AXPY1]], [[obj_AXPY2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AXPY3(obj, x1, x2, x3, a1, a2, a3)
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
-    !! LIS space-time scalar field
+    !! LIS space-time scalar field, updated in place
     CLASS(AbstractNodeField_), INTENT(INOUT) :: x1
     !! first node field with the LIS engine
     CLASS(AbstractNodeField_), INTENT(INOUT) :: x2
@@ -1274,11 +1040,11 @@ INTERFACE
     CLASS(AbstractNodeField_), INTENT(INOUT) :: x3
     !! third node field with the LIS engine
     REAL(DFP), INTENT(IN) :: a1
-    !! scale of x1
+    !! factor of `x1`
     REAL(DFP), INTENT(IN) :: a2
-    !! scale of x2
+    !! factor of `x2`
     REAL(DFP), INTENT(IN) :: a3
-    !! scale of x3
+    !! factor of `x3`
   END SUBROUTINE obj_AXPY3
 END INTERFACE
 
@@ -1290,24 +1056,20 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: obj = scale * obj
 !
-! Calls lis_vector_scale.
+! Multiplies every value of the field by `scale`.
 !
 ! Examples
 !
-!```fortran
-! CALL w%SCAL(scale=-2.0_DFP)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_AXPY1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SCAL(obj, scale)
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
-    !! LIS space-time scalar field
+    !! LIS space-time scalar field, scaled in place
     REAL(DFP), INTENT(IN) :: scale
-    !! scale
+    !! factor applied to every value
   END SUBROUTINE obj_SCAL
 END INTERFACE
 
@@ -1319,29 +1081,27 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: obj = obj2
 !
-! Calls lis_vector_copy. obj2 must use the same engine (LIS_OMP) and
-! have the same size as obj; the engine is checked in debug mode. To
-! copy a field of another engine use Set(VALUE=obj2).
+! Copies all values of `obj2` into `obj`.
+!
+! `obj2` must use the same engine as `obj` and have the same size.
+! Debug builds check the engine.
+! To copy a field of another engine, use `Set(VALUE=obj2)`.
 !
 ! Changes:
 !   - 2026-11-15: debug check of the engine of obj2 (#617)
 !
 ! Examples
 !
-!```fortran
-! CALL w%COPY(obj2=x)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_Swap]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Copy(obj, obj2)
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
-    !! LIS space-time scalar field, obj = obj2
+    !! LIS space-time scalar field, receives the values of `obj2`
     CLASS(AbstractNodeField_), INTENT(IN) :: obj2
-    !! node field of the same size and engine
+    !! node field with the same size and engine as `obj`
   END SUBROUTINE obj_Copy
 END INTERFACE
 
@@ -1353,26 +1113,25 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Swap the values of obj and obj2
 !
-! Calls lis_vector_swap. obj2 must use the LIS engine and have the
-! same size as obj.
+! Exchanges the values of `obj` and `obj2`.
+! After the call, `obj` holds the old values of `obj2`, and `obj2` holds
+! the old values of `obj`.
+!
+! `obj2` must use the LIS engine and have the same size as `obj`.
+! Debug builds check both conditions.
 !
 ! Examples
 !
-!```fortran
-! CALL w%Swap(obj2=y)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_Copy]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Swap(obj, obj2)
     CLASS(STScalarFieldLis_), INTENT(INOUT) :: obj
-    !! first node field, on return it contains the values of obj2
+    !! LIS space-time scalar field, receives the values of `obj2`
     CLASS(AbstractNodeField_), INTENT(INOUT) :: obj2
-    !! second node field (LIS engine), on return it contains the values
-    !! of obj
+    !! node field with the LIS engine, receives the values of `obj`
   END SUBROUTINE obj_Swap
 END INTERFACE
 
@@ -1384,15 +1143,14 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: L2 norm of the values
 !
-! Calls lis_vector_nrm2.
+! Returns the Euclidean norm of all values of the field.
+!
+! Formula:
+!   $$ ans = \sqrt{\sum_i obj_i^2} $$
 !
 ! Examples
 !
-!```fortran
-! CALL OK(ABS(x%Norm2() - SQRT(650.0_DFP)) .LT. tol, "Norm2")
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_Norm1]], [[obj_Normi]]
 
@@ -1401,7 +1159,7 @@ INTERFACE
     CLASS(STScalarFieldLis_), INTENT(IN) :: obj
     !! LIS space-time scalar field
     REAL(DFP) :: ans
-    !! L2 norm
+    !! L2 norm of the values of `obj`
   END FUNCTION obj_Norm2
 END INTERFACE
 
@@ -1413,15 +1171,15 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: L1 norm of the values
 !
-! Calls lis_vector_nrm1.
+! Returns the L1 norm of all values of the field.
+! This is the sum of the absolute values.
+!
+! Formula:
+!   $$ ans = \sum_i |obj_i| $$
 !
 ! Examples
 !
-!```fortran
-! CALL OK(ABS(x%Norm1() - 78.0_DFP) .LT. tol, "Norm1")
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_Norm2]], [[obj_Normi]]
 
@@ -1442,15 +1200,15 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Infinity norm of the values
 !
-! Calls lis_vector_nrmi.
+! Returns the infinity norm of all values of the field.
+! This is the largest absolute value.
+!
+! Formula:
+!   $$ ans = \max_i |obj_i| $$
 !
 ! Examples
 !
-!```fortran
-! CALL OK(ABS(x%Normi() - 12.0_DFP) .LT. tol, "Normi")
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_Norm1]], [[obj_Norm2]]
 
@@ -1471,16 +1229,18 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Dot product of obj and obj2
 !
-! Calls lis_vector_dot. obj2 must use the LIS engine and have the
-! same size as obj.
+! Returns the dot product of the values of `obj` and `obj2`.
+!
+! @note
+! `obj2` must use the LIS engine and have the same size as `obj`.
+! @endnote
+!
+! Formula:
+!   $$ ans = \sum_i obj_i \, obj2_i $$
 !
 ! Examples
 !
-!```fortran
-! CALL OK(ABS(x%DOT_PRODUCT(obj2=z) - 780.0_DFP) .LT. tol, "DOT_PRODUCT")
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_Norm2]]
 
@@ -1503,16 +1263,20 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Entry by entry product, obj = obj1 * obj2
 !
-! Calls lis_vector_pmul. obj1 and obj2 must use the LIS engine and
-! have the same size as obj.
+! Multiplies `obj1` and `obj2` entry by entry.
+! The product replaces the values of `obj`.
+!
+! @note
+! `obj1` and `obj2` must use the LIS engine and have the same size as
+! `obj`.
+! @endnote
+!
+! Formula:
+!   $$ obj_i = obj1_i \, obj2_i $$
 !
 ! Examples
 !
-!```fortran
-! CALL w%PMUL(obj1=x, obj2=z)
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_Reciprocal]]
 
@@ -1535,15 +1299,18 @@ END INTERFACE
 ! date: 2026-11-14
 ! summary: Entry by entry reciprocal, obj = 1 / obj
 !
-! Calls lis_vector_reciprocal. The entries must not be zero.
+! Replaces each value of the field by its reciprocal.
+!
+! @warning
+! No value may be zero.
+! @endwarning
+!
+! Formula:
+!   $$ obj_i = 1 / obj_i $$
 !
 ! Examples
 !
-!```fortran
-! CALL w%Reciprocal()
-!```
-!
-! Full example: src/modules/STScalarFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|STScalarFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_PMUL]]
 
