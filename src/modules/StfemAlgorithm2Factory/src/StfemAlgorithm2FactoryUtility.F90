@@ -33,37 +33,75 @@ PUBLIC :: StfemAlgorithm2Factory
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-20
-! summary: This method returns pointer to child of AbstractStfemAlgorithm2_
+! summary: Creates an algorithm object, the type is read from a toml table
 !
-! This method returns pointer to child of AbstractStfemAlgorithm2_.
-! This method will read the name from toml table.
-! Then it will call StfemAlgorithm2Factory2.
+! Returns a pointer to a new object of a child of
+! `AbstractStfemAlgorithm2_`.
+! The type comes from the key `name` of `table`.
+! If the key is missing, the name is `"UStfemAlgorithm2"`.
+!
+! The name is then handled as in [[StfemAlgorithm2Factory2]].
+! The new object is not initiated.
+!
+! @note
+! The caller owns the returned pointer and must deallocate it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|StfemAlgorithm2Factory/examples/StfemAlgorithm2Factory_test_1.F90)
+!
+! See also: [[StfemAlgorithm2Factory2]]
 
 INTERFACE StfemAlgorithm2Factory
   MODULE FUNCTION StfemAlgorithm2Factory1(table) RESULT(ans)
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table with the optional key `name`
     CLASS(AbstractStfemAlgorithm2_), POINTER :: ans
+    !! pointer to the new algorithm object
   END FUNCTION StfemAlgorithm2Factory1
 END INTERFACE StfemAlgorithm2Factory
 
 !----------------------------------------------------------------------------
-!                                                                 FEFactory
+!                                                    StfemAlgorithm2Factory
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-20
-! summary: This method returns pointer to child of AbstractStfemAlgorithm2_
+! summary: Creates an algorithm object, the type is given by a name
 !
-! This method returns pointer to child of AbstractStfemAlgorithm2_.
-! Based on name this function will allocate ans as
-! UStfemAlgorithm2 or VStfemAlgorithm2, and return the pointer.
+! Returns a pointer to a new object of a child of
+! `AbstractStfemAlgorithm2_`.
+! The function reads the first three characters of `name` and ignores
+! their case.
+!
+! - `"UST"` gives a `UStfemAlgorithm2_` object.
+! - `"VST"` gives a `VStfemAlgorithm2_` object.
+! - Any other name gives a `UStfemAlgorithm2_` object.
+!
+! The new object is not initiated.
+!
+! @note
+! `name` must have at least three characters.
+! @endnote
+!
+! @note
+! The caller owns the returned pointer and must deallocate it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|StfemAlgorithm2Factory/examples/StfemAlgorithm2Factory_test_1.F90)
+!
+! See also: [[StfemAlgorithm2Factory1]]
 
 INTERFACE StfemAlgorithm2Factory
   MODULE FUNCTION StfemAlgorithm2Factory2(name) RESULT(ans)
     CHARACTER(*), INTENT(IN) :: name
-    !! name of the algorithm, it should be atleast three character long.
-    !! examples are ustfem, vstfem
+    !! name of the algorithm, at least three characters long.
+    !! Examples are `ustfem` and `vstfem`.
     CLASS(AbstractStfemAlgorithm2_), POINTER :: ans
+    !! pointer to the new algorithm object
   END FUNCTION StfemAlgorithm2Factory2
 END INTERFACE StfemAlgorithm2Factory
 
