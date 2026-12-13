@@ -1,0 +1,5 @@
+# id, x, flag and name of each item
+id,x,flag,name
+1,1.5,T,alpha
+2,2.5,F,beta
+3,-3.0,T,gamma

@@ -19,11 +19,16 @@ INTERFACE
 MODULE SUBROUTINE __SUBROUTINE_NAME__ ( obj, val, iostat, iomsg, &
   & advance, orient )
   CLASS( CSVFile_ ), INTENT( INOUT ) :: obj
+  !! CSV file object
   __DATA_TYPE__, INTENT( IN ) :: val
+  !! value to write
   INTEGER( I4B ), OPTIONAL, INTENT( OUT ) :: iostat
+  !! I/O status code, zero on success
   CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
+  !! I/O error message
   CHARACTER( LEN = * ), OPTIONAL, INTENT( IN ) :: advance
+  !! not used, the routine never ends the line
   CHARACTER( LEN = * ), OPTIONAL, INTENT( IN ) :: orient
-    !! COL or ROW, default is COL
+  !! not used, the routine always writes a row
 END SUBROUTINE __SUBROUTINE_NAME__
 END INTERFACE
