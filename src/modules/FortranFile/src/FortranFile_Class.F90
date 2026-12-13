@@ -15,28 +15,23 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 2 May 2021
-! summary: module for I/O defines the derived type for a Fortran File object.
-!
-! The developement of this module is inspired from the
-! `FileType_Fortran.F90` of Futility package. The original source is located
-! at https://github.com/CASL/Futility/blob/master/src/AbstractFile_.F90. The
-! original code has been modified as per the code-standard of easifem library.
-!
-! The Fortan file type is an extension of the abstract `AbstractFile_`
-! It provides a simplified interface to the native Fortran
-! file capabilities and includes error checking.
-
 !> author: Vikas Sharma, Ph. D.
-! date: 2026-02-08
-! summary: FortranFile_Class module defines FortranFile_ class.
+! date: 2021-05-02
+! summary: Defines `FortranFile_`, a wrapper of native Fortran files
 !
-!# FortranFile
+! This module defines the class `FortranFile_`.
+! It extends `AbstractFile_`.
+! It gives a simple interface to the native Fortran file features.
+! It also checks for errors.
 !
-! FortranFile_Class define FortranFile_ class, which extends AbstractFile_.
-! FortranFile_ will be extended to TxtFile_Class.
+! The class has no methods to read or write data.
+! Child classes, such as `TxtFile_`, add them.
 !
+! The design follows `FileType_Fortran.F90` of the Futility package.
+! The original source is at
+! https://github.com/CASL/Futility/blob/master/src/AbstractFile_.F90.
+! The easifem library adapted the code to its own code standard.
+
 MODULE FortranFile_Class
 USE AbstractFile_Class, ONLY: AbstractFile_
 USE BaseType, ONLY: math => TypeMathOpt
@@ -61,45 +56,50 @@ PUBLIC :: FortranFileRewind
 !                                                               FortranFile_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2021-11-07
 ! summary: Datatype for handling fortran files
 !
-!# FortranFile_
+! `FortranFile_` extends `AbstractFile_`.
+! It gives a simple interface to the native Fortran file features.
+! It also checks for errors.
 !
-! `FortranFile_` is an extension of `AbstractFile_`.
-! It provides a simplified interface to the native Fortran
-! file capabilities and includes error checking.
+! It has no methods to read or write data.
+! The data can be in ASCII or binary format.
+! Child classes, such as `TxtFile_`, add the methods for each format.
 !
-! Note that `FortranFile_` does not provide any method to
-! write and read data from the file.
-!
-! This is because the data may be written in ASCII or Binary format.
-! For this reason `FortranFile_` is extended to following file formats.
+! Most components are private.
+! Use the `Is*` and `Get*` methods to read them.
+! The components `comment`, `separator` and `delimiter` are public.
 
 TYPE, EXTENDS(AbstractFile_) :: FortranFile_
   PRIVATE
   LOGICAL(LGT) :: initstat = .FALSE.
-  !! file initiated or not
+  !! true after `Initiate`
   INTEGER(I4B) :: unitno = -1
-  !! unit number
+  !! unit number, -1 if not set
   INTEGER(I4B) :: reclval = -1
-  !! record length for direct access
+  !! record length for direct access, -1 if not set
   LOGICAL(LGT) :: formatstat = .FALSE.
-  !! file is formatted or not
+  !! true for a `FORMATTED` file
   LOGICAL(LGT) :: accessstat = .FALSE.
-  !! direct or sequential access
+  !! true for `DIRECT` or `STREAM` access
   LOGICAL(LGT) :: newstat = .FALSE.
-  !! the new status of a file
+  !! true if the status is not `"OLD"`
   LOGICAL(LGT) :: overwrite = .FALSE.
-  !! replace or not
+  !! true if `Open` may overwrite an existing file
   LOGICAL(LGT) :: padstat = .FALSE.
-  !! Whether or not the file is being padded
+  !! true if the file pads records
   LOGICAL(LGT) :: getNewUnit = .FALSE.
+  !! true if `Open` asks the compiler for a free unit number
   CHARACTER(6) :: posopt = 'ASIS  '
+  !! position option: `REWIND`, `APPEND` or `ASIS`
   CHARACTER(1), PUBLIC :: comment = fileopt%hash
+  !! comment character, default `#`
   CHARACTER(1), PUBLIC :: separator = fileopt%space
+  !! separator character, default a space
   CHARACTER(2), PUBLIC :: delimiter = fileopt%lf
+  !! line delimiter, default a line feed
 
 CONTAINS
   PRIVATE
@@ -140,36 +140,73 @@ TYPE(FortranFile_), PUBLIC, PARAMETER :: TypeFortranFile = FortranFile_()
 !                                                        FortranFilePointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Wrapper that holds a pointer to a [[FortranFile_]]
+!
+! Use it to build arrays of pointers to fortran files.
+
 TYPE :: FortranFilePointer_
   CLASS(FortranFile_), POINTER :: ptr => NULL()
+  !! pointer to the file object
 END TYPE FortranFilePointer_
 
 !----------------------------------------------------------------------------
 !                                                Initiate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Initiate the fortran file
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Initiates the fortran file object
+!
+! Stores the file name and the open options in `obj`.
+! It does not open the file. Call `Open` for that.
+!
+! The method splits `filename` into path, name and extension.
+! If the path is empty, it uses the current directory `./`.
+!
+! Unless `status` is `"OLD"`, it also creates the directory of the file.
+!
+! If `unit` is absent, `Open` asks the compiler for a free unit number.
+!
+! @note
+! `recl` must be greater than 0 when `access` is `"DIRECT"` or
+! `"STREAM"`.
+! @endnote
+!
+! @note
+! If `obj` already holds an initiated file, call `Deallocate` first.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FortranFile/examples/Initiate_test_1.F90)
+!
+! See also: [[FortranFile_:Open]], [[FortranFile_:Deallocate]]
 
 INTERFACE FortranFileInitiate
   MODULE SUBROUTINE obj_Initiate( &
     obj, filename, unit, status, access, FORM, position, action, pad, &
     recl, comment, separator, delimiter)
     CLASS(FortranFile_), INTENT(INOUT) :: obj
+    !! the file object
     CHARACTER(*), INTENT(IN) :: filename
+    !! name of the file, with an optional path and extension
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unit
-    !! unit number, should not be equal to `stdout, stdin, stderr`
+    !! unit number
+    !! It must not be `stdout`, `stdin` or `stderr`.
+    !! It must not be in use.
+    !! Default is a free unit chosen by the compiler
     CHARACTER(*), OPTIONAL, INTENT(IN) :: status
     !! OLD, NEW, SCRATCH, REPLACE, UNKNOWN
-    !! If UNKNOWN then we use REPLACE
+    !! UNKNOWN and SCRATCH behave like REPLACE
     !! Default is REPLACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: access
     !! DIRECT, SEQUENTIAL, STREAM
     !! Default is SEQUENTIAL
     CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
     !! FORMATTED, UNFORMATTED
-    !! Default is FORMATTED
+    !! Default: `FORMATTED`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: position
     !! REWIND, APPEND, ASIS
     !! Default is ASIS
@@ -180,9 +217,17 @@ INTERFACE FortranFileInitiate
     !! YES, NO
     !! Default is YES
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: recl
+    !! record length, used for direct access
+    !! Default is the value already in `obj`, which is -1
     CHARACTER(*), OPTIONAL, INTENT(IN) :: comment
+    !! comment character
+    !! Default is `#`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: separator
+    !! separator character
+    !! Default is a space
     CHARACTER(*), OPTIONAL, INTENT(IN) :: delimiter
+    !! line delimiter
+    !! Default is a line feed
   END SUBROUTINE obj_Initiate
 END INTERFACE FortranFileInitiate
 
@@ -190,14 +235,25 @@ END INTERFACE FortranFileInitiate
 !                                              Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July, 2022
-! summary: Clear the content of fortran file
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Resets the fortran file object to its default state
+!
+! Closes the file if it is open, then resets all components of `obj`.
+! After this call, you can call `Initiate` on `obj` again.
+!
+! If `delete` is true, the method deletes the file instead of closing it.
+!
+! See also: [[FortranFile_:Initiate]], [[FortranFile_:Close]],
+! [[FortranFile_:Delete]]
 
 INTERFACE FortranFileDeallocate
   MODULE SUBROUTINE obj_Deallocate(obj, delete)
     CLASS(FortranFile_), INTENT(INOUT) :: obj
+    !! the file object
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: delete
+    !! if true, deletes the file from the disk
+    !! Default is false
   END SUBROUTINE obj_Deallocate
 END INTERFACE FortranFileDeallocate
 
@@ -205,13 +261,19 @@ END INTERFACE FortranFileDeallocate
 !                                                   Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July, 2022
-! summary: Deallocate the content of fortran file
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Finalizer of the fortran file object
+!
+! The compiler calls this routine when it destroys `obj`.
+! It calls `Deallocate` without deleting the file.
+!
+! See also: [[FortranFile_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Final(obj)
     TYPE(FortranFile_), INTENT(INOUT) :: obj
+    !! the file object
   END SUBROUTINE obj_Final
 END INTERFACE
 
@@ -219,13 +281,26 @@ END INTERFACE
 !                                                    Open@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Open the fortran file
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Opens the fortran file
+!
+! Opens the file with the options given to `Initiate`.
+! It does nothing if `obj` is not initiated or the file is already open.
+!
+! If the status is `"OLD"`, the file must exist.
+! Otherwise, the call creates the file or replaces the existing one.
+!
+! Examples
+!
+! - [test 1](|classes|FortranFile/examples/Open_test_1.F90)
+!
+! See also: [[FortranFile_:Initiate]], [[FortranFile_:Close]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Open(obj)
     CLASS(FortranFile_), INTENT(INOUT) :: obj
+    !! the file object, after `Initiate`
   END SUBROUTINE obj_Open
 END INTERFACE
 
@@ -233,13 +308,19 @@ END INTERFACE
 !                                                   Close@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Close the fortran file
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Closes the fortran file
+!
+! Closes the file and keeps it on the disk.
+! It does nothing if `obj` is not initiated or the file is not open.
+!
+! See also: [[FortranFile_:Open]], [[FortranFile_:Delete]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Close(obj)
     CLASS(FortranFile_), INTENT(INOUT) :: obj
+    !! the file object
   END SUBROUTINE obj_Close
 END INTERFACE
 
@@ -247,13 +328,26 @@ END INTERFACE
 !                                                  Delete@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Delete the fortran file
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Closes the fortran file and deletes it from the disk
+!
+! It does nothing if `obj` is not initiated or the file is not open.
+!
+! @note
+! The file must be open. A closed file stays on the disk.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FortranFile/examples/Delete_test_1.F90)
+!
+! See also: [[FortranFile_:Close]], [[FortranFile_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Delete(obj)
     CLASS(FortranFile_), INTENT(INOUT) :: obj
+    !! the file object
   END SUBROUTINE obj_Delete
 END INTERFACE
 
@@ -261,13 +355,24 @@ END INTERFACE
 !                                               Backspace@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Move one line back
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Moves the file position back by one record
+!
+! For a text file, one record is one line.
+! It also clears the end-of-file flag.
+! It does nothing if `obj` is not initiated or the file is not open.
+!
+! Examples
+!
+! - [test 1](|classes|FortranFile/examples/Backspace_test_1.F90)
+!
+! See also: [[FortranFile_:Rewind]]
 
 INTERFACE FortranFileBackspace
   MODULE SUBROUTINE obj_Backspace(obj)
     CLASS(FortranFile_), INTENT(INOUT) :: obj
+    !! the file object
   END SUBROUTINE obj_Backspace
 END INTERFACE FortranFileBackspace
 
@@ -275,13 +380,27 @@ END INTERFACE FortranFileBackspace
 !                                                  Rewind@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary:         Move to the begining
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Moves the file position to the beginning of the file
+!
+! It also clears the end-of-file flag.
+! It does nothing if `obj` is not initiated or the file is not open.
+!
+! @note
+! On `macOS`, the method closes and reopens the file to rewind it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FortranFile/examples/Rewind_test_1.F90)
+!
+! See also: [[FortranFile_:Backspace]]
 
 INTERFACE FortranFileRewind
   MODULE SUBROUTINE obj_Rewind(obj)
     CLASS(FortranFile_), INTENT(INOUT) :: obj
+    !! the file object
   END SUBROUTINE obj_Rewind
 END INTERFACE FortranFileRewind
 
@@ -289,14 +408,30 @@ END INTERFACE FortranFileRewind
 !                                                       SetStatus@SetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Set the status of the file
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Sets the status of the file
+!
+! The status decides how `Open` treats the file.
+!
+! 1. `"OLD"`: the file exists already. It is not overwritten.
+! 2. `"NEW"`: `Open` creates the file and overwrites an existing one.
+! 3. `"SCRATCH"`, `"REPLACE"` or `"UNKNOWN"`: same as `"NEW"`.
+!
+! The text of `status` is not case sensitive.
+!
+! Examples
+!
+! - [test 1](|classes|FortranFile/examples/SetStatus_test_1.F90)
+!
+! See also: [[FortranFile_:Initiate]], [[FortranFile_:Open]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetStatus(obj, status)
     CLASS(FortranFile_), INTENT(INOUT) :: obj
+    !! the file object
     CHARACTER(*), INTENT(IN) :: status
+    !! OLD, NEW, SCRATCH, REPLACE, UNKNOWN
     LOGICAL(LGT) :: ans
   END SUBROUTINE obj_SetStatus
 END INTERFACE
@@ -305,14 +440,24 @@ END INTERFACE
 !                                                      GetUnitNo@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Get the unit number of the fortran file
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Returns the unit number of the fortran file
+!
+! The unit number is -1 until `Open` opens the file.
+! It also stays set if you pass `unit` to `Initiate`.
+!
+! Returns:
+!   ans : INTEGER(I4B) - unit number of the file
+!
+! See also: [[FortranFile_:Initiate]], [[FortranFile_:Open]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_GetUnitNo(obj) RESULT(ans)
     CLASS(FortranFile_), INTENT(IN) :: obj
+    !! the file object
     INTEGER(I4B) :: ans
+    !! unit number of the file
   END FUNCTION obj_GetUnitNo
 END INTERFACE
 
@@ -320,14 +465,24 @@ END INTERFACE
 !                                                       GetRecLen@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Get the length of the record
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Returns the record length of the fortran file
+!
+! The record length matters for direct and stream access files.
+! The value is -1 if `Initiate` received no `recl`.
+!
+! Returns:
+!   ans : INTEGER(I4B) - record length
+!
+! See also: [[FortranFile_:Initiate]], [[FortranFile_:IsDirect]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_GetRecLen(obj) RESULT(ans)
     CLASS(FortranFile_), INTENT(IN) :: obj
+    !! the file object
     INTEGER(I4B) :: ans
+    !! record length, -1 if not set
   END FUNCTION obj_GetRecLen
 END INTERFACE
 
@@ -335,14 +490,23 @@ END INTERFACE
 !                                                 IsFormatted@EnquireMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Returns true if the file is formatted
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Returns true if the file has the form `FORMATTED`
+!
+! The form comes from the `FORM` argument of `Initiate`.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true for `FORMATTED`, false for `UNFORMATTED`
+!
+! See also: [[FortranFile_:Initiate]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_IsFormatted(obj) RESULT(ans)
     CLASS(FortranFile_), INTENT(IN) :: obj
+    !! the file object
     LOGICAL(LGT) :: ans
+    !! true for a `FORMATTED` file
   END FUNCTION obj_IsFormatted
 END INTERFACE
 
@@ -350,14 +514,24 @@ END INTERFACE
 !                                                    IsDirect@EnquireMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: returns true if direct access
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Returns true if the file uses direct access
+!
+! The method also returns true for stream access.
+! Both need a record length.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true for `DIRECT` or `STREAM`, false otherwise
+!
+! See also: [[FortranFile_:Initiate]], [[FortranFile_:GetRecLen]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_IsDirect(obj) RESULT(ans)
     CLASS(FortranFile_), INTENT(IN) :: obj
+    !! the file object
     LOGICAL(LGT) :: ans
+    !! true for direct or stream access
   END FUNCTION obj_IsDirect
 END INTERFACE
 
@@ -365,14 +539,23 @@ END INTERFACE
 !                                                    IsPadded@EnquireMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Return true if padded
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Returns true if the file pads records
+!
+! The padding option comes from the `pad` argument of `Initiate`.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true if `pad` is `"YES"`
+!
+! See also: [[FortranFile_:Initiate]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_IsPadded(obj) RESULT(ans)
     CLASS(FortranFile_), INTENT(IN) :: obj
+    !! the file object
     LOGICAL(LGT) :: ans
+    !! true if the file pads records
   END FUNCTION obj_IsPadded
 END INTERFACE
 
@@ -380,14 +563,24 @@ END INTERFACE
 !                                                       IsNew@EnquireMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Return true if the file is new
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Returns true if the file has the status of a new file
+!
+! The status is false for `"OLD"`.
+! It is true for `"NEW"`, `"SCRATCH"`, `"REPLACE"` and `"UNKNOWN"`.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true if the status is not `"OLD"`
+!
+! See also: [[FortranFile_:SetStatus]], [[FortranFile_:IsOverwrite]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_IsNew(obj) RESULT(Ans)
     CLASS(FortranFile_), INTENT(IN) :: obj
+    !! the file object
     LOGICAL(LGT) :: ans
+    !! true if the file has a new status
   END FUNCTION obj_IsNew
 END INTERFACE
 
@@ -395,14 +588,24 @@ END INTERFACE
 !                                                 IsOverwrite@EnquireMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Return true if overwrite status is set
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Returns true if `Open` may overwrite an existing file
+!
+! The value is false for `"OLD"`.
+! It is true for `"NEW"`, `"SCRATCH"`, `"REPLACE"` and `"UNKNOWN"`.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true if the status is not `"OLD"`
+!
+! See also: [[FortranFile_:SetStatus]], [[FortranFile_:IsNew]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_IsOverwrite(obj) RESULT(Ans)
     CLASS(FortranFile_), INTENT(IN) :: obj
+    !! the file object
     LOGICAL(LGT) :: ans
+    !! true if an existing file may be overwritten
   END FUNCTION obj_IsOverwrite
 END INTERFACE
 
@@ -410,14 +613,23 @@ END INTERFACE
 !                                                IsInitiated@EnquireMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 19 July 2022
-! summary: Returns true if the file is initiated
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-19
+! summary: Returns true if `Initiate` has been called on the file
+!
+! `Deallocate` sets the value back to false.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true after `Initiate`
+!
+! See also: [[FortranFile_:Initiate]], [[FortranFile_:Deallocate]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_IsInitiated(obj) RESULT(Ans)
     CLASS(FortranFile_), INTENT(IN) :: obj
+    !! the file object
     LOGICAL(LGT) :: ans
+    !! true after `Initiate`
   END FUNCTION obj_IsInitiated
 END INTERFACE
 
