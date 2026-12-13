@@ -16,6 +16,16 @@
 !
 
 #define  Binary_Tree_Type_Name IntBinaryTree_
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Binary tree of integers
+!
+! This module defines `IntBinaryTree_`, a binary tree that stores one
+! integer at each node.
+! It builds the tree from the shared template in `BinaryTree.inc`.
+! The node values are of type `IntTreeData_`, from [[IntTreeData_Class]].
+
 MODULE IntBinaryTree_Class
 USE IntTreeData_Class, ONLY: TreeData_ => IntTreeData_,  &
   & TreeData_Deallocate => IntTreeData_Deallocate,  &
