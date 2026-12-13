@@ -1,0 +1,26 @@
+# Settings of GnuPlot_ for ImportFromToml_test_1.F90
+
+[gnuplot]
+filename = "gp_toml"
+runAfterWrite = false
+useDefaultPreset = false
+options = ["set grid", "set key left"]
+
+[gnuplot.term]
+termType = "pngcairo"
+termSize = [800, 600]
+termFont = "Arial"
+termFontSize = 12
+
+[gnuplot.x.label]
+text = "time"
+
+[gnuplot.x.tick]
+lims = [0.0, 10.0]
+
+[gnuplot.plotOpts]
+dataStyle = "lines"
+
+[gnuplot.splotOpts]
+numLevels = 5
+paletteName = "jet"

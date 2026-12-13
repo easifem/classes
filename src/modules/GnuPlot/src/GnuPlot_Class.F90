@@ -47,22 +47,46 @@ TYPE(DefaultGnuplotOpt_), PARAMETER :: defaultOpt = DefaultGnuplotOpt_()
 
 !> author: Shion Shimizu
 ! date: 2025-12-22
-! summary: GnuPlot_ class
+! summary: Class that draws plots by writing and running gnuplot scripts
+!
+! `GnuPlot_` collects the plot settings and the data, writes them to a
+! gnuplot script file (`.plt`), and optionally runs gnuplot on it.
+!
+! A typical session has three steps.
+!
+! 1. Set options, for example with `SetTitle` or `SetFilename`.
+! 2. Call a plot method, such as `plot`, `surf` or `contour`.
+! 3. Call `DEALLOCATE` to finish the script and run gnuplot.
+!
+! The settings live in `opts`, a [[GnuPlotOpt_]] object.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/Initiate_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/Plot_test_1.F90)
+!   with a simple line plot
 
 TYPE :: GnuPlot_
   LOGICAL(LGT) :: isInitiated = .FALSE.
+  !! `.TRUE.` after `Initiate`, until `DEALLOCATE` ends the script
 
   TYPE(TxtFile_) :: pltfile
+  !! The gnuplot script file that the object writes
 
   TYPE(GnuPlotOpt_) :: opts
+  !! Plot options: file name, terminal, labels, limits and flags
 
   TYPE(String) :: plotCommand(defaultOpt%maxNumberPlots)
+  !! The `plot` command text of each curve in the current plot
 
   INTEGER(I4B) :: addPlotCount = 0
+  !! Number of curves added to the current plot so far
 
   ! DATA pointer
   TYPE(RealMatrixPointer_), ALLOCATABLE :: xMats(:), yMats(:), zMats(:)
+  !! Pointers to the matrix data of the x, y and z coordinates
   TYPE(RealVectorPointer_), ALLOCATABLE :: xVecs(:), yVecs(:), zVecs(:)
+  !! Pointers to the vector data of the x, y and z coordinates
 
 CONTAINS
 
@@ -167,8 +191,15 @@ END TYPE GnuPlot_
 !                                                              GnuPlotPointer
 !----------------------------------------------------------------------------
 
+!> author: Shion Shimizu
+! date: 2026-12-13
+! summary: Pointer wrapper of [[GnuPlot_]]
+!
+! Use it to build arrays of pointers to `GnuPlot_` objects.
+
 TYPE :: GnuPlotPointer_
   CLASS(GnuPlot_), POINTER :: ptr => NULL()
+  !! Pointer to a `GnuPlot_` object; null by default
 END TYPE GnuPlotPointer_
 
 !----------------------------------------------------------------------------
@@ -177,14 +208,38 @@ END TYPE GnuPlotPointer_
 
 !> author: Shion Shimizu
 ! date:   2024-06-06
-! summary:  Initialize the Gnuplot object
+! summary: Opens the gnuplot script file and writes its header
+!
+! This routine starts a new plot script.
+! If the script file is already open, it does nothing.
+!
+! It does the following steps.
+!
+! 1. Opens the file `obj%opts%filename` with the extension `.plt`.
+!    It replaces an existing file of that name.
+! 2. Writes the terminal and output settings.
+! 3. Writes the default preset, if `obj%opts%useDefaultPreset` is true.
+! 4. Writes the multiplot layout, if `obj%opts%setMultiplot` is true.
+!
+! If `obj%opts%runAfterWrite` is true and you gave no command line, it
+! uses the default command line.
+! In animation mode, it also advances the frame index by one.
+!
+! The plot methods call this routine, so you need not call it yourself.
 !
 ! Changes:
 !   - 2025-02-21
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/Initiate_test_1.F90)
+!
+! See also: [[GnuPlot_:DEALLOCATE]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -194,14 +249,43 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2024-06-06
-! summary: Deallocate the Gnuplot object
+! summary: Finishes the script, closes the file and runs gnuplot
+!
+! This routine ends a plot.
+! If the object is not initiated, it does nothing.
+!
+! The behaviour depends on the mode.
+!
+! - In animation mode, it writes a `pause` line and returns.
+!   The script stays open for the next frame.
+! - In multiplot mode, it returns at once unless the last panel
+!   is complete.
+! - Otherwise, it closes the script file.
+!   If `obj%opts%pauseAfterDraw` is true, it first adds lines that wait
+!   for a key press and reload the script.
+!   If `obj%opts%runAfterWrite` is true, it then runs gnuplot on the
+!   script.
+!
+! After the routine closes the script, `obj%isInitiated` is `.FALSE.`.
+!
+! @note
+! Gnuplot runs here, not in the finalizer. Call this routine when the
+! plot is complete.
+! @endnote
 !
 ! Changes:
 !   - 2025-02-21
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/Initiate_test_1.F90)
+!
+! See also: [[GnuPlot_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -211,11 +295,16 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:   2025-05-07
-! summary:  Finalize the Gnuplot object
+! summary: Finalizer of `GnuPlot_`; it does nothing
+!
+! The finalizer is empty on purpose.
+! Calling `DEALLOCATE` here would run gnuplot a second time.
+! Call [[GnuPlot_:DEALLOCATE]] yourself to finish a plot.
 
 INTERFACE
   MODULE SUBROUTINE obj_Finalize(obj)
     TYPE(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
   END SUBROUTINE obj_Finalize
 END INTERFACE
 
@@ -225,13 +314,23 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-06-06
-! summary: Display the info
+! summary: Displays a message under the heading `#GNUPLOT CLASS`
+!
+! This routine prints the heading and then `msg`.
+! It does not print the contents of `obj`.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/Initiate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(GnuPlot_), INTENT(IN) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: msg
+    !! Message to print
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! Unit number of the output file
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -241,12 +340,31 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-09-22
-! summary:  initialize the multiplot
+! summary: Starts a multiplot with a grid of panels
+!
+! This routine puts several plots in one figure.
+! It sets the grid size to `dims`, starts at the first panel, and opens
+! the script file.
+!
+! Call a plot method once for each panel.
+!
+! @note
+! Multiplot does not work with animation. The routine raises an error if
+! an animation is running.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/Multiplot_test_1.F90)
+!
+! See also: [[GnuPlot_:animationStart]]
 
 INTERFACE
   MODULE SUBROUTINE obj_multiplot(obj, dims)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     INTEGER(I4B), INTENT(IN) :: dims(2)
+    !! Grid size: `dims(1)` rows and `dims(2)` columns
   END SUBROUTINE obj_multiplot
 END INTERFACE
 
@@ -256,10 +374,28 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-06-08
-! summary:  Plot 1D data
+! summary: Plots up to four curves of `y` against `x`
+!
+! This routine draws one to four curves in one figure.
+! It then finishes the plot and runs gnuplot.
+!
+! You must give the first curve, `x1` and `y1`.
+! The routine raises an error if `y1` is absent or if its size differs
+! from the size of `x1`.
+!
+! The other curves are optional.
+! The routine draws curve `k` when `xk` and `yk` are both present
+! and have the same size. Otherwise, it skips that curve without a
+! message.
 !
 ! Changes:
 !   - 2025-02-18
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/Plot_test_1.F90)
+!
+! See also: [[GnuPlot_:plot2]], [[GnuPlot_:AddPlot]]
 
 INTERFACE
   MODULE SUBROUTINE obj_plot1(obj, x1, y1, ls1, axes1, &
@@ -267,38 +403,92 @@ INTERFACE
                               x3, y3, ls3, axes3, &
                               x4, y4, ls4, axes4)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: x1(:)
+    !! x values of curve 1
     REAL(DFP), INTENT(IN), OPTIONAL :: y1(:)
+    !! y values of curve 1, `SIZE(y1) = SIZE(x1)`.
+    !! Always pass it, although it is `OPTIONAL`.
     CHARACTER(*), INTENT(IN), OPTIONAL :: ls1
+    !! Line specification of curve 1, for example `"w l"`
     CHARACTER(*), INTENT(IN), OPTIONAL :: axes1
+    !! Axes of curve 1, for example `"x1y2"`
     REAL(DFP), INTENT(IN), DIMENSION(:), OPTIONAL :: x2
+    !! x values of curve 2
     REAL(DFP), INTENT(IN), DIMENSION(:), OPTIONAL :: y2
+    !! y values of curve 2, `SIZE(y2) = SIZE(x2)`
     CHARACTER(*), INTENT(IN), OPTIONAL :: ls2
+    !! Line specification of curve 2
     CHARACTER(*), INTENT(IN), OPTIONAL :: axes2
+    !! Axes of curve 2
     REAL(DFP), INTENT(IN), DIMENSION(:), OPTIONAL :: x3
+    !! x values of curve 3
     REAL(DFP), INTENT(IN), DIMENSION(:), OPTIONAL :: y3
+    !! y values of curve 3, `SIZE(y3) = SIZE(x3)`
     CHARACTER(*), INTENT(IN), OPTIONAL :: ls3
+    !! Line specification of curve 3
     CHARACTER(*), INTENT(IN), OPTIONAL :: axes3
+    !! Axes of curve 3
     REAL(DFP), INTENT(IN), DIMENSION(:), OPTIONAL :: x4
+    !! x values of curve 4
     REAL(DFP), INTENT(IN), DIMENSION(:), OPTIONAL :: y4
+    !! y values of curve 4, `SIZE(y4) = SIZE(x4)`
     CHARACTER(*), INTENT(IN), OPTIONAL :: ls4
+    !! Line specification of curve 4
     CHARACTER(*), INTENT(IN), OPTIONAL :: axes4
+    !! Axes of curve 4
   END SUBROUTINE obj_plot1
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                         AddPlot@PlotMethods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date:   2026-12-13
+! summary: Adds one curve to the figure, one call per curve
+!
+! This routine writes `x` and `y` to a CSV data file and adds a curve
+! that reads this file. The data file is in the folder of the script
+! file `obj%opts%filename`. Its name is `dataFileName`, then the
+! number of the curve, then `.csv`.
+!
+! Use it as follows.
+!
+! 1. Call it with `append` true, the default, for every curve except
+!    the last. The script stays open.
+! 2. Call it with `append` set to `.FALSE.` for the last curve. This
+!    call finishes the plot, runs gnuplot, and restarts the curve count.
+!
+! If `SIZE(x)` differs from `SIZE(y)`, the routine raises a warning and
+! does nothing.
+!
+! @note
+! Always pass `y`, although it has the `OPTIONAL` attribute.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/AddPlot_test_1.F90)
+!
+! See also: [[GnuPlot_:plot1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AddPlot(obj, x, y, ls, axes, append, dataFileName)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: x(:)
+    !! x values of the curve
     REAL(DFP), INTENT(IN), OPTIONAL :: y(:)
+    !! y values of the curve, `SIZE(y) = SIZE(x)`
     CHARACTER(*), INTENT(IN), OPTIONAL :: ls
+    !! Line specification of the curve, for example `"w l"`
     CHARACTER(*), INTENT(IN), OPTIONAL :: axes
+    !! Axes of the curve, for example `"x1y2"`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: append
+    !! If true, more curves will follow. Default is `.TRUE.`.
     CHARACTER(*), INTENT(IN), OPTIONAL :: dataFileName
+    !! Start of the data file name. Default is `"data"`.
   END SUBROUTINE obj_AddPlot
 END INTERFACE
 
@@ -308,17 +498,38 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-06-08
-! summary:  Plot 2D data
+! summary: Plots each column of `ymat` against the vector `xv`
+!
+! This routine draws one curve for each column of `ymat`.
+! All curves share the x values in `xv`.
+! It then finishes the plot and runs gnuplot.
+!
+! The routine raises an error if `SIZE(xv)` differs from the number of
+! rows of `ymat`.
+!
+! To give each curve its own line style, separate the styles in `lspec`
+! with semicolons, for example `"w l;w p"`.
+! If there are fewer styles than curves, the styles repeat in order.
 !
 ! Changes:
 !   - 2025-02-18
+!
+! Examples
+!
+! - [test 2](|classes|GnuPlot/examples/Plot_test_2.F90)
+!
+! See also: [[GnuPlot_:plot1]], [[GnuPlot_:plot3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_plot2(obj, xv, ymat, lspec)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: xv(:)
+    !! x values shared by all curves
     REAL(DFP), INTENT(IN) :: ymat(:, :)
+    !! y values, one curve per column, `SIZE(ymat, 1) = SIZE(xv)`
     TYPE(String), INTENT(IN), OPTIONAL :: lspec
+    !! Line styles of the curves, separated by semicolons
   END SUBROUTINE obj_plot2
 END INTERFACE
 
@@ -328,17 +539,37 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-06-08
-! summary:  Plot 2D data
+! summary: Plots column `j` of `ymat` against column `j` of `xmat`
+!
+! This routine draws one curve for each column pair.
+! Each curve has its own x values.
+! It then finishes the plot and runs gnuplot.
+!
+! The routine raises an error if `xmat` and `ymat` differ in shape.
+!
+! To give each curve its own line style, separate the styles in `lspec`
+! with semicolons, for example `"w l;w p"`.
+! If there are fewer styles than curves, the styles repeat in order.
 !
 ! Changes:
 !   - 2025-02-18
+!
+! Examples
+!
+! - [test 3](|classes|GnuPlot/examples/Plot_test_3.F90)
+!
+! See also: [[GnuPlot_:plot1]], [[GnuPlot_:plot2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_plot3(obj, xmat, ymat, lspec)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: xmat(:, :)
+    !! x values, one curve per column
     REAL(DFP), INTENT(IN) :: ymat(:, :)
+    !! y values, same shape as `xmat`
     TYPE(String), INTENT(IN), OPTIONAL :: lspec
+    !! Line styles of the curves, separated by semicolons
   END SUBROUTINE obj_plot3
 END INTERFACE
 
@@ -348,16 +579,35 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-09-22
-! summary:  plot with function
+! summary: Plots a scalar function on a uniform grid of points
+!
+! This routine evaluates `yFunc` at `np` points from `xMin` to `xMax`.
+! The points have a constant step.
+! It then plots the values as one curve.
+!
+! The routine raises an error if `yFunc` does not return a single
+! value.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/PlotFunc_test_1.F90)
+!
+! See also: [[GnuPlot_:plotFunc2]], [[GnuPlot_:plot1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_plotFunc1(obj, yFunc, xMin, xMax, np, lspec)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     TYPE(UserFunction_), INTENT(INOUT) :: yFunc
-    ! it should be a scalar function
-    REAL(DFP), INTENT(IN) :: xMin, xMax
+    !! Scalar function of one argument
+    REAL(DFP), INTENT(IN) :: xMin
+    !! First point
+    REAL(DFP), INTENT(IN) :: xMax
+    !! Last point
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: np
+    !! Number of points. Default is 50.
     TYPE(String), INTENT(IN), OPTIONAL :: lspec
+    !! Line specification of the curve, for example `"w lp"`
   END SUBROUTINE obj_plotFunc1
 END INTERFACE
 
@@ -367,15 +617,30 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-09-22
-! summary:  plot with function
+! summary: Plots a scalar function at the given points
+!
+! This routine evaluates `yFunc` at each value of `xVec`.
+! It then plots the values as one curve.
+!
+! The routine raises an error if `yFunc` does not return a single
+! value.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/PlotFunc_test_1.F90)
+!
+! See also: [[GnuPlot_:plotFunc1]], [[GnuPlot_:plot1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_plotFunc2(obj, yFunc, xVec, lspec)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     TYPE(UserFunction_), INTENT(INOUT) :: yFunc
-    ! it should be a scalar function
+    !! Scalar function of one argument
     REAL(DFP), INTENT(IN) :: xVec(:)
+    !! Points where the routine evaluates `yFunc`
     TYPE(String), INTENT(IN), OPTIONAL :: lspec
+    !! Line specification of the curve, for example `"w lp"`
   END SUBROUTINE obj_plotFunc2
 END INTERFACE
 
@@ -385,36 +650,65 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-31
-! summary:   plot with prescribed functions.
-! two arguments will be passed to the functions
-! when no function is provided two arguments vector will be used
-! as x and y.
-! two arguments vector should have the same size
+! summary: Plots a curve whose x and y come from two-argument functions
+!
+! This routine builds the points `(x(i), y(i))` and plots them.
+! For point `i`, it calls the functions with the two arguments
+! `argVec1(i)` and `argVec2(i)`.
+!
+! - If `xFunc` and `yFunc` are both associated, `x(i)` is the value of
+!   `xFunc` and `y(i)` is the value of `yFunc`.
+! - If you give `xFunc` but not `yFunc`, `x(i)` is the value of `xFunc`
+!   and `y(i)` is `argVec2(i)`.
+! - If you give neither function, the routine plots `argVec2` against
+!   `argVec1`.
+!
+! `argVec1` and `argVec2` must have the same size.
+! Each function must return one value.
+! Pass `lspec` when you use a function.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/PlotFunc_test_1.F90)
+!
+! See also: [[GnuPlot_:plotFunc1]], [[GnuPlot_:plotFunc2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_plotFunc3(obj, xFunc, yFunc, argVec1, argVec2, &
                                   lspec)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     TYPE(UserFunction_), OPTIONAL, POINTER, INTENT(INOUT) :: xFunc
-    ! it should be a scalar function
+    !! Scalar function that gives the x values
     TYPE(UserFunction_), OPTIONAL, POINTER, INTENT(INOUT) :: yFunc
-    ! it should be a scalar function
-    REAL(DFP), INTENT(IN) :: argVec1(:), argVec2(:)
+    !! Scalar function that gives the y values
+    REAL(DFP), INTENT(IN) :: argVec1(:)
+    !! First argument of the functions, one value per point
+    REAL(DFP), INTENT(IN) :: argVec2(:)
+    !! Second argument of the functions, `SIZE(argVec2) = SIZE(argVec1)`
     TYPE(String), INTENT(IN), OPTIONAL :: lspec
+    !! Line specification of the curve, for example `"w lp"`
   END SUBROUTINE obj_plotFunc3
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                         plot3@PlotMethods
+!                                                         plot4@PlotMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2025-12-28
-! summary:  Plot
+! summary: Plots the vectors stored in `obj%xVecs` and `obj%yVecs`
+!
+! This routine is under development. It raises an error when called.
+!
+! @note
+! Do not use this routine yet. Use [[GnuPlot_:plot1]] instead.
+! @endnote
 
 INTERFACE
   MODULE SUBROUTINE obj_plot4(obj)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
   END SUBROUTINE obj_plot4
 END INTERFACE
 
@@ -424,16 +718,39 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2025-02-18
-! summary:  plot data exporting png file
+! summary: Plots `ydata` against `xdata` and saves a PNG file
+!
+! This routine draws one line plot and writes it to `filename.png`.
+! It also writes the script to `filename.plt`.
+!
+! If `xlim` or `ylim` is absent, the limit is the data range widened
+! by 10 percent on each side.
+!
+! @note
+! The routine replaces the file name, the output and the axis settings
+! of `obj%opts`. After the plot it resets `obj%opts` to its defaults.
+! @endnote
 
 INTERFACE
   MODULE SUBROUTINE obj_plotData1(obj, filename, xdata, ydata, &
                                   xlim, ylim, xlabel, ylabel)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: filename
-    REAL(DFP), INTENT(IN) :: xdata(:), ydata(:)
-    REAL(DFP), OPTIONAL, INTENT(IN) :: xlim(2), ylim(2)
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: xlabel, ylabel
+    !! File name without extension.
+    !! The routine adds `.plt` and `.png`.
+    REAL(DFP), INTENT(IN) :: xdata(:)
+    !! x values
+    REAL(DFP), INTENT(IN) :: ydata(:)
+    !! y values, `SIZE(ydata) = SIZE(xdata)`
+    REAL(DFP), OPTIONAL, INTENT(IN) :: xlim(2)
+    !! Lower and upper limit of the x axis
+    REAL(DFP), OPTIONAL, INTENT(IN) :: ylim(2)
+    !! Lower and upper limit of the y axis
+    CHARACTER(*), OPTIONAL, INTENT(IN) :: xlabel
+    !! Label of the x axis. Default is `"x"`.
+    CHARACTER(*), OPTIONAL, INTENT(IN) :: ylabel
+    !! Label of the y axis. Default is `"y"`.
   END SUBROUTINE obj_plotData1
 END INTERFACE
 
@@ -443,23 +760,50 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-09-22
-! summary:  plot line in 3D
-!..............................................................................
-! lplot3d create a line plot in 3d
-! datablock is used instead of  gnuplot inline file "-"
-!..............................................................................
+! summary: Draws a line in 3D from the vectors `x`, `y` and `z`
+!
+! This routine writes the points to a gnuplot data block, draws them
+! with `splot`, and runs gnuplot.
+!
+! - If `y` and `z` are both present, it draws the points
+!   `(x(i), y(i), z(i))`.
+! - If `y` and `z` are absent, it draws the points `(i, x(i), 0)`.
+!
+! The routine raises an error if `y` is present but `z` is not.
+! If `z` is present but `y` is not, it ignores `z`.
+! The vectors must have the same size.
+!
+! If `paletteName` is present, the routine writes that colour palette
+! and turns on `pm3d`.
+!
+! @note
+! This routine finishes the plot. Gnuplot runs before it returns.
+! @endnote
 !
 ! Changes:
 !   - 2025-02-21
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/Plot3d_test_1.F90)
+!
+! See also: [[GnuPlot_:surf1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_plot3d_vvv(obj, x, y, z, lspec, paletteName)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: x(:)
+    !! x coordinates, or the values to plot when `y` is absent
     REAL(DFP), OPTIONAL, INTENT(IN) :: y(:)
+    !! y coordinates, `SIZE(y) = SIZE(x)`
     REAL(DFP), OPTIONAL, INTENT(IN) :: z(:)
+    !! z coordinates, `SIZE(z) = SIZE(x)`
     CHARACTER(*), INTENT(IN), OPTIONAL :: lspec
+    !! Gnuplot options placed after `splot`, for example `"w lp"`.
+    !! Default is `" with lines"`.
     CHARACTER(*), INTENT(IN), OPTIONAL :: paletteName
+    !! Name of the colour palette, see [[GetColorPaletteScript]]
   END SUBROUTINE obj_plot3d_vvv
 END INTERFACE
 
@@ -469,23 +813,45 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-09-22
-! summary:  plot surface
-!..............................................................................
-! splot create a surface plot
-! datablock is used instead of  gnuplot inline file "-"
-!..............................................................................
+! summary: Draws a surface plot of gridded data with `splot`
+!
+! This routine writes the grid to a gnuplot data block, draws it with
+! `splot`, and runs gnuplot.
+!
+! - If `y` and `z` are both present, it draws the points
+!   `(x(i, j), y(i, j), z(i, j))`.
+! - If `y` and `z` are absent, it draws the points `(i, j, x(i, j))`.
+!   Here `x` holds the heights of the surface.
+!
+! The routine raises an error if `y` is present but `z` is not.
+!
+! If you pass `paletteName`, the surface uses that colour palette.
 !
 ! Changes:
 !   - 2025-02-21
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/Surf_test_1.F90)
+!
+! See also: [[GnuPlot_:contour1]], [[GetColorPaletteScript]]
 
 INTERFACE
   MODULE SUBROUTINE obj_surf1(obj, x, y, z, lspec, paletteName)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: x(:, :)
+    !! x coordinates of the grid points.
+    !! If `y` and `z` are absent, the heights of the surface.
     REAL(DFP), OPTIONAL, INTENT(IN) :: y(:, :)
+    !! y coordinates, same shape as `x`
     REAL(DFP), OPTIONAL, INTENT(IN) :: z(:, :)
+    !! z coordinates, same shape as `x`
     CHARACTER(*), INTENT(IN), OPTIONAL :: lspec
+    !! Line specification added to the `splot` command
     CHARACTER(*), INTENT(IN), OPTIONAL :: paletteName
+    !! Name of the colour palette, see [[GetColorPaletteScript]].
+    !! If absent, the surface uses no palette.
   END SUBROUTINE obj_surf1
 END INTERFACE
 
@@ -495,18 +861,48 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-06-06
-! summary:  Contour plot with gnuplot
+! summary: Draws contour lines of gridded data, seen from above
+!
+! This routine writes the grid to a gnuplot data block.
+! It draws the contour lines in map view with `splot`.
+! Then it runs gnuplot.
+!
+! - If `y` and `z` are both present, the data points are
+!   `(x(i, j), y(i, j), z(i, j))`.
+! - If `y` and `z` are absent, the data points are `(i, j, x(i, j))`.
+!
+! The contour levels come from `obj%opts%splotOpts`.
+! If `discreteLevel` is true, it uses the values in `levels`.
+! Otherwise, it uses `numLevels` levels.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/Contour_test_1.F90)
+!
+! See also: [[GnuPlot_:contour2]], [[GnuPlot_:contour3]],
+! [[GnuPlot_:surf1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_contour1(obj, x, y, z, lspec, &
                                  paletteName, fill)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: x(:, :)
+    !! x coordinates of the grid points.
+    !! If `y` and `z` are absent, the values to contour.
     REAL(DFP), INTENT(IN), OPTIONAL :: y(:, :)
+    !! y coordinates, same shape as `x`
     REAL(DFP), INTENT(IN), OPTIONAL :: z(:, :)
+    !! Values to contour, same shape as `x`
     CHARACTER(*), INTENT(IN), OPTIONAL :: lspec
+    !! Line specification added to the `splot` command
     CHARACTER(*), INTENT(IN), OPTIONAL :: paletteName
+    !! Name of the colour palette, see [[GetColorPaletteScript]].
+    !! Default is `obj%opts%splotOpts%paletteName`.
+    !! If that is empty, the plot uses no palette.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: fill
+    !! If true, the plot fills the areas between the contour lines.
+    !! Default is `obj%opts%splotOpts%fill`.
   END SUBROUTINE obj_contour1
 END INTERFACE
 
@@ -516,18 +912,42 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-06-06
-! summary:  Contour plot with gnuplot
+! summary: Draws contour lines of values given on a grid of two vectors
+!
+! This routine builds the grid points `(x(i), y(j))` from the vectors
+! `x` and `y`. It then draws the contour lines of `z(i, j)` in the same
+! way as [[GnuPlot_:contour1]].
+!
+! @note
+! Always pass `z`, although it is `OPTIONAL`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/Contour_test_1.F90)
+!
+! See also: [[GnuPlot_:contour1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_contour2(obj, x, y, z, lspec, &
                                  paletteName, fill)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: x(:)
+    !! x coordinates of the grid lines
     REAL(DFP), INTENT(IN) :: y(:)
+    !! y coordinates of the grid lines
     REAL(DFP), INTENT(IN), OPTIONAL :: z(:, :)
+    !! Values to contour, `z(i, j)` belongs to `(x(i), y(j))`.
+    !! Shape is `SIZE(x)` by `SIZE(y)`.
     CHARACTER(*), INTENT(IN), OPTIONAL :: lspec
+    !! Line specification added to the `splot` command
     CHARACTER(*), INTENT(IN), OPTIONAL :: paletteName
+    !! Name of the colour palette, see [[GetColorPaletteScript]].
+    !! Default is `obj%opts%splotOpts%paletteName`.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: fill
+    !! If true, the plot fills the areas between the contour lines.
+    !! Default is `obj%opts%splotOpts%fill`.
   END SUBROUTINE obj_contour2
 END INTERFACE
 
@@ -537,18 +957,46 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2025-04-11
-! summary:  Multiple Contours plot with gnuplot
+! summary: Draws the contour lines of two data sets in one figure
+!
+! This routine writes two gnuplot data blocks, `$xyz1` and `$xyz2`.
+! Each block holds one data set, in the same layout as
+! [[GnuPlot_:contour1]].
+! The contour levels, palette and fill work as in `contour1`.
+!
+! @note
+! The `splot` command continues on a second line, but that line names
+! `$xyz1` again. The figure therefore shows the first data set twice
+! and does not show the second one.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/Contour_test_2.F90)
+!   checks the data blocks and the first `splot` line
+!
+! See also: [[GnuPlot_:contour1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_contour3(obj, x1, y1, z1, x2, y2, z2, &
                                  lspec1, lspec2, paletteName, fill)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(in) :: x1(:, :), x2(:, :)
+    !! x coordinates of data sets 1 and 2.
+    !! If `y` and `z` of a set are absent, the values to contour.
     REAL(DFP), INTENT(in), OPTIONAL :: y1(:, :), y2(:, :)
+    !! y coordinates of data sets 1 and 2, same shape as `x1`, `x2`
     REAL(DFP), INTENT(in), OPTIONAL :: z1(:, :), z2(:, :)
+    !! Values to contour of data sets 1 and 2, same shape as `x1`, `x2`
     CHARACTER(*), INTENT(in), OPTIONAL :: lspec1, lspec2
+    !! Line specifications of data sets 1 and 2
     CHARACTER(*), INTENT(in), OPTIONAL :: paletteName
+    !! Name of the colour palette, see [[GetColorPaletteScript]].
+    !! Default is `obj%opts%splotOpts%paletteName`.
     LOGICAL(LGT), INTENT(in), OPTIONAL :: fill
+    !! If true, the plot fills the areas between the contour lines.
+    !! Default is `obj%opts%splotOpts%fill`.
   END SUBROUTINE obj_contour3
 END INTERFACE
 
@@ -558,16 +1006,47 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2026-05-05
-! summary:  Set Plot command with setting
+! summary: Builds the gnuplot `plot` text of one curve
+!
+! This routine stores the `plot` text of curve number `order` in
+! `obj%plotCommand(order)`. The plot routines write these texts later.
+!
+! - For `order = 1`, the text starts with `plot`.
+! - For a larger `order`, the text starts with a comma, so that it
+!   continues the `plot` command of the first curve.
+!
+! The text holds the data source, the optional `using` part, the line
+! specification and the optional `axes` part.
+! If `obj%opts%plotOpts%scaleData` is true, the `using` part multiplies
+! the two columns by `obj%opts%plotOpts%dataScale`.
+!
+! If `axes` is not one of the four values below, the routine raises a
+! warning and leaves the `axes` part out.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetPlotCommand_test_1.F90)
+!
+! See also: [[GnuPlot_:WritePlotSetup]], [[GnuPlot_:WriteDataBlock]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetPlotCommand(obj, order, lspec, axes, &
                                        dataBlockName)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     INTEGER(I4B), INTENT(IN) :: order
+    !! Index of the curve, starting from 1.
+    !! It must not exceed the size of `obj%plotCommand`.
     CHARACTER(*), INTENT(IN), OPTIONAL :: lspec
+    !! Line specification of the curve, for example `"w l"`.
+    !! Default is empty.
     CHARACTER(*), INTENT(IN), OPTIONAL :: axes
+    !! Axes of the curve: `"x1y1"`, `"x1y2"`, `"x2y1"` or `"x2y2"`.
+    !! The case does not matter.
+    !! If absent or empty, the text has no `axes` part.
     CHARACTER(*), OPTIONAL, INTENT(IN) :: dataBlockName
+    !! Name of the data block to plot, for example `"$data"`.
+    !! Default is `"-"`, which means inline data.
   END SUBROUTINE obj_SetPlotCommand
 END INTERFACE
 
@@ -577,20 +1056,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  process command
+! summary: Writes the stored settings to the gnuplot script file
 !
-!# Introduction
+! This routine writes the settings of `obj%opts` to the open script
+! file, in this order.
 !
-!   obj subroutine writes all the data into plot file
-!   to be read by gnuplot
+! 1. The data style, if you gave one.
+! 2. The extra option lines, if any.
+! 3. The plot title, if you gave one.
+! 4. The labels of the x, y, z, x2, y2 and colorbar axes, if you gave
+!    them.
+! 5. The range or scale of each axis that you changed.
+!
+! The plot routines call it before they write the data.
+!
+! @note
+! Call `Initiate` first, so that the script file is open.
+! @endnote
 !
 ! Changes:
 !   - 2025-12-22
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/WritePlotSetup_test_1.F90)
+!
+! See also: [[GnuPlot_:SetTitle]], [[GnuPlot_:SetOptions]]
 
 INTERFACE
   MODULE SUBROUTINE obj_WritePlotSetup(obj)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
   END SUBROUTINE obj_WritePlotSetup
 END INTERFACE
 
@@ -600,16 +1096,31 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2025-02-21
-! summary:  write_xydata to plt file
+! summary: Writes the points of one curve to the script file
 !
-!# Introduction
-! Writes set of xy data into a file
+! This routine writes one line `x(i) y(i)` for each point.
+! It then writes a line with `e`, which ends the inline data of one
+! curve in gnuplot.
+!
+! @note
+! `y` must have at least `SIZE(x)` values. The routine does not check
+! this.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/WriteDataBlock_test_1.F90)
+!
+! See also: [[GnuPlot_:SetPlotCommand]]
 
 INTERFACE
   MODULE SUBROUTINE obj_WriteDataBlock_xy(obj, x, y)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: x(:)
+    !! x values of the points
     REAL(DFP), INTENT(IN) :: y(:)
+    !! y values of the points
   END SUBROUTINE obj_WriteDataBlock_xy
 END INTERFACE
 
@@ -633,18 +1144,32 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-09-22
-! summary:  get color palettes hex code
-!...............................................................................
-! color_palettes create color palette as a
-! string to be written into gnuplot script file
-! the palettes credit goes to: Anna Schnider (https://github.com/aschn) and
-! Hagen Wierstorf (https://github.com/hagenw)
-!...............................................................................
+! summary: Returns the gnuplot lines that define a colour palette
+!
+! This function returns the gnuplot `set palette defined` command of
+! the palette called `paletteName`. The colours are hex codes.
+! The result has several lines. You can write it to a script file.
+!
+! The names are `set1`, `set2`, `set3`, `palette1`, `palette2`,
+! `paired`, `dark2`, `accent`, `jet` and `vik`. The case does not
+! matter.
+! For any other name, the function prints a message and returns a
+! single blank. Gnuplot then uses its default palette.
+!
+! The palettes come from Anna Schnider (https://github.com/aschn) and
+! Hagen Wierstorf (https://github.com/hagenw).
+!
+! Returns:
+!   `paletteScript` : CHARACTER(:), ALLOCATABLE - gnuplot palette lines
+!
+! See also: [[GnuPlot_:surf1]], [[GnuPlot_:contour1]]
 
 INTERFACE
   MODULE FUNCTION GetColorPaletteScript(paletteName) RESULT(paletteScript)
     CHARACTER(*), INTENT(IN) :: paletteName
+    !! Name of the palette
     CHARACTER(:), ALLOCATABLE :: paletteScript
+    !! Gnuplot lines that define the palette
   END FUNCTION GetColorPaletteScript
 END INTERFACE
 
@@ -654,15 +1179,24 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-09-22
-! summary:  run raw gnuplot scripts stored in obj%txtscript
-!..............................................................................
-! runscript sends the the script string (txtstring) into a script
-! file to be run by gnuplot
-!..............................................................................
+! summary: Runs the raw gnuplot lines stored in `obj%opts%scripts`
+!
+! This routine writes the stored script lines to the script file and
+! runs gnuplot on it.
+!
+! 1. It opens the script file.
+! 2. It writes the plot setup.
+! 3. It writes each line of `obj%opts%scripts`, in order.
+! 4. It finishes the script and runs gnuplot.
+!
+! Set the lines first with `SetScripts`.
+!
+! See also: [[GnuPlot_:SetScripts]]
 
 INTERFACE
   MODULE SUBROUTINE obj_RunScript(obj)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
   END SUBROUTINE obj_RunScript
 END INTERFACE
 
@@ -672,16 +1206,30 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-09-22
-! summary: set the setting to start an animation
-!-------------------------------------------------------------------------------
-! obj_animation_start: set the setting to start an animation
-! it simply set flags and open a script file to write data
-!-------------------------------------------------------------------------------
+! summary: Starts an animation
+!
+! This routine starts an animation and opens the script file.
+! Each plot call after it adds one frame.
+! Call [[GnuPlot_:animationShow]] after the last frame.
+!
+! @note
+! Animation does not work with multiplot. The routine raises an error if
+! multiplot is on.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/AnimationStart_test_1.F90)
+!
+! See also: [[GnuPlot_:animationShow]]
 
 INTERFACE
   MODULE SUBROUTINE obj_animationStart(obj, pauseSeconds)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), OPTIONAL, INTENT(IN) :: pauseSeconds
+    !! Pause after each frame, in seconds.
+    !! Default is `pauseSeconds` of `DefaultGnuplotOpt_`.
   END SUBROUTINE obj_animationStart
 END INTERFACE
 
@@ -691,15 +1239,23 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-09-22
-! summary:  show animation
-!-------------------------------------------------------------------------------
-! sub_animation_show: simply resets the animation flags
-! and finalize the plotting.
-!-------------------------------------------------------------------------------
+! summary: Ends the animation and shows it
+!
+! This routine resets the animation flags and the frame index.
+! It then finishes the script, closes the file and runs gnuplot.
+!
+! Call it after the last frame of an animation.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/AnimationStart_test_1.F90)
+!
+! See also: [[GnuPlot_:animationStart]]
 
 INTERFACE
   MODULE SUBROUTINE obj_animationShow(obj)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
   END SUBROUTINE obj_animationShow
 END INTERFACE
 
@@ -709,12 +1265,24 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-23
-! summary:  Import settings from toml
+! summary: Reads the plot settings from a TOML table
+!
+! This routine reads the settings from `table` into `obj%opts`.
+! The keys are the ones of [[GnuPlotOpt_:ImportFromToml]].
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/ImportFromToml_test_1.F90)
+!   uses the table-name form, which calls this routine
+!
+! See also: [[GnuPlot_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! TOML table that holds the settings
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -724,16 +1292,36 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-23
-! summary:  Import settings from toml
+! summary: Reads the plot settings from a named table of a TOML file
+!
+! This routine reads a TOML file, finds the table called `tomlName`,
+! and reads the settings from it as [[GnuPlot_:ImportFromToml1]] does.
+! Give the file with `afile` or `filename`.
+!
+! In a debug build, the routine raises an error if it cannot find the
+! table.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/ImportFromToml_test_1.F90)
+!   reads `GnuPlot_test.toml`
+!
+! See also: [[GnuPlot_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
                                         printToml)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! Name of the TOML table that holds the settings
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! Open TOML file to read from
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! Name of the TOML file to read from
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! If present, a debug build prints the table.
+    !! A release build ignores it.
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -743,17 +1331,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-08-23
-! summary:  set filename
+! summary: Sets the name of the gnuplot script file
 !
-!# Introduction
+! This routine stores `name` as the script file name. The script file
+! is `name` plus the extension `.plt`. You can run it later with
+! gnuplot to draw the plot again. The default name is `gnuplot_script`.
 !
-!Set a file name for plot command output
-!obj file can be used later by gnuplot as an script file to reproduce the plot
+! @note
+! Give the name without the `.plt` extension.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetFilename_test_1.F90)
+!
+! See also: [[GnuPlot_:SetCommandLine]], [[GnuPlot_:Reset]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetFilename(obj, name)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: name
+    !! Name of the script file, without `.plt`
   END SUBROUTINE obj_SetFilename
 END INTERFACE
 
@@ -763,12 +1362,24 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2026-05-22
-! summary:  set output
+! summary: Sets the file that gnuplot writes the picture to
+!
+! This routine stores `name` as the output file. The script then holds a
+! `set output` line for it. If you give no name, the script has no
+! such line. Use it with a file terminal such as `"pngcairo"`.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetFilename_test_1.F90)
+!
+! See also: [[GnuPlot_:SetTerm]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetOutput(obj, name)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: name
+    !! Name of the output file, for example `"plot.png"`
   END SUBROUTINE obj_SetOutput
 END INTERFACE
 
@@ -778,13 +1389,28 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-06-23
-! summary:  set command which is executed at the end
-!          if the length of chars is 0, then no command is executed
+! summary: Sets the shell command that runs the script file
+!
+! This routine stores `chars` as the command. After each plot, the
+! command runs with the script file name added to its end.
+!
+! If `chars` is empty, the routine switches the run off. Then the
+! script file stays on disk but gnuplot does not start.
+! If `chars` is not empty, the routine switches the run on.
+! The default command is `gnuplot --persist`.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetFilename_test_1.F90)
+!
+! See also: [[GnuPlot_:SetFilename]], [[GnuPlot_:Reset]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetCommandLine(obj, chars)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: chars
+    !! The command, for example `"gnuplot -p"`; empty runs nothing
   END SUBROUTINE obj_SetCommandLine
 END INTERFACE
 
@@ -794,19 +1420,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-08-23
-! summary:  set options
+! summary: Stores gnuplot option lines, given as one string
 !
-!# Introduction
+! This routine splits `optionStr` at each `;` into gnuplot commands,
+! for example `"set grid;set key left"`. Every plot method writes these
+! commands to the script before it plots.
 !
-! Set the plot options. obj is a very powerfull procedure accepts many types
-! of gnuplot command and customization
-! If reset is false, then the new options are added to the existing options
+! If `reset` is `.TRUE.`, the new options replace the stored options.
+! This is the default. If `reset` is `.FALSE.`, the new options go after
+! the stored options. An empty `optionStr` changes nothing.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetOptions_test_1.F90)
+!
+! See also: [[GnuPlot_:SetScripts]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetOptions(obj, optionStr, reset)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     TYPE(String), INTENT(IN) :: optionStr
+    !! Gnuplot commands separated by `;`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: reset
+    !! `.TRUE.` replaces the stored options, `.FALSE.` appends; default
+    !! `.TRUE.`
   END SUBROUTINE obj_SetOptions
 END INTERFACE
 
@@ -816,14 +1454,35 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-22
-! summary:  Set gnuplot scripts from a long string
-! string will be split by semicolon
+! summary: Stores raw gnuplot lines, given as one string
+!
+! This routine splits `scriptStr` at each `;` into lines.
+! A plain plot method does not write these lines.
+! The routine that runs the scripts writes them, in order.
+!
+! If `reset` is `.TRUE.`, the new lines replace the stored lines.
+! If `reset` is `.FALSE.`, the new lines go after the stored lines.
+! An empty `scriptStr` changes nothing.
+!
+! @note
+! The interface marks `reset` as `OPTIONAL`, but the routine always
+! reads it. Always pass it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetOptions_test_1.F90)
+!
+! See also: [[GnuPlot_:SetOptions]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetScripts(obj, scriptStr, reset)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     TYPE(String), INTENT(IN) :: scriptStr
+    !! Gnuplot lines separated by `;`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: reset
+    !! `.TRUE.` replaces the stored lines, `.FALSE.` appends
   END SUBROUTINE obj_SetScripts
 END INTERFACE
 
@@ -833,16 +1492,34 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-22
-! summary:  Set gnuplot terminal
+! summary: Sets the gnuplot terminal, its size and its font
+!
+! This routine turns the default terminal off and stores your terminal.
+! An argument you leave out takes its default value. It does not keep
+! the value of an earlier call.
+!
+! The defaults are `"wxt"` for `termType`, `[640, 480]` for `termSize`,
+! `"Times New Roman"` for `termFont` and `10` for `termFontSize`.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetFilename_test_1.F90)
+!
+! See also: [[GnuPlot_:SetOutput]], [[GnuPlot_:Reset]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetTerm(obj, termType, termSize, &
                                 termFont, termFontSize)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), OPTIONAL, INTENT(IN) :: termType
+    !! Terminal type, for example `"pngcairo"`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: termSize(2)
+    !! Width and height of the terminal
     CHARACTER(*), OPTIONAL, INTENT(IN) :: termFont
+    !! Name of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: termFontSize
+    !! Size of the font
   END SUBROUTINE obj_SetTerm
 END INTERFACE
 
@@ -852,20 +1529,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set x limit
+! summary: Sets the limits of the x axis
 !
-!# Introduction
-!
-!Set the x axis limits in form of [xmin, xmax]
+! This routine sets the x range to `[lims(1), lims(2)]`.
+! The next plot uses this range.
 !
 ! Changes:
 !   - 2025-12-22
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXLim_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetXLim(obj, lims)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! The lower and upper limits, `[xmin, xmax]`
   END SUBROUTINE obj_SetXLim
 END INTERFACE
 
@@ -874,17 +1557,25 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
-! data: 2025-12-22
-! summary:  set x2 limit
+! date: 2025-12-22
+! summary: Sets the limits of the x2 axis
 !
-!# Introduction
+! This routine sets the range of the x2 axis to `[lims(1), lims(2)]`.
+! The x2 axis is the second x axis, drawn at the top by default.
+! The next plot uses this range.
 !
-!Set the y axis limits in form of [ymin, ymax]
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXLim_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLim]], [[GnuPlot_:SetXLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetX2Lim(obj, lims)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! The lower and upper limits, `[x2min, x2max]`
   END SUBROUTINE obj_SetX2Lim
 END INTERFACE
 
@@ -894,20 +1585,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set y limit
+! summary: Sets the limits of the y axis
 !
-!# Introduction
-!
-!Set the y axis limits in form of [ymin, ymax]
+! This routine sets the range of the y axis to `[lims(1), lims(2)]`.
+! The next plot uses this range.
 !
 ! Changes:
 !   - 2025-12-22
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXLim_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLim]], [[GnuPlot_:SetXLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetYLim(obj, lims)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! The lower and upper limits, `[ymin, ymax]`
   END SUBROUTINE obj_SetYLim
 END INTERFACE
 
@@ -916,17 +1613,25 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
-! data: 2025-12-22
-! summary:  set y2 limit
+! date: 2025-12-22
+! summary: Sets the limits of the y2 axis
 !
-!# Introduction
+! This routine sets the range of the y2 axis to `[lims(1), lims(2)]`.
+! The y2 axis is the second y axis, drawn on the right by default.
+! The next plot uses this range.
 !
-!Set the y axis limits in form of [ymin, ymax]
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXLim_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLim]], [[GnuPlot_:SetYLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetY2Lim(obj, lims)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! The lower and upper limits, `[y2min, y2max]`
   END SUBROUTINE obj_SetY2Lim
 END INTERFACE
 
@@ -936,20 +1641,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set z limit
+! summary: Sets the limits of the z axis
 !
-!# Introduction
-!
-!Set the z axis limits in form of [zmin, zmax]
+! This routine sets the range of the z axis to `[lims(1), lims(2)]`.
+! The next 3D plot uses this range.
 !
 ! Changes:
 !   - 2025-12-22
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXLim_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLim]], [[GnuPlot_:SetXLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetZLim(obj, lims)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! The lower and upper limits, `[zmin, zmax]`
   END SUBROUTINE obj_SetZLim
 END INTERFACE
 
@@ -959,12 +1670,23 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-31
-! summary:  set colorbar limits
+! summary: Sets the limits of the colorbar
+!
+! This routine sets the range of the colorbar to `[lims(1), lims(2)]`.
+! The next plot uses this range to map values to colours.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXLim_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLim]], [[GnuPlot_:SetXLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetCBLim(obj, lims)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! The lower and upper limits, `[cbmin, cbmax]`
   END SUBROUTINE obj_SetCBLim
 END INTERFACE
 
@@ -974,13 +1696,33 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-22
-! summary:  Set axis with specific direction
+! summary: Sets the limits of the axis given by `direction`
+!
+! This routine sets the range `[lims(1), lims(2)]` of one axis.
+! The `direction` can be `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`.
+! The case does not matter.
+! For any other value, the routine raises a warning and sets nothing.
+!
+! @note
+! The interface marks `direction` as `OPTIONAL`, but the routine always
+! reads it. Always pass it.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|GnuPlot/examples/SetXLim_test_1.F90)
+!
+! See also: [[GnuPlot_:SetXLim]], [[GnuPlot_:SetX2Lim]],
+! [[GnuPlot_:SetYLim]], [[GnuPlot_:SetY2Lim]], [[GnuPlot_:SetZLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetAxisLim(obj, lims, direction)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! The lower and upper limits of the axis
     CHARACTER(*), INTENT(IN), OPTIONAL :: direction
+    !! The axis: `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`
   END SUBROUTINE obj_SetAxisLim
 END INTERFACE
 
@@ -990,86 +1732,211 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-22
-! summary: Set plot scale
+! summary: Sets the scale of the axis given by `direction`
+!
+! This routine sets the scale of one axis.
+! The `direction` can be `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`.
+! The case does not matter.
+! For any other value, the routine raises a warning and sets nothing.
+! The values of `scaleChar` and `logBase` have the same meaning as in
+! [[GnuPlot_:SetXScale]].
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXScale_test_1.F90)
+!
+! See also: [[GnuPlot_:SetXScale]], [[GnuPlot_:SetX2Scale]],
+! [[GnuPlot_:SetYScale]], [[GnuPlot_:SetY2Scale]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetPlotScale(obj, scaleChar, direction, logBase)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! Scale type: `"auto"`, `"a"`, `"log"` or `"l"`
     CHARACTER(*), INTENT(IN) :: direction
+    !! The axis: `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! Base of the logarithm for a log scale; default 10
   END SUBROUTINE obj_SetPlotScale
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                         SetXScale@SetMethods
 !----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-13
+! summary: Sets the scale of the x axis
+!
+! This routine sets the scale of the x axis.
+! If `scaleChar` is `"auto"` or `"a"`, gnuplot chooses the axis range
+! (`set autoscale x`).
+! If it is `"log"` or `"l"`, the axis gets a logarithmic scale.
+! The case does not matter. Any other value selects a linear scale.
+!
+! For a logarithmic scale, `logBase` is the base of the logarithm.
+! Its default is 10.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXScale_test_1.F90)
+!
+! See also: [[GnuPlot_:SetPlotScale]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetXScale(obj, scaleChar, logBase)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! Scale type: `"auto"`, `"a"`, `"log"` or `"l"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! Base of the logarithm for a log scale; default 10
   END SUBROUTINE obj_SetXScale
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                        SetX2Scale@SetMethods
 !----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-13
+! summary: Sets the scale of the x2 axis
+!
+! This routine sets the scale of the x2 axis.
+! The values of `scaleChar` and `logBase` have the same meaning as in
+! [[GnuPlot_:SetXScale]].
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXScale_test_1.F90)
+!
+! See also: [[GnuPlot_:SetPlotScale]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetX2Scale(obj, scaleChar, logBase)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! Scale type: `"auto"`, `"a"`, `"log"` or `"l"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! Base of the logarithm for a log scale; default 10
   END SUBROUTINE obj_SetX2Scale
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                         SetYScale@SetMethods
 !----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-13
+! summary: Sets the scale of the y axis
+!
+! This routine sets the scale of the y axis.
+! The values of `scaleChar` and `logBase` have the same meaning as in
+! [[GnuPlot_:SetXScale]].
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXScale_test_1.F90)
+!
+! See also: [[GnuPlot_:SetPlotScale]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetYScale(obj, scaleChar, logBase)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! Scale type: `"auto"`, `"a"`, `"log"` or `"l"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! Base of the logarithm for a log scale; default 10
   END SUBROUTINE obj_SetYScale
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                        SetY2Scale@SetMethods
 !----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-13
+! summary: Sets the scale of the y2 axis
+!
+! This routine sets the scale of the y2 axis.
+! The values of `scaleChar` and `logBase` have the same meaning as in
+! [[GnuPlot_:SetXScale]].
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXScale_test_1.F90)
+!
+! See also: [[GnuPlot_:SetPlotScale]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetY2Scale(obj, scaleChar, logBase)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! Scale type: `"auto"`, `"a"`, `"log"` or `"l"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! Base of the logarithm for a log scale; default 10
   END SUBROUTINE obj_SetY2Scale
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                         SetZScale@SetMethods
 !----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-13
+! summary: Sets the scale of the z axis
+!
+! This routine sets the scale of the z axis.
+! The values of `scaleChar` and `logBase` have the same meaning as in
+! [[GnuPlot_:SetXScale]].
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXScale_test_1.F90)
+!
+! See also: [[GnuPlot_:SetPlotScale]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetZScale(obj, scaleChar, logBase)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! Scale type: `"auto"`, `"a"`, `"log"` or `"l"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! Base of the logarithm for a log scale; default 10
   END SUBROUTINE obj_SetZScale
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                        SetCBScale@SetMethods
 !----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-13
+! summary: Sets the scale of the colorbar axis
+!
+! This routine sets the scale of the colorbar axis.
+! The values of `scaleChar` and `logBase` have the same meaning as in
+! [[GnuPlot_:SetXScale]].
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetXScale_test_1.F90)
+!
+! See also: [[GnuPlot_:SetPlotScale]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetCBScale(obj, scaleChar, logBase)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! Scale type: `"auto"`, `"a"`, `"log"` or `"l"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! Base of the logarithm for a log scale; default 10
   END SUBROUTINE obj_SetCBScale
 END INTERFACE
 
@@ -1078,18 +1945,35 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2024-08-23
-! summary:  set plot title
+! date: 2024-08-23
+! summary: Sets the plot title
+!
+! This routine sets the text of the plot title.
+! It can also set the color, font name, font size and rotation.
+! An option that you leave out keeps its current value.
+! If `title` is empty, the routine does nothing.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetTitle_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetTitle(obj, title, color, fontSize, fontName, &
                                  rotate)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: title
+    !! The text of the title
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! Text color; if absent, the label keeps its current color
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! Font name; if absent, the label keeps its current font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! Font size; if absent, the label keeps its current size
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! Rotation angle in degrees; if absent, the angle does not change
   END SUBROUTINE obj_SetTitle
 END INTERFACE
 
@@ -1098,22 +1982,38 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set x label
+! date: 2024-08-23
+! summary: Sets the label of the x axis
+!
+! This routine sets the text of the x axis label.
+! It can also set the color, font name, font size and rotation.
+! An option that you leave out keeps its current value.
+! If `label` is empty, the routine does nothing.
 !
 ! Changes:
-!   - 2025-12-22
+!   - 2025-12-22: Updated by Shion Shimizu
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetTitle_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetXLabel(obj, label, color, fontSize, fontName, &
                                   rotate)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: label
+    !! The text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! Text color; if absent, the label keeps its current color
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! Font name; if absent, the label keeps its current font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! Font size; if absent, the label keeps its current size
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! Rotation angle in degrees; if absent, the angle does not change
   END SUBROUTINE obj_SetXLabel
 END INTERFACE
 
@@ -1122,22 +2022,38 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set x2 label
+! date: 2024-08-23
+! summary: Sets the label of the x2 axis
+!
+! This routine sets the text of the x2 axis label.
+! It can also set the color, font name, font size and rotation.
+! An option that you leave out keeps its current value.
+! If `label` is empty, the routine does nothing.
 !
 ! Changes:
-!   - 2025-12-22
+!   - 2025-12-22: Updated by Shion Shimizu
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetTitle_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetX2Label(obj, label, color, fontSize, fontName, &
                                    rotate)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: label
+    !! The text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! Text color; if absent, the label keeps its current color
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! Font name; if absent, the label keeps its current font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! Font size; if absent, the label keeps its current size
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! Rotation angle in degrees; if absent, the angle does not change
   END SUBROUTINE obj_SetX2Label
 END INTERFACE
 
@@ -1146,22 +2062,38 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set y label
+! date: 2024-08-23
+! summary: Sets the label of the y axis
+!
+! This routine sets the text of the y axis label.
+! It can also set the color, font name, font size and rotation.
+! An option that you leave out keeps its current value.
+! If `label` is empty, the routine does nothing.
 !
 ! Changes:
-!   - 2025-12-22
+!   - 2025-12-22: Updated by Shion Shimizu
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetTitle_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetYLabel(obj, label, color, fontSize, fontName, &
                                   rotate)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: label
+    !! The text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! Text color; if absent, the label keeps its current color
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! Font name; if absent, the label keeps its current font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! Font size; if absent, the label keeps its current size
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! Rotation angle in degrees; if absent, the angle does not change
   END SUBROUTINE obj_SetYLabel
 END INTERFACE
 
@@ -1170,22 +2102,38 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set y2 label
+! date: 2024-08-23
+! summary: Sets the label of the y2 axis
+!
+! This routine sets the text of the y2 axis label.
+! It can also set the color, font name, font size and rotation.
+! An option that you leave out keeps its current value.
+! If `label` is empty, the routine does nothing.
 !
 ! Changes:
-!   - 2025-12-22
+!   - 2025-12-22: Updated by Shion Shimizu
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetTitle_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetY2Label(obj, label, color, fontSize, fontName, &
                                    rotate)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: label
+    !! The text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! Text color; if absent, the label keeps its current color
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! Font name; if absent, the label keeps its current font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! Font size; if absent, the label keeps its current size
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! Rotation angle in degrees; if absent, the angle does not change
   END SUBROUTINE obj_SetY2Label
 END INTERFACE
 
@@ -1194,42 +2142,75 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set z label
+! date: 2024-08-23
+! summary: Sets the label of the z axis
+!
+! This routine sets the text of the z axis label.
+! It can also set the color, font name, font size and rotation.
+! An option that you leave out keeps its current value.
+! If `label` is empty, the routine does nothing.
 !
 ! Changes:
-!   - 2025-12-22
+!   - 2025-12-22: Updated by Shion Shimizu
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetTitle_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetZLabel(obj, label, color, fontSize, fontName, &
                                   rotate)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: label
+    !! The text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! Text color; if absent, the label keeps its current color
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! Font name; if absent, the label keeps its current font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! Font size; if absent, the label keeps its current size
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! Rotation angle in degrees; if absent, the angle does not change
   END SUBROUTINE obj_SetZLabel
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                   set_zblabel@SetMethods
+!                                                     set_cblabel@SetMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2025-12-31
-! summary:  Set colorbar label
+! summary: Sets the label of the colorbar
+!
+! This routine sets the text of the colorbar label.
+! It can also set the color, font name, font size and rotation.
+! An option that you leave out keeps its current value.
+! If `label` is empty, the routine does nothing.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetTitle_test_1.F90)
+!
+! See also: [[GnuPlot_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetCBLabel(obj, label, color, fontSize, fontName, &
                                    rotate)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: label
+    !! The text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! Text color; if absent, the label keeps its current color
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! Font name; if absent, the label keeps its current font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! Font size; if absent, the label keeps its current size
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! Rotation angle in degrees; if absent, the angle does not change
   END SUBROUTINE obj_SetCBLabel
 END INTERFACE
 
@@ -1238,29 +2219,47 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2024-08-23
-!> author: Shion Shimizu
+! date: 2024-08-23
+! summary: Sets the label of the axis chosen by `direction`
+!
+! This routine sets the text of one axis label.
+! It can also set the color, font name, font size and rotation.
+! An option that you leave out keeps its current value.
+! If `label` is empty, the routine does nothing.
+! If `direction` is not one of the listed values, it raises a warning.
+!
+! @note
+! The colorbar has no `direction` value.
+! Use [[GnuPlot_:SetCBLabel]] for the colorbar label.
+! @endnote
 !
 ! Changes:
-!   - 2025-12-22
-
-! summary:  set label
+!   - 2025-12-22: Updated by Shion Shimizu
 !
-!# Introduction
+! Examples
 !
-! Set the text, color, font, size and rotation for labels including
-! title, xlabel, x2label, ylabel, ....
+! - [test 1](|classes|GnuPlot/examples/SetTitle_test_1.F90)
+!
+! See also: [[GnuPlot_:SetXLabel]], [[GnuPlot_:SetX2Label]],
+! [[GnuPlot_:SetYLabel]], [[GnuPlot_:SetY2Label]], [[GnuPlot_:SetZLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetAxisLabel(obj, direction, label, color, &
                                      fontSize, fontName, rotate)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: direction
+    !! Axis: `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`; case does not matter
     CHARACTER(*), INTENT(IN) :: label
+    !! The text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! Text color; if absent, the label keeps its current color
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! Font name; if absent, the label keeps its current font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! Font size; if absent, the label keeps its current size
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! Rotation angle in degrees; if absent, the angle does not change
   END SUBROUTINE obj_SetAxisLabel
 END INTERFACE
 
@@ -1269,12 +2268,33 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:
-! summary:  reset to defaults
+! date: 2026-12-13
+! summary: Resets the main plot settings to their default values
+!
+! This routine restores these settings:
+!
+! 1. It selects the default terminal.
+! 2. It switches the default preset on.
+! 3. It sets the script file name to `gnuplot_script`.
+! 4. It sets the command line to `gnuplot --persist`. Gnuplot runs
+!    after the script file is complete.
+! 5. It deletes the stored options and scripts.
+! 6. It clears the data style and the pause time.
+!    It switches multiplot and animation off.
+!
+! Other settings, such as titles, labels and axis limits, stay as
+! they are.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetFilename_test_1.F90)
+!
+! See also: [[GnuPlot_:SetFilename]], [[GnuPlot_:SetCommandLine]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Reset(obj)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object to reset
   END SUBROUTINE obj_Reset
 END INTERFACE
 
@@ -1284,12 +2304,24 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-22
-! summary:  set useDefaultPreset
+! summary: Switches the default plot preset on or off
+!
+! When the preset is on, the script starts with the default gnuplot
+! settings of this class. When it is off, the script holds your own
+! settings alone. The preset is on by default.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetFilename_test_1.F90)
+!
+! See also: [[GnuPlot_:Reset]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetUseDefaultPreset(obj, abool)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
     LOGICAL(LGT), INTENT(IN) :: abool
+    !! `.TRUE.` writes the default preset, `.FALSE.` does not
   END SUBROUTINE obj_SetUseDefaultPreset
 END INTERFACE
 
