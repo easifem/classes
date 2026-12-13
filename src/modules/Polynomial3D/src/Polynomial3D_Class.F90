@@ -27,18 +27,39 @@ PRIVATE
 !                                                              Polynomial3D_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 July 2022
-! summary: Polynomial3D class is defined
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-26
+! summary: Polynomial in three variables, stored as a sum of terms
+!
+! `Polynomial3D_` holds a polynomial in the variables `x`, `y` and `z`.
+! Term `i` is `coeff(i) * x**a * y**b * z**c`.
+! Here `a`, `b` and `c` are the entries of row `i` of `degree`.
+! The component `x(i)` is the monomial of term `i`.
+! All three components have the same number of terms.
+!
+! The type extends `AbstractFunction3D_`, which stores the variable
+! names.
+! Use `Initiate` or the function `Polynomial3D` to build an object.
+! The components are private.
+! Use `GetDegree` and `GetCoeff` to read them.
+!
+! The type supports the operators `+`, `-` and `*`, the assignment
+! `=` and the operator `.Grad.`.
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/Polynomial3D_test_1.F90)
+!
+! See also: [[Polynomial3D_:Initiate]], [[Polynomial3D_:GetDegree]]
 
 TYPE, EXTENDS(AbstractFunction3D_) :: Polynomial3D_
   PRIVATE
   INTEGER(I4B), ALLOCATABLE :: degree(:, :)
-    !! power of each monomial
+    !! powers of `x`, `y` and `z` in each term, shape is `(n, 3)`
   REAL(DFP), ALLOCATABLE :: coeff(:)
-    !! coefficient
+    !! coefficient of each term, size is `n`
   TYPE(Monomial3D_), ALLOCATABLE :: x(:)
-    !! Monomial3D
+    !! monomial of each term, size is `n`
 CONTAINS
     !!
     !! @ConstructorMethods
@@ -208,8 +229,18 @@ PUBLIC :: Polynomial3D_
 !                                                       Polynomial3DPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Wrapper that holds a pointer to a polynomial
+!
+! `Polynomial3DPointer_` holds one pointer to a `Polynomial3D_`.
+! Use it to build arrays of polynomial pointers.
+! The pointer is null at the start.
+! The wrapper does not own the target and never frees it.
+
 TYPE :: Polynomial3DPointer_
   CLASS(Polynomial3D_), POINTER :: ptr => NULL()
+    !! pointer to the polynomial
 END TYPE Polynomial3DPointer_
 
 PUBLIC :: Polynomial3DPointer_
@@ -218,25 +249,53 @@ PUBLIC :: Polynomial3DPointer_
 !                                            Initiate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 Aug 2022
-! summary: Construct the Initiate
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-18
+! summary: Initiate a polynomial in three variables from its terms
+!
+! Builds the polynomial `obj` as a sum of terms.
+! Term `i` is `coeff(i) * x**a * y**b * z**c`.
+! Here `a`, `b` and `c` are `degree(i, 1)`, `degree(i, 2)` and
+! `degree(i, 3)`.
+! The arguments `varname1`, `varname2` and `varname3` give the names
+! of the variables `x`, `y` and `z`.
+!
+! The routine sorts the terms.
+! It then adds the coefficients of neighbouring terms that have the
+! same three degrees.
+!
+! @note
+! The arrays `coeff` and `degree` must hold at least one term.
+! @endnote
+!
+! @bug
+! The sort key is the power of `x` alone. Like terms can end up
+! apart, so they stay unmerged. The result then holds more than one
+! term for the same triple of degrees.
+! @endbug
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/Initiate_test_1.F90)
+!
+! See also: [[Polynomial3D_:Polynomial3D]]
 
 INTERFACE
   MODULE PURE SUBROUTINE func_Initiate(obj, coeff, degree, varname1, &
     & varname2, varname3)
     CLASS(Polynomial3D_), INTENT(INOUT) :: obj
-  !!
+    !! the polynomial to initiate
     REAL(DFP), INTENT(IN) :: coeff(:)
-  !! coefficients
+    !! coefficient of each term, size is the number of terms
     INTEGER(I4B), INTENT(IN) :: degree(:, :)
-  !! degrees of x and y
+    !! powers of `x`, `y` and `z` in each term, shape is
+    !! `(SIZE(coeff), 3)`
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-  !! variable x
+    !! name of the variable `x`
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-  !! variable y
+    !! name of the variable `y`
     CHARACTER(LEN=*), INTENT(IN) :: varname3
-  !! variable z
+    !! name of the variable `z`
   END SUBROUTINE func_Initiate
 END INTERFACE
 
@@ -244,28 +303,44 @@ END INTERFACE
 !                                            Polynomial3D@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 Aug 2022
-! summary: Construct the Polynomial3D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-18
+! summary: Returns a polynomial in three variables from its terms
 !
-!# Introduction
+! Builds a `Polynomial3D_` from the coefficients and degrees of its
+! terms.
+! It calls `Initiate` on the result, so it follows the same rules.
+! It merges like terms as `Initiate` does.
 !
-! This routine currently does not work properly: See #137
+! @bug
+! This function does not work properly. See #137.
+! @endbug
+!
+! Returns:
+!   ans : `Polynomial3D_` - the polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/Polynomial3D_test_1.F90)
+!
+! See also: [[Polynomial3D_:Initiate]]
 
 INTERFACE
   MODULE PURE FUNCTION func_Polynomial3D1(coeff, degree, varname1,&
     & varname2, varname3) RESULT(ans)
     REAL(DFP), INTENT(IN) :: coeff(:)
-    !! coefficients
+    !! coefficient of each term, size is the number of terms
     INTEGER(I4B), INTENT(IN) :: degree(:, :)
-    !! degrees of x and y
+    !! powers of `x`, `y` and `z` in each term, shape is
+    !! `(SIZE(coeff), 3)`
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable x
+    !! name of the variable `x`
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable y
+    !! name of the variable `y`
     CHARACTER(LEN=*), INTENT(IN) :: varname3
-    !! variable z
+    !! name of the variable `z`
     TYPE(Polynomial3D_) :: ans
+    !! the polynomial
   END FUNCTION func_Polynomial3D1
 END INTERFACE
 
@@ -279,24 +354,44 @@ PUBLIC :: Polynomial3D
 !                                    Polynomial3D_Pointer@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 Aug 2022
-! summary: Construct the Polynomial3D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-18
+! summary: Returns a pointer to a new polynomial in three variables
+!
+! Allocates a new `Polynomial3D_` and initiates it from the
+! coefficients and degrees of its terms.
+! The rules of `Initiate` apply.
+!
+! @note
+! The caller owns the pointer. Deallocate it when it is no longer
+! needed.
+! @endnote
+!
+! Returns:
+!   ans : `CLASS(Polynomial3D_), POINTER` - the new polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/Polynomial3D_Pointer_test_1.F90)
+!
+! See also: [[Polynomial3D_:Initiate]]
 
 INTERFACE
   MODULE FUNCTION func_Polynomial3D_Pointer1(coeff, degree, varname1, &
     & varname2, varname3) RESULT(ans)
     REAL(DFP), INTENT(IN) :: coeff(:)
-    !! coefficients
+    !! coefficient of each term, size is the number of terms
     INTEGER(I4B), INTENT(IN) :: degree(:, :)
-    !! degree of x and y
+    !! powers of `x`, `y` and `z` in each term, shape is
+    !! `(SIZE(coeff), 3)`
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! x
+    !! name of the variable `x`
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! y
+    !! name of the variable `y`
     CHARACTER(LEN=*), INTENT(IN) :: varname3
-    !! z
+    !! name of the variable `z`
     CLASS(Polynomial3D_), POINTER :: ans
+    !! pointer to the new polynomial
   END FUNCTION func_Polynomial3D_Pointer1
 END INTERFACE
 
@@ -310,13 +405,23 @@ PUBLIC :: Polynomial3D_Pointer
 !                                              Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 Aug 2022
-! summary: Deallocate the object
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-18
+! summary: Deallocates the data of a polynomial
+!
+! Frees the degrees, the coefficients and the terms of `obj`.
+! It also clears the data of the parent class.
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/Deallocate_test_1.F90)
+!
+! See also: [[Polynomial3D_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE func_Deallocate(obj)
     CLASS(Polynomial3D_), INTENT(INOUT) :: obj
+    !! the polynomial to clear
   END SUBROUTINE func_Deallocate
 END INTERFACE
 
@@ -327,12 +432,23 @@ END INTERFACE Polynomial3DDeallocate
 PUBLIC :: Polynomial3DDeallocate
 
 !----------------------------------------------------------------------------
-!
+!                                                    Final@ConstructorMethods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finalizer of the polynomial
+!
+! The compiler calls this routine when a `Polynomial3D_` object goes
+! away.
+! It calls `Deallocate` on `obj`.
+!
+! See also: [[Polynomial3D_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE func_Final(obj)
     TYPE(Polynomial3D_), INTENT(INOUT) :: obj
+    !! the polynomial to finalize
   END SUBROUTINE func_Final
 END INTERFACE
 
@@ -340,17 +456,43 @@ END INTERFACE
 !                                                            Eval@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 Aug 2022
-! summary: Evaluate the function
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-18
+! summary: Evaluates the polynomial at a point
+!
+! Returns the value of the polynomial at the point `(x, y, z)`.
+! It sums the value of every term.
+! If `obj` is not initiated, the result is zero.
+!
+! The function is elemental, so the arguments can be arrays of the
+! same shape.
+!
+! @bug
+! The sum does not multiply the value of each term by its coefficient.
+! The result is wrong when a coefficient is not 1.
+! @endbug
+!
+! Returns:
+!   ans : REAL(DFP) - value of the polynomial at `(x, y, z)`
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/EvalScalar_test_1.F90)
+!
+! See also: [[Polynomial3D_:EvalGradient]]
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION func_evalscalar(obj, x, y, z) RESULT(ans)
     CLASS(Polynomial3D_), INTENT(IN) :: obj
+    !! the polynomial
     REAL(DFP), INTENT(IN) :: x
+    !! x coordinate of the point
     REAL(DFP), INTENT(IN) :: y
+    !! y coordinate of the point
     REAL(DFP), INTENT(IN) :: z
+    !! z coordinate of the point
     REAL(DFP) :: ans
+    !! value of the polynomial
   END FUNCTION func_evalscalar
 END INTERFACE
 
@@ -358,19 +500,48 @@ END INTERFACE
 !                                                   EvalGradient@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 Aug 2022
-! summary: Evaluate the gradient
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-18
+! summary: Evaluates one partial derivative of the polynomial at a point
+!
+! Returns the partial derivative of the polynomial with respect to
+! one variable, evaluated at the point `(x, y, z)`.
+! The argument `dim` selects the variable: 1 for `x`, 2 for `y` and
+! 3 for `z`.
+! If `obj` is not initiated, the result is zero.
+!
+! The function is elemental, so the arguments can be arrays of the
+! same shape.
+!
+! @bug
+! The sum does not multiply the derivative of each term by its
+! coefficient. The result is wrong when a coefficient is not 1.
+! @endbug
+!
+! Returns:
+!   ans : REAL(DFP) - value of the partial derivative at `(x, y, z)`
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/EvalGradient_test_1.F90)
+!
+! See also: [[Polynomial3D_:EvalScalar]], [[Polynomial3D_:Grad]]
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION func_EvalGradient(obj, x, y, z, dim) &
     & RESULT(ans)
     CLASS(Polynomial3D_), INTENT(IN) :: obj
+    !! the polynomial
     REAL(DFP), INTENT(IN) :: x
+    !! x coordinate of the point
     REAL(DFP), INTENT(IN) :: y
+    !! y coordinate of the point
     REAL(DFP), INTENT(IN) :: z
+    !! z coordinate of the point
     INTEGER(I4B), INTENT(IN) :: dim
+    !! variable to differentiate with, 1 (x), 2 (y) or 3 (z)
     REAL(DFP) :: ans
+    !! value of the partial derivative
   END FUNCTION func_EvalGradient
 END INTERFACE
 
@@ -378,15 +549,38 @@ END INTERFACE
 !                                                            Grad@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 Aug 2022
-! summary: Return the gradient of polynomial as an instance of polynomial
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-18
+! summary: Returns one partial derivative as a new polynomial
+!
+! Differentiates the polynomial with respect to one variable.
+! The argument `dim` selects the variable: 1 for `x`, 2 for `y` and
+! 3 for `z`.
+! The result uses the same variable names as `obj`.
+!
+! A term that does not contain the variable stays in the result with
+! a zero coefficient.
+! If `obj` is not initiated, `ans` is not initiated either.
+!
+! The binding is also available as the operator `.Grad.`.
+!
+! Returns:
+!   ans : `Polynomial3D_` - the partial derivative of `obj`
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/Grad_test_1.F90)
+!
+! See also: [[Polynomial3D_:EvalGradient]]
 
 INTERFACE
   MODULE FUNCTION func_Grad(obj, dim) RESULT(ans)
     CLASS(Polynomial3D_), INTENT(IN) :: obj
+    !! the polynomial
     INTEGER(I4B), INTENT(IN) :: dim
+    !! variable to differentiate with, 1 (x), 2 (y) or 3 (z)
     TYPE(Polynomial3D_) :: ans
+    !! the partial derivative
   END FUNCTION func_Grad
 END INTERFACE
 
@@ -394,29 +588,59 @@ END INTERFACE
 !                                                 GetStringForUID@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 Aug 2022
-! summary: Evaluate the gradient of function df/dx
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-18
+! summary: Returns a string that identifies the polynomial
+!
+! Joins the identifier strings of all terms into one string.
+! The string is empty if `obj` is not initiated.
+!
+! Returns:
+!   ans : TYPE(String) - identifier string of the polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/GetStringForUID_test_1.F90)
+!
+! See also: [[Polynomial3D_:GetDisplayString]]
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION func_GetStringForUID(obj) RESULT(ans)
     CLASS(Polynomial3D_), INTENT(IN) :: obj
+    !! the polynomial
     TYPE(String) :: ans
+    !! identifier string
   END FUNCTION func_GetStringForUID
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                 GetStringForUID@GetMethods
+!                                               GetDisplayString@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 Aug 2022
-! summary: Get the display string
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-18
+! summary: Returns the polynomial as a printable string
+!
+! Writes each term as its coefficient followed by its variables.
+! A positive coefficient gets a leading `+`.
+! The routine skips terms whose coefficient is zero within `1.0E-10`.
+! The string is empty if `obj` is not initiated.
+!
+! Returns:
+!   ans : TYPE(String) - the polynomial as text
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/GetDisplayString_test_1.F90)
+!
+! See also: [[Polynomial3D_:Display]]
 
 INTERFACE
   MODULE FUNCTION func_GetDisplayString(obj) RESULT(ans)
     CLASS(Polynomial3D_), INTENT(IN) :: obj
+    !! the polynomial
     TYPE(String) :: ans
+    !! the polynomial as text
   END FUNCTION func_GetDisplayString
 END INTERFACE
 
@@ -424,28 +648,59 @@ END INTERFACE
 !                                                       GetDegree@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 Aug 2022
-! summary: Evaluate the gradient of function df/dx
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-18
+! summary: Returns the powers of the variables in each term
+!
+! Returns a copy of the degree array of the polynomial.
+! Row `i` holds the powers of `x`, `y` and `z` in term `i`.
+! If `obj` is not initiated, the result has shape `(0, 0)`.
+!
+! Returns:
+!   ans : INTEGER(I4B), ALLOCATABLE - powers, shape is `(n, 3)`
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/GetDegree_test_1.F90)
+!
+! See also: [[Polynomial3D_:GetCoeff]]
 
 INTERFACE
   MODULE PURE FUNCTION func_GetDegree(obj) RESULT(ans)
     CLASS(Polynomial3D_), INTENT(IN) :: obj
+    !! the polynomial
     INTEGER(I4B), ALLOCATABLE :: ans(:, :)
+    !! powers of `x`, `y` and `z` in each term
   END FUNCTION func_GetDegree
 END INTERFACE
+
 !----------------------------------------------------------------------------
 !                                                       GetCoeff@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 Aug 2022
-! summary: Get the coefficient
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-18
+! summary: Returns the coefficients of the terms
+!
+! Returns a copy of the coefficient of each term.
+! The order matches the rows of the array that `GetDegree` returns.
+! If `obj` is not initiated, the result has size zero.
+!
+! Returns:
+!   ans : REAL(DFP), ALLOCATABLE - coefficients, size is the number of terms
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/GetCoeff_test_1.F90)
+!
+! See also: [[Polynomial3D_:GetDegree]]
 
 INTERFACE
   MODULE PURE FUNCTION func_GetCoeff(obj) RESULT(ans)
     CLASS(Polynomial3D_), INTENT(IN) :: obj
+    !! the polynomial
     REAL(DFP), ALLOCATABLE :: ans(:)
+    !! coefficient of each term
   END FUNCTION func_GetCoeff
 END INTERFACE
 
@@ -453,20 +708,36 @@ END INTERFACE
 !                                                        GetOrder@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 July 2022
-! summary: Get the order of the polynomial
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-27
+! summary: Returns the order of the polynomial
 !
-!# Introduction
+! Returns the highest total degree among the terms.
+! The total degree of a term is the sum of its powers of `x`, `y`
+! and `z`.
+! If `obj` is not initiated, the result is zero.
 !
-! This function returns the order of polynomial, which is
+! Returns:
+!   ans : INTEGER(I4B) - order of the polynomial
 !
-! order = MAX( degree1+ degree2 )
+! Formula:
+!   $$ ans = \max_i (a_i + b_i + c_i) $$
+!
+! Here `a_i`, `b_i` and `c_i` are the powers of `x`, `y` and `z` in
+! term `i`.
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/GetOrder_test_1.F90)
+!
+! See also: [[Polynomial3D_:GetDegree]]
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION func_GetOrder(obj) RESULT(ans)
     CLASS(Polynomial3D_), INTENT(IN) :: obj
+    !! the polynomial
     INTEGER(I4B) :: ans
+    !! order of the polynomial
   END FUNCTION func_GetOrder
 END INTERFACE
 
@@ -474,15 +745,28 @@ END INTERFACE
 !                                                          Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 Aug 2022
-! summary: Display the content of Polynomial3D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-18
+! summary: Prints a polynomial with a message
+!
+! Prints the message `msg`, then the text of the polynomial.
+! The text is the one that `GetDisplayString` returns.
+! If `unitno` is absent, the output goes to the standard output.
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial3D/examples/Display_test_1.F90)
+!
+! See also: [[Polynomial3D_:GetDisplayString]]
 
 INTERFACE
   MODULE SUBROUTINE func_Display(obj, msg, unitno)
     CLASS(Polynomial3D_), INTENT(IN) :: obj
+    !! the polynomial to print
     CHARACTER(LEN=*), INTENT(IN) :: msg
+    !! message printed before the polynomial
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output, default is the standard output
   END SUBROUTINE func_Display
 END INTERFACE
 
