@@ -39,11 +39,37 @@ CONTAINS
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-10
-! summary: Capillary model factory
+! summary: Create a capillary model from its name
+!
+! This function allocates a capillary model and returns a pointer to it.
+! The name is not case sensitive.
+!
+! The supported names are:
+!
+! - `"VanGenuchtenMualem"`, which gives a `VanGenuchtenMualemModel_`,
+! - `"Gardner"`, which gives a `GardnerModel_`.
+!
+! @warning
+! The names `"VanGenuchtenBurdine"` and `"BrooksCorey"` are not
+! implemented yet.
+! An unknown name does not allocate a model, so the result stays
+! unassociated.
+! In debug builds, these cases raise an error.
+! @endwarning
+!
+! The caller owns the allocated model.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/CapillaryModelFactory_test_1.F90)
+!
+! See also: [[VanGenuchtenMualemModel_]], [[GardnerModel_]]
 
 FUNCTION CapillaryModelFactory(name) RESULT(ans)
   CHARACTER(*), INTENT(IN) :: name
+  !! name of the model
   CLASS(AbstractCapillaryModel_), POINTER :: ans
+  !! pointer to the new model
 
   CHARACTER(:), ALLOCATABLE :: astr
 #ifdef DEBUG_VER
