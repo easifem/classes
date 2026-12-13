@@ -1,0 +1,12 @@
+# Input file for ImportFromToml_test_2 (SDAlgorithm1_).
+
+# upper case names, no sub table: alpha = 0.5, dt given
+[algo]
+methodName = "ALPHAMETHOD"
+forceEvaluation = "Evaluate"
+dt = 0.5
+
+# sub table named after methodName, without alpha: alpha = 0.5
+[algo2]
+methodName = "alphaMethod"
+[algo2.alphaMethod]

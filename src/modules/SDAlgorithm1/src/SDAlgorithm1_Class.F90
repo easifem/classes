@@ -42,10 +42,10 @@ PUBLIC :: SDAlgorithm1_
 !
 ! $$ M \dot{u} + K u = F $$
 !
-! A method routine (`AlphaMethod`) or `ImportFromToml` sets only the
-! parameters. `Initiate(dt)` computes the coefficients, and they already
-! contain the time step size `dt`. Call `Initiate` again whenever `dt`
-! changes. The kernel uses the coefficients as they are:
+! A method routine (`AlphaMethod`) or `ImportFromToml` sets the
+! parameters and computes no coefficients. `Initiate(dt)` computes them,
+! and they already contain the time step size `dt`. Call `Initiate` again
+! whenever `dt` changes. The kernel takes the coefficients as they are:
 !
 ! ```
 ! T   = tanmat(1) M + tanmat(2) K
@@ -75,12 +75,12 @@ PUBLIC :: SDAlgorithm1_
 ! backward Euler method. The method is unconditionally stable for
 ! `alpha >= 1/2`.
 !
-! The force of the balance is obtained in one of two ways
-! (`forceEvaluation`):
+! The kernel can get the force of the balance in one of two ways. The
+! component `forceEvaluation` selects the way:
 !
 ! - `"I"`, interpolate (default): `F(t_f) = (1 - alpha) F(n) +
 !   alpha F(n+1)`, so `rhs_f1 = 1 - alpha` and `rhs_f2 = alpha`. The
-!   kernel needs only the forces at `tn` and `t(n+1)`.
+!   kernel needs the forces at `tn` and `t(n+1)` and nothing else.
 ! - `"E"`, evaluate: the kernel evaluates the force at `t_f`, see
 !   [[obj_GetForceTime]], and passes it as `F(n+1)`. Then `rhs_f1 = 0`
 !   and `rhs_f2 = 1`.
@@ -187,8 +187,9 @@ END TYPE SDAlgorithm1_
 ! date: 2025-11-06
 ! summary: Set the parameters of the alpha method
 !
-! The routine resets the object and stores `alpha`. It does not compute
-! the coefficients; call `Initiate(dt)` afterwards.
+! The routine resets the object and stores `alpha`. The reset also sets
+! `forceEvaluation` back to `"I"` (interpolate). It does not compute the
+! coefficients, so call `Initiate(dt)` afterwards.
 !
 ! The alpha method is the generalized trapezoidal method, see
 ! [[SDAlgorithm1_]]. `alpha = 1/2` is the Crank-Nicolson method, and
@@ -247,9 +248,16 @@ END INTERFACE
 ! It also sets `forceTime = alpha`, stores `dt`, sets the zero flags and
 ! marks the object as initiated.
 !
+! @note
+! `dt` must be positive. In debug mode the routine raises an error in
+! three cases. These are a non-positive `dt`, an `alpha` outside
+! `0 < alpha <= 1`, and an unknown method name.
+! @endnote
+!
 ! Examples
 !
-! - [test 1](|classes|SDAlgorithm1/examples/AlphaMethod_test_1.F90)
+! - [test 1](|classes|SDAlgorithm1/examples/Initiate_test_1.F90)
+!   coefficients for several `alpha` values, and a time loop
 !
 ! See also: [[obj_IsInitiated]], [[obj_GetForceTime]]
 
@@ -300,11 +308,11 @@ END INTERFACE
 ! the first letter is used, and the case does not matter. It marks the
 ! object as not initiated, so call `Initiate(dt)` again.
 !
-! With interpolate, the kernel passes the forces at `tn` and `t(n+1)`,
-! and the weights are `rhs_f1 = 1 - forceTime` and
-! `rhs_f2 = forceTime`. With evaluate, the kernel passes the force at
-! `GetForceTime(tn)` as `F(n+1)`, and the weights are `rhs_f1 = 0` and
-! `rhs_f2 = 1`.
+! With interpolate, the kernel passes the forces at `tn` and `t(n+1)`.
+! The weights are `rhs_f1 = 1 - forceTime` and `rhs_f2 = forceTime`.
+!
+! With evaluate, the kernel passes the force at `GetForceTime(tn)` as
+! `F(n+1)`. The weights are `rhs_f1 = 0` and `rhs_f2 = 1`.
 !
 ! Examples
 !
@@ -366,11 +374,11 @@ END INTERFACE
 ! @endnote
 !
 ! Returns:
-!   ans : REAL(DFP) - force time tn + forceTime dt
+!   ans : REAL(DFP) - force time `tn + forceTime * dt`
 !
 ! Examples
 !
-! - [test 1](|classes|SDAlgorithm1/examples/SetForceEvaluation_test_1.F90)
+! - [test 1](|classes|SDAlgorithm1/examples/GetForceTime_test_1.F90)
 !
 ! See also: [[obj_SetForceEvaluation]]
 
@@ -394,12 +402,14 @@ END INTERFACE
 ! summary: Set the zero flags from the coefficients
 !
 ! The routine sets each `*_zero` flag to true where the matching
-! coefficient is zero. A kernel can skip the terms with a zero
-! coefficient. `Initiate` calls it.
+! coefficient is zero, within a small tolerance. A kernel can skip the
+! terms with a zero coefficient. `Initiate` calls it.
+!
+! Call it yourself only after you change a coefficient by hand.
 !
 ! Examples
 !
-! - [test 1](|classes|SDAlgorithm1/examples/AlphaMethod_test_1.F90)
+! - [test 1](|classes|SDAlgorithm1/examples/MakeZeros_test_1.F90)
 !
 ! See also: [[obj_Initiate]]
 
@@ -418,8 +428,9 @@ END INTERFACE
 ! date: 2025-11-06
 ! summary: Display the content
 !
-! The routine displays the parameters, the coefficients and their zero
-! flags.
+! The routine prints `msg` first. Then it prints the parameters, the
+! coefficients and their zero flags, one per line, each with its name.
+! It prints to `unitno`, or to the screen if `unitno` is absent.
 !
 ! Examples
 !
@@ -445,11 +456,14 @@ END INTERFACE
 ! summary: Reset parameters and coefficients
 !
 ! The routine sets all parameters and coefficients to their default
-! values and marks the object as not initiated.
+! values and marks the object as not initiated. The defaults are
+! `name = "ALPH"`, `alpha = 0.5`, `forceEvaluation = "I"` and
+! `forceTime = 1`. All other values become zero, and all zero flags
+! become true.
 !
 ! Examples
 !
-! - [test 1](|classes|SDAlgorithm1/examples/AlphaMethod_test_1.F90)
+! - [test 1](|classes|SDAlgorithm1/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -494,6 +508,9 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm1/examples/ImportFromToml_test_1.F90)
+!   with `dt` and an `alpha` value
+! - [test 2](|classes|SDAlgorithm1/examples/ImportFromToml_test_2.F90)
+!   with upper case names and a missing `alpha`
 !
 ! See also: [[obj_AlphaMethod]], [[obj_Initiate]]
 
@@ -520,6 +537,9 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm1/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|SDAlgorithm1/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, &
