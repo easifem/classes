@@ -51,34 +51,25 @@ CHARACTER(*), PARAMETER :: modName = "PrismH1LagrangeFE_Class"
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: PrismH1LagrangeFE finite element interfaces
+! summary: Lagrange H1 finite element on a prism
 !
-! Extends PrismH1FE_ without introducing additional data components. Inherits
-! the initialization state and basis options and overrides the operations
-! listed below. Some declared operations are WIP placeholders and report
-! under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1FE.md. Pointer factories transfer ownership to their caller.
-! Reset a target with its DEALLOCATE binding, then free owned allocations with
-! intrinsic DEALLOCATE. The declared FiniteElementDeallocate vector helpers
-! currently lack implementations.
+! `PrismH1LagrangeFE_` extends `PrismH1FE_`. It adds no data components.
+! It inherits the quadrature and interpolation-point bindings of
+! `PrismH1FE_`. It adds the bindings for the shape data and the order.
+!
+! @note
+! All the bindings of this type and of `PrismH1FE_` are placeholders.
+! They do nothing, and in DEBUG mode they raise an under-development
+! error.
+! @endnote
+!
+! The pointer function `PrismH1LagrangeFEPointer` allocates an empty
+! object. The caller owns it. To free it, call its `DEALLOCATE` binding
+! and then the intrinsic `DEALLOCATE`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE PrismH1LagrangeFE_Class, ONLY: NewFE => PrismH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_EmptyConstructor_test_1.F90)
 !
 TYPE, EXTENDS(PrismH1FE_) :: PrismH1LagrangeFE_
 CONTAINS
@@ -98,14 +89,18 @@ END TYPE PrismH1LagrangeFE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Nullable PrismH1LagrangeFE pointer wrapper
+! summary: Pointer wrapper for `PrismH1LagrangeFE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! The wrapper holds one pointer to a `PrismH1LagrangeFE_` object.
+! The pointer is null at first.
+!
+! Use the wrapper to build arrays of pointers. It does not own its
+! target. The caller must keep an owning reference. The caller must
+! also free the target.
 !
 TYPE :: PrismH1LagrangeFEPointer_
   CLASS(PrismH1LagrangeFE_), POINTER :: ptr => NULL()
+  !! Pointer to the element object. It is null at first.
 END TYPE PrismH1LagrangeFEPointer_
 
 !----------------------------------------------------------------------------
@@ -114,33 +109,20 @@ END TYPE PrismH1LagrangeFEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Allocate an uninitialized finite element target
+! summary: Allocate an empty element and return a pointer to it
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! This function allocates a new `PrismH1LagrangeFE_` object. It does not
+! initiate the object.
+!
+! The caller owns the allocation. To free it, call the `DEALLOCATE`
+! binding of the object, then the intrinsic `DEALLOCATE` on the pointer.
 !
 ! Returns:
-! ans : TYPE(PrismH1LagrangeFE_) - Allocated finite element target returned to
-! the caller.
+! ans : TYPE(PrismH1LagrangeFE_) - pointer to the new element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE PrismH1LagrangeFE_Class, ONLY: NewFE => PrismH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_EmptyConstructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -157,39 +139,24 @@ END INTERFACE PrismH1LagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Configured pointer constructor (WIP)
+! summary: Allocate a configured element and return a pointer (WIP)
 !
-! This overload is declared but its implementation is a WIP placeholder rather
-! than a configured constructor. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This function should allocate an element and set its order,
+! interpolation points and quadrature rule. It should then return a
+! pointer to the element. It is not implemented yet.
+!
+! @note
+! The function is a placeholder. It does not allocate `ans`, so the
+! returned pointer is undefined. In DEBUG mode it raises an
+! under-development error.
+! @endnote
 !
 ! Returns:
-! ans : TYPE(PrismH1LagrangeFE_) - Allocated finite element target returned to
-! the caller.
+! ans : TYPE(PrismH1LagrangeFE_) - pointer to the new element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE PrismH1LagrangeFE_Class, ONLY: NewFE => PrismH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE(order=2_I4B, nsd=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, quadratureOrder=[6_I4B])
-! CALL OK(ASSOCIATED(ptr), "Configured constructor allocates a target")
-! CALL OK(ptr%isInit, "Target is initialized")
-! CALL OK(ptr%opt%GetTotalDOF() == 9_I4B, &
-!   "Constructor establishes quadratic DOFs")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_Constructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -235,37 +202,20 @@ END INTERFACE PrismH1LagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Declared vector cleanup overload without an implementation
+! summary: Deallocate a vector of elements (not implemented)
 !
-! This public FiniteElementDeallocate overload is declared but has no matching
-! implementation in the active submodule for this class. Calls fail to link
-! against the installed library. The example demonstrates both declared
-! cleanup overloads; it is retained as a regression test for the missing
-! implementation.
+! This overload is meant to reset and deallocate an allocatable vector
+! of `PrismH1LagrangeFE_` objects. It is declared as a generic overload
+! of `FiniteElementDeallocate`.
+!
+! @warning
+! The procedure has no implementation in the submodule. A call fails at
+! link time.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE PrismH1LagrangeFE_Class, ONLY: Wrapper_ => PrismH1LagrangeFEPointer_
-! USE PrismH1LagrangeFE_Class, ONLY: ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
-!
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_Deallocate_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -282,37 +232,20 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-09
-! summary: Declared vector cleanup overload without an implementation
+! summary: Deallocate a vector of pointer wrappers (not implemented)
 !
-! This public FiniteElementDeallocate overload is declared but has no matching
-! implementation in the active submodule for this class. Calls fail to link
-! against the installed library. The example demonstrates both declared
-! cleanup overloads; it is retained as a regression test for the missing
-! implementation.
+! This overload is meant to release a vector of
+! `PrismH1LagrangeFEPointer_` wrappers. It is declared as a generic
+! overload of `FiniteElementDeallocate`.
+!
+! @warning
+! The procedure has no implementation in the submodule. A call fails at
+! link time.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE PrismH1LagrangeFE_Class, ONLY: Wrapper_ => PrismH1LagrangeFEPointer_
-! USE PrismH1LagrangeFE_Class, ONLY: ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
-!
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_Deallocate_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -329,33 +262,19 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Local Elem Shape Data (WIP)
+! summary: Get the shape data on the reference element (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to compute the shape data of the element at the
+! quadrature points `quad`. It is not implemented yet.
+!
+! @note
+! The routine is a placeholder. It does not change `elemsd`. In DEBUG
+! mode it raises an under-development error.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL OK(shapes%nips > 0_I4B, "Local shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_GetLocalElemShapeData_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -376,30 +295,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Set Order (WIP)
+! summary: Set the polynomial order of the element (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to set the approximation order of the element.
+! It is not implemented yet.
+!
+! @note
+! The routine is a placeholder. It does not change `obj`. In DEBUG mode
+! it raises an under-development error.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-!
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%SetOrder(order=1_I4B)
-! CALL OK(obj%opt%GetTotalDOF() > 0_I4B, "SetOrder establishes DOFs")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_SetOrder_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -414,7 +322,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
     !! Anisotropic approximation orders by reference direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell approximation degrees; counts and broadcasting follow BasisOpt_.
+    !! Cell approximation degrees; counts and broadcasting follow `BasisOpt_`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
     !! Facet approximation degrees; three rows and one column per facet.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
@@ -436,35 +344,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Global Elem Shape Data (WIP)
+! summary: Get the shape data mapped to a physical element (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to compute the shape data of the element in
+! physical coordinates. It is not implemented yet.
+!
+! @note
+! The routine is a placeholder. It does not change `elemsd`. In DEBUG
+! mode it raises an under-development error.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes, geometry
-! REAL(DFP) :: xij(3, 8)
-!
-! ! This operation is currently a WIP placeholder.
-! xij = 0.0_DFP
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, geoelemsd=geometry, xij=xij)
-! CALL OK(shapes%nips > 0_I4B, "Mapped shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_GetGlobalElemShapeData_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 

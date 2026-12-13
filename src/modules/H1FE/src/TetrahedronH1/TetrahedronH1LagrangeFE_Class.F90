@@ -47,33 +47,16 @@ PUBLIC :: TetrahedronH1LagrangeFEPointer
 ! date: 2026-10-29
 ! summary: TetrahedronH1LagrangeFE finite element interfaces
 !
-! Extends TetrahedronH1FE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Some declared operations are WIP placeholders and
-! report under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1FE.md. Pointer factories transfer ownership to their caller.
-! Reset a target with its DEALLOCATE binding, then free owned allocations with
-! intrinsic DEALLOCATE. The declared FiniteElementDeallocate vector helpers
-! currently lack implementations.
+! H1 Lagrange finite element on a tetrahedron.
+! It extends `TetrahedronH1FE_` and adds no data components.
+! It overrides `GetLocalElemShapeData`, `GetGlobalElemShapeData` and
+! `SetOrder`. These three routines are placeholders and are not
+! implemented yet. In DEBUG mode each one raises an "under development"
+! error.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE TetrahedronH1LagrangeFE_Class, ONLY: FE_ => TetrahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE TetrahedronH1LagrangeFE_Class, ONLY: &
-!   NewFE => TetrahedronH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_EmptyConstructor_test_1.F90)
 !
 TYPE, EXTENDS(TetrahedronH1FE_) :: TetrahedronH1LagrangeFE_
 CONTAINS
@@ -95,12 +78,14 @@ END TYPE TetrahedronH1LagrangeFE_
 ! date: 2026-10-29
 ! summary: Nullable TetrahedronH1LagrangeFE pointer wrapper
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Holds a pointer to a `TetrahedronH1LagrangeFE_`. It is useful for
+! arrays of pointers.
+! The wrapper does not own its target. Keep another reference to the
+! target if you must deallocate it.
 !
 TYPE :: TetrahedronH1LagrangeFEPointer_
   CLASS(TetrahedronH1LagrangeFE_), POINTER :: ptr => NULL()
+  !! pointer to the element; null by default
 END TYPE TetrahedronH1LagrangeFEPointer_
 
 !----------------------------------------------------------------------------
@@ -109,34 +94,22 @@ END TYPE TetrahedronH1LagrangeFEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Allocate an uninitialized finite element target
+! summary: Allocates an empty `TetrahedronH1LagrangeFE_` and returns a pointer
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new `TetrahedronH1LagrangeFE_` and returns a pointer to it.
+! The element is not initiated.
+!
+! @note
+! The caller owns the pointer. Call `ans%DEALLOCATE()` to reset the
+! element. Then free it with the intrinsic `DEALLOCATE`.
+! @endnote
 !
 ! Returns:
-! ans : TYPE(TetrahedronH1LagrangeFE_) - Allocated finite element target
-! returned to the caller.
+!   ans : TYPE(TetrahedronH1LagrangeFE_), POINTER - the new element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE TetrahedronH1LagrangeFE_Class, ONLY: FE_ => TetrahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE TetrahedronH1LagrangeFE_Class, ONLY: &
-!   NewFE => TetrahedronH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_EmptyConstructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -153,33 +126,20 @@ END INTERFACE TetrahedronH1LagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Local Elem Shape Data (WIP)
+! summary: Gets the shape data in the reference element (placeholder)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It is not implemented yet.
+! It does not change `elemsd`.
+! In DEBUG mode it raises an "under development" error.
+!
+! @note
+! The test below calls the placeholder. It fails until the routine is
+! implemented.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE TetrahedronH1LagrangeFE_Class, ONLY: FE_ => TetrahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL OK(shapes%nips > 0_I4B, "Local shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_GetLocalElemShapeData_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -200,30 +160,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Set Order (WIP)
+! summary: Sets the polynomial order of the element (placeholder)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It is not implemented yet.
+! It does not change the order of `obj`.
+! In DEBUG mode it raises an "under development" error.
+!
+! @note
+! The test below calls the placeholder. It fails until the routine is
+! implemented.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE TetrahedronH1LagrangeFE_Class, ONLY: FE_ => TetrahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-!
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%SetOrder(order=1_I4B)
-! CALL OK(obj%opt%GetTotalDOF() > 0_I4B, "SetOrder establishes DOFs")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_SetOrder_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -238,7 +188,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
     !! Anisotropic approximation orders by reference direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell approximation degrees; counts and broadcasting follow BasisOpt_.
+    !! Cell approximation degrees; counts and broadcasting follow `BasisOpt_`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
     !! Facet approximation degrees; three rows and one column per facet.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
@@ -260,35 +210,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Global Elem Shape Data (WIP)
+! summary: Gets the shape data in the physical element (placeholder)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It is not implemented yet.
+! It does not change `elemsd`.
+! In DEBUG mode it raises an "under development" error.
+!
+! @note
+! The test below calls the placeholder. It fails until the routine is
+! implemented.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE TetrahedronH1LagrangeFE_Class, ONLY: FE_ => TetrahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes, geometry
-! REAL(DFP) :: xij(3, 8)
-!
-! ! This operation is currently a WIP placeholder.
-! xij = 0.0_DFP
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, geoelemsd=geometry, xij=xij)
-! CALL OK(shapes%nips > 0_I4B, "Mapped shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_GetGlobalElemShapeData_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 

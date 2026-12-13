@@ -43,34 +43,25 @@ PUBLIC :: TetrahedronH1FEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: TetrahedronH1FE finite element interfaces
+! summary: Abstract H1 finite element on a tetrahedron
 !
-! Extends AbstractFE_ without introducing additional data components. Inherits
-! the initialization state and basis options and overrides the operations
-! listed below. This type is abstract; use a concrete Lagrange or hierarchical
-! extension. Some declared operations are WIP placeholders and report
-! under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1FE.md.
+! This type is the base of the tetrahedron H1 elements. It adds no data
+! components to [[AbstractFE_]]. It declares the quadrature and
+! interpolation point bindings for a tetrahedron.
+!
+! The type is abstract. Use `TetrahedronH1LagrangeFE_` or
+! `TetrahedronH1HierarchicalFE_` instead.
+!
+! @warning
+! All bindings of this type are placeholders. They do nothing. In a
+! DEBUG build they raise an "under development" error.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE TetrahedronH1LagrangeFE_Class, ONLY: FE_ => TetrahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_BaseGetQuadraturePoints_test_1.F90)
 !
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%GetQuadraturePoints(quad)
-! CALL OK(obj%GetTotalQuadraturePoints() > 0_I4B, "Quadrature populated")
-! END PROGRAM main
-!```
-!
+! See also: [[AbstractFE_]]
 TYPE, ABSTRACT, EXTENDS(AbstractFE_) :: TetrahedronH1FE_
 CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetQuadraturePoints => &
@@ -99,14 +90,16 @@ END TYPE TetrahedronH1FE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Nullable TetrahedronH1FE pointer wrapper
+! summary: Pointer wrapper for `TetrahedronH1FE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Holds one pointer, `ptr`, to a `TetrahedronH1FE_` object. Use it to
+! build arrays of pointers to elements of different types.
+!
+! The wrapper does not own its target. Deallocate the target yourself.
 !
 TYPE :: TetrahedronH1FEPointer_
   CLASS(TetrahedronH1FE_), POINTER :: ptr => NULL()
+  !! Pointer to the element; null at start
 END TYPE TetrahedronH1FEPointer_
 
 !----------------------------------------------------------------------------
@@ -115,31 +108,18 @@ END TYPE TetrahedronH1FEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-05
-! summary: Get Quadrature Points (WIP)
+! summary: Gets the quadrature points of the tetrahedron (placeholder)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! Intended to return the quadrature points of the reference tetrahedron.
+!
+! @warning
+! This routine is not implemented. It leaves `quad` unchanged. In a DEBUG
+! build it raises an "under development" error.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE TetrahedronH1LagrangeFE_Class, ONLY: FE_ => TetrahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%GetQuadraturePoints(quad)
-! CALL OK(obj%GetTotalQuadraturePoints() > 0_I4B, "Quadrature populated")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_BaseGetQuadraturePoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -148,7 +128,7 @@ INTERFACE
     CLASS(TetrahedronH1FE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Quadrature points on the reference tetrahedron. Not set yet.
   END SUBROUTINE obj_GetQuadraturePoints
 END INTERFACE
 
@@ -158,33 +138,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-05
-! summary: Get Facet Quadrature Points (WIP)
+! summary: Gets the quadrature points on a tetrahedron facet (placeholder)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! Intended to return the quadrature points on one facet of the reference
+! tetrahedron. A facet of a tetrahedron is a triangle. The points would
+! come in two forms, in cell and in facet coordinates.
+!
+! @warning
+! This routine is not implemented. It leaves `quad` and `facetQuad`
+! unchanged. In a DEBUG build it raises an "under development" error.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE TetrahedronH1LagrangeFE_Class, ONLY: FE_ => TetrahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, &
-!   "Facet quadrature populated")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_BaseGetFacetQuadraturePoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -194,11 +161,11 @@ INTERFACE
     CLASS(TetrahedronH1FE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Facet points in reference tetrahedron coordinates. Not set yet.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
-    !! Corresponding quadrature points in facet reference coordinates.
+    !! The same points in facet reference coordinates. Not set yet.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Local facet number, starting from 1.
   END SUBROUTINE obj_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -208,30 +175,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set Quadrature Order (WIP)
+! summary: Sets the quadrature order of the tetrahedron (placeholder)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! Intended to set the order of the quadrature rule, either as one array
+! `order` or as one value for each direction.
+!
+! @warning
+! This routine is not implemented. It changes nothing. In a DEBUG build it
+! raises an "under development" error.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE TetrahedronH1LagrangeFE_Class, ONLY: FE_ => TetrahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! INTEGER(I4B) :: orders(3)
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%SetQuadratureOrder(order1=4_I4B)
-! CALL obj%GetParam(quadratureOrder=orders)
-! CALL OK(orders(1) == 4_I4B, "Quadrature order set")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_BaseSetQuadratureOrder_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -240,16 +196,13 @@ INTERFACE
     CLASS(TetrahedronH1FE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order(:)
-    !! Quadrature accuracy array or directional scalar value.
+    !! Quadrature orders, one for each direction. Not used yet.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order1
-    !! Polynomial degree; scalar or directional input as declared in direction
-    !! 1.
+    !! Quadrature order in direction 1. Not used yet.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order2
-    !! Polynomial degree; scalar or directional input as declared in direction
-    !! 2.
+    !! Quadrature order in direction 2. Not used yet.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order3
-    !! Polynomial degree; scalar or directional input as declared in direction
-    !! 3.
+    !! Quadrature order in direction 3. Not used yet.
   END SUBROUTINE obj_SetQuadratureOrder
 END INTERFACE
 
@@ -259,30 +212,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set Quadrature Type (WIP)
+! summary: Sets the quadrature type of the tetrahedron (placeholder)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! Intended to set the type of the quadrature rule, either as one array
+! `quadratureType` or as one value for each direction.
+!
+! @warning
+! This routine is not implemented. It changes nothing. In a DEBUG build it
+! raises an "under development" error.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE TetrahedronH1LagrangeFE_Class, ONLY: FE_ => TetrahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! INTEGER(I4B) :: types(3)
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%SetQuadratureType(quadratureType1=1_I4B)
-! CALL obj%GetParam(quadratureType=types)
-! CALL OK(types(1) == 1_I4B, "Quadrature type set")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_BaseSetQuadratureType_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -292,13 +234,13 @@ INTERFACE
     CLASS(TetrahedronH1FE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
-    !! Quadrature rule type codes by reference direction.
+    !! Quadrature type codes, one for each direction. Not used yet.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType1
-    !! Quadrature rule type codes by reference direction in direction 1.
+    !! Quadrature type code in direction 1. Not used yet.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType2
-    !! Quadrature rule type codes by reference direction in direction 2.
+    !! Quadrature type code in direction 2. Not used yet.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType3
-    !! Quadrature rule type codes by reference direction in direction 3.
+    !! Quadrature type code in direction 3. Not used yet.
   END SUBROUTINE obj_SetQuadratureType
 END INTERFACE
 
@@ -308,35 +250,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-09-05
-! summary: Get Total Interpolation Points (WIP)
+! summary: Gets the number of interpolation points (placeholder)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! Intended to return the number of interpolation points of a tetrahedron
+! for the given polynomial order and point type.
+!
+! @warning
+! This function is not implemented. It does not set `ans`, so do not use
+! the result. In a DEBUG build it raises an "under development" error.
+! @endwarning
 !
 ! Returns:
-! ans : INTEGER(I4B) - Number of interpolation points for the requested degree
-! and point type.
+!   ans : INTEGER(I4B) - number of interpolation points
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE TetrahedronH1LagrangeFE_Class, ONLY: FE_ => TetrahedronH1LagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! INTEGER(I4B) :: count
-!
-! ! Topology operation is currently a WIP placeholder.
-! count = obj%GetTotalInterpolationPoints( &
-!   order=[1_I4B], ipType=[TypeInterpolationOpt%Equidistance])
-! CALL OK(count > 0_I4B, "Interpolation point count")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_BaseGetTotalInterpolationPoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -346,11 +275,12 @@ INTERFACE
     CLASS(TetrahedronH1FE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), INTENT(IN) :: order(:)
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial orders of the points. Not used yet.
     INTEGER(I4B), INTENT(IN) :: ipType(:)
-    !! Interpolation point type code; use TypeInterpolationOpt constants.
+    !! Interpolation point type codes, from `TypeInterpolationOpt`. Not
+    !! used yet.
     INTEGER(I4B) :: ans
-    !! Number of interpolation points for the requested degree and point type.
+    !! Number of interpolation points.
   END FUNCTION obj_GetTotalInterpolationPoints
 END INTERFACE
 
@@ -360,35 +290,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-05
-! summary: Get Interpolation Points (WIP)
+! summary: Gets the interpolation points of a tetrahedron (placeholder)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It is not implemented yet.
+! It does not fill `ans`, `nrow` or `ncol`.
+! In DEBUG mode it raises an "under development" error.
+!
+! @note
+! The test below calls the placeholder. It fails until the routine is
+! implemented.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE TetrahedronH1LagrangeFE_Class, ONLY: FE_ => TetrahedronH1LagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! REAL(DFP) :: xij(3, 4), points(3, 27)
-! INTEGER(I4B) :: nrow, ncol
-!
-! ! Topology operation is currently a WIP placeholder.
-! xij = 0.0_DFP
-! CALL obj%GetInterpolationPoints(xij=xij, ans=points, &
-!   nrow=nrow, ncol=ncol, order=[1_I4B], &
-!   ipType=[TypeInterpolationOpt%Equidistance])
-! CALL OK(ncol > 0_I4B, "Interpolation coordinates populated")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_BaseGetInterpolationPoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 

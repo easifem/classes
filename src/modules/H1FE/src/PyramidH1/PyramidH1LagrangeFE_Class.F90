@@ -51,45 +51,33 @@ CHARACTER(*), PARAMETER :: modName = "PyramidH1LagrangeFE_Class"
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: PyramidH1LagrangeFE finite element interfaces
+! summary: Lagrange H1 finite element on a pyramid
 !
-! Extends PyramidH1FE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Some declared operations are WIP placeholders and
-! report under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1FE.md. Pointer factories transfer ownership to their caller.
-! Reset a target with its DEALLOCATE binding, then free owned allocations with
-! intrinsic DEALLOCATE. The declared FiniteElementDeallocate vector helpers
-! currently lack implementations.
+! This type extends `PyramidH1FE_`. It adds no data components. It
+! inherits the initialization state and the basis options of the parent.
+!
+! The type overrides three bindings: `GetLocalElemShapeData`,
+! `GetGlobalElemShapeData` and `SetOrder`. All three are placeholders.
+! In DEBUG mode they raise an under-development error.
+!
+! The pointer constructors `PyramidH1LagrangeFEPointer` return a new
+! target. The caller owns it. To free it, call its `DEALLOCATE` binding
+! and then the intrinsic `DEALLOCATE`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE PyramidH1LagrangeFE_Class, ONLY: NewFE => PyramidH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_EmptyConstructor_test_1.F90)
 !
 TYPE, EXTENDS(PyramidH1FE_) :: PyramidH1LagrangeFE_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetLocalElemShapeData => &
     obj_GetLocalElemShapeData
-  !! Get Local Elem Shape Data (WIP).
+  !! Get local element shape data (WIP).
   PROCEDURE, PUBLIC, PASS(obj) :: GetGlobalElemShapeData => &
     obj_GetGlobalElemShapeData
-  !! Get Global Elem Shape Data (WIP).
+  !! Get global element shape data (WIP).
   PROCEDURE, PUBLIC, PASS(obj) :: SetOrder => obj_SetOrder
-  !! Set Order (WIP).
+  !! Set the order (WIP).
 END TYPE PyramidH1LagrangeFE_
 
 !----------------------------------------------------------------------------
@@ -100,12 +88,15 @@ END TYPE PyramidH1LagrangeFE_
 ! date: 2026-10-29
 ! summary: Nullable PyramidH1LagrangeFE pointer wrapper
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! This type holds one pointer to a `PyramidH1LagrangeFE_` object. It lets
+! you build arrays of pointers.
+!
+! The pointer `ptr` is null at the start. The wrapper does not own its
+! target. Keep another reference to the target if you must deallocate it.
 !
 TYPE :: PyramidH1LagrangeFEPointer_
   CLASS(PyramidH1LagrangeFE_), POINTER :: ptr => NULL()
+  !! Pointer to the finite element. It is null at the start.
 END TYPE PyramidH1LagrangeFEPointer_
 
 !----------------------------------------------------------------------------
@@ -114,40 +105,27 @@ END TYPE PyramidH1LagrangeFEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Allocate an uninitialized finite element target
+! summary: Allocate an empty pyramid Lagrange finite element
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! This function allocates a new `PyramidH1LagrangeFE_` object. It does
+! not initiate the object.
+!
+! The caller owns the result. To free it, call its `DEALLOCATE` binding
+! and then the intrinsic `DEALLOCATE`.
 !
 ! Returns:
-! ans : TYPE(PyramidH1LagrangeFE_) - Allocated finite element target returned
-! to the caller.
+! ans : TYPE(PyramidH1LagrangeFE_), POINTER - the new object
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE PyramidH1LagrangeFE_Class, ONLY: NewFE => PyramidH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_EmptyConstructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE PyramidH1LagrangeFEPointer
   MODULE FUNCTION obj_PyramidH1LagrangeFEPointer1() RESULT(ans)
     TYPE(PyramidH1LagrangeFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! New finite element object, not initiated.
   END FUNCTION obj_PyramidH1LagrangeFEPointer1
 END INTERFACE PyramidH1LagrangeFEPointer
 
@@ -157,39 +135,23 @@ END INTERFACE PyramidH1LagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Configured pointer constructor (WIP)
+! summary: Construct a pyramid Lagrange finite element from options (WIP)
 !
-! This overload is declared but its implementation is a WIP placeholder rather
-! than a configured constructor. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This function is a placeholder. It should allocate and initiate a
+! `PyramidH1LagrangeFE_` object from the options. Today it does neither.
+! In DEBUG mode it raises an under-development error.
+! The result `ans` is not allocated.
+!
+! @note
+! The dummy arguments are not used by the current implementation.
+! @endnote
 !
 ! Returns:
-! ans : TYPE(PyramidH1LagrangeFE_) - Allocated finite element target returned
-! to the caller.
+! ans : TYPE(PyramidH1LagrangeFE_), POINTER - the new object
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE PyramidH1LagrangeFE_Class, ONLY: NewFE => PyramidH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE(order=2_I4B, nsd=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, quadratureOrder=[6_I4B])
-! CALL OK(ASSOCIATED(ptr), "Configured constructor allocates a target")
-! CALL OK(ptr%isInit, "Target is initialized")
-! CALL OK(ptr%opt%GetTotalDOF() == 9_I4B, &
-!   "Constructor establishes quadratic DOFs")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_Constructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -199,33 +161,33 @@ INTERFACE PyramidH1LagrangeFEPointer
     quadratureType, quadratureOrder, quadratureAlpha, quadratureBeta, &
     quadratureLambda) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: order
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial order of the element.
     INTEGER(I4B), INTENT(IN) :: nsd
-    !! Physical spatial dimension of the finite element.
+    !! Spatial dimension of the element.
     INTEGER(I4B), INTENT(IN) :: ipType
-    !! Interpolation point type code; use TypeInterpolationOpt constants.
+    !! Interpolation point type. Use the `TypeInterpolationOpt` constants.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: basisType(:)
-    !! Polynomial basis type code(s); use TypePolynomialOpt constants.
+    !! Polynomial basis types. Use the `TypePolynomialOpt` constants.
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha(:)
-    !! Jacobi alpha parameters by reference direction.
+    !! Jacobi `alpha` parameters, one for each reference direction.
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta(:)
-    !! Jacobi beta parameters by reference direction.
+    !! Jacobi `beta` parameters, one for each reference direction.
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda(:)
-    !! Ultraspherical parameters by reference direction.
+    !! Ultraspherical `lambda` parameters, one for each reference direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(3)
-    !! Cell orientation data; conventions depend on element topology.
+    !! Orientation of the cell.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
-    !! Quadrature rule type codes by reference direction.
+    !! Quadrature types, one for each reference direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder(:)
-    !! Quadrature accuracy orders by reference direction.
+    !! Quadrature orders, one for each reference direction.
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha(:)
-    !! Quadrature Jacobi alpha parameters by direction.
+    !! Jacobi `alpha` parameters of the quadrature, one for each direction.
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta(:)
-    !! Quadrature Jacobi beta parameters by direction.
+    !! Jacobi `beta` parameters of the quadrature, one for each direction.
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda(:)
-    !! Quadrature ultraspherical parameters by direction.
+    !! Ultraspherical parameters of the quadrature, one for each direction.
     TYPE(PyramidH1LagrangeFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! New finite element object. It is not set by the current code.
   END FUNCTION obj_PyramidH1LagrangeFEPointer2
 END INTERFACE PyramidH1LagrangeFEPointer
 
@@ -235,44 +197,26 @@ END INTERFACE PyramidH1LagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Declared vector cleanup overload without an implementation
+! summary: Deallocate a vector of pyramid Lagrange finite elements
 !
-! This public FiniteElementDeallocate overload is declared but has no matching
-! implementation in the active submodule for this class. Calls fail to link
-! against the installed library. The example demonstrates both declared
-! cleanup overloads; it is retained as a regression test for the missing
-! implementation.
+! This overload of `FiniteElementDeallocate` is meant to reset each
+! element of `obj` and then deallocate `obj`.
+!
+! @warning
+! The procedure is declared but has no implementation in the submodule.
+! A call fails at link time.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE PyramidH1LagrangeFE_Class, ONLY: Wrapper_ => PyramidH1LagrangeFEPointer_
-! USE PyramidH1LagrangeFE_Class, ONLY: ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
-!
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_Deallocate_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Vector(obj)
     TYPE(PyramidH1LagrangeFE_), ALLOCATABLE :: obj(:)
-    !! Allocatable finite element value vector to reset and deallocate.
+    !! Vector of finite elements to reset and deallocate.
   END SUBROUTINE Deallocate_Vector
 END INTERFACE FiniteElementDeallocate
 
@@ -282,44 +226,26 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-09
-! summary: Declared vector cleanup overload without an implementation
+! summary: Deallocate a vector of pyramid Lagrange element pointers
 !
-! This public FiniteElementDeallocate overload is declared but has no matching
-! implementation in the active submodule for this class. Calls fail to link
-! against the installed library. The example demonstrates both declared
-! cleanup overloads; it is retained as a regression test for the missing
-! implementation.
+! This overload of `FiniteElementDeallocate` is meant to deallocate the
+! vector `obj` of pointer wrappers. It does not free the targets.
+!
+! @warning
+! The procedure is declared but has no implementation in the submodule.
+! A call fails at link time.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE PyramidH1LagrangeFE_Class, ONLY: Wrapper_ => PyramidH1LagrangeFEPointer_
-! USE PyramidH1LagrangeFE_Class, ONLY: ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
-!
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_Deallocate_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
     TYPE(PyramidH1LagrangeFEPointer_), ALLOCATABLE :: obj(:)
-    !! Allocatable pointer-wrapper vector; target allocations are not freed.
+    !! Vector of pointer wrappers to deallocate. The targets stay allocated.
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE FiniteElementDeallocate
 
@@ -329,33 +255,20 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Local Elem Shape Data (WIP)
+! summary: Get local shape data on the pyramid (not implemented yet)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It does not compute any shape data.
+! In a DEBUG build it raises an "under development" error.
+! In other builds it does nothing, and `elemsd` stays unchanged.
+!
+! @note
+! Do not rely on `elemsd` after this call.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL OK(shapes%nips > 0_I4B, "Local shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_GetLocalElemShapeData_test_1.F90)
+!   shows the unsupported call
 !
 ! See also: [[AbstractFE_]]
 
@@ -376,30 +289,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Set Order (WIP)
+! summary: Set the approximation order of the pyramid (not implemented yet)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It does not change any order.
+! In a DEBUG build it raises an "under development" error.
+! In other builds it does nothing, and `obj` stays unchanged.
+!
+! @note
+! Do not rely on `obj` having an order after this call.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-!
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%SetOrder(order=1_I4B)
-! CALL OK(obj%opt%GetTotalDOF() > 0_I4B, "SetOrder establishes DOFs")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_SetOrder_test_1.F90)
+!   shows the unsupported call
 !
 ! See also: [[AbstractFE_]]
 
@@ -414,7 +317,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
     !! Anisotropic approximation orders by reference direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell approximation degrees; counts and broadcasting follow BasisOpt_.
+    !! Cell approximation degrees; counts and broadcasting follow `BasisOpt_`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
     !! Facet approximation degrees; three rows and one column per facet.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
@@ -436,35 +339,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Global Elem Shape Data (WIP)
+! summary: Get shape data in physical coordinates (not implemented yet)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It does not compute any shape data.
+! In a DEBUG build it raises an "under development" error.
+! In other builds it does nothing, and `elemsd` stays unchanged.
+!
+! @note
+! Do not rely on `elemsd` after this call.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes, geometry
-! REAL(DFP) :: xij(3, 8)
-!
-! ! This operation is currently a WIP placeholder.
-! xij = 0.0_DFP
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, geoelemsd=geometry, xij=xij)
-! CALL OK(shapes%nips > 0_I4B, "Mapped shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_GetGlobalElemShapeData_test_1.F90)
+!   shows the unsupported call
 !
 ! See also: [[AbstractFE_]]
 

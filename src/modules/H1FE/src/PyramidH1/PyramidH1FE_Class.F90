@@ -47,33 +47,19 @@ CHARACTER(*), PARAMETER :: modName = "PyramidH1FE_Class"
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: PyramidH1FE finite element interfaces
+! summary: Abstract H1 finite element on a pyramid
 !
-! Extends AbstractFE_ without introducing additional data components. Inherits
-! the initialization state and basis options and overrides the operations
-! listed below. This type is abstract; use a concrete Lagrange or hierarchical
-! extension. Some declared operations are WIP placeholders and report
-! under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1FE.md.
+! `PyramidH1FE_` extends `AbstractFE_`. It adds no data components. It
+! is abstract, so use a concrete extension such as `PyramidH1LagrangeFE_`.
+!
+! The type declares bindings for quadrature and interpolation points.
+! All of them are placeholders that are not implemented yet. In DEBUG
+! mode they raise an under-development error.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%GetQuadraturePoints(quad)
-! CALL OK(obj%GetTotalQuadraturePoints() > 0_I4B, "Quadrature populated")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_BaseGetQuadraturePoints_test_1.F90)
+! - [test 2](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_BaseGetFacetQuadraturePoints_test_1.F90)
 !
 TYPE, ABSTRACT, EXTENDS(AbstractFE_) :: PyramidH1FE_
 CONTAINS
@@ -103,14 +89,18 @@ END TYPE PyramidH1FE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Nullable PyramidH1FE pointer wrapper
+! summary: Pointer wrapper for `PyramidH1FE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! The wrapper holds one polymorphic pointer to a `PyramidH1FE_` object.
+! The pointer is null at first. Use the wrapper to build arrays of
+! pointers.
+!
+! The wrapper does not own its target. The caller must keep an owning
+! reference and free the target.
 !
 TYPE :: PyramidH1FEPointer_
   CLASS(PyramidH1FE_), POINTER :: ptr => NULL()
+  !! Pointer to the element object. It is null at first.
 END TYPE PyramidH1FEPointer_
 
 !----------------------------------------------------------------------------
@@ -119,40 +109,28 @@ END TYPE PyramidH1FEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-05
-! summary: Get Quadrature Points (WIP)
+! summary: Get quadrature points of the cell (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to return the quadrature points of the pyramid.
+! It is not implemented yet.
+!
+! @note
+! The routine is a placeholder. It leaves all its arguments unchanged.
+! In DEBUG mode it raises an under-development error.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%GetQuadraturePoints(quad)
-! CALL OK(obj%GetTotalQuadraturePoints() > 0_I4B, "Quadrature populated")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_BaseGetQuadraturePoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetQuadraturePoints(obj, quad)
     CLASS(PyramidH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Pyramid element.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Quadrature points of the cell. Not changed.
   END SUBROUTINE obj_GetQuadraturePoints
 END INTERFACE
 
@@ -162,33 +140,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-05
-! summary: Get Facet Quadrature Points (WIP)
+! summary: Get quadrature points of a facet (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to return the quadrature points of one face of
+! the pyramid. It is not implemented yet.
+!
+! @note
+! The routine is a placeholder. It leaves all its arguments unchanged.
+! In DEBUG mode it raises an under-development error.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, &
-!   "Facet quadrature populated")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_BaseGetFacetQuadraturePoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -196,13 +160,13 @@ INTERFACE
   MODULE SUBROUTINE obj_GetFacetQuadraturePoints(obj, quad, facetQuad, &
                                                  localFaceNumber)
     CLASS(PyramidH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Pyramid element.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Quadrature points of the cell. Not changed.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
-    !! Corresponding quadrature points in facet reference coordinates.
+    !! Quadrature points of the face. Not changed.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Local face number, counted from 1. Not used.
   END SUBROUTINE obj_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -212,48 +176,33 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set Quadrature Order (WIP)
+! summary: Set the quadrature order of the pyramid element (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It does not set anything yet.
+! In DEBUG mode it raises an under-development error.
+!
+! @note
+! The dummy arguments are not used by the current implementation.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! INTEGER(I4B) :: orders(3)
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%SetQuadratureOrder(order1=4_I4B)
-! CALL obj%GetParam(quadratureOrder=orders)
-! CALL OK(orders(1) == 4_I4B, "Quadrature order set")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_BaseSetQuadratureOrder_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetQuadratureOrder(obj, order, order1, order2, order3)
     CLASS(PyramidH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order(:)
-    !! Quadrature accuracy array or directional scalar value.
+    !! Quadrature orders, one for each reference direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order1
-    !! Polynomial degree; scalar or directional input as declared in direction
-    !! 1.
+    !! Quadrature order in direction 1.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order2
-    !! Polynomial degree; scalar or directional input as declared in direction
-    !! 2.
+    !! Quadrature order in direction 2.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order3
-    !! Polynomial degree; scalar or directional input as declared in direction
-    !! 3.
+    !! Quadrature order in direction 3.
   END SUBROUTINE obj_SetQuadratureOrder
 END INTERFACE
 
@@ -263,30 +212,18 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set Quadrature Type (WIP)
+! summary: Set the quadrature type of the pyramid element (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It does not set anything yet.
+! In DEBUG mode it raises an under-development error.
+!
+! @note
+! The dummy arguments are not used by the current implementation.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! INTEGER(I4B) :: types(3)
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%SetQuadratureType(quadratureType1=1_I4B)
-! CALL obj%GetParam(quadratureType=types)
-! CALL OK(types(1) == 1_I4B, "Quadrature type set")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_BaseSetQuadratureType_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -294,15 +231,15 @@ INTERFACE
   MODULE SUBROUTINE obj_SetQuadratureType( &
     obj, quadratureType, quadratureType1, quadratureType2, quadratureType3)
     CLASS(PyramidH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
-    !! Quadrature rule type codes by reference direction.
+    !! Quadrature types, one for each reference direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType1
-    !! Quadrature rule type codes by reference direction in direction 1.
+    !! Quadrature type in direction 1.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType2
-    !! Quadrature rule type codes by reference direction in direction 2.
+    !! Quadrature type in direction 2.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType3
-    !! Quadrature rule type codes by reference direction in direction 3.
+    !! Quadrature type in direction 3.
   END SUBROUTINE obj_SetQuadratureType
 END INTERFACE
 
@@ -312,35 +249,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-09-05
-! summary: Get Total Interpolation Points (WIP)
+! summary: Get the number of interpolation points of the pyramid (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This function is a placeholder. It does not compute the number yet.
+! In DEBUG mode it raises an under-development error.
+! The result `ans` is not assigned.
+!
+! @note
+! The dummy arguments are not used by the current implementation.
+! @endnote
 !
 ! Returns:
-! ans : INTEGER(I4B) - Number of interpolation points for the requested degree
-! and point type.
+! ans : INTEGER(I4B) - number of interpolation points
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! INTEGER(I4B) :: count
-!
-! ! Topology operation is currently a WIP placeholder.
-! count = obj%GetTotalInterpolationPoints( &
-!   order=[1_I4B], ipType=[TypeInterpolationOpt%Equidistance])
-! CALL OK(count > 0_I4B, "Interpolation point count")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_BaseGetTotalInterpolationPoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -348,13 +272,13 @@ INTERFACE
   MODULE FUNCTION obj_GetTotalInterpolationPoints( &
     obj, order, ipType) RESULT(ans)
     CLASS(PyramidH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     INTEGER(I4B), INTENT(IN) :: order(:)
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial orders, one for each reference direction.
     INTEGER(I4B), INTENT(IN) :: ipType(:)
-    !! Interpolation point type code; use TypeInterpolationOpt constants.
+    !! Interpolation point types. Use the `TypeInterpolationOpt` constants.
     INTEGER(I4B) :: ans
-    !! Number of interpolation points for the requested degree and point type.
+    !! Number of interpolation points.
   END FUNCTION obj_GetTotalInterpolationPoints
 END INTERFACE
 
@@ -364,35 +288,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-05
-! summary: Get Interpolation Points (WIP)
+! summary: Get the interpolation points of the pyramid (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It does not compute any points yet.
+! In DEBUG mode it raises an under-development error.
+! The arguments `ans`, `nrow` and `ncol` are not assigned.
+!
+! @note
+! The dummy arguments are not used by the current implementation.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE PyramidH1LagrangeFE_Class, ONLY: FE_ => PyramidH1LagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! REAL(DFP) :: xij(3, 5), points(3, 27)
-! INTEGER(I4B) :: nrow, ncol
-!
-! ! Topology operation is currently a WIP placeholder.
-! xij = 0.0_DFP
-! CALL obj%GetInterpolationPoints(xij=xij, ans=points, &
-!   nrow=nrow, ncol=ncol, order=[1_I4B], &
-!   ipType=[TypeInterpolationOpt%Equidistance])
-! CALL OK(ncol > 0_I4B, "Interpolation coordinates populated")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1LagrangeFE_BaseGetInterpolationPoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -400,25 +308,25 @@ INTERFACE
   MODULE SUBROUTINE obj_GetInterpolationPoints( &
     obj, xij, ans, nrow, ncol, order, ipType, alpha, beta, lambda)
     CLASS(PyramidH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry-node coordinates; coordinate directions are rows.
+    !! Coordinates of the element nodes, one node in each column.
     REAL(DFP), INTENT(INOUT) :: ans(:, :)
-    !! Coordinate output; use ans(1:nrow,1:ncol); supply enough buffer space.
+    !! Interpolation points. Only `ans(1:nrow, 1:ncol)` is meaningful.
     INTEGER(I4B), INTENT(OUT) :: nrow
-    !! Number of active coordinate rows written to ans.
+    !! Number of rows written to `ans`.
     INTEGER(I4B), INTENT(OUT) :: ncol
-    !! Number of active coordinate columns written to ans.
+    !! Number of columns written to `ans`.
     INTEGER(I4B), INTENT(IN) :: order(:)
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial orders, one for each reference direction.
     INTEGER(I4B), INTENT(IN) :: ipType(:)
-    !! Interpolation point type code; use TypeInterpolationOpt constants.
+    !! Interpolation point types. Use the `TypeInterpolationOpt` constants.
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha(:)
-    !! Jacobi alpha parameters by reference direction.
+    !! Jacobi `alpha` parameters, one for each reference direction.
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta(:)
-    !! Jacobi beta parameters by reference direction.
+    !! Jacobi `beta` parameters, one for each reference direction.
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda(:)
-    !! Ultraspherical parameters by reference direction.
+    !! Ultraspherical `lambda` parameters, one for each reference direction.
   END SUBROUTINE obj_GetInterpolationPoints
 END INTERFACE
 

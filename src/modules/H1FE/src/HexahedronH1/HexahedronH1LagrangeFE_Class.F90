@@ -53,34 +53,29 @@ CHARACTER(*), PARAMETER :: modName = "HexahedronH1LagrangeFE_Class"
 ! date: 2026-10-29
 ! summary: HexahedronH1LagrangeFE finite element interfaces
 !
-! Extends HexahedronH1FE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Some declared operations are WIP placeholders and
-! report under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1FE.md. Pointer factories transfer ownership to their caller.
-! Reset a target with its DEALLOCATE binding, then free owned allocations with
-! intrinsic DEALLOCATE. The declared FiniteElementDeallocate vector helpers
-! currently lack implementations.
+! Lagrange finite element on a hexahedron (H1 conforming).
+! It extends [[HexahedronH1FE_]] and adds no data components.
+! It inherits the state and basis options of the parent type.
+!
+! The type overrides three bindings: `GetLocalElemShapeData`,
+! `GetGlobalElemShapeData` and `SetOrder`.
+! None of them is implemented yet.
+!
+! @warning
+! In a DEBUG build, the three overridden bindings raise an
+! under-development error. In other builds they do nothing.
+! @endwarning
+!
+! Use `HexahedronH1LagrangeFEPointer` to allocate an object.
+! The caller owns the allocation.
+! To free it, call its `DEALLOCATE` binding, then the intrinsic
+! `DEALLOCATE`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE HexahedronH1LagrangeFE_Class, ONLY: FE_ => HexahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE HexahedronH1LagrangeFE_Class, ONLY: &
-!   NewFE => HexahedronH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - [test 1](|classes|H1FE/examples/Hexahedron/HexahedronH1LagrangeFE_EmptyConstructor_test_1.F90)
 !
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
-!
+! See also: [[HexahedronH1FE_]], [[AbstractFE_]]
 TYPE, EXTENDS(HexahedronH1FE_) :: HexahedronH1LagrangeFE_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetLocalElemShapeData => &
@@ -101,12 +96,15 @@ END TYPE HexahedronH1LagrangeFE_
 ! date: 2026-10-29
 ! summary: Nullable HexahedronH1LagrangeFE pointer wrapper
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Wraps a pointer to [[HexahedronH1LagrangeFE_]], so that you can build
+! arrays of pointers.
+! The wrapper does not own its target.
+! Keep an owning reference to free the target later.
 !
+! See also: [[HexahedronH1LagrangeFE_]]
 TYPE :: HexahedronH1LagrangeFEPointer_
   CLASS(HexahedronH1LagrangeFE_), POINTER :: ptr => NULL()
+  !! Pointer to the finite element; null by default.
 END TYPE HexahedronH1LagrangeFEPointer_
 
 !----------------------------------------------------------------------------
@@ -117,34 +115,21 @@ END TYPE HexahedronH1LagrangeFEPointer_
 ! date: 2024-07-12
 ! summary: Allocate an uninitialized finite element target
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new, uninitialized `HexahedronH1LagrangeFE_` object.
+! It does not initiate the object.
+!
+! The caller owns the allocation.
+! To free it, call the `DEALLOCATE` binding of the object, then the
+! intrinsic `DEALLOCATE` on the pointer.
 !
 ! Returns:
-! ans : TYPE(HexahedronH1LagrangeFE_) - Allocated finite element target
-! returned to the caller.
+!   ans : TYPE(HexahedronH1LagrangeFE_) - pointer to the new object
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE HexahedronH1LagrangeFE_Class, ONLY: FE_ => HexahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE HexahedronH1LagrangeFE_Class, ONLY: &
-!   NewFE => HexahedronH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - [test 1](|classes|H1FE/examples/Hexahedron/HexahedronH1LagrangeFE_EmptyConstructor_test_1.F90)
 !
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[HexahedronH1LagrangeFE_]]
 
 INTERFACE HexahedronH1LagrangeFEPointer
   MODULE FUNCTION obj_HexahedronH1LagrangeFEPointer1() RESULT(ans)
@@ -161,40 +146,25 @@ END INTERFACE HexahedronH1LagrangeFEPointer
 ! date: 2024-06-24
 ! summary: Configured pointer constructor (WIP)
 !
-! This overload is declared but its implementation is a WIP placeholder rather
-! than a configured constructor. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! Should allocate and initiate a `HexahedronH1LagrangeFE_` object from
+! the given order, point type, basis and quadrature options.
+! This is not implemented yet.
+!
+! In a DEBUG build, it raises an under-development error.
+! In other builds, it does nothing and `ans` stays undefined.
+!
+! @warning
+! Do not use `ans`. The routine never allocates it.
+! @endwarning
 !
 ! Returns:
-! ans : TYPE(HexahedronH1LagrangeFE_) - Allocated finite element target
-! returned to the caller.
+!   ans : TYPE(HexahedronH1LagrangeFE_) - pointer; undefined for now
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE HexahedronH1LagrangeFE_Class, ONLY: FE_ => HexahedronH1LagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE HexahedronH1LagrangeFE_Class, ONLY: &
-!   NewFE => HexahedronH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - [test 1](|classes|H1FE/examples/Hexahedron/HexahedronH1LagrangeFE_Constructor_test_1.F90)
 !
-! ptr => NewFE(order=2_I4B, nsd=3_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, quadratureOrder=[6_I4B])
-! CALL OK(ASSOCIATED(ptr), "Configured constructor allocates a target")
-! CALL OK(ptr%isInit, "Target is initialized")
-! CALL OK(ptr%opt%GetTotalDOF() == 9_I4B, &
-!   "Constructor establishes quadratic DOFs")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[HexahedronH1LagrangeFE_]]
 
 INTERFACE HexahedronH1LagrangeFEPointer
   MODULE FUNCTION obj_HexahedronH1LagrangeFEPointer2( &
@@ -238,40 +208,21 @@ END INTERFACE HexahedronH1LagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Declared vector cleanup overload without an implementation
+! summary: Deallocates a vector of `HexahedronH1LagrangeFE_` objects
 !
-! This public FiniteElementDeallocate overload is declared but has no matching
-! implementation in the active submodule for this class. Calls fail to link
-! against the installed library. The example demonstrates both declared
-! cleanup overloads; it is retained as a regression test for the missing
-! implementation.
+! Should reset each element of `obj` and then deallocate the vector.
+! This is a specific procedure of the generic `FiniteElementDeallocate`.
+!
+! @warning
+! The submodule has no implementation of this procedure.
+! A call fails at link time.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE HexahedronH1LagrangeFE_Class, ONLY: FE_ => HexahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE HexahedronH1LagrangeFE_Class, ONLY: &
-!   Wrapper_ => HexahedronH1LagrangeFEPointer_
-! USE HexahedronH1LagrangeFE_Class, ONLY: ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
+! - [test 1](|classes|H1FE/examples/Hexahedron/HexahedronH1LagrangeFE_Deallocate_test_1.F90)
 !
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[Deallocate_Ptr_Vector]]
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Vector(obj)
@@ -286,40 +237,22 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-09
-! summary: Declared vector cleanup overload without an implementation
+! summary: Deallocates a vector of `HexahedronH1LagrangeFEPointer_`
 !
-! This public FiniteElementDeallocate overload is declared but has no matching
-! implementation in the active submodule for this class. Calls fail to link
-! against the installed library. The example demonstrates both declared
-! cleanup overloads; it is retained as a regression test for the missing
-! implementation.
+! Should deallocate the vector `obj` of pointer wrappers.
+! It would not free the targets of the pointers.
+! This is a specific procedure of the generic `FiniteElementDeallocate`.
+!
+! @warning
+! The submodule has no implementation of this procedure.
+! A call fails at link time.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE HexahedronH1LagrangeFE_Class, ONLY: FE_ => HexahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE HexahedronH1LagrangeFE_Class, ONLY: &
-!   Wrapper_ => HexahedronH1LagrangeFEPointer_
-! USE HexahedronH1LagrangeFE_Class, ONLY: ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
+! - [test 1](|classes|H1FE/examples/Hexahedron/HexahedronH1LagrangeFE_Deallocate_test_1.F90)
 !
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[Deallocate_Vector]]
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
@@ -334,35 +267,20 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Local Elem Shape Data (WIP)
+! summary: Gets the shape data on the reference hexahedron (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! Should fill `elemsd` with the shape functions and their derivatives
+! at the quadrature points `quad` of the reference element.
+! This is not implemented yet.
+!
+! In a DEBUG build, it raises an under-development error.
+! In other builds, it does nothing and leaves `elemsd` unchanged.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE HexahedronH1LagrangeFE_Class, ONLY: FE_ => HexahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
+! - [test 1](|classes|H1FE/examples/Hexahedron/HexahedronH1LagrangeFE_GetLocalElemShapeData_test_1.F90)
 !
-! ! This operation is currently a WIP placeholder.
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL OK(shapes%nips > 0_I4B, "Local shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[AbstractFE_:GetLocalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetLocalElemShapeData(obj, elemsd, quad)
@@ -381,32 +299,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Set Order (WIP)
+! summary: Sets the approximation order of the element (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! Should set the order of the element from `order`, or from the
+! separate cell, face and edge orders.
+! This is not implemented yet.
+!
+! In a DEBUG build, it raises an under-development error.
+! In other builds, it does nothing and leaves `obj` unchanged.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE HexahedronH1LagrangeFE_Class, ONLY: FE_ => HexahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
+! - [test 1](|classes|H1FE/examples/Hexahedron/HexahedronH1LagrangeFE_SetOrder_test_1.F90)
 !
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%SetOrder(order=1_I4B)
-! CALL OK(obj%opt%GetTotalDOF() > 0_I4B, "SetOrder establishes DOFs")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[AbstractFE_:SetOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetOrder( &
@@ -419,7 +325,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
     !! Anisotropic approximation orders by reference direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell approximation degrees; counts and broadcasting follow BasisOpt_.
+    !! Cell approximation degrees; counts and broadcasting follow `BasisOpt_`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
     !! Facet approximation degrees; three rows and one column per facet.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
@@ -441,37 +347,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Global Elem Shape Data (WIP)
+! summary: Gets the shape data on a physical hexahedron (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! Should map the shape data `elemsd` from the reference element to the
+! physical element with nodal coordinates `xij`.
+! The geometry shape data `geoelemsd` must be ready before the call.
+! This is not implemented yet.
+!
+! In a DEBUG build, it raises an under-development error.
+! In other builds, it does nothing and leaves `elemsd` unchanged.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE HexahedronH1LagrangeFE_Class, ONLY: FE_ => HexahedronH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes, geometry
-! REAL(DFP) :: xij(3, 8)
+! - [test 1](|classes|H1FE/examples/Hexahedron/HexahedronH1LagrangeFE_GetGlobalElemShapeData_test_1.F90)
 !
-! ! This operation is currently a WIP placeholder.
-! xij = 0.0_DFP
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, geoelemsd=geometry, xij=xij)
-! CALL OK(shapes%nips > 0_I4B, "Mapped shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[AbstractFE_:GetGlobalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetGlobalElemShapeData(obj, elemsd, xij, geoelemsd)

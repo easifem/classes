@@ -46,54 +46,53 @@ PUBLIC :: FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: OneDimLagrangeFE finite element interfaces
+! summary: One-dimensional Lagrange finite element
 !
-! Extends AbstractOneDimFE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Pointer factories transfer ownership to their
-! caller. Reset a target with its DEALLOCATE binding, then free owned
-! allocations with intrinsic DEALLOCATE.
+! `OneDimLagrangeFE_` is the Lagrange finite element on a line cell.
+! It extends `AbstractOneDimFE_` and adds no data components.
+! The initialization state and the basis options come from the parent.
+!
+! The type overrides the shape data evaluation and the sampling of
+! nodal DOF values.
+!
+! The pointer constructors `OneDimLagrangeFEPointer` give the caller
+! ownership of the new object.
+! Call the `DEALLOCATE` binding to reset such an object.
+! Then use the intrinsic `DEALLOCATE` to free it.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE OneDimLagrangeFE_Class, ONLY: FE_ => OneDimLagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE OneDimLagrangeFE_Class, ONLY: NewFE => OneDimLagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimLagrangeFE_EmptyConstructor_test_1.F90)
+!   empty pointer constructor
+! - [test 2](|classes|H1FE/examples/OneDim/OneDimLagrangeFE_Constructor_test_1.F90)
+!   configured pointer constructor
+! - [test 3](|classes|H1FE/examples/OneDim/OneDimLagrangeFE_ValueConstructor_test_1.F90)
+!   value constructor
 !
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
-!
+! See also: [[AbstractOneDimFE_]]
+
 TYPE, EXTENDS(AbstractOneDimFE_) :: OneDimLagrangeFE_
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: GetLocalElemShapeData => &
     obj_GetLocalElemShapeData
-  !! Evaluate reference cell shape data.
+  !! Evaluates the shape data on the reference line for a quadrature rule.
 
   PROCEDURE, PASS(obj) :: GetTimeDOFValueFromSTFunction => &
     obj_GetTimeDOFValueFromSTFunction
-  !! Sample one-dimensional nodal DOF values.
+  !! Samples nodal DOF values in time from a space-time function.
   PROCEDURE, PASS(obj) :: GetTimeDOFValueFromConstant => &
     obj_GetTimeDOFValueFromConstant
-  !! Sample one-dimensional nodal DOF values.
+  !! Samples nodal DOF values in time for a constant.
   PROCEDURE, PUBLIC, PASS(obj) :: GetDOFValueFromTimeFunction => &
     obj_GetDOFValueFromTimeFunction
-  !! Sample one-dimensional nodal DOF values.
+  !! Samples nodal DOF values from a function of time.
   PROCEDURE, PUBLIC, PASS(obj) :: GetDOFValueFromSpaceFunction => &
     obj_GetDOFValueFromSpaceFunction
-  !! Sample one-dimensional nodal DOF values.
+  !! Samples nodal DOF values from a function of space.
   PROCEDURE, PUBLIC, PASS(obj) :: GetDOFValueFromConstant => &
     obj_GetDOFValueFromConstant
-  !! Sample one-dimensional nodal DOF values.
+  !! Samples nodal DOF values for a constant.
 END TYPE OneDimLagrangeFE_
 
 !----------------------------------------------------------------------------
@@ -102,14 +101,25 @@ END TYPE OneDimLagrangeFE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Nullable OneDimLagrangeFE pointer wrapper
+! summary: Pointer wrapper for `OneDimLagrangeFE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! The wrapper holds one pointer to a `OneDimLagrangeFE_` object.
+! Use it to build arrays of pointers.
+! The pointer is null by default.
 !
+! The wrapper does not own its target.
+! Keep another reference to the target if you need to free it later.
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimLagrangeFE_Deallocate_test_1.F90)
+!   releases a vector of wrappers
+!
+! See also: [[OneDimLagrangeFE_]]
+
 TYPE :: OneDimLagrangeFEPointer_
   CLASS(OneDimLagrangeFE_), POINTER :: ptr => NULL()
+  !! Pointer to the finite element; null by default.
 END TYPE OneDimLagrangeFEPointer_
 
 !----------------------------------------------------------------------------
@@ -120,46 +130,27 @@ END TYPE OneDimLagrangeFEPointer_
 ! date: 2023-08-15
 ! summary: Evaluate reference cell shape data
 !
-! Delegates to obj%opt%Lagrange_GetLocalElemShapeData. Uses caller-prepared
-! quadrature to evaluate basis values, reference derivatives and weights. The
-! basis options may allocate or resize internal work arrays. Physical mapping
-! is performed separately.
+! Evaluates the Lagrange shape functions on the reference line.
+! The evaluation uses the quadrature points in `quad`.
+! The result in `elemsd` holds the basis values, their reference
+! derivatives and the quadrature weights.
+!
+! The mapping to the physical cell is a separate step.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE OneDimLagrangeFE_Class, ONLY: FE_ => OneDimLagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-!
-! CALL obj%Initiate(baseContinuity="H1", &
-!   baseInterpolation="Lagrange", order=2_I4B, &
-!   quadratureIsOrder=.TRUE., quadratureOrder=6_I4B)
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL OK(shapes%nns == 3_I4B, "Quadratic basis size")
-! CALL OK(shapes%nips > 0_I4B, "Nonempty quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimLagrangeFE_Shapes_test_1.F90)
 !
 ! See also: [[AbstractOneDimFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(OneDimLagrangeFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object, already initiated.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Shape data on the reference line, set on return.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Quadrature points on the reference line.
   END SUBROUTINE obj_GetLocalElemShapeData
 END INTERFACE
 
@@ -171,38 +162,27 @@ END INTERFACE
 ! date: 2024-07-12
 ! summary: Allocate an uninitialized finite element target
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new `OneDimLagrangeFE_` object and returns a pointer to it.
+! The object is not initiated.
+! Call `Initiate` on it before use.
+!
+! The caller owns the object.
+! Call its `DEALLOCATE` binding to reset it.
+! Then use the intrinsic `DEALLOCATE` to free it.
 !
 ! Returns:
-! ans : TYPE(OneDimLagrangeFE_) - Allocated finite element target returned to
-! the caller.
+!   ans : TYPE(OneDimLagrangeFE_) - pointer to the new object
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE OneDimLagrangeFE_Class, ONLY: FE_ => OneDimLagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE OneDimLagrangeFE_Class, ONLY: NewFE => OneDimLagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimLagrangeFE_EmptyConstructor_test_1.F90)
 !
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractOneDimFE_]]
+! See also: [[OneDimLagrangeFEPointer]]
 
 INTERFACE OneDimLagrangeFEPointer
   MODULE FUNCTION obj_OneDimLagrangeFEPointer1() RESULT(ans)
     TYPE(OneDimLagrangeFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! Pointer to the new, uninitiated object.
   END FUNCTION obj_OneDimLagrangeFEPointer1
 END INTERFACE OneDimLagrangeFEPointer
 
@@ -214,60 +194,43 @@ END INTERFACE OneDimLagrangeFEPointer
 ! date: 2024-06-24
 ! summary: Allocate and initialize a finite element target
 !
-! Allocates a new scalar lagrange finite element and calls its inherited
-! Initiate binding with the supplied configuration. The caller owns the
-! allocation and must reset and deallocate it when finished.
+! Allocates a new scalar Lagrange element and returns a pointer to it.
+! The element is initiated with the given continuity, interpolation point
+! type, polynomial basis type and order.
+!
+! The caller owns the element.
+! Call its `DEALLOCATE` binding to reset it.
+! Then use the intrinsic `DEALLOCATE` to free it.
 !
 ! Returns:
-! ans : TYPE(OneDimLagrangeFE_) - Allocated finite element target returned to
-! the caller.
+!   ans : TYPE(OneDimLagrangeFE_) - pointer to the new, initiated element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE OneDimLagrangeFE_Class, ONLY: FE_ => OneDimLagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE OneDimLagrangeFE_Class, ONLY: NewFE => OneDimLagrangeFEPointer
-! USE BaseType, ONLY: TypePolynomialOpt
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimLagrangeFE_Constructor_test_1.F90)
 !
-! ptr => NewFE(baseContinuity="H1", order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   basisType=TypePolynomialOpt%Monomial)
-! CALL OK(ASSOCIATED(ptr), "Configured constructor allocates a target")
-! CALL OK(ptr%isInit, "Target is initialized")
-! CALL OK(ptr%GetOrder() == 2_I4B, "Constructor order")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractOneDimFE_]]
+! See also: [[OneDimLagrangeFE]]
 
 INTERFACE OneDimLagrangeFEPointer
   MODULE FUNCTION obj_OneDimLagrangeFEPointer2( &
     baseContinuity, ipType, basisType, order, alpha, beta, lambda) &
     RESULT(ans)
     CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! Continuity family name passed to the one-dimensional basis options.
+    !! Continuity of the basis, for example `"H1"`.
     INTEGER(I4B), INTENT(IN) :: ipType
-    !! Interpolation point type code; use TypeInterpolationOpt constants.
+    !! Interpolation point type; use the `TypeInterpolationOpt` constants.
     INTEGER(I4B), INTENT(IN) :: basisType
-    !! Polynomial basis type code(s); use TypePolynomialOpt constants.
+    !! Polynomial basis type; use the `TypePolynomialOpt` constants.
     INTEGER(I4B), INTENT(IN) :: order
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial order of the element.
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
-    !! Jacobi alpha parameters by reference direction.
+    !! Jacobi parameter `alpha`, used by Jacobi-type bases.
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta
-    !! Jacobi beta parameters by reference direction.
+    !! Jacobi parameter `beta`, used by Jacobi-type bases.
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda
-    !! Ultraspherical parameters by reference direction.
+    !! Ultraspherical parameter `lambda`, used by ultraspherical bases.
     TYPE(OneDimLagrangeFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! Pointer to the new, initiated element.
   END FUNCTION obj_OneDimLagrangeFEPointer2
 END INTERFACE OneDimLagrangeFEPointer
 
@@ -279,58 +242,41 @@ END INTERFACE OneDimLagrangeFEPointer
 ! date: 2024-06-24
 ! summary: Construct a one-dimensional Lagrange value
 !
-! Returns a scalar OneDimLagrangeFE_ initialized with the supplied continuity,
-! polynomial degree, interpolation-point type and polynomial basis. Optional
-! alpha, beta and lambda are passed to Initiate.
+! Returns a scalar Lagrange element as a value.
+! The element is initiated with the given continuity, interpolation point
+! type, polynomial basis type and order.
+!
+! Call the `DEALLOCATE` binding of the result when you finish with it.
 !
 ! Returns:
-! ans : TYPE(OneDimLagrangeFE_) - Initialized finite element value.
+!   ans : TYPE(OneDimLagrangeFE_) - the initiated element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE OneDimLagrangeFE_Class, ONLY: FE_ => OneDimLagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE OneDimLagrangeFE_Class, ONLY: NewValue => OneDimLagrangeFE
-! USE BaseType, ONLY: TypePolynomialOpt
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimLagrangeFE_ValueConstructor_test_1.F90)
 !
-!
-! obj = NewValue(baseContinuity="H1", order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   basisType=TypePolynomialOpt%Monomial)
-! CALL OK(obj%isInit, "Value constructor initializes the object")
-! CALL OK(obj%GetOrder() == 2_I4B, "Value constructor order")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractOneDimFE_]]
+! See also: [[OneDimLagrangeFEPointer]]
 
 INTERFACE OneDimLagrangeFE
   MODULE FUNCTION obj_OneDimLagrangeFE( &
     baseContinuity, ipType, basisType, order, alpha, beta, lambda) &
     RESULT(ans)
     CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! Continuity family name passed to the one-dimensional basis options.
+    !! Continuity of the basis, for example `"H1"`.
     INTEGER(I4B), INTENT(IN) :: ipType
-    !! Interpolation point type code; use TypeInterpolationOpt constants.
+    !! Interpolation point type; use the `TypeInterpolationOpt` constants.
     INTEGER(I4B), INTENT(IN) :: basisType
-    !! Polynomial basis type code(s); use TypePolynomialOpt constants.
+    !! Polynomial basis type; use the `TypePolynomialOpt` constants.
     INTEGER(I4B), INTENT(IN) :: order
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial order of the element.
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
-    !! Jacobi alpha parameters by reference direction.
+    !! Jacobi parameter `alpha`, used by Jacobi-type bases.
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta
-    !! Jacobi beta parameters by reference direction.
+    !! Jacobi parameter `beta`, used by Jacobi-type bases.
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda
-    !! Ultraspherical parameters by reference direction.
+    !! Ultraspherical parameter `lambda`, used by ultraspherical bases.
     TYPE(OneDimLagrangeFE_) :: ans
-    !! Initialized finite element value.
+    !! The initiated element.
   END FUNCTION obj_OneDimLagrangeFE
 END INTERFACE OneDimLagrangeFE
 
@@ -342,39 +288,20 @@ END INTERFACE OneDimLagrangeFE
 ! date: 2024-06-24
 ! summary: Reset and deallocate a finite element value vector
 !
-! If allocated, calls DEALLOCATE on each element, then deallocates the value
-! array. An unallocated array is accepted.
+! Resets every element of `obj` and then frees the array.
+! It calls the `DEALLOCATE` binding of each element.
+! If `obj` is not allocated, nothing happens.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE OneDimLagrangeFE_Class, ONLY: FE_ => OneDimLagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE OneDimLagrangeFE_Class, ONLY: Wrapper_ => OneDimLagrangeFEPointer_
-! USE OneDimLagrangeFE_Class, ONLY: ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimLagrangeFE_Deallocate_test_1.F90)
 !
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractOneDimFE_]]
+! See also: [[Deallocate_Ptr_Vector]]
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Vector(obj)
     TYPE(OneDimLagrangeFE_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Allocatable finite element value vector to reset and deallocate.
+    !! Vector of elements; it is not allocated on return.
   END SUBROUTINE Deallocate_Vector
 END INTERFACE FiniteElementDeallocate
 
@@ -386,40 +313,26 @@ END INTERFACE FiniteElementDeallocate
 ! date: 2023-09-09
 ! summary: Reset and detach a finite element pointer vector
 !
-! If allocated, resets each associated target, nullifies its wrapper and
-! deallocates the wrapper array. Target allocations are not freed. Keep an
-! owning reference when an allocated target must subsequently be deallocated.
+! Resets the targets of a vector of pointer wrappers and frees the vector.
+! For each wrapper whose `ptr` is associated, it calls the `DEALLOCATE`
+! binding of the target and then nullifies `ptr`.
+! If `obj` is not allocated, nothing happens.
+!
+! @note
+! The targets themselves are not freed.
+! Use the intrinsic `DEALLOCATE` on them if you own them.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE OneDimLagrangeFE_Class, ONLY: FE_ => OneDimLagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE OneDimLagrangeFE_Class, ONLY: Wrapper_ => OneDimLagrangeFEPointer_
-! USE OneDimLagrangeFE_Class, ONLY: ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimLagrangeFE_Deallocate_test_1.F90)
 !
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractOneDimFE_]]
+! See also: [[Deallocate_Vector]]
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
     TYPE(OneDimLagrangeFEPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Allocatable pointer-wrapper vector; target allocations are not freed.
+    !! Vector of pointer wrappers; it is not allocated on return.
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE FiniteElementDeallocate
 
@@ -429,74 +342,23 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-02
-! summary: Sample one-dimensional nodal DOF values
+! summary: DOF values of the constant one in time
 !
-! Evaluates nodal coefficients directly; no mass-matrix projection is
-! performed. For function sampling, prepare interpolation storage first with
-! GetLocalElemShapeData. Writes the unit value one to each selected
-! coefficient. onlyFaceBubble selects the max(elemsd%nns-2,0) interior
-! entries; otherwise returns elemsd%nns entries. times, massMat, ipiv,
-! funcValue and icompo are not used. The optional onlyFaceBubble is currently
-! read directly, so examples supply it explicitly.
+! Returns the DOF values of the constant function one. Each returned
+! value is `1.0`.
+!
+! If `onlyFaceBubble` is true, it returns only the interior DOFs. That
+! gives `MAX(elemsd%nns - 2, 0)` values. Otherwise it returns
+! `elemsd%nns` values. `tsize` is the number of values written to `ans`.
+!
+! @note
+! Pass `onlyFaceBubble` explicitly. The routine reads it without
+! checking whether it is present.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE OneDimLagrangeFE_Class, ONLY: FE_ => OneDimLagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-! TYPE(UserFunction_) :: func
-! REAL(DFP) :: ans(3), massMat(3, 3), samples(10)
-! INTEGER(I4B) :: ipiv(3), tsize
-!
-! CALL obj%Initiate(baseContinuity="H1", baseInterpolation="Lagrange", &
-!   ipType=TypeInterpolationOpt%Equidistance, order=2_I4B, &
-!   quadratureIsOrder=.TRUE., quadratureOrder=6_I4B)
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL func%Initiate(NAME="constant", returnType=TypeFEVariableOpt%scalar, &
-!   argType=TypeFEVariableOpt%space, numArgs=1_I4B, numReturns=1_I4B)
-! CALL func%SetScalarConstantVal(val=2.0_DFP)
-! CALL obj%GetDOFValueFromConstant(elemsd=shapes, times=[0.0_DFP, 1.0_DFP], &
-!   ans=ans, tsize=tsize, massMat=massMat, ipiv=ipiv, funcValue=samples, &
-!   onlyFaceBubble=.FALSE.)
-! CALL OK(tsize == 3_I4B .AND. ALL(ans == 1.0_DFP), "Constant spatial DOFs")
-! CALL obj%GetTimeDOFValue(elemsd=shapes, times=[0.0_DFP, 1.0_DFP], &
-!   ans=ans, tsize=tsize, massMat=massMat, ipiv=ipiv, funcValue=samples, &
-!   onlyFaceBubble=.TRUE.)
-! CALL OK(tsize == 1_I4B .AND. ans(1) == 1.0_DFP, "Interior time DOF")
-! CALL obj%GetDOFValueFromSpaceFunction(elemsd=shapes, &
-!   x=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 2.0_DFP) < 1.0E-10_DFP), "Spatial samples")
-! CALL obj%GetDOFValueFromTimeFunction(elemsd=shapes, &
-!   times=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 2.0_DFP) < 1.0E-10_DFP), "Temporal samples")
-! CALL func%DEALLOCATE()
-! CALL func%Initiate(NAME="space_time", &
-!   returnType=TypeFEVariableOpt%scalar, argType=TypeFEVariableOpt%space, &
-!   numArgs=4_I4B, numReturns=1_I4B)
-! CALL func%SetScalarConstantVal(val=3.0_DFP)
-! CALL obj%GetTimeDOFValue(elemsd=shapes, x=[0.0_DFP, 0.0_DFP, 0.0_DFP], &
-!   nsd=3_I4B, times=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 3.0_DFP) < 1.0E-10_DFP), "Space-time samples")
-! CALL func%DEALLOCATE()
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/OneDim/GetDOFValueFromConstant_test_1.F90)
 !
 ! See also: [[AbstractOneDimFE_]]
 
@@ -507,25 +369,23 @@ INTERFACE
     CLASS(OneDimLagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Shape data of the element. `elemsd%nns` is the number of nodes.
     REAL(DFP), INTENT(IN) :: times(:)
-    !! Time interval endpoints; SIZE(times) = 2.
+    !! Not used.
     REAL(DFP), INTENT(INOUT) :: ans(:)
-    !! DOF coefficient buffer; active entries or ranges are returned
-    !! separately.
+    !! DOF values. The first `tsize` entries are set.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Number of coefficients written to ans.
+    !! Number of values written to `ans`.
     REAL(DFP), INTENT(INOUT) :: massMat(:, :)
-    !! Caller-owned mass-matrix workspace for projection-based overloads.
+    !! Not used.
     INTEGER(I4B), INTENT(INOUT) :: ipiv(:)
-    !! Pivot workspace for projection-based overloads.
+    !! Not used.
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
-    !! Caller-owned sample workspace; size must fit the active quadrature.
+    !! Not used.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
-    !! If true, return only interior spatial DOFs; see method description.
+    !! If true, return only the interior DOFs. Pass it explicitly.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
-    !! Optional vector component index where supported; scalar paths ignore
-    !! it.
+    !! Not used.
   END SUBROUTINE obj_GetTimeDOFValueFromConstant
 END INTERFACE
 
@@ -535,74 +395,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-01
-! summary: Sample one-dimensional nodal DOF values
+! summary: DOF values of a space-time function in time
 !
-! Evaluates nodal coefficients directly; no mass-matrix projection is
-! performed. For function sampling, prepare interpolation storage first with
-! GetLocalElemShapeData. Samples a scalar space-time function at time
-! interpolation points mapped to times(1:2), holding the spatial point x
-! fixed. Function argument count determines where time is placed in the
-! four-entry argument buffer. onlyFaceBubble skips the two endpoint DOFs. nsd,
-! massMat, ipiv, funcValue and icompo are currently unused.
+! Returns the DOF values of a space-time function for the time direction
+! of the element. The spatial point is fixed. Each DOF is the function
+! value at the time of one interpolation point.
+!
+! The function `func` has `n` arguments. The last one is time. The first
+! `n - 1` are space coordinates. The routine reads them from
+! `x(1:n - 1)`. It supports at most four arguments.
+!
+! An interpolation point with reference coordinate `xi` in `[-1, 1]` has
+! the time `(1 - xi) / 2 * times(1) + (1 + xi) / 2 * times(2)`.
+!
+! If `onlyFaceBubble` is true, it skips the two end point DOFs. It then
+! returns `MAX(elemsd%nns - 2, 0)` values. Otherwise it returns
+! `elemsd%nns` values. `tsize` is the number of values written to `ans`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE OneDimLagrangeFE_Class, ONLY: FE_ => OneDimLagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-! TYPE(UserFunction_) :: func
-! REAL(DFP) :: ans(3), massMat(3, 3), samples(10)
-! INTEGER(I4B) :: ipiv(3), tsize
-!
-! CALL obj%Initiate(baseContinuity="H1", baseInterpolation="Lagrange", &
-!   ipType=TypeInterpolationOpt%Equidistance, order=2_I4B, &
-!   quadratureIsOrder=.TRUE., quadratureOrder=6_I4B)
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL func%Initiate(NAME="constant", returnType=TypeFEVariableOpt%scalar, &
-!   argType=TypeFEVariableOpt%space, numArgs=1_I4B, numReturns=1_I4B)
-! CALL func%SetScalarConstantVal(val=2.0_DFP)
-! CALL obj%GetDOFValueFromConstant(elemsd=shapes, times=[0.0_DFP, 1.0_DFP], &
-!   ans=ans, tsize=tsize, massMat=massMat, ipiv=ipiv, funcValue=samples, &
-!   onlyFaceBubble=.FALSE.)
-! CALL OK(tsize == 3_I4B .AND. ALL(ans == 1.0_DFP), "Constant spatial DOFs")
-! CALL obj%GetTimeDOFValue(elemsd=shapes, times=[0.0_DFP, 1.0_DFP], &
-!   ans=ans, tsize=tsize, massMat=massMat, ipiv=ipiv, funcValue=samples, &
-!   onlyFaceBubble=.TRUE.)
-! CALL OK(tsize == 1_I4B .AND. ans(1) == 1.0_DFP, "Interior time DOF")
-! CALL obj%GetDOFValueFromSpaceFunction(elemsd=shapes, &
-!   x=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 2.0_DFP) < 1.0E-10_DFP), "Spatial samples")
-! CALL obj%GetDOFValueFromTimeFunction(elemsd=shapes, &
-!   times=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 2.0_DFP) < 1.0E-10_DFP), "Temporal samples")
-! CALL func%DEALLOCATE()
-! CALL func%Initiate(NAME="space_time", &
-!   returnType=TypeFEVariableOpt%scalar, argType=TypeFEVariableOpt%space, &
-!   numArgs=4_I4B, numReturns=1_I4B)
-! CALL func%SetScalarConstantVal(val=3.0_DFP)
-! CALL obj%GetTimeDOFValue(elemsd=shapes, x=[0.0_DFP, 0.0_DFP, 0.0_DFP], &
-!   nsd=3_I4B, times=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 3.0_DFP) < 1.0E-10_DFP), "Space-time samples")
-! CALL func%DEALLOCATE()
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/OneDim/GetTimeDOFValue_test_1.F90)
 !
 ! See also: [[AbstractOneDimFE_]]
 
@@ -613,31 +425,29 @@ INTERFACE
     CLASS(OneDimLagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Shape data of the element. `elemsd%nns` is the number of nodes.
     REAL(DFP), INTENT(IN) :: x(:)
-    !! Spatial point for time sampling, or two spatial interval endpoints.
+    !! Fixed space point. It needs at least `n - 1` entries.
     INTEGER(I4B), INTENT(IN) :: nsd
-    !! Physical spatial dimension of the finite element.
+    !! Not used.
     REAL(DFP), INTENT(IN) :: times(:)
-    !! Time interval endpoints; SIZE(times) = 2.
+    !! Time interval end points, `SIZE(times) = 2`.
     TYPE(UserFunction_), INTENT(INOUT) :: func
-    !! Scalar or vector user function as supported by this overload.
+    !! Scalar space-time function. Its last argument is time.
     REAL(DFP), INTENT(INOUT) :: ans(:)
-    !! DOF coefficient buffer; active entries or ranges are returned
-    !! separately.
+    !! DOF values. The first `tsize` entries are set.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Number of coefficients written to ans.
+    !! Number of values written to `ans`.
     REAL(DFP), INTENT(INOUT) :: massMat(:, :)
-    !! Caller-owned mass-matrix workspace for projection-based overloads.
+    !! Not used.
     INTEGER(I4B), INTENT(OUT) :: ipiv(:)
-    !! Pivot workspace for projection-based overloads.
+    !! Not used.
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
-    !! Caller-owned sample workspace; size must fit the active quadrature.
+    !! Not used.
     LOGICAL(LGT), INTENT(IN) :: onlyFaceBubble
-    !! If true, return only interior spatial DOFs; see method description.
+    !! If true, return only the interior DOFs.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
-    !! Optional vector component index where supported; scalar paths ignore
-    !! it.
+    !! Not used.
   END SUBROUTINE obj_GetTimeDOFValueFromSTFunction
 END INTERFACE
 
@@ -647,74 +457,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-02
-! summary: Sample one-dimensional nodal DOF values
+! summary: DOF values of the constant one
 !
-! Evaluates nodal coefficients directly; no mass-matrix projection is
-! performed. For function sampling, prepare interpolation storage first with
-! GetLocalElemShapeData. Writes the unit value one to each selected
-! coefficient. onlyFaceBubble selects the max(elemsd%nns-2,0) interior
-! entries; otherwise returns elemsd%nns entries. times, massMat, ipiv,
-! funcValue and icompo are not used. The optional onlyFaceBubble is currently
-! read directly, so examples supply it explicitly.
+! Returns the DOF values of the constant function one. Each returned
+! value is `1.0`.
+!
+! If `onlyFaceBubble` is true, it returns only the interior DOFs. That
+! gives `MAX(elemsd%nns - 2, 0)` values. Otherwise it returns
+! `elemsd%nns` values. `tsize` is the number of values written to `ans`.
+!
+! @note
+! Pass `onlyFaceBubble` explicitly. The routine reads it without
+! checking whether it is present.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE OneDimLagrangeFE_Class, ONLY: FE_ => OneDimLagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-! TYPE(UserFunction_) :: func
-! REAL(DFP) :: ans(3), massMat(3, 3), samples(10)
-! INTEGER(I4B) :: ipiv(3), tsize
-!
-! CALL obj%Initiate(baseContinuity="H1", baseInterpolation="Lagrange", &
-!   ipType=TypeInterpolationOpt%Equidistance, order=2_I4B, &
-!   quadratureIsOrder=.TRUE., quadratureOrder=6_I4B)
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL func%Initiate(NAME="constant", returnType=TypeFEVariableOpt%scalar, &
-!   argType=TypeFEVariableOpt%space, numArgs=1_I4B, numReturns=1_I4B)
-! CALL func%SetScalarConstantVal(val=2.0_DFP)
-! CALL obj%GetDOFValueFromConstant(elemsd=shapes, times=[0.0_DFP, 1.0_DFP], &
-!   ans=ans, tsize=tsize, massMat=massMat, ipiv=ipiv, funcValue=samples, &
-!   onlyFaceBubble=.FALSE.)
-! CALL OK(tsize == 3_I4B .AND. ALL(ans == 1.0_DFP), "Constant spatial DOFs")
-! CALL obj%GetTimeDOFValue(elemsd=shapes, times=[0.0_DFP, 1.0_DFP], &
-!   ans=ans, tsize=tsize, massMat=massMat, ipiv=ipiv, funcValue=samples, &
-!   onlyFaceBubble=.TRUE.)
-! CALL OK(tsize == 1_I4B .AND. ans(1) == 1.0_DFP, "Interior time DOF")
-! CALL obj%GetDOFValueFromSpaceFunction(elemsd=shapes, &
-!   x=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 2.0_DFP) < 1.0E-10_DFP), "Spatial samples")
-! CALL obj%GetDOFValueFromTimeFunction(elemsd=shapes, &
-!   times=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 2.0_DFP) < 1.0E-10_DFP), "Temporal samples")
-! CALL func%DEALLOCATE()
-! CALL func%Initiate(NAME="space_time", &
-!   returnType=TypeFEVariableOpt%scalar, argType=TypeFEVariableOpt%space, &
-!   numArgs=4_I4B, numReturns=1_I4B)
-! CALL func%SetScalarConstantVal(val=3.0_DFP)
-! CALL obj%GetTimeDOFValue(elemsd=shapes, x=[0.0_DFP, 0.0_DFP, 0.0_DFP], &
-!   nsd=3_I4B, times=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 3.0_DFP) < 1.0E-10_DFP), "Space-time samples")
-! CALL func%DEALLOCATE()
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/OneDim/GetDOFValueFromConstant_test_1.F90)
 !
 ! See also: [[AbstractOneDimFE_]]
 
@@ -725,25 +484,23 @@ INTERFACE
     CLASS(OneDimLagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Shape data of the element. `elemsd%nns` is the number of nodes.
     REAL(DFP), INTENT(IN) :: times(:)
-    !! Time interval endpoints; SIZE(times) = 2.
+    !! Not used.
     REAL(DFP), INTENT(INOUT) :: ans(:)
-    !! DOF coefficient buffer; active entries or ranges are returned
-    !! separately.
+    !! DOF values. The first `tsize` entries are set.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Number of coefficients written to ans.
+    !! Number of values written to `ans`.
     REAL(DFP), INTENT(INOUT) :: massMat(:, :)
-    !! Caller-owned mass-matrix workspace for projection-based overloads.
+    !! Not used.
     INTEGER(I4B), INTENT(INOUT) :: ipiv(:)
-    !! Pivot workspace for projection-based overloads.
+    !! Not used.
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
-    !! Caller-owned sample workspace; size must fit the active quadrature.
+    !! Not used.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
-    !! If true, return only interior spatial DOFs; see method description.
+    !! If true, return only the interior DOFs. Pass it explicitly.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
-    !! Optional vector component index where supported; scalar paths ignore
-    !! it.
+    !! Not used.
   END SUBROUTINE obj_GetDOFValueFromConstant
 END INTERFACE
 
@@ -753,73 +510,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-01
-! summary: Sample one-dimensional nodal DOF values
+! summary: DOF values of a function of space
 !
-! Evaluates nodal coefficients directly; no mass-matrix projection is
-! performed. For function sampling, prepare interpolation storage first with
-! GetLocalElemShapeData. Samples a scalar function at interpolation points
-! mapped to x(1:2). onlyFaceBubble skips the first two endpoint DOFs. massMat,
-! ipiv and funcValue are accepted but not used; ipiv is declared INTENT(OUT)
-! and is not assigned.
+! Returns the DOF values of a scalar function of one space variable.
+! Each DOF is the function value at one interpolation point.
+!
+! An interpolation point with reference coordinate `xi` in `[-1, 1]` has
+! the position `(1 - xi) / 2 * x(1) + (1 + xi) / 2 * x(2)`. The function
+! `func` takes this position as its only argument.
+!
+! If `onlyFaceBubble` is true, it skips the two end point DOFs. It then
+! returns `MAX(elemsd%nns - 2, 0)` values. Otherwise it returns
+! `elemsd%nns` values. `tsize` is the number of values written to `ans`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE OneDimLagrangeFE_Class, ONLY: FE_ => OneDimLagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-! TYPE(UserFunction_) :: func
-! REAL(DFP) :: ans(3), massMat(3, 3), samples(10)
-! INTEGER(I4B) :: ipiv(3), tsize
-!
-! CALL obj%Initiate(baseContinuity="H1", baseInterpolation="Lagrange", &
-!   ipType=TypeInterpolationOpt%Equidistance, order=2_I4B, &
-!   quadratureIsOrder=.TRUE., quadratureOrder=6_I4B)
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL func%Initiate(NAME="constant", returnType=TypeFEVariableOpt%scalar, &
-!   argType=TypeFEVariableOpt%space, numArgs=1_I4B, numReturns=1_I4B)
-! CALL func%SetScalarConstantVal(val=2.0_DFP)
-! CALL obj%GetDOFValueFromConstant(elemsd=shapes, times=[0.0_DFP, 1.0_DFP], &
-!   ans=ans, tsize=tsize, massMat=massMat, ipiv=ipiv, funcValue=samples, &
-!   onlyFaceBubble=.FALSE.)
-! CALL OK(tsize == 3_I4B .AND. ALL(ans == 1.0_DFP), "Constant spatial DOFs")
-! CALL obj%GetTimeDOFValue(elemsd=shapes, times=[0.0_DFP, 1.0_DFP], &
-!   ans=ans, tsize=tsize, massMat=massMat, ipiv=ipiv, funcValue=samples, &
-!   onlyFaceBubble=.TRUE.)
-! CALL OK(tsize == 1_I4B .AND. ans(1) == 1.0_DFP, "Interior time DOF")
-! CALL obj%GetDOFValueFromSpaceFunction(elemsd=shapes, &
-!   x=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 2.0_DFP) < 1.0E-10_DFP), "Spatial samples")
-! CALL obj%GetDOFValueFromTimeFunction(elemsd=shapes, &
-!   times=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 2.0_DFP) < 1.0E-10_DFP), "Temporal samples")
-! CALL func%DEALLOCATE()
-! CALL func%Initiate(NAME="space_time", &
-!   returnType=TypeFEVariableOpt%scalar, argType=TypeFEVariableOpt%space, &
-!   numArgs=4_I4B, numReturns=1_I4B)
-! CALL func%SetScalarConstantVal(val=3.0_DFP)
-! CALL obj%GetTimeDOFValue(elemsd=shapes, x=[0.0_DFP, 0.0_DFP, 0.0_DFP], &
-!   nsd=3_I4B, times=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 3.0_DFP) < 1.0E-10_DFP), "Space-time samples")
-! CALL func%DEALLOCATE()
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/OneDim/GetDOFValueFromSpaceFunction_test_1.F90)
 !
 ! See also: [[AbstractOneDimFE_]]
 
@@ -830,24 +536,23 @@ INTERFACE
     CLASS(OneDimLagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Shape data of the element. `elemsd%nns` is the number of nodes.
     REAL(DFP), INTENT(IN) :: x(:)
-    !! Spatial point for time sampling, or two spatial interval endpoints.
+    !! End points of the interval in space, `SIZE(x) = 2`.
     TYPE(UserFunction_), INTENT(INOUT) :: func
-    !! Scalar or vector user function as supported by this overload.
+    !! Scalar function of one argument.
     REAL(DFP), INTENT(INOUT) :: ans(:)
-    !! DOF coefficient buffer; active entries or ranges are returned
-    !! separately.
+    !! DOF values. The first `tsize` entries are set.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Number of coefficients written to ans.
+    !! Number of values written to `ans`.
     REAL(DFP), INTENT(INOUT) :: massMat(:, :)
-    !! Caller-owned mass-matrix workspace for projection-based overloads.
+    !! Not used.
     INTEGER(I4B), INTENT(OUT) :: ipiv(:)
-    !! Pivot workspace for projection-based overloads.
+    !! Not used.
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
-    !! Caller-owned sample workspace; size must fit the active quadrature.
+    !! Not used.
     LOGICAL(LGT), INTENT(IN) :: onlyFaceBubble
-    !! If true, return only interior spatial DOFs; see method description.
+    !! If true, return only the interior DOFs.
   END SUBROUTINE obj_GetDOFValueFromSpaceFunction
 END INTERFACE
 
@@ -857,73 +562,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-01
-! summary: Sample one-dimensional nodal DOF values
+! summary: DOF values of a function of time
 !
-! Evaluates nodal coefficients directly; no mass-matrix projection is
-! performed. For function sampling, prepare interpolation storage first with
-! GetLocalElemShapeData. Samples a scalar function at interpolation points
-! mapped to times(1:2). onlyFaceBubble skips the first two endpoint DOFs.
-! massMat, ipiv and funcValue are accepted but not used; ipiv is declared
-! INTENT(OUT) and is not assigned.
+! Returns the DOF values of a scalar function of time. Each DOF is the
+! function value at the time of one interpolation point.
+!
+! An interpolation point with reference coordinate `xi` in `[-1, 1]` has
+! the time `(1 - xi) / 2 * times(1) + (1 + xi) / 2 * times(2)`. The
+! function `func` takes this time as its only argument.
+!
+! If `onlyFaceBubble` is true, it skips the two end point DOFs. It then
+! returns `MAX(elemsd%nns - 2, 0)` values. Otherwise it returns
+! `elemsd%nns` values. `tsize` is the number of values written to `ans`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE OneDimLagrangeFE_Class, ONLY: FE_ => OneDimLagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-! TYPE(UserFunction_) :: func
-! REAL(DFP) :: ans(3), massMat(3, 3), samples(10)
-! INTEGER(I4B) :: ipiv(3), tsize
-!
-! CALL obj%Initiate(baseContinuity="H1", baseInterpolation="Lagrange", &
-!   ipType=TypeInterpolationOpt%Equidistance, order=2_I4B, &
-!   quadratureIsOrder=.TRUE., quadratureOrder=6_I4B)
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL func%Initiate(NAME="constant", returnType=TypeFEVariableOpt%scalar, &
-!   argType=TypeFEVariableOpt%space, numArgs=1_I4B, numReturns=1_I4B)
-! CALL func%SetScalarConstantVal(val=2.0_DFP)
-! CALL obj%GetDOFValueFromConstant(elemsd=shapes, times=[0.0_DFP, 1.0_DFP], &
-!   ans=ans, tsize=tsize, massMat=massMat, ipiv=ipiv, funcValue=samples, &
-!   onlyFaceBubble=.FALSE.)
-! CALL OK(tsize == 3_I4B .AND. ALL(ans == 1.0_DFP), "Constant spatial DOFs")
-! CALL obj%GetTimeDOFValue(elemsd=shapes, times=[0.0_DFP, 1.0_DFP], &
-!   ans=ans, tsize=tsize, massMat=massMat, ipiv=ipiv, funcValue=samples, &
-!   onlyFaceBubble=.TRUE.)
-! CALL OK(tsize == 1_I4B .AND. ans(1) == 1.0_DFP, "Interior time DOF")
-! CALL obj%GetDOFValueFromSpaceFunction(elemsd=shapes, &
-!   x=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 2.0_DFP) < 1.0E-10_DFP), "Spatial samples")
-! CALL obj%GetDOFValueFromTimeFunction(elemsd=shapes, &
-!   times=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 2.0_DFP) < 1.0E-10_DFP), "Temporal samples")
-! CALL func%DEALLOCATE()
-! CALL func%Initiate(NAME="space_time", &
-!   returnType=TypeFEVariableOpt%scalar, argType=TypeFEVariableOpt%space, &
-!   numArgs=4_I4B, numReturns=1_I4B)
-! CALL func%SetScalarConstantVal(val=3.0_DFP)
-! CALL obj%GetTimeDOFValue(elemsd=shapes, x=[0.0_DFP, 0.0_DFP, 0.0_DFP], &
-!   nsd=3_I4B, times=[0.0_DFP, 1.0_DFP], func=func, ans=ans, tsize=tsize, &
-!   massMat=massMat, ipiv=ipiv, funcValue=samples, onlyFaceBubble=.FALSE.)
-! CALL OK(ALL(ABS(ans - 3.0_DFP) < 1.0E-10_DFP), "Space-time samples")
-! CALL func%DEALLOCATE()
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/OneDim/GetDOFValueFromTimeFunction_test_1.F90)
 !
 ! See also: [[AbstractOneDimFE_]]
 
@@ -934,24 +588,23 @@ INTERFACE
     CLASS(OneDimLagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Shape data of the element. `elemsd%nns` is the number of nodes.
     REAL(DFP), INTENT(IN) :: times(:)
-    !! Time interval endpoints; SIZE(times) = 2.
+    !! Time interval end points, `SIZE(times) = 2`.
     TYPE(UserFunction_), INTENT(INOUT) :: func
-    !! Scalar or vector user function as supported by this overload.
+    !! Scalar function of one argument.
     REAL(DFP), INTENT(INOUT) :: ans(:)
-    !! DOF coefficient buffer; active entries or ranges are returned
-    !! separately.
+    !! DOF values. The first `tsize` entries are set.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Number of coefficients written to ans.
+    !! Number of values written to `ans`.
     REAL(DFP), INTENT(INOUT) :: massMat(:, :)
-    !! Caller-owned mass-matrix workspace for projection-based overloads.
+    !! Not used.
     INTEGER(I4B), INTENT(OUT) :: ipiv(:)
-    !! Pivot workspace for projection-based overloads.
+    !! Not used.
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
-    !! Caller-owned sample workspace; size must fit the active quadrature.
+    !! Not used.
     LOGICAL(LGT), INTENT(IN) :: onlyFaceBubble
-    !! If true, return only interior spatial DOFs; see method description.
+    !! If true, return only the interior DOFs.
   END SUBROUTINE obj_GetDOFValueFromTimeFunction
 END INTERFACE
 

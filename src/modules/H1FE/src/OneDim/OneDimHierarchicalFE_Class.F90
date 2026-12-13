@@ -44,38 +44,29 @@ PUBLIC :: OneDimHierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: OneDimHierarchicalFE finite element interfaces
+! summary: One-dimensional finite element with a hierarchical basis
 !
-! Extends AbstractOneDimFE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Pointer factories transfer ownership to their
-! caller. Reset a target with its DEALLOCATE binding, then free owned
-! allocations with intrinsic DEALLOCATE.
+! Extends [[AbstractOneDimFE_]]. It adds no data components. It inherits
+! the state and the basis options of its parent. It overrides
+! `GetLocalElemShapeData` to use the hierarchical basis.
+!
+! Use `OneDimHierarchicalFEPointer` to allocate an element. The caller
+! owns the element. Call its `DEALLOCATE` binding to reset it. Then use
+! the intrinsic `DEALLOCATE` on the pointer.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE OneDimHierarchicalFE_Class, ONLY: FE_ => OneDimHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE OneDimHierarchicalFE_Class, ONLY: NewFE => OneDimHierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimHierarchicalFE_EmptyConstructor_test_1.F90)
+! - [test 2](|classes|H1FE/examples/OneDim/OneDimHierarchicalFE_Constructor_test_1.F90)
 !
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! See also: [[OneDimHierarchicalFEPointer_]]
 !
 TYPE, EXTENDS(AbstractOneDimFE_) :: OneDimHierarchicalFE_
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: GetLocalElemShapeData => &
     obj_GetLocalElemShapeData
-  !! Evaluate reference cell shape data.
+  !! Get the shape data of the hierarchical basis on the reference line.
 END TYPE OneDimHierarchicalFE_
 
 !----------------------------------------------------------------------------
@@ -84,14 +75,17 @@ END TYPE OneDimHierarchicalFE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Nullable OneDimHierarchicalFE pointer wrapper
+! summary: Pointer wrapper for `OneDimHierarchicalFE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Holds one pointer to a `OneDimHierarchicalFE_` object. Use it to build
+! arrays of pointers, because Fortran has no array of pointers.
+!
+! The pointer `ptr` is null by default. The wrapper does not own its
+! target. Keep another reference to the target if you must deallocate it.
 !
 TYPE :: OneDimHierarchicalFEPointer_
   CLASS(OneDimHierarchicalFE_), POINTER :: ptr => NULL()
+  !! Pointer to the finite element; null by default.
 END TYPE OneDimHierarchicalFEPointer_
 
 !----------------------------------------------------------------------------
@@ -100,48 +94,28 @@ END TYPE OneDimHierarchicalFEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Evaluate reference cell shape data
+! summary: Get the shape data of the hierarchical basis on the reference line
 !
-! Delegates to obj%opt%Hierarchical_GetLocalElemShapeData. Uses
-! caller-prepared quadrature to evaluate basis values, reference derivatives
-! and weights. The basis options may allocate or resize internal work arrays.
-! Physical mapping is performed separately.
+! Computes the values and the reference derivatives of the hierarchical
+! basis functions at the points of `quad`. It stores them, with the
+! quadrature weights, in `elemsd`.
+!
+! This routine does not map the data to the physical element.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE OneDimHierarchicalFE_Class, ONLY: FE_ => OneDimHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-!
-! CALL obj%Initiate(baseContinuity="H1", &
-!   baseInterpolation="Hierarchical", order=2_I4B, &
-!   quadratureIsOrder=.TRUE., quadratureOrder=6_I4B)
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL OK(shapes%nns == 3_I4B, "Quadratic basis size")
-! CALL OK(shapes%nips > 0_I4B, "Nonempty quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimHierarchicalFE_Shapes_test_1.F90)
 !
 ! See also: [[AbstractOneDimFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(OneDimHierarchicalFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! The finite element.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Shape data on the reference line; filled on return.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Quadrature points and weights on the reference line.
   END SUBROUTINE obj_GetLocalElemShapeData
 END INTERFACE
 
@@ -151,40 +125,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Allocate an uninitialized finite element target
+! summary: Allocate an uninitialized hierarchical finite element
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new `OneDimHierarchicalFE_` and returns a pointer to it.
+! The element is not initialized, so `isInit` is false.
+!
+! The caller owns the new element. Call its `DEALLOCATE` binding to reset
+! it. Then use the intrinsic `DEALLOCATE` on the pointer.
 !
 ! Returns:
-! ans : TYPE(OneDimHierarchicalFE_) - Allocated finite element target returned
-! to the caller.
+!   ans : POINTER to the new, uninitialized `OneDimHierarchicalFE_`
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE OneDimHierarchicalFE_Class, ONLY: FE_ => OneDimHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE OneDimHierarchicalFE_Class, ONLY: NewFE => OneDimHierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimHierarchicalFE_EmptyConstructor_test_1.F90)
 !
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractOneDimFE_]]
+! See also: [[OneDimHierarchicalFE_]]
 
 INTERFACE OneDimHierarchicalFEPointer
   MODULE FUNCTION obj_OneDimHierarchicalFEPointer1() RESULT(ans)
     TYPE(OneDimHierarchicalFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! Pointer to the new, uninitialized element.
   END FUNCTION obj_OneDimHierarchicalFEPointer1
 END INTERFACE OneDimHierarchicalFEPointer
 
@@ -194,47 +155,33 @@ END INTERFACE OneDimHierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Allocate and initialize a finite element target
+! summary: Allocate and initialize a hierarchical finite element
 !
-! Allocates a new scalar hierarchical finite element and calls its inherited
-! Initiate binding with the supplied configuration. The caller owns the
-! allocation and must reset and deallocate it when finished.
+! Allocates a new `OneDimHierarchicalFE_` and returns a pointer to it.
+! The element is scalar and uses the `"Hierarchical"` interpolation.
+! It is initialized with `baseContinuity` and `order`.
+!
+! The caller owns the new element. Call its `DEALLOCATE` binding to reset
+! it. Then use the intrinsic `DEALLOCATE` on the pointer.
 !
 ! Returns:
-! ans : TYPE(OneDimHierarchicalFE_) - Allocated finite element target returned
-! to the caller.
+!   ans : POINTER to the new, initialized `OneDimHierarchicalFE_`
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE OneDimHierarchicalFE_Class, ONLY: FE_ => OneDimHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE OneDimHierarchicalFE_Class, ONLY: NewFE => OneDimHierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimHierarchicalFE_Constructor_test_1.F90)
 !
-! ptr => NewFE(baseContinuity="H1", order=2_I4B)
-! CALL OK(ASSOCIATED(ptr), "Configured constructor allocates a target")
-! CALL OK(ptr%isInit, "Target is initialized")
-! CALL OK(ptr%GetOrder() == 2_I4B, "Constructor order")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractOneDimFE_]]
+! See also: [[OneDimHierarchicalFE_]]
 
 INTERFACE OneDimHierarchicalFEPointer
   MODULE FUNCTION obj_OneDimHierarchicalFEPointer2(baseContinuity, order) &
     RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: order
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial order of the element.
     CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! Continuity family name passed to the one-dimensional basis options.
+    !! Continuity of the basis, for example `"H1"`.
     TYPE(OneDimHierarchicalFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! Pointer to the new, initialized element.
   END FUNCTION obj_OneDimHierarchicalFEPointer2
 END INTERFACE OneDimHierarchicalFEPointer
 
@@ -244,42 +191,21 @@ END INTERFACE OneDimHierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Reset and deallocate a finite element value vector
+! summary: Reset every element of a vector and deallocate the vector
 !
-! If allocated, calls DEALLOCATE on each element, then deallocates the value
-! array. An unallocated array is accepted.
+! Resets each element of `obj` with its `DEALLOCATE` binding. Then it
+! deallocates `obj`. It does nothing if `obj` is not allocated.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE OneDimHierarchicalFE_Class, ONLY: FE_ => OneDimHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE OneDimHierarchicalFE_Class, ONLY: &
-!   Wrapper_ => OneDimHierarchicalFEPointer_
-! USE OneDimHierarchicalFE_Class, ONLY: ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimHierarchicalFE_Deallocate_test_1.F90)
 !
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractOneDimFE_]]
+! See also: [[OneDimHierarchicalFE_]]
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Vector(obj)
     TYPE(OneDimHierarchicalFE_), ALLOCATABLE :: obj(:)
-    !! Allocatable finite element value vector to reset and deallocate.
+    !! Allocatable vector of finite elements; deallocated on exit.
   END SUBROUTINE Deallocate_Vector
 END INTERFACE FiniteElementDeallocate
 
@@ -289,43 +215,27 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-09
-! summary: Reset and detach a finite element pointer vector
+! summary: Reset the targets of a pointer vector and deallocate it
 !
-! If allocated, resets each associated target, nullifies its wrapper and
-! deallocates the wrapper array. Target allocations are not freed. Keep an
-! owning reference when an allocated target must subsequently be deallocated.
+! Does nothing if `obj` is not allocated. Otherwise, it resets the target
+! of each element whose `ptr` is associated and nullifies that `ptr`.
+! Then it deallocates `obj`.
+!
+! @note
+! The targets themselves are not deallocated. Keep another reference to
+! each target if you must deallocate it later.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE OneDimHierarchicalFE_Class, ONLY: FE_ => OneDimHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE OneDimHierarchicalFE_Class, ONLY: &
-!   Wrapper_ => OneDimHierarchicalFEPointer_
-! USE OneDimHierarchicalFE_Class, ONLY: ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
+! - [test 1](|classes|H1FE/examples/OneDim/OneDimHierarchicalFE_Deallocate_test_1.F90)
 !
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractOneDimFE_]]
+! See also: [[OneDimHierarchicalFE_]]
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
     TYPE(OneDimHierarchicalFEPointer_), ALLOCATABLE :: obj(:)
-    !! Allocatable pointer-wrapper vector; target allocations are not freed.
+    !! Allocatable vector of pointer wrappers; deallocated on exit.
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE FiniteElementDeallocate
 

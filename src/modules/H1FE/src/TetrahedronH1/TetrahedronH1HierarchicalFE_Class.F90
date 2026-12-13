@@ -47,34 +47,16 @@ PUBLIC :: TetrahedronH1HierarchicalFEPointer
 ! date: 2026-10-29
 ! summary: TetrahedronH1HierarchicalFE finite element interfaces
 !
-! Extends TetrahedronH1FE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Some declared operations are WIP placeholders and
-! report under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1FE.md. Pointer factories transfer ownership to their caller.
-! Reset a target with its DEALLOCATE binding, then free owned allocations with
-! intrinsic DEALLOCATE. The declared FiniteElementDeallocate vector helpers
-! currently lack implementations.
+! H1 hierarchical finite element on a tetrahedron.
+! It extends `TetrahedronH1FE_` and adds no data components.
+! It overrides `GetLocalElemShapeData`, `GetGlobalElemShapeData` and
+! `SetOrder`. These three routines are placeholders and are not
+! implemented yet. In DEBUG mode each one raises an "under development"
+! error.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE TetrahedronH1HierarchicalFE_Class, ONLY: &
-!   FE_ => TetrahedronH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE TetrahedronH1HierarchicalFE_Class, ONLY: &
-!   NewFE => TetrahedronH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1HierarchicalFE_EmptyConstructor_test_1.F90)
 !
 TYPE, EXTENDS(TetrahedronH1FE_) :: TetrahedronH1HierarchicalFE_
 CONTAINS
@@ -96,12 +78,14 @@ END TYPE TetrahedronH1HierarchicalFE_
 ! date: 2026-10-29
 ! summary: Nullable TetrahedronH1HierarchicalFE pointer wrapper
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Holds a pointer to a `TetrahedronH1HierarchicalFE_`. It is useful for
+! arrays of pointers.
+! The wrapper does not own its target. Keep another reference to the
+! target if you must deallocate it.
 !
 TYPE :: TetrahedronH1HierarchicalFEPointer_
   CLASS(TetrahedronH1HierarchicalFE_), POINTER :: ptr => NULL()
+  !! pointer to the element; null by default
 END TYPE TetrahedronH1HierarchicalFEPointer_
 
 !----------------------------------------------------------------------------
@@ -110,35 +94,22 @@ END TYPE TetrahedronH1HierarchicalFEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Allocate an uninitialized finite element target
+! summary: Allocates an empty `TetrahedronH1HierarchicalFE_`
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new `TetrahedronH1HierarchicalFE_` and returns a pointer to
+! it. The element is not initiated.
+!
+! @note
+! The caller owns the pointer. Call `ans%DEALLOCATE()` to reset the
+! element. Then free it with the intrinsic `DEALLOCATE`.
+! @endnote
 !
 ! Returns:
-! ans : TYPE(TetrahedronH1HierarchicalFE_) - Allocated finite element target
-! returned to the caller.
+!   ans : TYPE(TetrahedronH1HierarchicalFE_), POINTER - the new element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE TetrahedronH1HierarchicalFE_Class, ONLY: &
-!   FE_ => TetrahedronH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE TetrahedronH1HierarchicalFE_Class, ONLY: &
-!   NewFE => TetrahedronH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1HierarchicalFE_EmptyConstructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -155,45 +126,31 @@ END INTERFACE TetrahedronH1HierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Local Elem Shape Data (WIP)
+! summary: Get local element shape data (not implemented yet)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It does not compute any shape data.
+! In DEBUG mode it raises an "under development" error.
+! In release mode it does nothing.
+!
+! @warning
+! Do not call this routine yet. `elemsd` is left unchanged.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE TetrahedronH1HierarchicalFE_Class, ONLY: &
-!   FE_ => TetrahedronH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL OK(shapes%nips > 0_I4B, "Local shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1HierarchicalFE_GetLocalElemShapeData_test_1.F90)
+!   shows the placeholder call
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(TetrahedronH1HierarchicalFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! the finite element
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! the shape data; not touched by the placeholder
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! the quadrature points; not used by the placeholder
   END SUBROUTINE obj_GetLocalElemShapeData
 END INTERFACE
 
@@ -203,31 +160,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Set Order (WIP)
+! summary: Set the polynomial order (not implemented yet)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It does not set any order.
+! In DEBUG mode it raises an "under development" error.
+! In release mode it does nothing.
+!
+! @warning
+! Do not call this routine yet. `obj` is left unchanged.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE TetrahedronH1HierarchicalFE_Class, ONLY: &
-!   FE_ => TetrahedronH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-!
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%SetOrder(order=1_I4B)
-! CALL OK(obj%opt%GetTotalDOF() > 0_I4B, "SetOrder establishes DOFs")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1HierarchicalFE_SetOrder_test_1.F90)
+!   shows the placeholder call
 !
 ! See also: [[AbstractFE_]]
 
@@ -236,25 +182,25 @@ INTERFACE
     obj, order, anisoOrder, cellOrder, faceOrder, edgeOrder, tCell, tFace, &
     tEdge, errCheck)
     CLASS(TetrahedronH1HierarchicalFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! the finite element
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! Polynomial degree; scalar or directional input as declared.
+    !! isotropic polynomial order; not used by the placeholder
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
-    !! Anisotropic approximation orders by reference direction.
+    !! anisotropic orders, one per direction; not used by the placeholder
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell approximation degrees; counts and broadcasting follow BasisOpt_.
+    !! cell orders; not used by the placeholder
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
-    !! Facet approximation degrees; three rows and one column per facet.
+    !! face orders, three rows and one column per face; not used
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
-    !! Approximation orders on the edges.
+    !! edge orders; not used by the placeholder
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! number of active entries in `cellOrder`; not used
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! number of active columns in `faceOrder`; not used
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! number of active entries in `edgeOrder`; not used
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! if true, validates the input; not used by the placeholder
   END SUBROUTINE obj_SetOrder
 END INTERFACE
 
@@ -264,49 +210,33 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Global Elem Shape Data (WIP)
+! summary: Get global element shape data (not implemented yet)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It does not compute any shape data.
+! In DEBUG mode it raises an "under development" error.
+! In release mode it does nothing.
+!
+! @warning
+! Do not call this routine yet. `elemsd` is left unchanged.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE TetrahedronH1HierarchicalFE_Class, ONLY: &
-!   FE_ => TetrahedronH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes, geometry
-! REAL(DFP) :: xij(3, 8)
-!
-! ! This operation is currently a WIP placeholder.
-! xij = 0.0_DFP
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, geoelemsd=geometry, xij=xij)
-! CALL OK(shapes%nips > 0_I4B, "Mapped shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1HierarchicalFE_GetGlobalElemShapeData_test_1.F90)
+!   shows the placeholder call
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetGlobalElemShapeData(obj, elemsd, xij, geoelemsd)
     CLASS(TetrahedronH1HierarchicalFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! the finite element
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! the shape data; not touched by the placeholder
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry-node coordinates; coordinate directions are rows.
+    !! nodal coordinates, one column per node; not used
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Required prepared geometry shapes at matching reference points.
+    !! shape data of the geometry; not used by the placeholder
   END SUBROUTINE obj_GetGlobalElemShapeData
 END INTERFACE
 

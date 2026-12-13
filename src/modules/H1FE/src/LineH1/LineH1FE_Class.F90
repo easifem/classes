@@ -43,52 +43,27 @@ PUBLIC :: LineH1FEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: LineH1FE finite element interfaces
+! summary: Abstract H1 finite element on a line
 !
-! Extends AbstractFE_ without introducing additional data components. Inherits
-! the initialization state and basis options and overrides the operations
-! listed below. This type is abstract; use a concrete Lagrange or hierarchical
-! extension.
+! Base type of the H1 finite elements on a line.
+! It extends [[AbstractFE_]] and adds no data components.
+! It adds the quadrature, interpolation point and orientation bindings
+! listed below.
+!
+! The type is abstract. Use [[LineH1LagrangeFE_]] or
+! [[LineH1HierarchicalFE_]] instead.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: QuadraturePoint_
-! USE LineH1LagrangeFE_Class, ONLY: FE_ => LineH1LagrangeFE_
-! USE GlobalData, ONLY: I4B
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
+! - [test 1](|classes|H1FE/examples/Line/LineH1LagrangeFE_Quadrature_test_1.F90)
+!   quadrature points
+! - [test 1](|classes|H1FE/examples/Line/LineH1LagrangeFE_Interpolation_test_1.F90)
+!   interpolation points
+! - [test 1](|classes|H1FE/examples/Line/LineH1LagrangeFE_Orientation_test_1.F90)
+!   orientation
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Lagrange", &
-!                   order=2_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetQuadratureOrder(order1=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) .EQ. 8_I4B, "Quadrature accuracy")
-! CALL obj%SetQuadratureType(quadratureType1=types(1))
-! CALL obj%GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count .EQ. obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count .GT. 0_I4B, "Nonempty quadrature")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) .GT. 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
+! See also: [[LineH1LagrangeFE_]], [[LineH1HierarchicalFE_]]
+
 TYPE, ABSTRACT, EXTENDS(AbstractFE_) :: LineH1FE_
 CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetQuadraturePoints => &
@@ -119,14 +94,17 @@ END TYPE LineH1FE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Nullable LineH1FE pointer wrapper
+! summary: Pointer wrapper for `LineH1FE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Holds one pointer to a `LineH1FE_` object. Use it to build arrays of
+! pointers, because Fortran has no array of pointers.
+!
+! The pointer `ptr` is null by default. The wrapper does not own its
+! target. Keep another reference to the target if you must deallocate it.
 !
 TYPE :: LineH1FEPointer_
   CLASS(LineH1FE_), POINTER :: ptr => NULL()
+  !! Pointer to the finite element; null by default.
 END TYPE LineH1FEPointer_
 
 !----------------------------------------------------------------------------
@@ -137,56 +115,24 @@ END TYPE LineH1FEPointer_
 ! date: 2023-09-05
 ! summary: Construct cell quadrature
 !
-! Delegates to obj%opt%Line_GetQuadraturePoints. Populates quad from the
-! configured basis quadrature options.
+! Fills `quad` with the quadrature points and weights on the reference
+! line. The rule comes from the quadrature options stored in `obj`.
+! Set these options when you initiate the element, or later with
+! `SetQuadratureOrder` and `SetQuadratureType`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: QuadraturePoint_
-! USE LineH1LagrangeFE_Class, ONLY: FE_ => LineH1LagrangeFE_
-! USE GlobalData, ONLY: I4B
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Lagrange", &
-!                   order=2_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetQuadratureOrder(order1=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) .EQ. 8_I4B, "Quadrature accuracy")
-! CALL obj%SetQuadratureType(quadratureType1=types(1))
-! CALL obj%GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count .EQ. obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count .GT. 0_I4B, "Nonempty quadrature")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) .GT. 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Line/LineH1LagrangeFE_Quadrature_test_1.F90)
+! - [test 2](|classes|H1FE/examples/Line/LineH1LagrangeFE_Shapes_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetQuadraturePoints(obj, quad)
     CLASS(LineH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Quadrature points and weights on the reference line.
   END SUBROUTINE obj_GetQuadraturePoints
 END INTERFACE
 
@@ -198,49 +144,19 @@ END INTERFACE
 ! date: 2023-09-05
 ! summary: Construct quadrature on one local facet
 !
-! Delegates to obj%opt%Line_GetFacetQuadraturePoints. Produces matching
-! cell-trace and facet-coordinate quadrature rules for localFaceNumber. The
-! delegated line-facet rule is currently an under-development placeholder in
-! QuadratureOpt_.
+! Gets two matching quadrature rules for the local facet `localFaceNumber`.
+! `quad` holds the points in the reference coordinates of the line.
+! `facetQuad` holds the same points in the reference coordinates of the
+! facet.
+!
+! @todo
+! The line facet rule is not implemented yet. `quad` and `facetQuad`
+! stay unchanged, and debug builds report an error.
+! @endtodo
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: QuadraturePoint_
-! USE LineH1LagrangeFE_Class, ONLY: FE_ => LineH1LagrangeFE_
-! USE GlobalData, ONLY: I4B
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Lagrange", &
-!                   order=2_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetQuadratureOrder(order1=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) .EQ. 8_I4B, "Quadrature accuracy")
-! CALL obj%SetQuadratureType(quadratureType1=types(1))
-! CALL obj%GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count .EQ. obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count .GT. 0_I4B, "Nonempty quadrature")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) .GT. 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Line/LineH1LagrangeFE_Quadrature_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -248,13 +164,13 @@ INTERFACE
   MODULE SUBROUTINE obj_GetFacetQuadraturePoints(obj, quad, facetQuad, &
                                                  localFaceNumber)
     CLASS(LineH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Facet quadrature points in the reference coordinates of the line.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
-    !! Corresponding quadrature points in facet reference coordinates.
+    !! The same points in the reference coordinates of the facet.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Local facet number, starting from 1.
   END SUBROUTINE obj_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -266,66 +182,41 @@ END INTERFACE
 ! date: 2025-07-17
 ! summary: Set quadrature accuracy
 !
-! Accepts an accuracy array or a scalar in the order order1, order2, order3;
-! the first supplied form wins. Uses only the first array entry. Delegates to
-! opt%Line_SetQuadratureOrder. Does not change approximation degrees.
+! Sets the order of the quadrature rule of the line element.
+! A line has one direction, so only one value is used.
+!
+! The routine takes the first argument that is present, in this order:
+!
+! 1. `order(1)`
+! 2. `order1`
+! 3. `order2`
+! 4. `order3`
+!
+! @note
+! This changes the quadrature rule only. It does not change the
+! polynomial order of the element.
+! @endnote
+!
+! In debug builds, the routine raises an error if no argument is present.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: QuadraturePoint_
-! USE LineH1LagrangeFE_Class, ONLY: FE_ => LineH1LagrangeFE_
-! USE GlobalData, ONLY: I4B
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Lagrange", &
-!                   order=2_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetQuadratureOrder(order1=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) .EQ. 8_I4B, "Quadrature accuracy")
-! CALL obj%SetQuadratureType(quadratureType1=types(1))
-! CALL obj%GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count .EQ. obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count .GT. 0_I4B, "Nonempty quadrature")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) .GT. 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Line/LineH1LagrangeFE_Quadrature_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetQuadratureOrder(obj, order, order1, order2, order3)
     CLASS(LineH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order(:)
-    !! Quadrature accuracy array or directional scalar value.
+    !! Quadrature orders. Only `order(1)` is used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order1
-    !! Polynomial degree; scalar or directional input as declared in direction
-    !! 1.
+    !! Quadrature order, used when `order` is absent.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order2
-    !! Polynomial degree; scalar or directional input as declared in direction
-    !! 2.
+    !! Quadrature order, used when `order` and `order1` are absent.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order3
-    !! Polynomial degree; scalar or directional input as declared in direction
-    !! 3.
+    !! Quadrature order, used when `order`, `order1` and `order2` are absent.
   END SUBROUTINE obj_SetQuadratureOrder
 END INTERFACE
 
@@ -337,48 +228,21 @@ END INTERFACE
 ! date: 2025-07-17
 ! summary: Set quadrature rule types
 !
-! Uses the first entry of quadratureType when supplied, otherwise the first
-! supplied scalar quadratureType1, quadratureType2 or quadratureType3.
-! Delegates to the topology-specific BasisOpt_ setter.
+! Sets the type of the quadrature rule of the line element.
+! A line has one direction, so only one value is used.
+!
+! The routine takes the first argument that is present, in this order:
+!
+! 1. `quadratureType(1)`
+! 2. `quadratureType1`
+! 3. `quadratureType2`
+! 4. `quadratureType3`
+!
+! In debug builds, the routine raises an error if no argument is present.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: QuadraturePoint_
-! USE LineH1LagrangeFE_Class, ONLY: FE_ => LineH1LagrangeFE_
-! USE GlobalData, ONLY: I4B
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad, traceQuad, facetQuad
-! INTEGER(I4B) :: orders(3), types(3), count
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Lagrange", &
-!                   order=2_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL obj%SetQuadratureOrder(order1=8_I4B)
-! CALL obj%GetParam(quadratureOrder=orders, quadratureType=types)
-! CALL OK(orders(1) .EQ. 8_I4B, "Quadrature accuracy")
-! CALL obj%SetQuadratureType(quadratureType1=types(1))
-! CALL obj%GetQuadraturePoints(quad)
-! count = GetTotalQuadraturePoints(quad)
-! CALL OK(count .EQ. obj%GetTotalQuadraturePoints(), "Quadrature count")
-! CALL OK(count .GT. 0_I4B, "Nonempty quadrature")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=traceQuad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) .GT. 0_I4B, "Facet quadrature")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Line/LineH1LagrangeFE_Quadrature_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -386,15 +250,15 @@ INTERFACE
   MODULE SUBROUTINE obj_SetQuadratureType( &
     obj, quadratureType, quadratureType1, quadratureType2, quadratureType3)
     CLASS(LineH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
-    !! Quadrature rule type codes by reference direction.
+    !! Quadrature types. Only `quadratureType(1)` is used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType1
-    !! Quadrature rule type codes by reference direction in direction 1.
+    !! Quadrature type, used when `quadratureType` is absent.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType2
-    !! Quadrature rule type codes by reference direction in direction 2.
+    !! Quadrature type, used when the two arguments above are absent.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType3
-    !! Quadrature rule type codes by reference direction in direction 3.
+    !! Quadrature type, used when the three arguments above are absent.
   END SUBROUTINE obj_SetQuadratureType
 END INTERFACE
 
@@ -406,44 +270,17 @@ END INTERFACE
 ! date: 2025-09-05
 ! summary: Count interpolation points
 !
-! Returns the H1 line count for order(1); ipType is not used.
+! Returns the number of interpolation points of an H1 line element of
+! order `order(1)`.
+!
+! The point type does not change the count, so `ipType` is not used.
 !
 ! Returns:
-! ans : INTEGER(I4B) - Number of interpolation points for the requested degree
-! and point type.
+!   ans : INTEGER(I4B) - number of interpolation points
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE LineH1LagrangeFE_Class, ONLY: FE_ => LineH1LagrangeFE_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! REAL(DFP) :: xij(3, 8), points(3, 27)
-! INTEGER(I4B) :: count, nrow, ncol
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
-!   quadratureOrder=[6_I4B])
-! CALL obj%GetRefElemCoord(ans=xij, nrow=nrow, ncol=ncol)
-! count = obj%GetTotalInterpolationPoints(order=[2_I4B], &
-!   ipType=[TypeInterpolationOpt%Equidistance])
-! CALL obj%GetInterpolationPoints(xij=xij(1:1, 1:2), ans=points, &
-!   nrow=nrow, ncol=ncol, order=[2_I4B], &
-!   ipType=[TypeInterpolationOpt%Equidistance])
-! CALL OK(ncol == count, "Interpolation output count")
-! CALL OK(count == 3_I4B, "Quadratic point count")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Line/LineH1LagrangeFE_Interpolation_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -451,13 +288,13 @@ INTERFACE
   MODULE FUNCTION obj_GetTotalInterpolationPoints( &
     obj, order, ipType) RESULT(ans)
     CLASS(LineH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     INTEGER(I4B), INTENT(IN) :: order(:)
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial order. Only `order(1)` is used.
     INTEGER(I4B), INTENT(IN) :: ipType(:)
-    !! Interpolation point type code; use TypeInterpolationOpt constants.
+    !! Interpolation point type. It is not used.
     INTEGER(I4B) :: ans
-    !! Number of interpolation points for the requested degree and point type.
+    !! Number of interpolation points.
   END FUNCTION obj_GetTotalInterpolationPoints
 END INTERFACE
 
@@ -469,44 +306,19 @@ END INTERFACE
 ! date: 2023-09-05
 ! summary: Generate physical interpolation coordinates
 !
-! Generates physical interpolation points using the supplied vertex
-! coordinates, degrees and point types. Writes the active coordinate block and
-! returns nrow and ncol. Uses the first degree and point-type entries.
-! Polynomial parameter defaults are alpha=0, beta=0 and lambda=0.5. Layout is
-! VEFC.
+! Computes the interpolation points of the line in physical space.
+! The points are placed between the end vertices given in `xij`.
+!
+! The routine uses `order(1)` and `ipType(1)`. It writes the points to
+! `ans(1:nrow, 1:ncol)`. Each column is one point. Make `ans` large enough
+! for all points.
+!
+! The optional `alpha`, `beta` and `lambda` use only their first entry.
+! Each one defaults to 0.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE LineH1LagrangeFE_Class, ONLY: FE_ => LineH1LagrangeFE_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! REAL(DFP) :: xij(3, 8), points(3, 27)
-! INTEGER(I4B) :: count, nrow, ncol
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
-!   quadratureOrder=[6_I4B])
-! CALL obj%GetRefElemCoord(ans=xij, nrow=nrow, ncol=ncol)
-! count = obj%GetTotalInterpolationPoints(order=[2_I4B], &
-!   ipType=[TypeInterpolationOpt%Equidistance])
-! CALL obj%GetInterpolationPoints(xij=xij(1:1, 1:2), ans=points, &
-!   nrow=nrow, ncol=ncol, order=[2_I4B], &
-!   ipType=[TypeInterpolationOpt%Equidistance])
-! CALL OK(ncol == count, "Interpolation output count")
-! CALL OK(count == 3_I4B, "Quadratic point count")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Line/LineH1LagrangeFE_Interpolation_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -514,25 +326,25 @@ INTERFACE
   MODULE SUBROUTINE obj_GetInterpolationPoints( &
     obj, xij, ans, nrow, ncol, order, ipType, alpha, beta, lambda)
     CLASS(LineH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry-node coordinates; coordinate directions are rows.
+    !! Coordinates of the end vertices. Each column is one vertex.
     REAL(DFP), INTENT(INOUT) :: ans(:, :)
-    !! Coordinate output; use ans(1:nrow,1:ncol); supply enough buffer space.
+    !! Interpolation points. The active part is `ans(1:nrow, 1:ncol)`.
     INTEGER(I4B), INTENT(OUT) :: nrow
-    !! Number of active coordinate rows written to ans.
+    !! Number of rows written to `ans`.
     INTEGER(I4B), INTENT(OUT) :: ncol
-    !! Number of active coordinate columns written to ans.
+    !! Number of columns written to `ans`, that is the number of points.
     INTEGER(I4B), INTENT(IN) :: order(:)
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial order. Only `order(1)` is used.
     INTEGER(I4B), INTENT(IN) :: ipType(:)
-    !! Interpolation point type code; use TypeInterpolationOpt constants.
+    !! Interpolation point type. Only `ipType(1)` is used.
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha(:)
-    !! Jacobi alpha parameters by reference direction.
+    !! Jacobi parameter. Only `alpha(1)` is used. Default is 0.
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta(:)
-    !! Jacobi beta parameters by reference direction.
+    !! Jacobi parameter. Only `beta(1)` is used. Default is 0.
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda(:)
-    !! Ultraspherical parameters by reference direction.
+    !! Ultraspherical parameter. Only `lambda(1)` is used. Default is 0.
   END SUBROUTINE obj_GetInterpolationPoints
 END INTERFACE
 
@@ -544,34 +356,14 @@ END INTERFACE
 ! date: 2024-07-12
 ! summary: Set topology-specific orientation data
 !
-! Updates only cell orientation through opt%SetCellOrientation; face and edge
-! arguments are currently unused.
+! Sets the orientation of the cell of the line element.
+!
+! Only `cellOrient` and `tCell` are used. The face and edge arguments are
+! accepted but ignored.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE LineH1LagrangeFE_Class, ONLY: FE_ => LineH1LagrangeFE_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! INTEGER(I4B) :: cell(3), tsize
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
-!   quadratureOrder=[6_I4B])
-! CALL obj%SetOrientation(cellOrient=[1_I4B], tcell=1_I4B)
-! CALL obj%opt%GetCellOrder(ans=cell, tsize=tsize)
-! CALL OK(tsize == 1_I4B, "Cell orientation active size")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Line/LineH1LagrangeFE_Orientation_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -579,21 +371,21 @@ INTERFACE
   MODULE SUBROUTINE obj_SetOrientation( &
     obj, cellOrient, faceOrient, edgeOrient, tCell, tFace, tEdge, errCheck)
     CLASS(LineH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
-    !! Cell orientation data; conventions depend on element topology.
+    !! Cell orientation.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
-    !! Facet orientations, normally three rows per facet.
+    !! Face orientation. It is ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrient(:)
-    !! Edge orientation data.
+    !! Edge orientation. It is ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Number of entries of `cellOrient` to use.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Number of face columns. It is ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Number of edge entries. It is ignored.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! Error-check flag. It is passed on to the cell orientation setter.
   END SUBROUTINE obj_SetOrientation
 END INTERFACE
 

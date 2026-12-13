@@ -43,17 +43,27 @@ PUBLIC :: LineH1DGHierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Broken H1 spaces on line elements for hierarchical basis
+! summary: Broken H1 space on a line element, hierarchical basis
 !
-! Extends LineH1HierarchicalFE_ to handle broken H1 spaces on line element.
-! Polynomial family is Hierarchical basis.
+! Finite element for a broken H1 (discontinuous Galerkin) space on a line.
+! It extends [[LineH1HierarchicalFE_]] and uses the hierarchical basis.
 !
-! Everything is inherited from parent. Nothing new is defined.
+! The type adds no data components. It overrides two bindings.
+! A broken space needs no orientation, so both bindings ignore the
+! orientation of the element.
 !
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Line/FixOrientOfNptrs_test_1.F90)
+!
+! See also: [[LineH1HierarchicalFE_]]
+
 TYPE, EXTENDS(LineH1HierarchicalFE_) :: LineH1DGHierarchicalFE_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: FixOrientOfNptrs => obj_FixOrientOfNptrs
+  !! Does nothing; keeps the connectivity.
   PROCEDURE, PUBLIC, PASS(obj) :: SetOrientation => obj_SetOrientation
+  !! Sets unit orientation.
 END TYPE LineH1DGHierarchicalFE_
 
 !----------------------------------------------------------------------------
@@ -64,12 +74,17 @@ END TYPE LineH1DGHierarchicalFE_
 ! date: 2026-10-31
 ! summary: Nullable LineH1DGHierarchicalFE pointer wrapper
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Wraps a pointer to a [[LineH1DGHierarchicalFE_]] object.
+! Use it to build arrays of pointers.
+! The component `ptr` is null by default.
 !
+! @note
+! The wrapper does not own its target.
+! Keep another reference to the target if you must deallocate it later.
+! @endnote
 TYPE :: LineH1DGHierarchicalFEPointer_
   CLASS(LineH1DGHierarchicalFE_), POINTER :: ptr => NULL()
+  !! Pointer to the finite element object
 END TYPE LineH1DGHierarchicalFEPointer_
 
 !----------------------------------------------------------------------------
@@ -80,14 +95,26 @@ END TYPE LineH1DGHierarchicalFEPointer_
 ! date: 2026-10-31
 ! summary: Allocate an uninitialized finite element target
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Returns a pointer to a new `LineH1DGHierarchicalFE_` object.
+! The object is not initialized.
 !
+! The caller owns the pointer. When finished, follow these steps.
+!
+! 1. Call the `DEALLOCATE` binding of the object.
+! 2. Release the pointer with the intrinsic `DEALLOCATE`.
+!
+! Returns:
+! ans : TYPE(LineH1DGHierarchicalFE_), POINTER - the new, uninitialized
+! object
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Line/FixOrientOfNptrs_test_1.F90)
+
 INTERFACE LineH1DGHierarchicalFEPointer
   MODULE FUNCTION obj_LineH1DGHierarchicalFEPointer1() RESULT(ans)
     TYPE(LineH1DGHierarchicalFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! new, uninitialized finite element object
   END FUNCTION obj_LineH1DGHierarchicalFEPointer1
 END INTERFACE LineH1DGHierarchicalFEPointer
 
@@ -97,10 +124,14 @@ END INTERFACE LineH1DGHierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-18
-! summary: Do not reorder connectivity
+! summary: Does nothing; DG does not reorder connectivity
 !
-! We do not need reodering in case of DG. So we are overloading this method.
-! This method does nothing.
+! Leaves `nptrs` unchanged.
+! A broken H1 space needs no reordering of the node numbers.
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Line/FixOrientOfNptrs_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_FixOrientOfNptrs(obj, nptrs, tsize)
@@ -119,15 +150,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-31
-! summary: We do not need orientation in DG.
+! summary: Sets unit orientation; DG needs no orientation
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG
-! vikaWe do not need orientation in DG.
+! Sets the cell, face and edge orientations of `obj` to one.
+! A broken H1 space does not use orientation.
+! This routine replaces `SetOrientation` of [[LineH1FE_]].
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG. That is why this routine
-! overloads this method from [[LineH1FE_]].
+! @note
+! The orientation arguments are ignored.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Line/FixOrientOfNptrs_test_1.F90)
+!
+! See also: [[LineH1FE_:SetOrientation]]
+
 INTERFACE
   MODULE SUBROUTINE obj_SetOrientation( &
     obj, cellOrient, faceOrient, edgeOrient, tCell, tFace, tEdge, errCheck)

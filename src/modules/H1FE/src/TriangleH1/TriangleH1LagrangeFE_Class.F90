@@ -45,32 +45,18 @@ PUBLIC :: TriangleH1LagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: TriangleH1LagrangeFE finite element interfaces
+! summary: Lagrange H1 finite element on a triangle
 !
-! Extends TriangleH1FE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Pointer factories transfer ownership to their
-! caller. Reset a target with its DEALLOCATE binding, then free owned
-! allocations with intrinsic DEALLOCATE. The declared FiniteElementDeallocate
-! vector helpers currently lack implementations.
+! Describes a continuous H1 element on a triangle. It uses Lagrange
+! polynomials.
 !
-! Examples
+! The type extends [[TriangleH1FE_]] and adds no components. It inherits
+! the initiation state and the basis options from that type. It
+! overrides the shape data methods and `SetOrder`.
 !
-!```fortran
-! PROGRAM main
-! USE TriangleH1LagrangeFE_Class, ONLY: FE_ => TriangleH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE TriangleH1LagrangeFE_Class, ONLY: NewFE => TriangleH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! Reset an object with its `DEALLOCATE` binding. If you made it with
+! `TriangleH1LagrangeFEPointer`, free it afterwards with the intrinsic
+! `DEALLOCATE`.
 !
 TYPE, EXTENDS(TriangleH1FE_) :: TriangleH1LagrangeFE_
 CONTAINS
@@ -101,14 +87,19 @@ END TYPE TriangleH1LagrangeFE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Nullable TriangleH1LagrangeFE pointer wrapper
+! summary: Pointer wrapper for `TriangleH1LagrangeFE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Holds one pointer to a `TriangleH1LagrangeFE_` object. Use it to
+! build arrays of element pointers.
+!
+! The wrapper does not own its target. Keep another reference to the
+! target, so that you can deallocate it later.
+!
+! The component `ptr` is null at start.
 !
 TYPE :: TriangleH1LagrangeFEPointer_
   CLASS(TriangleH1LagrangeFE_), POINTER :: ptr => NULL()
+  !! Pointer to the element; null at start
 END TYPE TriangleH1LagrangeFEPointer_
 
 !----------------------------------------------------------------------------
@@ -117,33 +108,20 @@ END TYPE TriangleH1LagrangeFEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Allocate an uninitialized finite element target
+! summary: Allocates an uninitiated `TriangleH1LagrangeFE_` object
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new `TriangleH1LagrangeFE_` object and returns a pointer
+! to it. The object is not initiated.
+!
+! The caller owns the object. When finished, call its `DEALLOCATE`
+! binding to reset it. Then free it with the intrinsic `DEALLOCATE`.
 !
 ! Returns:
-! ans : TYPE(TriangleH1LagrangeFE_) - Allocated finite element target returned
-! to the caller.
+!   ans : `TYPE(TriangleH1LagrangeFE_), POINTER` - new object
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE TriangleH1LagrangeFE_Class, ONLY: FE_ => TriangleH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE TriangleH1LagrangeFE_Class, ONLY: NewFE => TriangleH1LagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_EmptyConstructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -160,91 +138,31 @@ END INTERFACE TriangleH1LagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Evaluate reference cell shape data
+! summary: Computes shape data on the reference triangle
 !
-! Delegates to obj%opt%TriangleH1LagFE_GetLocalElemShapeData. Uses
-! caller-prepared quadrature to evaluate basis values, reference derivatives
-! and weights. The basis options may allocate or resize internal work arrays.
-! Physical mapping is performed separately.
+! Computes the shape functions at the quadrature points `quad`. The
+! result holds the basis values, their reference derivatives and the
+! quadrature weights.
+!
+! The caller prepares `quad`, for example with `GetQuadraturePoints`.
+! The routine works on the reference triangle. Use
+! `GetGlobalElemShapeData` to map the result to a physical element.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! USE TriangleH1LagrangeFE_Class, ONLY: FE_ => TriangleH1LagrangeFE_
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(FE_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
+! - [test 1](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_Shapes_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Lagrange", &
-!                   order=2_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!                        baseContinuity="H1", baseInterpolation="Lagrange", &
-!                        order=1_I4B, &
-!                        ipType=TypeInterpolationOpt%Equidistance, &
-!                        quadratureIsHomogeneous=.TRUE., &
-!                        quadratureIsOrder=.TRUE., &
-!                        quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns .EQ. obj%opt%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips .GT. 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!                     DIM=1) - 1.0_DFP) .LT. 1.0E-10_DFP), &
-!   "Partition of unity")
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) .GE. -1.0E-10_DFP), &
-!         "Physical coordinates inside the unit cell")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns .EQ. 3_I4B, "Quadratic facet basis size")
-! CALL obj%GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips .GT. 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[TriangleH1LagrangeFE_:GetLocalFacetElemShapeData]],
+! [[TriangleH1LagrangeFE_:GetGlobalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(TriangleH1LagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Cell shape data at the points of `quad`; the output.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Quadrature points on the reference triangle.
   END SUBROUTINE obj_GetLocalElemShapeData
 END INTERFACE
 
@@ -254,81 +172,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Evaluate reference cell traces and facet shapes
+! summary: Computes shape data on one facet of the reference triangle
 !
-! Delegates to obj%opt%TriangleH1LagFE_GetLocalFacetElemShapeData. Uses
-! caller-prepared matching cell-trace and facet quadrature rules; evaluates
-! basis values, derivatives and weights on the selected facet.
+! Computes shape data on the local facet `localFaceNumber` of the
+! reference triangle. A facet of a triangle is an edge.
+!
+! 1. `elemsd` receives the cell shape functions at the facet points
+!    given by `quad`.
+! 2. `facetElemsd` receives the facet shape functions at the points
+!    given by `facetQuad`.
+!
+! The caller must prepare both quadrature rules. They must
+! describe the same points. Call `GetFacetQuadraturePoints` to get them.
+!
+! The routine works on the reference triangle. Use
+! `GetGlobalFacetElemShapeData` to map the result to a physical element.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! USE TriangleH1LagrangeFE_Class, ONLY: FE_ => TriangleH1LagrangeFE_
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(FE_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
+! - [test 1](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_Shapes_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Lagrange", &
-!                   order=2_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!                        baseContinuity="H1", baseInterpolation="Lagrange", &
-!                        order=1_I4B, &
-!                        ipType=TypeInterpolationOpt%Equidistance, &
-!                        quadratureIsHomogeneous=.TRUE., &
-!                        quadratureIsOrder=.TRUE., &
-!                        quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns .EQ. obj%opt%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips .GT. 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!                     DIM=1) - 1.0_DFP) .LT. 1.0E-10_DFP), &
-!   "Partition of unity")
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) .GE. -1.0E-10_DFP), &
-!         "Physical coordinates inside the unit cell")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns .EQ. 3_I4B, "Quadratic facet basis size")
-! CALL obj%GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips .GT. 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[TriangleH1LagrangeFE_:GetLocalElemShapeData]],
+! [[TriangleH1LagrangeFE_:GetGlobalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetLocalFacetElemShapeData( &
@@ -336,15 +201,15 @@ INTERFACE
     CLASS(TriangleH1LagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Cell shape data at the facet points of `quad`; the output.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Facet shape data at the corresponding facet quadrature points.
+    !! Facet shape data at the points of `facetQuad`; the output.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Facet points in reference triangle coordinates.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
-    !! Corresponding quadrature points in facet reference coordinates.
+    !! The same points in facet reference coordinates.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Local facet number, starting from 1.
   END SUBROUTINE obj_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -356,91 +221,37 @@ END INTERFACE
 ! date: 2023-08-15
 ! summary: Map cell shape data to physical coordinates
 !
-! Delegates to obj%opt%TriangleH1LagFE_GetGlobalElemShapeData. Requires
-! prepared local solution and geometry shapes at matching reference
-! coordinates and a consistent reference domain. Uses xij with the geometry
-! basis to construct physical coordinates, Jacobian data and derivatives.
+! Maps the reference shape data in `elemsd` to the physical element. The
+! physical element has the node coordinates `xij`.
+!
+! Before the call, prepare the data as follows.
+!
+! 1. Fill `elemsd` with
+!    [[TriangleH1LagrangeFE_:GetLocalElemShapeData]].
+! 2. Fill `geoelemsd` with the same routine on the geometry element,
+!    using the same quadrature points.
+!
+! The routine updates `elemsd` with the physical coordinates, the
+! Jacobian and the physical derivatives of the shape functions.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! USE TriangleH1LagrangeFE_Class, ONLY: FE_ => TriangleH1LagrangeFE_
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(FE_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
+! - [test 1](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_Shapes_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Lagrange", &
-!                   order=2_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!                        baseContinuity="H1", baseInterpolation="Lagrange", &
-!                        order=1_I4B, &
-!                        ipType=TypeInterpolationOpt%Equidistance, &
-!                        quadratureIsHomogeneous=.TRUE., &
-!                        quadratureIsOrder=.TRUE., &
-!                        quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns .EQ. obj%opt%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips .GT. 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!                     DIM=1) - 1.0_DFP) .LT. 1.0E-10_DFP), &
-!   "Partition of unity")
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) .GE. -1.0E-10_DFP), &
-!         "Physical coordinates inside the unit cell")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns .EQ. 3_I4B, "Quadratic facet basis size")
-! CALL obj%GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips .GT. 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[TriangleH1LagrangeFE_:GetLocalElemShapeData]],
+! [[TriangleH1LagrangeFE_:GetGlobalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetGlobalElemShapeData(obj, elemsd, xij, geoelemsd)
     CLASS(TriangleH1LagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Reference cell shape data on input; physical data on output.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry-node coordinates; coordinate directions are rows.
+    !! Physical node coordinates. Each row is a coordinate direction and
+    !! each column is a geometry node.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Required prepared geometry shapes at matching reference points.
+    !! Reference shape data of the geometry element, at the same points.
   END SUBROUTINE obj_GetGlobalElemShapeData
 END INTERFACE
 
@@ -452,80 +263,25 @@ END INTERFACE
 ! date: 2025-10-16
 ! summary: Map facet shapes and compute normals
 !
-! Delegates to obj%opt%TriangleH1LagFE_GetGlobalFacetElemShapeData. Requires
-! prepared local solution and geometry data at matching reference points and
-! physical geometry-node coordinates. Linear two-endpoint facet geometry is
-! used by the delegated mapping.
+! Maps the reference facet shape data to the physical element. It
+! updates `elemsd` and `facetElemsd` for the local facet
+! `localFaceNumber`.
+!
+! Before the call, prepare the data as follows.
+!
+! 1. Fill `elemsd` and `facetElemsd` with
+!    [[TriangleH1LagrangeFE_:GetLocalFacetElemShapeData]].
+! 2. Fill `geoElemsd` and `geoFacetElemsd` with the same routine on the
+!    geometry element, using the same quadrature points.
+!
+! The facet geometry is linear. It uses the two end points of the facet.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! USE TriangleH1LagrangeFE_Class, ONLY: FE_ => TriangleH1LagrangeFE_
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(FE_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 3)
+! - [test 1](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_Shapes_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Lagrange", &
-!                   order=2_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!                        baseContinuity="H1", baseInterpolation="Lagrange", &
-!                        order=1_I4B, &
-!                        ipType=TypeInterpolationOpt%Equidistance, &
-!                        quadratureIsHomogeneous=.TRUE., &
-!                        quadratureIsOrder=.TRUE., &
-!                        quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [0.0_DFP, 1.0_DFP]
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns .EQ. obj%opt%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips .GT. 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:shapes%nns, 1:shapes%nips), &
-!                     DIM=1) - 1.0_DFP) .LT. 1.0E-10_DFP), &
-!   "Partition of unity")
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) .GE. -1.0E-10_DFP), &
-!         "Physical coordinates inside the unit cell")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns .EQ. 3_I4B, "Quadratic facet basis size")
-! CALL obj%GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips .GT. 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[TriangleH1LagrangeFE_:GetLocalFacetElemShapeData]],
+! [[TriangleH1LagrangeFE_:GetGlobalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetGlobalFacetElemShapeData( &
@@ -533,17 +289,19 @@ INTERFACE
     CLASS(TriangleH1LagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Reference cell shape data on the facet points; physical data on
+    !! output.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Facet shape data at the corresponding facet quadrature points.
+    !! Reference facet shape data on input; physical data on output.
     TYPE(ElemShapedata_), INTENT(INOUT) :: geoElemsd
-    !! Required prepared geometry shapes at matching reference points.
+    !! Cell shape data of the geometry element, at the same points.
     TYPE(ElemShapedata_), INTENT(INOUT) :: geoFacetElemsd
-    !! Required prepared facet geometry shapes; linear endpoint geometry.
+    !! Facet shape data of the geometry element, at the same points.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry-node coordinates; coordinate directions are rows.
+    !! Physical node coordinates. Each row is a coordinate direction and
+    !! each column is a geometry node.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! Local facet number, starting from 1.
   END SUBROUTINE obj_GetGlobalFacetElemShapeData
 END INTERFACE
 
@@ -555,36 +313,28 @@ END INTERFACE
 ! date: 2024-07-12
 ! summary: Set the triangle Lagrange polynomial degree
 !
-! Chooses order, else anisoOrder(1), else cellOrder(1), and stores an
-! isotropic degree through opt%SetIsotropicOrder. Recomputes the triangular
-! Lagrange DOF count. At least one degree input must be supplied.
+! Sets the polynomial degree of the element and updates its number of
+! degrees of freedom (DOF).
+!
+! The element uses one isotropic degree. The routine picks it from the
+! first argument present in this list.
+!
+! 1. `order`
+! 2. `anisoOrder(1)`
+! 3. `cellOrder(1)`
+!
+! The other arguments are not used. In a debug build, the routine raises an
+! error if none of the three is present.
+!
+! @note
+! This routine does not change the quadrature rule.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE TriangleH1LagrangeFE_Class, ONLY: FE_ => TriangleH1LagrangeFE_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
+! - [test 1](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_SetOrder_test_1.F90)
 !
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Lagrange", &
-!   order=2_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
-!   quadratureOrder=[6_I4B])
-! CALL obj%SetOrder(order=3_I4B)
-! CALL OK(obj%opt%GetTotalDOF() == 10_I4B, "Cubic basis DOF count")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[TriangleH1LagrangeFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetOrder( &
@@ -593,23 +343,23 @@ INTERFACE
     CLASS(TriangleH1LagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial degree; used first if present.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
-    !! Anisotropic approximation orders by reference direction.
+    !! Anisotropic orders; only `anisoOrder(1)` is used, if `order` is absent.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell approximation degrees; counts and broadcasting follow BasisOpt_.
+    !! Cell orders; only `cellOrder(1)` is used, if the others are absent.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
-    !! Facet approximation degrees; three rows and one column per facet.
+    !! Not used by this class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
-    !! Approximation orders on the edges.
+    !! Not used by this class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Not used by this class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Not used by this class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Not used by this class.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! Not used by this class.
   END SUBROUTINE obj_SetOrder
 END INTERFACE
 

@@ -48,32 +48,15 @@ PUBLIC :: QuadrangleH1HierarchicalFEPointer
 ! date: 2026-10-29
 ! summary: QuadrangleH1HierarchicalFE finite element interfaces
 !
-! Extends QuadrangleH1FE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Pointer factories transfer ownership to their
-! caller. Reset a target with its DEALLOCATE binding, then free owned
-! allocations with intrinsic DEALLOCATE. The declared FiniteElementDeallocate
-! vector helpers currently lack implementations.
+! Hierarchical H1 finite element on a quadrangle.
 !
-! Examples
+! The type extends [[QuadrangleH1FE_]] and adds no components. It
+! inherits the initialization state and the basis options `opt`. It
+! overrides the shape data methods and `SetOrder`.
 !
-!```fortran
-! PROGRAM main
-! USE QuadrangleH1HierarchicalFE_Class, ONLY: &
-!   FE_ => QuadrangleH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE QuadrangleH1HierarchicalFE_Class, ONLY: &
-!   NewFE => QuadrangleH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! The functions [[QuadrangleH1HierarchicalFEPointer]] give the caller
+! ownership of the new object. Reset an object with its `DEALLOCATE`
+! binding. Then free it with the intrinsic `DEALLOCATE`.
 !
 TYPE, EXTENDS(QuadrangleH1FE_) :: QuadrangleH1HierarchicalFE_
 CONTAINS
@@ -101,9 +84,15 @@ END TYPE QuadrangleH1HierarchicalFE_
 ! date: 2026-10-29
 ! summary: Nullable QuadrangleH1HierarchicalFE pointer wrapper
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Holds one pointer to a [[QuadrangleH1HierarchicalFE_]] object.
+! Use it to build arrays of pointers.
+!
+! The pointer `ptr` is null at the start. The wrapper does not own its
+! target. Keep another reference to free the target later.
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1HierarchicalFE_Deallocate_test_1.F90)
 !
 TYPE :: QuadrangleH1HierarchicalFEPointer_
   CLASS(QuadrangleH1HierarchicalFE_), POINTER :: ptr => NULL()
@@ -117,40 +106,26 @@ END TYPE QuadrangleH1HierarchicalFEPointer_
 ! date: 2024-07-12
 ! summary: Allocate an uninitialized finite element target
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new, uninitialized finite element and returns a pointer
+! to it.
+!
+! The routine does not call `Initiate`. The caller owns the result.
+! Call its `DEALLOCATE` binding, then the intrinsic `DEALLOCATE`, when
+! done.
 !
 ! Returns:
-! ans : TYPE(QuadrangleH1HierarchicalFE_) - Allocated finite element target
-! returned to the caller.
+!   ans : TYPE(QuadrangleH1HierarchicalFE_) - pointer to the new element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE QuadrangleH1HierarchicalFE_Class, ONLY: &
-!   FE_ => QuadrangleH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE QuadrangleH1HierarchicalFE_Class, ONLY: &
-!   NewFE => QuadrangleH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1HierarchicalFE_EmptyConstructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE QuadrangleH1HierarchicalFEPointer
   MODULE FUNCTION obj_QuadrangleH1HierarchicalFEPointer1() RESULT(ans)
     TYPE(QuadrangleH1HierarchicalFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! Pointer to the new element.
   END FUNCTION obj_QuadrangleH1HierarchicalFEPointer1
 END INTERFACE QuadrangleH1HierarchicalFEPointer
 
@@ -162,42 +137,20 @@ END INTERFACE QuadrangleH1HierarchicalFEPointer
 ! date: 2024-06-24
 ! summary: Allocate and initialize a finite element target
 !
-! Allocates a new scalar hierarchical finite element and calls its inherited
-! Initiate binding with the supplied configuration. Sets topology to
-! Quadrangle, continuity to H1 and the basis family to Hierarchical. Forwarded
-! quadrature settings use accuracy-order mode. The caller owns the allocation
-! and must reset and deallocate it when finished.
+! Allocates a new scalar finite element and initializes it.
+!
+! The element has the topology `Quadrangle`, the continuity `"H1"` and
+! the basis family `"Hierarchical"`. The routine reads `quadratureOrder`
+! as accuracy orders of the quadrature rule. The caller owns the result.
+! Call its `DEALLOCATE` binding, then the intrinsic `DEALLOCATE`, when
+! done.
 !
 ! Returns:
-! ans : TYPE(QuadrangleH1HierarchicalFE_) - Allocated finite element target
-! returned to the caller.
+!   ans : TYPE(QuadrangleH1HierarchicalFE_) - pointer to the new element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE QuadrangleH1HierarchicalFE_Class, ONLY: &
-!   FE_ => QuadrangleH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE QuadrangleH1HierarchicalFE_Class, ONLY: &
-!   NewFE => QuadrangleH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE(cellOrder=[2_I4B], &
-!   faceOrder=RESHAPE([2_I4B], [1, 1]), nsd=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), quadratureOrder=[6_I4B], &
-!   quadratureIsHomogeneous=.TRUE.)
-! CALL OK(ASSOCIATED(ptr), "Configured constructor allocates a target")
-! CALL OK(ptr%isInit, "Target is initialized")
-! CALL OK(ptr%opt%GetTotalDOF() == 9_I4B, &
-!   "Constructor establishes quadratic DOFs")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1HierarchicalFE_Constructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -207,29 +160,29 @@ INTERFACE QuadrangleH1HierarchicalFEPointer
     quadratureIsHomogeneous, quadratureType, quadratureOrder, &
     quadratureAlpha, quadratureBeta, quadratureLambda) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: cellOrder(:)
-    !! Cell approximation degrees; counts and broadcasting follow BasisOpt_.
+    !! Cell polynomial degrees.
     INTEGER(I4B), INTENT(IN) :: faceOrder(:, :)
-    !! Facet approximation degrees; three rows and one column per facet.
+    !! Facet polynomial degrees, three rows and one column per facet.
     INTEGER(I4B), INTENT(IN) :: nsd
-    !! Physical spatial dimension of the finite element.
+    !! Number of spatial dimensions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(3)
-    !! Cell orientation data; conventions depend on element topology.
+    !! Cell orientation flags.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
-    !! Facet orientations, normally three rows per facet.
+    !! Facet orientation flags, three rows and one column per facet.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: quadratureIsHomogeneous
-    !! Whether quadrature settings are homogeneous by direction.
+    !! If true, the quadrature settings are the same in all directions.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
-    !! Quadrature rule type codes by reference direction.
+    !! Quadrature rule types.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder(:)
-    !! Quadrature accuracy orders by reference direction.
+    !! Quadrature accuracy orders.
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha(:)
-    !! Quadrature Jacobi alpha parameters by direction.
+    !! Jacobi parameter `alpha` of the quadrature rule.
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta(:)
-    !! Quadrature Jacobi beta parameters by direction.
+    !! Jacobi parameter `beta` of the quadrature rule.
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda(:)
-    !! Quadrature ultraspherical parameters by direction.
+    !! Ultraspherical parameter `lambda` of the quadrature rule.
     TYPE(QuadrangleH1HierarchicalFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! Pointer to the new element.
   END FUNCTION obj_QuadrangleH1HierarchicalFEPointer2
 END INTERFACE QuadrangleH1HierarchicalFEPointer
 
@@ -241,86 +194,17 @@ END INTERFACE QuadrangleH1HierarchicalFEPointer
 ! date: 2023-08-15
 ! summary: Evaluate reference cell shape data
 !
-! Delegates to obj%opt%QuadrangleH1HieFE_GetLocalElemShapeData. Uses
-! caller-prepared quadrature to evaluate basis values, reference derivatives
-! and weights. The basis options may allocate or resize internal work arrays.
-! Physical mapping is performed separately.
+! Computes the shape data of the cell in reference coordinates.
+!
+! The caller must prepare `quad` first. The routine gives the basis
+! values, the reference derivatives and the weights at the points of
+! `quad`. It does not map them to physical coordinates. Use
+! [[QuadrangleH1HierarchicalFE_:GetGlobalElemShapeData]] for that.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadrangleH1HierarchicalFE_Class, ONLY: &
-!   FE_ => QuadrangleH1HierarchicalFE_
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(FE_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 4)
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!                   cellOrder=[2_I4B], tcell=2_I4B, &
-!                   cellOrient=[1_I4B, 2_I4B, 3_I4B], &
-!                   faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!                   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!                        baseContinuity="H1", baseInterpolation="Hierarchy", &
-!                        cellOrder=[1_I4B], tcell=2_I4B, &
-!                        cellOrient=[1_I4B, 2_I4B, 3_I4B], &
-!                        faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!                        faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!                        ipType=TypeInterpolationOpt%Equidistance, &
-!                        quadratureIsHomogeneous=.TRUE., &
-!                        quadratureIsOrder=.TRUE., &
-!                        quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [1.0_DFP, 1.0_DFP]
-! xij(:, 4) = [0.0_DFP, 1.0_DFP]
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns .EQ. obj%opt%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips .GT. 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:4, 1:shapes%nips), &
-!                     DIM=1) - 1.0_DFP) .LT. 1.0E-10_DFP), &
-!                     "Vertex partition of unity")
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) .GE. -1.0E-10_DFP), &
-!         "Physical coordinates inside the unit cell")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns .EQ. 3_I4B, "Quadratic facet basis size")
-! CALL obj%GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips .GT. 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1HierarchicalFE_Shapes_test_1.F90)
+!   local and global cell and facet shape data
 !
 ! See also: [[AbstractFE_]]
 
@@ -329,9 +213,9 @@ INTERFACE
     CLASS(QuadrangleH1HierarchicalFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Receives the cell shape data.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Quadrature points in the reference cell.
   END SUBROUTINE obj_GetLocalElemShapeData
 END INTERFACE
 
@@ -343,85 +227,18 @@ END INTERFACE
 ! date: 2023-08-15
 ! summary: Evaluate reference cell traces and facet shapes
 !
-! Delegates to obj%opt%QuadrangleH1HieFE_GetLocalFacetElemShapeData. Uses
-! caller-prepared matching cell-trace and facet quadrature rules; evaluates
-! basis values, derivatives and weights on the selected facet.
+! Computes the shape data of the cell and of one of its facets in
+! reference coordinates.
+!
+! The caller must prepare `quad` and `facetQuad` first. They must
+! describe the same points, one on the cell and one on the facet. The
+! routine gives the basis values, derivatives and weights on the facet
+! `localFaceNumber`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadrangleH1HierarchicalFE_Class, ONLY: &
-!   FE_ => QuadrangleH1HierarchicalFE_
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(FE_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 4)
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!                   cellOrder=[2_I4B], tcell=2_I4B, &
-!                   cellOrient=[1_I4B, 2_I4B, 3_I4B], &
-!                   faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!                   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!                        baseContinuity="H1", baseInterpolation="Hierarchy", &
-!                        cellOrder=[1_I4B], tcell=2_I4B, &
-!                        cellOrient=[1_I4B, 2_I4B, 3_I4B], &
-!                        faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!                        faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!                        ipType=TypeInterpolationOpt%Equidistance, &
-!                        quadratureIsHomogeneous=.TRUE., &
-!                        quadratureIsOrder=.TRUE., &
-!                        quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [1.0_DFP, 1.0_DFP]
-! xij(:, 4) = [0.0_DFP, 1.0_DFP]
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns .EQ. obj%opt%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips .GT. 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:4, 1:shapes%nips), &
-!                     DIM=1) - 1.0_DFP) .LT. 1.0E-10_DFP), &
-!                     "Vertex partition of unity")
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) .GE. -1.0E-10_DFP), &
-!         "Physical coordinates inside the unit cell")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns .EQ. 3_I4B, "Quadratic facet basis size")
-! CALL obj%GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips .GT. 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1HierarchicalFE_Shapes_test_1.F90)
+!   local and global cell and facet shape data
 !
 ! See also: [[AbstractFE_]]
 
@@ -431,15 +248,15 @@ INTERFACE
     CLASS(QuadrangleH1HierarchicalFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Receives the cell shape data at the facet points.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Facet shape data at the corresponding facet quadrature points.
+    !! Receives the facet shape data.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Quadrature points in the reference cell, restricted to the facet.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
-    !! Corresponding quadrature points in facet reference coordinates.
+    !! The same points in the reference coordinates of the facet.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! One-based local number of the facet.
   END SUBROUTINE obj_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -451,86 +268,18 @@ END INTERFACE
 ! date: 2023-08-15
 ! summary: Map cell shape data to physical coordinates
 !
-! Delegates to obj%opt%QuadrangleH1HieFE_GetGlobalElemShapeData. Requires
-! prepared local solution and geometry shapes at matching reference
-! coordinates and a consistent reference domain. Uses xij with the geometry
-! basis to construct physical coordinates, Jacobian data and derivatives.
+! Maps the cell shape data to physical coordinates.
+!
+! The local shape data of the element and of the geometry must already
+! exist, at the same reference points. Use
+! [[QuadrangleH1HierarchicalFE_:GetLocalElemShapeData]] to prepare them.
+! The routine uses `xij` and the geometry shape data to compute the
+! physical coordinates, the Jacobian and the derivatives.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadrangleH1HierarchicalFE_Class, ONLY: &
-!   FE_ => QuadrangleH1HierarchicalFE_
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(FE_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 4)
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!                   cellOrder=[2_I4B], tcell=2_I4B, &
-!                   cellOrient=[1_I4B, 2_I4B, 3_I4B], &
-!                   faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!                   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!                        baseContinuity="H1", baseInterpolation="Hierarchy", &
-!                        cellOrder=[1_I4B], tcell=2_I4B, &
-!                        cellOrient=[1_I4B, 2_I4B, 3_I4B], &
-!                        faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!                        faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!                        ipType=TypeInterpolationOpt%Equidistance, &
-!                        quadratureIsHomogeneous=.TRUE., &
-!                        quadratureIsOrder=.TRUE., &
-!                        quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [1.0_DFP, 1.0_DFP]
-! xij(:, 4) = [0.0_DFP, 1.0_DFP]
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns .EQ. obj%opt%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips .GT. 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:4, 1:shapes%nips), &
-!                     DIM=1) - 1.0_DFP) .LT. 1.0E-10_DFP), &
-!                     "Vertex partition of unity")
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) .GE. -1.0E-10_DFP), &
-!         "Physical coordinates inside the unit cell")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns .EQ. 3_I4B, "Quadratic facet basis size")
-! CALL obj%GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips .GT. 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1HierarchicalFE_Shapes_test_1.F90)
+!   local and global cell and facet shape data
 !
 ! See also: [[AbstractFE_]]
 
@@ -539,11 +288,12 @@ INTERFACE
     CLASS(QuadrangleH1HierarchicalFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Cell shape data. On input it holds the local data.
+    !! On output it also holds the physical data.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry-node coordinates; coordinate directions are rows.
+    !! Physical coordinates of the geometry nodes. Each column is a node.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Required prepared geometry shapes at matching reference points.
+    !! Local shape data of the geometry at the same reference points.
   END SUBROUTINE obj_GetGlobalElemShapeData
 END INTERFACE
 
@@ -555,86 +305,19 @@ END INTERFACE
 ! date: 2025-10-16
 ! summary: Map facet shapes and compute normals
 !
-! Delegates to obj%opt%QuadrangleH1HieFE_GetGlobalFacetElemShapeData. Requires
-! prepared local solution and geometry data at matching reference points and
-! physical geometry-node coordinates. Linear two-endpoint facet geometry is
-! used by the delegated mapping.
+! Maps the facet shape data to physical coordinates and computes the
+! facet normals.
+!
+! The local data of the cell, the facet and the geometry must already
+! exist, at the same reference points. Use
+! [[QuadrangleH1HierarchicalFE_:GetLocalFacetElemShapeData]] to prepare
+! them. `xij` holds the physical coordinates of the geometry nodes. The
+! geometry of a facet is a straight line between its two end points.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! USE QuadrangleH1HierarchicalFE_Class, ONLY: &
-!   FE_ => QuadrangleH1HierarchicalFE_
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(FE_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(2, 4)
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!                   cellOrder=[2_I4B], tcell=2_I4B, &
-!                   cellOrient=[1_I4B, 2_I4B, 3_I4B], &
-!                   faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!                   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!                        baseContinuity="H1", baseInterpolation="Hierarchy", &
-!                        cellOrder=[1_I4B], tcell=2_I4B, &
-!                        cellOrient=[1_I4B, 2_I4B, 3_I4B], &
-!                        faceOrder=RESHAPE([1_I4B], [1, 1]), &
-!                        faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!                        ipType=TypeInterpolationOpt%Equidistance, &
-!                        quadratureIsHomogeneous=.TRUE., &
-!                        quadratureIsOrder=.TRUE., &
-!                        quadratureOrder=[6_I4B])
-! xij(:, 1) = [0.0_DFP, 0.0_DFP]
-! xij(:, 2) = [1.0_DFP, 0.0_DFP]
-! xij(:, 3) = [1.0_DFP, 1.0_DFP]
-! xij(:, 4) = [0.0_DFP, 1.0_DFP]
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns .EQ. obj%opt%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips .GT. 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:4, 1:shapes%nips), &
-!                     DIM=1) - 1.0_DFP) .LT. 1.0E-10_DFP), &
-!                     "Vertex partition of unity")
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:2, 1:shapes%nips) .GE. -1.0E-10_DFP), &
-!         "Physical coordinates inside the unit cell")
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL obj%GetLocalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, quad=quad, facetQuad=facetQuad, &
-!   localFaceNumber=1_I4B)
-! CALL geometry%GetLocalFacetElemShapeData( &
-!   elemsd=geoShapes, facetElemsd=geoFacets, quad=quad, &
-!   facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(facets%nns .EQ. 3_I4B, "Quadratic facet basis size")
-! CALL obj%GetGlobalFacetElemShapeData( &
-!   elemsd=shapes, facetElemsd=facets, geoElemsd=geoShapes, &
-!   geoFacetElemsd=geoFacets, xij=xij, localFaceNumber=1_I4B)
-! CALL OK(facets%nips .GT. 0_I4B, "Mapped facet data")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1HierarchicalFE_Shapes_test_1.F90)
+!   local and global cell and facet shape data
 !
 ! See also: [[AbstractFE_]]
 
@@ -644,17 +327,17 @@ INTERFACE
     CLASS(QuadrangleH1HierarchicalFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Cell shape data at the facet points. It is updated.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Facet shape data at the corresponding facet quadrature points.
+    !! Facet shape data. It is updated and receives the normals.
     TYPE(ElemShapedata_), INTENT(INOUT) :: geoElemsd
-    !! Required prepared geometry shapes at matching reference points.
+    !! Cell shape data of the geometry at the same reference points.
     TYPE(ElemShapedata_), INTENT(INOUT) :: geoFacetElemsd
-    !! Required prepared facet geometry shapes; linear endpoint geometry.
+    !! Facet shape data of the geometry at the same reference points.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry-node coordinates; coordinate directions are rows.
+    !! Physical coordinates of the geometry nodes. Each column is a node.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! One-based local number of the facet.
   END SUBROUTINE obj_GetGlobalFacetElemShapeData
 END INTERFACE
 
@@ -666,40 +349,25 @@ END INTERFACE
 ! date: 2024-07-12
 ! summary: Update quadrangle hierarchical degrees and DOF count
 !
-! If both cellOrder and faceOrder are supplied, stores them using the supplied
-! active sizes. Otherwise broadcasts order to three cell entries and four face
-! columns. Recomputes the hierarchical quadrangle count from the two cell
-! degrees and four facet degrees. Provide order unless both entity arrays are
-! supplied.
+! Sets the polynomial degrees of the element and updates its number of
+! degrees of freedom (DOFs).
+!
+! 1. If `cellOrder` and `faceOrder` are both present, it stores them.
+!    `tCell` and `tFace` give the active sizes.
+! 2. Otherwise it uses `order` for the three cell entries and for the
+!    four face columns.
+! 3. It then recomputes the DOF count of the hierarchical quadrangle
+!    from the two cell degrees and the four facet degrees.
+!
+! @note
+! Pass `order`, or pass both `cellOrder` and `faceOrder`.
+! `anisoOrder`, `edgeOrder` and `tEdge` are not used.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE QuadrangleH1HierarchicalFE_Class, ONLY: &
-!   FE_ => QuadrangleH1HierarchicalFE_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-!
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Quadrangle, nsd=2_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchical", &
-!   cellOrder=[2_I4B], tcell=2_I4B, &
-!   cellOrient=[1_I4B, 2_I4B, 3_I4B], &
-!   faceOrder=RESHAPE([2_I4B], [1, 1]), &
-!   faceOrient=RESHAPE([1_I4B], [1, 1]), tface=4_I4B, &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
-!   quadratureOrder=[6_I4B])
-! CALL obj%SetOrder(order=3_I4B)
-! CALL OK(obj%opt%GetTotalDOF() == 16_I4B, "Cubic basis DOF count")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1HierarchicalFE_SetOrder_test_1.F90)
+!   sets a cubic order and checks the DOF count
 !
 ! See also: [[AbstractFE_]]
 
@@ -710,23 +378,25 @@ INTERFACE
     CLASS(QuadrangleH1HierarchicalFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial degree used for all cells and facets.
+    !! Needed unless `cellOrder` and `faceOrder` are both present.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
-    !! Anisotropic approximation orders by reference direction.
+    !! Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell approximation degrees; counts and broadcasting follow BasisOpt_.
+    !! Cell degrees, one per reference direction. Used with `faceOrder`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
-    !! Facet approximation degrees; three rows and one column per facet.
+    !! Facet degrees, three rows and one column per facet.
+    !! Used with `cellOrder`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
-    !! Approximation orders on the edges.
+    !! Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Active size of `cellOrder`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Active number of columns of `faceOrder`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Not used.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! If true, the checks on `cellOrder` and `faceOrder` are enabled.
   END SUBROUTINE obj_SetOrder
 END INTERFACE
 

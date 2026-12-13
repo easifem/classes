@@ -45,18 +45,29 @@ PUBLIC :: TriangleH1DGHierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Broken H1 spaces on triangle for hierarchical polynomials
+! summary: Broken H1 element on a triangle with hierarchical polynomials
 !
-! Extends TriangleH1HierarchicalFE_ without introducing additional
-! data components.
-! Most of the methods are Inherited from [[TriangleH1HierarchicalFE_]]
+! Describes a discontinuous Galerkin (DG) element on a triangle. It uses
+! hierarchical polynomials.
+!
+! The type extends [[TriangleH1HierarchicalFE_]] and adds no components.
+! It inherits most methods from that type. It overrides the two
+! orientation methods, because a DG space needs no orientation.
+!
+! 1. `FixOrientOfNptrs` leaves the connectivity unchanged.
+! 2. `SetOrientation` sets every orientation to 1.
+!
+! The function `TriangleH1DGHierarchicalFEPointer` returns a new target.
+! The caller owns it.
 !
 TYPE, EXTENDS(TriangleH1HierarchicalFE_) :: TriangleH1DGHierarchicalFE_
 CONTAINS
   ! Deferred methods from TriangleH1DGFE_
   !@Methods
   PROCEDURE, PUBLIC, PASS(obj) :: FixOrientOfNptrs => obj_FixOrientOfNptrs
+  !! Does nothing; DG needs no reordering of the connectivity.
   PROCEDURE, PUBLIC, PASS(obj) :: SetOrientation => obj_SetOrientation
+  !! Sets all orientations to 1; DG needs no orientation.
   ! Deferred methods from AbstractFE_
   !@Methods
 END TYPE TriangleH1DGHierarchicalFE_
@@ -67,14 +78,19 @@ END TYPE TriangleH1DGHierarchicalFE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-31
-! summary: Nullable TriangleH1DGHierarchicalFE pointer wrapper
+! summary: Pointer wrapper for `TriangleH1DGHierarchicalFE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Holds one pointer to a `TriangleH1DGHierarchicalFE_` object. Use it to
+! build arrays of element pointers.
+!
+! The wrapper does not own its target. Keep another reference to the
+! target, so that you can deallocate it later.
+!
+! The component `ptr` is null at start.
 !
 TYPE :: TriangleH1DGHierarchicalFEPointer_
   CLASS(TriangleH1DGHierarchicalFE_), POINTER :: ptr => NULL()
+  !! Pointer to the element; null at start
 END TYPE TriangleH1DGHierarchicalFEPointer_
 
 !----------------------------------------------------------------------------
@@ -85,33 +101,18 @@ END TYPE TriangleH1DGHierarchicalFEPointer_
 ! date: 2026-10-31
 ! summary: Allocate an uninitialized finite element target
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new `TriangleH1DGHierarchicalFE_` object and returns a
+! pointer to it. The object is not initiated.
+!
+! The caller owns the object. When finished, call its `DEALLOCATE`
+! binding to reset it. Then free it with the intrinsic `DEALLOCATE`.
 !
 ! Returns:
-! ans : TYPE(TriangleH1DGHierarchicalFE_) - Allocated finite element target
-! returned to the caller.
+!   ans : `TYPE(TriangleH1DGHierarchicalFE_), POINTER` - new object
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE TriangleH1DGHierarchicalFE_Class, ONLY: &
-! FE_ => TriangleH1DGHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE TriangleH1DGHierarchicalFE_Class, ONLY: &
-!   NewFE => TriangleH1DGHierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 2](|classes|H1FE/examples/Triangle/FixOrientOfNptrs_test_2.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -128,19 +129,27 @@ END INTERFACE TriangleH1DGHierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-18
-! summary: Do not reorder connectivity
+! summary: Does nothing, because DG needs no reordering
 !
-! We do not need reodering in case of DG. So we are overloading this method.
-! This method does nothing.
+! Leaves `nptrs` unchanged. A broken (DG) space has no shared degrees
+! of freedom between elements, so the connectivity needs no reordering.
+!
+! This routine overrides the method of [[TriangleH1FE_]].
+!
+! Examples
+!
+! - [test 2](|classes|H1FE/examples/Triangle/FixOrientOfNptrs_test_2.F90)
+!
+! See also: [[TriangleH1DGHierarchicalFE_:SetOrientation]]
 
 INTERFACE
   MODULE SUBROUTINE obj_FixOrientOfNptrs(obj, nptrs, tsize)
     CLASS(TriangleH1DGHierarchicalFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! Node connectivity; the first tsize entries form the active buffer.
+    !! Node connectivity; it is not changed.
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! Number of active connectivity entries.
+    !! Number of entries of `nptrs` in use.
   END SUBROUTINE obj_FixOrientOfNptrs
 END INTERFACE
 
@@ -150,34 +159,42 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-31
-! summary: We do not need orientation in DG.
+! summary: Sets all orientations to 1, because DG needs no orientation
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG
-! vikaWe do not need orientation in DG.
+! Sets the cell, face and edge orientations of the element to 1.
+! A broken (DG) space has no shared degrees of freedom between
+! elements, so orientation does not matter.
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG. That is why this routine
-! overloads this method from [[TriangleH1FE_]].
+! All arguments are optional and ignored. The routine does not read
+! them, so it never checks them either.
+!
+! This routine overrides the method of [[TriangleH1FE_]].
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Triangle/SetOrientation_test_1.F90)
+!
+! See also: [[TriangleH1DGHierarchicalFE_:FixOrientOfNptrs]]
+
 INTERFACE
   MODULE SUBROUTINE obj_SetOrientation( &
     obj, cellOrient, faceOrient, edgeOrient, tCell, tFace, tEdge, errCheck)
     CLASS(TriangleH1DGHierarchicalFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
-    !! Cell orientation data; conventions depend on element topology.
+    !! Cell orientation; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
-    !! Facet orientations, normally three rows per facet.
+    !! Face orientation; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrient(:)
-    !! Edge orientation data.
+    !! Edge orientation; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Size of `cellOrient`; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Number of columns of `faceOrient`; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Size of `edgeOrient`; ignored.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! Error check flag; ignored.
   END SUBROUTINE obj_SetOrientation
 END INTERFACE
 

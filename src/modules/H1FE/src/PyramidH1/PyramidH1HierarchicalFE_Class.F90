@@ -51,35 +51,18 @@ CHARACTER(*), PARAMETER :: modName = "PyramidH1HierarchicalFE_Class"
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: PyramidH1HierarchicalFE finite element interfaces
+! summary: Hierarchical H1 finite element on a pyramid
 !
-! Extends PyramidH1FE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Some declared operations are WIP placeholders and
-! report under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1FE.md. Pointer factories transfer ownership to their caller.
-! Reset a target with its DEALLOCATE binding, then free owned allocations with
-! intrinsic DEALLOCATE. The declared FiniteElementDeallocate vector helpers
-! currently lack implementations.
+! This type extends `PyramidH1FE_` and adds no components. It inherits the
+! initialization state and the basis options.
 !
-! Examples
+! The type overrides three bindings: `GetLocalElemShapeData`,
+! `GetGlobalElemShapeData` and `SetOrder`. All three are placeholders
+! that are not implemented yet.
 !
-!```fortran
-! PROGRAM main
-! USE PyramidH1HierarchicalFE_Class, ONLY: FE_ => PyramidH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PyramidH1HierarchicalFE_Class, ONLY: &
-!   NewFE => PyramidH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! The pointer functions give the caller ownership of the new element.
+! The two `FiniteElementDeallocate` overloads for vectors are declared,
+! but they have no implementation yet.
 !
 TYPE, EXTENDS(PyramidH1FE_) :: PyramidH1HierarchicalFE_
 CONTAINS
@@ -101,9 +84,10 @@ END TYPE PyramidH1HierarchicalFE_
 ! date: 2026-10-29
 ! summary: Nullable PyramidH1HierarchicalFE pointer wrapper
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! This type holds one pointer to a `PyramidH1HierarchicalFE_` element.
+! It is used to build vectors of element pointers.
+! The wrapper does not own its target. Keep another reference to the
+! target if you need to deallocate it later.
 !
 TYPE :: PyramidH1HierarchicalFEPointer_
   CLASS(PyramidH1HierarchicalFE_), POINTER :: ptr => NULL()
@@ -115,34 +99,22 @@ END TYPE PyramidH1HierarchicalFEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Allocate an uninitialized finite element target
+! summary: Allocate an empty pyramid element and return a pointer to it
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! This function allocates a new `PyramidH1HierarchicalFE_` and returns a
+! pointer to it. It does not initialize the element.
+!
+! The caller owns the pointer. When finished:
+!
+! 1. Call the `DEALLOCATE` binding of the element to reset it.
+! 2. Use the intrinsic `DEALLOCATE` on the pointer.
 !
 ! Returns:
-! ans : TYPE(PyramidH1HierarchicalFE_) - Allocated finite element target
-! returned to the caller.
+! ans : TYPE(PyramidH1HierarchicalFE_) - pointer to the new element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PyramidH1HierarchicalFE_Class, ONLY: FE_ => PyramidH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PyramidH1HierarchicalFE_Class, ONLY: &
-!   NewFE => PyramidH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1HierarchicalFE_EmptyConstructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -159,38 +131,25 @@ END INTERFACE PyramidH1HierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Configured pointer constructor (WIP)
+! summary: Create a pyramid element from options (not implemented yet)
 !
-! This overload is declared but its implementation is a WIP placeholder rather
-! than a configured constructor. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This function is a placeholder. It should build a configured element
+! from `order`, `nsd` and the quadrature options. Today it only allocates
+! an uninitialized element and returns a pointer to it.
+! In a DEBUG build it also raises an "under development" error.
+!
+! @note
+! The returned element is not initialized, and the arguments are ignored.
+! The caller owns the pointer.
+! @endnote
 !
 ! Returns:
-! ans : TYPE(PyramidH1HierarchicalFE_) - Allocated finite element target
-! returned to the caller.
+! ans : TYPE(PyramidH1HierarchicalFE_) - pointer to the new element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PyramidH1HierarchicalFE_Class, ONLY: FE_ => PyramidH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PyramidH1HierarchicalFE_Class, ONLY: &
-!   NewFE => PyramidH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE(order=2_I4B, nsd=3_I4B, quadratureOrder=[6_I4B])
-! CALL OK(ASSOCIATED(ptr), "Configured constructor allocates a target")
-! CALL OK(ptr%isInit, "Target is initialized")
-! CALL OK(ptr%opt%GetTotalDOF() == 9_I4B, &
-!   "Constructor establishes quadratic DOFs")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1HierarchicalFE_Constructor_test_1.F90)
+!   shows the unsupported call
 !
 ! See also: [[AbstractFE_]]
 
@@ -225,39 +184,19 @@ END INTERFACE PyramidH1HierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Declared vector cleanup overload without an implementation
+! summary: Deallocate a vector of pyramid elements
 !
-! This public FiniteElementDeallocate overload is declared but has no matching
-! implementation in the active submodule for this class. Calls fail to link
-! against the installed library. The example demonstrates both declared
-! cleanup overloads; it is retained as a regression test for the missing
-! implementation.
+! This `FiniteElementDeallocate` overload is declared for an allocatable
+! vector of `PyramidH1HierarchicalFE_`. The submodule has no implementation
+! for it yet.
+!
+! @warning
+! A call to this overload fails at link time.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PyramidH1HierarchicalFE_Class, ONLY: FE_ => PyramidH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PyramidH1HierarchicalFE_Class, ONLY: &
-!   Wrapper_ => PyramidH1HierarchicalFEPointer_
-! USE PyramidH1HierarchicalFE_Class, ONLY: &
-!   ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
-!
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1HierarchicalFE_Deallocate_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -274,39 +213,19 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-09
-! summary: Declared vector cleanup overload without an implementation
+! summary: Deallocate a vector of wrappers of pyramid element pointers
 !
-! This public FiniteElementDeallocate overload is declared but has no matching
-! implementation in the active submodule for this class. Calls fail to link
-! against the installed library. The example demonstrates both declared
-! cleanup overloads; it is retained as a regression test for the missing
-! implementation.
+! This `FiniteElementDeallocate` overload is declared for a vector of
+! `PyramidH1HierarchicalFEPointer_`. The submodule has no implementation
+! for it yet.
+!
+! @warning
+! A call to this overload fails at link time.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PyramidH1HierarchicalFE_Class, ONLY: FE_ => PyramidH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PyramidH1HierarchicalFE_Class, ONLY: &
-!   Wrapper_ => PyramidH1HierarchicalFEPointer_
-! USE PyramidH1HierarchicalFE_Class, ONLY: &
-!   ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
-!
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1HierarchicalFE_Deallocate_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -323,33 +242,20 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Local Elem Shape Data (WIP)
+! summary: Get local shape data on the pyramid (not implemented yet)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It does not compute any shape data.
+! In a DEBUG build it raises an "under development" error.
+! In other builds it does nothing, and `elemsd` stays unchanged.
+!
+! @note
+! Do not rely on `elemsd` after this call.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PyramidH1HierarchicalFE_Class, ONLY: FE_ => PyramidH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL OK(shapes%nips > 0_I4B, "Local shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1HierarchicalFE_GetLocalElemShapeData_test_1.F90)
+!   shows the unsupported call
 !
 ! See also: [[AbstractFE_]]
 
@@ -370,30 +276,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Set Order (WIP)
+! summary: Set the polynomial order of the pyramid element (not implemented)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It does not set any order.
+! In a DEBUG build it raises an "under development" error.
+! In other builds it does nothing, and `obj` stays unchanged.
+!
+! @note
+! Do not rely on `obj` after this call. All arguments are ignored.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PyramidH1HierarchicalFE_Class, ONLY: FE_ => PyramidH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-!
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%SetOrder(order=1_I4B)
-! CALL OK(obj%opt%GetTotalDOF() > 0_I4B, "SetOrder establishes DOFs")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1HierarchicalFE_SetOrder_test_1.F90)
+!   shows the unsupported call
 !
 ! See also: [[AbstractFE_]]
 
@@ -408,7 +304,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
     !! Anisotropic approximation orders by reference direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell approximation degrees; counts and broadcasting follow BasisOpt_.
+    !! Cell approximation degrees; counts and broadcasting follow `BasisOpt_`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
     !! Facet approximation degrees; three rows and one column per facet.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
@@ -430,35 +326,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Global Elem Shape Data (WIP)
+! summary: Get global shape data on the pyramid (not implemented yet)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is a placeholder. It does not compute any shape data.
+! In a DEBUG build it raises an "under development" error.
+! In other builds it does nothing, and `elemsd` stays unchanged.
+!
+! @note
+! Do not rely on `elemsd` after this call.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE PyramidH1HierarchicalFE_Class, ONLY: FE_ => PyramidH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes, geometry
-! REAL(DFP) :: xij(3, 8)
-!
-! ! This operation is currently a WIP placeholder.
-! xij = 0.0_DFP
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, geoelemsd=geometry, xij=xij)
-! CALL OK(shapes%nips > 0_I4B, "Mapped shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Pyramid/PyramidH1HierarchicalFE_GetGlobalElemShapeData_test_1.F90)
+!   shows the unsupported call
 !
 ! See also: [[AbstractFE_]]
 
