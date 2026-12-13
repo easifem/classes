@@ -23,15 +23,11 @@
 ! tags:
 !   - file
 !   - docs
-! summary: This module handles the fortran module source files defined
-!          in easifemClass
+! summary: Read EASIFEM Fortran module files and write markdown docs
 !
-!# FortranModuleFile
-!
-! This module extends the [TxtFile_](../TxtFile) class to
-! [FortranModuleFile_](./FortranModuleFile_), which can read the
-! easifem's  module files. It can also create markdown documentation
-! from the source files.
+! This module defines [[FortranModuleFile_]], which extends
+! [[TxtFile_]]. The class reads the module source files of EASIFEM.
+! It also creates markdown documentation from them.
 
 MODULE FortranModuleFile_Class
 USE TxtFile_Class, ONLY: TxtFile_
@@ -61,31 +57,38 @@ CHARACTER(*), PARAMETER :: modName = "FortranModuleFile_Class()"
 ! date: 2026-02-01
 ! summary: This class contains data of a fortran module file
 !
-!# FortranModuleFile_
+! `FortranModuleFile_` holds the data of one Fortran module source file.
+! It extends [[TxtFile_]], so it reads the file line by line.
 !
-! This class contains data of a fortran module file. This class can
-! read a fortran module and create markdown files for documentation.
+! The type has two groups of methods.
+!
+! 1. The reading methods parse the module name, the `USE` statements,
+!    the user types and the procedure interfaces.
+! 2. `GenerateMarkdownDocs` writes markdown documentation from the
+!    parsed data.
+!
+! The parsed data is stored in the components listed below.
 
 TYPE, EXTENDS(TxtFile_) :: FortranModuleFile_
   TYPE(String) :: moduleName
   !! name of the module
   TYPE(String) :: moduleDir
-  !! directory name where module markdown files will be created
+  !! directory where the markdown files of the module are created
   TYPE(MarkdownData_) :: md
-  !! Information of module in mardown format
+  !! documentation of the module itself, in markdown format
   TYPE(String) :: moduleUsed
-  !! lists of use modules used in the module, separated by CHAR_LF
+  !! the modules used by the module, separated by line feed characters
   TYPE(UserTypeDataPointer_), ALLOCATABLE :: userTypes(:)
-  !! list of user defined data types in the module
+  !! the user defined types of the module
   TYPE(ProcedureDataPointer_), ALLOCATABLE :: procs(:)
-  !! list of procedure defined in the module
+  !! the procedure interfaces of the module
 
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: ReadModuleFile => obj_ReadModuleFile
   !! parse the module source file
   PROCEDURE, PUBLIC, PASS(obj) :: ReadMarkdownData => obj_ReadMarkdownData
-  !! parse the pre comments which starts after !>
+  !! parse the doc comment block that starts with `!>`
   PROCEDURE, PUBLIC, PASS(obj) :: SearchKeywordInCommentAtStart => &
     obj_SearchKeywordInCommentAtStart
   !! search for a keyword at the beginning of comments
@@ -111,7 +114,7 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ReadModuleName => obj_ReadModuleName
   !! read the module name from the source file
   PROCEDURE, PUBLIC, PASS(obj) :: ReadModuleDir => obj_ReadModuleDir
-  !! Get moduleDir from moduleName
+  !! set `moduleDir` from `moduleName`
   PROCEDURE, PUBLIC, PASS(obj) :: ReadUseStatements => obj_ReadUseStatements
   !! read use statements in the module file
   PROCEDURE, PUBLIC, PASS(obj) :: ReadFortranLine => obj_ReadFortranLine
@@ -164,14 +167,32 @@ END TYPE FortranModuleFile_
 ! date: 2026-02-01
 ! summary: Parse the module source file
 !
-!# Introduction
+! Reads the whole module source file and fills `obj`.
+! The file must be open with read access.
 !
-! This method parse the module source file. It reads the source file
-! and prepare the data structure for FortranModuleFile.
+! The method reads these items in order.
+!
+! 1. The markdown data written in the `!>` comment before the module.
+! 2. The module name, stored in `obj%moduleName`.
+! 3. The module directory, stored in `obj%moduleDir`.
+! 4. The `USE` statements.
+! 5. The user defined types.
+! 6. The procedures.
+!
+! The read starts at the first line of the file.
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/ReadModuleFile_test_1.F90)
+!
+! See also: [[FortranModuleFile_:ReadMarkdownData]],
+! [[FortranModuleFile_:ReadModuleName]],
+! [[FortranModuleFile_:ReadModuleDir]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadModuleFile(obj)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+    !! Fortran module file
   END SUBROUTINE obj_ReadModuleFile
 END INTERFACE
 
@@ -181,22 +202,34 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: read module name from the source file
+! summary: Read the module name from the source file
 !
-!# ReadModuleName
+! Searches the source for a line that starts with `MODULE`.
+! It stores the word after `MODULE` in `obj%moduleName`.
 !
-! This method reads the module name from the source file.
+! If no such line exists, `isFound` is `.FALSE.` and `obj%moduleName`
+! is unchanged.
+!
+! @note
+! The search keyword is case sensitive. Write it as `MODULE`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/ReadModuleName_test_1.F90)
+!
+! See also: [[FortranModuleFile_:ReadModuleDir]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadModuleName(obj, lineLoc, numLineRead, isFound)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
-  !! Fortran module file
+    !! Fortran module file
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-  !! location of current line which is being read
+    !! number of the current line; it grows as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-  !! Total number of lines read
+    !! total number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-  !! it is set to when keyword is  found
+    !! `.TRUE.` when the module name is found
   END SUBROUTINE obj_ReadModuleName
 END INTERFACE
 
@@ -206,16 +239,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: read module dir from the moduleName
+! summary: Set the module directory from the module name
 !
-!# ReadModuleDir
+! Sets `obj%moduleDir` to the part of `obj%moduleName` before the first
+! underscore. If the name has no underscore, `obj%moduleDir` is the
+! whole name. If `obj%moduleName` is empty, nothing is done.
 !
-! Read moduleDir from moduleName. Following rules are used
+! - `foo_Class` gives `foo`
+! - `foo_Method` gives `foo`
+! - `foo_Methods` gives `foo`
+! - `fooUtility` gives `fooUtility`
 !
-! - `foo_Class` will result in foo
-! - `foo_Method` will result in foo
-! - `foo_Methods` will result in foo
-! - `fooUtility` will result in `fooUtility`
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/ReadModuleDir_test_1.F90)
+!
+! See also: [[FortranModuleFile_:ReadModuleName]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadModuleDir(obj)
@@ -230,24 +269,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-01
-! summary: Read the markdown data given before a code entity.
+! summary: Read the markdown data of the `!>` comment block
 !
-!# ReadPreComments
+! Finds the next comment block that starts with `!>` and reads it into
+! `md`. Blank lines before the block are skipped.
 !
-! This method reads the following information given before
-! module statement
+! 1. The lines up to the first empty comment line are the front
+!    matter. They hold fields such as `author`, `date` and `summary`.
+! 2. The comment lines after it are the content.
 !
-!```txt
-!!> author: Vikas Sharma, Ph. D.
-!! date: 2026-02-01
-!! status: stable
-!! extpkgs: none
-!! tags:
-!!   - file
-!!   - docs
-!! summary: This module handles the fortran module source files defined
-!!          in easifemClass
-!```
+! The reading stops at the first line that is not a comment.
+! If no `!>` block is found, `md` is unchanged.
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/ReadMarkdownData_test_1.F90)
+!
+! See also: [[FortranModuleFile_:SearchKeywordInCommentAtStart]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadMarkdownData(obj, md, lineLoc, numLineRead)
@@ -268,23 +306,41 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: This method searches keywords at start of comment lines
+! summary: Search a keyword at the start of comment lines
+!
+! Reads forward and checks each comment line. Blank lines are skipped.
+! A line matches when it starts with `keyword`. The comment mark `!`
+! is part of the line, so `keyword` must include it, for example `!>`.
+!
+! The search stops in one of three cases.
+! It stops at the first match.
+! It stops at the first line that is not a comment.
+! It stops at the end of the file.
+! A line that is not a comment is left unread.
+!
+! When a line matches, `aline` holds that line.
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/SearchKeywordInCommentAtStart_test_1.F90)
+!
+! See also: [[FortranModuleFile_:SearchKeywordInCommentAtStartBack]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SearchKeywordInCommentAtStart( &
     obj, aline, keyword, lineLoc, numLineRead, isFound)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
-  !! Fortran module file
+    !! Fortran module file
     TYPE(String), INTENT(INOUT) :: aline
-  !! the line which contains keyword will ne returned
+    !! the last line read; the matching line when `isFound` is `.TRUE.`
     CHARACTER(*), INTENT(IN) :: keyword
-  !! keyword to be searched
+    !! keyword to search for
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-  !! location of current line which is being read
+    !! number of the current line; it grows as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-  !! Total number of lines read
+    !! total number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-  !! it true when keyword is found
+    !! `.TRUE.` when the keyword is found
   END SUBROUTINE obj_SearchKeywordInCommentAtStart
 END INTERFACE
 
@@ -294,13 +350,25 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: This method searches keywords at start of comment lines backward
+! summary: Search a keyword at the start of comment lines, backward
 !
-!# SearchKeywordInCommentAtStartBack
+! Reads backward from the current line and checks each comment line.
+! A line matches when it starts with `keyword`. The comment mark `!`
+! is part of the line, so `keyword` must include it, for example `!>`.
 !
-! Search keywords in comment lines. The keyword is searched at the begining
-! The search is made in backword, which means the returned lineLoc will be
-! lesser than the input lineloc.
+! The search stops in one of three cases.
+! It stops at the first match.
+! It stops at the first line that is not a comment.
+! It stops at the first line of the file.
+! A blank line is not a comment, so it stops the search.
+!
+! On return, `lineLoc` is smaller than on input.
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/SearchKeywordInCommentAtStartBack_test_1.F90)
+!
+! See also: [[FortranModuleFile_:SearchKeywordInCommentAtStart]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SearchKeywordInCommentAtStartBack( &
@@ -308,15 +376,15 @@ INTERFACE
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
     !! Fortran module file
     TYPE(String), INTENT(INOUT) :: aline
-    !! the line which contains keyword will ne returned
+    !! the last line read; the matching line when `isFound` is `.TRUE.`
     CHARACTER(*), INTENT(IN) :: keyword
-    !! keyword to be searched
+    !! keyword to search for
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-    !! location of current line which is being read
+    !! number of the current line; it shrinks as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-    !! Total number of lines read
+    !! total number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-    !! it true when keyword is found
+    !! `.TRUE.` when the keyword is found
   END SUBROUTINE obj_SearchKeywordInCommentAtStartBack
 END INTERFACE
 
@@ -326,25 +394,40 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: This method searches a keyword at the beginning of source
+! summary: Search a keyword at the start of a source line
+!
+! Reads source lines forward until one starts with `keyword`.
+! A source line that ends with `&` is joined with the next line first.
+!
+! If `readSingleLine` is `.TRUE.`, the method checks one source line
+! only. Otherwise it reads on until a match or the end of file.
+!
+! When a line matches, `aline` holds that line. The keyword is case
+! sensitive.
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/SearchKeywordInSourceAtStart_test_1.F90)
+!
+! See also: [[FortranModuleFile_:SearchKeywordInCommentAtStart]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SearchKeywordInSourceAtStart( &
     obj, aline, keyword, lineLoc, numLineRead, isFound, readSingleLine)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
-  !! Fortran module file
+    !! Fortran module file
     TYPE(String), INTENT(INOUT) :: aline
-  !! the line which contains keyword will ne returned
+    !! the last line read; the matching line when `isFound` is `.TRUE.`
     CHARACTER(*), INTENT(IN) :: keyword
-  !! keyword to be searched
+    !! keyword to search for
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-  !! location of current line which is being read
+    !! number of the current line; it grows as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-  !! Total number of lines read
+    !! total number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-  !! it true when keyword is found
+    !! `.TRUE.` when the keyword is found
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: readSingleLine
-  !! if present and true then this method reads only a single line
+    !! if `.TRUE.`, only one source line is checked; default `.FALSE.`
   END SUBROUTINE obj_SearchKeywordInSourceAtStart
 END INTERFACE
 
@@ -354,12 +437,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: This method searches user types in the fortran module
+! summary: Search the next user defined type in the module
 !
-!# SearchUserTypes
+! Reads source lines forward until one starts with a type declaration.
+! `caseType` tells which form was found.
 !
-! This method searches user types in the fortrain module.
+! - `caseType = 1` for `TYPE :: name`
+! - `caseType = 2` for `TYPE, EXTENDS(parent) :: name`
+! - `caseType = 3` for `TYPE, ABSTRACT :: name`
 !
+! When a line matches, `aline` holds that line. The keywords are case
+! sensitive and need the spacing shown above.
+!
+! @note
+! `caseType` is not set when `isFound` is `.FALSE.`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/SearchUserTypes_test_1.F90)
+!
+! See also: [[FortranModuleFile_:SearchUserTypesBack]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SearchUserTypes( &
@@ -367,18 +465,16 @@ INTERFACE
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
     !! Fortran module file
     TYPE(String), INTENT(INOUT) :: aline
-    !! the line which contains keyword will ne returned
+    !! the last line read; the matching line when `isFound` is `.TRUE.`
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-    !! location of current line which is being read
+    !! number of the current line; it grows as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-    !! Total number of lines read
+    !! total number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-    !! it true when keyword is found
+    !! `.TRUE.` when a type declaration is found
     INTEGER(I4B), INTENT(OUT) :: caseType
-    !! user type case, following options are considered
-    !! caseType 1, TYPE :: name
-    !! caseType 2, TYPE, EXTENDS(name) :: name
-    !! caseType 3, TYPE, ABSTRACT :: name
+    !! form of the declaration: 1 for `TYPE ::`, 2 for `TYPE, EXTENDS`,
+    !! 3 for `TYPE, ABSTRACT`
   END SUBROUTINE obj_SearchUserTypes
 END INTERFACE
 
@@ -388,13 +484,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: This method searches user types in the fortran module in back mode
+! summary: Search the previous user defined type in the module
 !
-!# SearchUserTypesBack
+! Reads backward from the current line until a line starts with a type
+! declaration. `caseType` tells which form was found.
 !
-! This method searches for user types in the fortran module in backmode.
-! This means that after calling this method lineLoc will decrease.
-! The numLineRead denotes the number of lines read in backward order.
+! - `caseType = 1` for `TYPE :: name`
+! - `caseType = 2` for `TYPE, EXTENDS(parent) :: name`
+! - `caseType = 3` for `TYPE, ABSTRACT :: name`
+!
+! On return, `lineLoc` is smaller than on input. `numLineRead` counts
+! the lines read in backward order. If the search reaches the first
+! line of the file, `lineLoc` is 0.
+!
+! @note
+! `caseType` is not set when `isFound` is `.FALSE.`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/SearchUserTypesBack_test_1.F90)
+!
+! See also: [[FortranModuleFile_:SearchUserTypes]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SearchUserTypesBack( &
@@ -402,18 +513,16 @@ INTERFACE
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
     !! Fortran module file
     TYPE(String), INTENT(INOUT) :: aline
-    !! the line which contains keyword will ne returned
+    !! the last line read; the matching line when `isFound` is `.TRUE.`
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-    !! location of current line which is being read
+    !! number of the current line; it shrinks as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-    !! Total number of lines read
+    !! total number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-    !! it true when keyword is found
+    !! `.TRUE.` when a type declaration is found
     INTEGER(I4B), INTENT(OUT) :: caseType
-    !! user type case, following options are considered
-    !! caseType 1, TYPE :: name
-    !! caseType 2, TYPE, EXTENDS(name) :: name
-    !! caseType 3, TYPE, ABSTRACT :: name
+    !! form of the declaration: 1 for `TYPE ::`, 2 for `TYPE, EXTENDS`,
+    !! 3 for `TYPE, ABSTRACT`
   END SUBROUTINE obj_SearchUserTypesBack
 END INTERFACE
 
@@ -423,11 +532,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: This method searches procedures in the fortran module
+! summary: Search the next interface block in the module
 !
-!# SearchProcedures
+! Reads source lines forward until one starts with an interface
+! declaration. `caseType` tells which form was found.
 !
-! This method searches procedures in the fortrain module.
+! - `caseType = 1` for `INTERFACE`
+! - `caseType = 2` for `ABSTRACT INTERFACE`
+!
+! When a line matches, `aline` holds that line. The keywords are case
+! sensitive.
+!
+! @note
+! `caseType` is not set when `isFound` is `.FALSE.`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/SearchProcedures_test_1.F90)
+!
+! See also: [[FortranModuleFile_:SearchProceduresBack]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SearchProcedures( &
@@ -435,15 +559,16 @@ INTERFACE
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
     !! Fortran module file
     TYPE(String), INTENT(INOUT) :: aline
-    !! the line which contains keyword will ne returned
+    !! the last line read; the matching line when `isFound` is `.TRUE.`
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-    !! location of current line which is being read
+    !! number of the current line; it grows as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-    !! Total number of lines read
+    !! total number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-    !! it true when keyword is found
+    !! `.TRUE.` when an interface declaration is found
     INTEGER(I4B), INTENT(OUT) :: caseType
-    !! type of procedures
+    !! form of the declaration: 1 for `INTERFACE`,
+    !! 2 for `ABSTRACT INTERFACE`
   END SUBROUTINE obj_SearchProcedures
 END INTERFACE
 
@@ -453,13 +578,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: This method searches procedures in the fortran module in back mode
+! summary: Search the previous interface block in the module
 !
-!# SearchProceduresBack
+! Reads backward from the current line and looks for the start of an
+! interface block. A line matches when it starts with `INTERFACE` or
+! `ABSTRACT INTERFACE`.
 !
-! This method searches for procedures in the fortran module in backmode.
-! This means that after calling this method lineLoc will decrease.
-! The numLineRead denotes the number of lines read in backward order.
+! The search stops at the first match or at the first line of the file.
+! On return, `lineLoc` is smaller than on input.
+! After a match, the file is positioned so that the next read returns
+! the matching line again.
+!
+! @note
+! The search is case sensitive and does not skip comment lines.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/SearchProceduresBack_test_1.F90)
+!
+! See also: [[FortranModuleFile_:SearchProcedures]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SearchProceduresBack( &
@@ -467,15 +605,16 @@ INTERFACE
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
     !! Fortran module file
     TYPE(String), INTENT(INOUT) :: aline
-    !! the line which contains keyword will ne returned
+    !! the last line read; the matching line when `isFound` is `.TRUE.`
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-    !! location of current line which is being read
+    !! number of the current line; it shrinks as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-    !! Total number of lines read
+    !! total number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-    !! it true when keyword is found
+    !! `.TRUE.` when a matching line is found
     INTEGER(I4B), INTENT(OUT) :: caseType
-    !! type of procedures
+    !! 1 for `INTERFACE`, 2 for `ABSTRACT INTERFACE`;
+    !! not set when `isFound` is `.FALSE.`
   END SUBROUTINE obj_SearchProceduresBack
 END INTERFACE
 
@@ -485,13 +624,18 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: This method skips the blanklines in backward mode
+! summary: Skip blank lines, moving backward in the file
 !
-!# SkipBlankLinesBack
+! Moves backward from the current line over blank lines.
+! It stops at the first line that is not blank, or at the first line of
+! the file.
+! On return, `lineLoc` is smaller than on input when a line was skipped.
+! The line that is not blank is left unread, so the next read returns
+! it again.
 !
-! This method skips the blanklines in backward mode.
-! This means that after calling this method lineLoc will decrease.
-! The numLineRead denotes the number of lines read in backward order.
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/SkipBlankLinesBack_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SkipBlankLinesBack( &
@@ -499,11 +643,11 @@ INTERFACE
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
     !! Fortran module file
     TYPE(String), INTENT(INOUT) :: aline
-    !! the line which contains keyword will ne returned
+    !! the last line read
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-    !! location of current line which is being read
+    !! number of the current line; it shrinks as blank lines are skipped
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-    !! Total number of lines read
+    !! total number of lines read
   END SUBROUTINE obj_SkipBlankLinesBack
 END INTERFACE
 
@@ -513,16 +657,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: read the use statements in the module
+! summary: Read the use statements of the module
+!
+! Reads forward from the current line and collects each `USE` statement.
+! The statements are stored in `obj%moduleUsed`.
+!
+! The reading stops at the first source line that starts with a
+! declaration or attribute keyword.
+! These keywords are `IMPLICIT`, `PRIVATE`, `PUBLIC`, `TYPE`, `CLASS`,
+! `INTEGER`, `REAL` and `LOGICAL`.
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/ReadUseStatements_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadUseStatements(obj, lineLoc, numLineRead)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
-  !! Fortran module file
+    !! Fortran module file
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-  !! location of current line which is being read
+    !! number of the current line; it grows as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-  !! Total number of lines read
+    !! total number of lines read
   END SUBROUTINE obj_ReadUseStatements
 END INTERFACE
 
@@ -532,30 +688,40 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-03
-! summary: Read a fortran line, if the line ends with &, then read next too
+! summary: Read one Fortran statement, joining continuation lines
 !
-!# ReadFortranLine
+! Reads forward and returns the next Fortran statement in `aline`.
+! Blank lines are skipped. Leading and trailing spaces are removed.
 !
-! This method reads a fortran line correctly. If the fortran line is
-! split using &, then it will read the next line and join them
+! If a line ends with `&`, the next line is read and joined to it.
+! The joined lines are separated by a line feed character.
+!
+! Comment lines are skipped when `readSingleLine` is `.FALSE.`.
+! If `readSingleLine` is `.TRUE.`, the routine stops at a comment line.
+! It returns that line in `aline` and sets `isFound` to `.FALSE.`.
+!
+! At the end of the file, `isFound` is `.FALSE.`.
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/ReadFortranLine_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadFortranLine(obj, aline, lineLoc, numLineRead, &
                                         isFound, readSingleLine)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
-    !! fortran module file object
+    !! Fortran module file
     TYPE(String), INTENT(OUT) :: aline
-    !! a fortran line
+    !! the statement read; continuation lines are joined
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-    !! location in the line before and after the reading
+    !! number of the current line; it grows as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-    !! number of lines read by this routine
+    !! number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-    !! Set to true if the line is read properly
+    !! `.TRUE.` when a statement is read
     LOGICAL(LGT), INTENT(IN) :: readSingleLine
-    !! if readSingleLine is true, then we read only a single line,
-    !! if that line is comment, it will return isFound = false.
-    !! Set readSingleLine to true if you do not want to skip comments
+    !! if `.TRUE.`, the routine stops at a comment line instead of
+    !! skipping it
   END SUBROUTINE obj_ReadFortranLine
 END INTERFACE
 
@@ -565,30 +731,38 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-03
-! summary: Read doc comment line, usually starts with !!, keep on appending
+! summary: Read a block of consecutive doc comment lines
 !
-!# ReadDocCommentLine
+! Reads forward and joins all consecutive lines that start with
+! `docString`. The usual value of `docString` is `!!`.
+! Leading and trailing spaces are removed from each line.
+! The joined lines are separated by a line feed character.
 !
-! This method reads a doc string correctly. The doc line starts
-! with docString, usually starts with !!.
-! It will keep on reading and appending the docstrings until
-! the line starts with the nondoc string, including a blankline
+! The reading stops at the end of the file.
+! It also stops at a blank line.
+! It also stops at a line that does not start with `docString`.
+! A blank line is consumed. The other line is left unread.
+! `isFound` is `.TRUE.` when at least one doc line is read.
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/ReadDocCommentLine_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadDocCommentLine( &
     obj, aline, lineLoc, numLineRead, isFound, docString)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
-    !! fortran module file object
+    !! Fortran module file
     TYPE(String), INTENT(OUT) :: aline
-    !! a fortran line
+    !! the doc comment lines read, joined
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-    !! location in the line before and after the reading
+    !! number of the current line; it grows as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-    !! number of lines read by this routine
+    !! number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-    !! Set to true if the line is read properly
+    !! `.TRUE.` when at least one doc line is read
     CHARACTER(*), INTENT(IN) :: docString
-    !! docString
+    !! prefix of a doc comment line, for example `!!`
   END SUBROUTINE obj_ReadDocCommentLine
 END INTERFACE
 
@@ -598,19 +772,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-04
-! summary: Display the content of fortran module file.
+! summary: Display the content of a Fortran module file object
 !
-!# Display
+! Prints `msg`, then the module name, the module directory, the used
+! modules and the markdown data.
+! After that it prints every user type and every procedure that is
+! stored in `obj`.
 !
-! This method display the content of FortranModuleFile_.
+! Examples
 !
+! - [test 1](|classes|FortranModuleFile/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
     !! Fortran module file
     CHARACTER(*), INTENT(IN) :: msg
-    !! message
+    !! message printed before the content
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: unitNo
     !! unit number, default is standard output
   END SUBROUTINE obj_Display
@@ -622,15 +800,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-04
-! summary: Generate markdown docs for data stored inside FortranModuleFile_
+! summary: Generate markdown docs for the data stored in the object
 !
-!# GenerateMarkdownDocs
+! Writes the file `_index.md` in the current directory. It replaces
+! the file if it exists. The file has these parts:
 !
-! Generate markdown docs for data stored inside FortranModuleFile_.
+! 1. The front matter and the content of the module markdown data.
+!    If the content is empty, a heading with `obj%moduleDir` is written.
+! 2. A section "Used modules", if `obj%moduleUsed` is not empty.
+! 3. A section "User types" with a link to each user type.
+! 4. A section "Procedures" with a link to each procedure.
+!
+! The routine also asks each user type and each procedure to generate
+! its own markdown docs.
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/GenerateMarkdownDocs_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_GenerateMarkdownDocs(obj)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+    !! Fortran module file, already parsed
   END SUBROUTINE obj_GenerateMarkdownDocs
 END INTERFACE
 
@@ -640,16 +831,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: read user types from the module files
+! summary: Read the user defined types of the module
+!
+! Reads forward from the current line and stores each user defined
+! type in `obj%userTypes`.
+!
+! 1. Count the user types in the file and allocate `obj%userTypes`.
+! 2. Search the next user type and parse its first line.
+! 3. Read its markdown data, its fields and its methods.
+! 4. Parse the closing line of the type.
+!
+! Steps 2 to 4 repeat for each type.
+! They stop early if a type or its closing line is not found.
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/ReadUserTypes_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadUserTypes(obj, lineLoc, numLineRead)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
-  !! Fortran module file
+    !! Fortran module file
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-  !! location of current line which is being read
+    !! number of the current line; it grows as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-  !! Total number of lines read
+    !! total number of lines read
   END SUBROUTINE obj_ReadUserTypes
 END INTERFACE
 
@@ -659,15 +865,30 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-02
-! summary: Get total number of user types
+! summary: Get the total number of user types in the file
+!
+! Returns the number of user defined types in the whole file.
+! A line counts when it starts with `TYPE ::`, `TYPE, EXTENDS` or
+! `TYPE, ABSTRACT`. Blank and comment lines are skipped.
+!
+! The routine reads the file from the top. Afterwards it moves the file
+! back to line `lineLoc`, so the caller can go on reading from there.
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of user types
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/GetTotalUserTypes_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalUserTypes(obj, lineLoc) RESULT(ans)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
     !! Fortran module file
     INTEGER(I4B), INTENT(IN) :: lineLoc
-    !! line location before calling this routine
+    !! number of the current line; the file is moved back to this line
     INTEGER(I4B) :: ans
+    !! number of user types
   END FUNCTION obj_GetTotalUserTypes
 END INTERFACE
 
@@ -677,12 +898,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-03
-! summary: Get total number of fields in a usertype
+! summary: Get the total number of fields in a user type
+!
+! Counts the fields of the user type that starts at the current line.
+! It reads forward and counts each source line that starts with
+! `TYPE(`, `CLASS(`, `INTEGER`, `REAL`, `LOGICAL`, `CHARACTER(` or
+! `PROCEDURE(`. Comment lines are skipped.
+!
+! The count stops at `CONTAINS` or `END TYPE`.
+! Afterwards the file is moved back to where it was before the call.
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of fields
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/GetTotalFieldsInUserType_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalFieldsInUserType(obj) RESULT(ans)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+    !! Fortran module file, positioned inside a user type
     INTEGER(I4B) :: ans
+    !! number of fields
   END FUNCTION obj_GetTotalFieldsInUserType
 END INTERFACE
 
@@ -693,11 +931,29 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-03
 ! summary: Get total number of Methods in a user defined data types
+!
+! Counts the methods of the user type that starts at the current line.
+! It reads forward and counts each source line that starts with
+! `PROCEDURE` or `GENERIC`. Comment lines are skipped.
+!
+! The count stops at `END TYPE`.
+! Afterwards the file is moved back to where it was before the call.
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of methods
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/GetTotalMethodsInUserType_test_1.F90)
+!
+! See also: [[FortranModuleFile_:GetTotalFieldsInUserType]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalMethodsInUserType(obj) RESULT(ans)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+    !! Fortran module file, positioned inside a user type
     INTEGER(I4B) :: ans
+    !! number of methods
   END FUNCTION obj_GetTotalMethodsInUserType
 END INTERFACE
 
@@ -709,23 +965,40 @@ END INTERFACE
 ! date: 2026-02-03
 ! summary: Read field entry in usertype definition block
 !
-!# ReadFieldInUserType
+! Reads one field declaration of a user type.
 !
-! This method reads a field declared in the usertype definition.
+! 1. It skips lines that start with `PUBLIC`, `PRIVATE` or `CONTAINS`.
+! 2. It reads the next Fortran statement and stores it as the name
+!    of `val`.
+! 3. It reads the `!!` comment lines after the statement and stores
+!    them as the documentation of `val`.
+!
+! If no statement is found, `val` is not changed.
+!
+! @note
+! `isFound` comes from step 3. It is `.FALSE.` when the field has no
+! `!!` comment, even though `val` holds its name.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/ReadFieldInUserType_test_1.F90)
+!
+! See also: [[FortranModuleFile_:GetTotalFieldsInUserType]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadFieldInUserType(obj, val, lineLoc, numLineRead, &
                                             isFound)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
-    !! fortran module file object
+    !! Fortran module file
     TYPE(UserTypeEntry_), INTENT(INOUT) :: val
-    !! val will be formed by this routine
+    !! the field entry; this routine sets its name and documentation
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-    !! location in the line before and after the reading
+    !! number of the current line; it grows as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-    !! number of lines read by this routine
+    !! number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-    !! Set to true if the line is read properly
+    !! `.TRUE.` when the field has a `!!` comment
   END SUBROUTINE obj_ReadFieldInUserType
 END INTERFACE
 
@@ -737,18 +1010,37 @@ END INTERFACE
 ! date: 2026-02-02
 ! summary: read procedures from the module file
 !
-!# ReadProcedures
+! Reads the procedure interface blocks of the module and stores them
+! in `obj%procs`.
 !
-! This method reads the procedures from a module file.
+! 1. It counts the interface blocks in the file and allocates
+!    `obj%procs`.
+! 2. For each block, it reads the `INTERFACE` line, the `SUBROUTINE`
+!    or `FUNCTION` line, the argument declarations with their `!!`
+!    comments, and the closing `END` lines.
+!
+! The routine stops early if the file ends before all blocks are read.
+!
+! @note
+! The count in step 1 covers the whole file, not only the lines after
+! `lineLoc`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/ReadProcedures_test_1.F90)
+!
+! See also: [[FortranModuleFile_:GetTotalProcedures]],
+! [[FortranModuleFile_:ReadArgInProcedure]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadProcedures(obj, lineLoc, numLineRead)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
     !! Fortran module file
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-    !! location of current line which is being read
+    !! number of the current line; it grows as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-    !! Total number of lines read
+    !! total number of lines read
   END SUBROUTINE obj_ReadProcedures
 END INTERFACE
 
@@ -760,18 +1052,31 @@ END INTERFACE
 ! date: 2026-02-02
 ! summary: Get total number of procedures defined in the module file
 !
-!# GetTotalProcedures
+! Counts the procedure interface blocks in the whole file.
+! It rewinds the file and reads it from the first line.
+! It counts each source line that starts with `INTERFACE` or
+! `ABSTRACT INTERFACE`.
 !
-! This method returns the total number of procedures in the module file
+! Afterwards the file is moved to line `lineLoc`, the position
+! before the call.
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of interface blocks
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/GetTotalProcedures_test_1.F90)
+!
+! See also: [[FortranModuleFile_:ReadProcedures]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalProcedures(obj, lineLoc) RESULT(ans)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
     !! Fortran module file
     INTEGER(I4B), INTENT(IN) :: lineLoc
-    !! line location before calling this routine
+    !! number of the current line; the file returns to it after counting
     INTEGER(I4B) :: ans
-    !! total number of procedures in module
+    !! number of interface blocks in the file
   END FUNCTION obj_GetTotalProcedures
 END INTERFACE
 
@@ -783,14 +1088,36 @@ END INTERFACE
 ! date: 2026-02-03
 ! summary: Get total number of Args in the procedure
 !
-!# GetTotalArgsInProcedures
+! Counts the declarations of one procedure interface body.
+! The file must be positioned just after the `SUBROUTINE` or `FUNCTION`
+! line of the procedure.
 !
-! This method returns the total number of arguments in the procedure.
+! The routine reads forward and counts each source line that starts
+! with `TYPE(`, `CLASS(`, `INTEGER(`, `REAL(`, `LOGICAL(`,
+! `CHARACTER(` or `PROCEDURE(`. Comment lines are skipped.
+! The count stops at `END SUBROUTINE` or `END FUNCTION`.
+! Afterwards the file is moved back to where it was before the call.
+!
+! @note
+! The count includes the declaration of the function result, if the
+! result has one of the types above.
+! @endnote
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of declarations
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/GetTotalArgsInProcedure_test_1.F90)
+!
+! See also: [[FortranModuleFile_:ReadArgInProcedure]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalArgsInProcedure(obj) RESULT(ans)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+    !! Fortran module file, positioned inside a procedure interface
     INTEGER(I4B) :: ans
+    !! number of argument declarations
   END FUNCTION obj_GetTotalArgsInProcedure
 END INTERFACE
 
@@ -802,23 +1129,39 @@ END INTERFACE
 ! date: 2026-02-03
 ! summary: Read Arg entry in a procedure block
 !
-!# ReadArgInProcedure
+! Reads one argument declaration of a procedure interface body.
 !
-! This method reads an entry for argument for a procedure.
+! 1. It reads the next Fortran statement and stores it as the name
+!    of `val`.
+! 2. It reads the `!!` comment lines after the statement and stores
+!    them as the documentation of `val`.
+!
+! If no statement is found, `val` is not changed.
+!
+! @note
+! `isFound` comes from the second step. It is `.FALSE.` when the
+! argument has no `!!` comment, even though `val` holds its name.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/ReadArgInProcedure_test_1.F90)
+!
+! See also: [[FortranModuleFile_:GetTotalArgsInProcedure]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadArgInProcedure(obj, val, lineLoc, numLineRead, &
                                            isFound)
     CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
-    !! fortran module file object
+    !! Fortran module file
     TYPE(ProcedureEntry_), INTENT(INOUT) :: val
-    !! val will be formed by this routine
+    !! the argument entry; this routine sets its name and documentation
     INTEGER(I4B), INTENT(INOUT) :: lineLoc
-    !! location in the line before and after the reading
+    !! number of the current line; it grows as lines are read
     INTEGER(I4B), INTENT(OUT) :: numLineRead
-    !! number of lines read by this routine
+    !! number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-    !! Set to true if the line is read properly
+    !! `.TRUE.` when the argument has a `!!` comment
   END SUBROUTINE obj_ReadArgInProcedure
 END INTERFACE
 
