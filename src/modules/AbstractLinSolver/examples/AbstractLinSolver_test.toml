@@ -1,0 +1,30 @@
+# Common input file for the AbstractLinSolver_ tests.
+# The tests use LinSolver_, the native child of AbstractLinSolver_.
+
+[linSolver]
+engine = "NATIVE_SERIAL"
+solverName = "CG"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 1000
+krylovSubspaceSize = 50
+bicgstab_ell = 2
+atol = 1.0e-8
+rtol = 1.0e-6
+relativeToRHS = false
+initx_zeros = true
+sor_omega = 1.9
+verbosity = 2
+
+[linSolver.precondition]
+option = "NO_PRECONDITION"
+name = "ILU"
+
+[linSolver.precondition.ilu]
+lfil = 5
+mbloc = 10
+fill = 5
+droptol = 0.005
+permtol = 0.1
+alpha = 1.0
