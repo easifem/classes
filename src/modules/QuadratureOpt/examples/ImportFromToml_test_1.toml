@@ -1,0 +1,13 @@
+[quadOpt1]
+isHomogeneous = true
+quadratureType = "GaussLegendreLobatto"
+order = 2
+# the same rule and order in all directions
+
+[quadOpt2]
+isHomogeneous = false
+quadratureType = ["GaussLegendre", "GaussLegendreLobatto"]
+nips = [2, 3]
+alpha = [0.5, 1.0]
+nsd = 2
+# one rule and number of points per direction
