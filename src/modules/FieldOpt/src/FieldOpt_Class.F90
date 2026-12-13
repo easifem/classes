@@ -32,12 +32,19 @@ PUBLIC :: FieldOpt_, TypeFieldOpt
 CHARACTER(*), PARAMETER :: modName = "FieldOpt_Class"
 
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_NORMAL = 100
+!! Id of a normal field
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_CONSTANT = Constant
+!! Id of a constant field
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_SPACE = Space
+!! Id of a field that depends on space
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_TIME = Time
+!! Id of a field that depends on time
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_SPACETIME = SpaceTime
+!! Id of a field that depends on space and time
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_CONSTANT_SPACE = Time
+!! Id of a field that is constant in space; it equals `FIELD_TYPE_TIME`
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_CONSTANT_TIME = Space
+!! Id of a field that is constant in time; it equals `FIELD_TYPE_SPACE`
 
 !----------------------------------------------------------------------------
 !                                                                  FieldOpt_
@@ -46,50 +53,98 @@ INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_CONSTANT_TIME = Space
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-14
 ! summary: Options for field variables
+!
+! This type holds the integer ids and the names used to describe a
+! field. All components have default values, so use the constant
+! [[TypeFieldOpt]] instead of building an object.
+!
+! The components fall into four groups.
+!
+! 1. Ids of the field type: `normal`, `constant`, `space`, `time`,
+!    `spaceTime`, `constantSpace` and `constantTime`.
+! 2. Ids of the rank and other variable options: `scalar`, `vector`,
+!    `matrix`, `nodal`, `quadrature`, `solutionDependent` and
+!    `randomSpace`.
+! 3. Names of the field types, in the components ending with `_char`.
+! 4. Ids of the storage format and of the conversion between formats.
+!
+! @note
+! `constantSpace` has the id of `time`, and `constantTime` has the id
+! of `space`. The ids of the two pairs are equal.
+! @endnote
 
 TYPE :: FieldOpt_
   INTEGER(I4B) :: normal = FIELD_TYPE_NORMAL
+  !! Id of a normal field, which has one value for each node
   INTEGER(I4B) :: constantSpace = fevaropt%time
+  !! Id of a field that is constant in space
   INTEGER(I4B) :: constantTime = fevaropt%space
+  !! Id of a field that is constant in time
   INTEGER(I4B) :: constant = fevaropt%constant
+  !! Id of a constant field
   INTEGER(I4B) :: space = fevaropt%space
+  !! Id of a field that depends on space
   INTEGER(I4B) :: time = fevaropt%time
+  !! Id of a field that depends on time
   INTEGER(I4B) :: spaceTime = fevaropt%spaceTime
+  !! Id of a field that depends on space and time
   INTEGER(I4B) :: scalar = fevaropt%scalar
+  !! Id of the scalar rank
   INTEGER(I4B) :: vector = fevaropt%vector
+  !! Id of the vector rank
   INTEGER(I4B) :: matrix = fevaropt%matrix
+  !! Id of the matrix rank
   INTEGER(I4B) :: nodal = fevaropt%nodal
+  !! Id of the storage with values at the nodes
   INTEGER(i4b) :: quadrature = fevaropt%quadrature
+  !! Id of the storage with values at the quadrature points
   INTEGER(I4B) :: solutionDependent = fevaropt%solutionDependent
+  !! Id of a variable that depends on the solution
   INTEGER(I4B) :: randomSpace = fevaropt%randomSpace
+  !! Id of a variable that is random in space
   CHARACTER(6) :: normal_char = "NORMAL"
+  !! Name of `normal`
   CHARACTER(8) :: constant_char = "CONSTANT"
+  !! Name of `constant`
   CHARACTER(5) :: space_char = "SPACE"
+  !! Name of `space`
   CHARACTER(4) :: time_char = "TIME"
+  !! Name of `time`
   CHARACTER(9) :: spaceTime_char = "SPACETIME"
+  !! Name of `spaceTime`
   CHARACTER(13) :: constantSpace_char = "CONSTANTSPACE"
+  !! Name of `constantSpace`
   CHARACTER(12) :: constantTime_char = "CONSTANTTIME"
+  !! Name of `constantTime`
   CHARACTER(5) :: default_nodalValueType_char = "SPACE"
+  !! Default name of the nodal value type
   INTEGER(I4B) :: storageFormatDOF = DOF_FMT
+  !! Id of the storage format `DOF_FMT`
   INTEGER(I4B) :: storageFormatNodes = NODES_FMT
+  !! Id of the storage format `NODES_FMT`
   INTEGER(I4B) :: conversionNodesToDOF = NodesToDOF
+  !! Id of the conversion from nodes format to DOF format
   INTEGER(I4B) :: conversionDOFToNodes = DOFToNodes
+  !! Id of the conversion from DOF format to nodes format
   INTEGER(I4B) :: conversionNone = NONE
+  !! Id of no conversion
 
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ToString => obj_ToString
-    !! Convert the number (id) to string name of field
+    !! Converts the id of a field type to its name
   PROCEDURE, PUBLIC, PASS(obj) :: ToNumber => obj_ToNumber
-    !! Convert the string name of field to number (id)
+    !! Converts the name of a field type to its id
   PROCEDURE, PUBLIC, PASS(obj) :: RankToString => obj_RankToString
-  !! Convert the rank to string name
+  !! Converts the rank id to its name
 END TYPE FieldOpt_
 
 !----------------------------------------------------------------------------
-!
+!                                                                TypeFieldOpt
 !----------------------------------------------------------------------------
 
 TYPE(FieldOpt_), PARAMETER :: TypeFieldOpt = FieldOpt_()
+!! Constant `FieldOpt_` object with all default values.
+!! Use it to read the ids and names, for example `TypeFieldOpt%space`.
 
 CONTAINS
 
@@ -99,14 +154,33 @@ CONTAINS
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-14
-! summary:  Convert the number (id) to string name of field
+! summary:  Converts the id of a field type to its name
+!
+! This function returns the name that belongs to `id`.
+! The name is in capital letters.
+!
+! The accepted ids are `FIELD_TYPE_NORMAL`, `FIELD_TYPE_CONSTANT`,
+! `FIELD_TYPE_SPACE`, `FIELD_TYPE_TIME` and `FIELD_TYPE_SPACETIME`.
+!
+! @note
+! Any other `id` raises an error.
+! The ids of `constantSpace` and `constantTime` are not accepted.
+! They equal the ids of `time` and `space`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FieldOpt/examples/ToString_test_1.F90)
+!
+! See also: [[FieldOpt_:ToNumber]], [[FieldOpt_:RankToString]]
 
 FUNCTION obj_ToString(obj, id) RESULT(RESULT)
   CLASS(FieldOpt_) :: obj
+  !! Field options object
   INTEGER(I4B), INTENT(IN) :: id
   !! Id of the field type
   CHARACTER(:), ALLOCATABLE :: RESULT
-  !! id will be converted to string
+  !! Name of the field type, in capital letters
 
   ! internal variables
 
@@ -146,14 +220,31 @@ END FUNCTION obj_ToString
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-14
-! summary: Convert the string to the number
+! summary: Converts the name of a field type to its id
+!
+! This function returns the id that belongs to `name`.
+! The comparison ignores case.
+!
+! The accepted names are `"NORMAL"`, `"CONSTANT"`, `"SPACE"`, `"TIME"`,
+! `"SPACETIME"`, `"CONSTANTSPACE"` and `"CONSTANTTIME"`.
+!
+! @note
+! Any other `name` raises an error.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FieldOpt/examples/ToNumber_test_1.F90)
+!
+! See also: [[FieldOpt_:ToString]], [[FieldOpt_:RankToString]]
 
 FUNCTION obj_ToNumber(obj, name) RESULT(RESULT)
   CLASS(FieldOpt_) :: obj
+  !! Field options object
   CHARACTER(*), INTENT(IN) :: name
-  !! Name of the field type
+  !! Name of the field type, in any letter case
   INTEGER(I4B) :: RESULT
-  !! Name will be converted to id
+  !! Id of the field type
 
   ! internal variables
   CHARACTER(*), PARAMETER :: myName = "obj_ToNumber()"
@@ -202,14 +293,29 @@ END FUNCTION obj_ToNumber
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-14
-! summary:  Convert the rank to string name
+! summary:  Converts the rank id of a field to its name
+!
+! This function returns `"SCALAR"`, `"VECTOR"` or `"MATRIX"`.
+! The rank ids are the components `scalar`, `vector` and `matrix` of
+! [[FieldOpt_]].
+!
+! @note
+! Any other `id` raises an error.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FieldOpt/examples/RankToString_test_1.F90)
+!
+! See also: [[FieldOpt_:ToString]], [[FieldOpt_:ToNumber]]
 
 FUNCTION obj_RankToString(obj, id) RESULT(RESULT)
   CLASS(FieldOpt_) :: obj
+  !! Field options object
   INTEGER(I4B), INTENT(IN) :: id
-  !! Id of the field type
+  !! Rank id: `obj%scalar`, `obj%vector` or `obj%matrix`
   CHARACTER(:), ALLOCATABLE :: RESULT
-  !! id will be converted to string
+  !! Name of the rank, in capital letters
 
   ! internal variables
 
