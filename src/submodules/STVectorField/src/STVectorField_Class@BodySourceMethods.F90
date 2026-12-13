@@ -237,9 +237,9 @@ tElements = mesh%GetTotalElements()
 spaceCompo = obj%GetSpaceCompo(1)
 ntimeB = bodySource%timeCompo
 
-! time shape data of obj on the time slab; for another timefedof, the
-! time shape functions of bodySource at the time quadrature points of
-! obj
+! time shape data of obj on the time slab. If bodySource has another
+! timefedof, get its time shape functions at the time quadrature points
+! of obj.
 CALL obj%timefedof%SetFE()
 timefeptr => obj%timefedof%GetFEPointer()
 CALL timefeptr%GetGlobalTimeElemShapeData( &
@@ -311,8 +311,8 @@ DO iel = 1, tElements
       quad=quad, doNotInitQuad=math%yes)
   END IF
 
-  ! nodalVal(c, J, b): space component c, space DOF cellconB(J) and
-  ! time component b of bodySource
+  ! nodalVal holds the values of bodySource, one for each space
+  ! component, space DOF and time component
   DO bb = 1, ntimeB
     DO ii = 1, spaceCompo(1)
       CALL bodySource%Get( &
@@ -322,7 +322,7 @@ DO iel = 1, tElements
     END DO
   END DO
 
-  ! f(c, ips, ipt) = sum_J sum_b N^B_J(ips) f(c, J, b) T^B_b(ipt)
+  ! sum the nodal values times the space and time shape functions
   IF (isSameFEDOF) THEN
     CALL InterpolateNodalVal( &
       nodalVal=nodalVal(:, 1:tcellConB, 1:ntimeB), &
@@ -348,7 +348,7 @@ DO iel = 1, tElements
     crank=TypeFEVariableVector, ans=forceVec, &
     dim1=forceVec_i, dim2=forceVec_j, dim3=forceVec_k)
 
-  ! forceVec(c, I, a) -> forceVec_swap(c, a, I)
+  ! swap the node and time axes of forceVec
   CALL Swap_(a=forceVec_swap, b=forceVec, i1=1, i2=3, i3=2)
 
   CALL obj%Set(globalNode=cellcon(1:tcellCon), islocal=math%yes, &
@@ -387,18 +387,27 @@ END PROCEDURE obj_ApplyBodySource2
 ! date: 2026-11-15
 ! summary: Values of a space-time vector at the quadrature points
 !
-!   ans(c, ips, ipt) = sum_J sum_b spaceN(J, ips) nodalVal(c, J, b)
-!                      timeN(b, ipt)
+! This routine is internal to `obj_ApplyBodySource2`. It interpolates
+! nodal values of a space-time vector at the space-time quadrature
+! points. The sizes of `spaceN` and `timeN` set the loop limits.
+!
+! Formula:
+!   $$ ans(c, i, k) = \sum_{J} \sum_{b} spaceN(J, i) \,
+!      nodalVal(c, J, b) \, timeN(b, k) $$
 
 PURE SUBROUTINE InterpolateNodalVal(nodalVal, spaceN, timeN, ans)
   REAL(DFP), INTENT(IN) :: nodalVal(:, :, :)
-  !! (spaceCompo, space DOF J, time DOF b)
+  !! nodal values, indexed by space component `c`, space DOF `J`
+  !! and time DOF `b`
   REAL(DFP), INTENT(IN) :: spaceN(:, :)
-  !! space shape functions (space DOF J, space quadrature point)
+  !! space shape functions, indexed by space DOF `J` and
+  !! space quadrature point `i`
   REAL(DFP), INTENT(IN) :: timeN(:, :)
-  !! time shape functions (time DOF b, time quadrature point)
+  !! time shape functions, indexed by time DOF `b` and
+  !! time quadrature point `k`
   REAL(DFP), INTENT(INOUT) :: ans(:, :, :)
-  !! (spaceCompo, space quadrature point, time quadrature point)
+  !! interpolated values, indexed by space component `c`, space
+  !! quadrature point `i` and time quadrature point `k`
 
   INTEGER(I4B) :: ips, ipt, jj, bb
 
@@ -508,8 +517,8 @@ DO iel = 1, tElements
   CALL ForceVector_(test=elemsd, c=forceVar, crank=TypeFEVariableVector, &
                     ans=forceVec, nrow=force_i, ncol=force_j)
 
-  ! forceVec is (spaceCompo, nns), add row ii to the space component ii
-  ! of the time components a1 to a2
+  ! add row ii of forceVec to space component ii, for the time
+  ! components a1 to a2
   DO aa = a1, a2
     DO ii = 1, force_i
       CALL obj%Set(VALUE=forceVec(ii, 1:force_j), &

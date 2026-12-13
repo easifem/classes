@@ -105,7 +105,7 @@ CALL Reallocate(facetCon, maxNNS)
 CALL Reallocate(forceVec, spaceCompo(1), maxNNS, maxNNT)
 CALL Reallocate(nbcValue, spaceCompo(1), maxNNT, maxNNS)  ! nodes FMT
 
-! forceVar keeps the nodal values as (spaceCompo, nns, nnt)
+! forceVar keeps the nodal values by space component, node and time
 forceVar = NodalVariable( &
            dim1=spaceCompo(1), dim2=maxNNS, dim3=maxNNT, &
            rank=TypeFEVariableVector, &
@@ -158,42 +158,60 @@ END PROCEDURE obj_ApplySurfaceNeumannBC
 ! date: 2025-12-11
 ! summary:  Assemble surface source
 !
-! This is an internal routine that assembles the surface source (Neumann
-! BC) into the right-hand side (RHS) vector of a space-time vector field.
-! The nodal values of nbcField are read in NODES_FMT, that is
-! (spaceCompo, timeCompo, nns), and reordered to (spaceCompo, nns, nnt)
-! before they are stored in forceVar.
+! This routine is internal to `obj_ApplySurfaceNeumannBC`. It adds the
+! surface Neumann contribution of one condition `nbc` to `obj`.
+!
+! For each facet of the condition, it does these steps.
+!
+! 1. It reads the nodal values of `nbcField` on the facet.
+! 2. It integrates them with the test functions over the facet.
+! 3. It adds `scale` times the result to the nodes of the facet.
+!
+! The nodal values come ordered by space component, time component and
+! node. The routine reorders them by space component, node and time
+! component.
+!
+! In a broken space, the facet holds all DOFs of its cell. The routine
+! then uses the cell shape functions with the facet quadrature weights.
+! If the condition has no element-to-face data, nothing happens.
 !
 ! Changes:
-!   - 2026-11-03: reorder the nodal values to (spaceCompo, nns, nnt);
-!     before, space and time nodes were swapped
+!   - 2026-11-03: reorder the nodal values by space component, node and
+!     time component. Before, the space and time nodes had swapped
+!     places.
 
 SUBROUTINE STVectorFieldAssembleSurfaceSource( &
   obj, nbc, fedof, geofedof, mesh, nbcField, scale, xij, forceVec, &
   nbcValue, forceVar, quad, facetQuad, elemsd, facetElemsd, geoElemsd, &
   geoFacetElemsd, facetCon, timeelemsd)
   CLASS(STVectorField_), INTENT(INOUT) :: obj
+  !! space-time vector field, it receives the result
   CLASS(NeumannBC_), INTENT(INOUT) :: nbc
+  !! Neumann boundary condition to integrate
   CLASS(FEDOF_), INTENT(INOUT) :: fedof
+  !! space degrees of freedom of the field
   CLASS(FEDOF_), INTENT(INOUT) :: geofedof
+  !! degrees of freedom of the geometry
   CLASS(AbstractMesh_), INTENT(INOUT) :: mesh
+  !! mesh of the field
   CLASS(STVectorField_), INTENT(INOUT) :: nbcField
+  !! field that holds the boundary data of `nbc` on the domain
   REAL(DFP), INTENT(IN) :: scale
+  !! scale for the Neumann boundary condition
   INTEGER(I4B), INTENT(INOUT) :: facetCon(:)
-  !! Working arrays for connectivity
-  !! geoCellCon: connectivity of the geometry
-  !! geoFacetCon: connectivity of the geometry facet element
-  !! cellCon: connectivity of the call
+  !! work array for the connectivity of a facet
   REAL(DFP), INTENT(INOUT) :: xij(:, :), forceVec(:, :, :), nbcValue(:, :, :)
-  !! Working arrays for element vectors and matrix
-  !! nbcValue: nodal values in NODES_FMT (spaceCompo, timeCompo, nns)
+  !! work arrays: nodal coordinates, element vector, nodal values of
+  !! `nbcField`.
+  !! The order of `nbcValue` is space component, time component, node.
   TYPE(FEVariable_), INTENT(INOUT) :: forceVar
-  !! Working variables
+  !! work variable for the nodal values of the boundary data
   TYPE(QuadraturePoint_), INTENT(INOUT) :: quad, facetQuad
-  !! Working variables
+  !! work variables for the quadrature points of the cell and the facet
   TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd, facetElemsd, geoElemsd, &
                                          geoFacetElemsd, timeelemsd
-  !! Working variables for containing shape function data
+  !! shape function data of the cell, the facet, the geometry and the time
+  !! element; the caller must fill `timeelemsd`
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "STVectorFieldAssembleSurfaceSource()"
@@ -203,8 +221,9 @@ SUBROUTINE STVectorFieldAssembleSurfaceSource( &
                              SIZE(forceVec, 2))
   REAL(DFP) :: nbcValue_swap(SIZE(nbcValue, 1), SIZE(nbcValue, 3), &
                              SIZE(nbcValue, 2))
-  !! nodal values as (spaceCompo, nns, nnt), the layout used by the
-  !! interpolation of a nodal space-time vector FEVariable
+  !! nodal values ordered by space component, node and time component.
+  !! The interpolation of a nodal space-time vector FEVariable uses
+  !! this order.
   LOGICAL(LGT) :: isElemToEdge, isElemToFace, isok, isBroken
   INTEGER(I4B) :: tElemToFace, indx, localCellNumber, localFaceNumber, &
                   forceVec_i, forceVec_j, forceVec_k, &
@@ -271,7 +290,7 @@ SUBROUTINE STVectorFieldAssembleSurfaceSource( &
       dim1=nbcValue_i, dim2=nbcValue_j, dim3=nbcValue_k, &
       islocal=math%yes, storageFMT=TypeFieldOpt%storageFormatNodes)
 
-    ! (spaceCompo, timeCompo, nns) -> (spaceCompo, nns, nnt)
+    ! swap the node and time axes
     CALL Swap_(a=nbcValue_swap, b=nbcValue, i1=1, i2=3, i3=2)
 
     CALL FEVariable_Set( &
