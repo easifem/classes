@@ -16,7 +16,9 @@
 !
 
 MODULE Tree3R_Class
-USE GlobalData
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 PRIVATE
 
@@ -33,12 +35,16 @@ PRIVATE
 ! pointers to a left and a right child node. The components are private.
 ! Use the type-bound procedures to work with the tree.
 !
+! A node of term `n > 1` allocates and owns its left child, the node of
+! term `n-1`. Its right child is the node of term `n-2`. That node is
+! the left child of the left child, so the node does not own it.
+!
 ! @note
 ! A node counts as initiated when its `left` or `right` pointer is
 ! associated.
 ! @endnote
 !
-! See also: [[Tree3R_Class:TR_Initiate]]
+! See also: [[Tree3R_Class:obj_Initiate]]
 
 TYPE :: Tree3R_
   PRIVATE
@@ -52,18 +58,20 @@ TYPE :: Tree3R_
   !! left child node
   CLASS(Tree3R_), POINTER :: right => NULL()
   !! right child node
+  LOGICAL(LGT) :: isLeftOwned = .FALSE.
+  !! true if the node allocated its left child and must free it
 CONTAINS
   ! @ConstructorMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => TR_Deallocate
-  !! Resets the node and its children
-  FINAL :: TR_Final
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
+  !! Resets the node and frees the children it owns
+  FINAL :: obj_Final
   !! Resets the node when it goes out of scope
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => TR_Initiate
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Builds the tree
-  PROCEDURE, PUBLIC, PASS(obj) :: isInitiated => TR_isInitiated
+  PROCEDURE, PUBLIC, PASS(obj) :: isInitiated => obj_isInitiated
   !! Returns true if the node has a child
   ! @IOMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: Display => TR_Display
+  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Prints the tree
 END TYPE Tree3R_
 
@@ -94,26 +102,41 @@ PUBLIC :: Tree3RPointer_
 ! date: 2022-07-31
 ! summary: Resets the tree.
 !
-! Sets `n` and both coefficients of the node to zero. Then it calls
-! `Deallocate` on the left and right children and nullifies the
-! pointers.
+! Sets `n` and both coefficients of the node to zero.
+!
+! If the node owns its left child (`n > 1`), it calls `Deallocate` on
+! the left child and frees it.
+!
+! The node does not own its right child. The right child lies inside
+! the left subtree, or it is `lastRight`. The node only nullifies the
+! right pointer.
 !
 ! @note
-! The children include the nodes passed as `lastLeft` and `lastRight`
-! to `Initiate`. They are reset too.
+! The nodes passed as `lastLeft` and `lastRight` to `Initiate` are
+! borrowed. `Deallocate` only nullifies the pointers to them. It does
+! not change them, so they may go out of scope before the tree.
 ! @endnote
+!
+! Changes:
+!
+! - 2026-12-14: frees the left child that `Initiate` allocates.
+! - 2026-12-14: no longer resets `lastLeft` and `lastRight`.
 !
 ! Examples
 !
 ! - [test 1](|classes|Tree3R/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|Tree3R/examples/Deallocate_test_2.F90)
+!   borrowed leaves
+! - [test 2](|classes|Tree3R/examples/Initiate_test_2.F90)
+!   with `n = 3`
 !
-! See also: [[Tree3R_Class:TR_Initiate]]
+! See also: [[Tree3R_Class:obj_Initiate]]
 
 INTERFACE
-  MODULE RECURSIVE SUBROUTINE TR_Deallocate(obj)
+  MODULE RECURSIVE SUBROUTINE obj_Deallocate(obj)
     CLASS(Tree3R_), INTENT(INOUT) :: obj
     !! tree to reset
-  END SUBROUTINE TR_Deallocate
+  END SUBROUTINE obj_Deallocate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -125,15 +148,16 @@ END INTERFACE
 ! summary: Finalizer of [[Tree3R_]].
 !
 ! The compiler calls it when a `Tree3R_` object goes out of scope. It
-! calls `Deallocate`.
+! calls `Deallocate`, which frees the owned nodes and leaves
+! `lastLeft` and `lastRight` unchanged.
 !
-! See also: [[Tree3R_Class:TR_Deallocate]]
+! See also: [[Tree3R_Class:obj_Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE TR_Final(obj)
+  MODULE SUBROUTINE obj_Final(obj)
     TYPE(Tree3R_), INTENT(INOUT) :: obj
     !! tree to finalize
-  END SUBROUTINE TR_Final
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -150,25 +174,31 @@ END INTERFACE
 ! `left` and `right` pointers then point to `lastLeft` and `lastRight`.
 !
 ! If `n` is greater than 1, the node stores `leftCoeff(n-1)` and
-! `rightCoeff(n-1)`. It then calls `Initiate` on its left child with
-! `n-1` and the first `n-1` coefficients.
+! `rightCoeff(n-1)`. It allocates its left child and calls `Initiate` on
+! it with `n-1` and the first `n-1` coefficients. The node owns the left
+! child. The right child points to the left child of the left child,
+! which is the node of term `n-2`. For `n = 2` this is `lastLeft`.
 !
-! @warning
-! The code does not allocate the left child for `n` greater than 1. That
-! case dereferences a null pointer. Use `n = 1` for now.
-! @endwarning
+! `Deallocate` frees the left children that `Initiate` allocates.
+!
+! Changes:
+!
+! - 2026-12-14: allocates the left child and sets the right child for
+!   `n > 1`. Before, that case dereferenced a null pointer.
 !
 ! Examples
 !
 ! - [test 1](|classes|Tree3R/examples/Initiate_test_1.F90)
 !   with `n = 1`
+! - [test 2](|classes|Tree3R/examples/Initiate_test_2.F90)
+!   with `n = 2` and `n = 3`
 !
-! See also: [[Tree3R_Class:TR_isInitiated]],
-! [[Tree3R_Class:TR_Deallocate]]
+! See also: [[Tree3R_Class:obj_isInitiated]],
+! [[Tree3R_Class:obj_Deallocate]]
 
 INTERFACE
-  MODULE RECURSIVE SUBROUTINE TR_Initiate(obj, n, leftCoeff, rightCoeff, &
-    & lastLeft, lastRight)
+  MODULE RECURSIVE SUBROUTINE obj_Initiate(obj, n, leftCoeff, rightCoeff, &
+                                           lastLeft, lastRight)
     CLASS(Tree3R_), INTENT(INOUT) :: obj
     !! tree to be built
     INTEGER(I4B), INTENT(IN) :: n
@@ -181,7 +211,7 @@ INTERFACE
     !! left element at the bottom of the tree
     CLASS(Tree3R_), TARGET, INTENT(IN) :: lastRight
     !! right element at the bottom of the tree
-  END SUBROUTINE TR_Initiate
+  END SUBROUTINE obj_Initiate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -202,15 +232,15 @@ END INTERFACE
 !
 ! - [test 1](|classes|Tree3R/examples/isInitiated_test_1.F90)
 !
-! See also: [[Tree3R_Class:TR_Initiate]]
+! See also: [[Tree3R_Class:obj_Initiate]]
 
 INTERFACE
-  MODULE ELEMENTAL FUNCTION TR_isInitiated(obj) RESULT(ans)
+  MODULE ELEMENTAL FUNCTION obj_isInitiated(obj) RESULT(ans)
     CLASS(Tree3R_), INTENT(IN) :: obj
     !! tree to check
     LOGICAL(LGT) :: ans
     !! true if the tree is initiated
-  END FUNCTION TR_isInitiated
+  END FUNCTION obj_isInitiated
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -229,17 +259,17 @@ END INTERFACE
 !
 ! - [test 1](|classes|Tree3R/examples/Display_test_1.F90)
 !
-! See also: [[Tree3R_Class:TR_Initiate]]
+! See also: [[Tree3R_Class:obj_Initiate]]
 
 INTERFACE
-  MODULE RECURSIVE SUBROUTINE TR_Display(obj, msg, unitno)
+  MODULE RECURSIVE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(Tree3R_), INTENT(IN) :: obj
     !! tree to print
     CHARACTER(LEN=*), INTENT(IN) :: msg
     !! title printed before the tree
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number to print to, optional
-  END SUBROUTINE TR_Display
+  END SUBROUTINE obj_Display
 END INTERFACE
 
 END MODULE Tree3R_Class
