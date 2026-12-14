@@ -2829,8 +2829,8 @@ END INTERFACE
 !
 ! This routine gets the rows of `(globalNode, spacecompo, timecompo(:))`
 ! of the physical variable `ivar`.
-! If `addContribution` is `.TRUE.`, it sums the rows into the output.
-! Otherwise only the last row is kept.
+! If `addContribution` is `.TRUE.`, it adds the rows to the output.
+! Otherwise the output is the sum of the rows.
 !
 ! Examples
 !
@@ -2876,8 +2876,8 @@ END INTERFACE
 !
 ! This routine gets the rows of `(globalNode, spacecompo(:), timecompo)`
 ! of the physical variable `ivar`.
-! If `addContribution` is `.TRUE.`, it sums the rows into the output.
-! Otherwise only the last row is kept.
+! If `addContribution` is `.TRUE.`, it adds the rows to the output.
+! Otherwise the output is the sum of the rows.
 !
 ! Examples
 !
@@ -2923,8 +2923,8 @@ END INTERFACE
 !
 ! This routine gets the rows of `(globalNode(:), spacecompo,
 ! timecompo(:))` of the physical variable `ivar`.
-! If `addContribution` is `.TRUE.`, it sums the rows into the output.
-! Otherwise only the last row is kept.
+! If `addContribution` is `.TRUE.`, it adds the rows to the output.
+! Otherwise the output is the sum of the rows.
 !
 ! Examples
 !
@@ -2970,8 +2970,8 @@ END INTERFACE
 !
 ! This routine gets the rows of `(globalNode(:), spacecompo(:),
 ! timecompo)` of the physical variable `ivar`.
-! If `addContribution` is `.TRUE.`, it sums the rows into the output.
-! Otherwise only the last row is kept.
+! If `addContribution` is `.TRUE.`, it adds the rows to the output.
+! Otherwise the output is the sum of the rows.
 !
 ! Examples
 !
@@ -3153,8 +3153,8 @@ END INTERFACE
 !
 ! This routine gets the columns of `(globalNode, spacecompo, timecompo(:))`
 ! of the physical variable `ivar`.
-! If `addContribution` is `.TRUE.`, it sums the columns into the output.
-! Otherwise only the last column is kept.
+! If `addContribution` is `.TRUE.`, it adds the columns to the output.
+! Otherwise the output is the sum of the columns.
 !
 ! Examples
 !
@@ -3200,8 +3200,8 @@ END INTERFACE
 !
 ! This routine gets the columns of `(globalNode, spacecompo(:), timecompo)`
 ! of the physical variable `ivar`.
-! If `addContribution` is `.TRUE.`, it sums the columns into the output.
-! Otherwise only the last column is kept.
+! If `addContribution` is `.TRUE.`, it adds the columns to the output.
+! Otherwise the output is the sum of the columns.
 !
 ! Examples
 !
@@ -3247,8 +3247,8 @@ END INTERFACE
 !
 ! This routine gets the columns of `(globalNode(:), spacecompo,
 ! timecompo(:))` of the physical variable `ivar`.
-! If `addContribution` is `.TRUE.`, it sums the columns into the output.
-! Otherwise only the last column is kept.
+! If `addContribution` is `.TRUE.`, it adds the columns to the output.
+! Otherwise the output is the sum of the columns.
 !
 ! Examples
 !
@@ -3294,8 +3294,8 @@ END INTERFACE
 !
 ! This routine gets the columns of `(globalNode(:), spacecompo(:),
 ! timecompo)` of the physical variable `ivar`.
-! If `addContribution` is `.TRUE.`, it sums the columns into the output.
-! Otherwise only the last column is kept.
+! If `addContribution` is `.TRUE.`, it adds the columns to the output.
+! Otherwise the output is the sum of the columns.
 !
 ! Examples
 !

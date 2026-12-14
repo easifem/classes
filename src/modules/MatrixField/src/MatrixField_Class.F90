@@ -3309,8 +3309,8 @@ END INTERFACE
 ! each time component in `timeCompo(:)`.
 !
 ! With `addContribution = .TRUE.`, the routine adds every selected row
-! to the output, so the output holds their sum. Without it, each row
-! overwrites the output, and the output holds only the last row.
+! to the output. Without it, the routine sets the output to the sum
+! of the selected rows.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3364,8 +3364,8 @@ END INTERFACE
 ! time component `timeCompo`.
 !
 ! With `addContribution = .TRUE.`, the routine adds every selected row
-! to the output, so the output holds their sum. Without it, each row
-! overwrites the output, and the output holds only the last row.
+! to the output. Without it, the routine sets the output to the sum
+! of the selected rows.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3419,8 +3419,8 @@ END INTERFACE
 ! each time component in `timeCompo(:)`.
 !
 ! With `addContribution = .TRUE.`, the routine adds every selected row
-! to the output, so the output holds their sum. Without it, each row
-! overwrites the output, and the output holds only the last row.
+! to the output. Without it, the routine sets the output to the sum
+! of the selected rows.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3474,8 +3474,8 @@ END INTERFACE
 ! time component `timeCompo`.
 !
 ! With `addContribution = .TRUE.`, the routine adds every selected row
-! to the output, so the output holds their sum. Without it, each row
-! overwrites the output, and the output holds only the last row.
+! to the output. Without it, the routine sets the output to the sum
+! of the selected rows.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3678,8 +3678,8 @@ END INTERFACE
 ! each time component in `timeCompo(:)`.
 !
 ! With `addContribution = .TRUE.`, the routine adds every selected column
-! to the output, so the output holds their sum. Without it, each column
-! overwrites the output, and the output holds only the last column.
+! to the output. Without it, the routine sets the output to the sum
+! of the selected columns.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3733,8 +3733,8 @@ END INTERFACE
 ! time component `timeCompo`.
 !
 ! With `addContribution = .TRUE.`, the routine adds every selected column
-! to the output, so the output holds their sum. Without it, each column
-! overwrites the output, and the output holds only the last column.
+! to the output. Without it, the routine sets the output to the sum
+! of the selected columns.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3788,8 +3788,8 @@ END INTERFACE
 ! each time component in `timeCompo(:)`.
 !
 ! With `addContribution = .TRUE.`, the routine adds every selected column
-! to the output, so the output holds their sum. Without it, each column
-! overwrites the output, and the output holds only the last column.
+! to the output. Without it, the routine sets the output to the sum
+! of the selected columns.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
@@ -3843,8 +3843,8 @@ END INTERFACE
 ! time component `timeCompo`.
 !
 ! With `addContribution = .TRUE.`, the routine adds every selected column
-! to the output, so the output holds their sum. Without it, each column
-! overwrites the output, and the output holds only the last column.
+! to the output. Without it, the routine sets the output to the sum
+! of the selected columns.
 !
 ! Changes:
 !   - 2026-12-05: `obj` is `INTENT(INOUT)`, because the routine may use
