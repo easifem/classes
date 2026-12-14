@@ -581,13 +581,20 @@ END INTERFACE
 ! 1. Copy `aline` to `obj%code`.
 ! 2. Set the header line from `aline` with
 !    [[UserTypeData_:SetHeaderLine]].
-! 3. Set `obj%isChild` to true if the line contains `EXTENDS`.
-! 4. Set `obj%isAbstract` to true if the line contains `ABSTRACT`.
-! 5. Set the name from the text after `::`.
+! 3. Set the name from the text after `::`. If the line has no `::`,
+!    the name is the text after `TYPE`.
+! 4. Set `obj%isChild` to true if an attribute starts with `EXTENDS`.
+! 5. Set `obj%isAbstract` to true if an attribute is `ABSTRACT`.
+!
+! The attributes are the comma separated words before `::`.
+! The keywords can be in any case. A keyword inside a name, such as
+! `ABSTRACT` in `ABSTRACTOR_`, is not counted.
 !
 ! Changes:
 !
 ! - 2026-12-14: sets the header line (issue #764).
+! - 2026-12-14: keywords in any case, searched only in the
+!   attributes; header without `::` (issue #765).
 !
 ! The line can have any of these forms.
 !
@@ -596,14 +603,18 @@ END INTERFACE
 ! TYPE, EXTENDS(ParentClass_) :: ChildClass_
 ! TYPE, ABSTRACT :: Class_
 ! TYPE, ABSTRACT, EXTENDS(AbstractField_) :: AbstractNodeField_
+! type, extends(ParentClass_) :: ChildClass_
+! TYPE Plain_
 ! ```
 !
-! In debug builds, the routine raises an error if `aline` has no `TYPE`.
+! In debug builds, the routine raises an error if `aline` does not
+! start with `TYPE`, in any case.
 !
 ! Examples
 !
 ! - [test 1](|classes|UserTypeData/examples/ParseLine1_test_1.F90)
 ! - [test 2](|classes|UserTypeData/examples/ParseLine1_test_2.F90)
+! - [test 3](|classes|UserTypeData/examples/ParseLine1_test_3.F90)
 !
 ! See also: [[UserTypeData_:ParseLine2]], [[UserTypeData_:SetName]],
 ! [[UserTypeData_:SetHeaderLine]]
