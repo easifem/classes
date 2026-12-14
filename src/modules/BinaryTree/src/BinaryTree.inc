@@ -631,7 +631,12 @@ END SUBROUTINE TreeNodeInsert
 ! This makes a new node that points to `VALUE` and inserts it.
 ! If an equal value already exists, nothing is inserted and the new
 ! node is freed.
-! If `obj` has no sentinel, nothing happens.
+! If `obj` has no sentinel, or `VALUE` is not associated, nothing
+! happens.
+!
+! `VALUE` is a pointer dummy. Pass a pointer, or a variable with the
+! `TARGET` attribute. A temporary, such as a structure constructor or
+! an expression, is rejected by the compiler.
 !
 ! @warning
 ! The tree keeps a pointer to `VALUE`. It does not copy it. Keep
@@ -641,20 +646,22 @@ END SUBROUTINE TreeNodeInsert
 ! Examples
 !
 ! - [test 1](|classes|BinaryTree/examples/Insert_test_1.F90)
+! - [test 5](|classes|BinaryTree/examples/Insert_test_5.F90)
 !
 ! See also: [[obj_Insert_1]]
 
 SUBROUTINE obj_Insert_2(obj, VALUE)
   CLASS(Binary_Tree_Type_Name), INTENT(INOUT) :: obj
   !! the tree that receives the value
-  TYPE(TreeData_), TARGET, INTENT(IN) :: VALUE
-  !! the value to insert
+  TYPE(TreeData_), POINTER, INTENT(IN) :: VALUE
+  !! the value to insert; the tree keeps this pointer
 
   ! internal variables
   TYPE(TreeNode_), POINTER :: newNode
   INTEGER(I4B) :: tsize
 
   IF (.NOT. ASSOCIATED(obj%sentinel)) RETURN
+  IF (.NOT. ASSOCIATED(VALUE)) RETURN
 
   ALLOCATE (newNode)
   newNode%VALUE => VALUE
