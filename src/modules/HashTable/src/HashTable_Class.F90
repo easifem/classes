@@ -126,10 +126,15 @@ END SUBROUTINE obj_allocate
 !
 !----------------------------------------------------------------------------
 
-!> Finalizer for HashTable_
+!> Deallocate the hash table
+!
+! It frees the chained nodes of each bucket, then the buckets. The
+! buckets hold the head nodes, so after the call the table is empty.
+! Adding an item allocates the buckets again, so the table can be
+! reused.
 SUBROUTINE obj_deallocate(tbl)
-  !> Table object to allocate
   CLASS(HashTable_), INTENT(INOUT) :: tbl
+  !! Table object to deallocate
 
   INTEGER :: i
 
@@ -140,6 +145,8 @@ SUBROUTINE obj_deallocate(tbl)
     CALL sll_clean(tbl%buckets(i))
 
   END DO
+
+  DEALLOCATE (tbl%buckets)
 
 END SUBROUTINE obj_deallocate
 
