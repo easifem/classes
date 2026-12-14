@@ -25,13 +25,23 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_setCSVFileProperties
-obj%isQuotedStrings = INPUT(option=isQuotedStrings, default=.TRUE.)
-obj%isQuotedData = INPUT(option=isQuotedData, default=.FALSE.)
-obj%TrueChar = INPUT(option=TrueChar, default="T")
-obj%FalseChar = INPUT(option=FalseChar, default="F")
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_setCSVFileProperties()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%chunk_size = INPUT(option=chunk_size, default=MAX_CHUNK_SIZE)
 IF (PRESENT(echostat)) CALL obj%setEchoStat(echostat)
 IF (PRESENT(echounit)) CALL obj%setEchoUnit(echounit)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_setCSVFileProperties
 
 !----------------------------------------------------------------------------

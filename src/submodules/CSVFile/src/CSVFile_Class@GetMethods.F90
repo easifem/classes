@@ -45,11 +45,82 @@ ans = obj%chunk_size
 END PROCEDURE obj_getChunkSize
 
 !----------------------------------------------------------------------------
+!                                                                 GetHeader
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetHeader1
+INTEGER(I4B) :: ii, n
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetHeader1()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+n = 0
+IF (ALLOCATED(obj%header)) n = SIZE(obj%header)
+
+IF (ALLOCATED(val)) DEALLOCATE (val)
+ALLOCATE (val(n))
+
+DO ii = 1, n
+  val(ii) = obj%header(ii)
+END DO
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetHeader1
+
+!----------------------------------------------------------------------------
+!                                                                 GetHeader
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetHeader2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetHeader2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (.NOT. ALLOCATED(obj%header)) THEN
+  val = ""
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+#ifdef DEBUG_VER
+IF (icol .LT. 1 .OR. icol .GT. SIZE(obj%header)) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[ERROR] :: icol is out of range')
+  RETURN
+END IF
+#endif
+
+val = obj%header(icol)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetHeader2
+
+!----------------------------------------------------------------------------
 !                                                           GetVariableTypes
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_getDataTypes
-IF (ALLOCATED(obj%DATA)) THEN
+! A file with only a header gives DATA(0, ncols), which has no row 1
+IF (ALLOCATED(obj%DATA) .AND. obj%nrows .GT. 0) THEN
   ALLOCATE (dataType(obj%ncols))
   dataType = GetDataType(obj%DATA(1, :))
 END IF

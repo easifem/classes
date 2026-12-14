@@ -45,11 +45,11 @@ INTEGER(I4B), PARAMETER, PUBLIC :: csv_type_logical = 4
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-07-23
-! summary: The main class for reading and writing CSV files.
+! summary: The main class for reading CSV files.
 !
 ! `CSVFile_` extends `TxtFile_`. It reads a CSV file into memory and
-! gives access to single cells and whole columns. It also writes CSV
-! files.
+! gives access to single cells and whole columns.
+! It has no CSV writer of its own; `Write` is the `TxtFile_` one.
 !
 ! A typical read session has these steps.
 !
@@ -81,16 +81,6 @@ TYPE, EXTENDS(TxtFile_) :: CSVFile_
     !! Number of columns
   INTEGER(I4B) :: chunk_size = MAX_CHUNK_SIZE
     !! Number of entries added each time a vector grows
-  INTEGER(I4B) :: icol = 0
-    !! Last column written in the current row
-  LOGICAL(LGT) :: isQuotedStrings = .TRUE.
-    !! If true, strings are written inside quotation marks
-  LOGICAL(LGT) :: isQuotedData = .FALSE.
-    !! If true, all data is written inside quotation marks
-  CHARACTER(1) :: TrueChar = "T"
-    !! Character that stands for true, written without quotation marks
-  CHARACTER(1) :: FalseChar = "F"
-    !! Character that stands for false, written without quotation marks
   TYPE(String), ALLOCATABLE :: header(:), DATA(:, :)
     !! `header` holds the header row.
     !! `DATA` holds the cells, one string per cell.
@@ -122,6 +112,12 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Getnrows => obj_Getnrows
   PROCEDURE, PUBLIC, PASS(obj) :: Getncols => obj_Getncols
   PROCEDURE, PUBLIC, PASS(obj) :: GetChunkSize => obj_GetChunkSize
+  PROCEDURE, PASS(obj) :: GetHeader1 => obj_GetHeader1
+  !! Returns all names of the header row
+  PROCEDURE, PASS(obj) :: GetHeader2 => obj_GetHeader2
+  !! Returns the name of one column of the header row
+  GENERIC, PUBLIC :: GetHeader => GetHeader1, GetHeader2
+  !! Returns the header row, or one name of it
   PROCEDURE, PUBLIC, PASS(obj) :: GetDataTypes => obj_GetDataTypes
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue => obj_GetValue
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn => obj_GetColumn
@@ -380,6 +376,68 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                        GetHeader@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-14
+! summary: Returns all names of the header row.
+!
+! `Read` stores the row given by `SetHeaderIndx` as the header.
+! This routine returns its names, one per column.
+! `SIZE(val)` is `Getncols()`.
+! If the file has no header, `val` has size zero.
+!
+! Examples
+!
+! - [test 1](|classes|CSVFile/examples/GetHeader_test_1.F90)
+!
+! See also: [[CSVFile_:obj_GetHeader2]], [[CSVFile_:obj_setHeaderIndx]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetHeader1(obj, val)
+    CLASS(CSVFile_), INTENT(IN) :: obj
+    !! CSV file object
+    TYPE(String), ALLOCATABLE, INTENT(INOUT) :: val(:)
+    !! Names of the header row, one per column
+  END SUBROUTINE obj_GetHeader1
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                        GetHeader@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-14
+! summary: Returns the name of one column of the header row.
+!
+! `Read` stores the row given by `SetHeaderIndx` as the header.
+! This routine returns the name of column `icol`.
+! If the file has no header, `val` is an empty string.
+!
+! @warning
+! In release builds this routine does not check `icol`.
+! It must lie within `Getncols()`.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|CSVFile/examples/GetHeader_test_1.F90)
+!
+! See also: [[CSVFile_:obj_GetHeader1]], [[CSVFile_:obj_setHeaderIndx]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetHeader2(obj, icol, val)
+    CLASS(CSVFile_), INTENT(IN) :: obj
+    !! CSV file object
+    INTEGER(I4B), INTENT(IN) :: icol
+    !! Column number, `1 <= icol <= Getncols()`
+    TYPE(String), INTENT(INOUT) :: val
+    !! Name of column `icol`
+  END SUBROUTINE obj_GetHeader2
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 
@@ -396,10 +454,14 @@ END INTERFACE
 ! - `csv_type_logical`
 !
 ! If no data has been read, `dataType` stays unallocated.
+! It also stays unallocated if the file has no data rows, for example
+! a file with only a header.
 !
 ! Examples
 !
 ! - [test 1](|classes|CSVFile/examples/GetDataTypes_test_1.F90)
+! - [test 2](|classes|CSVFile/examples/GetDataTypes_test_2.F90)
+!   with a file that has only a header
 !
 ! See also: [[CSVFile_:GetValue]]
 
@@ -811,28 +873,23 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Sets the options of the CSV file object.
 !
-! Each option you leave out is reset to its default.
-! This holds for `isQuotedStrings`, `isQuotedData`, `TrueChar`,
-! `FalseChar` and `chunk_size`.
+! If `chunk_size` is absent, it is reset to its default.
 ! The echo options change when you pass them and stay unchanged otherwise.
+!
+! Changes:
+!
+! - 2026-12-14: removed the unused arguments `isQuotedStrings`,
+!   `isQuotedData`, `TrueChar` and `FalseChar`
 !
 ! Examples
 !
 ! - [test 1](|classes|CSVFile/examples/SetCSVFileProperties_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE obj_setCSVFileProperties(obj, isQuotedStrings, &
-    & isQuotedData, TrueChar, FalseChar, chunk_size, echostat, echounit)
+  MODULE SUBROUTINE obj_setCSVFileProperties(obj, chunk_size, echostat, &
+                                             echounit)
     CLASS(CSVFile_), INTENT(INOUT) :: obj
     !! CSV file object
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isQuotedStrings
-    !! write strings inside quotation marks, default `.TRUE.`
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isQuotedData
-    !! write all data inside quotation marks, default `.FALSE.`
-    CHARACTER(1), OPTIONAL, INTENT(IN) :: TrueChar
-    !! character for true, default `"T"`
-    CHARACTER(1), OPTIONAL, INTENT(IN) :: FalseChar
-    !! character for false, default `"F"`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: chunk_size
     !! number of entries added each time a vector grows,
     !! default `MAX_CHUNK_SIZE`
@@ -854,10 +911,14 @@ END INTERFACE
 ! The routine stores `indx` and removes duplicate row numbers.
 ! It replaces any earlier list of skipped rows.
 ! Call this routine before reading the file.
+! A row number that names a comment, a blank line, the header or a
+! line past the end of the file has no effect.
 !
 ! Examples
 !
 ! - [test 1](|classes|CSVFile/examples/SetSkipRows_test_1.F90)
+! - [test 2](|classes|CSVFile/examples/SetSkipRows_test_2.F90)
+!   with rows that are not data rows, and another comment symbol
 !
 ! See also: [[CSVFile_:obj_CSVFileRead]]
 
@@ -905,9 +966,26 @@ END INTERFACE
 ! summary: Reads the whole CSV file into memory.
 !
 ! The routine stores every cell as a string in `obj`.
-! It skips comment lines and the rows set by `SetSkipRows`.
+! It skips comment lines, blank lines and the rows set by `SetSkipRows`.
 ! It stores the row given by `SetHeaderIndx` as the header.
-! The first data row sets the number of columns.
+! The header row is read even if `SetSkipRows` names it.
+! The first stored row sets the number of columns.
+!
+! A first pass counts the data rows with the same tests as the read.
+! So `Getnrows` is always the number of stored rows.
+! Skipped row numbers that name a comment, a blank line, the header or
+! a line past the end of the file do not change it.
+!
+! Two separators in a row give an empty cell, so `1,,3` has three cells.
+! The empty cell is stored as an empty string in its own column.
+! A row with fewer cells gets empty cells at its end.
+! A row with more cells loses the extra cells.
+! A blank separator is an exception: a run of blanks is one separator.
+!
+! Changes:
+!
+! - 2026-12-14: empty cells keep their column, blank lines are skipped
+! - 2026-12-14: nrows counts the stored rows; the header is never skipped
 !
 ! If the file is not open, or is at its end, the routine raises an error
 ! and returns.
@@ -920,6 +998,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|CSVFile/examples/Read_test_1.F90)
+! - [test 2](|classes|CSVFile/examples/Read_test_2.F90)
+!   with an empty cell and blank lines
 !
 ! See also: [[CSVFile_:obj_setSkipRows]], [[CSVFile_:obj_setHeaderIndx]]
 
@@ -931,407 +1011,6 @@ INTERFACE
     !! I/O status code of the last read
   END SUBROUTINE obj_CSVFileRead
 END INTERFACE
-!----------------------------------------------------------------------------
-!                                                     WriteLine@WriteMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-19
-! summary: Writes a blank record to the CSV file.
-!
-! @note
-! The submodules hold no implementation of this routine yet.
-! @endnote
-!
-! See also: [[CSVFile_:obj_write_Line]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_write_Blank(obj)
-    CLASS(CSVFile_), INTENT(INOUT) :: obj
-    !! CSV file object
-  END SUBROUTINE obj_write_Blank
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                     WriteLine@WriteMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-19
-! summary: Writes one string to the CSV file.
-!
-! This routine writes `val` to the file without ending the record.
-! The next write continues on the same line.
-!
-! @note
-! The routine ignores `advance` and always writes with `advance="NO"`.
-! @endnote
-!
-! See also: [[CSVFile_:obj_write_Lines]], [[CSVFile_:obj_write_Char]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_write_Line(obj, val, iostat, iomsg, advance)
-    CLASS(CSVFile_), INTENT(INOUT) :: obj
-    !! CSV file object
-    TYPE(String), INTENT(IN) :: val
-    !! text to write
-    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
-    !! I/O status code
-    CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! I/O error message
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: advance
-    !! not used, see the note above
-  END SUBROUTINE obj_write_Line
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                     WriteLine@WriteMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-19
-! summary: Writes an array of strings to the CSV file.
-!
-! This routine writes the strings in `val` to the file without ending
-! the record.
-!
-! @note
-! The routine ignores `advance` and always writes with `advance="NO"`.
-! @endnote
-!
-! See also: [[CSVFile_:obj_write_Line]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_write_Lines(obj, val, iostat, iomsg, advance)
-    CLASS(CSVFile_), INTENT(INOUT) :: obj
-    !! CSV file object
-    TYPE(String), INTENT(IN) :: val(:)
-    !! strings to write
-    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
-    !! I/O status code
-    CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! I/O error message
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: advance
-    !! not used, see the note above
-  END SUBROUTINE obj_write_Lines
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                     WriteLine@WriteMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-19
-! summary: Writes a character string to the CSV file.
-!
-! This routine writes `val` to the file without ending the record.
-! The next write continues on the same line.
-!
-! @note
-! The routine ignores `advance` and always writes with `advance="NO"`.
-! @endnote
-!
-! See also: [[CSVFile_:obj_write_Line]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_write_Char(obj, val, iostat, iomsg, &
-    &  advance)
-    CLASS(CSVFile_), INTENT(INOUT) :: obj
-    !! CSV file object
-    CHARACTER(*), INTENT(IN) :: val
-    !! text to write
-    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
-    !! I/O status code
-    CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! I/O error message
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: advance
-    !! not used, see the note above
-  END SUBROUTINE obj_write_Char
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                         Write@WriteMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-20
-! summary: Writes one integer to the current row of the CSV file.
-!
-! Writes `val` as one field of the current row.
-! The routine does not end the line.
-! Call `nextRow` to start a new row.
-!
-! The `advance` and `orient` arguments have no effect.
-!
-! This group covers the kinds `INT8`, `INT16`, `INT32` and `INT64`.
-
-#define __SUBROUTINE_NAME__ obj_write_Int8
-#define __DATA_TYPE__ INTEGER( Int8 )
-#include "./WriteScalar.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-#define __SUBROUTINE_NAME__ obj_write_Int16
-#define __DATA_TYPE__ INTEGER( Int16 )
-#include "./WriteScalar.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-#define __SUBROUTINE_NAME__ obj_write_Int32
-#define __DATA_TYPE__ INTEGER( Int32 )
-#include "./WriteScalar.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-#define __SUBROUTINE_NAME__ obj_write_Int64
-#define __DATA_TYPE__ INTEGER( Int64 )
-#include "./WriteScalar.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-20
-! summary: Writes one real number to the current row of the CSV file.
-!
-! Writes `val` as one field of the current row.
-! The routine does not end the line.
-! Call `nextRow` to start a new row.
-!
-! The `advance` and `orient` arguments have no effect.
-!
-! This group covers the kinds `REAL32` and `REAL64`.
-
-#define __SUBROUTINE_NAME__ obj_write_Real32
-#define __DATA_TYPE__ REAL( Real32 )
-#include "./WriteScalar.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-#define __SUBROUTINE_NAME__ obj_write_Real64
-#define __DATA_TYPE__ REAL( Real64 )
-#include "./WriteScalar.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-!----------------------------------------------------------------------------
-!                                                         Write@WriteMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-20
-! summary: Writes an integer array as one row of the CSV file.
-!
-! Writes the entries of `val` as fields of the current row.
-! The routine does not end the line.
-! Call `nextRow` to start a new row.
-!
-! The `advance` and `orient` arguments have no effect.
-!
-! This group covers the kinds `INT8`, `INT16`, `INT32` and `INT64`.
-
-#define __SUBROUTINE_NAME__ obj_write_vec_Int8
-#define __DATA_TYPE__ INTEGER( Int8 )
-#include "./WriteVector.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-#define __SUBROUTINE_NAME__ obj_write_vec_Int16
-#define __DATA_TYPE__ INTEGER( Int16 )
-#include "./WriteVector.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-#define __SUBROUTINE_NAME__ obj_write_vec_Int32
-#define __DATA_TYPE__ INTEGER( Int32 )
-#include "./WriteVector.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-#define __SUBROUTINE_NAME__ obj_write_vec_Int64
-#define __DATA_TYPE__ INTEGER( Int64 )
-#include "./WriteVector.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-!----------------------------------------------------------------------------
-!                                                         write@WriteMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-20
-! summary: Writes an `IntVector_` as one row of the CSV file.
-!
-! Writes the values of `val` as fields of the current row.
-! If `val` is not initiated, the routine writes nothing.
-! The routine does not end the line.
-!
-! The `advance` and `orient` arguments have no effect.
-
-#define __SUBROUTINE_NAME__ obj_write_IntVector
-#define __DATA_TYPE__ TYPE( IntVector_ )
-#include "./WriteScalar.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-!----------------------------------------------------------------------------
-!                                                           read@ReadMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-20
-! summary: Writes an array of `IntVector_` as rows of the CSV file.
-!
-! Writes each element of `val` as one row.
-! After each element, the routine calls `nextRow`.
-! The file position is at the start of a new row when the routine ends.
-!
-! The `advance` and `orient` arguments have no effect.
-
-#define __SUBROUTINE_NAME__ obj_write_vec_IntVector
-#define __DATA_TYPE__ TYPE( IntVector_ )
-#include "./WriteVector.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-20
-! summary: Writes a real array as one row of the CSV file.
-!
-! Writes the entries of `val` as fields of the current row.
-! The routine does not end the line.
-! Call `nextRow` to start a new row.
-!
-! The `advance` and `orient` arguments have no effect.
-!
-! This group covers the kinds `REAL32` and `REAL64`.
-
-#define __SUBROUTINE_NAME__ obj_write_vec_Real32
-#define __DATA_TYPE__ REAL( Real32 )
-#include "./WriteVector.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-#define __SUBROUTINE_NAME__ obj_write_vec_Real64
-#define __DATA_TYPE__ REAL( Real64 )
-#include "./WriteVector.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-!----------------------------------------------------------------------------
-!                                                         write@WriteMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-20
-! summary: Writes a `RealVector_` as one row of the CSV file.
-!
-! Writes the values of `val` as fields of the current row.
-! If `val` is not initiated, the routine writes nothing.
-! The routine does not end the line.
-!
-! The `advance` and `orient` arguments have no effect.
-
-#define __SUBROUTINE_NAME__ obj_write_RealVector
-#define __DATA_TYPE__ TYPE( RealVector_ )
-#include "./WriteScalar.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-!----------------------------------------------------------------------------
-!                                                           read@ReadMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-20
-! summary: Writes an array of `RealVector_` as rows of the CSV file.
-!
-! Writes each element of `val` as one row.
-! After each element, the routine calls `nextRow`.
-! The file position is at the start of a new row when the routine ends.
-!
-! The `advance` and `orient` arguments have no effect.
-
-#define __SUBROUTINE_NAME__ obj_write_vec_RealVector
-#define __DATA_TYPE__ TYPE( RealVector_ )
-#include "./WriteVector.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-!----------------------------------------------------------------------------
-!                                                         Write@WriteMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-20
-! summary: Writes an integer matrix to the CSV file.
-!
-! Writes `val` to the file with the orientation `"ROW"`.
-! The routine does not end the last line.
-! Call `nextRow` to start a new row.
-!
-! The `advance` and `orient` arguments have no effect.
-!
-! This group covers the kinds `INT8`, `INT16`, `INT32` and `INT64`.
-
-#define __SUBROUTINE_NAME__ obj_write_mat_Int8
-#define __DATA_TYPE__ INTEGER( Int8 )
-#include "./WriteMatrix.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-#define __SUBROUTINE_NAME__ obj_write_mat_Int16
-#define __DATA_TYPE__ INTEGER( Int16 )
-#include "./WriteMatrix.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-#define __SUBROUTINE_NAME__ obj_write_mat_Int32
-#define __DATA_TYPE__ INTEGER( Int32 )
-#include "./WriteMatrix.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-#define __SUBROUTINE_NAME__ obj_write_mat_Int64
-#define __DATA_TYPE__ INTEGER( Int64 )
-#include "./WriteMatrix.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-07-20
-! summary: Writes a real matrix to the CSV file.
-!
-! Writes `val` to the file with the orientation `"ROW"`.
-! The routine does not end the last line.
-! Call `nextRow` to start a new row.
-!
-! The `advance` and `orient` arguments have no effect.
-!
-! This group covers the kinds `REAL32` and `REAL64`.
-
-#define __SUBROUTINE_NAME__ obj_write_mat_Real32
-#define __DATA_TYPE__ REAL( Real32 )
-#include "./WriteMatrix.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
-
-#define __SUBROUTINE_NAME__ obj_write_mat_Real64
-#define __DATA_TYPE__ REAL( Real64 )
-#include "./WriteMatrix.inc"
-#undef __SUBROUTINE_NAME__
-#undef __DATA_TYPE__
 
 !----------------------------------------------------------------------------
 !                                                       GetDataType@Auxilary
