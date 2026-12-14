@@ -185,11 +185,11 @@ END PROCEDURE obj_ParseLine1
 MODULE PROCEDURE obj_ParseLine2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ParseLine2()"
-#endif
-
 CHARACTER(*), PARAMETER :: endtypeStr = "END TYPE"
+CHARACTER(*), PARAMETER :: endtypeStr2 = "ENDTYPE"
 TYPE(String) :: templine
 LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -198,13 +198,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 obj%code = obj%code//fileopt%lf//aline
 
-templine = aline%ADJUSTL()
-templine = templine%TRIM()
-isok = templine%start_with(prefix=endtypeStr)
-
 #ifdef DEBUG_VER
+templine = aline%upper()
+templine = templine%ADJUSTL()
+isok = templine%start_with(prefix=endtypeStr) .OR. &
+       templine%start_with(prefix=endtypeStr2)
 CALL AssertError1(isok, myName, &
-                  "line does start with END TYPE")
+                  "line does not start with END TYPE")
+templine = ""
 #endif
 
 #ifdef DEBUG_VER

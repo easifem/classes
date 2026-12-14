@@ -38,6 +38,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_Display()"
 
 LOGICAL(LGT) :: isok
 INTEGER(I4B) :: tsize, ii
+TYPE(String) :: aline
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -49,6 +50,15 @@ CALL obj%name%Display(msg="name: ", unitNo=unitNo)
 
 CALL Display(obj%isChild, msg="isChild: ", unitNo=unitNo)
 CALL Display(obj%isAbstract, msg="isAbstract: ", unitNo=unitNo)
+
+CALL obj%headerLine%Display(msg="headerLine: ", unitNo=unitNo)
+CALL obj%code%Display(msg="code: ", unitNo=unitNo)
+
+aline = obj%md%GetFrontmatter()
+CALL aline%Display(msg="md frontmatter: ", unitNo=unitNo)
+aline = obj%md%GetContent()
+CALL aline%Display(msg="md content: ", unitNo=unitNo)
+aline = ""
 
 isok = ALLOCATED(obj%fields)
 CALL Display(isok, "fields ALLOCATED: ", unitNo=unitNo)
@@ -107,7 +117,7 @@ END PROCEDURE obj_Display
 ! This method displays the content of UserTypeEntry_
 
 SUBROUTINE UserTypeEntry_Display(obj, msg, unitNo)
-  CLASS(UserTypeEntry_), INTENT(INOUT) :: obj
+  CLASS(UserTypeEntry_), INTENT(IN) :: obj
   CHARACTER(*), INTENT(IN) :: msg
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
 

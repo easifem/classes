@@ -188,17 +188,25 @@ END TYPE UserTypeDataPointer_
 ! summary: Display the content of UserTypeData_
 !
 ! Prints `msg`, the name, `isChild` and `isAbstract` of `obj`.
+! Then it prints the header line, the code, and the frontmatter and
+! content of the markdown data.
 ! It then reports whether `fields` and `methods` exist.
 ! For each existing array, it prints the size and the state of every
 ! pointer. It also prints each entry that a pointer targets.
 !
+! Changes:
+!
+! - 2026-12-14: `obj` is `INTENT(IN)`; prints the header line, the
+!   code and the markdown data (issue #767).
+!
 ! Examples
 !
 ! - [test 1](|classes|UserTypeData/examples/Display_test_1.F90)
+! - [test 2](|classes|UserTypeData/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(UserTypeData_), INTENT(INOUT) :: obj
+    CLASS(UserTypeData_), INTENT(IN) :: obj
     !! user defined data type
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the content
@@ -382,7 +390,7 @@ INTERFACE
   MODULE SUBROUTINE UserTypeEntry_SetName(obj, val)
     CLASS(UserTypeEntry_), INTENT(INOUT) :: obj
     !! user type entry
-    TYPE(String), TARGET, INTENT(IN) :: val
+    TYPE(String), INTENT(IN) :: val
     !! name of the entry
   END SUBROUTINE UserTypeEntry_SetName
 END INTERFACE
@@ -406,7 +414,7 @@ INTERFACE
   MODULE SUBROUTINE UserTypeEntry_SetDoc(obj, val)
     CLASS(UserTypeEntry_), INTENT(INOUT) :: obj
     !! user type entry
-    TYPE(String), TARGET, INTENT(IN) :: val
+    TYPE(String), INTENT(IN) :: val
     !! documentation text of the entry
   END SUBROUTINE UserTypeEntry_SetDoc
 END INTERFACE
@@ -649,7 +657,13 @@ END INTERFACE
 ! ```
 !
 ! In debug builds, the routine raises an error if `aline` does not
-! start with `END TYPE` after the leading spaces.
+! start with `END TYPE` or `ENDTYPE`, in any case, after the leading
+! spaces.
+!
+! Changes:
+!
+! - 2026-12-14: the debug check ignores case and accepts `ENDTYPE`
+!   (issue #767).
 !
 ! Examples
 !
