@@ -50,11 +50,6 @@ CALL TxtFileDeallocate(obj, delete)
 obj%nrows = 0
 obj%ncols = 0
 obj%chunk_size = MAX_CHUNK_SIZE
-obj%icol = 0
-obj%isQuotedStrings = .TRUE.
-obj%isQuotedData = .FALSE.
-obj%TrueChar = "T"
-obj%FalseChar = "F"
 obj%headerIndx = 0
 IF (ALLOCATED(obj%header)) DEALLOCATE (obj%header)
 IF (ALLOCATED(obj%DATA)) DEALLOCATE (obj%DATA)

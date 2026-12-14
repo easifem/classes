@@ -81,16 +81,6 @@ TYPE, EXTENDS(TxtFile_) :: CSVFile_
     !! Number of columns
   INTEGER(I4B) :: chunk_size = MAX_CHUNK_SIZE
     !! Number of entries added each time a vector grows
-  INTEGER(I4B) :: icol = 0
-    !! Last column written in the current row
-  LOGICAL(LGT) :: isQuotedStrings = .TRUE.
-    !! If true, strings are written inside quotation marks
-  LOGICAL(LGT) :: isQuotedData = .FALSE.
-    !! If true, all data is written inside quotation marks
-  CHARACTER(1) :: TrueChar = "T"
-    !! Character that stands for true, written without quotation marks
-  CHARACTER(1) :: FalseChar = "F"
-    !! Character that stands for false, written without quotation marks
   TYPE(String), ALLOCATABLE :: header(:), DATA(:, :)
     !! `header` holds the header row.
     !! `DATA` holds the cells, one string per cell.
@@ -122,6 +112,12 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Getnrows => obj_Getnrows
   PROCEDURE, PUBLIC, PASS(obj) :: Getncols => obj_Getncols
   PROCEDURE, PUBLIC, PASS(obj) :: GetChunkSize => obj_GetChunkSize
+  PROCEDURE, PASS(obj) :: GetHeader1 => obj_GetHeader1
+  !! Returns all names of the header row
+  PROCEDURE, PASS(obj) :: GetHeader2 => obj_GetHeader2
+  !! Returns the name of one column of the header row
+  GENERIC, PUBLIC :: GetHeader => GetHeader1, GetHeader2
+  !! Returns the header row, or one name of it
   PROCEDURE, PUBLIC, PASS(obj) :: GetDataTypes => obj_GetDataTypes
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue => obj_GetValue
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn => obj_GetColumn
@@ -377,6 +373,68 @@ INTERFACE
     INTEGER(I4B) :: ans
     !! Chunk size
   END FUNCTION obj_getChunkSize
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                        GetHeader@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-14
+! summary: Returns all names of the header row.
+!
+! `Read` stores the row given by `SetHeaderIndx` as the header.
+! This routine returns its names, one per column.
+! `SIZE(val)` is `Getncols()`.
+! If the file has no header, `val` has size zero.
+!
+! Examples
+!
+! - [test 1](|classes|CSVFile/examples/GetHeader_test_1.F90)
+!
+! See also: [[CSVFile_:obj_GetHeader2]], [[CSVFile_:obj_setHeaderIndx]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetHeader1(obj, val)
+    CLASS(CSVFile_), INTENT(IN) :: obj
+    !! CSV file object
+    TYPE(String), ALLOCATABLE, INTENT(INOUT) :: val(:)
+    !! Names of the header row, one per column
+  END SUBROUTINE obj_GetHeader1
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                        GetHeader@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-14
+! summary: Returns the name of one column of the header row.
+!
+! `Read` stores the row given by `SetHeaderIndx` as the header.
+! This routine returns the name of column `icol`.
+! If the file has no header, `val` is an empty string.
+!
+! @warning
+! In release builds this routine does not check `icol`.
+! It must lie within `Getncols()`.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|CSVFile/examples/GetHeader_test_1.F90)
+!
+! See also: [[CSVFile_:obj_GetHeader1]], [[CSVFile_:obj_setHeaderIndx]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetHeader2(obj, icol, val)
+    CLASS(CSVFile_), INTENT(IN) :: obj
+    !! CSV file object
+    INTEGER(I4B), INTENT(IN) :: icol
+    !! Column number, `1 <= icol <= Getncols()`
+    TYPE(String), INTENT(INOUT) :: val
+    !! Name of column `icol`
+  END SUBROUTINE obj_GetHeader2
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -815,33 +873,23 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Sets the options of the CSV file object.
 !
-! Each option you leave out is reset to its default.
-! This holds for `isQuotedStrings`, `isQuotedData`, `TrueChar`,
-! `FalseChar` and `chunk_size`.
+! If `chunk_size` is absent, it is reset to its default.
 ! The echo options change when you pass them and stay unchanged otherwise.
 !
-! @note
-! `CSVFile_` has no CSV writer. No routine reads `isQuotedStrings`,
-! `isQuotedData`, `TrueChar` or `FalseChar`; they are only stored.
-! @endnote
+! Changes:
+!
+! - 2026-12-14: removed the unused arguments `isQuotedStrings`,
+!   `isQuotedData`, `TrueChar` and `FalseChar`
 !
 ! Examples
 !
 ! - [test 1](|classes|CSVFile/examples/SetCSVFileProperties_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE obj_setCSVFileProperties(obj, isQuotedStrings, &
-    & isQuotedData, TrueChar, FalseChar, chunk_size, echostat, echounit)
+  MODULE SUBROUTINE obj_setCSVFileProperties(obj, chunk_size, echostat, &
+                                             echounit)
     CLASS(CSVFile_), INTENT(INOUT) :: obj
     !! CSV file object
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isQuotedStrings
-    !! write strings inside quotation marks, default `.TRUE.`
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isQuotedData
-    !! write all data inside quotation marks, default `.FALSE.`
-    CHARACTER(1), OPTIONAL, INTENT(IN) :: TrueChar
-    !! character for true, default `"T"`
-    CHARACTER(1), OPTIONAL, INTENT(IN) :: FalseChar
-    !! character for false, default `"F"`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: chunk_size
     !! number of entries added each time a vector grows,
     !! default `MAX_CHUNK_SIZE`

@@ -30,13 +30,13 @@ PROGRAM main
 
   ! Test 2: set the chunk size
   BLOCK
-    CALL obj%SetCSVFileProperties(chunk_size=16, isQuotedStrings=.FALSE.)
+    CALL obj%SetCSVFileProperties(chunk_size=16)
     CALL OK(obj%GetChunkSize() .EQ. 16, "SetCSVFileProperties: set")
   END BLOCK
 
   ! Test 3: a chunk size that is not given goes back to the default
   BLOCK
-    CALL obj%SetCSVFileProperties(isQuotedData=.TRUE.)
+    CALL obj%SetCSVFileProperties()
     CALL OK(obj%GetChunkSize() .EQ. MAX_CHUNK_SIZE, &
             "SetCSVFileProperties: reset")
   END BLOCK
