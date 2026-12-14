@@ -74,7 +74,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_ParseLine1()"
 #endif
 
 TYPE(String) :: threeParts(4)
-INTEGER(I4B) :: linelen
+INTEGER(I4B) :: linelen, icomment
 CHARACTER(*), PARAMETER :: abstractStr = "ABSTRACT"
 
 #ifdef DEBUG_VER
@@ -84,16 +84,22 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 obj%code = aline
 threeParts(1) = aline%ADJUSTL()
+
+! Drop a trailing comment
+icomment = threeParts(1)%INDEX("!")
+IF (icomment .GT. 0) THEN
+  threeParts(1) = threeParts(1)%slice(1, icomment - 1)
+END IF
+
 threeParts(4) = threeParts(1)%TRIM()
 
 obj%isAbstract = threeParts(4)%start_with(prefix=abstractStr)
 
-IF (obj%isAbstract) obj%isGeneric = math%no
-
 threeParts(1:3) = threeParts(4)%partition(sep=fileopt%space)
 
 linelen = threeParts(3)%LEN_TRIM()
-obj%isGeneric = linelen .NE. math%zero_i
+obj%isGeneric = (.NOT. obj%isAbstract) .AND. (linelen .NE. math%zero_i)
+obj%genericName = ""
 
 IF (obj%isGeneric) THEN
   threeParts(1) = threeParts(3)%ADJUSTL()

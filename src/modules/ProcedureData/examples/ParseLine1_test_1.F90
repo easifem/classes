@@ -11,10 +11,9 @@
 ! - `INTERFACE` gives a plain interface,
 ! - `INTERFACE Initiate` gives a generic interface,
 ! - `ABSTRACT INTERFACE` gives an abstract interface that is not
-!   generic.
-!
-! Test 3 fails at present: ParseLine1 takes the word INTERFACE of
-! `ABSTRACT INTERFACE` as a generic name.
+!   generic,
+! - `INTERFACE ! comment` gives a plain interface: the comment is not
+!   a generic name.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -51,6 +50,14 @@ BLOCK
   CALL proc%ParseLine1(String("ABSTRACT INTERFACE"))
   CALL OK(HasLine(proc, "isAbstract: TRUE"), "abstract: abstract")
   CALL OK(HasLine(proc, "isGeneric: FALSE"), "abstract: not generic")
+END BLOCK
+
+! Test 4: INTERFACE followed by a comment
+BLOCK
+  TYPE(ProcedureData_) :: proc
+  CALL proc%ParseLine1(String("INTERFACE ! comment"))
+  CALL OK(HasLine(proc, "isGeneric: FALSE"), "comment: not generic")
+  CALL OK(HasLine(proc, "isAbstract: FALSE"), "comment: not abstract")
 END BLOCK
 
 CONTAINS

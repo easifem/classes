@@ -603,13 +603,15 @@ END INTERFACE
 ! - `INTERFACE` gives `isGeneric` false and `isAbstract` false.
 ! - `INTERFACE Initiate` gives `isGeneric` true and `isAbstract` false.
 !   The generic name is `Initiate`.
-! - `ABSTRACT INTERFACE` gives `isAbstract` true.
+! - `ABSTRACT INTERFACE` gives `isAbstract` true and `isGeneric` false.
 !
-! @note
-! For `ABSTRACT INTERFACE`, the code also reads the word `INTERFACE` as
-! a generic name. It then sets `isGeneric` to true, although the
-! interface is not generic. Call [[obj_SetIsGeneric]] to correct it.
-! @endnote
+! A trailing comment, such as `INTERFACE ! comment`, is ignored.
+! If the interface is not generic, the generic name is empty.
+!
+! Changes:
+!
+! - 2026-12-14: an abstract interface is no longer marked generic, and a
+!   trailing comment is no longer read as the generic name.
 !
 ! Examples
 !
