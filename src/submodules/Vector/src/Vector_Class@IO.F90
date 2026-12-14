@@ -33,9 +33,9 @@ MODULE PROCEDURE vec_Display
   ELSE
     WRITE( I, "(A)" ) "# isInitiated : FALSE"
   END IF
-  CALL Display( obj%tSize, "# tSize : " )
-  CALL Display( obj%realVec, "# realVec : " )
-  CALL Display( obj%dof, "# dof : " )
+  CALL Display(obj%tSize, "# tSize : ", unitNo=I)
+  CALL Display(obj%realVec, "# realVec : ", unitNo=I)
+  CALL Display(obj%dof, "# dof : ", unitNo=I)
 END PROCEDURE vec_Display
 
 END SUBMODULE IO

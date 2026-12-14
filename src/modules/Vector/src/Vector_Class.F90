@@ -321,17 +321,13 @@ END INTERFACE RealVector_Pointer
 ! 4. The values.
 ! 5. The DOF data.
 !
-! Items 1 and 2 go to the unit `unitNo`.
+! All items go to the unit `unitNo`.
 ! If `unitNo` is absent, they go to standard output.
-!
-! @note
-! Items 3 to 5 always go to standard output, even when `unitNo` is
-! present.
-! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|Vector/examples/Display_test_1.F90)
+! - [test 2](|classes|Vector/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE vec_Display(obj, msg, unitNo)
@@ -340,8 +336,7 @@ INTERFACE
     CHARACTER(*), INTENT(IN) :: msg
     !! message written before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
-    !! unit for the message and the `isInitiated` line; default is
-    !! standard output
+    !! unit for all the output; default is standard output
   END SUBROUTINE vec_Display
 END INTERFACE
 
