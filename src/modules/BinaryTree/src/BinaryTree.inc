@@ -721,11 +721,8 @@ END FUNCTION obj_GetNode_1
 ! If `opt` is not one of the listed values, or `obj` has no sentinel
 ! node, the returned tree has no sentinel node.
 ! This routine allocates nothing.
-!
-! @note
-! This routine does not update the stored size of the returned tree,
-! so its `Size` is zero. Use [[obj_GetNode_1]] when you need the size.
-! @endnote
+! The size of the returned tree is the number of values in the
+! subtree below the selected node.
 !
 ! @warning
 ! Do not call `DEALLOCATE` on the returned tree. Call `Unlink`
@@ -764,6 +761,8 @@ FUNCTION obj_GetNode_2(obj, opt) RESULT(ans)
   CASE (1)
     ans%sentinel => obj%sentinel%right
   END SELECT
+
+  CALL ans%SetSize()
 END FUNCTION obj_GetNode_2
 
 !----------------------------------------------------------------------------
