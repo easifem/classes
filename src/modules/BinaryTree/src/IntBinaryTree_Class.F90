@@ -27,11 +27,10 @@
 ! The node values are of type `IntTreeData_`, from [[IntTreeData_Class]].
 
 MODULE IntBinaryTree_Class
-USE IntTreeData_Class, ONLY: TreeData_ => IntTreeData_,  &
-  & TreeData_Deallocate => IntTreeData_Deallocate,  &
-  & TreeData_Display => IntTreeData_Display,  &
-  & TreeData_lt => IntTreeData_lt,  &
-  & TreeData_eq => IntTreeData_eq
+USE IntTreeData_Class, ONLY: TreeData_ => IntTreeData_
+USE IntTreeData_Class, ONLY: TreeData_Display => IntTreeData_Display
+USE IntTreeData_Class, ONLY: TreeData_eq => IntTreeData_eq
+USE IntTreeData_Class, ONLY: TreeData_lt => IntTreeData_lt
 
 #include "./BinaryTree.inc"
 
