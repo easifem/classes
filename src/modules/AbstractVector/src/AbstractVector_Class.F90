@@ -342,10 +342,10 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Returns one entry of the vector
 !
-! This function returns the entry at position `nodenum`.
+! This deferred procedure returns the entry at position `nodenum`.
 ! It is one of the specific procedures of the generic `Get`.
 
-INTERFACE
+ABSTRACT INTERFACE
   FUNCTION aVec_get1(obj, nodenum) RESULT(ans)
     IMPORT :: AbstractVector_, I4B, DFP
     CLASS(AbstractVector_), INTENT(IN) :: obj
@@ -365,10 +365,10 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Returns all entries of the vector
 !
-! This function returns a copy of all entries of the vector.
+! This deferred procedure returns a copy of all entries of the vector.
 ! It is one of the specific procedures of the generic `Get`.
 
-INTERFACE
+ABSTRACT INTERFACE
   FUNCTION aVec_get2(obj) RESULT(ans)
     IMPORT :: AbstractVector_, DFP
     CLASS(AbstractVector_), INTENT(IN) :: obj
@@ -386,11 +386,12 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Returns several entries of the vector
 !
-! This function returns the entries at the positions in `nodenum`.
+! This deferred procedure returns the entries at the positions in
+! `nodenum`.
 ! Entry `i` of the result is the entry at `nodenum(i)`.
 ! It is one of the specific procedures of the generic `Get`.
 
-INTERFACE
+ABSTRACT INTERFACE
   FUNCTION aVec_get3(obj, nodenum) RESULT(ans)
     IMPORT :: AbstractVector_, DFP, I4B
     CLASS(AbstractVector_), INTENT(IN) :: obj
@@ -410,11 +411,11 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Returns a strided range of entries of the vector
 !
-! This function returns the entries `istart`, `istart + stride`, and so
-! on up to `iend`.
+! This deferred procedure returns the entries `istart`,
+! `istart + stride`, and so on up to `iend`.
 ! It is one of the specific procedures of the generic `Get`.
 
-INTERFACE
+ABSTRACT INTERFACE
   FUNCTION aVec_get4(obj, istart, iend, stride) RESULT(ans)
     IMPORT :: AbstractVector_, DFP, I4B
     CLASS(AbstractVector_), INTENT(IN) :: obj
