@@ -273,6 +273,7 @@ END INTERFACE
 !
 ! Sets `obj%headerLine` to `val`.
 ! It removes the leading and trailing spaces of `val` first.
+! [[UserTypeData_:ParseLine1]] calls this routine.
 !
 ! Examples
 !
@@ -578,9 +579,15 @@ END INTERFACE
 ! Reads the first line of a user type and fills `obj` from it.
 !
 ! 1. Copy `aline` to `obj%code`.
-! 2. Set `obj%isChild` to true if the line contains `EXTENDS`.
-! 3. Set `obj%isAbstract` to true if the line contains `ABSTRACT`.
-! 4. Set the name from the text after `::`.
+! 2. Set the header line from `aline` with
+!    [[UserTypeData_:SetHeaderLine]].
+! 3. Set `obj%isChild` to true if the line contains `EXTENDS`.
+! 4. Set `obj%isAbstract` to true if the line contains `ABSTRACT`.
+! 5. Set the name from the text after `::`.
+!
+! Changes:
+!
+! - 2026-12-14: sets the header line (issue #764).
 !
 ! The line can have any of these forms.
 !
@@ -596,8 +603,10 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|UserTypeData/examples/ParseLine1_test_1.F90)
+! - [test 2](|classes|UserTypeData/examples/ParseLine1_test_2.F90)
 !
-! See also: [[UserTypeData_:ParseLine2]], [[UserTypeData_:SetName]]
+! See also: [[UserTypeData_:ParseLine2]], [[UserTypeData_:SetName]],
+! [[UserTypeData_:SetHeaderLine]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ParseLine1(obj, aline)

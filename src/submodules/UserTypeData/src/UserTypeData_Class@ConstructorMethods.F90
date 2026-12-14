@@ -121,6 +121,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 obj%code = aline
+CALL obj%SetHeaderLine(aline)
 
 indx = aline%INDEX(typeStr)
 #ifdef DEBUG_VER
