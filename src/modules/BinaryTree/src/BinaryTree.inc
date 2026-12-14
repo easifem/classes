@@ -108,7 +108,7 @@ CONTAINS
   !! Initiate the tree
 
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-  !! Clear the links of all nodes; the values are kept
+  !! Free all nodes; the values are kept
   PROCEDURE, PUBLIC, PASS(obj) :: Unlink => obj_Unlink
   !! Detach the object from its nodes without touching them
   PROCEDURE, PUBLIC, PASS(obj) :: Size => obj_Size
@@ -210,8 +210,8 @@ END FUNCTION obj_ASSOCIATED
 ! The tree holds no values afterwards.
 !
 ! @warning
-! Call it only on a tree without a sentinel. Use `Unlink` or start
-! with a new tree first.
+! Call it only on a tree without a sentinel. Call `Deallocate` first
+! on a tree that owns its nodes, or `Unlink` on a subtree.
 ! @endwarning
 !
 ! Examples
@@ -284,19 +284,26 @@ END SUBROUTINE obj_Unlink
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  Clears the tree
+! summary:  Frees all nodes of the tree
 !
-! This sets the size to zero.
-! It then resets the links and value pointers of every node.
-! The sentinel stays associated, so the tree is empty but usable.
+! This sets the size to zero and frees every node of the tree.
+! Afterwards the tree has no sentinel node.
+! Call `Initiate` before you insert values again.
 !
 ! @note
 ! The values are not deallocated. The caller owns them.
 ! @endnote
 !
+! @warning
+! Call it only on the tree that owns the nodes. Do not call it on a
+! tree from `GetNode`, `GetMin`, `GetMax`, `GetSuccessor` or
+! `GetPredecessor`; call `Unlink` on those instead.
+! @endwarning
+!
 ! Examples
 !
 ! - [test 1](|classes|BinaryTree/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|BinaryTree/examples/Deallocate_test_2.F90)
 !
 ! See also: [[obj_Unlink]]
 
@@ -304,9 +311,8 @@ SUBROUTINE obj_Deallocate(obj)
   CLASS(Binary_Tree_Type_Name), INTENT(INOUT) :: obj
   !! the tree to clear
   obj%tsize = 0
-  IF (ASSOCIATED(obj%sentinel)) THEN
-    CALL TreeNodeDeallocate(obj%sentinel)
-  END IF
+  CALL TreeNodeDeallocate(obj%sentinel)
+  obj%sentinel => NULL()
 END SUBROUTINE obj_Deallocate
 
 !----------------------------------------------------------------------------
@@ -316,25 +322,15 @@ END SUBROUTINE obj_Deallocate
 RECURSIVE SUBROUTINE TreeNodeDeallocate(obj)
   TYPE(TreeNode_), POINTER, INTENT(INOUT) :: obj
 
-  IF (ASSOCIATED(obj%VALUE)) THEN
-    !CALL TreeData_DEALLOCATE(obj%VALUE)
-    !DEALLOCATE (obj%VALUE)
-    obj%VALUE => NULL()
-  END IF
+  IF (.NOT. ASSOCIATED(obj)) RETURN
 
-  IF (ASSOCIATED(obj%left)) THEN
-    CALL TreeNodeDeallocate(obj%left)
-    obj%left => NULL()
-  END IF
+  IF (ASSOCIATED(obj%left)) CALL TreeNodeDeallocate(obj%left)
+  IF (ASSOCIATED(obj%right)) CALL TreeNodeDeallocate(obj%right)
 
-  IF (ASSOCIATED(obj%right)) THEN
-    CALL TreeNodeDeallocate(obj%right)
-    obj%right => NULL()
-  END IF
-
-  IF (ASSOCIATED(obj%parent)) THEN
-    obj%parent => NULL()
-  END IF
+  ! The value belongs to the caller, so only the link is dropped.
+  obj%VALUE => NULL()
+  obj%parent => NULL()
+  DEALLOCATE (obj)
 
 END SUBROUTINE TreeNodeDeallocate
 
@@ -525,6 +521,8 @@ SUBROUTINE TreeNodeInsert(obj, z, tsize)
 
   is_nil = .NOT. ASSOCIATED(obj%VALUE)
   IF (is_nil) THEN
+    ! free the empty sentinel before z takes its place
+    DEALLOCATE (obj)
     obj => z
     RETURN
   END IF
@@ -601,7 +599,9 @@ END SUBROUTINE TreeNodeInsert
 ! summary:  Inserts a value into the tree
 !
 ! This makes a new node that points to `VALUE` and inserts it.
-! If an equal value already exists, nothing is inserted.
+! If an equal value already exists, nothing is inserted and the new
+! node is freed.
+! If `obj` has no sentinel, nothing happens.
 !
 ! @warning
 ! The tree keeps a pointer to `VALUE`. It does not copy it. Keep
@@ -621,13 +621,18 @@ SUBROUTINE obj_Insert_2(obj, VALUE)
   !! the value to insert
 
   ! internal variables
-  TYPE(Binary_Tree_Type_Name), POINTER :: newNode
+  TYPE(TreeNode_), POINTER :: newNode
+  INTEGER(I4B) :: tsize
+
+  IF (.NOT. ASSOCIATED(obj%sentinel)) RETURN
 
   ALLOCATE (newNode)
-  CALL newNode%Initiate()
-  newNode%sentinel%VALUE => VALUE
-  newNode%tsize = 1
-  CALL obj%Insert(newNode)
+  newNode%VALUE => VALUE
+  CALL TreeNodeInsert(obj%sentinel, newNode, tsize)
+  obj%tsize = obj%tsize + tsize
+
+  ! An equal value exists, so the new node is not linked: free it.
+  IF (tsize .EQ. 0) DEALLOCATE (newNode)
   newNode => NULL()
 
 END SUBROUTINE obj_Insert_2
@@ -644,8 +649,8 @@ END SUBROUTINE obj_Insert_2
 ! It returns that node, with all its children, as a tree.
 !
 ! The returned tree shares its nodes with `obj`. It does not copy them.
-! If no node matches, the returned tree has no sentinel node.
-! If `obj` has no sentinel node, the returned tree is empty.
+! If no node matches, or `obj` has no sentinel node, the returned tree
+! has no sentinel node. This routine allocates nothing.
 !
 ! @warning
 ! Do not call `DEALLOCATE` on the returned tree. Call `Unlink`
@@ -656,6 +661,7 @@ END SUBROUTINE obj_Insert_2
 !
 ! - [test 1](|classes|BinaryTree/examples/GetNode_test_1.F90)
 ! - [test 2](|classes|BinaryTree/examples/GetNode_test_2.F90)
+! - [test 3](|classes|BinaryTree/examples/GetNode_test_3.F90)
 !
 ! See also: [[obj_GetNode_2]]
 
@@ -667,7 +673,7 @@ FUNCTION obj_GetNode_1(obj, VALUE) RESULT(ans)
   TYPE(Binary_Tree_Type_Name) :: ans
   !! the tree that starts at the matching node
 
-  CALL ans%Initiate()
+  ans%sentinel => NULL()
   IF (.NOT. ASSOCIATED(obj%sentinel)) RETURN
   ans%sentinel => TreeNodeGetNodePointer(obj%sentinel, VALUE)
   CALL ans%SetSize()
@@ -686,7 +692,8 @@ END FUNCTION obj_GetNode_1
 !
 ! The returned tree shares its nodes with `obj`. It does not copy them.
 ! If `opt` is not one of the listed values, or `obj` has no sentinel
-! node, the returned tree is empty.
+! node, the returned tree has no sentinel node.
+! This routine allocates nothing.
 !
 ! @note
 ! This routine does not update the stored size of the returned tree,
@@ -701,6 +708,7 @@ END FUNCTION obj_GetNode_1
 ! Examples
 !
 ! - [test 2](|classes|BinaryTree/examples/GetNode_test_2.F90)
+! - [test 3](|classes|BinaryTree/examples/GetNode_test_3.F90)
 !
 ! See also: [[obj_GetNode_1]]
 
@@ -716,7 +724,7 @@ FUNCTION obj_GetNode_2(obj, opt) RESULT(ans)
   TYPE(Binary_Tree_Type_Name) :: ans
   !! the tree that starts at the selected node
 
-  CALL ans%Initiate()
+  ans%sentinel => NULL()
   IF (.NOT. ASSOCIATED(obj%sentinel)) RETURN
 
   SELECT CASE (opt)
@@ -872,7 +880,8 @@ END FUNCTION TreeNodeGetNodePointer
 ! the last node. It returns that node, with its children, as a tree.
 !
 ! The returned tree shares its nodes with `obj`. It does not copy them.
-! If `obj` has no sentinel node, the returned tree is empty.
+! If `obj` has no sentinel node, the returned tree has none either.
+! This routine allocates nothing.
 !
 ! @warning
 ! Do not call `DEALLOCATE` on the returned tree. Call `Unlink`
@@ -882,6 +891,7 @@ END FUNCTION TreeNodeGetNodePointer
 ! Examples
 !
 ! - [test 1](|classes|BinaryTree/examples/GetMin_test_1.F90)
+! - [test 3](|classes|BinaryTree/examples/GetNode_test_3.F90)
 !
 ! See also: [[obj_GetMinPointer]], [[obj_GetMax]]
 
@@ -891,7 +901,7 @@ FUNCTION obj_GetMin(obj) RESULT(ans)
   TYPE(Binary_Tree_Type_Name) :: ans
   !! the tree that starts at the node of the smallest value
 
-  CALL ans%Initiate()
+  ans%sentinel => NULL()
   IF (ASSOCIATED(obj%sentinel)) THEN
     ans%sentinel => TreeNodeGetMinPointer(obj%sentinel)
     CALL ans%SetSize()
@@ -965,7 +975,8 @@ END FUNCTION TreeNodeGetMinPointer
 ! the last node. It returns that node, with its children, as a tree.
 !
 ! The returned tree shares its nodes with `obj`. It does not copy them.
-! If `obj` has no sentinel node, the returned tree is empty.
+! If `obj` has no sentinel node, the returned tree has none either.
+! This routine allocates nothing.
 !
 ! @warning
 ! Do not call `DEALLOCATE` on the returned tree. Call `Unlink`
@@ -975,6 +986,7 @@ END FUNCTION TreeNodeGetMinPointer
 ! Examples
 !
 ! - [test 1](|classes|BinaryTree/examples/GetMax_test_1.F90)
+! - [test 3](|classes|BinaryTree/examples/GetNode_test_3.F90)
 !
 ! See also: [[obj_GetMaxPointer]], [[obj_GetMin]]
 
@@ -984,7 +996,7 @@ FUNCTION obj_GetMax(obj) RESULT(ans)
   TYPE(Binary_Tree_Type_Name) :: ans
   !! the tree that starts at the node of the largest value
 
-  CALL ans%Initiate()
+  ans%sentinel => NULL()
   IF (ASSOCIATED(obj%sentinel)) THEN
     ans%sentinel => TreeNodeGetMaxPointer(obj%sentinel)
     CALL ans%SetSize()
@@ -1063,9 +1075,9 @@ END FUNCTION TreeNodeGetMaxPointer
 !    in its left subtree.
 !
 ! The returned tree shares its nodes with `obj`. It does not copy them.
-! If `obj` has no sentinel node, the returned tree is empty.
+! If `obj` has no sentinel node, the returned tree has none either.
 ! If the node holds the largest value, the returned tree has no
-! sentinel node.
+! sentinel node. This routine allocates nothing.
 !
 ! @warning
 ! Do not call `DEALLOCATE` on the returned tree. Call `Unlink`
@@ -1075,6 +1087,7 @@ END FUNCTION TreeNodeGetMaxPointer
 ! Examples
 !
 ! - [test 1](|classes|BinaryTree/examples/GetSuccessor_test_1.F90)
+! - [test 3](|classes|BinaryTree/examples/GetNode_test_3.F90)
 !
 ! See also: [[obj_GetPredecessor]]
 
@@ -1084,7 +1097,7 @@ FUNCTION obj_GetSuccessor(obj) RESULT(ans)
   TYPE(Binary_Tree_Type_Name) :: ans
   !! the tree that starts at the successor node
 
-  CALL ans%Initiate()
+  ans%sentinel => NULL()
   IF (ASSOCIATED(obj%sentinel)) THEN
     ans%sentinel => TreeNodeGetSuccessorPointer(obj%sentinel)
     CALL ans%SetSize()
@@ -1147,9 +1160,9 @@ END FUNCTION TreeNodeGetSuccessorPointer
 !    node in its right subtree.
 !
 ! The returned tree shares its nodes with `obj`. It does not copy them.
-! If `obj` has no sentinel node, the returned tree is empty.
+! If `obj` has no sentinel node, the returned tree has none either.
 ! If the node holds the smallest value, the returned tree has no
-! sentinel node.
+! sentinel node. This routine allocates nothing.
 !
 ! @warning
 ! Do not call `DEALLOCATE` on the returned tree. Call `Unlink`
@@ -1159,6 +1172,7 @@ END FUNCTION TreeNodeGetSuccessorPointer
 ! Examples
 !
 ! - [test 1](|classes|BinaryTree/examples/GetPredecessor_test_1.F90)
+! - [test 3](|classes|BinaryTree/examples/GetNode_test_3.F90)
 !
 ! See also: [[obj_GetSuccessor]]
 
@@ -1168,7 +1182,7 @@ FUNCTION obj_GetPredecessor(obj) RESULT(ans)
   TYPE(Binary_Tree_Type_Name) :: ans
   !! the tree that starts at the predecessor node
 
-  CALL ans%Initiate()
+  ans%sentinel => NULL()
   IF (ASSOCIATED(obj%sentinel)) THEN
     ans%sentinel => TreeNodeGetPredecessorPointer(obj%sentinel)
     CALL ans%SetSize()
@@ -1263,9 +1277,16 @@ END SUBROUTINE TreeNodeTransplant
 ! If the last node is removed, `obj` gets a new empty sentinel node.
 ! The tree stays usable, so later calls to `Insert` work.
 !
+! The removed node is freed, and `z` has no sentinel afterwards.
+! The value of the node is kept; the caller owns it.
+!
+! @warning
+! Other trees that point to the removed node, such as copies of `z`,
+! are no longer valid after this call. Do not use them.
+! @endwarning
+!
 ! @note
-! This routine does not release `z`.
-! Call `z%Unlink()` afterwards.
+! Calling `z%Unlink()` afterwards is harmless but not needed.
 ! @endnote
 !
 ! Call it as the generic `obj%Remove(z)`.
@@ -1273,6 +1294,7 @@ END SUBROUTINE TreeNodeTransplant
 ! Examples
 !
 ! - [test 2](|classes|BinaryTree/examples/Remove_test_2.F90)
+! - [test 3](|classes|BinaryTree/examples/Remove_test_3.F90)
 !
 ! See also: [[obj_Remove_2]]
 
@@ -1283,9 +1305,15 @@ SUBROUTINE obj_Remove_1(obj, z)
   !! the node to remove, usually from `GetNode`
   IF (.NOT. ASSOCIATED(obj%sentinel)) RETURN
   IF (.NOT. ASSOCIATED(z%sentinel)) RETURN
+  IF (.NOT. ASSOCIATED(z%sentinel%VALUE)) RETURN
 
   CALL TreeNodeRemove(obj%sentinel, z%sentinel)
   obj%tsize = obj%tsize - 1
+
+  ! The node is no longer linked into obj: free it. The value
+  ! belongs to the caller and is kept.
+  DEALLOCATE (z%sentinel)
+  z%tsize = 0
 
   ! The last node was removed: keep an empty sentinel, so that
   ! later calls to Insert still work.
