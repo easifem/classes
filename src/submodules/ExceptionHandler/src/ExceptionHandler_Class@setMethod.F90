@@ -158,9 +158,10 @@ MODULE PROCEDURE setLogFileUnit
   LOGICAL( LGT ) :: tmpQuiet
   IF( ASSOCIATED( obj%surrogate ) ) CALL copyFromSurrogate( obj )
 
-  !Try to set the log file unit number. Check that it is a valid
-  !value. If not display a warning.
-  IF( unit /= stdout .AND. unit /= stderr .AND. unit > 0 ) THEN
+  ! Refuse only the standard units and -1 (no unit). Negative units
+  ! from OPEN(NEWUNIT=) are accepted; checkLogFileOK checks the file.
+  IF (unit /= stdout .AND. unit /= stderr .AND. unit /= stdin &
+      .AND. unit /= -1_I4B) THEN
     obj%logFileUnit=unit
   ELSE
     obj%lastMesg="Illegal unit number for log file. " // &
@@ -180,7 +181,6 @@ MODULE PROCEDURE setLogActive
   IF( ASSOCIATED( obj%surrogate ) ) CALL copyFromSurrogate( obj )
   IF( isactive ) THEN
     CALL obj%checkLogFileOK()
-    obj%logFileActive=.TRUE.
   ELSE
     obj%logFileActive=.FALSE.
   END IF

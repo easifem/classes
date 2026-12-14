@@ -86,6 +86,19 @@ PUBLIC :: exceptionMessage
 ! - Stop on error: [[setStopOnError]] and [[isStopOnError]].
 ! - Surrogate: [[addSurrogate]] and [[getSurrogate]].
 ! - Other: [[reset]] and [[getLastMessage]].
+!
+! You can declare your own handlers of this type, for example to use
+! them as surrogates or to copy one into another with `=`.
+!
+! Examples
+!
+! - [test 1](|classes|ExceptionHandler/examples/AddSurrogate_test_1.F90)
+!
+! Changes:
+!
+! - 2026-12-14: the type is public. Before, code outside the module
+!   could not declare a handler, so the surrogate methods and the
+!   assignment could not be used.
 
 TYPE :: ExceptionHandler_
   LOGICAL(LGT), PRIVATE :: stopOnError = .TRUE.
@@ -193,7 +206,7 @@ CONTAINS
     !! raises a FATAL ERROR exception and stops the program
 END TYPE ExceptionHandler_
 
-! PUBLIC :: ExceptionHandler_
+PUBLIC :: ExceptionHandler_
 
 TYPE(ExceptionHandler_), PARAMETER, PUBLIC :: TypeExceptionHandler =&
   & ExceptionHandler_()
@@ -215,6 +228,8 @@ TYPE ExceptionHandlerPointer_
   CLASS(ExceptionHandler_), POINTER :: Ptr => NULL()
     !! pointer to a handler
 END TYPE ExceptionHandlerPointer_
+
+PUBLIC :: ExceptionHandlerPointer_
 
 INTERFACE ASSIGNMENT(=)
   MODULE PROCEDURE obj_assign_obj
@@ -268,12 +283,20 @@ PUBLIC :: exceptionStop
 ! 2. The log file gets the message if `isLogActive` is `.TRUE.`.
 ! 3. On return, `mesg` holds the prefixed message as one line.
 !
-! An information message sets `isQuiet` to `.TRUE.` when the log file is
-! active. A fatal error always sets `isQuiet` to `.FALSE.`.
+! An information message does not go to standard error when the log
+! file is active. A fatal error always goes to standard error. These
+! rules apply to this call only. The routine does not change `isQuiet`.
 !
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/ExceptionMessage_test_1.F90)
+!
+! See also: [[raiseInformation]]
+!
+! Changes:
+!
+! - 2026-12-14: `isQuiet` is now `INTENT(IN)`. Before, a logged
+!   information message set the stored quiet flag for good.
 
 INTERFACE
   MODULE SUBROUTINE exceptionMessage(eCode, isQuiet, isLogActive, logUnit, &
@@ -282,9 +305,9 @@ INTERFACE
     !! type of exception, one of `EXCEPTION_INFORMATION`,
     !! `EXCEPTION_WARNING`, `EXCEPTION_DEBUG`, `EXCEPTION_ERROR` and
     !! `EXCEPTION_FATAL_ERROR`
-    LOGICAL(LGT), INTENT(INOUT) :: isQuiet
-    !! if `.TRUE.`, the routine writes nothing to standard error;
-    !! the routine may change it
+    LOGICAL(LGT), INTENT(IN) :: isQuiet
+    !! if `.TRUE.`, the routine writes nothing to standard error,
+    !! except for a fatal error
     LOGICAL(LGT), INTENT(IN) :: isLogActive
     !! if `.TRUE.`, the routine writes the message to the log file
     INTEGER(I4B), INTENT(IN) :: logUnit
@@ -305,12 +328,18 @@ END INTERFACE
 ! This routine copies the settings, counters and last message of the
 ! surrogate handler into `obj`. Then it removes the link to the surrogate.
 !
-! @warning
-! Add the surrogate of `obj` before the call. Otherwise the
-! routine uses a null pointer.
-! @endwarning
+! If `obj` has no surrogate, the routine does nothing.
+!
+! Examples
+!
+! - [test 1](|classes|ExceptionHandler/examples/CopyFromSurrogate_test_1.F90)
 !
 ! See also: [[addSurrogate]]
+!
+! Changes:
+!
+! - 2026-12-14: the routine does nothing when `obj` has no surrogate.
+!   Before, it used a null pointer.
 
 INTERFACE
   MODULE PURE SUBROUTINE copyFromSurrogate(obj)
@@ -358,6 +387,10 @@ END INTERFACE
 ! If `obj2` has a surrogate of its own, `obj` points to that surrogate
 ! instead.
 !
+! Examples
+!
+! - [test 1](|classes|ExceptionHandler/examples/AddSurrogate_test_1.F90)
+!
 ! See also: [[getSurrogate]], [[copyFromSurrogate]]
 
 INTERFACE
@@ -378,6 +411,10 @@ END INTERFACE
 ! summary: Returns a pointer to the surrogate of `obj`
 !
 ! If `obj` has no surrogate, `obj2` is not associated on return.
+!
+! Examples
+!
+! - [test 1](|classes|ExceptionHandler/examples/AddSurrogate_test_1.F90)
 !
 ! See also: [[addSurrogate]]
 
@@ -432,14 +469,22 @@ END INTERFACE
 !
 ! - stop on error: `.TRUE.`
 ! - log file: inactive, with unit 666
-! - quiet mode: on for `EXCEPTION_DEBUG`, off for the other types
-! - verbose mode: all types except `EXCEPTION_DEBUG`
+! - quiet mode: `DEFAULT_QUIET_SETTINGS`, off for all types
+! - verbose mode: `DEFAULT_VERBOSE_SETTINGS`, on for all types
+!
+! These are the same settings as in a new handler.
 !
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/Reset_test_1.F90)
+! - [test 2](|classes|ExceptionHandler/examples/Reset_test_2.F90)
 !
 ! See also: [[initCounter]]
+!
+! Changes:
+!
+! - 2026-12-14: the quiet and verbose flags now match the type
+!   defaults. Before, `EXCEPTION_DEBUG` became quiet and not verbose.
 
 INTERFACE
   MODULE PURE SUBROUTINE reset(obj)
@@ -924,8 +969,10 @@ END INTERFACE
 ! date: 2021-04-04
 ! summary: Sets the unit number of the log file
 !
-! The unit must be positive. It must differ from the units of standard
-! output and standard error. The routine does not open the file.
+! The unit must differ from the units of standard input, standard output
+! and standard error, and it must not be -1. A negative unit from
+! `OPEN(NEWUNIT=...)` is valid. The routine does not open the file.
+! [[checkLogFileOK]] checks the file when you turn the log on.
 !
 ! If the unit is not valid, the routine keeps the old unit. It then raises
 ! a warning, adds one to the warning counter and stores the message as the
@@ -937,8 +984,14 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/SetLogFileUnit_test_1.F90)
+! - [test 2](|classes|ExceptionHandler/examples/SetLogFileUnit_test_2.F90)
 !
-! See also: [[getLogFileUnit]], [[setLogActive]]
+! See also: [[getLogFileUnit]], [[setLogActive]], [[checkLogFileOK]]
+!
+! Changes:
+!
+! - 2026-12-14: negative units are accepted, except -1. Before, the
+!   routine refused the units from `OPEN(NEWUNIT=...)`.
 
 INTERFACE
   MODULE RECURSIVE SUBROUTINE setLogFileUnit(obj, unit)
@@ -983,8 +1036,10 @@ END INTERFACE
 !
 ! When the log file is active, the handler writes messages to it.
 !
-! If `isactive` is `.TRUE.`, the routine first checks the log file with
-! [[checkLogFileOK]]. Then it turns the log file on.
+! If `isactive` is `.TRUE.`, the routine checks the log file with
+! [[checkLogFileOK]]. It turns the log file on only if the check passes.
+! The unit must be open, formatted, sequential and open for writing.
+! Otherwise the log file stays off.
 ! If `isactive` is `.FALSE.`, it turns the log file off.
 !
 ! If `obj` has a surrogate, the routine first copies the state of the
@@ -998,8 +1053,14 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/SetLogActive_test_1.F90)
+! - [test 2](|classes|ExceptionHandler/examples/SetLogActive_test_2.F90)
 !
 ! See also: [[isLogActive]], [[setLogFileUnit]]
+!
+! Changes:
+!
+! - 2026-12-14: the log file stays off when [[checkLogFileOK]] fails.
+!   Before, the routine turned it on anyway.
 
 INTERFACE
   MODULE RECURSIVE SUBROUTINE setLogActive(obj, isactive)
@@ -1146,14 +1207,13 @@ END INTERFACE
 !
 ! If `obj` has a surrogate, the routine updates the surrogate instead.
 !
-! @note
-! After a message goes to the log file, the quiet flag for information is
-! `.TRUE.` from then on. See [[exceptionMessage]].
-! @endnote
+! The routine does not change the quiet flag for information. When the
+! log file is off again, information goes to standard error again.
 !
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/RaiseInformation_test_1.F90)
+! - [test 2](|classes|ExceptionHandler/examples/RaiseInformation_test_2.F90)
 !
 ! See also: [[raiseWarning]], [[exceptionMessage]]
 

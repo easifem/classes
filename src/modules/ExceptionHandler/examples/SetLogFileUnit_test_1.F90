@@ -2,9 +2,8 @@
 ! date: 2026-12-12
 ! summary: Set and get the unit number of the log file
 !
-! SetLogFileUnit accepts a positive unit that is not stdout or
-! stderr. Otherwise it keeps the old unit and raises a warning.
-! Units from OPEN(NEWUNIT=...) are negative, so they are refused.
+! SetLogFileUnit accepts a unit that is not stdin, stdout, stderr or
+! -1. Otherwise it keeps the old unit and raises a warning.
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt
@@ -30,9 +29,9 @@ PROGRAM main
 
   ! Test 3: invalid unit is refused with a warning
   BLOCK
-    CALL e%SetLogFileUnit(-5)
+    CALL e%SetLogFileUnit(-1)
     CALL OK(e%GetLogFileUnit() == 77, &
-            "SetLogFileUnit: negative unit refused")
+            "SetLogFileUnit: unit -1 refused")
     CALL OK(e%GetCounter(EXCEPTION_WARNING) == 1, &
             "SetLogFileUnit: warning raised")
   END BLOCK
