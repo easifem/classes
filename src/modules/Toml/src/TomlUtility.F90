@@ -833,6 +833,8 @@ END INTERFACE GetValue
 ! Examples
 !
 ! - [test 1](|classes|Toml/examples/GetValue__test_1.F90)
+! - [test 4](|classes|Toml/examples/GetValue__test_4.F90)
+!   reads text files
 !
 ! See also: [[GetValue_Int32_r1]]
 
@@ -967,7 +969,9 @@ END INTERFACE GetValue
 ! Examples
 !
 ! - [test 2](|classes|Toml/examples/GetValue__test_2.F90)
-!   reads all sources and a missing key
+!   reads toml arrays, a scalar, csv files and a missing key
+! - [test 4](|classes|Toml/examples/GetValue__test_4.F90)
+!   reads a text file
 !
 ! See also: [[GetValue_Int32_r2]]
 
@@ -1648,6 +1652,8 @@ END INTERFACE GetValue
 ! Examples
 !
 ! - [test 1](|classes|Toml/examples/GetValue__test_1.F90)
+! - [test 4](|classes|Toml/examples/GetValue__test_4.F90)
+!   reads text files
 !
 ! See also: [[GetValue_Real64_r1]]
 
@@ -1782,7 +1788,7 @@ END INTERFACE GetValue
 ! Examples
 !
 ! - [test 2](|classes|Toml/examples/GetValue__test_2.F90)
-!   reads toml arrays, a scalar, text and csv files, and a missing key
+!   reads toml arrays, a scalar, csv files and a missing key
 !
 ! See also: [[GetValue_Real64_r2]]
 

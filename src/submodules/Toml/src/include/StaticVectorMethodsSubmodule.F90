@@ -20,6 +20,9 @@
 ! #define _DATA_TYPE_ INTEGER(INT8)
 
 SUBMODULE(TomlUtility) _SUBMODULE_NAME_
+#ifdef DEBUG_VER
+USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: IOSTAT_EOR
+#endif
 USE ReallocateUtility, ONLY: Reallocate
 USE Display_Method, ONLY: ToString, Display
 USE tomlf, ONLY: toml_error, &
@@ -772,7 +775,8 @@ SUBROUTINE GetVectorValueFromTXT(VALUE, isFound, isScalar, filename, tsize)
                     ignoreComment=math%yes)
 
 #ifdef DEBUG_VER
-    isok = (iostat .EQ. 0) .OR. (afile%IsEOF())
+    isok = (iostat .EQ. 0) .OR. (iostat .EQ. IOSTAT_EOR) &
+           .OR. afile%IsEOF()
     CALL AssertError1(isok, myName, &
                       'Error while reading txtfile, errmsg= '//TRIM(iomsg))
 #endif

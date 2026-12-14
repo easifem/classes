@@ -16,8 +16,7 @@
 ! - csv versions 1, 2 and 3 give the values, nrow and ncol,
 ! - a missing key gives isFound false, nrow and ncol zero.
 !
-! The test does not read txt files. In Debug builds GetValue_ stops
-! the program at the first txt line it reads.
+! GetValue__test_4.F90 reads matrices from txt files.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

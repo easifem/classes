@@ -17,8 +17,7 @@
 ! - csv versions 1, 2 and 3 give the values and tsize,
 ! - a missing key gives isFound false and tsize zero.
 !
-! The test does not read txt files. In Debug builds GetValue_ stops
-! the program at the first txt line it reads.
+! GetValue__test_4.F90 reads vectors from txt files.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
