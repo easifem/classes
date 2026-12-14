@@ -59,6 +59,9 @@
 ! USE IntTreeData_Class, ONLY: TreeData_ => IntTreeData_
 USE GlobalData, ONLY: I4B, DFP, LGT
 USE Display_Method, ONLY: Display, Tostring, BlankLines
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
 USE InputUtility, ONLY: Input
 IMPLICIT NONE
 PRIVATE
@@ -1306,6 +1309,11 @@ END SUBROUTINE TreeNodeTransplant
 ! The removed node is freed, and `z` has no sentinel afterwards.
 ! The value of the node is kept; the caller owns it.
 !
+! The node of `z` must belong to `obj`: get `z` from `obj%GetNode`,
+! `GetMin`, `GetMax`, `GetSuccessor` or `GetPredecessor`.
+! In a debug build a `z` from another tree raises an error, and
+! nothing is removed.
+!
 ! @warning
 ! Other trees that point to the removed node, such as copies of `z`,
 ! are no longer valid after this call. Do not use them.
@@ -1321,6 +1329,7 @@ END SUBROUTINE TreeNodeTransplant
 !
 ! - [test 2](|classes|BinaryTree/examples/Remove_test_2.F90)
 ! - [test 3](|classes|BinaryTree/examples/Remove_test_3.F90)
+! - [test 4](|classes|BinaryTree/examples/Remove_test_4.F90)
 !
 ! See also: [[obj_Remove_2]]
 
@@ -1329,9 +1338,24 @@ SUBROUTINE obj_Remove_1(obj, z)
   !! the tree
   TYPE(Binary_Tree_Type_Name), INTENT(INOUT) :: z
   !! the node to remove, usually from `GetNode`
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_Remove_1()"
+  LOGICAL(LGT) :: isok
+#endif
+
   IF (.NOT. ASSOCIATED(obj%sentinel)) RETURN
   IF (.NOT. ASSOCIATED(z%sentinel)) RETURN
   IF (.NOT. ASSOCIATED(z%sentinel%VALUE)) RETURN
+
+#ifdef DEBUG_VER
+  isok = TreeNodeIsBelow(z%sentinel, obj%sentinel)
+  IF (.NOT. isok) THEN
+    CALL e%RaiseError("BinaryTree.inc::"//myName//" - "// &
+                      "[ARG ERROR] :: the node of z is not in obj")
+    RETURN
+  END IF
+#endif
 
   CALL TreeNodeRemove(obj%sentinel, z%sentinel)
   obj%tsize = obj%tsize - 1
@@ -1345,6 +1369,33 @@ SUBROUTINE obj_Remove_1(obj, z)
   ! later calls to Insert still work.
   IF (.NOT. ASSOCIATED(obj%sentinel)) ALLOCATE (obj%sentinel)
 END SUBROUTINE obj_Remove_1
+
+#ifdef DEBUG_VER
+!----------------------------------------------------------------------------
+!                                                            TreeNodeIsBelow
+!----------------------------------------------------------------------------
+
+! Return true if top is node or one of its ancestors.
+
+FUNCTION TreeNodeIsBelow(node, top) RESULT(ans)
+  TYPE(TreeNode_), POINTER, INTENT(IN) :: node
+  TYPE(TreeNode_), POINTER, INTENT(IN) :: top
+  LOGICAL(LGT) :: ans
+
+  TYPE(TreeNode_), POINTER :: x
+
+  ans = .FALSE.
+  x => node
+  DO WHILE (ASSOCIATED(x))
+    IF (ASSOCIATED(x, top)) THEN
+      ans = .TRUE.
+      EXIT
+    END IF
+    x => x%parent
+  END DO
+  x => NULL()
+END FUNCTION TreeNodeIsBelow
+#endif
 
 !----------------------------------------------------------------------------
 !                                                                   Remove
