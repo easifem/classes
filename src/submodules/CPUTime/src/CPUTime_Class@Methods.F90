@@ -40,6 +40,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+obj%t1 = 0.0_DFP
+obj%t2 = 0.0_DFP
+!$ obj%wt1 = 0.0_DFP
+!$ obj%wt2 = 0.0_DFP
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
