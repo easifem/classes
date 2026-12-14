@@ -27,7 +27,19 @@ MODULE PROCEDURE TR_Deallocate
   obj%n = 0
   obj%leftCoeff = 0.0_DFP
   obj%rightCoeff = 0.0_DFP
-  !!
+
+  IF (obj%isLeftOwned) THEN
+    ! obj%right points into the left subtree, so do not reset it twice
+    obj%right => NULL()
+    IF (ASSOCIATED(obj%left)) THEN
+      CALL obj%left%DEALLOCATE()
+      DEALLOCATE (obj%left)
+    END IF
+    obj%left => NULL()
+    obj%isLeftOwned = .FALSE.
+    RETURN
+  END IF
+
   IF( ASSOCIATED( obj%left ) ) THEN
     CALL obj%left%Deallocate()
     obj%left => NULL()
@@ -66,10 +78,16 @@ MODULE PROCEDURE TR_Initiate
       obj%n = n
       obj%leftCoeff = leftCoeff(obj%n-1)
       obj%rightCoeff = rightCoeff(obj%n-1)
-      !!
-      CALL obj%left%Initiate( n=n-1, leftCoeff=leftCoeff(0:n-2), &
-        & rightCoeff=rightCoeff(0:n-2), lastLeft=lastLeft, &
-        & lastRight=lastRight )
+
+      ! the node owns its left child, the node of term n-1
+      ALLOCATE (Tree3R_ :: obj%left)
+      obj%isLeftOwned = .TRUE.
+      CALL obj%left%Initiate(n=n - 1, leftCoeff=leftCoeff(0:n - 2), &
+                             rightCoeff=rightCoeff(0:n - 2), &
+                             lastLeft=lastLeft, lastRight=lastRight)
+
+      ! the right child is the node of term n-2; it is not owned
+      obj%right => obj%left%left
       END IF
       !!
   END IF

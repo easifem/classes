@@ -6,8 +6,7 @@
 ! lastLeft and lastRight. A second Initiate on an initiated tree does
 ! nothing.
 !
-! Initiate with n > 1 is not tested: the node does not allocate its
-! left child, so the recursive call dereferences a null pointer.
+! Initiate_test_2 tests n > 1.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

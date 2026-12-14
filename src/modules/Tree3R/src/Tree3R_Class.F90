@@ -33,6 +33,10 @@ PRIVATE
 ! pointers to a left and a right child node. The components are private.
 ! Use the type-bound procedures to work with the tree.
 !
+! A node of term `n > 1` allocates and owns its left child, the node of
+! term `n-1`. Its right child is the node of term `n-2`. That node is
+! the left child of the left child, so the node does not own it.
+!
 ! @note
 ! A node counts as initiated when its `left` or `right` pointer is
 ! associated.
@@ -52,6 +56,8 @@ TYPE :: Tree3R_
   !! left child node
   CLASS(Tree3R_), POINTER :: right => NULL()
   !! right child node
+  LOGICAL(LGT) :: isLeftOwned = .FALSE.
+  !! true if the node allocated its left child and must free it
 CONTAINS
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => TR_Deallocate
@@ -94,18 +100,29 @@ PUBLIC :: Tree3RPointer_
 ! date: 2022-07-31
 ! summary: Resets the tree.
 !
-! Sets `n` and both coefficients of the node to zero. Then it calls
-! `Deallocate` on the left and right children and nullifies the
-! pointers.
+! Sets `n` and both coefficients of the node to zero.
+!
+! If the node owns its left child (`n > 1`), it calls `Deallocate` on
+! the left child and frees it. The right child lies inside the left
+! subtree, so the node only nullifies the right pointer.
+!
+! Else it calls `Deallocate` on the left and right children and
+! nullifies the pointers.
 !
 ! @note
 ! The children include the nodes passed as `lastLeft` and `lastRight`
 ! to `Initiate`. They are reset too.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-14: frees the left child that `Initiate` allocates.
+!
 ! Examples
 !
 ! - [test 1](|classes|Tree3R/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|Tree3R/examples/Initiate_test_2.F90)
+!   with `n = 3`
 !
 ! See also: [[Tree3R_Class:TR_Initiate]]
 
@@ -150,18 +167,24 @@ END INTERFACE
 ! `left` and `right` pointers then point to `lastLeft` and `lastRight`.
 !
 ! If `n` is greater than 1, the node stores `leftCoeff(n-1)` and
-! `rightCoeff(n-1)`. It then calls `Initiate` on its left child with
-! `n-1` and the first `n-1` coefficients.
+! `rightCoeff(n-1)`. It allocates its left child and calls `Initiate` on
+! it with `n-1` and the first `n-1` coefficients. The node owns the left
+! child. The right child points to the left child of the left child,
+! which is the node of term `n-2`. For `n = 2` this is `lastLeft`.
 !
-! @warning
-! The code does not allocate the left child for `n` greater than 1. That
-! case dereferences a null pointer. Use `n = 1` for now.
-! @endwarning
+! `Deallocate` frees the left children that `Initiate` allocates.
+!
+! Changes:
+!
+! - 2026-12-14: allocates the left child and sets the right child for
+!   `n > 1`. Before, that case dereferenced a null pointer.
 !
 ! Examples
 !
 ! - [test 1](|classes|Tree3R/examples/Initiate_test_1.F90)
 !   with `n = 1`
+! - [test 2](|classes|Tree3R/examples/Initiate_test_2.F90)
+!   with `n = 2` and `n = 3`
 !
 ! See also: [[Tree3R_Class:TR_isInitiated]],
 ! [[Tree3R_Class:TR_Deallocate]]
