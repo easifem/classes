@@ -346,6 +346,12 @@ SUBROUTINE GetVectorValue1(table, key, VALUE, origin, stat, isFound, &
   tsize = toml_len(array)
   isFound = math%yes
 
+#ifdef DEBUG_VER
+  CALL AssertError3(tsize, SIZE(VALUE), myName, &
+                    "VALUE is too small for key "//key// &
+                    ", a=size of toml array, b=SIZE(VALUE)")
+#endif
+
   DO ii = 1, tsize
     CALL toml_get(array, ii, VALUE(ii))
   END DO
@@ -402,6 +408,12 @@ SUBROUTINE GetVectorValue2(table, key, VALUE, origin, stat, isFound, &
   END IF
 
   ! The following code is executed when isok is true
+#ifdef DEBUG_VER
+  CALL AssertError3(math%one_i, SIZE(VALUE), myName, &
+                    "VALUE is too small for key "//key// &
+                    ", a=1, b=SIZE(VALUE)")
+#endif
+
   VALUE(1) = temp
   isScalar = math%yes
   tsize = 1
@@ -610,6 +622,12 @@ SUBROUTINE GetVectorValueFromCSV1(VALUE, isFound, isScalar, afile, &
   ! The following code is executed when ncol is equal to 1
   ! here we are getting the first column
   tsize = nrow
+
+#ifdef DEBUG_VER
+  CALL AssertError3(tsize, SIZE(VALUE), myName, &
+                    "VALUE is too small, a=nrow in csvfile, b=SIZE(VALUE)")
+#endif
+
   DO ii = 1, tsize
     CALL afile%Get(icol=1, irow=ii, val=VALUE(ii))
   END DO
@@ -662,6 +680,12 @@ SUBROUTINE GetVectorValueFromCSV2(VALUE, isFound, isScalar, afile, nrow, &
   DO ii = 1, nrow
     CALL afile%Get(icol=1, irow=ii, val=ind1) ! index
     CALL afile%Get(icol=2, irow=ii, val=temp) ! value
+
+#ifdef DEBUG_VER
+    CALL AssertError3(ind1, SIZE(VALUE), myName, &
+                      "VALUE is too small, a=index in csvfile, "// &
+                      "b=SIZE(VALUE)")
+#endif
 
     VALUE(ind1) = temp
 
@@ -719,6 +743,13 @@ SUBROUTINE GetVectorValueFromCSV3(VALUE, isFound, isScalar, afile, &
     CALL afile%Get(icol=1, irow=ii, val=ind1) ! start
     CALL afile%Get(icol=2, irow=ii, val=ind2) ! end
     CALL afile%Get(icol=3, irow=ii, val=temp) ! value
+
+#ifdef DEBUG_VER
+    CALL AssertError3(ind2, SIZE(VALUE), myName, &
+                      "VALUE is too small, a=end index in csvfile, "// &
+                      "b=SIZE(VALUE)")
+#endif
+
     VALUE(ind1:ind2) = temp
 
     isok = ind2 .GT. tsize
@@ -790,6 +821,12 @@ SUBROUTINE GetVectorValueFromTXT(VALUE, isFound, isScalar, filename, tsize)
 
     CALL astr%Split(tokens=tokens, sep=afile%separator)
     ntoken = SIZE(tokens)
+
+#ifdef DEBUG_VER
+    CALL AssertError3(tsize + ntoken, SIZE(VALUE), myName, &
+                      "VALUE is too small, a=values in txtfile, "// &
+                      "b=SIZE(VALUE)")
+#endif
 
     DO jj = 1, ntoken
       VALUE(tsize + jj) = tokens(jj)%to_number(temp)

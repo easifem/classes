@@ -129,6 +129,12 @@ SUBROUTINE GetVectorValue1(table, key, VALUE, origin, stat, isFound, &
   tsize = toml_len(array)
   isFound = math%yes
 
+#ifdef DEBUG_VER
+  CALL AssertError3(tsize, SIZE(VALUE), myName, &
+                    "VALUE is too small for key "//key// &
+                    ", a=size of toml array, b=SIZE(VALUE)")
+#endif
+
   DO ii = 1, tsize
     CALL toml_get(array, ii, astr)
     VALUE(ii) = astr
@@ -182,6 +188,12 @@ SUBROUTINE GetVectorValue2(table, key, VALUE, origin, stat, isFound, &
 #endif
     RETURN
   END IF
+
+#ifdef DEBUG_VER
+  CALL AssertError3(math%one_i, SIZE(VALUE), myName, &
+                    "VALUE is too small for key "//key// &
+                    ", a=1, b=SIZE(VALUE)")
+#endif
 
   VALUE(1) = astr
   tsize = 1

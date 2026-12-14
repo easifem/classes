@@ -273,7 +273,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -393,6 +394,7 @@ END INTERFACE GetValue
 !
 ! @note
 ! `VALUE` must be large enough for the data. Allocate it before the call.
+! Debug builds stop with an error if the data does not fit.
 ! @endnote
 !
 ! The routine tries three sources in this order. It stops at the first
@@ -540,7 +542,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -665,6 +668,7 @@ END INTERFACE GetValue
 !
 ! @note
 ! `VALUE` must be large enough for the data. Allocate it before the call.
+! Debug builds stop with an error if the data does not fit.
 ! @endnote
 !
 ! The routine tries three sources in this order. It stops at the first
@@ -816,7 +820,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -953,6 +958,7 @@ END INTERFACE GetValue
 !
 ! @note
 ! `VALUE` must be large enough for the data. Allocate it before the call.
+! Debug builds stop with an error if the data does not fit.
 ! @endnote
 !
 ! The routine tries three sources in this order. It stops at the first
@@ -1111,7 +1117,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -1231,6 +1238,7 @@ END INTERFACE GetValue
 !
 ! @note
 ! `VALUE` must be large enough for the data. Allocate it before the call.
+! Debug builds stop with an error if the data does not fit.
 ! @endnote
 !
 ! The routine tries three sources in this order. It stops at the first
@@ -1379,7 +1387,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -1499,6 +1508,7 @@ END INTERFACE GetValue
 !
 ! @note
 ! `VALUE` must be large enough for the data. Allocate it before the call.
+! Debug builds stop with an error if the data does not fit.
 ! @endnote
 !
 ! The routine tries three sources in this order. It stops at the first
@@ -1651,7 +1661,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -1779,7 +1790,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a matrix from `table` and stores it in the leading
 ! block of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -1934,7 +1946,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries two sources in this order. It stops at the first
 ! one that works.
@@ -2196,7 +2209,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
