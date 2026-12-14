@@ -103,7 +103,7 @@ CONTAINS
   PROCEDURE, PASS(obj) :: Initiate1 => obj_Initiate1
   !! Initiate an empty tree
   PROCEDURE, PASS(obj) :: Initiate2 => obj_Initiate2
-  !! Initiate a tree that shares the nodes of another tree
+  !! Initiate a tree with new nodes for the values of another tree
   GENERIC, PUBLIC :: Initiate => Initiate1, Initiate2
   !! Initiate the tree
 
@@ -238,24 +238,51 @@ END SUBROUTINE obj_Initiate1
 ! date:  2024-01-22
 ! summary:  Initiates a tree from another tree
 !
-! This creates an empty tree in `obj` and then inserts `other` into it.
-! The two trees share the nodes. The values are not copied.
+! This creates an empty tree in `obj`. It then inserts each value of
+! `other` into `obj`, so `obj` gets new nodes of the same shape.
+! The nodes are copied. The values are not copied: both trees point
+! to the same values.
+! Afterwards a change of the nodes of one tree, by `Insert`, `Remove`
+! or `DEALLOCATE`, does not change the other tree.
+! If `other` has no sentinel or no values, `obj` is an empty tree.
+!
+! @note
+! `obj` and `other` must be different trees.
+! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|BinaryTree/examples/Initiate_test_1.F90)
 !
-! See also: [[obj_Initiate1]], [[obj_Insert_1]]
+! See also: [[obj_Initiate1]], [[obj_Insert_2]]
 
 SUBROUTINE obj_Initiate2(obj, other)
   CLASS(Binary_Tree_Type_Name), INTENT(INOUT) :: obj
   !! the tree to initiate
   TYPE(Binary_Tree_Type_Name), INTENT(INOUT) :: other
-  !! the tree to insert into `obj`
+  !! the tree whose values are inserted into `obj`
 
   CALL obj%Initiate()
-  CALL obj%Insert(other)
+  CALL TreeNodeInsertValues(obj, other%sentinel)
 END SUBROUTINE obj_Initiate2
+
+!----------------------------------------------------------------------------
+!                                                       TreeNodeInsertValues
+!----------------------------------------------------------------------------
+
+! Insert the values below node into obj in preorder.
+! Preorder keeps the shape of the source tree.
+
+RECURSIVE SUBROUTINE TreeNodeInsertValues(obj, node)
+  CLASS(Binary_Tree_Type_Name), INTENT(INOUT) :: obj
+  TYPE(TreeNode_), POINTER, INTENT(IN) :: node
+
+  IF (.NOT. ASSOCIATED(node)) RETURN
+
+  IF (ASSOCIATED(node%VALUE)) CALL obj%Insert(node%VALUE)
+  CALL TreeNodeInsertValues(obj, node%left)
+  CALL TreeNodeInsertValues(obj, node%right)
+END SUBROUTINE TreeNodeInsertValues
 
 !----------------------------------------------------------------------------
 !                                                             Deallocate
