@@ -22,6 +22,5 @@ TARGET_SOURCES(
   ${src_path}/CSVFile_Class@SetMethods.F90
   ${src_path}/CSVFile_Class@GetMethods.F90
   ${src_path}/CSVFile_Class@ReadMethods.F90
-  ${src_path}/CSVFile_Class@WriteMethods.F90
   ${src_path}/CSVFile_Class@AuxilaryMethods.F90
 )
