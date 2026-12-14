@@ -78,14 +78,4 @@ ans = get(obj=obj%realVec, istart=istart, iend=iend, stride=stride, &
   & dataType=1.0_DFP)
 END PROCEDURE vec_get4
 
-!----------------------------------------------------------------------------
-!                                                                       get
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE vec_get5
-CHARACTER(LEN=*), PARAMETER :: myName = "vec_get5"
-CALL e%raiseInformation(modName//'::'//myName//" - "// &
-  & 'Vector object is not initiated')
-END PROCEDURE vec_get5
-
 END SUBMODULE GetMethods

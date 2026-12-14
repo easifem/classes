@@ -49,7 +49,6 @@ PUBLIC :: RealVector_Pointer
 ! Call `Initiate` with a parameter list before using the vector.
 !
 ! The generic names `Set` and `Get` select the specific routines.
-! `get5` is not part of the generic `Get`, so users cannot call it.
 
 TYPE, EXTENDS(AbstractVector_) :: Vector_
   PRIVATE
@@ -92,8 +91,6 @@ CONTAINS
   !! returns the listed entries
   PROCEDURE, PASS(obj) :: get4 => vec_get4
   !! returns a range of entries
-  PROCEDURE, PASS(obj) :: get5 => vec_get5
-  !! unfinished stub, private and not in the generic `Get`
 
 END TYPE Vector_
 
@@ -710,37 +707,6 @@ INTERFACE
     REAL(DFP), ALLOCATABLE :: ans(:)
     !! the values of the selected entries
   END FUNCTION vec_get4
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                            get@getMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-25
-! summary: Unfinished stub to get the values of the listed nodes.
-!
-! This function is not implemented. It does not set `ans`; it prints
-! an information message.
-!
-! @warning
-! The binding `get5` is private and not part of the generic `Get`.
-! Users cannot call this function.
-! @endwarning
-
-INTERFACE
-  MODULE FUNCTION vec_get5(obj, nodeNum, storageFMT, dofs) RESULT(ans)
-    CLASS(Vector_), INTENT(IN) :: obj
-    !! the vector
-    INTEGER(I4B), INTENT(IN) :: nodeNum(:)
-    !! node numbers
-    INTEGER(I4B), INTENT(IN) :: storageFMT
-    !! order of the result, `FMT_DOF` or `FMT_NODES`
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: dofs(:)
-    !! DOFs to get; default is all DOFs of the vector
-    REAL(DFP), ALLOCATABLE :: ans(:)
-    !! not set by the current code
-  END FUNCTION vec_get5
 END INTERFACE
 
 END MODULE Vector_Class
