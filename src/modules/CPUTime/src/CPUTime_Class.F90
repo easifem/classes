@@ -47,17 +47,17 @@ PUBLIC :: CPUTimePointer_
 ! compiled with OpenMP.
 
 TYPE :: CPUTime_
-  REAL(DFP) :: t1
+  REAL(DFP) :: t1 = 0.0_DFP
   !! CPU time at the start, set by `SetStartTime`
-  REAL(DFP) :: t2
+  REAL(DFP) :: t2 = 0.0_DFP
   !! CPU time at the end, set by `SetEndTime`
   ! wt1: wall time at the start (OpenMP only)
   ! wt2: wall time at the end (OpenMP only)
-!$ REAL(DFP) :: wt1
-!$ REAL(DFP) :: wt2
+!$ REAL(DFP) :: wt1 = 0.0_DFP
+!$ REAL(DFP) :: wt2 = 0.0_DFP
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiate the object (does nothing at present)
+  !! Reset the start and end times to zero
   PROCEDURE, PUBLIC, PASS(obj) :: SetStartTime => obj_SetStartTime
   !! Record the start time
   PROCEDURE, PUBLIC, PASS(obj) :: SetEndTime => obj_SetEndTime
@@ -104,10 +104,16 @@ END TYPE CPUTimePointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-12-25
-! summary:  Initiate the time
+! summary:  Reset the start and end times to zero.
 !
-! This routine does nothing at present. It only writes debug messages
-! in a debug build. Call `SetStartTime` to start the clock.
+! This routine sets `obj%t1` and `obj%t2` to zero.
+! With OpenMP, it also sets `obj%wt1` and `obj%wt2` to zero.
+! After it, `GetTime` returns zero.
+! Call `SetStartTime` to start the clock.
+!
+! Examples
+!
+! - [test 1](|classes|CPUTime/examples/Initiate_test_1.F90)
 !
 ! See also: [[CPUTime_:SetStartTime]]
 
@@ -307,13 +313,12 @@ END INTERFACE
 ! summary: Get the header for kernel log file.
 !
 ! This function returns the column names of a kernel log file.
-! The names are `currentTimeStep`, `currentTime`, `module`, `method`,
-! `time` and `wallTime`.
-!
-! @note
-! The header always lists `wallTime`. The lines from
-! `GetStringForKernelLog` hold a wall time only with OpenMP.
-! @endnote
+! The names are separated by commas, without spaces.
+! The names are `currentTimeStep`, `currentTime`, `module`, `method`
+! and `time`.
+! With OpenMP, `wallTime` is added as the last name.
+! So the header has as many columns as the lines from
+! `GetStringForKernelLog`.
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the header line

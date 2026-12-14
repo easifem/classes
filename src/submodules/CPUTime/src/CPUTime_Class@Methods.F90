@@ -40,6 +40,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+obj%t1 = 0.0_DFP
+obj%t2 = 0.0_DFP
+!$ obj%wt1 = 0.0_DFP
+!$ obj%wt2 = 0.0_DFP
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
@@ -117,7 +122,8 @@ END PROCEDURE obj_GetStringForKernelLog
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetHeaderForKernelLog
-ans = "currentTimeStep, currentTime, module, method, time, wallTime"
+ans = "currentTimeStep,currentTime,module,method,time"
+!$ ans = ans//",wallTime"
 END PROCEDURE obj_GetHeaderForKernelLog
 
 !----------------------------------------------------------------------------
