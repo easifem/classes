@@ -5,11 +5,11 @@
 # One porous material with a stress-strain model and a capillary model.
 # The value of stressStrainModel (capillaryModel) names the sub-table
 # that holds the data of the model.
-# Isotropic, plane strain. E = 2.6 and nu = 0.3 give
-# lambda = 1.5 and G = 1.
+# The stress-strain model reads E and nu from the properties of the
+# material.
 [porous]
 name = "sand"
-propNames = ["massDensity"]
+propNames = ["massDensity", "E", "nu"]
 stressStrainModel = "LinearPoroElasticModel"
 capillaryModel = "VanGenuchtenMualem"
 
@@ -20,11 +20,19 @@ numArgs = 0
 numReturns = 1
 value = 2.0
 
+[porous.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 2.6
+
+[porous.nu]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.3
+
 [porous.LinearPoroElasticModel]
-elasticityType = "ISO"
-isPlaneStrain = true
-youngsModulus = 2.6
-poissonRatio = 0.3
+youngsModulusName = "E"
+poissonRatioName = "nu"
 
 [porous.VanGenuchtenMualem]
 ng = 2.0

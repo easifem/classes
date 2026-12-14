@@ -190,6 +190,11 @@ END TYPE SolidMaterialPointer_
 ! This method does not initiate the stressStrainModel,
 ! after this method call, user should get the pointer of
 ! stressStrainModel and call Initiate method on it.
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/Initiate_test_1.F90)
+! - [test 2](|classes|SolidMaterial/examples/Initiate_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, name, stressStrainModel)
@@ -221,6 +226,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/Deallocate_test_1.F90)
+! - [test 3](|classes|SolidMaterial/examples/Deallocate_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -259,6 +265,10 @@ END INTERFACE SolidMaterialDeallocate
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
 ! summary:  Deallocate the vector
+!
+! Examples
+!
+! - [test 2](|classes|SolidMaterial/examples/Deallocate_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE Deallocate_Vector(obj)
@@ -277,6 +287,10 @@ END INTERFACE SolidMaterialDeallocate
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
 ! summary:  Deallocate the vector of pointer
+!
+! Examples
+!
+! - [test 2](|classes|SolidMaterial/examples/Deallocate_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
@@ -295,6 +309,10 @@ END INTERFACE SolidMaterialDeallocate
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
 ! summary:  Reallocate the vector
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/Reallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE Reallocate_Vector(obj, tsize)
@@ -314,6 +332,10 @@ END INTERFACE SolidMaterialReallocate
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
 ! summary:  Reallocate the vector of pointer
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/Reallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE Reallocate_Ptr_Vector(obj, tsize)
@@ -359,6 +381,11 @@ END INTERFACE
 !
 ! Note that this method will not initiate obj(materialNo)%ptr
 ! After this call user has to call Initiate method on it
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/AddSolidMaterial_test_1.F90)
+! - [test 2](|classes|SolidMaterial/examples/AddSolidMaterial_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_AddSolidMaterial( &
@@ -392,6 +419,10 @@ END INTERFACE AddSolidMaterial
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-12-08
 ! summary:  Get a solid material pointer
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/GetSolidMaterialPointer_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetSolidMaterialPointer(obj, materialNo) RESULT(ans)
@@ -420,6 +451,7 @@ END INTERFACE GetSolidMaterialPointer
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/GetStressStrainModelPointer_test_1.F90)
+! - [test 2](|classes|SolidMaterial/examples/GetStressStrainModelPointer_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetStressStrainModelPointer(obj) RESULT(ans)
@@ -659,6 +691,10 @@ END INTERFACE
 !> authors: Vikas Sharma, Ph. D.
 ! date: 27 Aug 2021
 ! summary: This routine displays the content of the instance
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
@@ -697,6 +733,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/ImportFromToml_test_1.F90)
+! - [test 4](|classes|SolidMaterial/examples/ImportFromToml_test_4.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, region, dom)
@@ -720,6 +757,10 @@ END INTERFACE
 !  This routine initiates several SolidMaterialPointer_ objects
 !  from the array of toml table
 !  If the array of toml is not found then the size of obj will be set to 0
+!
+! Examples
+!
+! - [test 2](|classes|SolidMaterial/examples/ImportFromToml_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, table, materialNames, tsize, &
@@ -758,6 +799,10 @@ END INTERFACE SolidMaterialImportFromToml
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
 ! summary:  Initiate kernel from the toml file
+!
+! Examples
+!
+! - [test 3](|classes|SolidMaterial/examples/ImportFromToml_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml3(obj, tomlName, afile, filename, &
@@ -815,6 +860,10 @@ END INTERFACE SolidMaterialImportFromToml
 ! 2. ALLOCATE(obj(tsize), region(tsize))
 ! 3. CALL SolidMaterialImportFromToml(obj,table,materialNames,tsize,&
 !                                     region,dom)
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/SolidMaterialNamesFromToml_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE SolidMaterialNamesFromToml(table, materialNames, &

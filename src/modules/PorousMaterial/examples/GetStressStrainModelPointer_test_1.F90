@@ -9,14 +9,13 @@
 ! The tests check that:
 !
 ! - the pointer is null when no model was given,
-! - the pointer can initiate the model, and the material sees the change.
+! - the pointer can set the model, and the material sees the change.
 
 PROGRAM main
 USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
-USE LinearElasticModel_Class, ONLY: TypeElasticityOpt
 USE LinearPoroElasticModel_Class, ONLY: LinearPoroElasticModel_
 USE PorousMaterial_Class, ONLY: PorousMaterial_
 USE Test_Method, ONLY: OK
@@ -36,7 +35,7 @@ BLOCK
   CALL obj%DEALLOCATE()
 END BLOCK
 
-! Test 2: initiate the model through the pointer
+! Test 2: set the model through the pointer
 BLOCK
   TYPE(PorousMaterial_) :: obj
   REAL(DFP) :: G
@@ -49,16 +48,16 @@ BLOCK
 
   SELECT TYPE (sptr)
   TYPE IS (LinearPoroElasticModel_)
-    CALL sptr%Initiate(elasticityType=TypeElasticityOpt%isotropic, &
-                       youngsModulus=2.5_DFP, poissonRatio=0.25_DFP)
+    CALL sptr%SetElasticParam(youngsModulus=2.5_DFP, &
+                              poissonRatio=0.25_DFP)
   END SELECT
 
-  ! A second call returns the same, now initiated, model
+  ! A second call returns the same, now set, model
   sptr => obj%GetStressStrainModelPointer()
   isok = .FALSE.
   SELECT TYPE (sptr)
   TYPE IS (LinearPoroElasticModel_)
-    CALL sptr%GetParam(G=G)
+    CALL sptr%GetElasticParam(shearModulus=G)
     isok = ABS(G - 1.0_DFP) .LT. tol
   END SELECT
   CALL OK(isok, "GetStressStrainModelPointer: G = E / (2 (1 + nu)) = 1")

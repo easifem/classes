@@ -1,0 +1,39 @@
+# Input file for ImportFromToml_test_4.
+
+# A solid with three properties and a linear elastic model. The model
+# reads E and nu from the properties of the material.
+# E = 2.6 and nu = 0.3 give lambda = 1.5 and G = 1.
+[steel]
+name = "steel"
+propNames = ["massDensity", "E", "nu"]
+stressStrainModel = "linearElasticModel"
+
+[steel.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+value = 7850.0
+
+[steel.E]
+returnType = "Scalar"
+argType = "Constant"
+value = 2.6
+
+[steel.nu]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.3
+
+[steel.linearElasticModel]
+name = "linearElastic"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+
+# A solid without a stressStrainModel key.
+[rubber]
+name = "rubber"
+propNames = ["massDensity"]
+
+[rubber.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+value = 1100.0

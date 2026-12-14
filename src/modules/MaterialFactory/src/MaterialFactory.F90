@@ -113,6 +113,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MaterialFactory/examples/SolidMechanicsModelFactory_test_1.F90)
+! - [test 2](|classes|MaterialFactory/examples/SolidMechanicsModelFactory_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION SolidMechanicsModelFactory(name) RESULT(ans)
@@ -137,6 +138,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MaterialFactory/examples/FluidMechanicsModelFactory_test_1.F90)
+! - [test 2](|classes|MaterialFactory/examples/FluidMechanicsModelFactory_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION FluidMechanicsModelFactory(name) RESULT(ans)
@@ -161,6 +163,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MaterialFactory/examples/PoroMechanicsModelFactory_test_1.F90)
+! - [test 2](|classes|MaterialFactory/examples/PoroMechanicsModelFactory_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION PoroMechanicsModelFactory(name) RESULT(ans)
@@ -185,6 +188,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MaterialFactory/examples/SolidMaterialFactory_test_1.F90)
+! - [test 2](|classes|MaterialFactory/examples/SolidMaterialFactory_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION SolidMaterialFactory(name) RESULT(ans)
@@ -208,6 +212,7 @@ END INTERFACE
 !
 ! Examples
 !
+! - [test 1](|classes|MaterialFactory/examples/FluidMaterialFactory_test_1.F90)
 ! - [test 1](|classes|MaterialFactory/examples/SolidMaterialFactory_test_1.F90)
 
 INTERFACE
@@ -232,6 +237,7 @@ END INTERFACE
 !
 ! Examples
 !
+! - [test 1](|classes|MaterialFactory/examples/PorousMaterialFactory_test_1.F90)
 ! - [test 1](|classes|MaterialFactory/examples/SolidMaterialFactory_test_1.F90)
 
 INTERFACE

@@ -139,6 +139,10 @@ END TYPE PorousMaterialPointer_
 ! This method does not initiate the stressStrainModel,
 ! after this method call, user should get the pointer of
 ! stressStrainModel and call Initiate method on it.
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/Initiate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, name, stressStrainModel, &
@@ -172,6 +176,11 @@ END INTERFACE
 ! This routine also deallocates [[PorousMaterial_:stressStrainModel]], if
 ! it is associated.
 !@endwarning
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/Deallocate_test_1.F90)
+! - [test 3](|classes|PorousMaterial/examples/Deallocate_test_3.F90)
 
 INTERFACE PorousMaterialDeallocate
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -219,6 +228,10 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
 ! summary:  Deallocate the vector
+!
+! Examples
+!
+! - [test 2](|classes|PorousMaterial/examples/Deallocate_test_2.F90)
 
 INTERFACE PorousMaterialDeallocate
   MODULE SUBROUTINE Deallocate_Vector(obj)
@@ -233,6 +246,10 @@ END INTERFACE PorousMaterialDeallocate
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
 ! summary:  Deallocate the vector of pointer
+!
+! Examples
+!
+! - [test 2](|classes|PorousMaterial/examples/Deallocate_test_2.F90)
 
 INTERFACE PorousMaterialDeallocate
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
@@ -247,6 +264,10 @@ END INTERFACE PorousMaterialDeallocate
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
 ! summary:  Reallocate the vector
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/Reallocate_test_1.F90)
 
 INTERFACE PorousMaterialReallocate
   MODULE SUBROUTINE Reallocate_Vector(obj, tsize)
@@ -262,6 +283,10 @@ END INTERFACE PorousMaterialReallocate
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
 ! summary:  Reallocate the vector of pointer
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/Reallocate_test_1.F90)
 
 INTERFACE PorousMaterialReallocate
   MODULE SUBROUTINE Reallocate_Ptr_Vector(obj, tsize)
@@ -313,6 +338,10 @@ END INTERFACE
 !> authors: Vikas Sharma, Ph. D.
 ! date: 27 Aug 2021
 ! summary: This routine displays the content of the instance
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/Display_test_1.F90)
 
 INTERFACE PorousMaterialDisplay
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
@@ -329,6 +358,10 @@ END INTERFACE PorousMaterialDisplay
 !> authors: Vikas Sharma, Ph. D.
 ! date: 27 Aug 2021
 ! summary: This routine displays the content of the instance
+!
+! Examples
+!
+! - [test 2](|classes|PorousMaterial/examples/Display_test_2.F90)
 
 INTERFACE PorousMaterialDisplay
   MODULE SUBROUTINE obj_Display_Vector(obj, msg, unitNo)
@@ -345,6 +378,10 @@ END INTERFACE PorousMaterialDisplay
 !> authors: Vikas Sharma, Ph. D.
 ! date: 27 Aug 2021
 ! summary: This routine displays the content of the instance
+!
+! Examples
+!
+! - [test 2](|classes|PorousMaterial/examples/Display_test_2.F90)
 
 INTERFACE PorousMaterialDisplay
   MODULE SUBROUTINE obj_Display_Ptr_Vector(obj, msg, unitNo)
@@ -373,6 +410,10 @@ END INTERFACE PorousMaterialDisplay
 !
 ! Note that this method will not initiate obj(materialNo)%ptr
 ! After this call user has to call Initiate method on it
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/AddPorousMaterial_test_1.F90)
 
 INTERFACE AddPorousMaterial
   MODULE SUBROUTINE obj_AddPorousMaterial( &
@@ -402,6 +443,10 @@ END INTERFACE AddPorousMaterial
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-12-08
 ! summary:  Get a Porous material pointer
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/GetPorousMaterialPointer_test_1.F90)
 
 INTERFACE GetPorousMaterialPointer
   MODULE FUNCTION obj_GetPorousMaterialPointer(obj, materialNo) RESULT(ans)
@@ -422,6 +467,10 @@ END INTERFACE GetPorousMaterialPointer
 !# GetStressStrainModelPointer
 !
 ! Get stressStrainModel pointer stored inside PorousMaterial.
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/GetStressStrainModelPointer_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetStressStrainModelPointer(obj) RESULT(ans)
@@ -441,6 +490,10 @@ END INTERFACE
 !# GetCapillaryModelPointer
 !
 ! Get capillaryModel pointer from porousMaterial.
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/GetCapillaryModelPointer_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetCapillaryModelPointer(obj) RESULT(ans)
@@ -460,6 +513,10 @@ END INTERFACE
 !# IsCapillaryModelAssociated
 !
 ! Returns true if capillaryModel pointer from porousMaterial.
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/IsCapillaryModelAssociated_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_IsCapillaryModelAssociated(obj) RESULT(ans)
@@ -475,6 +532,10 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
 ! summary:  Initiate PorousMaterial_ from the toml table
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/ImportFromToml_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, region, dom)
@@ -498,6 +559,10 @@ END INTERFACE
 !  This routine initiates several PorousMaterialPointer_ objects
 !  from the array of toml table
 !  If the array of toml is not found then the size of obj will be set to 0
+!
+! Examples
+!
+! - [test 3](|classes|PorousMaterial/examples/ImportFromToml_test_3.F90)
 
 INTERFACE PorousMaterialImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml2( &
@@ -532,6 +597,10 @@ END INTERFACE PorousMaterialImportFromToml
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
 ! summary:  Initiate kernel from the toml file
+!
+! Examples
+!
+! - [test 2](|classes|PorousMaterial/examples/ImportFromToml_test_2.F90)
 
 INTERFACE PorousMaterialImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml3( &
@@ -585,6 +654,10 @@ END INTERFACE PorousMaterialImportFromToml
 ! 2. ALLOCATE(obj(tsize), region(tsize))
 ! 3. CALL PorousMaterialImportFromToml(obj,table,materialNames,tsize,&
 !                                     region,dom)
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/PorousMaterialNamesFromToml_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE PorousMaterialNamesFromToml( &
