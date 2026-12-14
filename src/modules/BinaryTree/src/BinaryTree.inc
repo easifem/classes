@@ -117,7 +117,7 @@ CONTAINS
   !! Count the values below the sentinel and store the count
 
   PROCEDURE, PASS(obj) :: Insert_1 => obj_Insert_1
-  !! Link the nodes of another tree into the tree
+  !! Insert each value of another tree into the tree
   PROCEDURE, PASS(obj) :: Insert_2 => obj_Insert_2
   !! Insert a pointer to a value
   GENERIC, PUBLIC :: Insert => Insert_1, Insert_2
@@ -254,7 +254,7 @@ END SUBROUTINE obj_Initiate1
 !
 ! - [test 1](|classes|BinaryTree/examples/Initiate_test_1.F90)
 !
-! See also: [[obj_Initiate1]], [[obj_Insert_2]]
+! See also: [[obj_Initiate1]], [[obj_Insert_1]]
 
 SUBROUTINE obj_Initiate2(obj, other)
   CLASS(Binary_Tree_Type_Name), INTENT(INOUT) :: obj
@@ -497,40 +497,36 @@ END SUBROUTINE TreeNodeDisplay
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-01-23
-! summary:  Links the nodes of another tree into the tree
+! summary:  Inserts the values of another tree into the tree
 !
-! This links the sentinel node of `z` into `obj` at its sorted place.
-! The children of that node come along with it. Only the value of the
-! sentinel is compared, so use a `z` with one value.
+! This inserts each value of `z` into `obj`, one by one, at its own
+! sorted place. Each value gets a new node in `obj`.
 ! The order comes from the `lt` and `eq` methods of the data type.
-! If an equal value already exists, nothing is inserted.
+! A value equal to one already in `obj` is not inserted.
 ! If `obj` or `z` has no sentinel, nothing happens.
-! If the sentinel of `z` holds no value, nothing happens.
+! If `z` holds no value, nothing happens.
 !
-! The nodes are shared, not copied.
+! The nodes are copied. The values are not copied: both trees point
+! to the same values. `z` is not changed. Free its nodes as usual:
+! `DEALLOCATE` if `z` owns them, `Unlink` if it is a subtree from
+! `GetNode`.
 !
 ! Examples
 !
 ! - [test 2](|classes|BinaryTree/examples/Insert_test_2.F90)
 ! - [test 3](|classes|BinaryTree/examples/Insert_test_3.F90)
+! - [test 4](|classes|BinaryTree/examples/Insert_test_4.F90)
 !
 ! See also: [[obj_Insert_2]]
 
 SUBROUTINE obj_Insert_1(obj, z)
   CLASS(Binary_Tree_Type_Name), INTENT(INOUT) :: obj
-  !! the tree that receives the node
+  !! the tree that receives the values
   CLASS(Binary_Tree_Type_Name), INTENT(INOUT) :: z
-  !! the tree whose root node is inserted
-
-  INTEGER(I4B) :: tsize
+  !! the tree whose values are inserted
 
   IF (.NOT. ASSOCIATED(obj%sentinel)) RETURN
-  IF (.NOT. ASSOCIATED(z%sentinel)) RETURN
-  IF (.NOT. ASSOCIATED(z%sentinel%VALUE)) RETURN
-
-  CALL TreeNodeInsert(obj%sentinel, z%sentinel, tsize)
-
-  obj%tsize = obj%tsize + tsize * z%tsize
+  CALL TreeNodeInsertValues(obj, z%sentinel)
 
 END SUBROUTINE obj_Insert_1
 
