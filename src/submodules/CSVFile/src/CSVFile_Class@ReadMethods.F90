@@ -26,8 +26,7 @@ CONTAINS
 
 MODULE PROCEDURE obj_CSVFileRead
 CHARACTER(LEN=*), PARAMETER :: myName = "obj_CSVFileRead"
-INTEGER(I4B) :: ioerr, trecords, nrows, ncols, skippedRows, irow, ii, jj, &
-                ntokens
+INTEGER(I4B) :: ioerr, trecords, nrows, ncols, irow, ii, jj, ntokens
 LOGICAL(LGT) :: isSkipRows
 TYPE(String) :: aline
 TYPE(String), ALLOCATABLE :: tokens(:)
@@ -40,28 +39,38 @@ IF (.NOT. obj%isOpen() .OR. obj%isEOF()) THEN
   RETURN
 END IF
 
-!! get number of records
-trecords = obj%getTotalRecords(ignoreComment=.TRUE., ignoreBlank=.TRUE., &
-                               commentSymbol=obj%comment)
+isSkipRows = ALLOCATED(obj%skipRows)
 
-!! get
-IF (ALLOCATED(obj%skipRows)) THEN
-  skippedRows = SIZE(obj%skipRows)
-  isSkipRows = .TRUE.
-ELSE
-  skippedRows = 0
-  isSkipRows = .FALSE.
-END IF
-
-IF (obj%headerIndx .GE. 1) skippedRows = skippedRows + 1
-
-nrows = trecords - skippedRows
-obj%nrows = nrows
-
+! total number of lines in the file, comments and blank lines included
 trecords = obj%getTotalRecords()
 
-irow = 0; ioerr = 0
+! First pass: count the data rows with the same tests as the read loop
+nrows = 0
+countLoop: DO ii = 1, trecords
+  CALL obj%readLine(val=aline, iostat=ioerr, iomsg=iomsg)
 
+  IF (.NOT. obj%isValidRecord(aline=aline, &
+                              ignoreComment=.TRUE., &
+                              ignoreBlank=.TRUE., &
+                              commentSymbol=obj%comment)) CYCLE countLoop
+
+  IF (ii .EQ. obj%headerIndx) CYCLE countLoop
+
+  IF (isSkipRows) THEN
+    IF (ANY(ii .EQ. obj%skipRows)) CYCLE countLoop
+  END IF
+
+  nrows = nrows + 1
+END DO countLoop
+
+obj%nrows = nrows
+
+CALL obj%REWIND()
+
+irow = 0
+ioerr = 0
+
+! Second pass: store the header and the data rows
 lineLoop: DO ii = 1, trecords
 
   CALL obj%readLine(val=aline, &
@@ -80,7 +89,8 @@ lineLoop: DO ii = 1, trecords
     RETURN
   END IF
 
-  IF (isSkipRows) THEN
+  ! the header row is read even when it is in skipRows
+  IF (isSkipRows .AND. ii .NE. obj%headerIndx) THEN
     IF (ANY(ii .EQ. obj%skipRows)) CYCLE lineLoop
   END IF
 
@@ -99,7 +109,13 @@ lineLoop: DO ii = 1, trecords
     ncols = SIZE(tokens)
     obj%ncols = ncols
     ALLOCATE (obj%DATA(nrows, ncols))
-    IF (obj%headerIndx .NE. 0) ALLOCATE (obj%header(ncols))
+    IF (obj%headerIndx .NE. 0) THEN
+      ALLOCATE (obj%header(ncols))
+      ! stays empty if headerIndx is a comment, a blank line or not in file
+      DO jj = 1, ncols
+        obj%header(jj) = ""
+      END DO
+    END IF
   END IF
 
   ntokens = MIN(SIZE(tokens), obj%ncols)

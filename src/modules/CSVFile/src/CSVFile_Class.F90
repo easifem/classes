@@ -854,10 +854,14 @@ END INTERFACE
 ! The routine stores `indx` and removes duplicate row numbers.
 ! It replaces any earlier list of skipped rows.
 ! Call this routine before reading the file.
+! A row number that names a comment, a blank line, the header or a
+! line past the end of the file has no effect.
 !
 ! Examples
 !
 ! - [test 1](|classes|CSVFile/examples/SetSkipRows_test_1.F90)
+! - [test 2](|classes|CSVFile/examples/SetSkipRows_test_2.F90)
+!   with rows that are not data rows, and another comment symbol
 !
 ! See also: [[CSVFile_:obj_CSVFileRead]]
 
@@ -907,7 +911,13 @@ END INTERFACE
 ! The routine stores every cell as a string in `obj`.
 ! It skips comment lines, blank lines and the rows set by `SetSkipRows`.
 ! It stores the row given by `SetHeaderIndx` as the header.
-! The first data row sets the number of columns.
+! The header row is read even if `SetSkipRows` names it.
+! The first stored row sets the number of columns.
+!
+! A first pass counts the data rows with the same tests as the read.
+! So `Getnrows` is always the number of stored rows.
+! Skipped row numbers that name a comment, a blank line, the header or
+! a line past the end of the file do not change it.
 !
 ! Two separators in a row give an empty cell, so `1,,3` has three cells.
 ! The empty cell is stored as an empty string in its own column.
@@ -918,6 +928,7 @@ END INTERFACE
 ! Changes:
 !
 ! - 2026-12-14: empty cells keep their column, blank lines are skipped
+! - 2026-12-14: nrows counts the stored rows; the header is never skipped
 !
 ! If the file is not open, or is at its end, the routine raises an error
 ! and returns.
