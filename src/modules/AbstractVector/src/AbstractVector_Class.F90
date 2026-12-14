@@ -431,42 +431,6 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                                       get
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Returns entries at given nodes using a storage format
-!
-! This function returns the entries of the nodes in `nodeNum`.
-! The argument `storageFMT` sets the order of the result.
-! Use `FMT_DOF` or `FMT_NODES` from `GlobalData`.
-! If `dofs` is present, the result holds the degrees of freedom in
-! `dofs`.
-! Otherwise it holds every degree of freedom.
-!
-! @note
-! This procedure is not bound to `AbstractVector_`, so the generic `Get`
-! does not include it.
-! @endnote
-
-ABSTRACT INTERFACE
-  FUNCTION aVec_get5(obj, nodeNum, storageFMT, dofs) RESULT(ans)
-    IMPORT :: AbstractVector_, I4B, DFP
-    CLASS(AbstractVector_), INTENT(IN) :: obj
-    !! the vector to read
-    INTEGER(I4B), INTENT(IN) :: nodeNum(:)
-    !! node numbers
-    INTEGER(I4B), INTENT(IN) :: storageFMT
-    !! storage format of the result, `FMT_DOF` or `FMT_NODES`
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: dofs(:)
-    !! degrees of freedom to return; default is all of them
-    REAL(DFP), ALLOCATABLE :: ans(:)
-    !! requested values
-  END FUNCTION aVec_get5
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 
