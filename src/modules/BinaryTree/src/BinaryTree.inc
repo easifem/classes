@@ -799,50 +799,12 @@ FUNCTION TreeNodeGetValuePointer(obj, VALUE) RESULT(ans)
   TYPE(TreeData_), POINTER :: ans
 
   ! internal variable
-  LOGICAL(LGT) :: isok, is_nil
-  TYPE(TreeNode_), POINTER :: x
+  TYPE(TreeNode_), POINTER :: node
 
-  x => NULL()
   ans => NULL()
-
-  is_nil = .NOT. ASSOCIATED(obj%VALUE)
-  IF (is_nil) RETURN
-
-  isok = TreeData_eq(VALUE, obj%VALUE)
-  IF (isok) THEN
-    ans => obj%VALUE
-    RETURN
-  END IF
-
-  IF (TreeData_lt(VALUE, obj%VALUE)) THEN
-    x => obj%left
-  ELSE
-    x => obj%right
-  END IF
-
-  DO
-
-    isok = ASSOCIATED(x)
-    IF (isok) THEN
-      ans => x%VALUE
-    ELSE
-      EXIT
-    END IF
-
-    isok = TreeData_eq(VALUE, ans)
-    IF (isok) EXIT
-
-    IF (TreeData_lt(VALUE, ans)) THEN
-      x => x%left
-
-    ELSE
-      x => x%right
-
-    END IF
-
-  END DO
-
-  NULLIFY (x)
+  node => TreeNodeGetNodePointer(obj, VALUE)
+  IF (ASSOCIATED(node)) ans => node%VALUE
+  NULLIFY (node)
 
 END FUNCTION TreeNodeGetValuePointer
 

@@ -61,7 +61,6 @@ PROGRAM main
   END BLOCK
 
   ! Test 3: a missing value gives a null pointer
-  ! Known bug: a missing value returns the last value visited.
   BLOCK
     TYPE(IntTreeData_), POINTER :: p
 
