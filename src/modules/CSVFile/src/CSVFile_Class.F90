@@ -905,9 +905,19 @@ END INTERFACE
 ! summary: Reads the whole CSV file into memory.
 !
 ! The routine stores every cell as a string in `obj`.
-! It skips comment lines and the rows set by `SetSkipRows`.
+! It skips comment lines, blank lines and the rows set by `SetSkipRows`.
 ! It stores the row given by `SetHeaderIndx` as the header.
 ! The first data row sets the number of columns.
+!
+! Two separators in a row give an empty cell, so `1,,3` has three cells.
+! The empty cell is stored as an empty string in its own column.
+! A row with fewer cells gets empty cells at its end.
+! A row with more cells loses the extra cells.
+! A blank separator is an exception: a run of blanks is one separator.
+!
+! Changes:
+!
+! - 2026-12-14: empty cells keep their column, blank lines are skipped
 !
 ! If the file is not open, or is at its end, the routine raises an error
 ! and returns.
@@ -920,6 +930,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|CSVFile/examples/Read_test_1.F90)
+! - [test 2](|classes|CSVFile/examples/Read_test_2.F90)
+!   with an empty cell and blank lines
 !
 ! See also: [[CSVFile_:obj_setSkipRows]], [[CSVFile_:obj_setHeaderIndx]]
 
