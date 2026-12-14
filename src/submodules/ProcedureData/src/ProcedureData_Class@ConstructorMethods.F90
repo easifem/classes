@@ -16,9 +16,10 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(ProcedureData_Class) ConstructorMethods
-USE ExceptionHandler_Class, ONLY: e
 USE BaseType, ONLY: fileopt => TypeFileOpt
 USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE InputUtility, ONLY: Input
 
 IMPLICIT NONE
 
@@ -63,6 +64,52 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_AllocateArgs
+
+!----------------------------------------------------------------------------
+!                                                                 Deallocate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Deallocate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
+#endif
+
+TYPE(MarkdownData_) :: emptyMd
+INTEGER(I4B) :: ii
+LOGICAL(LGT) :: isOwner0
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+isOwner0 = Input(default=math%no, option=isOwner)
+
+IF (ALLOCATED(obj%args)) THEN
+  DO ii = 1, SIZE(obj%args)
+    IF (isOwner0 .AND. ASSOCIATED(obj%args(ii)%ptr)) THEN
+      DEALLOCATE (obj%args(ii)%ptr)
+    END IF
+    obj%args(ii)%ptr => NULL()
+  END DO
+  DEALLOCATE (obj%args)
+END IF
+
+obj%isSubroutine = math%no
+obj%isFunction = math%no
+obj%isAbstract = math%no
+obj%isModuleProcedure = math%no
+obj%isGeneric = math%no
+obj%code = ""
+obj%name = ""
+obj%genericName = ""
+obj%md = emptyMd
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------
 !                                                                 ParseLine1
