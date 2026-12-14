@@ -20,6 +20,9 @@ USE BaseType, ONLY: TypeSolverNameOpt
 USE BaseType, ONLY: math => TypeMathOpt
 USE InputUtility, ONLY: Input
 USE ReallocateUtility, ONLY: Reallocate
+#ifdef DEBUG_VER
+USE LinSolverOpt_Class, ONLY: TypeLinSolverOpt
+#endif
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -56,7 +59,13 @@ SUBROUTINE AllocateWorkSpace(W, IPAR, solverName, n)
                           '[START] ')
 #endif
 
+  i = 0
+
   SELECT CASE (solverName)
+
+  CASE (TypeSolverNameOpt%SUPERLU)
+    ! direct solver, no workspace
+    i = 0
 
   CASE (TypeSolverNameOpt%CG, TypeSolverNameOpt%CGNR)
     i = 5 * n
@@ -89,7 +98,8 @@ SUBROUTINE AllocateWorkSpace(W, IPAR, solverName, n)
 
 #ifdef DEBUG_VER
     CALL AssertError1(math%no, myName, &
-                      "no case found for soverName.")
+                      "LinSolver_ does not support the solver "// &
+                      TypeLinSolverOpt%SolverIntegerToName(solverName))
 #endif
 
   END SELECT
@@ -129,11 +139,35 @@ CALL obj%GetParam(solverName=solverName)
 
 CALL AllocateWorkSpace(w=obj%w, n=s(1), solverName=solverName, ipar=obj%ipar)
 
+obj%isFact = math%no
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Set
+
+!----------------------------------------------------------------------------
+!                                                               SetFactored
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetFactored
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetFactored()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+obj%isFact = isFactored
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_SetFactored
 
 !----------------------------------------------------------------------------
 !

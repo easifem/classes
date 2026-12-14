@@ -224,7 +224,7 @@ END SUBROUTINE DisplayConvergence
 MODULE PROCEDURE obj_Solve
 CHARACTER(*), PARAMETER :: myName = "obj_Solve()"
 REAL(DFP), POINTER :: rhsvar(:), solvar(:)
-INTEGER(I4B) :: info
+INTEGER(I4B) :: info, printStat
 INTEGER(I4B) :: solverName
 LOGICAL(LGT) :: isok
 CLASS(AbstractMatrixField_), POINTER :: amat
@@ -334,14 +334,24 @@ CASE (TypeSolverNameOpt%SUPERLU)
     rhsvar => rhs%GetPointer()
     solvar => sol%GetPointer()
 
+    printStat = yes_no_t%no
+    IF (obj%verbosity .GT. 0) printStat = yes_no_t%yes
+
+    ! the factors are kept in amat%mat (easifem/base#358)
     CALL LinSolve(A=amat%mat, B=rhsvar, X=solvar, isTranspose=math%no, &
-                  isFactored=math%no, PrintStat=yes_no_t%yes, info=info)
+                  isFactored=obj%isFact, PrintStat=printStat, info=info)
 
     NULLIFY (rhsvar, solvar)
 
+    ! no stop for info /= 0, the caller reads ierr
+    obj%isFact = info .EQ. 0
+    CALL obj%SetParam(ierr=info, iter=math%one_i)
+
 #ifdef DEBUG_VER
-    isok = info .EQ. 0
-    CALL AssertError1(isok, myName, 'Failure in LinSolve()')
+    IF (info .NE. 0) THEN
+      CALL e%RaiseWarning(modName//'::'//myName//' - '// &
+                          'SuperLU failed, info = '//ToString(info))
+    END IF
 #endif
 
 #ifdef DEBUG_VER
