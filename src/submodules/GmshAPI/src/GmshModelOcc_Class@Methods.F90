@@ -57,6 +57,7 @@ USE GmshModelOccInterface, ONLY: GmshModelOccAddThruSections
 USE GmshModelOccInterface, ONLY: GmshModelOccSynchronize
 USE GmshModelOccInterface, ONLY: GmshModelOccAddWedge
 USE GmshModelOccInterface, ONLY: GmshModelOccAddCone
+USE GmshUtility, ONLY: GmshFree
 USE CInterface, ONLY: C_PTR_TO_INT_VEC
 IMPLICIT NONE
 
@@ -934,6 +935,7 @@ CALL GmshModelOccAddThruSections( &
 
 CALL Reallocate(outDimTags, INT(outDimTags_n, I4B))
 CALL C_PTR_TO_INT_VEC(cptr=cptr, vec=outDimTags)
+CALL GmshFree(cptr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
