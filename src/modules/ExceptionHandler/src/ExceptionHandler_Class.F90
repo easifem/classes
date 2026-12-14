@@ -313,12 +313,18 @@ END INTERFACE
 ! This routine copies the settings, counters and last message of the
 ! surrogate handler into `obj`. Then it removes the link to the surrogate.
 !
-! @warning
-! Add the surrogate of `obj` before the call. Otherwise the
-! routine uses a null pointer.
-! @endwarning
+! If `obj` has no surrogate, the routine does nothing.
+!
+! Examples
+!
+! - [test 1](|classes|ExceptionHandler/examples/CopyFromSurrogate_test_1.F90)
 !
 ! See also: [[addSurrogate]]
+!
+! Changes:
+!
+! - 2026-12-14: the routine does nothing when `obj` has no surrogate.
+!   Before, it used a null pointer.
 
 INTERFACE
   MODULE PURE SUBROUTINE copyFromSurrogate(obj)

@@ -181,6 +181,7 @@ END PROCEDURE exceptionMessage
 MODULE PROCEDURE copyFromSurrogate
 TYPE(ExceptionHandler_), POINTER :: tmpE
 !> main
+IF (.NOT. ASSOCIATED(obj%surrogate)) RETURN
 tmpE => obj%surrogate
 NULLIFY (obj%surrogate)
 obj%stopOnError = tmpE%stopOnError
