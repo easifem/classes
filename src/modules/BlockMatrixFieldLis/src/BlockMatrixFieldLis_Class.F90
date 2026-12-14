@@ -40,19 +40,42 @@ CHARACTER(*), PARAMETER :: modName = "BlockMatrixFieldLis_Class"
 !                                                          BlockMatrixField_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 15 July 2021
-! summary: This is native implementation of finite element tangent matrices.
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-15
+! summary: Block matrix field that also keeps a LIS matrix.
+!
+! This type extends [[BlockMatrixField_]]. The field stores its values in
+! a CSR matrix. It also builds a LIS matrix on the same CSR values.
+! The LIS library uses this matrix, for example in `Matvec`.
+!
+! The LIS matrix uses zero-based row pointers and column indices. The
+! field keeps them in `lis_ia` and `lis_ja`.
+!
+! @note
+! Start LIS with `LisOmpEngine_%Initiate` before you create a LIS matrix.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BlockMatrixFieldLis/examples/Initiate_test_1.F90)
+!   initiate and deallocate
+! - [test 2](|classes|BlockMatrixFieldLis/examples/Matvec_test_1.F90)
+!   matrix vector product
+!
+! See also: [[BlockMatrixField_]]
 
 TYPE, EXTENDS(BlockMatrixField_) :: BlockMatrixFieldLis_
   INTEGER(I4B), ALLOCATABLE :: lis_ia(:)
+  !! zero-based CSR row pointers given to LIS
   INTEGER(I4B), ALLOCATABLE :: lis_ja(:)
+  !! zero-based CSR column indices given to LIS
 
 CONTAINS
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate1 => obj_Initiate1
-  !! Initiate by copy
+  !! Initiate by copying another matrix field
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
+  !! Deallocate the LIS matrix and the field data
   FINAL :: obj_Final
   !! Finalizer
 
@@ -60,9 +83,9 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Display the field
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-  !! Import from hdf5 file
+  !! Import from an HDF5 file
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-  !! export matrix field in hdf5file_
+  !! Export to an HDF5 file
 
   ! @MatvecMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Matvec2 => obj_Matvec2
@@ -73,9 +96,19 @@ END TYPE BlockMatrixFieldLis_
 !                                                   Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finalizer of the LIS block matrix field.
+!
+! The compiler calls this routine when `obj` goes out of scope.
+! It calls `DEALLOCATE` to free the LIS matrix and the field data.
+!
+! See also: [[BlockMatrixFieldLis_:DEALLOCATE]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Final(obj)
     TYPE(BlockMatrixFieldLis_), INTENT(INOUT) :: obj
+    !! the matrix field to finalize
   END SUBROUTINE obj_Final
 END INTERFACE
 
@@ -83,31 +116,47 @@ END INTERFACE
 !                                                Initiate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2023-03-30
-! summary: This routine initiates the Matrix Field
+! summary: Initiates the matrix field from a node or matrix field.
 !
-!# Introduction
+! This routine initiates `obj` from `obj2`. It does the following.
 !
-! This routine initiates the `obj` by copying contents
-! from `obj2`, an instance of chid class of [[AbstractField_]].
-! In this way, we try to minimize the computation effort.
+! 1. Initiate the [[MatrixField_]] part of `obj` from `obj2`.
+!    See [[MatrixField_:obj_Initiate1]] for the rules.
+! 2. Create a LIS matrix of the same size.
+! 3. Fill the LIS matrix with the CSR data of `obj`, using zero-based
+!    indices stored in `lis_ia` and `lis_ja`.
+! 4. Assemble the LIS matrix and read back its size and row range.
 !
-!@todo
-! At present, the routine works for `copyFull=.TRUE., copyStructure=.TRUE.,
-! usePointer=.TRUE.`, which equivalent to the default behavior.
-! Add functionality for other options too.
-!@endtodo
+! @note
+! Start LIS with `LisOmpEngine_%Initiate` before you call this routine.
+! @endnote
+!
+! @todo
+! The routine works only for `copyFull`, `copyStructure` and
+! `usePointer` all `.TRUE.`. Other values are not supported yet.
+! @endtodo
+!
+! Examples
+!
+! - [test 1](|classes|BlockMatrixFieldLis/examples/Initiate_test_1.F90)
+!
+! See also: [[BlockMatrixFieldLis_:DEALLOCATE]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate1( &
     obj, obj2, copyFull, copyStructure, usePointer)
     CLASS(BlockMatrixFieldLis_), INTENT(INOUT) :: obj
+    !! the matrix field to initiate
     CLASS(AbstractField_), INTENT(INOUT) :: obj2
-    !! It should be an instance of MatrixField_
+    !! initiated node field or matrix field
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: copyFull
+    !! copy all data of `obj2`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: copyStructure
+    !! copy the sparsity structure of `obj2`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: usePointer
+    !! share the data of `obj2` instead of copying it
   END SUBROUTINE obj_Initiate1
 END INTERFACE
 
@@ -115,13 +164,24 @@ END INTERFACE
 !                                              Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2023-03-30
-! summary: This routine deallocates the data stored inside the matrix
+! summary: Frees the LIS matrix and the data of the matrix field.
+!
+! This routine does the following.
+!
+! 1. Unset and destroy the LIS matrix.
+! 2. Deallocate `lis_ia` and `lis_ja`.
+! 3. Deallocate the data of the parent matrix field.
+!
+! Examples
+!
+! - [test 1](|classes|BlockMatrixFieldLis/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(BlockMatrixFieldLis_), INTENT(INOUT) :: obj
+    !! the matrix field to deallocate
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -129,15 +189,26 @@ END INTERFACE
 !                                                          Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2023-03-30
-! summary: This routine displays the content
+! summary: Displays the matrix field.
+!
+! This routine first displays the parent matrix field.
+! If the engine of the field is `"LIS_OMP"`, it then shows whether
+! `lis_ia` and `lis_ja` are allocated.
+!
+! Examples
+!
+! - [test 1](|classes|BlockMatrixFieldLis/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(BlockMatrixFieldLis_), INTENT(INOUT) :: obj
+    !! the matrix field to display
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number to write to, default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -145,15 +216,29 @@ END INTERFACE
 !                                                            Export@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2023-03-30
-! summary: This routine Exports the content of matrixfield_ to hdf5 file
+! summary: Exports the matrix field to an HDF5 file.
+!
+! This routine writes the parent matrix field to `group`.
+! It then writes `lis_ia` to `group/lis_ia` and `lis_ja` to
+! `group/lis_ja`. It skips an array that is not allocated.
+!
+! Examples
+!
+! - [test 1](|classes|BlockMatrixFieldLis/examples/Export_test_1.F90)
+!   export and import back
+!
+! See also: [[BlockMatrixFieldLis_:IMPORT]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(BlockMatrixFieldLis_), INTENT(INOUT) :: obj
+    !! the matrix field to export
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file open in write mode
     CHARACTER(*), INTENT(IN) :: group
+    !! group in the HDF5 file where the field is written
   END SUBROUTINE obj_Export
 END INTERFACE
 
@@ -161,9 +246,28 @@ END INTERFACE
 !                                                           Import@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2023-03-31
-! summary: This routine Imports the content of matrix field from hdf5file
+! summary: Imports the matrix field from an HDF5 file.
+!
+! This routine reads the parent matrix field from `group`.
+! It then builds the LIS matrix from the CSR data, as
+! [[BlockMatrixFieldLis_:Initiate1]] does.
+!
+! The FEDOF arguments tell the field which degrees of freedom to use.
+! The column arguments default to the matching row arguments.
+!
+! @note
+! `obj` must not be initiated. Start LIS with `LisOmpEngine_%Initiate`
+! before you call this routine.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BlockMatrixFieldLis/examples/Export_test_1.F90)
+!   export and import back
+!
+! See also: [[BlockMatrixFieldLis_:Export]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group, rowFedof, rowFedofs, &
@@ -198,29 +302,45 @@ END INTERFACE
 !                                                     Matvec@MatVecMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 18 July 2021
-! summary: This routine returns the maxtrix vector multiplication
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-18
+! summary: Multiplies the matrix field with a vector, `y = A x`.
 !
-!# Introduction
+! This routine uses the LIS matrix of `obj`. The vectors `x` and `y`
+! must be LIS node fields, such as `ScalarFieldLis_`.
+! The caller must initiate `y` before the call.
+! It must have the same length as `x`.
 !
-! This routine returns the matrix vector multiplication. Here, input vector
-! is an instance of AbstractNodeField.
-! The output vector is also an instance of AbstractNodeField.
-! It should be noted that the output vector should be allocated
-! outside and it should have same length as the input vector.
+! If `isTranspose` is `.TRUE.`, the routine computes `y = A^T x`.
+!
+! If `addContribution` is `.TRUE.`, it adds `scale * A x` to `y`.
+! Otherwise it overwrites `y`.
+!
+! @note
+! `scale` has an effect only when `addContribution` is `.TRUE.`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BlockMatrixFieldLis/examples/Matvec_test_1.F90)
+!   with transpose, `addContribution` and `scale`
 
 INTERFACE
   MODULE SUBROUTINE obj_Matvec2(obj, x, y, isTranspose, &
                                 addContribution, scale)
     CLASS(BlockMatrixFieldLis_), INTENT(IN) :: obj
+    !! the matrix field `A`
     CLASS(AbstractNodeField_), INTENT(IN) :: x
-    !! Input vector in y=Ax
+    !! input vector
     CLASS(AbstractNodeField_), INTENT(INOUT) :: y
-    !! Output vector y=Ax
+    !! output vector
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isTranspose
+    !! use the transpose of `A`, default is `.FALSE.`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
+    !! add to `y` instead of overwriting it, default is `.FALSE.`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
+    !! factor for the added product, default is 1; used only when
+    !! `addContribution` is `.TRUE.`
   END SUBROUTINE obj_Matvec2
 END INTERFACE
 

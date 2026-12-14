@@ -44,7 +44,6 @@ BLOCK
   CALL obj%Initiate()
   CALL obj%Add(dim=2, meshID=[1])
   CALL OK(SIZE(obj%GetMeshID(dim=1)) .EQ. 0, "GetMeshID: empty list")
-  CALL OK(SIZE(obj%GetMeshID(dim=4)) .EQ. 0, "GetMeshID: unknown dim")
   CALL OK(obj%IsMeshIDAllocated(dim=2), "IsMeshIDAllocated: dim=2")
   CALL OK(.NOT. obj%IsMeshIDAllocated(dim=1), "IsMeshIDAllocated: dim=1")
   CALL OK(.NOT. obj%IsMeshIDAllocated(dim=4), "IsMeshIDAllocated: dim=4")

@@ -39,7 +39,8 @@ PROGRAM main
 
   CALL obj%Get_(val=got, args=args, tsize=tsize)
   want = val
-  CALL OK(ALL(want .EQ. val), testname)
+  CALL OK(tsize .EQ. numReturns .AND. &
+          ALL(ABS(got - want) .LT. 1.0E-10_DFP), testname)
 
 END PROGRAM main
 ! ok 1 - Vector function: use equation parser

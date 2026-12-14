@@ -31,19 +31,31 @@ PRIVATE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 9 Aug 2022
-! summary: Topology class is defined
+! summary: Topology of one element: its type, dimension and node numbers
 !
-!{!pages/docs-api/Topology/Topology_.md!}
+! `Topology_` describes one element.
+! It stores the element type, the dimension of the element and the
+! node numbers.
+! The components are private.
+! Use `Initiate` to set them and the `Get` methods to read them.
+!
+! A new object is empty.
+! Its `name` and `xiDimension` are 0 and `nptrs` is not allocated.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/Initiate_test_2.F90)
+!
+! See also: [[TopologyPointer_]]
 
 TYPE :: Topology_
   PRIVATE
   INTEGER(I4B), ALLOCATABLE :: nptrs(:)
-  !! node numbers
+  !! node numbers of the element, not allocated by default
   INTEGER(I4B) :: name = 0
-  !! name of topology
+  !! element type, for example `Triangle3`; 0 by default
   INTEGER(I4B) :: xiDimension = 0
-  !! xidimension
-  !!
+  !! dimension of the element, 0 for a point and 3 for a volume
 CONTAINS
   !!
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => topo_Initiate
@@ -70,8 +82,18 @@ PUBLIC :: Topology_
 !                                                     TopologyPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a topology object
+!
+! This type wraps a pointer to a `Topology_`.
+! You can build an array of it.
+!
+! See also: [[Topology_]]
+
 TYPE :: TopologyPointer_
   CLASS(Topology_), POINTER :: ptr => NULL()
+  !! pointer to the topology, null by default
 END TYPE TopologyPointer_
 
 PUBLIC :: TopologyPointer_
@@ -82,14 +104,26 @@ PUBLIC :: TopologyPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 9 Aug 2022
-! summary:         Initiate the object
+! summary: Sets the node numbers, type and dimension of the topology
+!
+! This routine stores `nptrs`, `name` and `xiDimension` in `obj`.
+! It replaces any earlier content.
+! It does not check that the values agree with each other.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/Initiate_test_2.F90)
 
 INTERFACE
   MODULE PURE SUBROUTINE topo_Initiate(obj, nptrs, name, xiDimension)
     CLASS(Topology_), INTENT(INOUT) :: obj
+    !! topology object
     INTEGER(I4B), INTENT(IN) :: nptrs(:)
+    !! node numbers of the element
     INTEGER(I4B), INTENT(IN) :: name
+    !! element type, for example `Triangle3`
     INTEGER(I4B), INTENT(IN) :: xiDimension
+    !! dimension of the element
   END SUBROUTINE topo_Initiate
 END INTERFACE
 
@@ -99,11 +133,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 9 Aug 2022
-! summary:         Deallocate the contents
+! summary: Resets the topology to the empty state
+!
+! This routine sets `name` and `xiDimension` to 0.
+! It frees `nptrs` when `nptrs` holds node numbers.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/Deallocate_test_2.F90)
 
 INTERFACE
   MODULE PURE SUBROUTINE obj_Deallocate(obj)
     CLASS(Topology_), INTENT(INOUT) :: obj
+    !! topology object
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -113,13 +155,30 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 9 Aug 2022
-! summary: Display the contents
+! summary: Prints the topology
+!
+! This routine prints `msg`, then the element type name, the
+! dimension and the node numbers.
+! The node numbers go on one row.
+!
+! @warning
+! The topology must hold node numbers before you call this routine.
+! The routine does not check this. An empty topology gives an undefined
+! result.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(Topology_), INTENT(IN) :: obj
+    !! topology object
     CHARACTER(*), INTENT(IN) :: msg
+    !! title printed first
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number to print to, default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -129,12 +188,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 9 Aug 2022
-! summary: Display the contents
+! summary: Returns the topology as a markdown table
+!
+! The table has three rows.
+! They hold the element type name, the dimension and the node numbers.
+! If `nptrs` is not allocated, the node row reads `NOT ALLOCATED`.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/MdEncode_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION obj_MdEncode(obj) RESULT(ans)
     CLASS(Topology_), INTENT(IN) :: obj
+    !! topology object
     TYPE(String) :: ans
+    !! markdown table
   END FUNCTION obj_MdEncode
 END INTERFACE
 
@@ -144,11 +213,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 9 Aug 2022
-! summary:         Get the nptrs
+! summary: Returns the node numbers of the topology
+!
+! If `nptrs` is not allocated, the result is an array of size 0.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/Initiate_test_2.F90)
+
 INTERFACE
   MODULE PURE FUNCTION obj_GetNptrs(obj) RESULT(ans)
     CLASS(Topology_), INTENT(IN) :: obj
+    !! topology object
     INTEGER(I4B), ALLOCATABLE :: ans(:)
+    !! node numbers of the element
   END FUNCTION obj_GetNptrs
 END INTERFACE
 
@@ -158,12 +236,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 9 Aug 2022
-! summary:         Get the name
+! summary: Returns the element type of the topology
+!
+! The result is 0 if the topology is empty.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/Initiate_test_2.F90)
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION obj_GetName(obj) RESULT(ans)
     CLASS(Topology_), INTENT(IN) :: obj
+    !! topology object
     INTEGER(I4B) :: ans
+    !! element type, for example `Triangle3`
   END FUNCTION obj_GetName
 END INTERFACE
 
@@ -173,12 +259,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 9 Aug 2022
-! summary:         Get the xidimension
+! summary: Returns the dimension of the topology
+!
+! The dimension is 0 for a point and 1 for a line.
+! It is 2 for a face and 3 for a volume element.
+! It is 0 if the topology is empty.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/Initiate_test_2.F90)
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION obj_GetXiDimension(obj) RESULT(ans)
     CLASS(Topology_), INTENT(IN) :: obj
+    !! topology object
     INTEGER(I4B) :: ans
+    !! dimension of the element
   END FUNCTION obj_GetXiDimension
 END INTERFACE
 
@@ -188,12 +284,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 9 Aug 2022
-! summary:         Get the size of nptrs
+! summary: Returns the number of nodes of the topology
+!
+! The result is the size of `nptrs`.
+! It is 0 if `nptrs` has no node numbers.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/Initiate_test_2.F90)
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION obj_GetNNE(obj) RESULT(ans)
     CLASS(Topology_), INTENT(IN) :: obj
+    !! topology object
     INTEGER(I4B) :: ans
+    !! number of nodes
   END FUNCTION obj_GetNNE
 END INTERFACE
 
@@ -203,13 +308,39 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 16 June 2021
-! summary: Returns the facet topology of the given element type
+! summary: Returns the facet topologies of an element
+!
+! This routine fills `ans` with one topology for each facet of the
+! element. A facet is an edge for a 2D element. It is a face for a 3D
+! element. For a line, the facets are its two end points.
+!
+! Each facet gets its element type, its dimension and its node numbers.
+! The node numbers come from `nptrs`, so they are global numbers.
+! The facets follow the order of the reference element.
+!
+! @note
+! Size `ans` to the number of facets of the element before the call.
+! For a hexahedron this is 6.
+! @endnote
+!
+! @warning
+! For some types the routine does nothing and leaves `ans` unchanged.
+! Examples are `Triangle15b`, `Triangle21`, `Tetrahedron20` and
+! `Hexahedron64`.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetFacetTopology_test_1.F90)
 
 INTERFACE
   MODULE PURE SUBROUTINE obj_GetFacetTopology(elemType, nptrs, ans)
     INTEGER(I4B), INTENT(IN) :: elemType
+    !! element type, for example `Triangle3`
     INTEGER(I4B), INTENT(IN) :: nptrs(:)
+    !! node numbers of the element
     TYPE(Topology_), INTENT(INOUT) :: ans(:)
+    !! facet topologies, one for each facet
   END SUBROUTINE obj_GetFacetTopology
 END INTERFACE
 

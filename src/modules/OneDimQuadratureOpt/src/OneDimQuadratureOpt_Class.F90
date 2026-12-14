@@ -41,17 +41,32 @@ CHARACTER(*), PARAMETER :: modName = "OneDimQuadratureOpt_Class"
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-18
 ! summary: Quadrature options in 1D
+!
+! Holds the options that define a quadrature rule on a line.
+! Either the order or the number of points defines the rule.
+! The flags `isOrder` and `isNips` tell which one is in use.
+!
+! The components are private.
+! Use the type-bound procedures to read and change them.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/Initiate_test_1.F90)
+! - [test 2](|classes|OneDimQuadratureOpt/examples/Initiate_test_2.F90)
+!
+! See also: [[OneDimQuadratureOpt_:Initiate]],
+! [[OneDimQuadratureOpt_:GetQuadraturePoints]]
 
 TYPE :: OneDimQuadratureOpt_
   PRIVATE
   LOGICAL(LGT) :: isOrder = .FALSE.
-  !! is order specified?
+  !! true if `order` defines the quadrature
 
   LOGICAL(LGT) :: isNips = .FALSE.
-  !! is number of integration points specified?
+  !! true if `nips` defines the quadrature
 
   INTEGER(I4B) :: quadratureType = ipopt%GaussLegendre
-  !! quadrature type
+  !! quadrature type, the default is Gauss-Legendre
 
   INTEGER(I4B) :: order = 0_I4B
   !! order of accuracy of the quadrature
@@ -69,16 +84,16 @@ TYPE :: OneDimQuadratureOpt_
   !! lambda parameter for Ultraspherical polynomials
 
   REAL(DFP) :: refelemCoord(1, 2) = RESHAPE([-1.0_DFP, 1.0_DFP], [1, 2])
-  !! coordinate of reference element
+  !! end points of the reference element, the default is -1 and 1
 
   CHARACTER(128) :: quadratureType_char = "GAUSSLEGENDRE"
-  !! quadrature type
+  !! name of the quadrature type
 
   CHARACTER(1) :: refelemDomain = "B"
-  !! String name for reference element domain.
-  !! It can take following values:
-  !! - UNIT "U"
-  !! - BIUNIT "B"
+  !! reference element domain, the default is "B".
+  !! It takes one of these values:
+  !! - `"U"` for the unit domain
+  !! - `"B"` for the biunit domain
 
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Copy => obj_Copy
@@ -103,11 +118,11 @@ CONTAINS
     obj_GetTotalQuadraturePoints
   !! Get total number of quadrature points
   PROCEDURE, PUBLIC, PASS(obj) :: SetOrder => obj_SetOrder
-  !! Set the order of quadrature
-  !! this will set isOrder to true and isNips to false
+  !! Set the order of quadrature,
+  !! sets `isOrder` to true and `isNips` to false
   PROCEDURE, PUBLIC, PASS(obj) :: SetNips => obj_SetNips
-  !! Set the number of quadrature points
-  !! this will set isNips to true and isOrder to false
+  !! Set the number of quadrature points,
+  !! sets `isNips` to true and `isOrder` to false
   PROCEDURE, PUBLIC, PASS(obj) :: SetQuadratureType => obj_SetQuadratureType
   !! Set the quadrature type
   PROCEDURE, PUBLIC, PASS(obj) :: GetQuadraturePoints => &
@@ -122,6 +137,15 @@ END TYPE OneDimQuadratureOpt_
 !                                                    TypeOneDimQuadratureOpt
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Default value of `OneDimQuadratureOpt_`
+!
+! An object of `OneDimQuadratureOpt_` that holds the default options.
+! Its `isOrder` and `isNips` are false.
+! Treat it as a constant.
+! `Deallocate` and `ImportFromToml` use it to reset an object.
+
 TYPE(OneDimQuadratureOpt_) :: TypeOneDimQuadratureOpt = &
                               OneDimQuadratureOpt_()
 
@@ -132,11 +156,22 @@ TYPE(OneDimQuadratureOpt_) :: TypeOneDimQuadratureOpt = &
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-06-27
 ! summary: Copy the content from obj2 to obj
+!
+! Copies every option of `obj2` into `obj`.
+! This includes the flags `isOrder` and `isNips`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/Copy_test_1.F90)
+!
+! See also: [[OneDimQuadratureOpt_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Copy(obj, obj2)
     CLASS(OneDimQuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object that receives the options
     CLASS(OneDimQuadratureOpt_), INTENT(IN) :: obj2
+    !! the object to copy from
   END SUBROUTINE obj_Copy
 END INTERFACE
 
@@ -147,14 +182,21 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-06-27
 ! summary: Display the content of the object
+!
+! Prints `msg`, then one line for each option of the object.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(OneDimQuadratureOpt_), INTENT(IN) :: obj
+    !! the object to display
     CHARACTER(*), INTENT(IN), OPTIONAL :: msg
-    !! Message to display
+    !! message printed before the content
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitNo
-    !! Unit number for writing
+    !! unit number for writing
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -165,16 +207,46 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-07-05
 ! summary: Sets the parameters for 1D quadrature options
+!
+! Sets each option that you pass.
+! The other options keep their current values.
+!
+! If `quadratureType` is present, this also updates the type name.
+! If `order` is present, `isOrder` becomes true.
+! If `nips` is present, `isNips` becomes true.
+!
+! @note
+! This routine never resets `isOrder` or `isNips` to false.
+! Passing both `order` and `nips` leaves both flags true.
+! Use [[OneDimQuadratureOpt_:SetOrder]] or
+! [[OneDimQuadratureOpt_:SetNips]] to select one of them.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/SetParam_test_1.F90)
+!
+! See also: [[OneDimQuadratureOpt_:GetParam]],
+! [[OneDimQuadratureOpt_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetParam( &
     obj, quadratureType, order, nips, alpha, beta, lambda, refelemCoord, &
     refelemDomain)
     CLASS(OneDimQuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to modify
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType, order, nips
+    !! `quadratureType` is the quadrature type
+    !! `order` is the order of accuracy
+    !! `nips` is the number of integration points
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha, beta, lambda, &
                                        refelemCoord(:, :)
+    !! `alpha` and `beta` are the Jacobi parameters
+    !! `lambda` is the ultraspherical parameter
+    !! `refelemCoord` holds the reference element end points,
+    !! the routine reads the block `refelemCoord(1:1, 1:2)`
     CHARACTER(1), OPTIONAL, INTENT(IN) :: refelemDomain
+    !! reference domain, "U" for unit or "B" for biunit
   END SUBROUTINE obj_SetParam
 END INTERFACE
 
@@ -185,22 +257,48 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-01
 ! summary:  Initiate OneDimQuadratureOpt_
+!
+! Resets `obj` to its default values, then sets the options given.
+! Options that are absent keep their default values.
+!
+! Giving `order` or `nips` also sets `isOrder` or `isNips` to true.
+! Then `isOrder` and `isNips`, when present, overwrite those flags.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/Initiate_test_1.F90)
+! - [test 2](|classes|OneDimQuadratureOpt/examples/Initiate_test_2.F90)
+!
+! See also: [[OneDimQuadratureOpt_:SetParam]],
+! [[OneDimQuadratureOpt_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate( &
     obj, quadratureType, order, nips, alpha, beta, lambda, isOrder, isNips, &
     refelemCoord, refelemDomain)
     CLASS(OneDimQuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to initiate
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureType
+    !! quadrature type
     INTEGER(I4B), INTENT(IN), OPTIONAL :: order
+    !! order of accuracy
     INTEGER(I4B), INTENT(IN), OPTIONAL :: nips
+    !! number of integration points
     REAL(DFP), INTENT(IN), OPTIONAL :: alpha
+    !! alpha parameter of the Jacobi polynomials
     REAL(DFP), INTENT(IN), OPTIONAL :: beta
+    !! beta parameter of the Jacobi polynomials
     REAL(DFP), INTENT(IN), OPTIONAL :: lambda
+    !! lambda parameter of the ultraspherical polynomials
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isOrder
+    !! true if `order` defines the quadrature
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isNips
+    !! true if `nips` defines the quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: refelemCoord(:, :)
+    !! reference element end points,
+    !! the routine reads the block `refelemCoord(1:1, 1:2)`
     CHARACTER(1), OPTIONAL, INTENT(IN) :: refelemDomain
+    !! reference domain, "U" for unit or "B" for biunit
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -211,16 +309,38 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-19
 ! summary: Get the parameters of the 1D quadrature
+!
+! Returns the options that are present in the call.
+!
+! @note
+! `order` and `nips` return the stored values.
+! They do not tell which of the two defines the quadrature.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/GetParam_test_1.F90)
+!
+! See also: [[OneDimQuadratureOpt_:SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetParam( &
     obj, quadratureType, order, nips, alpha, beta, lambda, refelemCoord, &
     refelemDomain)
     CLASS(OneDimQuadratureOpt_), INTENT(in) :: obj
+    !! the object to read
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: quadratureType, order, nips
+    !! `quadratureType` is the quadrature type
+    !! `order` is the order of accuracy
+    !! `nips` is the number of integration points
     REAL(DFP), OPTIONAL, INTENT(OUT) :: alpha, beta, lambda
+    !! `alpha` and `beta` are the Jacobi parameters
+    !! `lambda` is the ultraspherical parameter
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: refelemCoord(:, :)
+    !! reference element end points, at least 1 row and 2 columns,
+    !! the routine fills the block `refelemCoord(1:1, 1:2)`
     CHARACTER(1), OPTIONAL, INTENT(OUT) :: refelemDomain
+    !! reference domain, "U" for unit or "B" for biunit
   END SUBROUTINE obj_GetParam
 END INTERFACE
 
@@ -232,16 +352,39 @@ END INTERFACE
 ! date: 2025-07-01
 ! summary: Import data from toml table
 !
-!# Introduction
-! The toml table should have following contents:
+! Resets `obj` to its default values, then reads the options from `table`.
+! A key that is missing keeps its default value.
 !
-!```toml
-!```
+! The keys are:
+!
+! - `quadratureType`, a string such as `"GaussLegendre"`
+! - `order`, the order of accuracy
+! - `nips`, the number of integration points
+! - `alpha` and `beta`, the Jacobi parameters
+! - `lambda`, the ultraspherical parameter
+! - `refelemDomain`, `"U"` or `"B"`
+! - `refelemCoord`, the end points, such as `[[0.0, 2.0]]`
+!
+! `isOrder` becomes true when the key `order` is present.
+! `isNips` becomes true when the key `nips` is present.
+!
+! @note
+! If `refelemCoord` is absent, the end points follow the default
+! domain `"B"`. The key `refelemDomain` does not change them.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[OneDimQuadratureOpt_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(OneDimQuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to fill
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! the toml table that holds the options
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -251,16 +394,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-01
-! summary:  Import TimeOpt from toml file
+! summary:  Import quadrature options from a toml file
+!
+! Reads the toml file, finds the table called `tomlName`, and imports
+! the options from it.
+! The file comes from `afile` or from `filename`.
+! The table has the same keys as in [[OneDimQuadratureOpt_:ImportFromToml1]].
+!
+! @note
+! `printToml` is not used by this routine.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_2.F90)
+!   reads `ImportFromToml_test_2.toml`
+!
+! See also: [[OneDimQuadratureOpt_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
                                         printToml)
     CLASS(OneDimQuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to fill
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the table that holds the options
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! an open toml file
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file, used when `afile` is absent
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! not used
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -271,10 +435,19 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-01
 ! summary:  Deallocate the object
+!
+! Resets every option of `obj` to its default value.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/Deallocate_test_1.F90)
+!
+! See also: [[OneDimQuadratureOpt_:Copy]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(OneDimQuadratureOpt_), INTENT(inout) :: obj
+    !! the object to reset
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -285,11 +458,34 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-21
 ! summary: Get the total number of quadrature points
+!
+! Returns the number of quadrature points defined by the options.
+!
+! 1. If `isNips` is true, it returns `nips`.
+! 2. Otherwise it computes the number of points from the order and the
+!    quadrature type.
+!
+! @note
+! Set either the order or the number of points before the call.
+! Setting both is an error in debug builds.
+! @endnote
+!
+! Returns:
+!   ans : INTEGER(I4B) - total number of quadrature points
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/GetTotalQuadraturePoints_test_1.F90)
+!
+! See also: [[OneDimQuadratureOpt_:SetOrder]],
+! [[OneDimQuadratureOpt_:SetNips]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalQuadraturePoints(obj) RESULT(ans)
     CLASS(OneDimQuadratureOpt_), INTENT(IN) :: obj
+    !! the quadrature options
     INTEGER(I4B) :: ans
+    !! total number of quadrature points
   END FUNCTION obj_GetTotalQuadraturePoints
 END INTERFACE
 
@@ -300,11 +496,22 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-21
 ! summary: Set the order of quadrature
+!
+! Sets the order of accuracy of the quadrature.
+! It sets `isOrder` to true and `isNips` to false.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/SetOrder_test_1.F90)
+!
+! See also: [[OneDimQuadratureOpt_:SetNips]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetOrder(obj, order)
     CLASS(OneDimQuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to modify
     INTEGER(I4B), INTENT(IN) :: order
+    !! order of accuracy
   END SUBROUTINE obj_SetOrder
 END INTERFACE
 
@@ -316,15 +523,21 @@ END INTERFACE
 ! date: 2025-11-21
 ! summary: Set the number of quadrature points
 !
-!# Introduction
+! Sets the number of integration points of the quadrature.
+! It sets `isNips` to true and `isOrder` to false.
 !
-! This method sets the number of integration points (nips) for the quadrature.
-! It will set isNips to true and isOrder to false.
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/SetNips_test_1.F90)
+!
+! See also: [[OneDimQuadratureOpt_:SetOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetNips(obj, nips)
     CLASS(OneDimQuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to modify
     INTEGER(I4B), INTENT(IN) :: nips
+    !! number of integration points
   END SUBROUTINE obj_SetNips
 END INTERFACE
 
@@ -335,13 +548,27 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-21
 ! summary: Set the quadrature type
+!
+! Sets the quadrature type and its name.
+! If `alpha`, `beta` or `lambda` is present, it sets that parameter too.
+! Parameters that are absent keep their current values.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/SetQuadratureType_test_1.F90)
+!
+! See also: [[OneDimQuadratureOpt_:SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetQuadratureType( &
     obj, quadratureType, alpha, beta, lambda)
     CLASS(OneDimQuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to modify
     INTEGER(I4B), INTENT(IN) :: quadratureType
+    !! quadrature type
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha, beta, lambda
+    !! `alpha` and `beta` are the Jacobi parameters
+    !! `lambda` is the ultraspherical parameter
   END SUBROUTINE obj_SetQuadratureType
 END INTERFACE
 
@@ -352,11 +579,33 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-21
 ! summary:  Get the quadrature points
+!
+! Computes the quadrature points of `obj` and stores them in `quad`.
+! The quadrature type, `alpha`, `beta`, `lambda` and the reference
+! element coordinates come from `obj`.
+!
+! The number of points is the value of `nips` if `isNips` is true.
+! Otherwise it follows from `order`.
+!
+! @note
+! Before the call, make one of `isOrder` and `isNips` true, not both.
+! Use [[OneDimQuadratureOpt_:SetOrder]] or
+! [[OneDimQuadratureOpt_:SetNips]] for this.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/GetQuadraturePoints_test_1.F90)
+!
+! See also: [[OneDimQuadratureOpt_:GetTotalQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetQuadraturePoints(obj, quad)
     CLASS(OneDimQuadratureOpt_), INTENT(IN) :: obj
+    !! the quadrature options
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
+    !! the quadrature points, `quad%points` has 2 rows
+    !! and one column for each point
   END SUBROUTINE obj_GetQuadraturePoints
 END INTERFACE
 
@@ -367,11 +616,25 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-21
 ! summary:  Get the quadrature order
+!
+! Returns the order of accuracy of the quadrature.
+! If `isOrder` is false, it returns 0, even when you gave `nips`.
+!
+! Returns:
+!   ans : INTEGER(I4B) - the quadrature order, or 0
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/GetQuadratureOrder_test_1.F90)
+!
+! See also: [[OneDimQuadratureOpt_:SetOrder]]
 
 INTERFACE
   MODULE FUNCTION obj_GetQuadratureOrder(obj) RESULT(ans)
     CLASS(OneDimQuadratureOpt_), INTENT(IN) :: obj
+    !! the quadrature options
     INTEGER(I4B) :: ans
+    !! the quadrature order
   END FUNCTION obj_GetQuadratureOrder
 END INTERFACE
 

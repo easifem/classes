@@ -47,33 +47,18 @@ CHARACTER(*), PARAMETER :: modName = "PrismH1FE_Class"
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: PrismH1FE finite element interfaces
+! summary: Abstract base type of the H1 finite elements on a prism
 !
-! Extends AbstractFE_ without introducing additional data components. Inherits
-! the initialization state and basis options and overrides the operations
-! listed below. This type is abstract; use a concrete Lagrange or hierarchical
-! extension. Some declared operations are WIP placeholders and report
-! under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1FE.md.
+! `PrismH1FE_` extends `AbstractFE_`. It adds no data components. It
+! declares the quadrature and interpolation-point bindings of a prism.
 !
-! Examples
+! The type is abstract. Use a concrete extension such as
+! `PrismH1LagrangeFE_`.
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%GetQuadraturePoints(quad)
-! CALL OK(obj%GetTotalQuadraturePoints() > 0_I4B, "Quadrature populated")
-! END PROGRAM main
-!```
+! @note
+! All the bindings declared here are placeholders. They do nothing, and
+! in DEBUG mode they raise an under-development error.
+! @endnote
 !
 TYPE, ABSTRACT, EXTENDS(AbstractFE_) :: PrismH1FE_
 CONTAINS
@@ -103,14 +88,17 @@ END TYPE PrismH1FE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Nullable PrismH1FE pointer wrapper
+! summary: Pointer wrapper for `PrismH1FE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Holds one polymorphic pointer to a `PrismH1FE_` object. The pointer is
+! null at first. Use the wrapper to build arrays of pointers.
+!
+! The wrapper does not own its target. The caller must keep an owning
+! reference and free the target.
 !
 TYPE :: PrismH1FEPointer_
   CLASS(PrismH1FE_), POINTER :: ptr => NULL()
+  !! Pointer to the element object. It is null at first.
 END TYPE PrismH1FEPointer_
 
 !----------------------------------------------------------------------------
@@ -119,40 +107,24 @@ END TYPE PrismH1FEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-05
-! summary: Get Quadrature Points (WIP)
+! summary: Gets the quadrature points of the prism (not implemented)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to return the quadrature points of the prism
+! cell. It is not implemented yet. It does nothing, and in DEBUG mode it
+! raises an under-development error.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%GetQuadraturePoints(quad)
-! CALL OK(obj%GetTotalQuadraturePoints() > 0_I4B, "Quadrature populated")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_BaseGetQuadraturePoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetQuadraturePoints(obj, quad)
     CLASS(PrismH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! The finite element object.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! The quadrature points of the cell. Not changed.
   END SUBROUTINE obj_GetQuadraturePoints
 END INTERFACE
 
@@ -162,33 +134,15 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-05
-! summary: Get Facet Quadrature Points (WIP)
+! summary: Gets the quadrature points of a prism face (not implemented)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to return the quadrature points on one face of
+! the prism. It is not implemented yet. It does nothing, and in DEBUG
+! mode it raises an under-development error.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-! USE BaseType, ONLY: QuadraturePoint_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%GetFacetQuadraturePoints( &
-!   quad=quad, facetQuad=facetQuad, localFaceNumber=1_I4B)
-! CALL OK(GetTotalQuadraturePoints(facetQuad) > 0_I4B, &
-!   "Facet quadrature populated")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_BaseGetFacetQuadraturePoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -196,13 +150,15 @@ INTERFACE
   MODULE SUBROUTINE obj_GetFacetQuadraturePoints(obj, quad, facetQuad, &
                                                  localFaceNumber)
     CLASS(PrismH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! The finite element object.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! The face points in the coordinates of the reference cell.
+    !! Not changed.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
-    !! Corresponding quadrature points in facet reference coordinates.
+    !! The face points in the coordinates of the reference face.
+    !! Not changed.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
+    !! The local face number, counted from one.
   END SUBROUTINE obj_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -212,48 +168,35 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set Quadrature Order (WIP)
+! summary: Sets the quadrature order of the prism (not implemented)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to set the order of the quadrature rule in each
+! reference direction. It is not implemented yet. It does nothing, and in
+! DEBUG mode it raises an under-development error.
+!
+! @note
+! The stored order is not changed. A later `GetParam` call returns the
+! old value.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! INTEGER(I4B) :: orders(3)
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%SetQuadratureOrder(order1=4_I4B)
-! CALL obj%GetParam(quadratureOrder=orders)
-! CALL OK(orders(1) == 4_I4B, "Quadrature order set")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_BaseSetQuadratureOrder_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetQuadratureOrder(obj, order, order1, order2, order3)
     CLASS(PrismH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! The finite element object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order(:)
-    !! Quadrature accuracy array or directional scalar value.
+    !! The quadrature order in each direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order1
-    !! Polynomial degree; scalar or directional input as declared in direction
-    !! 1.
+    !! The quadrature order in direction 1.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order2
-    !! Polynomial degree; scalar or directional input as declared in direction
-    !! 2.
+    !! The quadrature order in direction 2.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order3
-    !! Polynomial degree; scalar or directional input as declared in direction
-    !! 3.
+    !! The quadrature order in direction 3.
   END SUBROUTINE obj_SetQuadratureOrder
 END INTERFACE
 
@@ -263,30 +206,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set Quadrature Type (WIP)
+! summary: Sets the quadrature type of the prism (not implemented)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to set the type of the quadrature rule in each
+! reference direction. It is not implemented yet. It does nothing, and in
+! DEBUG mode it raises an under-development error.
+!
+! @note
+! The stored type is not changed. A later `GetParam` call returns the
+! old value.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! INTEGER(I4B) :: types(3)
-!
-! ! Topology operation is currently a WIP placeholder.
-! CALL obj%SetQuadratureType(quadratureType1=1_I4B)
-! CALL obj%GetParam(quadratureType=types)
-! CALL OK(types(1) == 1_I4B, "Quadrature type set")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_BaseSetQuadratureType_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -294,15 +227,15 @@ INTERFACE
   MODULE SUBROUTINE obj_SetQuadratureType( &
     obj, quadratureType, quadratureType1, quadratureType2, quadratureType3)
     CLASS(PrismH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! The finite element object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
-    !! Quadrature rule type codes by reference direction.
+    !! The quadrature type in each direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType1
-    !! Quadrature rule type codes by reference direction in direction 1.
+    !! The quadrature type in direction 1.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType2
-    !! Quadrature rule type codes by reference direction in direction 2.
+    !! The quadrature type in direction 2.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType3
-    !! Quadrature rule type codes by reference direction in direction 3.
+    !! The quadrature type in direction 3.
   END SUBROUTINE obj_SetQuadratureType
 END INTERFACE
 
@@ -312,35 +245,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-09-05
-! summary: Get Total Interpolation Points (WIP)
+! summary: Returns the number of interpolation points (not implemented)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This function is meant to return the number of interpolation points of
+! a prism. The count depends on the given order and point type. It is
+! not implemented yet. In DEBUG mode it raises an under-development
+! error.
+!
+! @note
+! `ans` is never set, so its value is undefined.
+! @endnote
 !
 ! Returns:
-! ans : INTEGER(I4B) - Number of interpolation points for the requested degree
-! and point type.
+!   ans : INTEGER(I4B) - number of interpolation points
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! INTEGER(I4B) :: count
-!
-! ! Topology operation is currently a WIP placeholder.
-! count = obj%GetTotalInterpolationPoints( &
-!   order=[1_I4B], ipType=[TypeInterpolationOpt%Equidistance])
-! CALL OK(count > 0_I4B, "Interpolation point count")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_BaseGetTotalInterpolationPoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -348,13 +269,14 @@ INTERFACE
   MODULE FUNCTION obj_GetTotalInterpolationPoints( &
     obj, order, ipType) RESULT(ans)
     CLASS(PrismH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! The finite element object.
     INTEGER(I4B), INTENT(IN) :: order(:)
-    !! Polynomial degree; scalar or directional input as declared.
+    !! The polynomial order, one entry per direction.
     INTEGER(I4B), INTENT(IN) :: ipType(:)
-    !! Interpolation point type code; use TypeInterpolationOpt constants.
+    !! The interpolation point type. Use the `TypeInterpolationOpt`
+    !! constants.
     INTEGER(I4B) :: ans
-    !! Number of interpolation points for the requested degree and point type.
+    !! The number of interpolation points.
   END FUNCTION obj_GetTotalInterpolationPoints
 END INTERFACE
 
@@ -364,35 +286,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-05
-! summary: Get Interpolation Points (WIP)
+! summary: Gets the interpolation points of the prism (not implemented)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to return the interpolation points of a prism
+! with the given vertex coordinates. It is not implemented yet. It does
+! nothing, and in DEBUG mode it raises an under-development error.
+!
+! @note
+! `ans`, `nrow` and `ncol` are never set, so their values are undefined.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE PrismH1LagrangeFE_Class, ONLY: FE_ => PrismH1LagrangeFE_
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! REAL(DFP) :: xij(3, 6), points(3, 27)
-! INTEGER(I4B) :: nrow, ncol
-!
-! ! Topology operation is currently a WIP placeholder.
-! xij = 0.0_DFP
-! CALL obj%GetInterpolationPoints(xij=xij, ans=points, &
-!   nrow=nrow, ncol=ncol, order=[1_I4B], &
-!   ipType=[TypeInterpolationOpt%Equidistance])
-! CALL OK(ncol > 0_I4B, "Interpolation coordinates populated")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1LagrangeFE_BaseGetInterpolationPoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -400,25 +306,26 @@ INTERFACE
   MODULE SUBROUTINE obj_GetInterpolationPoints( &
     obj, xij, ans, nrow, ncol, order, ipType, alpha, beta, lambda)
     CLASS(PrismH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! The finite element object.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry-node coordinates; coordinate directions are rows.
+    !! The coordinates of the element nodes. Each column is one node.
     REAL(DFP), INTENT(INOUT) :: ans(:, :)
-    !! Coordinate output; use ans(1:nrow,1:ncol); supply enough buffer space.
+    !! The interpolation points. The data goes in `ans(1:nrow, 1:ncol)`.
     INTEGER(I4B), INTENT(OUT) :: nrow
-    !! Number of active coordinate rows written to ans.
+    !! The number of rows written to `ans`.
     INTEGER(I4B), INTENT(OUT) :: ncol
-    !! Number of active coordinate columns written to ans.
+    !! The number of columns written to `ans`.
     INTEGER(I4B), INTENT(IN) :: order(:)
-    !! Polynomial degree; scalar or directional input as declared.
+    !! The polynomial order, one entry per direction.
     INTEGER(I4B), INTENT(IN) :: ipType(:)
-    !! Interpolation point type code; use TypeInterpolationOpt constants.
+    !! The interpolation point type. Use the `TypeInterpolationOpt`
+    !! constants.
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha(:)
-    !! Jacobi alpha parameters by reference direction.
+    !! The Jacobi parameter alpha, one entry per direction.
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta(:)
-    !! Jacobi beta parameters by reference direction.
+    !! The Jacobi parameter beta, one entry per direction.
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda(:)
-    !! Ultraspherical parameters by reference direction.
+    !! The ultraspherical parameter, one entry per direction.
   END SUBROUTINE obj_GetInterpolationPoints
 END INTERFACE
 

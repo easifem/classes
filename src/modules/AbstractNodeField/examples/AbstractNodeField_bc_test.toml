@@ -1,0 +1,117 @@
+# Common input file for the AbstractNodeField_ tests of the boundary
+# condition methods (the field is a ScalarField_).
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements,
+# six nodes 1 (0,0), 2 (10,0), 3 (10,10), 4 (0,10), 5 (5,0), 6 (5,10).
+# Line 1 is the bottom edge (nodes 1, 5, 2), line 2 the right edge
+# (nodes 2, 3), line 4 the left edge (nodes 4, 1). Point entity i is
+# node i (i = 1, ..., 4). With order 1 Lagrange the DOF number is the
+# node number.
+#
+# Boundary conditions of u:
+#   dirichletBC    : left (line 4, 2 nodes), right (line 2, 2 nodes)
+#   neumannBC      : right (line 2, 2 nodes), bottom (line 1, 3 nodes)
+#   pointNeumannBC : load1 (point 1), load3 (point 3)
+# External Dirichlet BC (extDBC, not part of u):
+#   bottomRight: lines 1 and 2 (nodes 1, 5, 2, 3)
+
+[domain]
+filename = "./meshdata/square_3x2.h5"
+totalMedium = 1
+
+[u]
+name = "u"
+engine = "NATIVE_SERIAL"
+fieldType = "Normal"
+spaceCompo = 1
+timeCompo = 1
+fedofName = "space"
+geofedofName = "geofedof"
+
+[u.geofedof]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+
+[u.space]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+order = 1
+scaleForQuadOrder = 2
+quadOptName = "quadOpt"
+
+[u.space.quadOpt]
+isHomogeneous = true
+quadratureType = "GaussLegendre"
+
+[[u.dirichletBC]]
+name = "left"
+idof = 1
+nodalValueType = "Constant"
+value = 1.0
+[u.dirichletBC.boundary]
+isSelectionByMeshID = true
+[u.dirichletBC.boundary.meshID]
+line = [4]
+
+[[u.dirichletBC]]
+name = "right"
+idof = 1
+nodalValueType = "Constant"
+value = 2.0
+[u.dirichletBC.boundary]
+isSelectionByMeshID = true
+[u.dirichletBC.boundary.meshID]
+line = [2]
+
+[[u.neumannBC]]
+name = "right"
+idof = 1
+nodalValueType = "Constant"
+value = 2.0
+[u.neumannBC.boundary]
+isSelectionByMeshID = true
+[u.neumannBC.boundary.meshID]
+line = [2]
+
+[[u.neumannBC]]
+name = "bottom"
+idof = 1
+nodalValueType = "Constant"
+value = 5.0
+[u.neumannBC.boundary]
+isSelectionByMeshID = true
+[u.neumannBC.boundary.meshID]
+line = [1]
+
+[[u.pointNeumannBC]]
+name = "load1"
+idof = 1
+nodalValueType = "Constant"
+value = 2.0
+[u.pointNeumannBC.boundary]
+isSelectionByMeshID = true
+[u.pointNeumannBC.boundary.meshID]
+point = [1]
+
+[[u.pointNeumannBC]]
+name = "load3"
+idof = 1
+nodalValueType = "Constant"
+value = 4.0
+[u.pointNeumannBC.boundary]
+isSelectionByMeshID = true
+[u.pointNeumannBC.boundary.meshID]
+point = [3]
+
+[[extDBC]]
+name = "bottomRight"
+idof = 1
+nodalValueType = "Constant"
+value = 7.0
+[extDBC.boundary]
+isSelectionByMeshID = true
+[extDBC.boundary.meshID]
+line = [1, 2]

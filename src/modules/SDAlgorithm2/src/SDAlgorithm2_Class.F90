@@ -35,62 +35,74 @@ PUBLIC :: SDAlgorithm2Pointer_
 ! date:  2023-12-24
 ! summary:  Single step semi discrete algorithm for second order systems
 !
-! The object holds the parameters of a single step method (Newmark-beta,
-! HHT-alpha, generalized-alpha, collocation) and the coefficients that a
-! kernel needs to
-! assemble and solve one time step of
+! The object holds the parameters of a single step method and the
+! coefficients of one time step. The methods are Newmark-beta,
+! HHT-alpha, generalized-alpha and collocation. A kernel uses the
+! coefficients to assemble and solve one step of
 ! $M \ddot{u} + C \dot{u} + K u = F$.
 !
-! A method routine (`NewmarkBetaMethod`, `HHTAlphaMethod`,
-! `GeneralizedAlphaMethod`, `CollocationMethod`) or `ImportFromToml` sets
-! only the parameters. The
-! coefficients are computed by `Initiate(dt)`, and they already contain
-! the time step size dt. Call `Initiate` again whenever dt changes. The
-! kernel uses the coefficients as they are:
+! A method routine sets only the parameters. The routines are
+! `NewmarkBetaMethod`, `HHTAlphaMethod`, `GeneralizedAlphaMethod` and
+! `CollocationMethod`. `ImportFromToml` does the same.
+! `Initiate(dt)` then computes the coefficients.
+! They already contain the time step size `dt`.
+! Call `Initiate` again whenever `dt` changes.
 !
-! T   = tanmat(1) M + tanmat(2) C + tanmat(3) K
+! The kernel uses the coefficients as they are.
+! It builds the tangent matrix `T` and the right hand side `RHS`:
+!
+! T = tanmat(1) M + tanmat(2) C + tanmat(3) K
+!
 ! RHS = M (rhs_u1(1) Un + rhs_v1(1) Vn + rhs_a1(1) An)
 !     + C (rhs_u1(2) Un + rhs_v1(2) Vn + rhs_a1(2) An)
 !     + K (rhs_u1(3) Un + rhs_v1(3) Vn + rhs_a1(3) An)
 !     + rhs_f2 F(n+1) + rhs_f1 F(n)
 !
-! where Un, Vn, An are the displacement, velocity and acceleration at tn.
-! After solving T sol = RHS, the state at t(n+1) is
+! Here `Un`, `Vn` and `An` are the displacement, velocity and acceleration
+! at time tn. The kernel solves `T sol = RHS`.
+! The state at time t(n+1) is then:
 !
 ! U = dis(1) Un + dis(2) Vn + dis(3) An + dis(4) sol
+!
 ! V = vel(1) Un + vel(2) Vn + vel(3) An + vel(4) sol
+!
 ! A = acc(1) Un + acc(2) Vn + acc(3) An + acc(4) sol
 !
 ! Newmark-beta and HHT-alpha are special cases of the generalized-alpha
-! method (Chung and Hulbert, 1993)
+! method of Chung and Hulbert (1993). That method writes the balance as
 !
 ! M A(n+1-alphaM) + C V(n+1-alphaF) + K U(n+1-alphaF) = F(n+1-alphaF)
 !
-! with X(n+1-a) = (1-a) X(n+1) + a X(n): Newmark has alphaM = alphaF = 0
-! and HHT has alphaM = 0, alphaF = -alpha. The coefficient of the force
-! is 1 in both forms below, so RHS has the units of force.
+! Here X(n+1-a) = (1-a) X(n+1) + a X(n). Newmark has `alphaM` = `alphaF` = 0.
+! HHT has `alphaM` = 0 and `alphaF` = -alpha.
+! The coefficient of the force is 1 in both forms below.
+! So `RHS` has the units of force.
 !
-! Two forms are available. In the u-form (default, form = "U") the
-! unknown sol is the displacement at t(n+1), and the coefficient of K
-! in T is 1-alphaF. This is the effective stiffness form of the
-! textbooks, for example Newmark gives
-! T = M/(beta dt^2) + gamma C/(beta dt) + K. In the a-form (form = "A")
-! the unknown sol is the acceleration at t(n+1), and the coefficient of
-! M in T is 1-alphaM, for example Newmark gives
-! T = M + gamma dt C + beta dt^2 K.
+! Two forms are available.
+!
+! - In the u-form (default, `form` = "U"), `sol` is the displacement at
+!   t(n+1). The coefficient of K in `T` is 1-alphaF. This is the effective
+!   stiffness form of the textbooks. Newmark gives
+!   T = M/(beta dt^2) + gamma C/(beta dt) + K.
+! - In the a-form (`form` = "A"), `sol` is the acceleration at t(n+1).
+!   The coefficient of M in `T` is 1-alphaM. Newmark gives
+!   T = M + gamma dt C + beta dt^2 K.
 !
 ! Each method writes the balance at the force time
-! t_f = tn + forceTime dt, where forceTime is 1 for Newmark, 1-alphaF for
-! HHT and generalized-alpha, and theta for collocation. The force of that
-! balance is obtained in one of two ways (forceEvaluation):
+! `t_f` = tn + `forceTime` `dt`. The value of `forceTime` is 1 for Newmark
+! and 1-alphaF for HHT and generalized-alpha. It is `theta` for collocation.
+! The kernel gets the force of that balance in one of two ways.
+! The choice is `forceEvaluation`:
 !
-! - "I", interpolate (default): F(t_f) = (1-forceTime) F(n) +
-!   forceTime F(n+1), so rhs_f1 = 1-forceTime and rhs_f2 = forceTime.
+! - "I" interpolates the force (default).
+!   It gives F(t_f) = (1-forceTime) F(n) + forceTime F(n+1).
+!   So `rhs_f1` = 1-forceTime and `rhs_f2` = forceTime.
 !   The kernel needs only the forces at tn and t(n+1).
-! - "E", evaluate: the kernel evaluates the force at t_f (see
-!   GetForceTime) and passes it as F(n+1); rhs_f1 = 0 and rhs_f2 = 1.
+! - "E" evaluates the force. The kernel evaluates it at `t_f`, using
+!   `GetForceTime`, and passes it as F(n+1). Then `rhs_f1` = 0 and
+!   `rhs_f2` = 1.
 !
-! Both are equal when the force is linear in time inside the step.
+! Both ways agree when the force is linear in time inside the step.
 ! Dirichlet values are always given at t(n+1).
 
 TYPE :: SDAlgorithm2_
@@ -215,8 +227,16 @@ END TYPE SDAlgorithm2_
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-14
+! summary: Pointer to an SDAlgorithm2_ object
+!
+! The type wraps a pointer to [[SDAlgorithm2_]]. Use it to build arrays
+! of pointers to algorithm objects.
+
 TYPE SDAlgorithm2Pointer_
   TYPE(SDAlgorithm2_), POINTER :: ptr => NULL()
+  !! pointer to the algorithm object, null by default
 END TYPE SDAlgorithm2Pointer_
 
 !----------------------------------------------------------------------------
@@ -227,12 +247,21 @@ END TYPE SDAlgorithm2Pointer_
 ! date: 2025-11-06
 ! summary: Set the parameters of Newmark-beta method
 !
-! The routine resets the object and stores beta, gamma and the form. It
-! does not compute the coefficients; call `Initiate(dt)` afterwards.
+! Selects the Newmark-beta method and stores its parameters `beta` and
+! `gamma`.
 !
-! In the u-form, `Initiate(dt)` gives, with h = dt,
-! tanmat = (1/(beta h^2), gamma/(beta h), 1). In the a-form it gives
-! tanmat = (1, gamma h, beta h^2).
+! The routine first resets the object to its defaults. This also resets
+! the force evaluation to `"I"` (interpolate). Then it stores the method
+! parameters. The coefficients are not computed here.
+!
+! @note
+! Call `Initiate(dt)` afterwards. Until then, `IsInitiated` returns
+! `.FALSE.`.
+! @endnote
+!
+! With `h = dt`, `Initiate(dt)` gives these tangent coefficients.
+! In the u-form, `tanmat = (1/(beta h^2), gamma/(beta h), 1)`.
+! In the a-form, `tanmat = (1, gamma h, beta h^2)`.
 !
 ! Changes:
 !   - 2026-11-12: Only sets parameters; added form. Coefficients are
@@ -240,22 +269,7 @@ END TYPE SDAlgorithm2Pointer_
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE SDAlgorithm2_Class, ONLY: SDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(SDAlgorithm2_) :: obj
-!
-! CALL obj%NewmarkBetaMethod(beta=0.25_DFP, gamma=0.5_DFP)
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(ABS(obj%tanmat(1) - 400.0_DFP) .LT. 1.0E-10_DFP, "tanmat(1)")
-!
-! END PROGRAM main
-!```
-!
+! - [test 1](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_Initiate]]
@@ -265,11 +279,11 @@ INTERFACE
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta
-    !! Default is 0.25
+    !! Newmark `beta`, default is 0.25
     REAL(DFP), OPTIONAL, INTENT(IN) :: gamma
-    !! Default is 0.5
+    !! Newmark `gamma`, default is 0.5
     CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
-    !! "U" (default) or "A"
+    !! `"U"` (default) or `"A"`, only the first letter is used
   END SUBROUTINE obj_NewmarkBetaMethod
 END INTERFACE
 
@@ -281,12 +295,26 @@ END INTERFACE
 ! date: 2025-11-06
 ! summary:  Set the parameters of Hilber-Hughes-Taylor alpha method
 !
-! The routine resets the object and stores the parameters and the form.
-! It does not compute the coefficients; call `Initiate(dt)` afterwards.
-! The method solves
-! M A(n+1) + (1+alpha) (C V(n+1) + K U(n+1)) - alpha (C Vn + K Un) = F
-! with -1/3 <= alpha <= 0. It is the generalized-alpha method with
-! alphaM = 0 and alphaF = -alpha, which are the stored parameters.
+! Selects the Hilber-Hughes-Taylor (HHT) alpha method and stores its
+! parameters.
+!
+! The method solves this balance at each step.
+!
+! `M A(n+1) + (1+alpha) (C V(n+1) + K U(n+1))`
+! `- alpha (C Vn + K Un) = F`
+!
+! The usual range is `-1/3 <= alpha <= 0`. The routine does not check it.
+! The method is the generalized-alpha method with `alphaM = 0` and
+! `alphaF = -alpha`. These two values are the ones stored in `obj`.
+!
+! The routine first resets the object to its defaults. This also resets
+! the force evaluation to `"I"` (interpolate). The coefficients are not
+! computed here.
+!
+! @note
+! Call `Initiate(dt)` afterwards. Until then, `IsInitiated` returns
+! `.FALSE.`.
+! @endnote
 !
 ! Changes:
 !   - 2026-11-12: Only sets parameters; added form. Coefficients are
@@ -295,39 +323,23 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE SDAlgorithm2_Class, ONLY: SDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(SDAlgorithm2_) :: obj
-!
-! CALL obj%HHTAlphaMethod(alpha=-0.1_DFP)
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(ABS(obj%tanmat(3) - 0.9_DFP) .LT. 1.0E-10_DFP, "tanmat(3)")
-!
-! END PROGRAM main
-!```
-!
+! - [test 1](|classes|SDAlgorithm2/examples/HHTAlphaMethod_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
-! - [test 1](|classes|SDAlgorithm2/examples/GeneralizedAlphaMethod_test_1.F90)
 !
-! See also: [[obj_Initiate]]
+! See also: [[obj_Initiate]], [[obj_GeneralizedAlphaMethod]]
 
 INTERFACE
   MODULE SUBROUTINE obj_HHTAlphaMethod(obj, alpha, beta, gamma, FORM)
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
-    !! Default -0.30
+    !! HHT `alpha`, default is -0.3
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta
-    !! Default is (1-alpha)**2/4
+    !! Newmark `beta`, default is `(1-alpha)**2/4`
     REAL(DFP), OPTIONAL, INTENT(IN) :: gamma
-    !! Default is (1-2alpha)/2
+    !! Newmark `gamma`, default is `(1-2*alpha)/2`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
-    !! "U" (default) or "A"
+    !! `"U"` (default) or `"A"`, only the first letter is used
   END SUBROUTINE obj_HHTAlphaMethod
 END INTERFACE
 
@@ -339,20 +351,42 @@ END INTERFACE
 ! date: 2026-11-12
 ! summary:  Set the parameters of generalized-alpha method
 !
-! The routine resets the object and stores the parameters and the form
-! of the generalized-alpha method (Chung and Hulbert, 1993)
-! M A(n+1-alphaM) + C V(n+1-alphaF) + K U(n+1-alphaF) = F(n+1-alphaF),
-! where X(n+1-a) = (1-a) X(n+1) + a X(n). It does not compute the
-! coefficients; call `Initiate(dt)` afterwards.
+! Selects the generalized-alpha method (Chung and Hulbert, 1993) and
+! stores its parameters.
 !
-! By default the parameters are the optimal ones for the spectral radius
-! rhoInf at infinite frequency (rhoInf = 1: no dissipation, rhoInf = 0:
-! maximal dissipation). A given alphaM or alphaF replaces the optimal
-! value, and beta and gamma, if not given, follow the second order
-! accuracy condition with the final alphaM and alphaF. The method is
-! unconditionally stable for alphaM <= alphaF <= 1/2 with these beta and
-! gamma. Special cases are Newmark (alphaM = alphaF = 0), HHT-alpha
-! (alphaM = 0, alphaF = -alpha) and WBZ-alpha (alphaF = 0).
+! The method solves this balance at each step.
+!
+! `M A(n+1-alphaM) + C V(n+1-alphaF) + K U(n+1-alphaF)`
+! `= F(n+1-alphaF)`
+!
+! Here `X(n+1-a) = (1-a) X(n+1) + a X(n)`.
+!
+! By default the routine uses the optimal parameters for the spectral
+! radius `rhoInf` at infinite frequency. With `rhoInf = 1` there is no
+! dissipation. With `rhoInf = 0` the dissipation is maximal.
+!
+! You can replace `alphaM` or `alphaF` with your own value. If you do
+! not give `beta` and `gamma`, the routine computes them from the final
+! `alphaM` and `alphaF`. This keeps the method second order accurate.
+! With these `beta` and `gamma`, the method is unconditionally stable for
+! `alphaM <= alphaF <= 1/2`.
+!
+! Special cases are Newmark (`alphaM = alphaF = 0`), HHT-alpha
+! (`alphaM = 0`, `alphaF = -alpha`) and WBZ-alpha (`alphaF = 0`).
+!
+! The routine first resets the object to its defaults. This also resets
+! the force evaluation to `"I"` (interpolate). The coefficients are not
+! computed here.
+!
+! @note
+! Call `Initiate(dt)` afterwards. Until then, `IsInitiated` returns
+! `.FALSE.`.
+! @endnote
+!
+! @note
+! In debug builds the routine checks `0 <= rhoInf <= 1` and
+! `alphaM < 1`, `alphaF < 1`.
+! @endnote
 !
 ! Formula:
 !   $$ \alpha_m = \frac{2\rho_\infty - 1}{\rho_\infty + 1}, \quad
@@ -361,25 +395,6 @@ END INTERFACE
 !      \beta = \frac{1}{4} (1 - \alpha_m + \alpha_f)^2 $$
 !
 ! Examples
-!
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE SDAlgorithm2_Class, ONLY: SDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(SDAlgorithm2_) :: obj
-!
-! CALL obj%GeneralizedAlphaMethod(rhoInf=0.5_DFP)
-! CALL OK(ABS(obj%alphaM) .LT. 1.0E-10_DFP, "alphaM = 0 for rhoInf = 0.5")
-! CALL OK(ABS(obj%alphaF - 1.0_DFP / 3.0_DFP) .LT. 1.0E-10_DFP, "alphaF")
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(ABS(obj%GetForceTime(0.0_DFP) - 0.2_DFP / 3.0_DFP) &
-!         .LT. 1.0E-10_DFP, "force time")
-!
-! END PROGRAM main
-!```
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/GeneralizedAlphaMethod_test_1.F90)
 !
@@ -391,18 +406,18 @@ INTERFACE
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     REAL(DFP), OPTIONAL, INTENT(IN) :: rhoInf
-    !! spectral radius at infinite frequency, 0 <= rhoInf <= 1,
+    !! spectral radius at infinite frequency, `0 <= rhoInf <= 1`,
     !! default is 0.8
     REAL(DFP), OPTIONAL, INTENT(IN) :: alphaM
-    !! Default is (2 rhoInf - 1)/(rhoInf + 1)
+    !! default is `(2*rhoInf - 1)/(rhoInf + 1)`
     REAL(DFP), OPTIONAL, INTENT(IN) :: alphaF
-    !! Default is rhoInf/(rhoInf + 1)
+    !! default is `rhoInf/(rhoInf + 1)`
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta
-    !! Default is (1 - alphaM + alphaF)**2/4
+    !! default is `(1 - alphaM + alphaF)**2/4`
     REAL(DFP), OPTIONAL, INTENT(IN) :: gamma
-    !! Default is 1/2 - alphaM + alphaF
+    !! default is `1/2 - alphaM + alphaF`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
-    !! "U" (default) or "A"
+    !! `"U"` (default) or `"A"`, only the first letter is used
   END SUBROUTINE obj_GeneralizedAlphaMethod
 END INTERFACE
 
@@ -414,10 +429,25 @@ END INTERFACE
 ! date: 2025-11-06
 ! summary:  Set the parameters of collocation method
 !
-! The routine resets the object and stores beta, gamma, theta and the
-! form. It does not compute the coefficients; call `Initiate(dt)`
-! afterwards. The system is solved at t(n) + theta dt with the Newmark
-! relations, and the acceleration at t(n+1) is interpolated linearly.
+! Selects the collocation method and stores its parameters `beta`,
+! `gamma` and `theta`. The defaults give the Wilson-theta method.
+!
+! The method writes the balance at `tn + theta dt`. It uses the Newmark
+! relations over the step `theta dt`. Then it interpolates the
+! acceleration linearly to `t(n+1)`.
+!
+! The routine first resets the object to its defaults. This also resets
+! the force evaluation to `"I"` (interpolate). The coefficients are not
+! computed here.
+!
+! @note
+! Call `Initiate(dt)` afterwards. Until then, `IsInitiated` returns
+! `.FALSE.`.
+! @endnote
+!
+! @note
+! `theta` must not be zero. In debug builds, `Initiate` checks it.
+! @endnote
 !
 ! Changes:
 !   - 2026-11-12: Only sets parameters; added form. Coefficients are
@@ -425,22 +455,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE SDAlgorithm2_Class, ONLY: SDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(SDAlgorithm2_) :: obj
-!
-! CALL obj%CollocationMethod(theta=1.4_DFP)
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(ABS(obj%tanmat(3) - 1.0_DFP) .LT. 1.0E-10_DFP, "tanmat(3)")
-!
-! END PROGRAM main
-!```
-!
+! - [test 1](|classes|SDAlgorithm2/examples/CollocationMethod_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_Initiate]]
@@ -450,13 +465,13 @@ INTERFACE
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta
-    !! Default is 1/6
+    !! Newmark `beta`, default is 1/6
     REAL(DFP), OPTIONAL, INTENT(IN) :: gamma
-    !! Default is 0.50
+    !! Newmark `gamma`, default is 0.5
     REAL(DFP), OPTIONAL, INTENT(IN) :: theta
-    !! Default is 1.4 (Wilson theta)
+    !! collocation `theta`, default is 1.4 (Wilson theta)
     CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
-    !! "U" (default) or "A"
+    !! `"U"` (default) or `"A"`, only the first letter is used
   END SUBROUTINE obj_CollocationMethod
 END INTERFACE
 
@@ -468,35 +483,40 @@ END INTERFACE
 ! date: 2026-11-12
 ! summary: Compute the coefficients for a time step size
 !
-! The routine computes all coefficients (tanmat, rhs_*, dis, vel, acc,
-! initialGuess) from the stored parameters, the method name and the
-! form. The coefficients contain dt, so the kernel does not multiply
-! them by dt. Call it again whenever dt or a parameter changes. It also
-! sets forceTime (1 for Newmark, 1-alphaF for HHT and generalized-alpha,
-! theta for collocation) and the force weights rhs_f1, rhs_f2 from
-! forceEvaluation.
+! Computes the coefficients of the method for the time step size `dt`.
+!
+! The routine does these steps.
+!
+! 1. It computes `tanmat`, `rhs_u1`, `rhs_v1`, `rhs_a1`, `dis`, `vel`,
+!    `acc` and `initialGuess`. It uses the stored parameters, the method
+!    name and the form.
+! 2. It sets `forceTime` to `theta * (1 - alphaF)`. This is 1 for
+!    Newmark, `1-alphaF` for HHT and generalized-alpha, and `theta`
+!    for collocation.
+! 3. It sets the force weights `rhs_f1` and `rhs_f2`. With
+!    interpolation, they are `1 - forceTime` and `forceTime`. With
+!    evaluation, they are 0 and 1.
+! 4. It stores `dt` and marks the object as initiated.
+!
+! The coefficients already contain `dt`. The kernel does not multiply
+! them by `dt`.
+!
+! @note
+! Call `Initiate` again whenever `dt`, a method parameter, the form or
+! the force evaluation changes.
+! @endnote
+!
+! @note
+! In debug builds the routine checks that `dt > 0`, that `theta` is not
+! zero, and that `beta` is not zero in the u-form.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE SDAlgorithm2_Class, ONLY: SDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(SDAlgorithm2_) :: obj
-!
-! CALL obj%NewmarkBetaMethod(form="A")
-! CALL OK(.NOT. obj%IsInitiated(), "not initiated")
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(obj%IsInitiated(), "initiated")
-! CALL OK(ABS(obj%tanmat(3) - 0.0025_DFP) .LT. 1.0E-10_DFP, "tanmat(3)")
-!
-! END PROGRAM main
-!```
-!
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 1](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_1.F90)
+! - [test 1](|classes|SDAlgorithm2/examples/HHTAlphaMethod_test_1.F90)
+! - [test 1](|classes|SDAlgorithm2/examples/CollocationMethod_test_1.F90)
 !
 ! See also: [[obj_IsInitiated]]
 
@@ -505,7 +525,7 @@ INTERFACE
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     REAL(DFP), INTENT(IN) :: dt
-    !! time step size, dt > 0
+    !! time step size, `dt > 0`
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -517,30 +537,18 @@ END INTERFACE
 ! date: 2026-11-12
 ! summary: Returns true if the coefficients are computed
 !
+! Tells whether the coefficients are up to date.
+!
+! The answer is true after `Initiate`. It becomes false after a method
+! routine, `SetForm`, `SetForceEvaluation` or `Deallocate`.
+!
 ! Returns:
-!   ans : LOGICAL(LGT) - true after Initiate, false after a method
-!   routine, SetForm or Deallocate
+!   ans : LOGICAL(LGT) - true if the object is initiated
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE SDAlgorithm2_Class, ONLY: SDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(SDAlgorithm2_) :: obj
-!
-! CALL obj%NewmarkBetaMethod()
-! CALL OK(.NOT. obj%IsInitiated(), "not initiated")
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(obj%IsInitiated(), "initiated")
-!
-! END PROGRAM main
-!```
-!
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 1](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_1.F90)
 !
 ! See also: [[obj_Initiate]]
 
@@ -561,28 +569,22 @@ END INTERFACE
 ! date: 2026-11-12
 ! summary: Select the u-form or the a-form
 !
-! The routine stores the form ("U" or "A", case insensitive) and marks
-! the object as not initiated, so `Initiate(dt)` must be called again.
+! Selects the form of the algorithm.
+!
+! In the u-form, the unknown of the step is the displacement. In the
+! a-form, the unknown is the acceleration.
+!
+! The routine uses only the first letter of `FORM`, in upper or lower
+! case. It marks the object as not initiated.
+!
+! @note
+! Call `Initiate(dt)` again after `SetForm`.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE SDAlgorithm2_Class, ONLY: SDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(SDAlgorithm2_) :: obj
-!
-! CALL obj%NewmarkBetaMethod()
-! CALL obj%SetForm("a")
-! CALL OK(obj%GetForm() .EQ. "A", "GetForm")
-!
-! END PROGRAM main
-!```
-!
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 1](|classes|SDAlgorithm2/examples/GetForceTime_test_1.F90)
 !
 ! See also: [[obj_GetForm]]
 
@@ -591,7 +593,8 @@ INTERFACE
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     CHARACTER(*), INTENT(IN) :: FORM
-    !! "U" or "A"
+    !! `"U"` or `"A"`, only the first letter is used. In debug builds,
+    !! any other letter raises an error.
   END SUBROUTINE obj_SetForm
 END INTERFACE
 
@@ -603,27 +606,18 @@ END INTERFACE
 ! date: 2026-11-12
 ! summary: Get the form
 !
+! Returns the form of the algorithm.
+!
+! The default form is `"U"`.
+!
 ! Returns:
-!   ans : CHARACTER(1) - "U" if displacement is the unknown, "A" if
-!   acceleration is the unknown
+!   ans : CHARACTER(1) - `"U"` if the displacement is the unknown,
+!   `"A"` if the acceleration is the unknown
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE SDAlgorithm2_Class, ONLY: SDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(SDAlgorithm2_) :: obj
-!
-! CALL obj%NewmarkBetaMethod()
-! CALL OK(obj%GetForm() .EQ. "U", "default form")
-!
-! END PROGRAM main
-!```
-!
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 1](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_1.F90)
 !
 ! See also: [[obj_SetForm]]
 
@@ -644,39 +638,34 @@ END INTERFACE
 ! date: 2026-11-12
 ! summary: Select how the force of the balance is obtained
 !
-! The routine stores the option ("interpolate" or "evaluate"; only the
-! first letter is used, case insensitive) and marks the object as not
-! initiated, so `Initiate(dt)` must be called again. With interpolate,
-! the kernel passes the forces at tn and t(n+1), and the weights are
-! rhs_f1 = 1-forceTime and rhs_f2 = forceTime. With evaluate, the kernel
-! passes the force at `GetForceTime(tn)` as F(n+1), and the weights are
-! rhs_f1 = 0 and rhs_f2 = 1.
+! Selects how the kernel gets the force of the balance.
+!
+! Each method writes the balance at the force time. The force at that
+! time can be obtained in two ways.
+!
+! - Interpolate (default). The kernel passes the forces at `tn` and
+!   `t(n+1)`. The weights are `rhs_f1 = 1 - forceTime` and
+!   `rhs_f2 = forceTime`.
+! - Evaluate. The kernel evaluates the force at the force time and
+!   passes it as the force at `t(n+1)`. The weights are `rhs_f1 = 0` and
+!   `rhs_f2 = 1`. Use `GetForceTime` to get the force time.
+!
+! The routine uses only the first letter of `option`, in upper or lower
+! case. It marks the object as not initiated.
+!
+! @note
+! Call `Initiate(dt)` again after `SetForceEvaluation`.
+! @endnote
+!
+! @note
+! The method routines (`NewmarkBetaMethod` and the others) reset the
+! option to interpolate. Call `SetForceEvaluation` after them.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE SDAlgorithm2_Class, ONLY: SDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(SDAlgorithm2_) :: obj
-!
-! CALL obj%HHTAlphaMethod(alpha=-0.1_DFP)
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(ABS(obj%rhs_f1 - 0.1_DFP) .LT. 1.0E-10_DFP, "interpolate f1")
-! CALL OK(ABS(obj%rhs_f2 - 0.9_DFP) .LT. 1.0E-10_DFP, "interpolate f2")
-!
-! CALL obj%SetForceEvaluation("evaluate")
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(obj%GetForceEvaluation() .EQ. "E", "GetForceEvaluation")
-! CALL OK(ABS(obj%rhs_f2 - 1.0_DFP) .LT. 1.0E-10_DFP, "evaluate f2")
-!
-! END PROGRAM main
-!```
-!
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 1](|classes|SDAlgorithm2/examples/GetForceTime_test_1.F90)
 !
 ! See also: [[obj_GetForceTime]], [[obj_GetForceEvaluation]]
 
@@ -685,7 +674,8 @@ INTERFACE
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     CHARACTER(*), INTENT(IN) :: option
-    !! "interpolate" or "evaluate"
+    !! `"interpolate"` or `"evaluate"`, only the first letter is used.
+    !! In debug builds, any other letter raises an error.
   END SUBROUTINE obj_SetForceEvaluation
 END INTERFACE
 
@@ -697,24 +687,14 @@ END INTERFACE
 ! date: 2026-11-12
 ! summary: Get how the force of the balance is obtained
 !
+! Returns how the kernel gets the force of the balance.
+!
+! The default is `"I"`.
+!
 ! Returns:
-!   ans : CHARACTER(1) - "I" for interpolate, "E" for evaluate
+!   ans : CHARACTER(1) - `"I"` for interpolate, `"E"` for evaluate
 !
 ! Examples
-!
-!```fortran
-! PROGRAM main
-! USE SDAlgorithm2_Class, ONLY: SDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(SDAlgorithm2_) :: obj
-!
-! CALL obj%NewmarkBetaMethod()
-! CALL OK(obj%GetForceEvaluation() .EQ. "I", "default is interpolate")
-!
-! END PROGRAM main
-!```
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/ImportFromToml_test_1.F90)
@@ -738,36 +718,27 @@ END INTERFACE
 ! date: 2026-11-12
 ! summary: Get the time at which the force of the balance is evaluated
 !
-! The routine returns t + forceTime dt, where t is the time tn at the
-! start of the step and dt is the time step size of the last Initiate.
-! forceTime is 1 for Newmark, 1-alphaF for HHT and generalized-alpha,
-! and theta for collocation.
-! A kernel that uses forceEvaluation = "evaluate" evaluates its loads at
-! this time. The object must be initiated.
+! The routine returns `t + forceTime * dt`. Here `t` is the time tn at the
+! start of the step. The value `dt` is the time step size of the last
+! `Initiate`.
+!
+! The value of `forceTime` is 1 for Newmark and 1-alphaF for HHT and
+! generalized-alpha. It is `theta` for collocation.
+!
+! A kernel that uses `forceEvaluation = "E"` evaluates its loads at this
+! time.
+!
+! @note
+! The object must be initiated. In debug mode, the routine raises an
+! error otherwise.
+! @endnote
 !
 ! Returns:
-!   ans : REAL(DFP) - force time tn + forceTime dt
+!   ans : REAL(DFP) - force time `t + forceTime * dt`
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE SDAlgorithm2_Class, ONLY: SDAlgorithm2_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(SDAlgorithm2_) :: obj
-!
-! CALL obj%HHTAlphaMethod(alpha=-0.1_DFP)
-! CALL obj%Initiate(dt=0.1_DFP)
-! CALL OK(ABS(obj%GetForceTime(1.0_DFP) - 1.09_DFP) .LT. 1.0E-10_DFP, &
-!         "force time of HHT")
-!
-! END PROGRAM main
-!```
-!
-! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 1](|classes|SDAlgorithm2/examples/GetForceTime_test_1.F90)
 !
 ! See also: [[obj_SetForceEvaluation]]
 
@@ -790,7 +761,8 @@ END INTERFACE
 ! date: 2025-11-06
 ! summary: Set the parameters of Houbolt method
 !
-! The routine is under development. In debug mode it raises an error.
+! The routine is under development. It does not set any parameter.
+! In debug mode, it raises an error.
 
 INTERFACE
   MODULE SUBROUTINE obj_HouboltMethod(obj)
@@ -808,8 +780,8 @@ END INTERFACE
 ! summary: Set the zero flags from the coefficients
 !
 ! The routine sets each `*_zero` flag to true where the matching
-! coefficient is zero. A kernel can skip the terms with a zero
-! coefficient. `Initiate` calls it.
+! coefficient is zero. A kernel can then skip the terms with a zero
+! coefficient. `Initiate` calls this routine.
 !
 ! Examples
 !
@@ -832,8 +804,8 @@ END INTERFACE
 ! date: 2025-11-06
 ! summary: Display the content
 !
-! The routine displays the parameters, the coefficients and their zero
-! flags.
+! The routine prints `msg`. Then it prints the parameters, the
+! coefficients and their zero flags.
 !
 ! Examples
 !
@@ -860,7 +832,7 @@ END INTERFACE
 !
 ! The routine sets the parameters to the defaults of the Newmark-beta
 ! method. It sets the coefficients to zero and all zero flags to true.
-! It marks the object as not initiated.
+! It also marks the object as not initiated.
 !
 ! Examples
 !
@@ -881,20 +853,28 @@ END INTERFACE
 ! date: 2025-11-06
 ! summary: Import data from toml table
 !
-! The table gives `methodName` (default NEWM; only the first four letters
-! are used, case insensitive), an optional `form` ("U" default or "A"),
-! an optional `forceEvaluation` ("interpolate" default or "evaluate"),
-! an optional `dt` and a sub table named after `methodName` with the
+! The routine first resets the object. Then it reads these keys from the
+! table:
+!
+! - `methodName`: the default is "NEWM". Only the first four letters
+!   count, and case does not matter.
+! - `form`: "U" (default) or "A".
+! - `forceEvaluation`: "interpolate" (default) or "evaluate".
+! - `dt`: optional time step size.
+!
+! The table also holds a sub table named after `methodName`. It gives the
 ! parameters of the method:
 !
-! - Newmark ("Newmark" or "Trapezoidal"): beta, gamma
-! - HHT-alpha ("HHTAlpha"): alpha, beta, gamma
-! - generalized-alpha ("GeneralizedAlpha"): rhoInf, alphaM, alphaF,
-!   beta, gamma
-! - collocation ("Collocation"): beta, gamma, theta
+! - Newmark ("Newmark" or "Trapezoidal"): `beta`, `gamma`
+! - HHT-alpha ("HHTAlpha"): `alpha`, `beta`, `gamma`
+! - generalized-alpha ("GeneralizedAlpha"): `rhoInf`, `alphaM`, `alphaF`,
+!   `beta`, `gamma`
+! - collocation ("Collocation"): `beta`, `gamma`, `theta`
 !
-! A missing parameter takes the default of the method routine. If `dt`
-! is given, `Initiate(dt)` is called; otherwise the kernel must call it.
+! A missing parameter takes the default of the method routine.
+!
+! If the table has `dt`, the routine calls `Initiate(dt)`. Otherwise the
+! kernel must call `Initiate` before it uses the coefficients.
 !
 ! ```toml
 ! [timeIntegration]
@@ -907,13 +887,15 @@ END INTERFACE
 ! ```
 !
 ! Changes:
-!   - 2026-11-12: Added form, forceEvaluation and dt keys. Removed user
-!     defined coefficient tables; an unknown methodName is an error.
+!   - 2026-11-12: Added `form`, `forceEvaluation` and `dt` keys. Removed
+!     user defined coefficient tables. An unknown `methodName` is an
+!     error in debug mode.
 !   - 2026-11-12: Added generalized-alpha method.
 !
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|SDAlgorithm2/examples/ImportFromToml_test_2.F90)
 !
 ! See also: [[obj_Initiate]]
 
@@ -934,12 +916,13 @@ END INTERFACE
 ! date: 2023-11-08
 ! summary: Import parameters from a toml file
 !
-! The routine reads the toml file, finds the table `tomlName`, and calls
-! [[obj_ImportFromToml1]] with it.
+! The routine reads the toml file and finds the table `tomlName`.
+! It then passes that table to [[obj_ImportFromToml1]].
 !
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|SDAlgorithm2/examples/ImportFromToml_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &

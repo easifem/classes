@@ -47,16 +47,22 @@ PUBLIC :: TriangleH1DGLagrangeFEPointer
 ! date: 2026-10-29
 ! summary: Broken H1 spaces on triangle for Lagrange polynomials
 !
-! Extends TriangleH1LagrangeFE_ without introducing additional
-! data components.
-! Most of the methods are Inherited from [[TriangleH1LagrangeFE_]]
+! Lagrange finite element on a triangle for discontinuous Galerkin (DG)
+! methods. Neighbouring elements need not share values on their facets.
+!
+! The type extends [[TriangleH1LagrangeFE_]] and adds no components.
+! It inherits all methods from that type, except the two below.
+! Both methods ignore the orientation of the element, because DG
+! elements need none.
 !
 TYPE, EXTENDS(TriangleH1LagrangeFE_) :: TriangleH1DGLagrangeFE_
 CONTAINS
   ! Deferred methods from TriangleH1DGFE_
   !@Methods
   PROCEDURE, PUBLIC, PASS(obj) :: FixOrientOfNptrs => obj_FixOrientOfNptrs
+  !! Does nothing: the connectivity is not reordered.
   PROCEDURE, PUBLIC, PASS(obj) :: SetOrientation => obj_SetOrientation
+  !! Sets all orientation data to one.
   ! Deferred methods from AbstractFE_
   !@Methods
 END TYPE TriangleH1DGLagrangeFE_
@@ -69,12 +75,16 @@ END TYPE TriangleH1DGLagrangeFE_
 ! date: 2026-10-31
 ! summary: Nullable TriangleH1DGLagrangeFE pointer wrapper
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Holds a pointer to a [[TriangleH1DGLagrangeFE_]] object. Use it to
+! build arrays of element pointers.
+!
+! The pointer `ptr` is null at the start. The wrapper does not own its
+! target. Keep another reference to the target, so that you can
+! deallocate it.
 !
 TYPE :: TriangleH1DGLagrangeFEPointer_
   CLASS(TriangleH1DGLagrangeFE_), POINTER :: ptr => NULL()
+  !! Pointer to the finite element object; null by default.
 END TYPE TriangleH1DGLagrangeFEPointer_
 
 !----------------------------------------------------------------------------
@@ -83,37 +93,22 @@ END TYPE TriangleH1DGLagrangeFEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-31
-! summary: Allocate an uninitialized finite element target
+! summary: Allocate an uninitialized `TriangleH1DGLagrangeFE_` object
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new `TriangleH1DGLagrangeFE_` object and returns a
+! pointer to it. The routine does not call `Initiate`.
+!
+! You own the new object. When you finish, call its `DEALLOCATE`
+! binding, then deallocate the pointer with the intrinsic `DEALLOCATE`.
 !
 ! Returns:
-! ans : TYPE(TriangleH1DGLagrangeFE_) - Allocated finite element target
-! returned to the caller.
+!   ans : `TYPE(TriangleH1DGLagrangeFE_)` - pointer to the new object
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE TriangleH1DGLagrangeFE_Class, ONLY: &
-! FE_ => TriangleH1DGLagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE TriangleH1DGLagrangeFE_Class, ONLY: &
-!   NewFE => TriangleH1DGLagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - [test 1](|classes|H1FE/examples/Triangle/FixOrientOfNptrs_test_1.F90)
 !
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[TriangleH1DGLagrangeFE_]]
 
 INTERFACE TriangleH1DGLagrangeFEPointer
   MODULE FUNCTION obj_TriangleH1DGLagrangeFEPointer1() RESULT(ans)
@@ -128,10 +123,16 @@ END INTERFACE TriangleH1DGLagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-18
-! summary: Do not reorder connectivity
+! summary: Leave the connectivity unchanged
 !
-! We do not need reodering in case of DG. So we are overloading this method.
-! This method does nothing.
+! Does nothing. A DG element needs no reordering of its connectivity.
+! The type overrides this method from [[TriangleH1FE_]] for that reason.
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Triangle/FixOrientOfNptrs_test_1.F90)
+!
+! See also: [[TriangleH1FE_:FixOrientOfNptrs]]
 
 INTERFACE
   MODULE SUBROUTINE obj_FixOrientOfNptrs(obj, nptrs, tsize)
@@ -150,34 +151,42 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-31
-! summary: We do not need orientation in DG.
+! summary: Set all orientation data to one
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG
-! vikaWe do not need orientation in DG.
+! Stores the value one as the orientation of the cell, of every face
+! and of every edge. A DG element needs no orientation.
+! The type overrides this method from [[TriangleH1FE_]] for that reason.
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG. That is why this routine
-! overloads this method from [[TriangleH1FE_]].
+! @note
+! The routine ignores all arguments. The values you pass are not
+! stored.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Triangle/FixOrientOfNptrs_test_1.F90)
+!
+! See also: [[TriangleH1FE_:SetOrientation]]
+
 INTERFACE
   MODULE SUBROUTINE obj_SetOrientation( &
     obj, cellOrient, faceOrient, edgeOrient, tCell, tFace, tEdge, errCheck)
     CLASS(TriangleH1DGLagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
-    !! Cell orientation data; conventions depend on element topology.
+    !! Cell orientation data; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
-    !! Facet orientations, normally three rows per facet.
+    !! Face orientation data, one column per face; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrient(:)
-    !! Edge orientation data.
+    !! Edge orientation data; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Number of active entries in `cellOrient`; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Number of active columns in `faceOrient`; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Number of active entries in `edgeOrient`; ignored.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! Check flag; ignored.
   END SUBROUTINE obj_SetOrientation
 END INTERFACE
 

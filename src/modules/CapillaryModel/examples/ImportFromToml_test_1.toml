@@ -1,0 +1,18 @@
+# Input file for the CapillaryModel tests that read toml:
+# ImportFromToml_test_1, Deallocate_test_1, Display_test_1 and
+# CapillaryModelFactory_test_1.
+
+# Gardner model, parameters pe, pg, smin, smax
+[gardner]
+pe = 1.0
+pg = 2.0
+smin = 0.1
+smax = 0.9
+
+# van Genuchten-Mualem model, parameters ng, pg, smin, smax, k
+[vgm]
+ng = 2.0
+pg = 1.0
+smin = 0.1
+smax = 0.9
+k = 0.5

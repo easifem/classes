@@ -25,16 +25,32 @@ PRIVATE
 !                                                               Lagrange3D_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 July 2022
-! summary: Lagrange3D class is defined
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-26
+! summary: A Lagrange polynomial in three variables
+!
+! `Lagrange3D_` extends `Polynomial3D_`. It holds one Lagrange
+! polynomial of a given order on a 3D element.
+! The polynomial is 1 at one interpolation point and 0 at the others.
+!
+! The type adds no components. It stores its coefficients, degrees and
+! variable names in the components of `Polynomial3D_`.
+! Use `Initiate1`, `Initiate2` or `Initiate3` to build a polynomial.
+! They differ in the data that defines the interpolation points.
+! The function `Lagrange3D` returns a polynomial directly.
+!
+! See also: [[Polynomial3D_]]
 
 TYPE, EXTENDS(Polynomial3D_) :: Lagrange3D_
 CONTAINS
   PROCEDURE, PASS(obj) :: Initiate1
+  !! Initiate from the interpolation points
   PROCEDURE, PASS(obj) :: Initiate2
+  !! Initiate from the Vandermonde matrix
   PROCEDURE, PASS(obj) :: Initiate3
+  !! Initiate from the LU decomposition of the Vandermonde matrix
   FINAL :: func_Final
+  !! Finalizer
 END TYPE Lagrange3D_
 
 PUBLIC :: Lagrange3D_
@@ -43,8 +59,15 @@ PUBLIC :: Lagrange3D_
 !                                                        Lagrange3DPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Wrapper that holds a pointer to a `Lagrange3D_`
+!
+! Use it to build arrays of pointers to Lagrange polynomials.
+
 TYPE :: Lagrange3DPointer_
   CLASS(Lagrange3D_), POINTER :: ptr => NULL()
+  !! Pointer to a Lagrange polynomial, null by default
 END TYPE Lagrange3DPointer_
 
 PUBLIC :: Lagrange3DPointer_
@@ -53,13 +76,19 @@ PUBLIC :: Lagrange3DPointer_
 !                                                  Final@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 28 July 2022
-! summary: Finalizer
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-07-28
+! summary: Finalizer of `Lagrange3D_`
+!
+! Fortran calls this routine when an object of type `Lagrange3D_` goes
+! out of scope. It frees the memory held by `obj`.
+!
+! See also: [[Polynomial3D_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE func_final(obj)
     TYPE(Lagrange3D_), INTENT(INOUT) :: obj
+    !! the polynomial to free
   END SUBROUTINE func_final
 END INTERFACE
 
@@ -68,20 +97,42 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary: Initiate the object
+! date: 2022-08-27
+! summary: Initiate a Lagrange polynomial from the interpolation points
+!
+! Sets `obj` to the `i`-th Lagrange polynomial of the points `xij`.
+! The polynomial is 1 at point `i` and 0 at the other points.
+!
+! The routine builds the Vandermonde matrix of the points and solves
+! a linear system for the coefficients.
+!
+! See also: [[Lagrange3D_:Initiate2]], [[Lagrange3D_:Initiate3]]
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/Initiate1_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE Initiate1(obj, i, xij, order, varname1, varname2, &
     & varname3, elemType)
     CLASS(Lagrange3D_), INTENT(INOUT) :: obj
+    !! the polynomial to set
     INTEGER(I4B), INTENT(IN) :: i
+    !! index of the polynomial, that is, the index of the point where
+    !! it is 1
     REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! interpolation points, `xij(:, j)` is point `j`, so
+    !! `SIZE(xij, 1) = 3`
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
+    !! name of the first variable
     CHARACTER(LEN=*), INTENT(IN) :: varname2
+    !! name of the second variable
     CHARACTER(LEN=*), INTENT(IN) :: varname3
+    !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
+    !! element type, for example `Tetrahedron` or `Hexahedron`
   END SUBROUTINE Initiate1
 END INTERFACE
 
@@ -90,20 +141,39 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary: Initiate the object
+! date: 2022-08-27
+! summary: Initiate a Lagrange polynomial from the Vandermonde matrix
+!
+! Sets `obj` to the `i`-th Lagrange polynomial.
+! You give the Vandermonde matrix of the interpolation points.
+! The routine works on a copy of `v`, so `v` does not change.
+!
+! See also: [[Lagrange3D_:Initiate1]], [[Lagrange3D_:Initiate3]]
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/Initiate2_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE Initiate2(obj, i, v, order, varname1, varname2, &
     & varname3, elemType)
     CLASS(Lagrange3D_), INTENT(INOUT) :: obj
+    !! the polynomial to set
     INTEGER(I4B), INTENT(IN) :: i
+    !! index of the polynomial, that is, the index of the point where
+    !! it is 1
     REAL(DFP), INTENT(IN) :: v(:, :)
+    !! Vandermonde matrix of the interpolation points
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
+    !! name of the first variable
     CHARACTER(LEN=*), INTENT(IN) :: varname2
+    !! name of the second variable
     CHARACTER(LEN=*), INTENT(IN) :: varname3
+    !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
+    !! element type, for example `Tetrahedron` or `Hexahedron`
   END SUBROUTINE Initiate2
 END INTERFACE
 
@@ -112,21 +182,46 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary: Initiate the object
+! date: 2022-08-27
+! summary: Initiate a Lagrange polynomial from an LU decomposition
+!
+! Sets `obj` to the `i`-th Lagrange polynomial.
+! You give the LU decomposition of the Vandermonde matrix, and the
+! pivot array `ipiv` from the same decomposition.
+! This saves work when you build several polynomials from the same points.
+!
+! @note
+! Get `v` and `ipiv` from `GetLU`.
+! @endnote
+!
+! See also: [[Lagrange3D_:Initiate1]], [[Lagrange3D_:Initiate2]]
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/Initiate3_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE Initiate3(obj, i, v, ipiv, order, varname1, &
     & varname2, varname3, elemType)
     CLASS(Lagrange3D_), INTENT(INOUT) :: obj
+    !! the polynomial to set
     INTEGER(I4B), INTENT(IN) :: i
+    !! index of the polynomial, that is, the index of the point where
+    !! it is 1
     REAL(DFP), INTENT(INOUT) :: v(:, :)
+    !! LU decomposition of the Vandermonde matrix
     INTEGER(I4B), INTENT(IN) :: ipiv(:)
+    !! pivot array from the LU decomposition
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
+    !! name of the first variable
     CHARACTER(LEN=*), INTENT(IN) :: varname2
+    !! name of the second variable
     CHARACTER(LEN=*), INTENT(IN) :: varname3
+    !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
+    !! element type, for example `Tetrahedron` or `Hexahedron`
   END SUBROUTINE Initiate3
 END INTERFACE
 
@@ -135,19 +230,32 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 18 Oct 2022
-! summary:         Initiate the familt of lagrange polynomials
+! date: 2022-10-18
+! summary: Initiate the family of Lagrange polynomials of the points
+!
+! Sets `obj(j)` to the Lagrange polynomial that is 1 at point `j` and
+! 0 at the other points. It does this for every point of `xij`.
+!
+! See also: [[Lagrange3D_:Initiate1]]
 
 INTERFACE
   MODULE SUBROUTINE Initiate4(obj, xij, order, varname1, varname2, &
     & varname3, elemType)
     REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! interpolation points, `xij(:, j)` is point `j`, so
+    !! `SIZE(xij, 1) = 3`
     TYPE(Lagrange3D_), INTENT(INOUT) :: obj(SIZE(xij, 2))
+    !! the polynomials to set, one for each point
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
+    !! name of the first variable
     CHARACTER(LEN=*), INTENT(IN) :: varname2
+    !! name of the second variable
     CHARACTER(LEN=*), INTENT(IN) :: varname3
+    !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
+    !! element type, for example `Tetrahedron` or `Hexahedron`
   END SUBROUTINE Initiate4
 END INTERFACE
 
@@ -155,34 +263,44 @@ END INTERFACE
 !                                                         Lagrange3D@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange polynomial in 3D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Returns a Lagrange polynomial from the interpolation points
 !
-!# Introduction
+! Returns the `i`-th Lagrange polynomial of the points `xij`.
+! It is 1 at point `i` and 0 at the other points.
+! This function calls [[Lagrange3D_:Initiate1]].
 !
-!- This routine constructs the lagrange polynomial in 3D
-!- It solves a linear system by LU decomposition by using Lapack lib
+! Returns:
+!   ans : `Lagrange3D_` - the `i`-th Lagrange polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/Lagrange3D_test_1.F90)
+!
+! See also: [[Lagrange3D_:Initiate1]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange3D1(i, xij, order, varname1, varname2, &
     & varname3, elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
-    !! ith lagrange polynomial
+    !! index of the polynomial, that is, the index of the point where
+    !! it is 1
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! interpolation points in $x_{iJ}$ format
+    !! interpolation points, `xij(:, j)` is point `j`, so
+    !! `SIZE(xij, 1) = 3`
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable
     CHARACTER(LEN=*), INTENT(IN) :: varname3
-    !! variable varname
+    !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! Triangle, Quadrangle
+    !! element type, for example `Tetrahedron` or `Hexahedron`
     TYPE(Lagrange3D_) :: ans
-    !! Polynomial in 3D
+    !! the Lagrange polynomial
   END FUNCTION func_Lagrange3D1
 END INTERFACE
 
@@ -196,36 +314,47 @@ PUBLIC :: Lagrange3D
 !                                                        Lagrange3D@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange3D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Returns a Lagrange polynomial from the Vandermonde matrix
 !
-!# Introduction
+! Returns the `i`-th Lagrange polynomial.
+! You give the Vandermonde matrix of the interpolation points.
+! The function works on a copy of `v`, so `v` does not change.
+! It calls [[Lagrange3D_:Initiate2]].
 !
-!- This routine returns the Lagrange polynomial in 3D
-!- User provides the vandermonde matrix
-!- the routine copies vandermonde matrix internally and solves a
-! linear system by using Lapack lib
+! Returns:
+!   ans : `Lagrange3D_` - the `i`-th Lagrange polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/Lagrange3D_test_1.F90)
+!
+! See also: [[Lagrange3D_:Initiate2]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange3D2(i, v, order, varname1, varname2, &
     & varname3, elemType, isVandermonde) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
-  !! ith lagrange polynomial
+    !! index of the polynomial, that is, the index of the point where
+    !! it is 1
     REAL(DFP), INTENT(IN) :: v(:, :)
-  !! Vandermonde matrix
+    !! Vandermonde matrix of the interpolation points
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-  !! variable varname
+    !! name of the first variable
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-  !! variable varname
+    !! name of the second variable
     CHARACTER(LEN=*), INTENT(IN) :: varname3
-  !! variable varname
+    !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
-  !! "Triangle" or "Quadrangle"
+    !! element type, for example `Tetrahedron` or `Hexahedron`
     LOGICAL(LGT), INTENT(IN) :: isVandermonde
-  !! This is just to resolve interface issue
+    !! has no effect on the result, it tells this function from
+    !! the other functions of `Lagrange3D`
     TYPE(Lagrange3D_) :: ans
+    !! the Lagrange polynomial
   END FUNCTION func_Lagrange3D2
 END INTERFACE
 
@@ -237,37 +366,50 @@ END INTERFACE Lagrange3D
 !                                                        Lagrange3D@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange3D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Returns a Lagrange polynomial from an LU decomposition
 !
-!# Introduction
+! Returns the `i`-th Lagrange polynomial.
+! You give the LU decomposition of the Vandermonde matrix, and the
+! pivot array `ipiv` from the same decomposition.
+! It calls [[Lagrange3D_:Initiate3]].
 !
-!- This routine returns the Lagrange polynomial in 3D
-!- User provides the LU deomposition of vandermonde matrix
-!- The LU decomposition should be obtained by calling Lapack lib
-!- The GetLU method should be used to obtain LU decomposition and ipiv
-!- linear system of equations is solved by using Lapack lib
+! @note
+! Get `v` and `ipiv` from `GetLU`.
+! @endnote
+!
+! Returns:
+!   ans : `Lagrange3D_` - the `i`-th Lagrange polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/Lagrange3D_test_1.F90)
+!
+! See also: [[Lagrange3D_:Initiate3]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange3D3(i, v, order, ipiv, varname1, varname2, &
     & varname3, elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
-    !! ith lagrange polynomial
+    !! index of the polynomial, that is, the index of the point where
+    !! it is 1
     REAL(DFP), INTENT(INOUT) :: v(:, :)
-    !! LU decomposition of Vandermonde matrix
+    !! LU decomposition of the Vandermonde matrix
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     INTEGER(I4B), INTENT(IN) :: ipiv(:)
-    !! inverse pivoting mapping, compes from LU decomposition
+    !! pivot array from the LU decomposition
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable
     CHARACTER(LEN=*), INTENT(IN) :: varname3
-    !! variable varname
+    !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! "Triangle" or "Quadrangle"
+    !! element type, for example `Tetrahedron` or `Hexahedron`
     TYPE(Lagrange3D_) :: ans
+    !! the Lagrange polynomial
   END FUNCTION func_Lagrange3D3
 END INTERFACE
 
@@ -279,32 +421,41 @@ END INTERFACE Lagrange3D
 !                                                        Lagrange3D@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange polynomial in 3D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Returns all Lagrange polynomials of the interpolation points
 !
-!# Introduction
+! Returns one Lagrange polynomial for each point of `xij`.
+! The `i`-th polynomial is 1 at point `i` and 0 at the other points.
 !
-!- This routine constructs the lagrange polynomial in 3D
-!- It solves a linear system by LU decomposition by using Lapack lib
+! Returns:
+!   ans : array of `Lagrange3D_` - one polynomial per point,
+!   `SIZE(ans) = SIZE(xij, 2)`
+!
+! Examples
+!
+! - [test 2](|classes|Lagrange3D/examples/Lagrange3D_test_2.F90)
+!
+! See also: [[Initiate4]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange3D4(xij, order, varname1, varname2, &
     & varname3, elemType) RESULT(ans)
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! interpolation points in $x_{iJ}$ format
+    !! interpolation points, `xij(:, j)` is point `j`, so
+    !! `SIZE(xij, 1) = 3`
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable
     CHARACTER(LEN=*), INTENT(IN) :: varname3
-    !! variable varname
+    !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! Triangle, Quadrangle
+    !! element type, for example `Tetrahedron` or `Hexahedron`
     TYPE(Lagrange3D_), ALLOCATABLE :: ans(:)
-    !! Lagrange polynomials in 3D
+    !! the Lagrange polynomials
   END FUNCTION func_Lagrange3D4
 END INTERFACE
 
@@ -316,34 +467,46 @@ END INTERFACE Lagrange3D
 !                                                Lagrange3D_Pointer@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange polynomial in 3D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Returns a pointer to a Lagrange polynomial from the
+! interpolation points
 !
-!# Introduction
+! Allocates a new `Lagrange3D_` and returns a pointer to it.
+! The polynomial is the `i`-th Lagrange polynomial of the points `xij`.
+! It is 1 at point `i` and 0 at the other points.
+! The caller must deallocate the pointer.
 !
-!- This routine constructs the lagrange polynomial in 3D
-!- It solves a linear system by LU decomposition by using Lapack lib
+! Returns:
+!   ans : `Lagrange3D_` pointer - the `i`-th Lagrange polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/Lagrange3D_Pointer_test_1.F90)
+!
+! See also: [[Lagrange3D_:Initiate1]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange3P1(i, xij, order, varname1, varname2, &
     & varname3, elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
-    !! ith lagrange polynomial
+    !! index of the polynomial, that is, the index of the point where
+    !! it is 1
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! interpolation points in $x_{iJ}$ format
+    !! interpolation points, `xij(:, j)` is point `j`, so
+    !! `SIZE(xij, 1) = 3`
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable
     CHARACTER(LEN=*), INTENT(IN) :: varname3
-    !! variable varname
+    !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! Triangle, Quadrangle
+    !! element type, for example `Tetrahedron` or `Hexahedron`
     CLASS(Lagrange3D_), POINTER :: ans
-    !! Polynomial in 3D
+    !! pointer to the new Lagrange polynomial
   END FUNCTION func_Lagrange3P1
 END INTERFACE
 
@@ -357,38 +520,49 @@ PUBLIC :: Lagrange3D_Pointer
 !                                              Lagrange3D_Pointer@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange3D_Pointer
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Returns a pointer to a Lagrange polynomial from the
+! Vandermonde matrix
 !
-!# Introduction
+! Allocates a new `Lagrange3D_` and returns a pointer to it.
+! The polynomial is the `i`-th Lagrange polynomial.
+! You give the Vandermonde matrix of the interpolation points.
+! The function works on a copy of `v`, so `v` does not change.
+! The caller must deallocate the pointer.
 !
-!- This routine returns the Lagrange polynomial in 3D
-!- User provides the vandermonde matrix
-!- the routine copies vandermonde matrix internally and solves a
-! linear system by using Lapack lib
+! Returns:
+!   ans : `Lagrange3D_` pointer - the `i`-th Lagrange polynomial
 !
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/Lagrange3D_Pointer_test_1.F90)
+!
+! See also: [[Lagrange3D_:Initiate2]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange3P2(i, v, order, varname1, varname2, &
     & varname3, elemType, isVandermonde) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
-  !! ith lagrange polynomial
+    !! index of the polynomial, that is, the index of the point where
+    !! it is 1
     REAL(DFP), INTENT(IN) :: v(:, :)
-  !! Vandermonde matrix
+    !! Vandermonde matrix of the interpolation points
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-  !! variable varname
+    !! name of the first variable
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-  !! variable varname
+    !! name of the second variable
     CHARACTER(LEN=*), INTENT(IN) :: varname3
-  !! variable varname
+    !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
-  !! "Triangle" or "Quadrangle"
+    !! element type, for example `Tetrahedron` or `Hexahedron`
     LOGICAL(LGT), INTENT(IN) :: isVandermonde
-  !! This is just to resolve interface issue
+    !! has no effect on the result, it tells this function from
+    !! the other functions of `Lagrange3D_Pointer`
     CLASS(Lagrange3D_), POINTER :: ans
-    !! Polynomial in 3D
+    !! pointer to the new Lagrange polynomial
   END FUNCTION func_Lagrange3P2
 END INTERFACE
 
@@ -400,38 +574,51 @@ END INTERFACE Lagrange3D_Pointer
 !                                              Lagrange3D_Pointer@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Construct the Lagrange3D_Pointer
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Returns a pointer to a Lagrange polynomial from LU factors
 !
-!# Introduction
+! Allocates a new `Lagrange3D_` and returns a pointer to it.
+! The polynomial is the `i`-th Lagrange polynomial.
+! You give the LU decomposition of the Vandermonde matrix, and the
+! pivot array `ipiv` from the same decomposition.
+! The caller must deallocate the pointer.
 !
-!- This routine returns the Lagrange polynomial in 3D
-!- User provides the LU deomposition of vandermonde matrix
-!- The LU decomposition should be obtained by calling Lapack lib
-!- The GetLU method should be used to obtain LU decomposition and ipiv
-!- linear system of equations is solved by using Lapack lib
+! @note
+! Get `v` and `ipiv` from `GetLU`.
+! @endnote
+!
+! Returns:
+!   ans : `Lagrange3D_` pointer - the `i`-th Lagrange polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/Lagrange3D_Pointer_test_1.F90)
+!
+! See also: [[Lagrange3D_:Initiate3]]
 
 INTERFACE
   MODULE FUNCTION func_Lagrange3P3(i, v, order, ipiv, varname1, varname2, &
     & varname3, elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
-    !! ith lagrange polynomial
+    !! index of the polynomial, that is, the index of the point where
+    !! it is 1
     REAL(DFP), INTENT(INOUT) :: v(:, :)
-    !! LU decomposition of Vandermonde matrix
+    !! LU decomposition of the Vandermonde matrix
     INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial order
     INTEGER(I4B), INTENT(IN) :: ipiv(:)
-    !! inverse pivoting mapping, compes from LU decomposition
+    !! pivot array from the LU decomposition
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable
     CHARACTER(LEN=*), INTENT(IN) :: varname3
-    !! variable varname
+    !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! "Triangle" or "Quadrangle"
+    !! element type, for example `Tetrahedron` or `Hexahedron`
     CLASS(Lagrange3D_), POINTER :: ans
-    !! Polynomial in 3D
+    !! pointer to the new Lagrange polynomial
   END FUNCTION func_Lagrange3P3
 END INTERFACE
 

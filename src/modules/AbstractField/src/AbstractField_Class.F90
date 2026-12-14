@@ -56,23 +56,31 @@ PUBLIC :: AbstractField_
 ! date: 2021-07-16
 ! summary: Abstract field is designed to handle fields in FEM
 !
+! This abstract type holds the data that all fields share. That is the
+! name, the engine, the field type and the MPI layout. Child types such as
+! [[AbstractNodeField_]] and [[AbstractMatrixField_]] add their own data.
+!
+! The routines of this module that work on this common data are
+! `AbstractFieldInitiate`, `AbstractFieldDeallocate`,
+! `AbstractFieldDisplay`, `AbstractFieldImport` and `AbstractFieldExport`.
+! Child classes call them from their own methods.
+!
 ! Changes:
-!   - 2026-11-10: Removed saveErrorNorm, plotWithResult, plotErrorNorm,
-!     errorType and exact. They were not used by any field.
-!   - 2026-11-11: Moved dof, the FEDOF pointers, the boundary conditions
+!   - 2026-11-10: Removed `saveErrorNorm`, `plotWithResult`,
+!     `plotErrorNorm`, `errorType` and `exact`. No field used them.
+!   - 2026-11-11: Moved `dof`, the FEDOF pointers, the boundary conditions
 !     and the methods that use them to [[AbstractNodeField_]].
-!   - 2026-11-11: Removed GetParam and SetParam. Use GetName,
-!     GetEngineName and SetName.
-!   - 2026-11-11: The InitiateN bindings of AbstractField_ and its
-!     children are PUBLIC, so that child types in other modules can
-!     override them (a PRIVATE binding is not overridden from another
-!     module). Call the generic Initiate.
+!   - 2026-11-11: Removed `GetParam` and `SetParam`. Use `GetName`,
+!     `GetEngineName` and `SetName`.
+!   - 2026-11-11: The `InitiateN` bindings of `AbstractField_` and its
+!     children are `PUBLIC`. Child types in other modules can then
+!     override them. Call the generic `Initiate`.
 
 TYPE, ABSTRACT :: AbstractField_
   LOGICAL(LGT) :: isInit = math%no
-  !! It is true if the object is initiated
+  !! true if the field has been initiated
   INTEGER(I4B) :: fieldType = TypeField%normal
-  !! fieldType can be normal, constant, can vary in space and/ or both.
+  !! field type, for example normal or constant, see `TypeField`
   INTEGER(I4B) :: comm = math%zero_i
   !! communication group (MPI)
   INTEGER(I4B) :: myRank = math%zero_i
@@ -88,13 +96,13 @@ TYPE, ABSTRACT :: AbstractField_
   INTEGER(I4B) :: ie = math%zero_i
   !! end index + 1 (MPI)
   INTEGER(INT64) :: lis_ptr = 0_INT64
-  !! lis_ptr is pointer returned by the LIS library
-  !! It is used when engine is LIS_OMP or LIS_MPI
+  !! pointer returned by the LIS library
+  !! Only the engines `LIS_OMP` and `LIS_MPI` use it
   TYPE(String) :: name
   !! name of the field
   TYPE(String) :: engine
-  !! Engine of the field, for example
-  !! NATIVE_SERIAL, NATIVE_OMP, NATIVE_MPI, PETSC, LIS_OMP, LIS_MPI
+  !! engine of the field, for example `NATIVE_SERIAL`, `NATIVE_OMP`,
+  !! `NATIVE_MPI`, `PETSC`, `LIS_OMP` or `LIS_MPI`
 
 CONTAINS
 
@@ -123,7 +131,7 @@ CONTAINS
     GetTotalPhysicalVars
   !! Returns the total number of physical variables
   !! For block matrices the physical variables are more than one,
-  !! for example, presesure and velocity.
+  !! for example, pressure and velocity.
   PROCEDURE(obj_GetPhysicalNames), DEFERRED, PUBLIC, PASS(obj) :: &
     GetPhysicalNames
   !! Returns the names of physical variables
@@ -142,8 +150,7 @@ CONTAINS
   !! Returns the name
   PROCEDURE, PUBLIC, PASS(obj), NON_OVERRIDABLE :: IsConstant => &
     obj_IsConstant
-  !! It returns true if the field is constant field
-  !!  This routine should be implemented by child classes
+  !! Returns true if the field is constant
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetEngineName => &
     obj_GetEngineName
   !! Get the engine name
@@ -164,6 +171,7 @@ CONTAINS
 
   ! @SetMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetName => obj_SetName
+  !! Set the name of the field
   PROCEDURE, PUBLIC, PASS(obj) :: SetAll => obj_SetAll
   !! Set all the values to a constant scalar value
 END TYPE AbstractField_
@@ -174,20 +182,44 @@ END TYPE AbstractField_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-09-29
-! summary: Initiate by copying other fields, and different options
+! summary: Initiate a field by copying the common data of another field
+!
+! This routine copies the data of [[AbstractField_]] from `obj2` to
+! `obj`. That is `isInit`, `name`, `engine`, `fieldType`, `comm`,
+! `myRank`, `numProcs`, `global_n`, `local_n`, `is`, `ie` and `lis_ptr`.
+!
+! After the copy, `obj` does not depend on `obj2`. Changing the name of
+! one field does not change the other.
+!
+! @note
+! The arguments `copyFull`, `copyStructure` and `usePointer` are not
+! used by this routine. Child classes may use them.
+! @endnote
+!
+! @note
+! Debug builds raise an error if `obj2` is not initiated or if `obj` is
+! already initiated.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|AbstractField/examples/Initiate_test_2.F90)
+!
+! See also: [[obj_Initiate2]]
 
 INTERFACE AbstractFieldInitiate
   MODULE SUBROUTINE obj_Initiate1(obj, obj2, copyFull, copyStructure, &
                                   usePointer)
     CLASS(AbstractField_), INTENT(INOUT) :: obj
+    !! field to initiate
     CLASS(AbstractField_), INTENT(INOUT) :: obj2
-    !! Another child of AbstractField_
+    !! initiated field to copy from, another child of `AbstractField_`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: copyFull
-    !! copy full data
+    !! copy the full data; not used here
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: copyStructure
-    !! copy only structure
+    !! copy only the structure; not used here
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: usePointer
-    !! do not allocate pointers data, just point them to targets in obj2
+    !! point to the data of `obj2` instead of copying; not used here
   END SUBROUTINE obj_Initiate1
 END INTERFACE AbstractFieldInitiate
 
@@ -199,9 +231,19 @@ END INTERFACE AbstractFieldInitiate
 ! date: 2021-09-29
 ! summary: Initiate the data common to all fields
 !
-! This routine sets isInit, name, engine, fieldType, comm, local_n and
-! global_n. It does not deallocate obj. The child classes call it from
-! their own Initiate method, see [[AbstractNodeField_:Initiate]].
+! This routine sets the data that all fields share.
+!
+! 1. `isInit` becomes true.
+! 2. `name` and `engine` are set from the arguments.
+! 3. `fieldType`, `comm`, `local_n` and `global_n` are set from the
+!    optional arguments.
+!
+! The routine does not call `DEALLOCATE`. A child class may set data
+! before it calls this routine, and `DEALLOCATE` would erase that data.
+! The values of `myRank`, `numProcs`, `is` and `ie` are not changed.
+!
+! Child classes call it from their own `Initiate` method, see
+! [[AbstractNodeField_:Initiate]].
 !
 ! Changes:
 !   - 2026-11-11: Only the common data is set. The FEDOF pointers and
@@ -209,11 +251,9 @@ END INTERFACE AbstractFieldInitiate
 !
 ! Examples
 !
-!```fortran
-! CALL AbstractFieldInitiate(obj=obj, name="u", engine="NATIVE_SERIAL")
-!```
+! - [test 1](|classes|AbstractField/examples/Initiate_test_1.F90)
 !
-! This example still needs a matching test.
+! See also: [[AbstractFieldDeallocate]]
 
 INTERFACE AbstractFieldInitiate
   MODULE SUBROUTINE obj_Initiate2(obj, name, engine, fieldType, comm, &
@@ -225,13 +265,13 @@ INTERFACE AbstractFieldInitiate
     CHARACTER(*), INTENT(IN) :: engine
     !! name of the engine
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fieldType
-    !! field type, default is TypeField%normal
+    !! field type, default is `TypeField%normal`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: comm
     !! communication group, default is 0
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: local_n
-    !! local size of the field, default is 0
+    !! number of nodes on this processor, default is 0
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: global_n
-    !! global size of the field, default is 0
+    !! number of nodes on all processors, default is 0
   END SUBROUTINE obj_Initiate2
 END INTERFACE AbstractFieldInitiate
 
@@ -243,29 +283,29 @@ END INTERFACE AbstractFieldInitiate
 ! date: 2026-11-11
 ! summary: Deallocate the data common to all fields
 !
-! This routine resets the data of [[AbstractField_]] to the default
-! values: isInit is false, fieldType is TypeField%normal, name and engine
-! are empty, numProcs is one, and comm, myRank, global_n, local_n, is, ie
-! and lis_ptr are zero. It does not free the LIS object of lis_ptr; the
-! LIS child classes do that before they call this routine.
+! This routine resets the data of [[AbstractField_]] to its defaults.
 !
-! The child classes call it from their own Deallocate method, see
-! [[AbstractNodeField_:DEALLOCATE]] and [[AbstractMatrixField_]]. Call the
-! type-bound obj%DEALLOCATE() of the child class.
+! 1. `isInit` is false.
+! 2. `fieldType` is `TypeField%normal`.
+! 3. `name` and `engine` are empty.
+! 4. `numProcs` is one.
+! 5. `comm`, `myRank`, `global_n`, `local_n`, `is`, `ie` and `lis_ptr`
+!    are zero.
+!
+! @note
+! It does not free the LIS object of `lis_ptr`. The LIS child classes do
+! that before they call this routine.
+! @endnote
+!
+! Child classes call it from their own `DEALLOCATE` method, see
+! [[AbstractNodeField_:DEALLOCATE]] and [[AbstractMatrixField_]]. Call
+! `obj%DEALLOCATE()` of the child class.
 !
 ! Examples
 !
-!```fortran
-! TYPE(ScalarField_) :: obj
-! ! ... initiate obj ...
-! CALL obj%DEALLOCATE()
-! ! inside the Deallocate method of a child class:
-! CALL AbstractFieldDeallocate(obj)
-!```
+! - [test 1](|classes|AbstractField/examples/Deallocate_test_1.F90)
 !
-! This example still needs a matching test.
-!
-! See also: [[obj_Initiate2]]
+! See also: [[AbstractFieldInitiate]]
 
 INTERFACE AbstractFieldDeallocate
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -282,26 +322,19 @@ END INTERFACE AbstractFieldDeallocate
 ! date: 2026-11-11
 ! summary: Display the data common to all fields
 !
-! This routine displays msg and isInitiated. If the field is initiated, it
-! also displays name, fieldType, engine, comm, myRank, numProcs, global_n,
-! local_n, is, ie and lis_ptr.
+! This routine prints `msg` and then whether the field is initiated.
 !
-! The child classes call it from their own Display method and then
-! display their own data, see [[AbstractNodeField_:Display]] and
-! [[AbstractMatrixField_]]. Call the type-bound obj%Display() of the child
-! class.
+! If the field is initiated, it also prints `name`, `fieldType`,
+! `engine`, `comm`, `myRank`, `numProcs`, `global_n`, `local_n`, `is`,
+! `ie` and `lis_ptr`.
+!
+! Child classes call it from their own `Display` method and then print
+! their own data, see [[AbstractNodeField_:Display]] and
+! [[AbstractMatrixField_]]. Call `obj%Display()` of the child class.
 !
 ! Examples
 !
-!```fortran
-! TYPE(ScalarField_) :: obj
-! ! ... initiate obj ...
-! CALL obj%Display(msg="scalar field u: ")
-! ! inside the Display method of a child class:
-! CALL AbstractFieldDisplay(obj=obj, msg=msg, unitNo=unitNo)
-!```
-!
-! This example still needs a matching test.
+! - [test 1](|classes|AbstractField/examples/Display_test_1.F90)
 
 INTERFACE AbstractFieldDisplay
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
@@ -322,14 +355,26 @@ END INTERFACE AbstractFieldDisplay
 ! date: 2026-07-01
 ! summary: Import the data common to all fields from HDF5 file
 !
-! This routine reads the data written by [[AbstractFieldExport]]: name,
-! engine, fieldType, comm, myRank, numProcs, global_n, local_n, is and
-! ie. It sets isInit to true. Entries that are absent in the file are
-! skipped, so files written by older versions can be read.
+! This routine reads the data written by [[AbstractFieldExport]] from
+! `group`. It reads `name`, `engine`, `fieldType`, `comm`, `myRank`,
+! `numProcs`, `global_n`, `local_n`, `is` and `ie`.
+!
+! It sets `isInit` to true. If a value is missing in the file, the field
+! keeps its current value. Files from older versions therefore still work.
+!
+! @note
+! It does not read `lis_ptr`.
+! @endnote
 !
 ! Changes:
 !   - 2026-11-11: The FEDOF arguments and the DOF moved to the Import
 !     method of [[AbstractNodeField_]].
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/Import_test_1.F90)
+!
+! See also: [[AbstractFieldExport]]
 
 INTERFACE AbstractFieldImport
   MODULE SUBROUTINE obj_Import(obj, hdf5, group)
@@ -348,15 +393,36 @@ END INTERFACE AbstractFieldImport
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-01
-! summary: Export AbstractField to HDF5 file
+! summary: Export the data common to all fields to an HDF5 file
 !
-! Export AbstractField data to HDF5 file.
+! This routine writes the data of [[AbstractField_]] into `group` of
+! the file. It writes `isInit`, `name`, `engine`, `fieldType`, `comm`,
+! `myRank`, `numProcs`, `global_n`, `local_n`, `is` and `ie`.
 !
+! If the field is not initiated, the routine returns and writes nothing.
+!
+! @note
+! It writes zero for `lis_ptr`, because a LIS pointer is not valid in
+! another run.
+! @endnote
+!
+! Child classes call it from their own `Export` method and then write
+! their own data.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/Export_test_1.F90)
+!
+! See also: [[AbstractFieldImport]]
+
 INTERFACE AbstractFieldExport
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(AbstractField_), INTENT(INOUT) :: obj
+    !! field
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file, opened for writing
     CHARACTER(*), INTENT(IN) :: group
+    !! group in the HDF5 file
   END SUBROUTINE obj_Export
 END INTERFACE AbstractFieldExport
 
@@ -369,10 +435,10 @@ END INTERFACE AbstractFieldExport
 ! summary: Write the data of a field in an HDF5 file
 !
 ! This is the only routine of the generic `WriteData`. A child class
-! should override it. This routine does nothing; debug builds raise an
-! error. No class in `easifemClasses` overrides it yet.
+! should override it. This routine does nothing, and debug builds raise
+! an error. No class in `easifemClasses` overrides it yet.
 !
-! See also: [[obj_Export]]
+! See also: [[AbstractFieldExport]]
 
 INTERFACE
   MODULE SUBROUTINE obj_WriteData_hdf5(obj, hdf5, group)
@@ -392,11 +458,21 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-20
 ! summary: Set the name of the field
+!
+! This routine replaces the name of the field with `name`.
+! Trailing blanks of `name` are removed.
+! The other data of the field does not change.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/SetName_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetName(obj, name)
     CLASS(AbstractField_), INTENT(INOUT) :: obj
+    !! field
     CHARACTER(*), INTENT(IN) :: name
+    !! new name of the field
   END SUBROUTINE obj_SetName
 END INTERFACE
 
@@ -406,17 +482,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-27
-! summary: Set all the values
+! summary: Set all the values of the field to a constant
+!
+! This routine does nothing in `AbstractField_`. A child class must
+! override it. Debug builds raise an error if the child class does not.
+!
+! @note
+! The arguments `scale` and `addContribution` are not used here. A child
+! class decides how it treats them.
+! @endnote
 
 INTERFACE
   MODULE SUBROUTINE obj_SetAll(obj, VALUE, scale, addContribution)
     CLASS(AbstractField_), INTENT(INOUT) :: obj
+    !! field
     REAL(DFP), INTENT(IN) :: VALUE
-    !! value to be set or add
+    !! value to set or to add
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale
+    !! scale factor applied to `VALUE`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! add or set
+    !! if true, add to the current values; if false, replace them
   END SUBROUTINE obj_SetAll
 END INTERFACE
 
@@ -426,12 +511,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Get obj%isInit
+! summary: Returns true if the field is initiated
+!
+! This function returns the value of `obj%isInit`.
+! It is true after the field is initiated and false after it is
+! deallocated.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/Initiate_test_1.F90)
+! - [test 2](|classes|AbstractField/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     LOGICAL(LGT) :: ans
+    !! true if the field is initiated
   END FUNCTION obj_IsInitiated
 END INTERFACE
 
@@ -442,12 +538,18 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-10-03
 ! summary:  Returns the total number of physical variables
+!
+! This is a deferred method. Each child class must implement it.
+!
+! See also: [[obj_GetSpaceCompo]], [[obj_GetTimeCompo]]
 
 ABSTRACT INTERFACE
   FUNCTION obj_GetTotalPhysicalVars(obj) RESULT(ans)
     IMPORT :: AbstractField_, I4B
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     INTEGER(I4B) :: ans
+    !! total number of physical variables
   END FUNCTION obj_GetTotalPhysicalVars
 END INTERFACE
 
@@ -459,20 +561,22 @@ END INTERFACE
 ! date: 2026-01-07
 ! summary: Returns total number of space components
 !
-!# Introduction
+! This function returns the number of space components of each
+! physical variable.
+! This is a deferred method. Each child class must implement it.
 !
-! This method returns the number of space components in each
-! physical variables. It is a deferred type method. It should
-! be implemented in the child classes.
+! See also: [[obj_GetTotalPhysicalVars]], [[obj_GetTimeCompo]]
 
 ABSTRACT INTERFACE
   FUNCTION obj_GetSpaceCompo(obj, tPhysicalVars) RESULT(ans)
     IMPORT :: AbstractField_, I4B
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     INTEGER(I4B), INTENT(IN) :: tPhysicalVars
-      !! Total number of physical variables
-      !! This can be obtained From GetTotalPhysicalVars method
+    !! total number of physical variables,
+    !! see `GetTotalPhysicalVars`
     INTEGER(I4B) :: ans(tPhysicalVars)
+    !! number of space components of each physical variable
   END FUNCTION obj_GetSpaceCompo
 END INTERFACE
 
@@ -482,19 +586,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-01-07
-! summary: Return the total number of time components in each phy vars
+! summary: Returns the number of time components of each physical variable
 !
-!# Introduction
-!   This method returns the number of time components in each
-!   physical variables. It is a deferred type method. It should
-!   be implemented in the child classes.
+! This function returns the number of time components of each
+! physical variable.
+! This is a deferred method. Each child class must implement it.
+!
+! See also: [[obj_GetTotalPhysicalVars]], [[obj_GetSpaceCompo]]
 
 ABSTRACT INTERFACE
   FUNCTION obj_GetTimeCompo(obj, tPhysicalVars) RESULT(ans)
     IMPORT :: AbstractField_, I4B
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     INTEGER(I4B), INTENT(IN) :: tPhysicalVars
+    !! total number of physical variables,
+    !! see `GetTotalPhysicalVars`
     INTEGER(I4B) :: ans(tPhysicalVars)
+    !! number of time components of each physical variable
   END FUNCTION obj_GetTimeCompo
 END INTERFACE
 
@@ -506,18 +615,17 @@ END INTERFACE
 ! date: 2026-01-07
 ! summary: Returns the storage format of the AbstractField
 !
-!# Introduction
-!
-! This method returns the storage format of the AbstractField.
-! There are two types of storage formats: DOF_FMT, and NODES_FMT.
-! This method is a deferred type method. It should be implemented
-! in the child classes.
+! This function returns the storage format of the field.
+! The format is either `DOF_FMT` or `NODES_FMT`.
+! This is a deferred method. Each child class must implement it.
 
 ABSTRACT INTERFACE
   FUNCTION obj_GetStorageFMT(obj) RESULT(ans)
     IMPORT :: AbstractField_, I4B
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     INTEGER(I4B) :: ans
+    !! storage format, `DOF_FMT` or `NODES_FMT`
   END FUNCTION obj_GetStorageFMT
 END INTERFACE
 
@@ -527,13 +635,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-22
-! summary:  Returns the names of physical variables
+! summary:  Returns the names of the physical variables
+!
+! This subroutine copies the name of each physical variable into `ans`.
+! The caller allocates `ans`.
+! This is a deferred method. Each child class must implement it.
+!
+! See also: [[obj_GetTotalPhysicalVars]]
 
 ABSTRACT INTERFACE
   SUBROUTINE obj_GetPhysicalNames(obj, ans)
     IMPORT :: AbstractField_
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     CHARACTER(*), INTENT(INOUT) :: ans(:)
+    !! names of the physical variables, one per element
   END SUBROUTINE obj_GetPhysicalNames
 END INTERFACE
 
@@ -544,11 +660,22 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-22
 ! summary:  Returns the name of the field
+!
+! This function returns `obj%name` as a character string.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/Initiate_test_1.F90)
+! - [test 2](|classes|AbstractField/examples/SetName_test_1.F90)
+!
+! See also: [[obj_SetName]]
 
 INTERFACE
   MODULE FUNCTION obj_GetName(obj) RESULT(ans)
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     CHARACTER(:), ALLOCATABLE :: ans
+    !! name of the field
   END FUNCTION obj_GetName
 END INTERFACE
 
@@ -559,10 +686,21 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-22
 ! summary:  Returns true if the field is constant
+!
+! This function returns true if `obj%fieldType` is `TypeField%constant`.
+! A field that is constant only in space or only in time is not
+! constant here.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/IsConstant_test_1.F90)
+
 INTERFACE
   MODULE FUNCTION obj_IsConstant(obj) RESULT(ans)
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     LOGICAL(LGT) :: ans
+    !! true if the field is constant
   END FUNCTION obj_IsConstant
 END INTERFACE
 
@@ -572,12 +710,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-19
-! summary:  Get the engine name of the field
+! summary:  Returns the engine name of the field
+!
+! This function returns `obj%engine` as a character string.
+! Examples are `NATIVE_SERIAL`, `NATIVE_OMP`, `NATIVE_MPI`, `PETSC`,
+! `LIS_OMP` and `LIS_MPI`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/Initiate_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetEngineName(obj) RESULT(ans)
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     CHARACTER(:), ALLOCATABLE :: ans
+    !! name of the engine
   END FUNCTION obj_GetEngineName
 END INTERFACE
 
@@ -587,12 +735,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-11-26
-! summary: Get Comm
+! summary: Returns the MPI communicator of the field
+!
+! This function returns `obj%comm`.
+! The value is zero until the field is initiated with a communicator.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_GetMyRank]], [[obj_GetNumProcs]]
 
 INTERFACE
   MODULE FUNCTION obj_GetComm(obj) RESULT(ans)
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     INTEGER(I4B) :: ans
+    !! MPI communicator
   END FUNCTION obj_GetComm
 END INTERFACE
 
@@ -602,12 +761,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-11-26
-! summary: Get MyRank
+! summary: Returns the MPI rank of the field
+!
+! This function returns `obj%myRank`.
+! The value is zero by default and after the field is deallocated.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/Deallocate_test_1.F90)
+!
+! See also: [[obj_GetNumProcs]], [[obj_GetComm]]
 
 INTERFACE
   MODULE FUNCTION obj_GetMyRank(obj) RESULT(ans)
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     INTEGER(I4B) :: ans
+    !! rank of this process
   END FUNCTION obj_GetMyRank
 END INTERFACE
 
@@ -617,12 +787,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-11-26
-! summary: Get NumProcs
+! summary: Returns the number of MPI processes of the field
+!
+! This function returns `obj%numProcs`.
+! The value is one after the field is initiated or deallocated.
+!
+! See also: [[obj_GetMyRank]], [[obj_GetComm]]
 
 INTERFACE
   MODULE FUNCTION obj_GetNumProcs(obj) RESULT(ans)
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     INTEGER(I4B) :: ans
+    !! number of processes
   END FUNCTION obj_GetNumProcs
 END INTERFACE
 
@@ -632,12 +809,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-11-26
-! summary: Get Local_n
+! summary: Returns the local size of the field
+!
+! This function returns `obj%local_n`.
+! The value is zero unless it is given when the field is initiated.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_GetGlobal_n]]
 
 INTERFACE
   MODULE FUNCTION obj_GetLocal_n(obj) RESULT(ans)
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     INTEGER(I4B) :: ans
+    !! local size of the field
   END FUNCTION obj_GetLocal_n
 END INTERFACE
 
@@ -647,12 +835,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-11-26
-! summary: Get Global_n
+! summary: Returns the global size of the field
+!
+! This function returns `obj%global_n`.
+! The value is zero unless it is given when the field is initiated.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_GetLocal_n]]
 
 INTERFACE
   MODULE FUNCTION obj_GetGlobal_n(obj) RESULT(ans)
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     INTEGER(I4B) :: ans
+    !! global size of the field
   END FUNCTION obj_GetGlobal_n
 END INTERFACE
 
@@ -662,12 +861,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-11-26
-! summary: Get FieldType
+! summary: Returns the type of the field
+!
+! This function returns `obj%fieldType`.
+! The value is `TypeField%normal` by default.
+! It is `TypeField%constant` for a constant field.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_IsConstant]]
 
 INTERFACE
   MODULE FUNCTION obj_GetFieldType(obj) RESULT(ans)
     CLASS(AbstractField_), INTENT(IN) :: obj
+    !! the field
     INTEGER(I4B) :: ans
+    !! field type, for example `TypeField%normal`
   END FUNCTION obj_GetFieldType
 END INTERFACE
 
@@ -677,13 +888,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-29
-! summary: Get mesh field
+! summary: Gets a mesh field from the field
+!
+! This routine is a placeholder in `AbstractField_`.
+! It does nothing in release builds.
+! In debug builds it raises an error.
+! Each child class must implement it.
 
 INTERFACE
   MODULE SUBROUTINE obj_GetMeshField(obj, meshField, order, ipType)
     CLASS(AbstractField_), INTENT(INOUT) :: obj
+    !! the field
     CLASS(MeshField_), INTENT(INOUT) :: meshField
-    INTEGER(I4B), INTENT(IN) :: order(3), ipType(3)
+    !! the mesh field to fill
+    INTEGER(I4B), INTENT(IN) :: order(3)
+    !! polynomial orders, size 3
+    INTEGER(I4B), INTENT(IN) :: ipType(3)
+    !! interpolation point types, size 3
   END SUBROUTINE obj_GetMeshField
 END INTERFACE
 

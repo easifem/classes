@@ -14,16 +14,15 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 2 Oct 2021
-! summary: Data type of Newtonian fluid model
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-02
+! summary: Newtonian fluid model
 !
-!# Introduction
+! This module defines the class [[NewtonianFluidModel_]].
+! It models a fluid whose dynamic viscosity is a constant.
 !
-! This module defines a class [[NewtonianFluidModel_]] to
-! model the fluid behavior. In addition, it defines a subroutine
-! [[SetNewtonianFluidModelParam]] to Set the option
-! to construct an instance of [[NewtonianFluidModel_]].
+! It also defines [[NewtonianFluidModelPointer_]], a type that holds
+! a pointer to a model.
 
 MODULE NewtonianFluidModel_Class
 USE GlobalData, ONLY: I4B, DFP, LGT
@@ -48,28 +47,26 @@ CHARACTER(*), PARAMETER :: modName = "NewtonianFluidModel_CLASS"
 !                                                       NewtonianFluidModel_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 2 Oct 2021
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-02
 ! summary: A class for modeling Newtonian fluids
 !
-!# Introduction
+! `NewtonianFluidModel_` defines a Newtonian fluid.
+! It extends `AbstractFluidMechanicsModel_`.
 !
-! [[NewtonianFluidModel_]] class defines a Newtonian fluid.
+! The model stores one number, the dynamic viscosity `mu`.
+! The viscosity does not depend on the stress or the strain rate.
+! Its default value is 0.
 !
-! - `mu` represents the dynamicviscosity of the fluid.
-! - dynamicViscosity $\mu$ of [[NewtonianFluidModel_]] is independent of the
-! stress, and strain rate.
-! - However, $\mu$ can depends upon the temperature, in case of
-! non-isothermal fluid flow applications.
-!
-!@todo
-! The dynamicviscosity of the fluid usually depends upon the temperature.
-! Add this facility to the current class.
-!@endtodo
+! @todo
+! The dynamic viscosity of a real fluid depends on the temperature.
+! Add this to the class for non-isothermal flow.
+! @endtodo
 
 TYPE, EXTENDS(AbstractFluidMechanicsModel_) :: NewtonianFluidModel_
   PRIVATE
   REAL(DFP) :: mu = 0.0_DFP
+  !! dynamic viscosity of the fluid
 CONTAINS
   PRIVATE
 
@@ -115,24 +112,40 @@ CONTAINS
 END TYPE NewtonianFluidModel_
 
 !----------------------------------------------------------------------------
-!
+!                                                 NewtonianFluidModelPointer_
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Holds a pointer to a [[NewtonianFluidModel_]]
+!
+! Use this type to build arrays of pointers to Newtonian fluid models.
 
 TYPE :: NewtonianFluidModelPointer_
   CLASS(NewtonianFluidModel_), POINTER :: ptr => NULL()
+  !! pointer to a Newtonian fluid model, null by default
 END TYPE NewtonianFluidModelPointer_
 
 !----------------------------------------------------------------------------
 !                                               Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 2 Oct 2021
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-02
 ! summary: Deallocate data stored in the object
+!
+! This routine sets the dynamic viscosity to 0.
+! It also deallocates the data of the parent class.
+! Afterwards the object is not initiated.
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    !! the Newtonian fluid model
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -140,13 +153,19 @@ END INTERFACE
 !                                                   Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 2 Oct 2021
-! summary: Deallocate data stored in the object
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-02
+! summary: Finalizer of the Newtonian fluid model
+!
+! The compiler calls this routine when the object goes out of scope.
+! It calls `Deallocate`.
+!
+! See also: [[NewtonianFluidModel_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Final(obj)
     TYPE(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    !! the Newtonian fluid model
   END SUBROUTINE obj_Final
 END INTERFACE
 
@@ -154,15 +173,29 @@ END INTERFACE
 !                                                           Import@HDFMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 2 Oct 2021
-! summary: Initiate the Newtonian fluid model from hdf5 file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-02
+! summary: Initiate the Newtonian fluid model from an HDF5 file
+!
+! This routine is not finished yet.
+! It does not read any data from `hdf5`.
+! In debug builds it raises an error.
+!
+! @todo
+! Read the name and the dynamic viscosity from `group`, as
+! [[NewtonianFluidModel_:Export]] writes them.
+! @endtodo
+!
+! See also: [[NewtonianFluidModel_:Export]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group)
     CLASS(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    !! the Newtonian fluid model
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! the HDF5 file to read from
     CHARACTER(*), INTENT(IN) :: group
+    !! path of the group in the file
   END SUBROUTINE obj_Import
 END INTERFACE
 
@@ -170,15 +203,32 @@ END INTERFACE
 !                                                          Export@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 2 Oct 2021
-! summary: Export the Newtonian fluid model to an hdf5 file
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-02
+! summary: Export the Newtonian fluid model to an HDF5 file
+!
+! This routine writes two datasets into the group `group`.
+!
+! 1. `name` holds the name of the model.
+! 2. `dynamicViscosity` holds the dynamic viscosity.
+!
+! In debug builds it checks that the object is initiated.
+! It also checks that the file is open with write permission.
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/Export_test_1.F90)
+!
+! See also: [[NewtonianFluidModel_:Import]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(NewtonianFluidModel_), INTENT(IN) :: obj
+    !! the Newtonian fluid model
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! the HDF5 file to write to
     CHARACTER(*), INTENT(IN) :: group
+    !! path of the group in the file
   END SUBROUTINE obj_Export
 END INTERFACE
 
@@ -186,15 +236,27 @@ END INTERFACE
 !                                                         Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 2 Oct 2021
-! summary: Displays the content of Newtonian fluid model
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-02
+! summary: Display the content of the Newtonian fluid model
+!
+! This routine prints `msg`, then the content of the model.
+! If the object is not initiated, it prints only `IsInitiated: F`.
+! Otherwise it also prints the data of the parent class and the
+! dynamic viscosity.
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    !! the Newtonian fluid model
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
+    !! unit number of the output; the standard output if absent
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -202,14 +264,25 @@ END INTERFACE
 !                                            GetdynamicViscosity@GetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 2 Oct 2021
-! summary: Returns the dynamicviscosity
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-02
+! summary: Return the dynamic viscosity
+!
+! Returns:
+!   ans : REAL(DFP) - dynamic viscosity of the fluid
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/SetParam_test_1.F90)
+!
+! See also: [[NewtonianFluidModel_:GetParam]]
 
 INTERFACE
   MODULE FUNCTION obj_GetDynamicViscosity(obj) RESULT(ans)
     CLASS(NewtonianFluidModel_), INTENT(IN) :: obj
+    !! the Newtonian fluid model
     REAL(DFP) :: ans
+    !! dynamic viscosity
   END FUNCTION obj_GetDynamicViscosity
 END INTERFACE
 
@@ -219,12 +292,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-22
-! summary:  Get Parameters
+! summary: Get the parameters of the model
+!
+! This routine copies the requested parameters out of the model.
+! It skips every argument that is absent.
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/SetParam_test_1.F90)
+!
+! See also: [[NewtonianFluidModel_:GetDynamicViscosity]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetParam(obj, dynamicViscosity)
     CLASS(NewtonianFluidModel_), INTENT(IN) :: obj
+    !! the Newtonian fluid model
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: dynamicViscosity
+    !! dynamic viscosity
   END SUBROUTINE obj_GetParam
 END INTERFACE
 
@@ -234,12 +318,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-30
-! summary:  Get the size of data needed by obj
+! summary: Get the size of the data stored by the model
+!
+! This routine returns the length of the array that
+! [[NewtonianFluidModel_:GetData]] fills.
+! The size is always 1, because the model stores only the dynamic
+! viscosity.
+!
+! Returns:
+!   ans : INTEGER(I4B) - size of the data, always 1
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/SetData_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetDataSize(obj) RESULT(ans)
     CLASS(NewtonianFluidModel_), INTENT(IN) :: obj
+    !! the Newtonian fluid model
     INTEGER(I4B) :: ans
+    !! size of the data
   END FUNCTION obj_GetDataSize
 END INTERFACE
 
@@ -249,14 +347,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-26
-! summary: Get the  data from the model
+! summary: Copies the model data into an array
+!
+! This routine writes the data of the model into `DATA`.
+! The model data is one number, the dynamic viscosity.
+! The routine puts it in `DATA(1)` and sets `tsize` to 1.
+!
+! `DATA` must hold at least one entry.
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/SetData_test_1.F90)
+!
+! See also: [[NewtonianFluidModel_:GetDataSize]],
+! [[NewtonianFluidModel_:SetData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetData(obj, DATA, tsize)
     CLASS(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    !! the Newtonian fluid model
     REAL(DFP), INTENT(INOUT) :: DATA(:)
+    !! receives the dynamic viscosity in `DATA(1)`, SIZE(DATA) >= 1
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! size of data written in data
+    !! number of entries written in `DATA`, always 1
   END SUBROUTINE obj_GetData
 END INTERFACE
 
@@ -266,12 +379,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-22
-! summary:  Set Parameters
+! summary: Sets the parameters of the model
+!
+! This routine sets the dynamic viscosity of the model.
+! If `dynamicViscosity` is absent, the model does not change.
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/SetParam_test_1.F90)
+!
+! See also: [[NewtonianFluidModel_:GetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetParam(obj, dynamicViscosity)
     CLASS(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    !! the Newtonian fluid model
     REAL(DFP), OPTIONAL, INTENT(IN) :: dynamicViscosity
+    !! dynamic viscosity of the fluid
   END SUBROUTINE obj_SetParam
 END INTERFACE
 
@@ -281,12 +405,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-11-30
-! summary: Set data
+! summary: Sets the model data from an array
+!
+! This routine sets the dynamic viscosity to `DATA(1)`.
+! It ignores the other entries of `DATA`.
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/SetData_test_1.F90)
+!
+! See also: [[NewtonianFluidModel_:GetData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetData(obj, DATA)
     CLASS(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    !! the Newtonian fluid model
     REAL(DFP), INTENT(IN) :: DATA(:)
+    !! `DATA(1)` is the dynamic viscosity, SIZE(DATA) >= 1
   END SUBROUTINE obj_SetData
 END INTERFACE
 
@@ -294,12 +429,32 @@ END INTERFACE
 !                                                       UpdateData@SetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Copies the current model data into an array
+!
+! This routine writes the dynamic viscosity of the model into `DATA(1)`.
+! It does not change the model.
+!
+! @note
+! The model has no data to recompute. This routine copies the data,
+! like [[NewtonianFluidModel_:GetData]], but it leaves `tsize` unset.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/UpdateData_test_1.F90)
+!
+! See also: [[NewtonianFluidModel_:GetData]]
+
 INTERFACE
   MODULE SUBROUTINE obj_UpdateData(obj, DATA, tsize)
     CLASS(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    !! the Newtonian fluid model
     REAL(DFP), INTENT(INOUT) :: DATA(:)
+    !! receives the dynamic viscosity in `DATA(1)`, SIZE(DATA) >= 1
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Size of data written in data
+    !! not set by this routine
   END SUBROUTINE obj_UpdateData
 END INTERFACE
 
@@ -309,12 +464,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate param from the toml file
+! summary: Reads the model from a toml table
+!
+! This routine is not finished. It does not read anything.
+! In a debug build, it raises an error.
+!
+! @todo
+! Read the dynamic viscosity from `table`.
+! @endtodo
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    !! the Newtonian fluid model
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table that holds the model data
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 

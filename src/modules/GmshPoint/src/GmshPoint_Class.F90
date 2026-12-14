@@ -36,39 +36,74 @@ PUBLIC :: GmshPointImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-26
-! summary: Gmsh point
+! summary: A point of a Gmsh geometry
+!
+! `GmshPoint_` holds the data of one point of a Gmsh geometry.
+! It stores the coordinates, the target mesh size and the index (tag).
+! You can set a point by hand, or read it from a toml file.
+! It can then create the point in a Gmsh model.
+!
+! The components are private. Use the `Set*` and `Get*` methods.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/Initiate_test_1.F90)
+!
+! See also: [[GmshPointPointer_]], [[GmshPointImportFromToml]]
 
 TYPE :: GmshPoint_
   PRIVATE
   REAL(DFP) :: x = math%zero
+  !! x coordinate, default 0
   REAL(DFP) :: y = math%zero
+  !! y coordinate, default 0
   REAL(DFP) :: z = math%zero
+  !! z coordinate, default 0
   REAL(DFP) :: meshSize = math%one
+  !! target element size near the point, default 1
   INTEGER(I4B) :: indx = math%one_i
+  !! index (tag) of the point, default 1
+  !! The value 0 asks Gmsh to choose the tag.
 
 CONTAINS
 
   ! @Methods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Sets all the data of the point
   PROCEDURE, PUBLIC, PASS(obj) :: SetX => obj_SetX
+  !! Sets the x coordinate
   PROCEDURE, PUBLIC, PASS(obj) :: SetY => obj_SetY
+  !! Sets the y coordinate
   PROCEDURE, PUBLIC, PASS(obj) :: SetZ => obj_SetZ
+  !! Sets the z coordinate
   PROCEDURE, PUBLIC, PASS(obj) :: SetMeshSize => obj_SetMeshSize
+  !! Sets the mesh size
   PROCEDURE, PUBLIC, PASS(obj) :: SetIndx => obj_SetIndx
+  !! Sets the index
   PROCEDURE, PUBLIC, PASS(obj) :: GetX => obj_GetX
+  !! Returns the x coordinate
   PROCEDURE, PUBLIC, PASS(obj) :: GetY => obj_GetY
+  !! Returns the y coordinate
   PROCEDURE, PUBLIC, PASS(obj) :: GetZ => obj_GetZ
+  !! Returns the z coordinate
   PROCEDURE, PUBLIC, PASS(obj) :: GetMeshSize => obj_GetMeshSize
+  !! Returns the mesh size
   PROCEDURE, PUBLIC, PASS(obj) :: GetIndx => obj_GetIndx
+  !! Returns the index
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
+  !! Prints the point
 
   ! @TomlMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+  !! Reads the point from a toml table
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
+  !! Reads the point from a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
+  !! Reads the point from a toml table or file
 
   ! @GmshMethods
   PROCEDURE, PUBLIC, PASS(obj) :: CreateGmshModel => obj_CreateGmshModel
+  !! Adds the point to a Gmsh model
 
 END TYPE GmshPoint_
 
@@ -86,17 +121,26 @@ END TYPE GmshPointPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Initiate gmsh points
+! summary: Initiate a gmsh point
 !
-!# Initiate
+! Sets the coordinates, mesh size and index of the point.
+! The point is ready to use after this call.
 !
-! Initiate gmsh points.
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_SetX]], [[obj_SetMeshSize]], [[obj_SetIndx]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, x, y, z, meshSize, indx)
     CLASS(GmshPoint_), INTENT(INOUT) :: obj
+    !! the gmsh point
     REAL(DFP), INTENT(IN) :: x, y, z, meshSize
+    !! `x`, `y` and `z` are the coordinates of the point.
+    !! `meshSize` is the target element size near the point.
     INTEGER(I4B), INTENT(IN) :: indx
+    !! index (tag) of the point
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -106,16 +150,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set x
+! summary: Set the x coordinate
 !
-!# SetX
+! Sets the x coordinate of the point.
+! The other data of the point do not change.
 !
-! Set x in gmsh point.
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/SetX_test_1.F90)
+!
+! See also: [[obj_GetX]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetX(obj, x)
     CLASS(GmshPoint_), INTENT(INOUT) :: obj
+    !! the gmsh point
     REAL(DFP), INTENT(IN) :: x
+    !! new x coordinate
   END SUBROUTINE obj_SetX
 END INTERFACE
 
@@ -125,16 +176,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set y
+! summary: Set the y coordinate
 !
-!# SetY
+! Sets the y coordinate of the point.
+! The other data of the point do not change.
 !
-! Set y in gmsh point.
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/SetY_test_1.F90)
+!
+! See also: [[obj_GetY]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetY(obj, y)
     CLASS(GmshPoint_), INTENT(INOUT) :: obj
+    !! the gmsh point
     REAL(DFP), INTENT(IN) :: y
+    !! new y coordinate
   END SUBROUTINE obj_SetY
 END INTERFACE
 
@@ -144,16 +202,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set z
+! summary: Set the z coordinate
 !
-!# SetZ
+! Sets the z coordinate of the point.
+! The other data of the point do not change.
 !
-! Set z in gmsh point.
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/SetZ_test_1.F90)
+!
+! See also: [[obj_GetZ]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetZ(obj, z)
     CLASS(GmshPoint_), INTENT(INOUT) :: obj
+    !! the gmsh point
     REAL(DFP), INTENT(IN) :: z
+    !! new z coordinate
   END SUBROUTINE obj_SetZ
 END INTERFACE
 
@@ -163,16 +228,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set mesh size
+! summary: Set the mesh size
 !
-!# SetMeshSize
+! Sets the target element size near the point.
+! The other data of the point do not change.
 !
-! Set mesh size in gmsh point.
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/SetMeshSize_test_1.F90)
+!
+! See also: [[obj_GetMeshSize]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetMeshSize(obj, meshSize)
     CLASS(GmshPoint_), INTENT(INOUT) :: obj
+    !! the gmsh point
     REAL(DFP), INTENT(IN) :: meshSize
+    !! new mesh size
   END SUBROUTINE obj_SetMeshSize
 END INTERFACE
 
@@ -182,16 +254,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set indx
+! summary: Set the index
 !
-!# SetIndx
+! Sets the index (tag) of the point.
+! The other data of the point do not change.
 !
-! Set indx
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/SetIndx_test_1.F90)
+!
+! See also: [[obj_GetIndx]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetIndx(obj, indx)
     CLASS(GmshPoint_), INTENT(INOUT) :: obj
+    !! the gmsh point
     INTEGER(I4B), INTENT(IN) :: indx
+    !! new index
   END SUBROUTINE obj_SetIndx
 END INTERFACE
 
@@ -201,16 +280,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Get x
+! summary: Get the x coordinate
 !
-!# GetX
+! Returns the x coordinate of the point.
 !
-! Get x from Gmsh point.
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_SetX]]
 
 INTERFACE
   MODULE FUNCTION obj_GetX(obj) RESULT(ans)
     CLASS(GmshPoint_), INTENT(IN) :: obj
+    !! the gmsh point
     REAL(DFP) :: ans
+    !! the x coordinate
   END FUNCTION obj_GetX
 END INTERFACE
 
@@ -220,16 +305,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Get y
+! summary: Get the y coordinate
 !
-!# GetY
+! Returns the y coordinate of the point.
 !
-! Get x from Gmsh point.
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_SetY]]
 
 INTERFACE
   MODULE FUNCTION obj_GetY(obj) RESULT(ans)
     CLASS(GmshPoint_), INTENT(IN) :: obj
+    !! the gmsh point
     REAL(DFP) :: ans
+    !! the y coordinate
   END FUNCTION obj_GetY
 END INTERFACE
 
@@ -239,16 +330,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Get z
+! summary: Get the z coordinate
 !
-!# GetZ
+! Returns the z coordinate of the point.
 !
-! Get x from Gmsh point.
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_SetZ]]
 
 INTERFACE
   MODULE FUNCTION obj_GetZ(obj) RESULT(ans)
     CLASS(GmshPoint_), INTENT(IN) :: obj
+    !! the gmsh point
     REAL(DFP) :: ans
+    !! the z coordinate
   END FUNCTION obj_GetZ
 END INTERFACE
 
@@ -258,16 +355,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Get mesh size
+! summary: Get the mesh size
 !
-!# GetMeshSize
+! Returns the target element size near the point.
 !
-! Get meshSize from Gmsh point.
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_SetMeshSize]]
 
 INTERFACE
   MODULE FUNCTION obj_GetMeshSize(obj) RESULT(ans)
     CLASS(GmshPoint_), INTENT(IN) :: obj
+    !! the gmsh point
     REAL(DFP) :: ans
+    !! the mesh size
   END FUNCTION obj_GetMeshSize
 END INTERFACE
 
@@ -277,16 +380,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Get mesh size
+! summary: Get the index
 !
-!# GetIndx
+! Returns the index (tag) of the point.
 !
-! Get indx from Gmsh point.
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_SetIndx]]
 
 INTERFACE
   MODULE FUNCTION obj_GetIndx(obj) RESULT(ans)
     CLASS(GmshPoint_), INTENT(IN) :: obj
+    !! the gmsh point
     REAL(DFP) :: ans
+    !! the index
   END FUNCTION obj_GetIndx
 END INTERFACE
 
@@ -298,115 +407,164 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Display gmsh point
 !
-!# Display
+! Prints the point to the screen or to a file unit.
+! The output starts with `msg`.
+! It then lists `x`, `y`, `z`, `meshSize` and `indx`.
 !
-! Display gmsh point.
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(GmshPoint_), INTENT(INOUT) :: obj
+    !! the gmsh point
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the data
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output file
+    !! If absent, the output goes to the screen.
   END SUBROUTINE obj_Display
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                            Display@Methods
+!                                                 ImportFromToml1@TomlMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Display gmsh point
+! summary: Import a gmsh point from a toml table
 !
-!# Display
+! Reads the point from a toml table and initiates `obj` with it.
+! The table can have the keys `x`, `y`, `z`, `meshSize` and `id`.
+! The key `id` gives the index of the point.
+! A missing key gets the value 0.
 !
-! Import Gmsh point.
+! @note
+! The default of a missing key is 0, not the default of the type.
+! Hence a missing `meshSize` gives 0, not 1.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml2]], [[obj_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(GmshPoint_), INTENT(INOUT) :: obj
+    !! the gmsh point
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table that holds the keys of the point
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                 ImportFromToml@TomlMethods
+!                                                 ImportFromToml2@TomlMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Import gmsh points from toml file
+! summary: Import a gmsh point from a toml file
 !
-!# ImportFromToml
+! Reads the toml config from a file or an open text file.
+! It then finds the table called `tomlName` and reads the point from it.
+! The table keys are those of [[obj_ImportFromToml1]].
 !
-! Import gmsh points from toml file. After getting the toml table from
-! the provided file, this method calls ImportFromToml1.
+! Pass either `afile` or `filename` to give the source of the config.
 !
-!## Examples
+! Examples
 !
-!```fortran
-!{{% fortran-code file="examples/ImportFromToml_test_1.F90" %}}
-!```
+! - [test 1](|classes|GmshPoint/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
                                         printToml)
     CLASS(GmshPoint_), INTENT(INOUT) :: obj
-    !! Gmsh point
+    !! the gmsh point
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the key
+    !! name of the toml table that holds the point
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! txt file where toml config is stored
+    !! text file that holds the toml config
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! you can pass the filename, then we will make
-    !! the file, open it and read the toml config and
-    !! close the file.
+    !! name of the toml file
+    !! The method opens, reads and closes this file.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if it is true then we will print the toml config
+    !! not used yet; the method ignores it
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                    ImportFromToml@IOMethods
+!                                                 ImportFromToml3@TomlMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary: Initiate a vector of GmshPoint_ from the toml table
+! summary: Import an array of gmsh points from a toml table
+!
+! Reads the toml array called `tomlName` from `table`.
+! Each item of the array describes one point.
+! The keys of an item are those of [[obj_ImportFromToml1]].
+!
+! If `obj` is not allocated, the method allocates it with one entry for
+! each item.
+! If `obj` is already allocated, its size must equal the number of items.
+! The method creates a point for each entry that has no point yet.
+!
+! If the array is not in `table`, `obj` gets size 0.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/GmshPointImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml4]], [[obj_ImportFromToml1]]
 
 INTERFACE GmshPointImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml3(obj, table, tomlName)
     TYPE(GmshPointPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Should be allocated outside
+    !! array of point pointers
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! Toml table to returned
+    !! toml table that holds the array
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the toml array
   END SUBROUTINE obj_ImportFromToml3
 END INTERFACE GmshPointImportFromToml
 
 !----------------------------------------------------------------------------
-!                                                 ImportFromToml@TomlMethods
+!                                                 ImportFromToml4@TomlMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-25
-! summary: Import a vector of GmshPointPointer_ from toml file
+! summary: Import an array of gmsh points from a toml file
+!
+! Reads the toml config from a file or an open text file.
+! It then reads the array called `tomlName` into `obj`.
+! The rules for `obj` and the array are those of [[obj_ImportFromToml3]].
+!
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/GmshPointImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml3]]
 
 INTERFACE GmshPointImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml4(obj, tomlName, afile, filename, &
                                         printToml)
     TYPE(GmshPointPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Gmsh point
+    !! array of point pointers
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the key
+    !! name of the toml array
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! txt file where toml config is stored
+    !! text file that holds the toml config
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! you can pass the filename, then we will make
-    !! the file, open it and read the toml config and
-    !! close the file.
+    !! name of the toml file
+    !! The method opens, reads and closes this file.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if it is true then we will print the toml config
+    !! not used yet; the method ignores it
   END SUBROUTINE obj_ImportFromToml4
 END INTERFACE GmshPointImportFromToml
 
@@ -416,16 +574,26 @@ END INTERFACE GmshPointImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-26
-! summary: Create gmsh model for GmshCurveLoop_
+! summary: Create the gmsh point in a gmsh model
 !
-!# CreateGmshModel
+! Adds the point to the geometry of the Gmsh model.
 !
-! Create gmsh model for GmshCurveLoop_
+! If `indx` is not 0, the point uses `indx` as its tag.
+! If `indx` is 0, Gmsh chooses the tag.
+! The method then stores that tag in `indx`.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPoint/examples/CreateGmshModel_test_1.F90)
+!
+! See also: [[obj_SetIndx]]
 
 INTERFACE
   MODULE SUBROUTINE obj_CreateGmshModel(obj, gmsh)
     CLASS(GmshPoint_), INTENT(INOUT) :: obj
+    !! the gmsh point
     TYPE(Gmsh_), INTENT(INOUT) :: gmsh
+    !! the Gmsh session that owns the model
   END SUBROUTINE obj_CreateGmshModel
 END INTERFACE
 

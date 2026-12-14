@@ -38,70 +38,82 @@ PUBLIC :: CatalystAdaptor_
 ! date: 2026-10-19
 ! summary: Adaptor for ParaView Catalyst (in situ visualization)
 !
-!# Introduction
+! This type sends a mesh and nodal fields to ParaView Catalyst 2 while
+! the simulation runs. It sends them as a Conduit Mesh Blueprint on the
+! channel `grid` by default.
 !
-! The mesh and nodal vector or scalar fields are sent to ParaView
-! Catalyst 2 as Conduit Mesh Blueprint (default channel name: grid).
+! The blueprint holds these items.
 !
-! - coordsets/coords: explicit coordinates (x, y, z)
-! - topologies/mesh: unstructured, linear tri, quad, tet, hex
-! - fields/<name>: vertex association, 3 components (x, y, z) for
-!   vector fields, single component for scalar fields
+! - `coordsets/coords`: explicit coordinates `x`, `y` and `z`.
+! - `topologies/mesh`: an unstructured mesh of linear triangles,
+!   quadrilaterals, tetrahedra or hexahedra.
+! - `fields/<name>`: one entry for each field set by `SetField`.
+!   The values live on the vertices. Vector fields have the three
+!   components `x`, `y` and `z`. Scalar fields have one component.
 !
-! The coordinates, connectivity, and field values are passed as
-! external (zero copy) arrays. Therefore, these arrays are kept in
-! this object.
+! The type gives the coordinates, connectivity and field values to
+! Catalyst as external arrays. Catalyst does not copy them. The object
+! keeps these arrays until you call `Deallocate`.
 !
-! Usage:
+! The mesh must have a single cell type.
 !
-!```fortran
-! CALL obj%ImportFromToml(table)          ! reads [<table>.catalyst]
-! CALL obj%Initiate(mesh)                 ! if obj%isActive
-! ! every time step
-! CALL obj%SetField(name="displacement", field=u)
-! CALL obj%SetField(name="velocity", field=v)
-! CALL obj%Execute(timestep=step, time=t)
-! ! end of simulation
-! CALL obj%Finalize()
-!```
+! Use the type in these steps.
 !
-! Catalyst is enabled only if the library is built with USE_CATALYST.
-! Otherwise all the methods do nothing.
+! 1. Call `ImportFromToml` to read the options.
+! 2. Call `Initiate` with the mesh, when `obj%isActive` is true.
+! 3. In every time step, call `SetField` for each field.
+!    Then call `Execute`.
+! 4. At the end of the simulation, call `Finalize`.
+!
+! @note
+! Catalyst needs a library build with `USE_CATALYST`.
+! Without it, `ImportFromToml` sets `isActive` to false and the other
+! methods do nothing.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|CatalystAdaptor/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|CatalystAdaptor/examples/Initiate_test_1.F90)
+! - [test 3](|classes|CatalystAdaptor/examples/SetField_test_1.F90)
+!
+! See also: [[CatalystAdaptor_:ImportFromToml]],
+! [[CatalystAdaptor_:Initiate]]
 
 TYPE :: CatalystAdaptor_
   LOGICAL(LGT) :: isActive = math%no, isInit = math%no
-  !! isActive: catalyst is requested in the config
-  !! isInit: catalyst is initialized
+  !! `isActive`: true if the config requests catalyst
+  !! `isInit`: true after catalyst has started
   INTEGER(I4B) :: frequency = math%one_i, nPoints = math%zero_i, &
                   nCells = math%zero_i, nne = math%zero_i, &
                   nFields = math%zero_i
-  !! frequency: execute catalyst every frequency time steps
-  !! nPoints: number of points (vertex nodes) in the mesh
-  !! nCells: number of cells in the mesh
-  !! nne: number of nodes in a cell (homogeneous mesh)
-  !! nFields: number of fields set by SetField
+  !! `frequency`: run catalyst every `frequency` time steps.
+  !! `nPoints`: number of points (vertex nodes) in the mesh.
+  !! `nCells`: number of cells in the mesh.
+  !! `nne`: number of nodes in a cell (same for all cells).
+  !! `nFields`: number of fields set by `SetField`.
   TYPE(String) :: implementation, searchPath, channelName, shape
-  !! implementation: name of catalyst implementation (paraview)
-  !! searchPath: directory of libcatalyst-<implementation>.so
-  !! channelName: name of the channel (registrationName in python script)
-  !! shape: blueprint shape name of cells
+  !! `implementation`: name of catalyst implementation (paraview)
+  !! `searchPath`: directory of `libcatalyst-<implementation>.so`
+  !! `channelName`: channel name, as `registrationName` in the script
+  !! `shape`: blueprint shape name of cells
   TYPE(String), ALLOCATABLE :: scripts(:)
   !! catalyst python scripts
   TYPE(String), ALLOCATABLE :: envNames(:), envValues(:)
-  !! environment variables set before catalyst is initialized,
-  !! they are used to pass options to the python scripts
+  !! environment variables set before catalyst starts.
+  !! They pass options to the python scripts.
   TYPE(String), ALLOCATABLE :: fieldNames(:)
-  !! names of fields set by SetField
+  !! names of fields set by `SetField`
   INTEGER(I4B), ALLOCATABLE :: fieldNComp(:)
-  !! number of components of fields set by SetField
+  !! number of components of fields set by `SetField`
   !! 3 for vector fields, 1 for scalar fields
   REAL(DFP), ALLOCATABLE :: x(:), y(:), z(:)
   !! coordinates of points
   INTEGER(I4B), ALLOCATABLE :: conn(:)
   !! connectivity (zero based, VTK node ordering)
   REAL(DFP), ALLOCATABLE :: fieldValue(:, :, :)
-  !! field values, shape = (nPoints, 3, nFields)
-  !! only the first component is used for scalar fields
+  !! field values, shape = (`nPoints`, 3, `nFields`)
+  !! scalar fields use the first component
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml => obj_ImportFromToml
   !! Import options from toml table [<table>.catalyst]
@@ -130,33 +142,55 @@ END TYPE CatalystAdaptor_
 ! date: 2026-10-19
 ! summary: Import catalyst options from toml
 !
-!# Introduction
+! Reads the Catalyst options from the subtable `catalyst` of `table`.
+! First it calls `Deallocate`, so it discards the old data.
 !
-! table is the parent table (e.g. kernel), and options are read from
-! the subtable `catalyst`:
+! If `table` has no `catalyst` subtable, the routine reads nothing and
+! `isActive` stays false.
 !
-!```toml
-![kernel.catalyst]
-!isActive = true
-!scripts = ["./catalyst_live.py"]
-!implementation = "paraview"
-!searchPath = "/usr/lib/catalyst"
-!frequency = 1
-!channelName = "grid"
+! The subtable can hold these keys.
 !
-!# optional, environment variables for the python scripts
-![kernel.catalyst.env]
-!CATALYST_PROBES = "0.5,30,0;0.5,15,0"
-!CATALYST_EXPORT_DIR = "./results/catalyst"
-!```
+! - `isActive`: default is true.
+! - `scripts`: array of Python script paths. It is a required key when
+!   `isActive` is true.
+! - `implementation`: default is `"paraview"`.
+! - `searchPath`: default is `"/usr/lib/catalyst"`.
+! - `channelName`: default is `"grid"`.
+! - `frequency`: default is 1. Smaller values become 1.
+! - `env`: optional subtable of environment variables.
+!   Every value must be a string.
 !
-! The values in `env` should be strings. They are set in the environment
-! before catalyst is initialized, and they overwrite the existing values.
+! ```toml
+! [kernel.catalyst]
+! isActive = true
+! scripts = ["./catalyst_live.py"]
+! implementation = "paraview"
+! searchPath = "/usr/lib/catalyst"
+! frequency = 1
+! channelName = "grid"
+!
+! [kernel.catalyst.env]
+! CATALYST_PROBES = "0.5,30,0;0.5,15,0"
+! CATALYST_EXPORT_DIR = "./results/catalyst"
+! ```
+!
+! @note
+! If you build the library without `USE_CATALYST`, the routine raises a
+! warning and sets `isActive` to false.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|CatalystAdaptor/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[CatalystAdaptor_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml(obj, table)
     CLASS(CatalystAdaptor_), INTENT(INOUT) :: obj
+    !! the adaptor
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! parent table, for example `kernel`; it holds the `catalyst` subtable
   END SUBROUTINE obj_ImportFromToml
 END INTERFACE
 
@@ -168,15 +202,35 @@ END INTERFACE
 ! date: 2026-10-19
 ! summary: Build coordinates and connectivity, and initialize catalyst
 !
-!# Introduction
+! Prepares the mesh data and starts Catalyst. If `obj%isActive` is
+! false, the routine does nothing.
 !
-! The environment variables given in `env` are set, then
-! catalyst is initialized (the python scripts are loaded).
+! 1. Copy the node coordinates and the cell connectivity of `mesh`.
+! 2. Set the environment variables given in `env`.
+! 3. Load the Python scripts and start Catalyst.
+!
+! If Catalyst fails to start, the routine raises an error and
+! `obj%isInit` stays false.
+!
+! @note
+! The mesh must have a single cell type. That type must be a linear
+! triangle, quadrilateral, tetrahedron or hexahedron. Otherwise the
+! routine raises an error.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|CatalystAdaptor/examples/Initiate_test_1.F90)
+!
+! See also: [[CatalystAdaptor_:ImportFromToml]],
+! [[CatalystAdaptor_:Execute]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, mesh)
     CLASS(CatalystAdaptor_), INTENT(INOUT) :: obj
+    !! the adaptor
     CLASS(AbstractMesh_), INTENT(INOUT) :: mesh
+    !! mesh to send to Catalyst
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -188,18 +242,28 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Set the vertex values of a nodal vector field
 !
-!# Introduction
+! Copies the values of `field` at the vertices of the mesh.
+! The next `Execute` sends them to Catalyst under the name `name`.
 !
-! The vertex values (first nPoints nodes) of field are copied, and they
-! are sent with the given name in the next Execute.
-! A new name is added at the first call, the values are overwritten
-! after that. Nothing is done if catalyst is not initialized.
+! The first call with a new `name` adds a field to the adaptor.
+! Later calls with the same `name` overwrite its values.
+!
+! If Catalyst has not started, the routine does nothing.
+!
+! Examples
+!
+! - [test 1](|classes|CatalystAdaptor/examples/SetField_test_1.F90)
+!
+! See also: [[CatalystAdaptor_:Execute]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetField1(obj, name, field)
     CLASS(CatalystAdaptor_), INTENT(INOUT) :: obj
+    !! the adaptor
     CHARACTER(*), INTENT(IN) :: name
+    !! name of the field in Catalyst
     CLASS(VectorField_), INTENT(INOUT) :: field
+    !! nodal vector field; Catalyst gets three components
   END SUBROUTINE obj_SetField1
 END INTERFACE
 
@@ -211,16 +275,29 @@ END INTERFACE
 ! date: 2026-10-23
 ! summary: Set the vertex values of a nodal scalar field
 !
-!# Introduction
+! Copies the values of the scalar `field` at the vertices of the mesh.
+! The next `Execute` sends them to Catalyst under the name `name`, as a
+! field with one component.
 !
-! Same as SetField1, but for a nodal scalar field. The field is sent
-! as a single component field.
+! The first call with a new `name` adds a field to the adaptor.
+! Later calls with the same `name` overwrite its values.
+!
+! If Catalyst has not started, the routine does nothing.
+!
+! Examples
+!
+! - [test 1](|classes|CatalystAdaptor/examples/SetField_test_1.F90)
+!
+! See also: [[CatalystAdaptor_:Execute]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetField2(obj, name, field)
     CLASS(CatalystAdaptor_), INTENT(INOUT) :: obj
+    !! the adaptor
     CHARACTER(*), INTENT(IN) :: name
+    !! name of the field in Catalyst
     CLASS(ScalarField_), INTENT(INOUT) :: field
+    !! nodal scalar field; Catalyst gets one component
   END SUBROUTINE obj_SetField2
 END INTERFACE
 
@@ -232,17 +309,29 @@ END INTERFACE
 ! date: 2026-10-19
 ! summary: Send mesh and fields to catalyst
 !
-!# Introduction
+! Sends the mesh and all fields set by `SetField` to Catalyst, which
+! runs its Python scripts.
 !
-! The mesh and all the fields set by SetField are sent.
-! Catalyst is executed only if MOD(timestep, frequency) == 0.
-! Nothing is done if catalyst is not initialized.
+! Catalyst runs if `MOD(timestep, obj%frequency) == 0`.
+! If Catalyst has not started, the routine does nothing.
+!
+! If Catalyst reports a failure, the routine raises a warning.
+!
+! Examples
+!
+! - [test 1](|classes|CatalystAdaptor/examples/Initiate_test_1.F90)
+!   Test 2 calls `Execute` on an inactive adaptor.
+!
+! See also: [[CatalystAdaptor_:SetField]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Execute(obj, timestep, time)
     CLASS(CatalystAdaptor_), INTENT(INOUT) :: obj
+    !! the adaptor
     INTEGER(I4B), INTENT(IN) :: timestep
+    !! current time step number
     REAL(DFP), INTENT(IN) :: time
+    !! current simulation time
   END SUBROUTINE obj_Execute
 END INTERFACE
 
@@ -250,9 +339,26 @@ END INTERFACE
 !                                                          Finalize@Methods
 !----------------------------------------------------------------------------
 
+!> author: Shion Shimizu
+! date: 2026-12-13
+! summary: Finalize catalyst
+!
+! Stops Catalyst and sets `obj%isInit` to false.
+! If Catalyst has not started, the routine does nothing.
+!
+! If Catalyst reports a failure, the routine raises a warning.
+!
+! Examples
+!
+! - [test 1](|classes|CatalystAdaptor/examples/Initiate_test_1.F90)
+!   Test 3 calls `Finalize` on an inactive adaptor.
+!
+! See also: [[CatalystAdaptor_:Deallocate]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Finalize(obj)
     CLASS(CatalystAdaptor_), INTENT(INOUT) :: obj
+    !! the adaptor
   END SUBROUTINE obj_Finalize
 END INTERFACE
 
@@ -260,9 +366,23 @@ END INTERFACE
 !                                                        Deallocate@Methods
 !----------------------------------------------------------------------------
 
+!> author: Shion Shimizu
+! date: 2026-12-13
+! summary: Finalize catalyst and deallocate the data
+!
+! Calls `Finalize`, then resets all options and deallocates all arrays
+! of the object. Afterwards `obj%isActive` is false.
+!
+! Examples
+!
+! - [test 1](|classes|CatalystAdaptor/examples/Deallocate_test_1.F90)
+!
+! See also: [[CatalystAdaptor_:Finalize]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(CatalystAdaptor_), INTENT(INOUT) :: obj
+    !! the adaptor
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -270,11 +390,28 @@ END INTERFACE
 !                                                           Display@Methods
 !----------------------------------------------------------------------------
 
+!> author: Shion Shimizu
+! date: 2026-12-13
+! summary: Display the content of the object
+!
+! Prints `msg`, then `isActive` and `isInit`.
+! If `isActive` is true, it also prints the options, the scripts and
+! the environment variables.
+! If `isInit` is also true, it prints the number of points and cells,
+! the cell shape and the fields.
+!
+! Examples
+!
+! - [test 1](|classes|CatalystAdaptor/examples/Display_test_1.F90)
+
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(CatalystAdaptor_), INTENT(IN) :: obj
+    !! the adaptor
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output; default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 

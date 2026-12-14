@@ -23,7 +23,9 @@ CALL obj%Initiate(elemType=TypeElemNameOpt%Triangle, nsd=2_I4B, &
 
 CALL obj%SetIsotropicOrder(order=3_I4B)
 CALL OK(obj%GetTotalDOF() .EQ. 10_I4B, "Isotropic cubic DOF count")
-CALL obj%ResetIsotropicOrder()
+! SetAnisotropicOrder resets the isotropic order (ResetIsotropicOrder
+! is a private binding)
+CALL obj%SetAnisotropicOrder(anisoOrder=[1_I4B])
 CALL obj%GetParam(order=order, isIsotropicOrder=isotropic)
 CALL OK(order .EQ. 0_I4B .AND. .NOT. isotropic, "Reset isotropic state")
 CALL obj%SetOrder(order=1_I4B)

@@ -274,14 +274,22 @@ END TYPE GnuplotOpt_
 
 !> author: Shion Shimizu
 ! date:   2024-06-06
-! summary:  Initialize the Gnuplot object
+! summary:  Initialize the options object.
+!
+! This routine does nothing at present. The components keep the
+! defaults given in the type declaration.
 !
 ! Changes:
 !   - 2025-02-21
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/Initiate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -291,14 +299,21 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2024-06-06
-! summary: Deallocate the Gnuplot object
+! summary: Deallocate the options object.
+!
+! This routine does nothing at present.
 !
 ! Changes:
 !   - 2025-02-21
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -308,11 +323,15 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:   2025-05-07
-! summary:  Finalize the Gnuplot object
+! summary:  Finalizer of the options object.
+!
+! The compiler calls this routine when it destroys a `GnuPlotOpt_`
+! object. It does nothing at present.
 
 INTERFACE
   MODULE SUBROUTINE obj_Finalize(obj)
     TYPE(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
   END SUBROUTINE obj_Finalize
 END INTERFACE
 
@@ -322,13 +341,27 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-06-06
-! summary: Display the info
+! summary: Display the options object.
+!
+! Writes `msg` to the unit `unitno` under the title `GnuPlotOpt_Class`.
+!
+! @note
+! It writes the title and `msg`. It does not print the components
+! of `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(GnuPlotOpt_), INTENT(IN) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: msg
+    !! the message to write
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -338,12 +371,21 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-09-22
-! summary:  initialize the multiplot
+! summary:  Prepare the options for a multiplot.
+!
+! `dims` holds the number of rows and columns of the multiplot grid.
+!
+! @note
+! No submodule implements this routine, and `GnuPlotOpt_` does not
+! bind it.
+! @endnote
 
 INTERFACE
   MODULE SUBROUTINE obj_multiplot(obj, dims)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     INTEGER(I4B), INTENT(IN) :: dims(2)
+    !! number of rows and columns
   END SUBROUTINE obj_multiplot
 END INTERFACE
 
@@ -353,17 +395,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-08-23
-! summary:  set filename
+! summary:  Set the name of the gnuplot script file.
 !
-!# Introduction
+! Stores `name` in `obj%filename`. The routine that plots writes its
+! commands to this file. Gnuplot can run it later to reproduce the plot.
 !
-!Set a file name for plot command output
-!obj file can be used later by gnuplot as an script file to reproduce the plot
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetFilename_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetOutput]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetFilename(obj, name)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: name
+    !! name of the script file
   END SUBROUTINE obj_SetFilename
 END INTERFACE
 
@@ -373,12 +421,23 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2026-05-22
-! summary:  Set Output
+! summary:  Set the name of the output file.
+!
+! Stores `name` in `obj%output`. Terminals such as `pngcairo` write
+! the plot to this file.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetOutput_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetFilename]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetOutput(obj, name)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: name
+    !! name of the output file
   END SUBROUTINE obj_SetOutput
 END INTERFACE
 
@@ -388,13 +447,24 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-06-23
-! summary:  set command which is executed at the end
-!          if the length of chars is 0, then no command is executed
+! summary:  Set the shell command that runs after the script is written.
+!
+! Stores `chars` in `obj%commandline` and sets `obj%runAfterWrite`
+! to `.TRUE.`.
+!
+! If `chars` is empty, it clears the command and sets
+! `obj%runAfterWrite` to `.FALSE.`. Then no command runs.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetCommandLine_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetCommandLine(obj, chars)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: chars
+    !! the command to run; empty means run nothing
   END SUBROUTINE obj_SetCommandLine
 END INTERFACE
 
@@ -404,28 +474,42 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-08-23
-! summary:  set options
-
-!> author: Shion Shimizu
-! date: 2026-05-05
+! summary:  Set the gnuplot options from one string.
 !
-!# Introduction
+! Splits `optionStr` at each semicolon and stores the pieces in
+! `obj%options`. Each piece is one gnuplot option command.
 !
-! Set the plot options. obj is a very powerfull procedure accepts many types
-! of gnuplot command and customization
-! If reset is false (default is true), then the new options are added to the existing options
-! if index is given, then (index)th component will be overwritten
-! (automatically reset=false)
+! By default, the new pieces replace the old options.
+! If `reset` is false, the new pieces follow the old options.
+! If `index` is present, piece `ii` overwrites `obj%options(index(ii))`.
+! Then `reset` has no effect and counts as false.
+! The options array grows when `MAXVAL(index)` exceeds its size.
+! If `optionStr` is empty, nothing changes.
+!
+! @warning
+! With `index`, `obj%options` must already have memory.
+! `SIZE(index)` must be at least the number of pieces in `optionStr`.
+! @endwarning
 !
 ! Changes:
-!   - add index to overwrite the options
+!   - 2026-05-05: Added `index` to overwrite single options
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetOptions_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetScripts]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetOptions(obj, optionStr, reset, index)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     TYPE(String), INTENT(IN) :: optionStr
+    !! gnuplot options, separated by semicolons
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: reset
+    !! true replaces the old options, false appends; default true
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: INDEX(:)
+    !! positions in `obj%options` to overwrite
   END SUBROUTINE obj_SetOptions
 END INTERFACE
 
@@ -435,14 +519,34 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-22
-! summary:  Set gnuplot scripts from a long string
-! string will be split by semicolon
+! summary:  Set the gnuplot scripts from one string.
+!
+! Splits `scriptStr` at each semicolon and stores the pieces in
+! `obj%scripts`.
+!
+! If `reset` is true, the new pieces replace the old scripts.
+! If `reset` is false, the new pieces follow the old scripts.
+! If `scriptStr` is empty, nothing changes.
+!
+! @warning
+! Always pass `reset`. The code reads it without checking that it is
+! present.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetScripts_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetOptions]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetScripts(obj, scriptStr, reset)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     TYPE(String), INTENT(IN) :: scriptStr
+    !! gnuplot commands, separated by semicolons
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: reset
+    !! true replaces the old scripts, false appends to them
   END SUBROUTINE obj_SetScripts
 END INTERFACE
 
@@ -452,16 +556,31 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-22
-! summary:  Set gnuplot terminal
+! summary:  Set the gnuplot terminal.
+!
+! Sets the terminal type, size, font and font size.
+! An absent argument gets its default value.
+! The defaults are `"wxt"`, `[640, 480]`, `"Times New Roman"` and 10.
+!
+! The call also sets `obj%useDefaultTerm` to `.FALSE.`.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetTerm_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetTerm(obj, termType, termSize, &
                                 termFont, termFontSize)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), OPTIONAL, INTENT(IN) :: termType
+    !! terminal type, for example `"wxt"` or `"pngcairo"`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: termSize(2)
+    !! width and height of the terminal
     CHARACTER(*), OPTIONAL, INTENT(IN) :: termFont
+    !! name of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: termFontSize
+    !! size of the font
   END SUBROUTINE obj_SetTerm
 END INTERFACE
 
@@ -469,22 +588,28 @@ END INTERFACE
 !                                                        set_xlim@SetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D. and Shion Shimizu
 ! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set x limit
+! summary:  Set the limits of the x axis.
 !
-!# Introduction
-!
-!Set the x axis limits in form of [xmin, xmax]
+! Sets the range of the x axis to `[lims(1), lims(2)]`.
+! It also marks the x axis as configured.
 !
 ! Changes:
 !   - 2025-12-22
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetXLim_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetAxisLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetXLim(obj, lims)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! lower and upper limit
   END SUBROUTINE obj_SetXLim
 END INTERFACE
 
@@ -493,17 +618,24 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
-! data: 2025-12-22
-! summary:  set x2 limit
+! date: 2025-12-22
+! summary:  Set the limits of the secondary x axis.
 !
-!# Introduction
+! Sets the range of the x2 axis to `[lims(1), lims(2)]`.
+! It also marks the x2 axis as configured.
 !
-!Set the y axis limits in form of [ymin, ymax]
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetX2Lim_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetAxisLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetX2Lim(obj, lims)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! lower and upper limit
   END SUBROUTINE obj_SetX2Lim
 END INTERFACE
 
@@ -511,22 +643,28 @@ END INTERFACE
 !                                                        set_ylim@SetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D. and Shion Shimizu
 ! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set y limit
+! summary:  Set the limits of the y axis.
 !
-!# Introduction
-!
-!Set the y axis limits in form of [ymin, ymax]
+! Sets the range of the y axis to `[lims(1), lims(2)]`.
+! It also marks the y axis as configured.
 !
 ! Changes:
 !   - 2025-12-22
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetYLim_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetAxisLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetYLim(obj, lims)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! lower and upper limit
   END SUBROUTINE obj_SetYLim
 END INTERFACE
 
@@ -535,17 +673,24 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
-! data: 2025-12-22
-! summary:  set y2 limit
+! date: 2025-12-22
+! summary:  Set the limits of the secondary y axis.
 !
-!# Introduction
+! Sets the range of the y2 axis to `[lims(1), lims(2)]`.
+! It also marks the y2 axis as configured.
 !
-!Set the y axis limits in form of [ymin, ymax]
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetY2Lim_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetAxisLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetY2Lim(obj, lims)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! lower and upper limit
   END SUBROUTINE obj_SetY2Lim
 END INTERFACE
 
@@ -553,22 +698,28 @@ END INTERFACE
 !                                                        set_zlim@SetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D. and Shion Shimizu
 ! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set z limit
+! summary:  Set the limits of the z axis.
 !
-!# Introduction
-!
-!Set the z axis limits in form of [zmin, zmax]
+! Sets the range of the z axis to `[lims(1), lims(2)]`.
+! It also marks the z axis as configured.
 !
 ! Changes:
 !   - 2025-12-22
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetZLim_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetAxisLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetZLim(obj, lims)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! lower and upper limit
   END SUBROUTINE obj_SetZLim
 END INTERFACE
 
@@ -578,12 +729,23 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-31
-! summary:  set colorbar limits
+! summary:  Set the limits of the colorbar.
+!
+! Sets the range of the colorbar to `[lims(1), lims(2)]`.
+! It also marks the colorbar axis as configured.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetCBLim_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetAxisLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetCBLim(obj, lims)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! lower and upper limit
   END SUBROUTINE obj_SetCBLim
 END INTERFACE
 
@@ -593,13 +755,34 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-22
-! summary:  Set axis with specific direction
+! summary:  Set the limits of the axis named by `direction`.
+!
+! Sets the range of one axis to `[lims(1), lims(2)]`.
+! `direction` picks the axis. Case does not matter.
+! The valid values are `"X"`, `"X2"`, `"Y"`, `"Y2"` and `"Z"`.
+!
+! With any other value, it raises a warning and changes nothing.
+!
+! @note
+! `direction` is optional in the interface, but the code always reads
+! it. Always pass it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetAxisLim_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetXLim]], [[GnuPlotOpt_:SetYLim]],
+! [[GnuPlotOpt_:SetZLim]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetAxisLim(obj, lims, direction)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     REAL(DFP), INTENT(IN) :: lims(2)
+    !! lower and upper limit
     CHARACTER(*), INTENT(IN), OPTIONAL :: direction
+    !! the axis: `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`
   END SUBROUTINE obj_SetAxisLim
 END INTERFACE
 
@@ -609,26 +792,69 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-22
-! summary: Set plot scale
+! summary: Set the scale of the axis named by `direction`.
+!
+! Sets autoscale or a logarithmic scale onone axis.
+! `direction` picks the axis. Case does not matter.
+! The valid values are `"X"`, `"X2"`, `"Y"`, `"Y2"` and `"Z"`.
+!
+! `scaleChar` picks the scale. Case does not matter.
+!
+! - `"AUTO"` or `"A"` turns on autoscale.
+! - `"LOG"` or `"L"` gives the logarithmic scale.
+!
+! With any other `scaleChar`, the axis has no scale.
+! With any other `direction`, it raises a warning and changes nothing.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetPlotScale_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetXScale]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetPlotScale(obj, scaleChar, direction, logBase)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! the scale: `"AUTO"`, `"A"`, `"LOG"` or `"L"`
     CHARACTER(*), INTENT(IN) :: direction
+    !! the axis: `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! base of the logarithm; default 10; ignored unless the scale is log
   END SUBROUTINE obj_SetPlotScale
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                                      set_xscale@SetMethods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Set the scale of the x axis.
+!
+! Sets autoscale or a logarithmic scale onthe x axis.
+! `scaleChar` picks the scale. Case does not matter.
+!
+! - `"AUTO"` or `"A"` turns on autoscale.
+! - `"LOG"` or `"L"` gives the logarithmic scale.
+!
+! With any other `scaleChar`, the axis has no scale.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetXScale_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetPlotScale]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetXScale(obj, scaleChar, logBase)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! the scale: `"AUTO"`, `"A"`, `"LOG"` or `"L"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! base of the logarithm; default 10; ignored unless the scale is log
   END SUBROUTINE obj_SetXScale
 END INTERFACE
 
@@ -636,11 +862,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Set the scale of the secondary x axis.
+!
+! Sets autoscale or a logarithmic scale onthe x2 axis.
+! `scaleChar` picks the scale. Case does not matter.
+!
+! - `"AUTO"` or `"A"` turns on autoscale.
+! - `"LOG"` or `"L"` gives the logarithmic scale.
+!
+! With any other `scaleChar`, the axis has no scale.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetX2Scale_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetPlotScale]]
+
 INTERFACE
   MODULE SUBROUTINE obj_SetX2Scale(obj, scaleChar, logBase)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! the scale: `"AUTO"`, `"A"`, `"LOG"` or `"L"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! base of the logarithm; default 10; ignored unless the scale is log
   END SUBROUTINE obj_SetX2Scale
 END INTERFACE
 
@@ -648,11 +895,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Set the scale of the y axis.
+!
+! Sets autoscale or a logarithmic scale onthe y axis.
+! `scaleChar` picks the scale. Case does not matter.
+!
+! - `"AUTO"` or `"A"` turns on autoscale.
+! - `"LOG"` or `"L"` gives the logarithmic scale.
+!
+! With any other `scaleChar`, the axis has no scale.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetYScale_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetPlotScale]]
+
 INTERFACE
   MODULE SUBROUTINE obj_SetYScale(obj, scaleChar, logBase)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! the scale: `"AUTO"`, `"A"`, `"LOG"` or `"L"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! base of the logarithm; default 10; ignored unless the scale is log
   END SUBROUTINE obj_SetYScale
 END INTERFACE
 
@@ -660,11 +928,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Set the scale of the secondary y axis.
+!
+! Sets autoscale or a logarithmic scale onthe y2 axis.
+! `scaleChar` picks the scale. Case does not matter.
+!
+! - `"AUTO"` or `"A"` turns on autoscale.
+! - `"LOG"` or `"L"` gives the logarithmic scale.
+!
+! With any other `scaleChar`, the axis has no scale.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetY2Scale_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetPlotScale]]
+
 INTERFACE
   MODULE SUBROUTINE obj_SetY2Scale(obj, scaleChar, logBase)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! the scale: `"AUTO"`, `"A"`, `"LOG"` or `"L"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! base of the logarithm; default 10; ignored unless the scale is log
   END SUBROUTINE obj_SetY2Scale
 END INTERFACE
 
@@ -672,11 +961,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Set the scale of the z axis.
+!
+! Sets autoscale or a logarithmic scale onthe z axis.
+! `scaleChar` picks the scale. Case does not matter.
+!
+! - `"AUTO"` or `"A"` turns on autoscale.
+! - `"LOG"` or `"L"` gives the logarithmic scale.
+!
+! With any other `scaleChar`, the axis has no scale.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetZScale_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetPlotScale]]
+
 INTERFACE
   MODULE SUBROUTINE obj_SetZScale(obj, scaleChar, logBase)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! the scale: `"AUTO"`, `"A"`, `"LOG"` or `"L"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! base of the logarithm; default 10; ignored unless the scale is log
   END SUBROUTINE obj_SetZScale
 END INTERFACE
 
@@ -684,11 +994,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Set the scale of the colorbar.
+!
+! Sets autoscale or a logarithmic scale onthe colorbar axis.
+! `scaleChar` picks the scale. Case does not matter.
+!
+! - `"AUTO"` or `"A"` turns on autoscale.
+! - `"LOG"` or `"L"` gives the logarithmic scale.
+!
+! With any other `scaleChar`, the axis has no scale.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetCBScale_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetPlotScale]]
+
 INTERFACE
   MODULE SUBROUTINE obj_SetCBScale(obj, scaleChar, logBase)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: scaleChar
+    !! the scale: `"AUTO"`, `"A"`, `"LOG"` or `"L"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
+    !! base of the logarithm; default 10; ignored unless the scale is log
   END SUBROUTINE obj_SetCBScale
 END INTERFACE
 
@@ -698,17 +1029,33 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-08-23
-! summary:  set plot title
+! summary:  Set the title of the plot.
+!
+! Sets the text of the plot title and marks the title as configured.
+! The optional arguments change the style of the title.
+! A style you leave out keeps its current value.
+!
+! If `title` is empty, the routine changes nothing.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetTitle_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetTitle(obj, title, color, fontSize, fontName, &
                                  rotate)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: title
+    !! text of the title
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! color of the text
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! name of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! size of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! rotation of the text
   END SUBROUTINE obj_SetTitle
 END INTERFACE
 
@@ -716,23 +1063,40 @@ END INTERFACE
 !                                                   set_xlabel@SetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D. and Shion Shimizu
 ! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set x label
+! summary:  Set the label of the x axis.
+!
+! Sets the text of the x axis label and marks the label as configured.
+! The optional arguments change the style of the label.
+! A style you leave out keeps its current value.
+!
+! If `label` is empty, the routine changes nothing.
 !
 ! Changes:
 !   - 2025-12-22
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetXLabel_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetXLabel(obj, label, color, fontSize, fontName, &
                                   rotate)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: label
+    !! text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! color of the text
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! name of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! size of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! rotation of the text
   END SUBROUTINE obj_SetXLabel
 END INTERFACE
 
@@ -740,23 +1104,40 @@ END INTERFACE
 !                                                     set_x2label@SetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D. and Shion Shimizu
 ! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set x2 label
+! summary:  Set the label of the secondary x axis.
+!
+! Sets the text of the x2 axis label and marks the label as configured.
+! The optional arguments change the style of the label.
+! A style you leave out keeps its current value.
+!
+! If `label` is empty, the routine changes nothing.
 !
 ! Changes:
 !   - 2025-12-22
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetX2Label_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetX2Label(obj, label, color, fontSize, fontName, &
                                    rotate)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: label
+    !! text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! color of the text
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! name of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! size of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! rotation of the text
   END SUBROUTINE obj_SetX2Label
 END INTERFACE
 
@@ -764,23 +1145,40 @@ END INTERFACE
 !                                                   set_ylabel@SetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D. and Shion Shimizu
 ! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set y label
+! summary:  Set the label of the y axis.
+!
+! Sets the text of the y axis label and marks the label as configured.
+! The optional arguments change the style of the label.
+! A style you leave out keeps its current value.
+!
+! If `label` is empty, the routine changes nothing.
 !
 ! Changes:
 !   - 2025-12-22
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetYLabel_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetYLabel(obj, label, color, fontSize, fontName, &
                                   rotate)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: label
+    !! text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! color of the text
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! name of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! size of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! rotation of the text
   END SUBROUTINE obj_SetYLabel
 END INTERFACE
 
@@ -788,23 +1186,40 @@ END INTERFACE
 !                                                     set_y2label@SetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D. and Shion Shimizu
 ! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set y2 label
+! summary:  Set the label of the secondary y axis.
+!
+! Sets the text of the y2 axis label and marks the label as configured.
+! The optional arguments change the style of the label.
+! A style you leave out keeps its current value.
+!
+! If `label` is empty, the routine changes nothing.
 !
 ! Changes:
 !   - 2025-12-22
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetY2Label_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetY2Label(obj, label, color, fontSize, fontName, &
                                    rotate)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: label
+    !! text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! color of the text
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! name of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! size of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! rotation of the text
   END SUBROUTINE obj_SetY2Label
 END INTERFACE
 
@@ -812,23 +1227,40 @@ END INTERFACE
 !                                                   set_zblabel@SetMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D. and Shion Shimizu
 ! date:  2024-08-23
-!> author: Shion Shimizu
-! summary:  set z label
+! summary:  Set the label of the z axis.
+!
+! Sets the text of the z axis label and marks the label as configured.
+! The optional arguments change the style of the label.
+! A style you leave out keeps its current value.
+!
+! If `label` is empty, the routine changes nothing.
 !
 ! Changes:
 !   - 2025-12-22
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetZLabel_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetZLabel(obj, label, color, fontSize, fontName, &
                                   rotate)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: label
+    !! text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! color of the text
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! name of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! size of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! rotation of the text
   END SUBROUTINE obj_SetZLabel
 END INTERFACE
 
@@ -838,17 +1270,40 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-31
-! summary:  Set colorbar label
+! summary:  Set the label of the colorbar.
+!
+! Sets the text of the colorbar label and marks the label as configured.
+! The optional arguments change the style of the label.
+! A style you leave out keeps its current value.
+!
+! If `label` is empty, the routine changes nothing.
+!
+! @note
+! [[GnuPlotOpt_:SetAxisLabel]] does not accept the colorbar. Call this
+! routine directly.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetCBLabel_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetAxisLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetCBLabel(obj, label, color, fontSize, fontName, &
                                    rotate)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: label
+    !! text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! color of the text
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! name of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! size of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! rotation of the text
   END SUBROUTINE obj_SetCBLabel
 END INTERFACE
 
@@ -858,28 +1313,46 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-08-23
-!> author: Shion Shimizu
+! summary:  Set the label of an axis chosen by name.
+!
+! Sets the text and style of the label of the axis given by `direction`.
+! The routine calls the matching `SetXLabel`, `SetX2Label`, `SetYLabel`,
+! `SetY2Label` or `SetZLabel`.
+!
+! The `direction` is `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`.
+! The case of `direction` does not matter.
+! Any other value raises a warning and changes nothing.
+!
+! @note
+! The colorbar is not available here. Use `SetCBLabel` for it.
+! @endnote
 !
 ! Changes:
 !   - 2025-12-22
-
-! summary:  set label
 !
-!# Introduction
+! Examples
 !
-! Set the text, color, font, size and rotation for labels including
-! title, xlabel, x2label, ylabel, ....
+! - [test 1](|classes|GnuPlotOpt/examples/SetAxisLabel_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetXLabel]], [[GnuPlotOpt_:SetCBLabel]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetAxisLabel(obj, direction, label, color, &
                                      fontSize, fontName, rotate)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: direction
+    !! axis name: X, X2, Y, Y2 or Z
     CHARACTER(*), INTENT(IN) :: label
+    !! text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
+    !! color of the text
     CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
+    !! name of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
+    !! size of the font
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
+    !! rotation of the text
   END SUBROUTINE obj_SetAxisLabel
 END INTERFACE
 
@@ -888,12 +1361,32 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:
-! summary:  reset to defaults
+! date: 2026-12-13
+! summary:  Reset the main options to their defaults.
+!
+! Restores these settings:
+!
+! 1. `useDefaultTerm` and `useDefaultPreset` become `.TRUE.`.
+! 2. `filename` and `commandline` take their default values.
+! 3. The routine deallocates `options` and `scripts`.
+! 4. The plot data style becomes an empty string.
+! 5. `pauseSeconds` is 0, and `setMultiplot` and `showAnimation` are
+!    `.FALSE.`.
+! 6. `runAfterWrite` is `.TRUE.` and `pauseAfterDraw` is `.FALSE.`.
+!
+! @note
+! The routine does not touch the title, the axes or the terminal
+! settings.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/Reset_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Reset(obj)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
   END SUBROUTINE obj_Reset
 END INTERFACE
 
@@ -903,12 +1396,21 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-22
-! summary:  set useDefaultPreset
+! summary:  Switch the default preset on or off.
+!
+! Sets the component `useDefaultPreset` to `abool`.
+! When it is `.TRUE.`, the plot script starts with the default preset.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/SetUseDefaultPreset_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetUseDefaultPreset(obj, abool)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     LOGICAL(LGT), INTENT(IN) :: abool
+    !! `.TRUE.` to use the default preset
   END SUBROUTINE obj_SetUseDefaultPreset
 END INTERFACE
 
@@ -918,12 +1420,40 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-23
-! summary:  Import settings from toml
+! summary:  Import the options from a toml table.
+!
+! Reads the options from `table` into `obj`.
+! The table is the plot table itself, for example the `[plot]` node.
+!
+! The routine reads these keys. A missing key gives the default value.
+!
+! - `filename`, `output` and `commandline`
+! - `options` and `scripts`, both arrays of strings
+! - `useDefaultPreset`, `runAfterWrite` and `pauseAfterDraw`
+! - `term`, a sub-table with `termType`, `termSize`, `termFont` and
+!   `termFontSize`
+! - `xAxisName`, `x2AxisName`, `yAxisName`, `y2AxisName`, `zAxisName`
+!   and `cbAxisName`, which name the axis sub-tables
+! - one sub-table per axis, with a `label` table and a `tick` table
+! - `plotOpts`, a sub-table with `dataStyle` and `dataScale`
+! - `splotOpts`, a sub-table with `fill`, `numLevels`, `levels` and
+!   `paletteName`
+!
+! The routine skips a missing axis sub-table.
+! An axis name defaults to `x`, `x2`, `y`, `y2`, `z` and `cb`.
+!
+! Examples
+!
+! - [test 2](|classes|GnuPlotOpt/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[GnuPlotOpt_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! the toml table that holds the options
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -933,16 +1463,37 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2025-12-23
-! summary:  Import settings from toml
+! summary:  Import the options from a toml file.
+!
+! Reads a toml file, finds the table named `tomlName`, and imports the
+! options from it.
+!
+! Give the file either as an open `afile` or by its `filename`.
+!
+! @note
+! In release builds the routine does not check that the file or the
+! table exists. Make sure both are present.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlotOpt/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
                                         printToml)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the table that holds the options
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! the toml file, already open
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! if present, debug builds print the table
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

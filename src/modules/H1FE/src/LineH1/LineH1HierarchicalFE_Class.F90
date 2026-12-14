@@ -45,33 +45,20 @@ PUBLIC :: LineH1HierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: LineH1HierarchicalFE finite element interfaces
+! summary: H1 finite element on a line, hierarchical basis
 !
-! Extends LineH1FE_ without introducing additional data components. Inherits
-! the initialization state and basis options and overrides the operations
-! listed below. Pointer factories transfer ownership to their caller. Reset a
-! target with its DEALLOCATE binding, then free owned allocations with
-! intrinsic DEALLOCATE. The declared FiniteElementDeallocate vector helpers
-! currently lack implementations.
+! Finite element on a line with the hierarchical basis.
+! It extends [[LineH1FE_]] and adds no data components.
+! It implements the shape data and order bindings of [[AbstractFE_]].
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE LineH1HierarchicalFE_Class, ONLY: FE_ => LineH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE LineH1HierarchicalFE_Class, ONLY: NewFE => LineH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - [test 1](|classes|H1FE/examples/Line/LineH1HierarchicalFE_Constructor_test_1.F90)
+! - [test 1](|classes|H1FE/examples/Line/LineH1HierarchicalFE_Shapes_test_1.F90)
+!   shape data
 !
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
-!
+! See also: [[LineH1FE_]], [[LineH1HierarchicalFEPointer]]
+
 TYPE, EXTENDS(LineH1FE_) :: LineH1HierarchicalFE_
 CONTAINS
   ! Deferred methods from LineH1FE_
@@ -86,7 +73,7 @@ CONTAINS
     obj_GetGlobalElemShapeData
   !! Map cell shape data to physical coordinates.
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetOrder => obj_SetOrder
-  !! Set the line Lagrange polynomial degree.
+  !! Set the line hierarchical polynomial degree.
 END TYPE LineH1HierarchicalFE_
 
 !----------------------------------------------------------------------------
@@ -95,14 +82,17 @@ END TYPE LineH1HierarchicalFE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Nullable LineH1HierarchicalFE pointer wrapper
+! summary: Pointer wrapper for `LineH1HierarchicalFE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Holds one pointer to a `LineH1HierarchicalFE_` object. Use it to build
+! arrays of pointers, because Fortran has no array of pointers.
+!
+! The pointer `ptr` is null by default. The wrapper does not own its
+! target. Keep another reference to the target if you must deallocate it.
 !
 TYPE :: LineH1HierarchicalFEPointer_
   CLASS(LineH1HierarchicalFE_), POINTER :: ptr => NULL()
+  !! Pointer to the finite element; null by default.
 END TYPE LineH1HierarchicalFEPointer_
 
 !----------------------------------------------------------------------------
@@ -113,38 +103,27 @@ END TYPE LineH1HierarchicalFEPointer_
 ! date: 2024-07-12
 ! summary: Allocate an uninitialized finite element target
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Returns a pointer to a new `LineH1HierarchicalFE_` object.
+! The object is not initialized.
+!
+! The caller owns the pointer. When finished, follow these steps.
+!
+! 1. Call the `DEALLOCATE` binding of the object.
+! 2. Release the pointer with the intrinsic `DEALLOCATE`.
 !
 ! Returns:
-! ans : TYPE(LineH1HierarchicalFE_) - Allocated finite element target returned
-! to the caller.
+! ans : TYPE(LineH1HierarchicalFE_), POINTER - the new, uninitialized object
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE LineH1HierarchicalFE_Class, ONLY: FE_ => LineH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE LineH1HierarchicalFE_Class, ONLY: NewFE => LineH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Line/LineH1HierarchicalFE_EmptyConstructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE LineH1HierarchicalFEPointer
   MODULE FUNCTION obj_LineH1HierarchicalFEPointer1() RESULT(ans)
     TYPE(LineH1HierarchicalFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! new, uninitialized finite element object
   END FUNCTION obj_LineH1HierarchicalFEPointer1
 END INTERFACE LineH1HierarchicalFEPointer
 
@@ -156,76 +135,28 @@ END INTERFACE LineH1HierarchicalFEPointer
 ! date: 2023-08-15
 ! summary: Evaluate reference cell shape data
 !
-! Delegates to obj%opt%LineH1HieFE_GetLocalElemShapeData. Uses caller-prepared
-! quadrature to evaluate basis values, reference derivatives and weights. The
-! basis options may allocate or resize internal work arrays. Physical mapping
-! is performed separately.
+! Computes the shape data of the line element on the reference element.
+! It evaluates the hierarchical basis functions at the points of `quad`.
+! It also evaluates their derivatives with respect to the reference
+! coordinate and the quadrature weights.
+!
+! Call `GetQuadraturePoints` first to get `quad`. This routine does not map
+! the data to the physical element. Use `GetGlobalElemShapeData` for that.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! USE LineH1HierarchicalFE_Class, ONLY: FE_ => LineH1HierarchicalFE_
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(FE_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(1, 2)
+! - [test 1](|classes|H1FE/examples/Line/LineH1HierarchicalFE_Shapes_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!                   cellOrder=[2_I4B], tcell=1_I4B, &
-!                   cellOrient=[1_I4B], &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!                        baseContinuity="H1", baseInterpolation="Hierarchy", &
-!                        cellOrder=[1_I4B], tcell=1_I4B, &
-!                        cellOrient=[1_I4B], &
-!                        ipType=TypeInterpolationOpt%Equidistance, &
-!                        quadratureIsHomogeneous=.TRUE., &
-!                        quadratureIsOrder=.TRUE., &
-!                        quadratureOrder=[6_I4B])
-! xij(1, :) = [0.0_DFP, 1.0_DFP]
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns .EQ. obj%opt%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips .GT. 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:2, 1:shapes%nips), &
-!                     DIM=1) - 1.0_DFP) .LT. 1.0E-10_DFP), &
-!                     "Vertex partition of unity")
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:1, 1:shapes%nips) .GE. -1.0E-10_DFP), &
-!         "Physical coordinates inside the unit cell")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[AbstractFE_]], [[LineH1HierarchicalFE_:GetGlobalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(LineH1HierarchicalFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! finite element object
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! shape data on the reference element
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! quadrature points on the reference element
   END SUBROUTINE obj_GetLocalElemShapeData
 END INTERFACE
 
@@ -237,36 +168,21 @@ END INTERFACE
 ! date: 2024-07-12
 ! summary: Set the line hierarchical polynomial degree
 !
-! Chooses the degree from order, anisoOrder(1), then cellOrder(1), with later
-! supplied arguments taking precedence. Stores one active cell order and
-! computes the line DOF count. Requires at least one of those inputs in DEBUG
-! mode.
+! Sets the polynomial order of the line element.
+! It also updates the total number of degrees of freedom to `order + 1`.
+!
+! The order comes from `order`, `anisoOrder(1)` or `cellOrder(1)`.
+! If more than one is present, the last one in this list wins.
+! The other arguments are not used for a line.
+!
+! @note
+! Give at least one of `order`, `anisoOrder` and `cellOrder`.
+! Only debug builds check this.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE LineH1HierarchicalFE_Class, ONLY: FE_ => LineH1HierarchicalFE_
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-!
-!
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!   baseContinuity="H1", baseInterpolation="Hierarchical", &
-!   cellOrder=[2_I4B], tcell=1_I4B, &
-!   cellOrient=[1_I4B], &
-!   ipType=TypeInterpolationOpt%Equidistance, &
-!   quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
-!   quadratureOrder=[6_I4B])
-! CALL obj%SetOrder(order=3_I4B)
-! CALL OK(obj%opt%GetTotalDOF() == 4_I4B, "Cubic basis DOF count")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Line/LineH1HierarchicalFE_SetOrder_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -275,25 +191,25 @@ INTERFACE
     obj, order, anisoOrder, cellOrder, faceOrder, edgeOrder, tCell, tFace, &
     tEdge, errCheck)
     CLASS(LineH1HierarchicalFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! finite element object
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! Polynomial degree; scalar or directional input as declared.
+    !! polynomial order
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
-    !! Anisotropic approximation orders by reference direction.
+    !! order per direction; uses only the first entry
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell approximation degrees; counts and broadcasting follow BasisOpt_.
+    !! cell order; uses only the first entry
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
-    !! Facet approximation degrees; three rows and one column per facet.
+    !! not used
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
-    !! Approximation orders on the edges.
+    !! not used
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! not used; the cell order size is 1
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! not used
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! not used
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! forwarded to the cell order setter
   END SUBROUTINE obj_SetOrder
 END INTERFACE
 
@@ -305,78 +221,35 @@ END INTERFACE
 ! date: 2023-08-15
 ! summary: Map cell shape data to physical coordinates
 !
-! Delegates to obj%opt%LineH1LagFE_GetGlobalElemShapeData. Requires prepared
-! local solution and geometry shapes at matching reference coordinates and a
-! consistent reference domain. Uses xij with the geometry basis to construct
-! physical coordinates, Jacobian data and derivatives.
+! Maps the shape data of the reference element to the physical element.
+! It uses the nodal coordinates `xij` and the geometry shape functions in
+! `geoelemsd`. It computes the physical coordinates, the Jacobian and the
+! derivatives of the basis functions with respect to the physical
+! coordinate.
+!
+! Follow these steps.
+!
+! 1. Call `GetLocalElemShapeData` for `elemsd`.
+! 2. Call `GetLocalElemShapeData` for the geometry element to fill
+!    `geoelemsd`. Use the same quadrature points.
+! 3. Call this routine.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: TypeElemNameOpt
-! USE BaseType, ONLY: TypeInterpolationOpt
-! USE BaseType, ONLY: ElemShapeData_
-! USE BaseType, ONLY: QuadraturePoint_
-! USE LineH1HierarchicalFE_Class, ONLY: FE_ => LineH1HierarchicalFE_
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(FE_) :: geometry
-! TYPE(ElemShapeData_) :: shapes, geoShapes, facets, geoFacets
-! TYPE(QuadraturePoint_) :: quad, facetQuad
-! REAL(DFP) :: xij(1, 2)
+! - [test 1](|classes|H1FE/examples/Line/LineH1HierarchicalFE_Shapes_test_1.F90)
 !
-! CALL obj%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!                   baseContinuity="H1", baseInterpolation="Hierarchy", &
-!                   cellOrder=[2_I4B], tcell=1_I4B, &
-!                   cellOrient=[1_I4B], &
-!                   ipType=TypeInterpolationOpt%Equidistance, &
-!                   quadratureIsHomogeneous=.TRUE., &
-!   quadratureIsOrder=.TRUE., &
-!                   quadratureOrder=[6_I4B])
-!
-! CALL geometry%Initiate(elemType=TypeElemNameOpt%Line, nsd=1_I4B, &
-!                        baseContinuity="H1", baseInterpolation="Hierarchy", &
-!                        cellOrder=[1_I4B], tcell=1_I4B, &
-!                        cellOrient=[1_I4B], &
-!                        ipType=TypeInterpolationOpt%Equidistance, &
-!                        quadratureIsHomogeneous=.TRUE., &
-!                        quadratureIsOrder=.TRUE., &
-!                        quadratureOrder=[6_I4B])
-! xij(1, :) = [0.0_DFP, 1.0_DFP]
-! CALL obj%GetQuadraturePoints(quad)
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL geometry%GetLocalElemShapeData( &
-!   elemsd=geoShapes, quad=quad)
-! CALL OK(shapes%nns .EQ. obj%opt%GetTotalDOF(), "Local basis size")
-! CALL OK(shapes%nips .GT. 0_I4B, "Local quadrature size")
-! CALL OK(ALL(ABS(SUM(shapes%N(1:2, 1:shapes%nips), &
-!                     DIM=1) - 1.0_DFP) .LT. 1.0E-10_DFP), &
-!                     "Vertex partition of unity")
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, xij=xij, geoelemsd=geoShapes)
-! CALL OK(ALL(shapes%coord(1:1, 1:shapes%nips) .GE. -1.0E-10_DFP), &
-!         "Physical coordinates inside the unit cell")
-! CALL obj%DEALLOCATE()
-! CALL geometry%DEALLOCATE()
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[AbstractFE_]], [[LineH1HierarchicalFE_:GetLocalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetGlobalElemShapeData(obj, elemsd, xij, geoelemsd)
     CLASS(LineH1HierarchicalFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! finite element object
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! shape data; on input the reference data, on output the physical data
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry-node coordinates; coordinate directions are rows.
+    !! nodal coordinates of the geometry, one column per node
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Required prepared geometry shapes at matching reference points.
+    !! geometry shape data at the same quadrature points as `elemsd`
   END SUBROUTINE obj_GetGlobalElemShapeData
 END INTERFACE
 

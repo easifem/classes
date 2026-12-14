@@ -19,16 +19,25 @@
 ! summary: Scalar, vector and matrix user-defined functions
 !
 ! Provides [[UserFunction_]] for boundary conditions, material properties
-! and other prescribed data. Configure the return rank and argument kind
-! with Initiate, then select a constant, Fortran callback, Lua script or
-! equation-parser backend with the corresponding setter.
+! and other prescribed data. A user function returns a scalar, a vector
+! or a matrix.
 !
-! Get evaluates one argument tuple; Get_ uses caller-provided numerical
-! storage. The rank-specific GetScalarValue_, GetVectorValue_ and
-! GetMatrixValue_ generics also accept batches with one tuple per column.
-! FEVariable_ evaluation supports Constant, Space, Time and SpaceTime.
-! SolutionDependent is a recognized argument code but is not dispatched
-! by the FEVariable_ evaluators. Lua evaluation requires USE_LUA support.
+! To use a function:
+!
+! 1. Call `Initiate` to set the return rank and the argument kind.
+! 2. Select a backend with a setter. The backend is a constant, a
+!    Fortran callback, a Lua script or an equation parser.
+! 3. Evaluate the function with the `Get` methods.
+!
+! `Get` evaluates one argument tuple. `Get_` writes into storage that the
+! caller provides. The rank-specific `GetScalarValue_`, `GetVectorValue_`
+! and `GetMatrixValue_` methods also accept a batch, with one tuple per
+! column.
+!
+! The `FEVariable_` evaluators support the argument kinds `Constant`,
+! `Space`, `Time` and `SpaceTime`. They do not handle `SolutionDependent`,
+! although it is a valid argument code. Lua evaluation needs the library
+! built with `USE_LUA`.
 !
 ! Changes:
 !   - 2026-10-24: Document the current interfaces and runnable examples.
@@ -82,47 +91,60 @@ PUBLIC :: UserFunctionDisplay
 ! date: 2023-11-20
 ! summary: Store and evaluate a user-defined function
 !
-! Stores a fixed-length name, initialization status, return and argument
-! codes, input and output counts, and a two-entry matrix return shape.
-! Constant values use fixed-capacity scalar, vector and matrix storage;
-! active vector and matrix extents are numReturns and returnShape.
+! The type stores the name, the initialization status and the return
+! and argument codes. It also stores the input and output counts and the
+! matrix shape.
 !
-! engineID selects constant, external callback, Lua or equation-parser
-! evaluation. Callback pointers refer to caller-supplied procedures.
-! scalarEqParser stores one expression; vectorEqParser and matrixEqParser
-! hold pointers to component expressions. Lua uses a script path and
-! function name. The backend flags record configuration; engineID, not
-! those flags, controls evaluation.
+! Constant values live in fixed-size scalar, vector and matrix storage.
+! The active extents are `numReturns` and `returnShape`.
 !
-! Initiate resets previous data and stores metadata, but does not select
-! an evaluation backend. Call a matching setter before evaluating. Matrix
-! functions require returnShape and a matching total numReturns. Vector
-! and matrix dimensions must fit TypeUserFunctionOpt storage capacities.
-! Finalization calls DEALLOCATE. See the cleanup interfaces for pointer
-! ownership limitations.
+! The component `engineID` selects the backend that evaluates the
+! function. The backend is a constant, an external callback, a Lua script
+! or an equation parser.
+!
+! - Callback pointers refer to procedures that the caller supplies.
+! - `scalarEqParser` holds one expression.
+! - `vectorEqParser` and `matrixEqParser` hold pointers to one expression
+!   per component.
+! - Lua uses a script path and a function name.
+!
+! The flags `isExternalFunc`, `isLuaScript` and `isEquationParser` record
+! the configuration. `engineID` alone controls the evaluation.
+!
+! `Initiate` resets old data and stores the metadata. It does not select
+! a backend, so call a matching setter before you evaluate. A matrix
+! function needs `returnShape` and a matching `numReturns`. Vector and
+! matrix sizes must fit the capacities of `TypeUserFunctionOpt`.
+!
+! Finalization calls `DEALLOCATE`.
+!
+! @note
+! The cleanup routines do not free the targets of the pointer components.
+! See [[UserFunctionPointer_]] and [[obj_Deallocate]].
+! @endnote
 !
 ! Changes:
 !   - 2026-10-24: Describe storage, backend selection and evaluation.
 !
 ! See also: [[obj_Initiate]], [[obj_Deallocate]]
-!
 
 TYPE :: UserFunction_
   PRIVATE
   CHARACTER(funcopt%maxlen) :: name = ""
   !! name of the function
   LOGICAL(LGT) :: isInit = math%no
-  !! True if the user function is initiated
+  !! True after `Initiate` has run
   LOGICAL(LGT) :: isExternalFunc = math%no
   !! True after selecting an external Fortran callback
   LOGICAL(LGT) :: isLuaScript = math%no
-  !! True if lua script is used
+  !! True when the function uses a Lua script
   LOGICAL(LGT) :: isLuaStateOpen = math%no
-  !! True if luaState open, when we get value from lua function,
-  !! that time we set it to true, lazy initialization,
-  !! when we close the luaState, we set it to false
+  !! True while `luaState` is open.
+  !! The first Lua evaluation opens it.
+  !! Closing the state sets it back to false.
   LOGICAL(LGT) :: isEquationParser = math%no
-  !! Equation-parser status flag; setters select the backend via engineID
+  !! True when the function uses an equation parser.
+  !! The setters select the backend through `engineID`.
   CHARACTER(funcopt%maxlen) :: luaScript = ""
   !! lua script file name
   CHARACTER(funcopt%maxlen) :: luaFunctionName = ""
@@ -138,8 +160,8 @@ TYPE :: UserFunction_
   INTEGER(I4B) :: numReturns = math%zero_i
   !! Number of returned real components; one for a scalar
   INTEGER(I4B) :: returnShape(2) = math%zero_i
-  !! Shape of return
-  !! Only used when returnType is matrix
+  !! Shape of the return value.
+  !! Used when `returnType` is matrix.
   REAL(DFP) :: scalarValue = math%zero
   !! Scalar constant value
   REAL(DFP) :: vectorValue(funcopt%vectorFuncNumReturns) = math%zero
@@ -156,7 +178,8 @@ TYPE :: UserFunction_
     matrixEqParser(funcopt%matrixFuncNumReturns, funcopt%matrixFuncNumReturns)
   !! equation parser for matrix function
   TYPE(C_PTR) :: luaState = C_NULL_PTR
-  !! Persistent batch Lua state; its stack retains the scalar function.
+  !! Lua state kept open across a batch.
+  !! Its stack keeps the scalar function.
   PROCEDURE(InterfaceScalarSubroutine), POINTER, NOPASS :: &
     scalarFunction => NULL()
   !! Scalar function pointer
@@ -221,7 +244,7 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetReturnShape => obj_GetReturnShape
   !! Get the stored matrix shape (rows, columns)
   PROCEDURE, PUBLIC, PASS(obj) :: IsInitiated => obj_IsInitiated
-  !! Returns isInit
+  !! Returns `isInit`
   PROCEDURE, PUBLIC, PASS(obj) :: GetNumArgs => obj_GetNumArgs
   !! Get the number of Args
 
@@ -267,13 +290,13 @@ CONTAINS
 
   ! @GetFEVariableMethods
   PROCEDURE, PRIVATE, PASS(obj) :: GetFEVariable => obj_GetFEVariable
-  !! Construct a nodal FEVariable_ from evaluated values
+  !! Build a nodal `FEVariable_` from evaluated values
   PROCEDURE, PRIVATE, PASS(obj) :: GetFEVariable_ => obj_GetFEVariable_
-  !! Set an FEVariable_ from evaluated values
+  !! Overwrite a `FEVariable_` with evaluated values
   GENERIC, PUBLIC :: Get => GetFEVariable
-  !! Evaluate into a newly constructed FEVariable_
+  !! Evaluate into a newly built `FEVariable_`
   GENERIC, PUBLIC :: Get_ => GetFEVariable_
-  !! Evaluate through FEVariable_ Set without adding contributions
+  !! Evaluate into an existing `FEVariable_`, replacing its values
 
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
@@ -303,17 +326,19 @@ END TYPE UserFunction_
 ! date: 2026-10-22
 ! summary: Hold a polymorphic pointer to a user function
 !
-! ptr is initially disassociated. Arrays of this wrapper can refer to
-! independently stored UserFunction_ targets without copying them.
-! UserFunctionDeallocate on an allocatable wrapper array cleans associated
-! targets and nullifies the pointers, but does not deallocate the targets.
-! The caller remains responsible for target lifetime and storage.
+! The component `ptr` starts out disassociated. An array of this wrapper
+! can refer to separately stored `UserFunction_` targets without copying
+! them.
+!
+! `UserFunctionDeallocate` on an allocatable wrapper array clears the
+! associated targets and nullifies the pointers. It does not deallocate
+! the targets. The caller owns the targets and their storage.
 !
 ! See also: [[UserFunction_]], [[obj_Deallocate_Ptr_Vector]]
 !
 TYPE :: UserFunctionPointer_
   CLASS(UserFunction_), POINTER :: ptr => NULL()
-  !! Referenced user function; target storage is managed by the caller
+  !! Referenced user function. The caller owns the target storage.
 END TYPE UserFunctionPointer_
 
 !----------------------------------------------------------------------------
@@ -324,35 +349,32 @@ END TYPE UserFunctionPointer_
 ! date: 2026-02-13
 ! summary: Convert a return-type name to its integer code
 !
-! Inspects the first character, ignoring case: S, V and M select Scalar,
-! Vector and Matrix from TypeFEVariableOpt. Other initials return -1.
-! The input must contain at least one character; full names are not
-! validated.
+! Returns the integer code of a return type, given its name.
+!
+! The function reads the first character and ignores case. The
+! letters `S`, `V` and `M` give the codes for scalar, vector and matrix
+! in `TypeFEVariableOpt`. Any other letter gives -1.
+!
+! @note
+! `name` needs at least one character. The function does not check the
+! rest of the name.
+! @endnote
 !
 ! Returns:
 !   ans : INTEGER(I4B) - return-type code, or -1 for an unknown initial
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunctionGetReturnType
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! CALL OK(UserFunctionGetReturnType("Scalar") == opt%Scalar, "Scalar")
-! CALL OK(UserFunctionGetReturnType("unknown") == -1, "Unknown")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/UserFunctionGetReturnType_test_1.F90)
 !
 ! See also: [[UserFunctionGetArgType]], [[obj_GetReturnType]]
 
 INTERFACE
   MODULE PURE FUNCTION UserFunctionGetReturnType(name) RESULT(ans)
     CHARACTER(*), INTENT(IN) :: name
-    !! Nonempty return-type name; only its first character is inspected
+    !! Nonempty return-type name. The function reads its first character.
     INTEGER(I4B) :: ans
-    !! TypeFEVariableOpt return code, or -1 for an unrecognized initial
+    !! `TypeFEVariableOpt` return code, or -1 for an unknown initial
   END FUNCTION UserFunctionGetReturnType
 END INTERFACE
 
@@ -364,29 +386,30 @@ END INTERFACE
 ! date: 2026-02-13
 ! summary: Convert an argument-kind name to its integer code
 !
-! Reads the first two characters without case sensitivity. CO selects
-! Constant, TI selects Time, and OT or SO selects SolutionDependent.
-! SP selects Space when LEN_TRIM(name) <= 5, otherwise SpaceTime.
-! Other prefixes return -1; full names are not validated. Supply at
-! least two characters.
+! Returns the integer code of an argument kind, given its name.
+!
+! The function reads the first two characters and ignores case. The
+! prefixes give these codes in `TypeFEVariableOpt`:
+!
+! - `CO` gives `Constant`.
+! - `TI` gives `Time`.
+! - `OT` and `SO` give `SolutionDependent`.
+! - `SP` gives `Space` if `LEN_TRIM(name)` is at most 5. Otherwise it
+!   gives `SpaceTime`.
+!
+! Any other prefix gives -1.
+!
+! @note
+! `name` needs at least two characters. The function does not check the
+! rest of the name.
+! @endnote
 !
 ! Returns:
-!   ans : INTEGER(I4B) - TypeFEVariableOpt argument code, or -1
+!   ans : INTEGER(I4B) - `TypeFEVariableOpt` argument code, or -1
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunctionGetArgType
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! CALL OK(UserFunctionGetArgType("Space") == opt%Space, "Space")
-! CALL OK(UserFunctionGetArgType("SpaceTime") == opt%SpaceTime, &
-!   "SpaceTime")
-! CALL OK(UserFunctionGetArgType("unknown") == -1, "Unknown")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/UserFunctionGetArgType_test_1.F90)
 !
 ! See also: [[UserFunctionGetReturnType]], [[obj_GetArgType]]
 
@@ -395,7 +418,7 @@ INTERFACE
     CHARACTER(*), INTENT(IN) :: name
     !! Argument-kind name with at least two characters
     INTEGER(I4B) :: ans
-    !! TypeFEVariableOpt argument code, or -1 for an unknown prefix
+    !! `TypeFEVariableOpt` argument code, or -1 for an unknown prefix
   END FUNCTION UserFunctionGetArgType
 END INTERFACE
 
@@ -407,34 +430,35 @@ END INTERFACE
 ! date: 2026-02-13
 ! summary: Clear user-function data and callback associations
 !
-! Clears initialization and external/Lua flags, names, counts, shapes
-! and constant values. Nullifies callback pointers and calls DEALLOCATE
-! on the scalar parser and each associated component parser. Component
-! parser targets are not deallocated or nullified here. engineID and
-! isEquationParser are not reset. Select a backend again before reuse.
+! Resets a user function to its empty state.
+!
+! The routine does these steps:
+!
+! 1. It closes the Lua state if one is open.
+! 2. It resets the flags, the names, the counts, the shape and the
+!    constant values.
+! 3. It nullifies the callback pointers.
+! 4. It deallocates the scalar parser and each associated component
+!    parser.
+!
+! @note
+! The routine does not reset `engineID` and `isEquationParser`. Select a
+! backend again before you reuse the object.
+! @endnote
+!
+! The routine does not deallocate or nullify the targets of the
+! component parser pointers.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE UserFunction_Class, ONLY: UserFunctionDeallocate
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! CALL obj%Initiate("f", opt%Scalar, opt%Constant)
-! CALL UserFunctionDeallocate(obj)
-! CALL OK(.NOT. obj%IsInitiated(), "Object cleared")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Deallocate_test_1.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_Deallocate_Vector]]
 
 INTERFACE UserFunctionDeallocate
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(UserFunction_), INTENT(INOUT) :: obj
-    !! User function whose metadata, values and parser data are cleared
+    !! User function to reset
   END SUBROUTINE obj_Deallocate
 END INTERFACE UserFunctionDeallocate
 
@@ -446,31 +470,22 @@ END INTERFACE UserFunctionDeallocate
 ! date: 2025-07-27
 ! summary: Clean and deallocate an allocatable user-function array
 !
-! Returns immediately if obj is unallocated. Otherwise calls DEALLOCATE
-! on each element and releases the array storage.
+! Clears every element of an array of user functions. Then it frees the
+! array.
+!
+! If `obj` is not allocated, the routine does nothing.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE UserFunction_Class, ONLY: UserFunctionDeallocate
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! CLASS(UserFunction_), ALLOCATABLE :: obj(:)
-! ALLOCATE(obj(2))
-! CALL UserFunctionDeallocate(obj)
-! CALL OK(.NOT. ALLOCATED(obj), "Array released")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Deallocate_test_1.F90)
 !
 ! See also: [[obj_Deallocate]], [[obj_Deallocate_Ptr_Vector]]
 
 INTERFACE UserFunctionDeallocate
   MODULE SUBROUTINE obj_Deallocate_Vector(obj)
     CLASS(UserFunction_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! vector of UserFunction to be deallocated.
-    !! SIZE(obj) objects
+    !! Array of `UserFunction_` objects to clear and free.
+    !! It holds `SIZE(obj)` objects.
   END SUBROUTINE obj_Deallocate_Vector
 END INTERFACE UserFunctionDeallocate
 
@@ -482,37 +497,29 @@ END INTERFACE UserFunctionDeallocate
 ! date: 2025-07-27
 ! summary: Clean pointed-to functions and release a pointer-wrapper array
 !
-! For an allocated array, calls each associated target's DEALLOCATE and
-! nullifies that element's ptr, then deallocates the wrapper array. Does
-! not deallocate target storage. An unallocated obj is left unchanged.
+! Clears the user functions that an array of wrappers points to. Then it
+! frees the array.
+!
+! For each element with an associated `ptr`, the routine clears the
+! target and nullifies `ptr`. If `obj` is not allocated, the routine does
+! nothing.
+!
+! @note
+! The routine clears the targets but does not deallocate them. The caller
+! owns the target storage.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE UserFunction_Class, ONLY: UserFunctionPointer_
-! USE UserFunction_Class, ONLY: UserFunctionDeallocate
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_), TARGET :: target
-! TYPE(UserFunctionPointer_), ALLOCATABLE :: obj(:)
-! CALL target%Initiate("f", opt%Scalar, opt%Constant)
-! ALLOCATE(obj(1))
-! obj(1)%ptr => target
-! CALL UserFunctionDeallocate(obj)
-! CALL OK(.NOT. ALLOCATED(obj), "Wrappers released")
-! CALL OK(.NOT. target%IsInitiated(), "Target cleared, not destroyed")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Deallocate_test_1.F90)
 !
 ! See also: [[obj_Deallocate]], [[UserFunctionPointer_]]
 
 INTERFACE UserFunctionDeallocate
   MODULE SUBROUTINE obj_Deallocate_Ptr_Vector(obj)
     TYPE(UserFunctionPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Wrapper array; associated targets are cleaned, not deallocated
+    !! Wrapper array. The routine clears the targets but does not free
+    !! them.
   END SUBROUTINE obj_Deallocate_Ptr_Vector
 END INTERFACE UserFunctionDeallocate
 
@@ -524,15 +531,17 @@ END INTERFACE UserFunctionDeallocate
 ! date: 2021-10-26
 ! summary: Finalize a user-function object
 !
-! Calls obj%DEALLOCATE when Fortran finalizes the object. This is an
-! automatic cleanup hook, not a public type-bound call.
+! Clears the object when the object goes out of scope. The routine calls
+! `obj%DEALLOCATE`.
+!
+! Fortran calls this routine by itself. You do not call it.
 !
 ! See also: [[obj_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Final(obj)
     TYPE(UserFunction_), INTENT(INOUT) :: obj
-    !! Object being finalized
+    !! Object to clear
   END SUBROUTINE obj_Final
 END INTERFACE
 
@@ -544,16 +553,30 @@ END INTERFACE
 ! date: 2026-02-13
 ! summary: Reset a user function and configure its evaluation metadata
 !
-! Calls DEALLOCATE, marks the object initiated, and stores the name,
-! returnType and argType. Omitted counts use TypeUserFunctionOpt defaults
-! for the chosen codes. Defaults are not inferred from returnShape.
-! Set a constant, callback, expression or Lua backend before evaluation.
+! Sets up a user function. It stores the name, the return type and the
+! argument kind.
 !
-! A scalar requires numReturns=1. For a matrix, supply returnShape and
-! numReturns equal to its product. Keep vector lengths and each matrix
-! extent within the corresponding fixed storage capacity. For
-! SolutionDependent supply numArgs explicitly; there is no default count.
-! Most consistency checks are enabled only in DEBUG_VER builds.
+! The routine first clears the object, then marks it as initiated. It
+! does not select a backend. Call a setter for a constant, a callback, an
+! expression or a Lua script before you evaluate.
+!
+! If you omit `numArgs`, the routine uses the default for `argType` from
+! `TypeUserFunctionOpt`. If you omit `numReturns`, it uses the default
+! for `returnType`. The routine does not infer either default from
+! `returnShape`.
+!
+! A scalar function needs `numReturns` equal to 1. A matrix function
+! needs `returnShape`, and `numReturns` must equal the product of its two
+! entries. Vector lengths and matrix extents must fit the fixed storage
+! capacities.
+!
+! @note
+! For `SolutionDependent`, pass `numArgs`. It has no default count.
+! @endnote
+!
+! @note
+! The consistency checks run in `DEBUG_VER` builds.
+! @endnote
 !
 ! Formula:
 !   For a matrix with shape (r,c),
@@ -561,27 +584,24 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: scalar, vector, matrix
-! REAL(DFP) :: value
-! CALL scalar%Initiate("s", opt%Scalar, opt%Constant)
-! CALL scalar%SetScalarConstantVal(2.0_DFP)
-! CALL scalar%Get(value)
-! CALL OK(value == 2.0_DFP, "Scalar constant")
-! CALL vector%Initiate("v", opt%Vector, opt%Space, &
-!   numArgs=1, numReturns=2)
-! CALL OK(vector%GetNumReturns() == 2, "Vector size")
-! CALL matrix%Initiate("m", opt%Matrix, opt%Constant, &
-!   numReturns=4, returnShape=[2, 2])
-! CALL OK(ALL(matrix%GetReturnShape() == [2, 2]), "Matrix shape")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Scalar/Initiate_test_1.F90)
+! - [test 2](|classes|UserFunction/examples/Scalar/Initiate_test_2.F90)
+!   with a constant value
+! - [test 3](|classes|UserFunction/examples/Scalar/Initiate_test_3.F90)
+!   with an external Fortran function
+! - [test 4](|classes|UserFunction/examples/Scalar/Initiate_test_4.F90)
+!   with a Lua script
+! - [test 5](|classes|UserFunction/examples/Scalar/Initiate_test_5.F90)
+!   with an expression
+! - [vector test 1](|classes|UserFunction/examples/Vector/Initiate_test_1.F90)
+! - [vector test 2](|classes|UserFunction/examples/Vector/Initiate_test_2.F90)
+!   with a constant value
+! - [vector test 3](|classes|UserFunction/examples/Vector/Initiate_test_3.F90)
+!   with an external Fortran function
+! - [vector test 4](|classes|UserFunction/examples/Vector/Initiate_test_4.F90)
+!   with a Lua script
+! - [vector test 5](|classes|UserFunction/examples/Vector/Initiate_test_5.F90)
+!   with an expression
 !
 ! See also: [[obj_Deallocate]], [[obj_SetScalarConstantVal]],
 ! [[obj_SetScalarFunctionPointer]], [[obj_SetScalarEquationParser]],
@@ -593,17 +613,17 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! User function object
     CHARACTER(*), INTENT(IN) :: name
-    !! name of the function
+    !! Name of the function
     INTEGER(I4B), INTENT(IN) :: returnType
-    !! TypeFEVariableOpt Scalar, Vector or Matrix return code
+    !! `TypeFEVariableOpt` code for Scalar, Vector or Matrix
     INTEGER(I4B), INTENT(IN) :: argType
-    !! Constant, Space, Time, SpaceTime or SolutionDependent code
+    !! Code for Constant, Space, Time, SpaceTime or SolutionDependent
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numArgs
-    !! Real inputs per tuple; defaults according to argType
+    !! Real inputs per tuple. The default depends on `argType`.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numReturns
-    !! Returned components; defaults according to returnType
+    !! Returned components. The default depends on `returnType`.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: returnShape(2)
-    !! Matrix rows and columns; required for Matrix returnType
+    !! Matrix rows and columns. Required when `returnType` is Matrix.
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -615,28 +635,20 @@ END INTERFACE
 ! date: 2026-02-13
 ! summary: Evaluate one scalar function value
 !
-! Dispatches to the configured constant, external callback, Lua or
-! equation-parser backend. Supply args in callback or parser variable
-! order; nonconstant backends require the configured inputs. This
-! specific is available through Get, Get_ and GetScalarValue_.
+! Computes the value of the scalar function at one input tuple.
+! The function can be a constant, an external callback, a Lua function
+! or a parsed expression.
+!
+! Pass `args` in the variable order of the callback or the expression.
+! Every backend except a constant needs `args`.
+!
+! You can call this routine as `Get`, `Get_` or `GetScalarValue_`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! REAL(DFP) :: val
-! CALL obj%Initiate("f", opt%Scalar, opt%Constant)
-! CALL obj%SetScalarConstantVal(2.0_DFP)
-! CALL obj%Get(val=val)
-! CALL OK(val == 2.0_DFP, "Scalar evaluation")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Scalar/GetScalarValue_test_1.F90)
+! - [test 3](|classes|UserFunction/examples/Scalar/GetScalarValue_test_3.F90)
+! - [test 5](|classes|UserFunction/examples/GetScalarValue_test_5.F90)
 !
 ! See also: [[obj_GetScalarValue_2]], [[obj_SetScalarEquationParser]]
 INTERFACE
@@ -646,8 +658,8 @@ INTERFACE
     REAL(DFP), INTENT(INOUT) :: val
     !! Evaluated scalar value
     REAL(DFP), INTENT(IN), OPTIONAL :: args(:)
-    !! Input tuple in backend variable order; at least numArgs entries
-    !! SIZE(args) >= numArgs
+    !! Input tuple in the variable order of the backend.
+    !! `SIZE(args)` must be at least `obj%numArgs`.
   END SUBROUTINE obj_GetScalarValue_1
 END INTERFACE
 
@@ -659,36 +671,26 @@ END INTERFACE
 ! date: 2026-02-13
 ! summary: Evaluate a scalar function for a batch of argument tuples
 !
-! Uses one input tuple per column of args and writes val(1:tsize),
-! where tsize=SIZE(args,2). The caller supplies sufficient output storage
-! and at least numArgs input rows. Non-Lua backends loop over the
-! single-value evaluator. Lua batches reuse one state and loaded function
-! for the batch; Lua support is required for that backend.
+! Evaluates the function once for each column of `args`.
+! It writes the results to `val(1:tsize)`, where `tsize` is
+! `SIZE(args, 2)`.
+!
+! The caller provides the output storage. It must hold `tsize` values.
+! `args` must have at least `obj%numArgs` rows.
+!
+! A Lua function loads its Lua state once for the whole batch.
+! This needs Lua support in the build.
+!
+! You can call this routine as `GetScalarValue_`.
 !
 ! Formula:
 !   $$ v_j = f(\mathrm{args}(:,j)). $$
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! REAL(DFP) :: val(2), args(1, 2)
-! INTEGER(I4B) :: tsize
-! CALL obj%Initiate("f", opt%Scalar, opt%Space, numArgs=1)
-! CALL obj%SetScalarEquationParser("2*x", ["x"])
-! args(1, :) = [1.0_DFP, 2.0_DFP]
-! CALL obj%GetScalarValue_(val, tsize, args)
-! CALL OK(tsize == 2, "Batch size")
-! CALL OK(ALL(val == [2.0_DFP, 4.0_DFP]), "Scalar batch")
-! END PROGRAM main
-!```
+! - [test 2](|classes|UserFunction/examples/Scalar/GetScalarValue_test_2.F90)
+! - [test 4](|classes|UserFunction/examples/Scalar/GetScalarValue_test_4.F90)
+! - [test 5](|classes|UserFunction/examples/GetScalarValue_test_5.F90)
 !
 ! See also: [[obj_GetScalarValue_1]]
 INTERFACE
@@ -696,11 +698,12 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Configured scalar function
     REAL(DFP), INTENT(INOUT) :: val(:)
-    !! Output buffer with at least SIZE(args,2) entries
+    !! Output buffer with at least `SIZE(args, 2)` entries
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Number of values written; SIZE(args,2)
+    !! Number of values written, equal to `SIZE(args, 2)`
     REAL(DFP), INTENT(IN) :: args(:, :)
-    !! Input tuples in columns, with at least numArgs rows
+    !! Input tuples in columns.
+    !! `SIZE(args, 1)` must be at least `obj%numArgs`.
   END SUBROUTINE obj_GetScalarValue_2
 END INTERFACE
 
@@ -712,27 +715,15 @@ END INTERFACE
 ! date: 2021-10-26
 ! summary: Evaluate a vector with allocatable output storage
 !
-! Allocates or resizes val to numReturns and delegates evaluation to
-! [[obj_GetVectorValue_1]]. Available through Get or GetVectorValue.
+! Evaluates a vector function and returns the result in `val`.
+! The routine sizes `val` to `obj%numReturns` before it evaluates.
+!
+! You can call this routine as `Get` or `GetVectorValue`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! REAL(DFP), ALLOCATABLE :: val(:)
-! CALL obj%Initiate("f", opt%Vector, opt%Constant, numReturns=2)
-! CALL obj%SetVectorConstantVal([1.0_DFP, 2.0_DFP])
-! CALL obj%Get(val=val)
-! CALL OK(SIZE(val) == 2, "Allocated vector size")
-! CALL OK(ALL(val == [1.0_DFP, 2.0_DFP]), "Vector value")
-! END PROGRAM main
-!```
+! - [test 2](|classes|UserFunction/examples/Vector/Get_test_2.F90)
+! - [test 5](|classes|UserFunction/examples/GetVectorValue_test_5.F90)
 !
 ! See also: [[obj_GetVectorValue_1]], [[obj_GetVectorValue_2]]
 
@@ -741,9 +732,10 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Configured vector function
     REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: val(:)
-    !! Allocated or resized to numReturns before evaluation
+    !! Output vector, sized to `obj%numReturns` on return
     REAL(DFP), INTENT(IN), OPTIONAL :: args(:)
-    !! Ordered input tuple with at least numArgs entries
+    !! Input tuple in the variable order of the backend.
+    !! `SIZE(args)` must be at least `obj%numArgs`.
   END SUBROUTINE obj_GetVectorValue
 END INTERFACE
 
@@ -755,32 +747,24 @@ END INTERFACE
 ! date: 2021-10-26
 ! summary: Evaluate one vector in caller-provided storage
 !
-! Dispatches to the selected backend without resizing val. The configured
-! component count must fit SIZE(val). tsize is initially numReturns and
-! may be set by an external callback. args follows callback or parser
-! variable order; omit it only when the backend requires no inputs.
-! Available through Get_ and GetVectorValue_.
+! Evaluates a vector function at one input tuple and writes the result
+! to `val`. The routine does not resize `val`.
+!
+! `val` must hold at least `obj%numReturns` entries. On return, `tsize`
+! is the number of valid entries. An external callback can change it.
+!
+! Pass `args` in the variable order of the callback or the expression.
+! You can leave out `args` when the backend needs no input.
+!
+! You can call this routine as `Get_` or `GetVectorValue_`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! REAL(DFP) :: val(2)
-! INTEGER(I4B) :: tsize
-! CALL obj%Initiate("f", opt%Vector, opt%Constant, numReturns=2)
-! CALL obj%SetVectorConstantVal([1.0_DFP, 2.0_DFP])
-! CALL obj%Get_(val=val, tsize=tsize)
-! CALL OK(tsize == 2, "Vector size")
-! CALL OK(ALL(val == [1.0_DFP, 2.0_DFP]), "Vector value")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Vector/GetVectorValue_test_1.F90)
+! - [test 3](|classes|UserFunction/examples/Vector/GetVectorValue_test_3.F90)
+! - [test 1](|classes|UserFunction/examples/Vector/Get_test_1.F90)
+!   with `Get_`
+! - [test 5](|classes|UserFunction/examples/GetVectorValue_test_5.F90)
 !
 ! See also: [[obj_GetVectorValue]], [[obj_GetVectorValue_2]]
 INTERFACE
@@ -788,12 +772,13 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Configured vector function
     REAL(DFP), INTENT(INOUT) :: val(:)
-    !! Output buffer with at least numReturns entries
-    !! SIZE(val) >= numReturns
+    !! Output buffer.
+    !! `SIZE(val)` must be at least `obj%numReturns`.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Number of valid components written to val
+    !! Number of valid components written to `val`
     REAL(DFP), INTENT(IN), OPTIONAL :: args(:)
-    !! Ordered input tuple with at least numArgs entries
+    !! Input tuple in the variable order of the backend.
+    !! `SIZE(args)` must be at least `obj%numArgs`.
   END SUBROUTINE obj_GetVectorValue_1
 END INTERFACE
 
@@ -805,36 +790,25 @@ END INTERFACE
 ! date: 2021-10-26
 ! summary: Evaluate one vector per argument column
 !
-! Calls the single-vector evaluator for each column of args, storing
-! results in the corresponding column of val. No output allocation is
-! performed. ncol=SIZE(args,2); nrow is the last evaluation's component
-! count and is undefined for an empty batch. Use a nonempty batch when
-! reading nrow. Call through GetVectorValue_, not the general Get_.
+! Evaluates a vector function once for each column of `args`.
+! Each result goes to the matching column of `val`.
+! The routine does not resize `val`.
+!
+! On return, `ncol` is `SIZE(args, 2)`. `nrow` is the number of
+! components of the last evaluation. Do not read `nrow` after an empty
+! batch.
+!
+! You can call this routine as `GetVectorValue_`. The general `Get_`
+! does not accept this form.
 !
 ! Formula:
 !   $$ \mathrm{val}(:,j) = f(\mathrm{args}(:,j)). $$
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! REAL(DFP) :: val(2, 3), args(0, 3)
-! INTEGER(I4B) :: nrow, ncol
-! CALL obj%Initiate("f", opt%Vector, opt%Constant, numReturns=2)
-! CALL obj%SetVectorConstantVal([1.0_DFP, 2.0_DFP])
-! CALL obj%GetVectorValue_(val, nrow, ncol, args)
-! CALL OK(nrow == 2 .AND. ncol == 3, "Batch dimensions")
-! CALL OK(ALL(val(1, :) == 1.0_DFP), "First component")
-! CALL OK(ALL(val(2, :) == 2.0_DFP), "Second component")
-! END PROGRAM main
-!```
+! - [test 2](|classes|UserFunction/examples/Vector/GetVectorValue_test_2.F90)
+! - [test 4](|classes|UserFunction/examples/Vector/GetVectorValue_test_4.F90)
+! - [test 5](|classes|UserFunction/examples/GetVectorValue_test_5.F90)
 !
 ! See also: [[obj_GetVectorValue_1]]
 INTERFACE
@@ -842,12 +816,14 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Configured vector function
     REAL(DFP), INTENT(INOUT) :: val(:, :)
-    !! Output columns; capacity at least (numReturns,SIZE(args,2))
+    !! Output columns.
+    !! Its shape must be at least `(obj%numReturns, SIZE(args, 2))`.
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! nrow: last component count; ncol: SIZE(args,2)
+    !! `nrow` is the component count of the last evaluation.
+    !! `ncol` is `SIZE(args, 2)`.
     REAL(DFP), INTENT(IN) :: args(:, :)
-    !! Input tuples in columns, with at least numArgs rows
-    !! SIZE(args,1) >= numArgs
+    !! Input tuples in columns.
+    !! `SIZE(args, 1)` must be at least `obj%numArgs`.
   END SUBROUTINE obj_GetVectorValue_2
 END INTERFACE
 
@@ -859,29 +835,19 @@ END INTERFACE
 ! date: 2021-10-26
 ! summary: Evaluate a matrix with allocatable output storage
 !
-! Allocates or resizes val to returnShape, then delegates to
-! [[obj_GetMatrixValue_1]]. Available through Get or GetMatrixValue.
+! Evaluates a matrix function and returns the result in `val`.
+! The routine sizes `val` to `obj%returnShape` before it evaluates.
+!
+! You can call this routine as `Get` or `GetMatrixValue`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! REAL(DFP), ALLOCATABLE :: val(:, :)
-! CALL obj%Initiate("f", opt%Matrix, opt%Constant, &
-!   numReturns=4, returnShape=[2, 2])
-! CALL obj%SetMatrixConstantVal(RESHAPE([1.0_DFP, 2.0_DFP, &
-!   3.0_DFP, 4.0_DFP], [2, 2]))
-! CALL obj%Get(val=val)
-! CALL OK(ALL(SHAPE(val) == [2, 2]), "Allocated shape")
-! CALL OK(val(2, 1) == 2.0_DFP, "Column-major values")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/SetMatrixConstantVal_test_1.F90)
+!   constant matrix
+! - [test 1](|classes|UserFunction/examples/SetMatrixFunctionPointer_test_1.F90)
+!   external callback
+! - [test 1](|classes|UserFunction/examples/SetMatrixEquationParser_test_1.F90)
+!   parsed expressions
 !
 ! See also: [[obj_GetMatrixValue_1]], [[obj_GetMatrixValue_2]]
 
@@ -890,9 +856,10 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Configured matrix function
     REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: val(:, :)
-    !! Allocated or resized to returnShape before evaluation
+    !! Output matrix, sized to `obj%returnShape` on return
     REAL(DFP), INTENT(IN), OPTIONAL :: args(:)
-    !! Ordered input tuple with at least numArgs entries
+    !! Input tuple in the variable order of the backend.
+    !! `SIZE(args)` must be at least `obj%numArgs`.
   END SUBROUTINE obj_GetMatrixValue
 END INTERFACE
 
@@ -904,11 +871,18 @@ END INTERFACE
 ! date: 2026-03-13
 ! summary: Evaluate one matrix in caller-provided storage
 !
-! Dispatches to the selected backend without resizing val. Each output
-! extent must accommodate returnShape. Constant and parser backends
-! report returnShape; callbacks supply nrow and ncol. Lua returns a flat
-! sequence that is reshaped in Fortran column-major order. Lua support
-! is required for Lua evaluation. Available through Get_ and GetMatrixValue_.
+! Evaluates a matrix function at one input tuple and writes the result
+! to `val`. The routine does not resize `val`.
+!
+! Each extent of `val` must be at least the matching entry of
+! `obj%returnShape`. Constant and parsed functions use `obj%returnShape`
+! for `nrow` and `ncol`. An external callback sets them itself.
+!
+! A Lua function returns a flat list of numbers. The routine fills the
+! matrix from that list in column-major order. This needs Lua support
+! in the build.
+!
+! You can call this routine as `Get_` or `GetMatrixValue_`.
 !
 ! Formula:
 !   Lua component k maps to row i and column j for r output rows:
@@ -916,26 +890,12 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! REAL(DFP) :: val(2, 2), want(2, 2)
-! INTEGER(I4B) :: nrow, ncol
-! want = RESHAPE([1.0_DFP, 2.0_DFP, 3.0_DFP, 4.0_DFP], [2, 2])
-! CALL obj%Initiate("f", opt%Matrix, opt%Constant, &
-!   numReturns=4, returnShape=[2, 2])
-! CALL obj%SetMatrixConstantVal(want)
-! CALL obj%Get_(val=val, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 2 .AND. ncol == 2, "Matrix dimensions")
-! CALL OK(ALL(val == want), "Matrix value")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/SetMatrixConstantVal_test_1.F90)
+!   constant matrix
+! - [test 1](|classes|UserFunction/examples/SetMatrixFunctionPointer_test_1.F90)
+!   external callback
+! - [test 1](|classes|UserFunction/examples/SetMatrixEquationParser_test_1.F90)
+!   parsed expressions
 !
 ! See also: [[obj_GetMatrixValue]], [[obj_GetMatrixValue_2]]
 INTERFACE
@@ -943,11 +903,13 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Configured matrix function
     REAL(DFP), INTENT(INOUT) :: val(:, :)
-    !! Matrix buffer; extents must accommodate returnShape
+    !! Output matrix.
+    !! Each extent must be at least that of `obj%returnShape`.
     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! Valid row and column counts written by the backend
+    !! Number of valid rows and columns written to `val`
     REAL(DFP), INTENT(IN), OPTIONAL :: args(:)
-    !! Ordered input tuple with at least numArgs entries
+    !! Input tuple in the variable order of the backend.
+    !! `SIZE(args)` must be at least `obj%numArgs`.
   END SUBROUTINE obj_GetMatrixValue_1
 END INTERFACE
 
@@ -959,36 +921,27 @@ END INTERFACE
 ! date: 2026-03-13
 ! summary: Evaluate a matrix for each argument column
 !
-! Loops over args columns, writing a matrix to each val(:,:,j) plane.
-! No output allocation is performed. dim3=SIZE(args,2); dim1 and dim2
-! are the final evaluation's row and column counts. The latter two are
-! undefined for an empty batch. Call through GetMatrixValue_.
+! Evaluates a matrix function once for each column of `args`.
+! Each result goes to the plane `val(:, :, j)`.
+! The routine does not resize `val`.
+!
+! On return, `dim3` is `SIZE(args, 2)`. `dim1` and `dim2` are the rows
+! and columns of the last evaluation. Do not read them after an empty
+! batch.
+!
+! You can call this routine as `GetMatrixValue_`.
 !
 ! Formula:
 !   $$ \mathrm{val}(:,:,j) = f(\mathrm{args}(:,j)). $$
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! REAL(DFP) :: val(2, 2, 3), args(0, 3), want(2, 2)
-! INTEGER(I4B) :: dim1, dim2, dim3
-! want = 2.0_DFP
-! CALL obj%Initiate("f", opt%Matrix, opt%Constant, &
-!   numReturns=4, returnShape=[2, 2])
-! CALL obj%SetMatrixConstantVal(want)
-! CALL obj%GetMatrixValue_(val, dim1, dim2, dim3, args)
-! CALL OK(ALL([dim1, dim2, dim3] == [2, 2, 3]), "Batch dimensions")
-! CALL OK(ALL(val == 2.0_DFP), "Matrix batch")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/SetMatrixConstantVal_test_1.F90)
+!   constant matrix
+! - [test 1](|classes|UserFunction/examples/SetMatrixFunctionPointer_test_1.F90)
+!   external callback
+! - [test 1](|classes|UserFunction/examples/SetMatrixEquationParser_test_1.F90)
+!   parsed expressions
 !
 ! See also: [[obj_GetMatrixValue_1]]
 INTERFACE
@@ -996,13 +949,13 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Configured matrix function
     REAL(DFP), INTENT(INOUT) :: val(:, :, :)
-    !! Output matrices in successive third-dimension planes
-    !! SIZE(args,2)) or larger
+    !! Output matrices, one in each plane of the third dimension.
+    !! `SIZE(val, 3)` must be at least `SIZE(args, 2)`.
     INTEGER(I4B), INTENT(OUT) :: dim1, dim2, dim3
-    !! Last matrix rows, last matrix columns, and SIZE(args,2)
+    !! Rows and columns of the last matrix, and `SIZE(args, 2)`
     REAL(DFP), INTENT(IN) :: args(:, :)
-    !! Input tuples in columns, with at least numArgs rows
-    !! SIZE(args,1) >= numArgs
+    !! Input tuples in columns.
+    !! `SIZE(args, 1)` must be at least `obj%numArgs`.
   END SUBROUTINE obj_GetMatrixValue_2
 END INTERFACE
 
@@ -1014,38 +967,36 @@ END INTERFACE
 ! date: 2021-10-26
 ! summary: Evaluate a function and construct a nodal FEVariable_
 !
-! Dispatches by argument kind and return rank, evaluates values and
-! assigns a NodalVariable to fevar. Constant needs no sampling arrays;
-! Space needs xij; Time needs times; SpaceTime needs both and evaluates
-! all point/time combinations. xij columns are spatial points. Scalar
-! SpaceTime results have point then time axes; vector/matrix component
-! axes precede these sampling axes. SolutionDependent is not supported.
+! Evaluates the function and builds a nodal `FEVariable_` from the
+! values. The result goes to `fevar`.
 !
-! For scalar/vector SpaceTime, coordinates precede time in the argument
-! tuple. The current matrix SpaceTime branch copies numArgs coordinate
-! rows over that tuple; do not rely on it to preserve a trailing time
-! argument. Use the rank-specific batch evaluator for explicit tuples.
+! The argument kind of the function decides which sampling arrays you
+! must pass.
+!
+! - `Constant` needs no sampling array.
+! - `Space` needs `xij`.
+! - `Time` needs `times`.
+! - `SpaceTime` needs both. It evaluates every point at every time.
+!
+! Each column of `xij` is one spatial point. For a scalar function
+! of `SpaceTime`, the result has a point axis and then a time axis.
+! For a vector or matrix function, the component axes come first.
+!
+! The kind `SolutionDependent` is not supported.
+!
+! @warning
+! A matrix function of `SpaceTime` copies `obj%numArgs` coordinates over
+! the whole argument tuple. This overwrites the time entry. Do not rely
+! on it. Use [[obj_GetMatrixValue_2]] with explicit tuples instead.
+! @endwarning
+!
+! You can call this routine as `Get`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE BaseType, ONLY: FEVariable_
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! TYPE(FEVariable_) :: fevar
-! REAL(DFP) :: xij(1, 2)
-! CALL obj%Initiate("f", opt%Scalar, opt%Space, numArgs=1)
-! CALL obj%SetScalarEquationParser("2*x", ["x"])
-! xij(1, :) = [1.0_DFP, 2.0_DFP]
-! CALL obj%Get(fevar=fevar, xij=xij)
-! CALL OK(ALL(fevar%val(1:2) == [2.0_DFP, 4.0_DFP]), "Nodal values")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Scalar/GetFEVariable_test_1.F90)
+! - [test 3](|classes|UserFunction/examples/GetFEVariable_test_3.F90)
+! - [test 4](|classes|UserFunction/examples/GetFEVariable_test_4.F90)
 !
 ! See also: [[obj_GetFEVariable_]], [[obj_GetScalarValue_2]]
 
@@ -1054,13 +1005,15 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Configured function with a supported argument kind and return rank
     TYPE(FEVariable_), INTENT(INOUT) :: fevar
-    !! Output nodal variable, constructed from evaluated values
+    !! Output nodal variable, built from the evaluated values
     REAL(DFP), INTENT(IN), OPTIONAL :: xij(:, :)
-    !! Spatial coordinates in columns; required for Space and SpaceTime
-    !! SIZE(xij,2) spatial points
+    !! Spatial points in columns.
+    !! Required for `Space` and `SpaceTime`.
+    !! `SIZE(xij, 2)` is the number of points.
     REAL(DFP), INTENT(IN), OPTIONAL :: times(:)
-    !! Sampling times; required for Time and SpaceTime
-    !! SIZE(times) sampling times
+    !! Sampling times.
+    !! Required for `Time` and `SpaceTime`.
+    !! `SIZE(times)` is the number of times.
   END SUBROUTINE obj_GetFEVariable
 END INTERFACE
 
@@ -1072,37 +1025,25 @@ END INTERFACE
 ! date: 2021-10-26
 ! summary: Evaluate values and set an FEVariable_ without accumulation
 !
-! Uses the same rank/argument-kind dispatch as [[obj_GetFEVariable]],
-! but passes evaluated values to FEVariable_Method Set with scale=1
-! and addContribution=false instead of assigning a new NodalVariable.
-! Supply a compatible destination. Internal temporary arrays may still
-! be allocated; this is not an allocation-free evaluation guarantee.
+! Evaluates the function and stores the values in an existing
+! `FEVariable_`. It follows the same rules as [[obj_GetFEVariable]],
+! but it overwrites `fevar` instead of building a new one.
 !
-! Space and Time require their respective sampling arrays; SpaceTime
-! requires both and samples all combinations. Scalar SpaceTime uses
-! a fixed four-entry argument buffer. Matrix SpaceTime has the coordinate
-! overwrite limitation described in [[obj_GetFEVariable]].
+! The stored values replace the old ones. They are not added to them.
+! Pass a `fevar` that is compatible with the function.
+!
+! The routine can still allocate temporary arrays inside.
+!
+! Pass `xij` for `Space` and `SpaceTime`. Pass `times` for `Time` and
+! `SpaceTime`. A matrix function of `SpaceTime` has the coordinate
+! overwrite problem described in [[obj_GetFEVariable]].
+!
+! You can call this routine as `Get_`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE BaseType, ONLY: FEVariable_
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! TYPE(FEVariable_) :: fevar
-! CALL obj%Initiate("f", opt%Scalar, opt%Constant)
-! CALL obj%SetScalarConstantVal(2.0_DFP)
-! CALL obj%Get(fevar=fevar)
-! CALL obj%SetScalarConstantVal(3.0_DFP)
-! CALL obj%Get_(fevar=fevar)
-! CALL OK(fevar%val(1) == 3.0_DFP, "Overwrite, not accumulation")
-! END PROGRAM main
-!```
+! - [test 2](|classes|UserFunction/examples/Scalar/GetFEVariable_test_2.F90)
+! - [test 4](|classes|UserFunction/examples/GetFEVariable_test_4.F90)
 !
 ! See also: [[obj_GetFEVariable]]
 
@@ -1111,13 +1052,16 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Configured function with a supported argument kind and return rank
     TYPE(FEVariable_), INTENT(INOUT) :: fevar
-    !! Compatible destination, set with no added contribution
+    !! Destination variable.
+    !! The routine overwrites its old values.
     REAL(DFP), INTENT(IN), OPTIONAL :: xij(:, :)
-    !! Spatial coordinates in columns; required for Space and SpaceTime
-    !! SIZE(xij,2) points
+    !! Spatial points in columns.
+    !! Required for `Space` and `SpaceTime`.
+    !! `SIZE(xij, 2)` is the number of points.
     REAL(DFP), INTENT(IN), OPTIONAL :: times(:)
-    !! Sampling times; required for Time and SpaceTime
-    !! SIZE(times) sampling times
+    !! Sampling times.
+    !! Required for `Time` and `SpaceTime`.
+    !! `SIZE(times)` is the number of times.
   END SUBROUTINE obj_GetFEVariable_
 END INTERFACE
 
@@ -1129,24 +1073,17 @@ END INTERFACE
 ! date: 2021-10-26
 ! summary: Get the stored argument-kind code
 !
-! Returns argType without validation or evaluation.
+! Returns the argument kind of the function.
+! The code is one of the `TypeFEVariableOpt` options, such as `Constant`,
+! `Space`, `Time` or `SpaceTime`.
+! The routine does not evaluate the function.
 !
 ! Returns:
-!   ans : INTEGER(I4B) - stored TypeFEVariableOpt argument-kind code
+!   ans : INTEGER(I4B) - argument-kind code
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! CALL obj%Initiate("f", opt%Scalar, opt%Time)
-! CALL OK(obj%GetArgType() == opt%Time, "Time argument kind")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/GetArgType_test_1.F90)
 !
 ! See also: [[UserFunctionGetArgType]], [[obj_Initiate]]
 
@@ -1155,7 +1092,7 @@ INTERFACE
     CLASS(UserFunction_), INTENT(IN) :: obj
     !! User function to query
     INTEGER(I4B) :: ans
-    !! Stored argument-kind code
+    !! Argument-kind code
   END FUNCTION obj_GetArgType
 END INTERFACE
 
@@ -1167,24 +1104,17 @@ END INTERFACE
 ! date: 2021-10-26
 ! summary: Get the stored return-type code
 !
-! Returns returnType without validation or evaluation.
+! Returns the return type of the function.
+! The code is the `Scalar`, `Vector` or `Matrix` option of
+! `TypeFEVariableOpt`.
+! The routine does not evaluate the function.
 !
 ! Returns:
-!   ans : INTEGER(I4B) - stored Scalar, Vector or Matrix option code
+!   ans : INTEGER(I4B) - return-type code
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! CALL obj%Initiate("f", opt%Scalar, opt%Constant)
-! CALL OK(obj%GetReturnType() == opt%Scalar, "Scalar return type")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/GetArgType_test_1.F90)
 !
 ! See also: [[UserFunctionGetReturnType]], [[obj_GetNumReturns]]
 
@@ -1193,7 +1123,7 @@ INTERFACE
     CLASS(UserFunction_), INTENT(IN) :: obj
     !! User function to query
     INTEGER(I4B) :: ans
-    !! Stored return-type code
+    !! Return-type code
   END FUNCTION obj_GetReturnType
 END INTERFACE
 
@@ -1205,23 +1135,15 @@ END INTERFACE
 ! date: 2023-11-23
 ! summary: Get the function name without trailing blanks
 !
-! Copies TRIM(obj%name) into a deferred-length character result.
+! Returns the name of the function.
+! The result has no trailing blanks.
 !
 ! Returns:
-!   ans : CHARACTER(:), allocatable - trimmed function name
+!   ans : CHARACTER(:), ALLOCATABLE - function name
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! CALL obj%SetName("load")
-! CALL OK(obj%GetName() == "load", "Trimmed name")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/SetName_test_1.F90)
 !
 ! See also: [[obj_SetName]], [[obj_Initiate]]
 
@@ -1240,28 +1162,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-13
-! summary: Get the configured number of returned real components
+! summary: Get the number of real components the function returns
 !
-! Returns numReturns, not the return rank or a freshly evaluated size.
-! A scalar normally returns one component; a matrix uses the product
-! of its two returnShape entries.
+! Returns the number of real components in one result.
+! A scalar function returns one component by default.
+! A matrix function returns the product of the two entries of
+! `returnShape`.
+! The routine does not evaluate the function.
 !
 ! Returns:
-!   ans : INTEGER(I4B) - stored component count
+!   ans : INTEGER(I4B) - number of returned components
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! CALL obj%Initiate("f", opt%Vector, opt%Constant, numReturns=2)
-! CALL OK(obj%GetNumReturns() == 2, "Two components")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/GetArgType_test_1.F90)
 !
 ! See also: [[obj_GetReturnType]], [[obj_GetReturnShape]]
 
@@ -1270,7 +1184,7 @@ INTERFACE
     CLASS(UserFunction_), INTENT(IN) :: obj
     !! User function to query
     INTEGER(I4B) :: ans
-    !! Stored number of returned real components
+    !! Number of returned real components
   END FUNCTION obj_GetNumReturns
 END INTERFACE
 
@@ -1280,26 +1194,17 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-09-12
-! summary: Get the configured number of real inputs per evaluation
+! summary: Get the number of real inputs per evaluation
 !
-! Returns numArgs without inspecting a backend or evaluating the function.
+! Returns the number of real values in one argument tuple.
+! The routine does not evaluate the function.
 !
 ! Returns:
-!   ans : INTEGER(I4B) - stored input count per argument tuple
+!   ans : INTEGER(I4B) - number of inputs per evaluation
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! CALL obj%Initiate("f", opt%Scalar, opt%Space, numArgs=2)
-! CALL OK(obj%GetNumArgs() == 2, "Two coordinates")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/GetArgType_test_1.F90)
 !
 ! See also: [[obj_GetArgType]], [[obj_Initiate]]
 
@@ -1308,7 +1213,7 @@ INTERFACE
     CLASS(UserFunction_), INTENT(IN) :: obj
     !! User function to query
     INTEGER(I4B) :: ans
-    !! Stored number of real inputs per evaluation
+    !! Number of real inputs per evaluation
   END FUNCTION obj_GetNumArgs
 END INTERFACE
 
@@ -1318,28 +1223,17 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-02-13
-! summary: Get the stored matrix return shape
+! summary: Get the matrix return shape
 !
-! Copies returnShape in row/column order. The shape is meaningful for
-! matrix functions; it is not inferred for scalar or vector functions.
+! Returns the number of rows and columns of a matrix result.
+! For a scalar or vector function the shape is zero.
 !
 ! Returns:
-!   ans : INTEGER(I4B)(2) - stored matrix row and column counts
+!   ans : INTEGER(I4B)(2) - number of rows and columns
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! CALL obj%Initiate("f", opt%Matrix, opt%Constant, &
-!   numReturns=4, returnShape=[2, 2])
-! CALL OK(ALL(obj%GetReturnShape() == [2, 2]), "Rows and columns")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/GetArgType_test_1.F90)
 !
 ! See also: [[obj_GetNumReturns]], [[obj_Initiate]]
 
@@ -1348,7 +1242,7 @@ INTERFACE
     CLASS(UserFunction_), INTENT(IN) :: obj
     !! User function to query
     INTEGER(I4B) :: ans(2)
-    !! Matrix row and column counts, copied from returnShape
+    !! Number of rows and columns
   END FUNCTION obj_GetReturnShape
 END INTERFACE
 
@@ -1358,30 +1252,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-29
-! summary: Query the initialization flag
+! summary: Check whether the function is initiated
 !
-! Returns isInit only. A true result does not guarantee that a backend
-! has been configured or that all evaluation metadata is valid.
+! Returns `.TRUE.` after a successful `Initiate`.
+! The result does not tell whether the function has an evaluation
+! backend.
+! `Deallocate` makes the result `.FALSE.`.
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - stored initialization flag
+!   ans : LOGICAL(LGT) - `.TRUE.` for an initiated object
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! CALL OK(.NOT. obj%IsInitiated(), "Initially uninitialized")
-! CALL obj%Initiate("f", opt%Scalar, opt%Constant)
-! CALL OK(obj%IsInitiated(), "Initialized metadata")
-! CALL obj%DEALLOCATE()
-! CALL OK(.NOT. obj%IsInitiated(), "Cleared")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/GetArgType_test_1.F90)
+! - [test 1](|classes|UserFunction/examples/Deallocate_test_1.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_Deallocate]]
 
@@ -1390,7 +1274,7 @@ INTERFACE
     CLASS(UserFunction_), INTENT(IN) :: obj
     !! User function to query
     LOGICAL(LGT) :: ans
-    !! Stored initialization flag; not a backend-readiness check
+    !! `.TRUE.` for an initiated object
   END FUNCTION obj_IsInitiated
 END INTERFACE
 
@@ -1402,43 +1286,28 @@ END INTERFACE
 ! date: 2023-11-20
 ! summary: Display function metadata and backend configuration
 !
-! Writes msg and the initialization flag. For an initiated object also
-! writes name, counts, return/argument kinds and backend-specific data.
-! An omitted unitNo uses the Display_Method default output unit.
+! Prints `msg` and the initialization flag.
+! For an initiated object, it also prints these items.
+! - the name
+! - the number of arguments and returns
+! - the return type and the argument kind
+! - the data of the evaluation backend
+! Without `unitNo`, it writes to the default output unit.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! INTEGER(I4B) :: unitNo, ios
-! CALL obj%Initiate("f", opt%Scalar, opt%Constant)
-! CALL obj%SetScalarConstantVal(2.0_DFP)
-! OPEN(NEWUNIT=unitNo, STATUS="SCRATCH", FORM="FORMATTED")
-! CALL obj%Display("Function:", unitNo=unitNo)
-! REWIND(unitNo)
-! READ(unitNo, *, IOSTAT=ios)
-! CALL OK(ios == 0, "Display produced output")
-! CLOSE(unitNo)
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Display_test_1.F90)
 !
 ! See also: [[obj_Display_Vector]], [[obj_Display_Ptr_Vector]]
 
 INTERFACE UserFunctionDisplay
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(UserFunction_), INTENT(IN) :: obj
-    !! Object whose metadata and backend configuration are displayed
+    !! Object to display
     CHARACTER(*), INTENT(IN) :: msg
-    !! Heading printed before the object data
+    !! Heading printed before the data
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitNo
-    !! Output unit; omitted to use the Display_Method default
+    !! Output unit; the default is the standard output unit
   END SUBROUTINE obj_Display
 END INTERFACE UserFunctionDisplay
 
@@ -1450,28 +1319,12 @@ END INTERFACE UserFunctionDisplay
 ! date: 2021-08-27
 ! summary: Display every element of a user-function array
 !
-! Applies the scalar Display method to each element with an indexed
-! heading derived from msg. Forwards the optional output unit.
+! Displays each element of `obj` with [[obj_Display]].
+! Each heading is `msg` followed by the element index.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE UserFunction_Class, ONLY: UserFunctionDisplay
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj(2)
-! INTEGER(I4B) :: unitNo, ios
-! OPEN(NEWUNIT=unitNo, STATUS="SCRATCH", FORM="FORMATTED")
-! CALL UserFunctionDisplay(obj, "Functions", unitNo)
-! REWIND(unitNo)
-! READ(unitNo, *, IOSTAT=ios)
-! CALL OK(ios == 0, "Array display produced output")
-! CLOSE(unitNo)
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Display_test_1.F90)
 !
 ! See also: [[obj_Display]], [[obj_Display_Ptr_Vector]]
 
@@ -1479,11 +1332,10 @@ INTERFACE UserFunctionDisplay
   MODULE SUBROUTINE obj_Display_Vector(obj, msg, unitNo)
     TYPE(UserFunction_), INTENT(INOUT) :: obj(:)
     !! Array of user functions to display
-    !! SIZE(obj) objects to display
     CHARACTER(*), INTENT(IN) :: msg
-    !! Base heading for indexed element headings
+    !! Base heading; the routine appends the element index
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitNo
-    !! Output unit; omitted to use the Display_Method default
+    !! Output unit; the default is the standard output unit
   END SUBROUTINE obj_Display_Vector
 END INTERFACE UserFunctionDisplay
 
@@ -1493,46 +1345,28 @@ END INTERFACE UserFunctionDisplay
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-08-27
-! summary: Display associated targets in a pointer-wrapper array
+! summary: Display the targets of a pointer-wrapper array
 !
-! Prints msg and the association status of each wrapper, then displays
-! each associated target. Uses indexed headings derived from msg and
-! forwards unitNo. Disassociated entries have no target data to print.
+! Prints `msg` and the association status of each wrapper in `obj`.
+! It then displays each associated target with [[obj_Display]].
+! Each heading is `msg` followed by the element index.
+! A disassociated wrapper has no target. The routine prints no
+! function data for it.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE UserFunction_Class, ONLY: UserFunctionPointer_
-! USE UserFunction_Class, ONLY: UserFunctionDisplay
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_), TARGET :: target
-! TYPE(UserFunctionPointer_) :: obj(2)
-! INTEGER(I4B) :: unitNo, ios
-! obj(1)%ptr => target
-! OPEN(NEWUNIT=unitNo, STATUS="SCRATCH", FORM="FORMATTED")
-! CALL UserFunctionDisplay(obj, "Functions", unitNo)
-! REWIND(unitNo)
-! READ(unitNo, *, IOSTAT=ios)
-! CALL OK(ios == 0, "Pointer display produced output")
-! CLOSE(unitNo)
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Display_test_1.F90)
 !
 ! See also: [[obj_Display]], [[UserFunctionPointer_]]
 
 INTERFACE UserFunctionDisplay
   MODULE SUBROUTINE obj_Display_Ptr_Vector(obj, msg, unitNo)
     TYPE(UserFunctionPointer_), INTENT(INOUT) :: obj(:)
-    !! Pointer wrappers; disassociated entries are skipped
-    !! SIZE(obj) pointer wrappers
+    !! Pointer wrappers to display
     CHARACTER(*), INTENT(IN) :: msg
-    !! Base heading for indexed element headings
+    !! Base heading; the routine appends the element index
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitNo
-    !! Output unit; omitted to use the Display_Method default
+    !! Output unit; the default is the standard output unit
   END SUBROUTINE obj_Display_Ptr_Vector
 END INTERFACE UserFunctionDisplay
 
@@ -1544,57 +1378,41 @@ END INTERFACE UserFunctionDisplay
 ! date: 2023-11-20
 ! summary: Read stored constant-function fields from HDF5
 !
-! Reads name, returnType and argType from group, optionally reads
-! isExternalFunc, and reads the rank-specific constant value dataset
-! when present. The file must already be open for reading. Only constant
-! nonexternal functions are supported; debug builds check these limits.
+! Reads a constant user function from an HDF5 file.
+! The file must already be open for reading.
 !
-! This is not a complete restore: it does not call Initiate or restore
-! isInit, engineID, numArgs, numReturns or returnShape. Prepare matching
-! metadata and a constant backend before importing an evaluable function.
+! The routine reads these datasets under `group`:
+!
+! 1. `name`, `returnType` and `argType`.
+! 2. `isExternalFunc`, if it exists. The default is false.
+! 3. The constant value dataset for the return type: `scalarValue`,
+!    `vectorValue` or `matrixValue`, if it exists.
+!
+! @note
+! The routine imports constant functions that do not use an external
+! callback. Debug builds check this.
+! @endnote
+!
+! This is not a full restore. The routine does not call `Initiate`. It
+! does not set `isInit`, `engineID`, `numArgs`, `numReturns` or
+! `returnShape`. Initiate `obj` with matching values and select a
+! constant backend before you import into it.
 !
 ! Examples
 !
-! The program creates userfunction_import.h5 in the working directory.
-!
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE HDF5File_Class, ONLY: HDF5File_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: source, restored
-! TYPE(HDF5File_) :: file
-! REAL(DFP) :: val
-! CALL source%Initiate("f", opt%Scalar, opt%Constant)
-! CALL source%SetScalarConstantVal(2.0_DFP)
-! CALL file%Initiate(filename="userfunction_import.h5", MODE="NEW")
-! CALL file%Open()
-! CALL source%Export(file, "")
-! CALL file%DEALLOCATE()
-! CALL restored%Initiate("f", opt%Scalar, opt%Constant)
-! CALL restored%SetScalarConstantVal(0.0_DFP)
-! CALL file%Initiate(filename="userfunction_import.h5", MODE="READ")
-! CALL file%Open()
-! CALL restored%Import(file, "")
-! CALL file%DEALLOCATE()
-! CALL restored%Get(val)
-! CALL OK(val == 2.0_DFP, "Imported scalar constant")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Import_test_1.F90)
+! - [test 2](|classes|UserFunction/examples/Import_test_2.F90)
 !
 ! See also: [[obj_Export]], [[obj_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group)
     CLASS(UserFunction_), INTENT(INOUT) :: obj
-    !! Destination; evaluation metadata is not restored by this routine
+    !! Destination function; evaluation metadata is not restored
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
     !! HDF5 file already open for reading
     CHARACTER(*), INTENT(IN) :: group
-    !! Parent dataset path; empty string selects root datasets
+    !! Parent path of the datasets; an empty string selects the root
   END SUBROUTINE obj_Import
 END INTERFACE
 
@@ -1606,54 +1424,42 @@ END INTERFACE
 ! date: 2023-11-08
 ! summary: Configure a user function from a TOML table
 !
-! Clears obj, marks it initiated and reads name (default UserFunction),
-! required returnType and argType strings, optional counts, and the
-! matrix returnShape when applicable. Omitted counts use the same
-! TypeUserFunctionOpt defaults as Initiate; matrix counts should be
-! supplied explicitly to match the shape product.
+! Configures a user function from a TOML table.
+! The routine first clears `obj` and marks it as initiated.
 !
-! luaScript plus luaFunctionName selects Lua. A rank-appropriate value
-! selects a constant backend. equationParser=true with vars and
-! expression selects component expressions. Readers run in that order,
-! so later setters can replace an earlier engine selection. Supply one
-! backend definition, not conflicting alternatives. Vector expressions
-! use an array; matrix expressions use a matrix matching returnShape.
+! The table holds these keys:
+!
+! 1. `name`. The default is `UserFunction`.
+! 2. `returnType` and `argType`. Both strings must be present.
+! 3. The counts of arguments and return values, and for a matrix the
+!    `returnShape`. All are optional.
+!
+! If a count is missing, the routine uses the same defaults as
+! `Initiate`. For a matrix, give the counts yourself so that they match
+! the shape.
+!
+! The table also selects one backend, in this order.
+!
+! 1. `luaScript` with `luaFunctionName` selects a Lua script.
+! 2. A value of the right rank selects a constant.
+! 3. `equationParser = true` with `vars` and an expression selects one
+!    expression per component.
+!
+! A later step can replace the engine chosen by an earlier one. Give
+! one backend. A vector expression is an array. A matrix expression
+! is a matrix that matches `returnShape`.
 !
 ! Changes:
 !   - 2026-10-24: Document table schema and backend selection.
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE tomlf, ONLY: toml_table
-! USE tomlf, ONLY: set_value
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(toml_table) :: table
-! TYPE(UserFunction_) :: obj
-! REAL(DFP) :: val
-! CALL set_value(table, "name", "f")
-! CALL set_value(table, "returnType", "Scalar")
-! CALL set_value(table, "argType", "Constant")
-! CALL set_value(table, "value", 2.0_DFP)
-! CALL obj%ImportFromToml(table=table)
-! CALL obj%Get(val)
-! CALL OK(obj%IsInitiated(), "Imported metadata")
-! CALL OK(val == 2.0_DFP, "Imported constant backend")
-! END PROGRAM main
-!```
 !
 ! See also: [[obj_ImportFromToml2]], [[obj_Initiate]]
 
 INTERFACE UserFunctionImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(UserFunction_), INTENT(INOUT) :: obj
-    !! Function whose prior configuration is cleared
+    !! Function to configure; the routine clears its earlier state
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! Function configuration table containing metadata and backend keys
+    !! TOML table with the metadata and backend keys
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE UserFunctionImportFromToml
 
@@ -1665,37 +1471,28 @@ END INTERFACE UserFunctionImportFromToml
 ! date: 2023-11-08
 ! summary: Load a named TOML table and import its function configuration
 !
-! Parses a file through TomlUtility GetValue, obtains the top-level table
-! named tomlName and delegates to [[obj_ImportFromToml1]]. Supply either
-! filename or a readable TxtFile_ through afile. The temporary parsed
-! table is released after import. printToml is currently unused.
+! Configures a user function from a table in a TOML file.
+!
+! The routine does these steps.
+!
+! 1. It reads the TOML file.
+! 2. It takes the top-level table named `tomlName`.
+! 3. It configures `obj` from that table, as [[obj_ImportFromToml1]]
+!    does.
+!
+! Give the file either as `filename` or as `afile`.
 !
 ! Examples
 !
-! The program creates and then deletes its own TOML input file.
-!
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! INTEGER(I4B) :: unitNo
-! REAL(DFP) :: val
-! OPEN(NEWUNIT=unitNo, FILE="userfunction_doc.toml", STATUS="REPLACE")
-! WRITE(unitNo, '(A)') '[load]', 'name="f"', &
-!   'returnType="Scalar"', 'argType="Constant"', 'value=2.0'
-! CLOSE(unitNo)
-! CALL obj%ImportFromToml(tomlName="load", &
-!   filename="userfunction_doc.toml")
-! CALL obj%Get(val)
-! CALL OK(val == 2.0_DFP, "File import")
-! OPEN(NEWUNIT=unitNo, FILE="userfunction_doc.toml", STATUS="OLD")
-! CLOSE(unitNo, STATUS="DELETE")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Scalar/ImportFromToml_test_1.F90)
+! - [test 2](|classes|UserFunction/examples/Scalar/ImportFromToml_test_2.F90)
+! - [test 3](|classes|UserFunction/examples/Scalar/ImportFromToml_test_3.F90)
+! - [test 4](|classes|UserFunction/examples/Scalar/ImportFromToml_test_4.F90)
+! - [test 1](|classes|UserFunction/examples/Vector/ImportFromToml_test_1.F90)
+! - [test 2](|classes|UserFunction/examples/Vector/ImportFromToml_test_2.F90)
+! - [test 3](|classes|UserFunction/examples/Vector/ImportFromToml_test_3.F90)
+! - [test 4](|classes|UserFunction/examples/Vector/ImportFromToml_test_4.F90)
+! - [test 5](|classes|UserFunction/examples/ImportFromToml_test_5.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -1703,15 +1500,15 @@ INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
                                         printToml)
     CLASS(UserFunction_), INTENT(INOUT) :: obj
-    !! Function to replace with the imported configuration
+    !! Function to configure; the routine replaces its earlier state
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! Key of the function table in the parsed root table
+    !! Name of the top-level table that holds the function
     TYPE(TxtFile_), INTENT(INOUT), OPTIONAL :: afile
-    !! Readable input file wrapper, alternative to filename
+    !! Readable input file, an alternative to `filename`
     CHARACTER(*), INTENT(IN), OPTIONAL :: filename
-    !! TOML input path, alternative to afile
+    !! Path of the TOML file, an alternative to `afile`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: printToml
-    !! Currently unused; does not control printing
+    !! Not used; it has no effect
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -1723,47 +1520,40 @@ END INTERFACE
 ! date: 2023-11-20
 ! summary: Write constant-function fields to HDF5
 !
-! Requires an open writable file. Writes name, isExternalFunc, returnType
-! and argType under group, followed by scalarValue, vectorValue or
-! matrixValue for the active return rank. Only constant, nonexternal
-! functions are supported. Callbacks, scripts, expressions, engineID,
-! initialization status, counts and returnShape are not serialized.
-! Consequently this is not a complete evaluation-state checkpoint.
+! Writes a constant user function to an HDF5 file.
+! The file must already be open for writing.
+!
+! The routine writes these datasets under `group`:
+!
+! 1. `name`, `isExternalFunc`, `returnType` and `argType`.
+! 2. The constant value for the return type: `scalarValue`,
+!    `vectorValue` or `matrixValue`.
+!
+! @note
+! The routine exports constant functions that do not use an external
+! callback. Debug builds check this.
+! @endnote
+!
+! This is not a full checkpoint. The routine does not write callbacks,
+! scripts, expressions, `engineID`, `isInit`, the counts or
+! `returnShape`.
 !
 ! Examples
 !
-! The program creates userfunction_export.h5 in the working directory.
-!
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE HDF5File_Class, ONLY: HDF5File_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! TYPE(HDF5File_) :: file
-! CALL obj%Initiate("f", opt%Scalar, opt%Constant)
-! CALL obj%SetScalarConstantVal(2.0_DFP)
-! CALL file%Initiate(filename="userfunction_export.h5", MODE="NEW")
-! CALL file%Open()
-! CALL obj%Export(file, "")
-! CALL OK(file%PathExists("/scalarValue"), "Constant dataset written")
-! CALL file%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/Export_test_1.F90)
+! - [test 2](|classes|UserFunction/examples/Export_test_2.F90)
+! - [test 3](|classes|UserFunction/examples/Export_test_3.F90)
 !
 ! See also: [[obj_Import]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(UserFunction_), INTENT(IN) :: obj
-    !! Configured constant function to serialize
+    !! Constant function to write
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
     !! HDF5 file already open for writing
     CHARACTER(*), INTENT(IN) :: group
-    !! Parent dataset path; empty string selects root datasets
+    !! Parent path of the datasets; an empty string selects the root
   END SUBROUTINE obj_Export
 END INTERFACE
 
@@ -1775,22 +1565,16 @@ END INTERFACE
 ! date: 2025-08-14
 ! summary: Set the stored function name
 !
-! Assigns name to fixed-length storage of TypeUserFunctionOpt%maxlen
-! characters. Longer names are truncated and shorter names padded. Does
-! not initialize the object or change its evaluation backend.
+! Sets the name of the function.
+!
+! The name has a fixed length of `TypeUserFunctionOpt%maxlen`
+! characters. The routine cuts a longer name and pads a shorter name
+! with blanks. The routine does not initiate `obj` and does not change its
+! evaluation backend.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! CALL obj%SetName("load")
-! CALL OK(obj%GetName() == "load", "Renamed function")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/SetName_test_1.F90)
 !
 ! See also: [[obj_GetName]], [[obj_Initiate]]
 
@@ -1799,7 +1583,7 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Function to rename
     CHARACTER(*), INTENT(IN) :: name
-    !! Replacement name, truncated or padded to fixed-length storage
+    !! New name; the routine cuts or pads it to the fixed name length
   END SUBROUTINE obj_SetName
 END INTERFACE
 
@@ -1811,58 +1595,39 @@ END INTERFACE
 ! date: 2026-01-16
 ! summary: Select a Lua script and function for evaluation
 !
-! Stores the script path and function name, sets isLuaScript and selects
-! the Lua engine. Initiate must be called first with matching numArgs,
-! numReturns and, for matrices, returnShape. Does not load or validate
-! the script here; evaluation requires a USE_LUA-enabled library.
-! Inputs are positional real arguments and outputs are separate numeric
-! return values. Matrix returns follow Fortran column-major order.
+! Makes the function evaluate a Lua script.
+! The routine stores the script path and the function name. It then
+! selects the Lua engine.
+!
+! Call `Initiate` first, with `numArgs`, `numReturns` and, for a matrix,
+! `returnShape` set to match the Lua function. The routine does not load
+! or check the script. Evaluation loads the script. This needs a
+! library built with `USE_LUA`.
+!
+! The Lua function takes the inputs as separate real arguments. It
+! returns the outputs as separate numbers. For a matrix, it returns the
+! entries in column-major order.
+!
+! @note
+! If a Lua state is already open on `obj`, the routine closes it.
+! @endnote
 !
 ! Examples
 !
-! Requires Lua support. Creates and then deletes its Lua script.
-!
-!```fortran
-! PROGRAM main
-!   USE GlobalData, ONLY: DFP, I4B, LGT
-!   USE UserFunction_Class, ONLY: UserFunction_
-!   USE BaseType, ONLY: varopt => TypeFEVariableOpt
-!   USE BaseType, ONLY: math => TypeMathOpt
-!   USE ExceptionHandler_Class, ONLY: e
-!   USE ApproxUtility, ONLY: OPERATOR(.APPROXEQ.)
-!   USE Test_Method, ONLY: OK, ISNEAR
-!   IMPLICIT NONE
-!   TYPE(UserFunction_) :: obj
-!   CHARACTER(*), PARAMETER :: testname = "Scalar func: lua script test", &
-!     luaScript = "./scalarfuncs.lua", &
-!     luaFunctionName = "Func1"
-!   INTEGER(I4B), PARAMETER :: numArgs = 1, numReturns = 1
-!   REAL(DFP), PARAMETER :: val = 4.0, args(1) = 2.0
-!   REAL(DFP) :: want, got
-!   CALL e%setQuietMode(math%yes)
-!   CALL obj%Initiate(NAME="func", &
-!                     returnType=varopt%scalar, &
-!                     argType=varopt%space, &
-!                     numArgs=numArgs, &
-!                     numReturns=numReturns)
-!   CALL obj%SetLuaScript(luaScript=luaScript, &
-!                         luaFunctionName=luaFunctionName)
-!   CALL obj%Get_(val=got, args=args)
-!   want = val
-!   CALL OK(got.APPROXEQ.want, testname)
-! END PROGRAM main
-!```
+! - [test 4](|classes|UserFunction/examples/Scalar/Initiate_test_4.F90)
+! - [test 4](|classes|UserFunction/examples/Vector/Initiate_test_4.F90)
+! - [test 1](|classes|UserFunction/examples/Vector/GetVectorValue_test_1.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_GetMatrixValue_1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetLuaScript(obj, luaScript, luaFunctionName)
     CLASS(UserFunction_), INTENT(INOUT) :: obj
-    !! Initiated function with configured input/output counts
+    !! Initiated function with its argument and return counts set
     CHARACTER(*), INTENT(IN) :: luaScript
-    !! Path to the script loaded during evaluation
+    !! Path of the Lua script, loaded at evaluation time
     CHARACTER(*), INTENT(IN) :: luaFunctionName
-    !! Name of the global Lua function to invoke
+    !! Name of the global Lua function to call
   END SUBROUTINE obj_SetLuaScript
 END INTERFACE
 
@@ -1874,26 +1639,15 @@ END INTERFACE
 ! date: 2026-01-16
 ! summary: Set the constant value for a scalar user function
 !
-! Stores val and selects the constant engine. obj must be initiated
-! with scalar returnType; use Constant argType for a no-input function.
+! Stores a constant value and selects the constant engine.
+!
+! Initiate `obj` with a scalar return type first. Use the `Constant`
+! argument type for a function without inputs.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! REAL(DFP) :: val
-! CALL obj%Initiate("f", opt%Scalar, opt%Constant)
-! CALL obj%SetScalarConstantVal(2.0_DFP)
-! CALL obj%Get(val)
-! CALL OK(val == 2.0_DFP, "Scalar constant")
-! END PROGRAM main
-!```
+! - [test 2](|classes|UserFunction/examples/Scalar/Initiate_test_2.F90)
+! - [test 5](|classes|UserFunction/examples/GetScalarValue_test_5.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_GetScalarValue_1]]
 
@@ -1902,7 +1656,7 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Initiated scalar function
     REAL(DFP), INTENT(IN) :: val
-    !! Constant value stored by the scalar backend
+    !! Constant value of the function
   END SUBROUTINE obj_SetScalarConstantVal
 END INTERFACE
 
@@ -1914,39 +1668,22 @@ END INTERFACE
 ! date: 2026-01-16
 ! summary: Select an external scalar Fortran callback
 !
-! Associates scalarFunction with func, sets isExternalFunc and selects
-! the external engine. Initiate obj with scalar returnType first. func
-! must be associated with a procedure matching InterfaceScalarSubroutine
-! and remain valid while obj uses it; no procedure or closure is copied.
+! Makes the function call an external scalar Fortran procedure.
+! The routine marks the function as external and selects the external
+! engine.
+!
+! Initiate `obj` with a scalar return type first. The procedure must
+! match `InterfaceScalarSubroutine`. The routine stores the pointer. It
+! does not copy the procedure.
+!
+! @warning
+! The target of `func` must stay valid for as long as `obj` uses it.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE BaseType, ONLY: InterfaceScalarSubroutine
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! PROCEDURE(InterfaceScalarSubroutine), POINTER :: func
-! REAL(DFP) :: val
-! CALL obj%Initiate("f", opt%Scalar, opt%Space, numArgs=1)
-! func => evaluate
-! CALL obj%SetScalarFunctionPointer(func)
-! CALL obj%Get(val=val, args=[2.0_DFP])
-! CALL OK(val == 4.0_DFP, "Scalar callback")
-! CONTAINS
-! SUBROUTINE evaluate(args, nargs, ans)
-! REAL(DFP), INTENT(IN) :: args(:)
-! INTEGER(I4B), INTENT(IN) :: nargs
-! REAL(DFP), INTENT(INOUT) :: ans
-! ans = 2.0_DFP * SUM(args(1:nargs))
-! END SUBROUTINE evaluate
-! END PROGRAM main
-!```
+! - [test 3](|classes|UserFunction/examples/Scalar/Initiate_test_3.F90)
+! - [test 5](|classes|UserFunction/examples/GetScalarValue_test_5.F90)
 !
 ! See also: [[obj_GetScalarValue_1]], [[obj_Initiate]]
 
@@ -1955,7 +1692,7 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Initiated scalar function
     PROCEDURE(InterfaceScalarSubroutine), POINTER, INTENT(INOUT) :: func
-    !! Associated callback; its target must outlive use by obj
+    !! Associated pointer to the scalar procedure
   END SUBROUTINE obj_SetScalarFunctionPointer
 END INTERFACE
 
@@ -1967,39 +1704,27 @@ END INTERFACE
 ! date: 2026-01-16
 ! summary: Select a parsed scalar expression for evaluation
 !
-! Initiates scalarEqParser with funcStr and var, then selects the parser
-! engine. Initiate obj as a scalar function first and set numArgs to
-! SIZE(var). During evaluation args(i) supplies the value of var(i).
+! Makes the function evaluate a scalar math expression.
+! The routine parses `funcStr` and selects the parser engine.
+!
+! Initiate `obj` as a scalar function first, with `numArgs` equal to
+! `SIZE(var)`. At evaluation, `args(i)` is the value of `var(i)`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! REAL(DFP) :: val
-! CALL obj%Initiate("f", opt%Scalar, opt%Space, numArgs=1)
-! CALL obj%SetScalarEquationParser("2*x", ["x"])
-! CALL obj%Get(val=val, args=[2.0_DFP])
-! CALL OK(val == 4.0_DFP, "Scalar expression")
-! END PROGRAM main
-!```
+! - [test 5](|classes|UserFunction/examples/Scalar/Initiate_test_5.F90)
+! - [test 5](|classes|UserFunction/examples/GetScalarValue_test_5.F90)
 !
 ! See also: [[obj_GetScalarValue_1]], [[obj_SetVectorEquationParser]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetScalarEquationParser(obj, funcStr, var)
     CLASS(UserFunction_), INTENT(INOUT) :: obj
-    !! Initiated scalar function with numArgs matching SIZE(var)
+    !! Initiated scalar function with `numArgs` equal to `SIZE(var)`
     CHARACTER(LEN=*), INTENT(IN) :: funcStr
-    !! Scalar mathematical expression to parse
+    !! Scalar math expression to parse
     CHARACTER(LEN=*), DIMENSION(:), INTENT(IN) :: var
-    !! Ordered names corresponding to entries in evaluation args
-    !! SIZE(var) ordered variable names
+    !! Variable names, in the order of the evaluation `args`
   END SUBROUTINE obj_SetScalarEquationParser
 END INTERFACE
 
@@ -2011,30 +1736,18 @@ END INTERFACE
 ! date: 2026-01-16
 ! summary: Set the constant value for a vector user function
 !
-! Copies the first numReturns entries of val to internal vector storage
-! and selects the constant engine. Initiate obj with vector returnType
-! first. numReturns must fit the fixed vector capacity.
+! Stores a constant vector and selects the constant engine.
+! The routine copies the first `numReturns` entries of `val`.
+!
+! Initiate `obj` with a vector return type first. `numReturns` must not
+! exceed the fixed vector capacity.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! REAL(DFP) :: val(2)
-! INTEGER(I4B) :: tsize
-! CALL obj%Initiate("f", opt%Vector, opt%Constant, numReturns=2)
-! CALL obj%SetVectorConstantVal([1.0_DFP, 2.0_DFP])
-! CALL obj%Get_(val=val, tsize=tsize)
-! CALL OK(tsize == 2, "Two constants")
-! CALL OK(ALL(val == [1.0_DFP, 2.0_DFP]), "Vector constants")
-! END PROGRAM main
-!```
+! - [test 2](|classes|UserFunction/examples/Vector/Initiate_test_2.F90)
+! - [test 1](|classes|UserFunction/examples/Vector/Get_test_1.F90)
+! - [test 2](|classes|UserFunction/examples/Vector/Get_test_2.F90)
+! - [test 1](|classes|UserFunction/examples/Deallocate_test_1.F90)
 !
 ! See also: [[obj_GetVectorValue_1]], [[obj_Initiate]]
 
@@ -2043,8 +1756,8 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Initiated vector function
     REAL(DFP), INTENT(IN) :: val(:)
-    !! Constants; the first numReturns entries are copied
-    !! SIZE(val) >= numReturns
+    !! Constant components; the routine copies the first `numReturns`.
+    !! `SIZE(val) >= numReturns`
   END SUBROUTINE obj_SetVectorConstantVal
 END INTERFACE
 
@@ -2056,45 +1769,26 @@ END INTERFACE
 ! date: 2026-01-16
 ! summary: Select an external vector Fortran callback
 !
-! Associates vectorFunction with func, sets isExternalFunc and selects
-! the external engine. Initiate obj with vector returnType first. The
-! callback must match InterfaceVectorSubroutine and remain valid while
-! referenced. It writes ans and sets tsize to the valid component count;
-! it must not exceed the caller's output capacity.
+! Makes the function call an external vector Fortran procedure.
+! The routine marks the function as external and selects the external
+! engine.
+!
+! Initiate `obj` with a vector return type first. The procedure must
+! match `InterfaceVectorSubroutine`. The routine stores the pointer. It
+! does not copy the procedure.
+!
+! The procedure writes the components to `ans` and sets `tsize` to the
+! number of components. This number must not exceed the size of the
+! output array of the caller.
+!
+! @warning
+! The target of `func` must stay valid for as long as `obj` uses it.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE BaseType, ONLY: InterfaceVectorSubroutine
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! PROCEDURE(InterfaceVectorSubroutine), POINTER :: func
-! REAL(DFP) :: val(2)
-! INTEGER(I4B) :: tsize
-! CALL obj%Initiate("f", opt%Vector, opt%Space, &
-!   numArgs=1, numReturns=2)
-! func => evaluate
-! CALL obj%SetVectorFunctionPointer(func)
-! CALL obj%Get_(val=val, tsize=tsize, args=[2.0_DFP])
-! CALL OK(tsize == 2, "Callback size")
-! CALL OK(ALL(val == [2.0_DFP, 4.0_DFP]), "Vector callback")
-! CONTAINS
-! SUBROUTINE evaluate(args, nargs, ans, tsize)
-! REAL(DFP), INTENT(IN) :: args(:)
-! INTEGER(I4B), INTENT(IN) :: nargs
-! REAL(DFP), INTENT(INOUT) :: ans(:)
-! INTEGER(I4B), INTENT(OUT) :: tsize
-! tsize = 2
-! ans(1:2) = [SUM(args(1:nargs)), 2.0_DFP * SUM(args(1:nargs))]
-! END SUBROUTINE evaluate
-! END PROGRAM main
-!```
+! - [test 3](|classes|UserFunction/examples/Vector/Initiate_test_3.F90)
+! - [test 5](|classes|UserFunction/examples/GetVectorValue_test_5.F90)
 !
 ! See also: [[obj_GetVectorValue_1]], [[obj_Initiate]]
 
@@ -2103,7 +1797,7 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Initiated vector function
     PROCEDURE(InterfaceVectorSubroutine), POINTER, INTENT(IN) :: func
-    !! Associated callback; its target must outlive use by obj
+    !! Associated pointer to the vector procedure
   END SUBROUTINE obj_SetVectorFunctionPointer
 END INTERFACE
 
@@ -2115,37 +1809,24 @@ END INTERFACE
 ! date: 2026-01-16
 ! summary: Select one parsed expression per vector component
 !
-! Creates an EquationParser_ target for each component expression and
-! selects the parser engine. Existing associated parser targets have
-! their data cleared before replacement. Initiate obj with vector return
-! type, numReturns=SIZE(funcStr) and numArgs=SIZE(var) first. All component
-! expressions share var ordering. Keep numReturns within vector capacity.
+! Makes the function evaluate one math expression for each vector
+! component. Component `i` of the result comes from `funcStr(i)`.
+!
+! Initiate `obj` with a vector return type first.
+! Set `numReturns` to `SIZE(funcStr)` and `numArgs` to `SIZE(var)`.
+!
+! The routine parses every expression and selects the parser engine.
+! It replaces any parser that `obj` already holds.
+! At evaluation, `args(i)` is the value of `var(i)` in every expression.
+!
+! @note
+! `numReturns` must fit the fixed capacity of the parser array.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE String_Class, ONLY: String
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! TYPE(String) :: expressions(2)
-! REAL(DFP) :: val(2)
-! INTEGER(I4B) :: tsize
-! expressions(1) = "x"
-! expressions(2) = "2*x"
-! CALL obj%Initiate("f", opt%Vector, opt%Space, &
-!   numArgs=1, numReturns=2)
-! CALL obj%SetVectorEquationParser(expressions, ["x"])
-! CALL obj%Get_(val=val, tsize=tsize, args=[2.0_DFP])
-! CALL OK(tsize == 2, "Expression count")
-! CALL OK(ALL(val == [2.0_DFP, 4.0_DFP]), "Vector expressions")
-! END PROGRAM main
-!```
+! - [test 5](|classes|UserFunction/examples/Vector/Initiate_test_5.F90)
+! - [test 5](|classes|UserFunction/examples/GetVectorValue_test_5.F90)
 !
 ! See also: [[obj_GetVectorValue_1]], [[obj_SetScalarEquationParser]]
 
@@ -2154,10 +1835,11 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Initiated vector function with matching input/output counts
     TYPE(String), INTENT(IN) :: funcStr(:)
-    !! One expression per output component; SIZE(funcStr)=numReturns
+    !! One expression per output component.
+    !! `SIZE(funcStr)` must equal `obj%numReturns`.
     CHARACTER(LEN=*), DIMENSION(:), INTENT(IN) :: var
-    !! Ordered names corresponding to entries in evaluation args
-    !! SIZE(var) ordered variable names
+    !! Variable names, in the order of the evaluation `args`.
+    !! `SIZE(var)` is the number of variables.
   END SUBROUTINE obj_SetVectorEquationParser
 END INTERFACE
 
@@ -2169,42 +1851,30 @@ END INTERFACE
 ! date: 2026-01-16
 ! summary: Store a constant matrix and select constant evaluation
 !
-! Copies the leading returnShape block of val into matrixValue and
-! selects the constant engine. Initiate obj with matrix returnType and
-! matching shape and component count first. Each shape extent must fit
-! the fixed matrix storage capacity.
+! Stores a constant matrix and selects the constant engine.
+! The routine copies the leading block of `val` with the size
+! `obj%returnShape`.
+!
+! Initiate `obj` with a matrix return type and a `returnShape` first.
+!
+! @note
+! Each extent of `returnShape` must fit the fixed capacity of the
+! matrix storage.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! REAL(DFP) :: val(2, 2), want(2, 2)
-! INTEGER(I4B) :: nrow, ncol
-! want = RESHAPE([1.0_DFP, 2.0_DFP, 3.0_DFP, 4.0_DFP], [2, 2])
-! CALL obj%Initiate("f", opt%Matrix, opt%Constant, &
-!   numReturns=4, returnShape=[2, 2])
-! CALL obj%SetMatrixConstantVal(want)
-! CALL obj%Get_(val=val, nrow=nrow, ncol=ncol)
-! CALL OK(nrow == 2 .AND. ncol == 2, "Constant matrix shape")
-! CALL OK(ALL(val == want), "Matrix constants")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/SetMatrixConstantVal_test_1.F90)
 !
 ! See also: [[obj_GetMatrixValue_1]], [[obj_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetMatrixConstantVal(obj, val)
     CLASS(UserFunction_), INTENT(INOUT) :: obj
-    !! Initiated matrix function with a configured returnShape
+    !! Initiated matrix function with a configured `returnShape`
     REAL(DFP), INTENT(IN) :: val(:, :)
-    !! Constant matrix; its leading returnShape block is copied
+    !! Constant matrix.
+    !! The routine copies its leading block of size `obj%returnShape`.
   END SUBROUTINE obj_SetMatrixConstantVal
 END INTERFACE
 
@@ -2216,46 +1886,24 @@ END INTERFACE
 ! date: 2026-01-16
 ! summary: Select an external matrix Fortran callback
 !
-! Associates matrixFunction with func, sets isExternalFunc and selects
-! the external engine. Initiate obj with matrix returnType first. func
-! must match InterfaceMatrixSubroutine and remain valid while referenced.
-! It writes ans and reports nrow and ncol within the output capacity;
-! keep these consistent with the configured returnShape.
+! Makes the function call an external matrix Fortran procedure.
+! The routine marks the function as external and selects the external
+! engine.
+!
+! Initiate `obj` with a matrix return type first. The procedure must
+! match `InterfaceMatrixSubroutine`. The routine stores the pointer. It
+! does not copy the procedure.
+!
+! The procedure writes the matrix to `ans` and sets `nrow` and `ncol`.
+! These must agree with `returnShape` of `obj`.
+!
+! @warning
+! The target of `func` must stay valid for as long as `obj` uses it.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE BaseType, ONLY: InterfaceMatrixSubroutine
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! PROCEDURE(InterfaceMatrixSubroutine), POINTER :: func
-! REAL(DFP) :: val(2, 2)
-! INTEGER(I4B) :: nrow, ncol
-! CALL obj%Initiate("f", opt%Matrix, opt%Space, numArgs=1, &
-!   numReturns=4, returnShape=[2, 2])
-! func => evaluate
-! CALL obj%SetMatrixFunctionPointer(func)
-! CALL obj%Get_(val=val, nrow=nrow, ncol=ncol, args=[2.0_DFP])
-! CALL OK(nrow == 2 .AND. ncol == 2, "Callback matrix shape")
-! CALL OK(ALL(val == 2.0_DFP), "Matrix callback")
-! CONTAINS
-! SUBROUTINE evaluate(args, nargs, ans, nrow, ncol)
-! REAL(DFP), INTENT(IN) :: args(:)
-! INTEGER(I4B), INTENT(IN) :: nargs
-! REAL(DFP), INTENT(INOUT) :: ans(:, :)
-! INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-! nrow = 2
-! ncol = 2
-! ans(1:nrow, 1:ncol) = SUM(args(1:nargs))
-! END SUBROUTINE evaluate
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/SetMatrixFunctionPointer_test_1.F90)
 !
 ! See also: [[obj_GetMatrixValue_1]], [[obj_Initiate]]
 
@@ -2264,7 +1912,7 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Initiated matrix function
     PROCEDURE(InterfaceMatrixSubroutine), POINTER, INTENT(IN) :: func
-    !! Associated callback; its target must outlive use by obj
+    !! Associated pointer to the matrix procedure
   END SUBROUTINE obj_SetMatrixFunctionPointer
 END INTERFACE
 
@@ -2276,41 +1924,24 @@ END INTERFACE
 ! date: 2026-01-16
 ! summary: Select a parsed expression for each matrix entry
 !
-! Creates a parser target for every entry in the returnShape block and
-! selects the parser engine. Existing associated parser targets have
-! their data cleared before replacement. Initiate obj with matrix return
-! type, returnShape=SHAPE(funcStr), numReturns=SIZE(funcStr) and
-! numArgs=SIZE(var) first. All entries share the same variable ordering.
-! Each matrix extent must fit the fixed parser-array capacity.
+! Makes the function evaluate one math expression for each matrix entry.
+! The entry `(i, j)` of the result comes from `funcStr(i, j)`.
+!
+! Initiate `obj` with a matrix return type first.
+! Set `returnShape` to `SHAPE(funcStr)` and `numArgs` to `SIZE(var)`.
+!
+! The routine parses every expression in the `returnShape` block.
+! It replaces any parser that `obj` already holds.
+! At evaluation, `args(i)` is the value of `var(i)` in every expression.
+!
+! @note
+! Each extent of `returnShape` must fit the fixed capacity of the
+! parser array.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE BaseType, ONLY: opt => TypeFEVariableOpt
-! USE String_Class, ONLY: String
-! USE UserFunction_Class, ONLY: UserFunction_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(UserFunction_) :: obj
-! TYPE(String) :: expressions(2, 2)
-! REAL(DFP) :: val(2, 2)
-! INTEGER(I4B) :: nrow, ncol
-! expressions(1, 1) = "x"
-! expressions(2, 1) = "2*x"
-! expressions(1, 2) = "3*x"
-! expressions(2, 2) = "4*x"
-! CALL obj%Initiate("f", opt%Matrix, opt%Space, numArgs=1, &
-!   numReturns=4, returnShape=[2, 2])
-! CALL obj%SetMatrixEquationParser(expressions, ["x"])
-! CALL obj%Get_(val=val, nrow=nrow, ncol=ncol, args=[2.0_DFP])
-! CALL OK(nrow == 2 .AND. ncol == 2, "Expression matrix shape")
-! CALL OK(ALL(val == RESHAPE([2.0_DFP, 4.0_DFP, &
-!   6.0_DFP, 8.0_DFP], [2, 2])), "Matrix expressions")
-! END PROGRAM main
-!```
+! - [test 1](|classes|UserFunction/examples/SetMatrixEquationParser_test_1.F90)
 !
 ! See also: [[obj_GetMatrixValue_1]], [[obj_SetVectorEquationParser]]
 
@@ -2319,10 +1950,11 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: obj
     !! Initiated matrix function with matching shape and input count
     TYPE(String), INTENT(IN) :: funcStr(:, :)
-    !! One expression per matrix entry; SHAPE(funcStr)=returnShape
+    !! One expression per matrix entry.
+    !! `SHAPE(funcStr)` must equal `obj%returnShape`.
     CHARACTER(LEN=*), DIMENSION(:), INTENT(IN) :: var
-    !! Ordered names corresponding to entries in evaluation args
-    !! SIZE(var) ordered variable names
+    !! Variable names, in the order of the evaluation `args`.
+    !! `SIZE(var)` is the number of variables.
   END SUBROUTINE obj_SetMatrixEquationParser
 END INTERFACE
 
@@ -2332,15 +1964,33 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-24
-! summary: Get value from scalar lua user function
+! summary: Evaluate a scalar Lua function once
 !
-! This is a private method. It is called from [[GetScalarValue1_]]
-! and [[GetScalarValue2_]].
+! Calls the Lua function of `obj` with one set of arguments.
+! It stores the single number the function returns in `val`.
+!
+! The routine opens the Lua state on the first call and keeps it open.
+! Set the script and function name with [[obj_SetLuaScript]] first.
+!
+! This is an internal routine of [[obj_GetScalarValue_1]].
+!
+! Examples
+!
+! - [test 1](|classes|UserFunction/examples/Scalar/GetScalarValue_test_1.F90)
+! - [test 3](|classes|UserFunction/examples/Scalar/GetScalarValue_test_3.F90)
+! - [test 4](|classes|UserFunction/examples/Scalar/GetScalarValue_test_4.F90)
+!
+! See also: [[obj_GetScalarValue_1]], [[GetScalarValue_Lua2]]
 INTERFACE
   MODULE SUBROUTINE GetScalarValue_Lua1(obj, val, args)
     CLASS(UserFunction_), INTENT(INOUT) :: obj
+    !! Scalar function that uses a Lua script
     REAL(DFP), INTENT(INOUT) :: val
+    !! Value returned by the Lua function
     REAL(DFP), INTENT(IN), OPTIONAL :: args(:)
+    !! Arguments of the function.
+    !! `SIZE(args)` must be at least `obj%numArgs`.
+    !! The routine passes the first `obj%numArgs` entries to Lua.
   END SUBROUTINE GetScalarValue_Lua1
 END INTERFACE
 
@@ -2350,24 +2000,36 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-24
-! summary: Get value from scalar lua user function
+! summary: Evaluate a scalar Lua function for many argument sets
 !
-! This is a private method. It is called from [[GetScalarValue1_]]
-! and [[GetScalarValue2_]].
+! Calls the Lua function of `obj` once for each of the first `tsize`
+! columns of `args`. It stores the result of column `i` in `val(i)`.
 !
+! The routine opens the Lua state on the first call and keeps it open.
+! Set the script and function name with [[obj_SetLuaScript]] first.
+!
+! This is an internal routine of [[obj_GetScalarValue_2]].
+!
+! Examples
+!
+! - [test 2](|classes|UserFunction/examples/Scalar/GetScalarValue_test_2.F90)
+! - [test 4](|classes|UserFunction/examples/Scalar/GetScalarValue_test_4.F90)
+!
+! See also: [[obj_GetScalarValue_2]], [[GetScalarValue_Lua1]]
 INTERFACE
   MODULE SUBROUTINE GetScalarValue_Lua2(obj, val, tsize, args)
     CLASS(UserFunction_), INTENT(INOUT) :: obj
+    !! Scalar function that uses a Lua script
     REAL(DFP), INTENT(INOUT) :: val(:)
-    !! val(i) denotes the value at args(:,i)
+    !! `val(i)` is the value at `args(:, i)`.
+    !! `SIZE(val)` must be at least `tsize`.
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! note tsize is intent(IN)
-    !! note tsize is intent(IN), denotes size of val.
+    !! Number of values to compute, that is, the number of columns of
+    !! `args` to use
     REAL(DFP), INTENT(IN), OPTIONAL :: args(:, :)
-    !! number of rows in args denotes the arguments.
-    !! number of rows in args should be at least obj%numArgs
-    !! number of cols in args should be atlest tsize.
-    !! column denotes different args
+    !! Each column is one set of arguments.
+    !! The number of rows must be at least `obj%numArgs`.
+    !! The number of columns must be at least `tsize`.
   END SUBROUTINE GetScalarValue_Lua2
 END INTERFACE
 
@@ -2377,20 +2039,40 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-24
-! summary: Get value from Vector valued lua user function
+! summary: Evaluate a vector Lua function once
 !
-! This is a private method. It is called from [[GetVectorValue1_]]
-! and [[GetVectorValue2_]].
+! Calls the Lua function of `obj` with one set of arguments.
+! The function returns `obj%numReturns` numbers.
+! The routine stores them in the first entries of `val`.
+!
+! The routine opens the Lua state on the first call and keeps it open.
+! Set the script and function name with [[obj_SetLuaScript]] first.
+!
+! @note
+! The routine does not use `tsize`. It always writes `obj%numReturns`
+! values.
+! @endnote
+!
+! This is an internal routine of [[obj_GetVectorValue_1]].
+!
+! Examples
+!
+! - [test 1](|classes|UserFunction/examples/Vector/GetVectorValue_test_1.F90)
+! - [test 3](|classes|UserFunction/examples/Vector/GetVectorValue_test_3.F90)
+!
+! See also: [[obj_GetVectorValue_1]], [[GetVectorValue_Lua2]]
 INTERFACE
   MODULE SUBROUTINE GetVectorValue_Lua1(obj, val, tsize, args)
     CLASS(UserFunction_), INTENT(INOUT) :: obj
+    !! Vector function that uses a Lua script
     REAL(DFP), INTENT(INOUT) :: val(:)
-    !! size of val should be atleast obj%numReturns
+    !! Returned values.
+    !! `SIZE(val)` must be at least `obj%numReturns`.
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! size of data in val, that should be touced by this method.
-    !! note that tsize is read only:
+    !! Number of values in `val`. The routine does not use it.
     REAL(DFP), INTENT(IN), OPTIONAL :: args(:)
-    !! the size of args should be atleast obj%numArgs
+    !! Arguments of the function.
+    !! `SIZE(args)` must be at least `obj%numArgs`.
   END SUBROUTINE GetVectorValue_Lua1
 END INTERFACE
 
@@ -2400,25 +2082,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-24
-! summary: Get value from Vector lua user function
+! summary: Evaluate a vector Lua function for many argument sets
 !
-! This is a private method. It is called from [[GetVectorValue1_]]
-! and [[GetVectorValue2_]].
+! Calls the Lua function of `obj` once for each of the first `ncol`
+! columns of `args`. It stores the `obj%numReturns` results of column
+! `i` in `val(1:obj%numReturns, i)`.
 !
+! The routine opens the Lua state on the first call and keeps it open.
+! Set the script and function name with [[obj_SetLuaScript]] first.
+!
+! This is an internal routine of [[obj_GetVectorValue_2]].
+!
+! Examples
+!
+! - [test 2](|classes|UserFunction/examples/Vector/GetVectorValue_test_2.F90)
+! - [test 4](|classes|UserFunction/examples/Vector/GetVectorValue_test_4.F90)
+!
+! See also: [[obj_GetVectorValue_2]], [[GetVectorValue_Lua1]]
 INTERFACE
   MODULE SUBROUTINE GetVectorValue_Lua2(obj, val, ncol, args)
     CLASS(UserFunction_), INTENT(INOUT) :: obj
+    !! Vector function that uses a Lua script
     REAL(DFP), INTENT(INOUT) :: val(:, :)
-    !! val(:, i) denotes the value at args(:,i)
-    !! number of rows in val should be alteast obj%numReturns
+    !! `val(:, i)` is the value at `args(:, i)`.
+    !! The number of rows must be at least `obj%numReturns`.
+    !! The number of columns must be at least `ncol`.
     INTEGER(I4B), INTENT(IN) :: ncol
-    !! ncol is number of columns in args and val that should be used.
-    !! ncol is read only
+    !! Number of columns of `args` and `val` to use
     REAL(DFP), INTENT(IN), OPTIONAL :: args(:, :)
-    !! number of rows in args denotes the arguments.
-    !! number of rows in args should be at least obj%numArgs
-    !! number of cols in args should be atlest tsize.
-    !! column denotes different args
+    !! Each column is one set of arguments.
+    !! The number of rows must be at least `obj%numArgs`.
+    !! The number of columns must be at least `ncol`.
   END SUBROUTINE GetVectorValue_Lua2
 END INTERFACE
 

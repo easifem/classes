@@ -1,0 +1,26 @@
+# Input of ImportFromToml_test_5.F90
+
+[matrixConstant]
+name = "stiffness"
+returnType = "Matrix"
+argType = "Constant"
+numReturns = 4
+returnShape = [2, 2]
+# each inner array is one row
+value = [[1.0, 2.0], [3.0, 4.0]]
+
+[vectorParser]
+returnType = "Vector"
+argType = "Space"
+numArgs = 1
+numReturns = 2
+equationParser = true
+vars = ["x"]
+expression = ["x", "2*x"]
+
+[scalarDefaults]
+returnType = "Scalar"
+argType = "Time"
+equationParser = true
+vars = ["t"]
+expression = "t+1"

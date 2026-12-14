@@ -1,0 +1,12 @@
+[basis]
+baseInterpolation = "Lagrange"
+baseContinuity = "H1"
+ipType = "Equidistance"
+basisType = "Monomial"
+order = 3
+feType = "Scalar"
+quadOptName = "quadOpt"
+
+[basis.quadOpt]
+quadratureType = "GaussLegendre"
+order = 6

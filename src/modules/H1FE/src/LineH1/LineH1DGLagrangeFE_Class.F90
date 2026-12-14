@@ -43,17 +43,27 @@ PUBLIC :: LineH1DGLagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Broken H1 spaces on line elements for Lagrange basis
+! summary: Broken H1 space on a line element, Lagrange basis
 !
-! Extends LineH1LagrangeFE_ to handle broken H1 spaces on line element.
-! Polynomial family is Lagrange basis.
+! Finite element for a broken H1 (discontinuous Galerkin) space on a line.
+! It extends [[LineH1LagrangeFE_]] and uses the Lagrange basis.
 !
-! Everything is inherited from parent. Nothing new is defined.
+! The type adds no data components. It overrides two bindings.
+! A broken space needs no orientation, so both bindings ignore the
+! orientation of the element.
 !
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Line/FixOrientOfNptrs_test_1.F90)
+!
+! See also: [[LineH1LagrangeFE_]]
+
 TYPE, EXTENDS(LineH1LagrangeFE_) :: LineH1DGLagrangeFE_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: FixOrientOfNptrs => obj_FixOrientOfNptrs
+  !! Does nothing; keeps the connectivity.
   PROCEDURE, PUBLIC, PASS(obj) :: SetOrientation => obj_SetOrientation
+  !! Sets unit orientation.
 END TYPE LineH1DGLagrangeFE_
 
 !----------------------------------------------------------------------------
@@ -64,12 +74,17 @@ END TYPE LineH1DGLagrangeFE_
 ! date: 2026-10-31
 ! summary: Nullable LineH1DGLagrangeFE pointer wrapper
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Wraps a pointer to a [[LineH1DGLagrangeFE_]] object.
+! Use it to build arrays of pointers.
+! The component `ptr` is null by default.
 !
+! @note
+! The wrapper does not own its target.
+! Keep another reference to the target if you must deallocate it later.
+! @endnote
 TYPE :: LineH1DGLagrangeFEPointer_
   CLASS(LineH1DGLagrangeFE_), POINTER :: ptr => NULL()
+  !! Pointer to the finite element object
 END TYPE LineH1DGLagrangeFEPointer_
 
 !----------------------------------------------------------------------------
@@ -80,14 +95,20 @@ END TYPE LineH1DGLagrangeFEPointer_
 ! date: 2026-10-31
 ! summary: Allocate an uninitialized finite element target
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new `LineH1DGLagrangeFE_` object and returns a pointer to it.
+! The object is not initiated. Call `Initiate` before you use it.
+!
+! You own the new object. When you finish, call its `DEALLOCATE` binding
+! to reset it. Then use the intrinsic `DEALLOCATE` on the pointer.
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Line/FixOrientOfNptrs_test_1.F90)
 !
 INTERFACE LineH1DGLagrangeFEPointer
   MODULE FUNCTION obj_LineH1DGLagrangeFEPointer1() RESULT(ans)
     TYPE(LineH1DGLagrangeFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! Pointer to the new, uninitiated object.
   END FUNCTION obj_LineH1DGLagrangeFEPointer1
 END INTERFACE LineH1DGLagrangeFEPointer
 
@@ -99,17 +120,23 @@ END INTERFACE LineH1DGLagrangeFEPointer
 ! date: 2026-10-18
 ! summary: Do not reorder connectivity
 !
-! We do not need reodering in case of DG. So we are overloading this method.
-! This method does nothing.
+! Leaves the node connectivity unchanged.
+!
+! A broken H1 space needs no reordering of nodes. This routine replaces
+! the version of the parent class and does nothing.
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Line/FixOrientOfNptrs_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_FixOrientOfNptrs(obj, nptrs, tsize)
     CLASS(LineH1DGLagrangeFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! Node connectivity; the first tsize entries form the active buffer.
+    !! Node connectivity. It is not changed.
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! Number of active connectivity entries.
+    !! Number of entries of `nptrs`. It is not used.
   END SUBROUTINE obj_FixOrientOfNptrs
 END INTERFACE
 
@@ -119,34 +146,35 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-31
-! summary: We do not need orientation in DG.
+! summary: Sets unit orientation; DG needs no orientation
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG
-! vikaWe do not need orientation in DG.
+! Sets the orientation of the cell, faces and edges to 1.
+! A broken H1 space needs no orientation. This routine replaces the
+! version of [[LineH1FE_]] and ignores all its arguments.
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG. That is why this routine
-! overloads this method from [[LineH1FE_]].
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Line/FixOrientOfNptrs_test_1.F90)
+!
 INTERFACE
   MODULE SUBROUTINE obj_SetOrientation( &
     obj, cellOrient, faceOrient, edgeOrient, tCell, tFace, tEdge, errCheck)
     CLASS(LineH1DGLagrangeFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Finite element object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
-    !! Cell orientation data; conventions depend on element topology.
+    !! Cell orientation. It is ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
-    !! Facet orientations, normally three rows per facet.
+    !! Face orientation. It is ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrient(:)
-    !! Edge orientation data.
+    !! Edge orientation. It is ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Number of cell entries. It is ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Number of face columns. It is ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Number of edge entries. It is ignored.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! Error-check flag. It is ignored.
   END SUBROUTINE obj_SetOrientation
 END INTERFACE
 

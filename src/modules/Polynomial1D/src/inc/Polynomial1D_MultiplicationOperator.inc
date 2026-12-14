@@ -19,16 +19,34 @@
 !                                             Multiplication@OperatorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Multiplication two Polynomial1D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Multiplies a polynomial by a monomial, returns a polynomial
+!
+! Use it as `obj1 * obj2`.
+! The monomial counts with coefficient 1.
+! Each term of `obj1` keeps its coefficient.
+! Its degree grows by the degree of `obj2`.
+! The variable name comes from `obj2`.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the product
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_mono_obj]]
 
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_obj_mono( obj1, obj2 ) &
   & RESULT( ans )
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj1
+  !! the polynomial
   CLASS( Monomial1D_ ), INTENT( IN ) :: obj2
+  !! the monomial
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_obj_mono
 END INTERFACE
 
@@ -36,16 +54,34 @@ END INTERFACE
 !                                             Multiplication@OperatorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Multiplication two Polynomial1D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Multiplies a monomial by a polynomial, returns a polynomial
+!
+! Use it as `obj1 * obj2`.
+! The monomial counts with coefficient 1.
+! Each term of `obj2` keeps its coefficient.
+! Its degree grows by the degree of `obj1`.
+! The variable name comes from `obj1`.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the product
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_obj_mono]]
 
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_mono_obj( obj1, obj2 ) &
   & RESULT( ans )
   CLASS( Monomial1D_ ), INTENT( IN ) :: obj1
+  !! the monomial
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj2
+  !! the polynomial
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_mono_obj
 END INTERFACE
 
@@ -53,16 +89,37 @@ END INTERFACE
 !                                             Multiplication@OperatorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Multiplication two Polynomial1D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Multiplies two polynomials, returns a polynomial
+!
+! Use it as `obj1 * obj2`.
+! Each term of `obj1` multiplies each term of `obj2`.
+! The coefficients multiply and the degrees add.
+! The variable name comes from `obj1`.
+!
+! @note
+! Initialize both polynomials before you call it.
+! @endnote
+!
+! Returns:
+!   ans : `Polynomial1D_` - the product
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_obj_mono]]
 
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_obj_obj( obj1, obj2 ) &
   & RESULT( ans )
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj1
+  !! the first polynomial
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj2
+  !! the second polynomial
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_obj_obj
 END INTERFACE
 
@@ -70,15 +127,32 @@ END INTERFACE
 !                                             Multiplication@OperatorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 May 2022
-! summary: Multiplication two Polynomial1D
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-05-14
+! summary: Multiplies a polynomial by an 8-bit integer
+!
+! Use it as `obj1 * obj2`.
+! The code converts `obj2` to `REAL(DFP)` and multiplies each
+! coefficient of `obj1` by it.
+! The degrees and the variable name do not change.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the scaled polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_obj_obj]]
 
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_obj_Int8( obj1, obj2 ) RESULT( ans )
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj1
+  !! the polynomial
   INTEGER( Int8 ), INTENT( IN ) :: obj2
+  !! the scalar factor
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_obj_Int8
 END INTERFACE
 
@@ -86,11 +160,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Multiplies a polynomial by a 16-bit integer
+!
+! Use it as `obj1 * obj2`.
+! The code converts `obj2` to `REAL(DFP)` and multiplies each
+! coefficient of `obj1` by it.
+! The degrees and the variable name do not change.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the scaled polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_obj_Int8]]
+
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_obj_Int16( obj1, obj2 ) RESULT( ans )
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj1
+  !! the polynomial
   INTEGER( Int16 ), INTENT( IN ) :: obj2
+  !! the scalar factor
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_obj_Int16
 END INTERFACE
 
@@ -98,11 +193,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Multiplies a polynomial by a 32-bit integer
+!
+! Use it as `obj1 * obj2`.
+! The code converts `obj2` to `REAL(DFP)` and multiplies each
+! coefficient of `obj1` by it.
+! The degrees and the variable name do not change.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the scaled polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_obj_Int8]]
+
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_obj_Int32( obj1, obj2 ) RESULT( ans )
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj1
+  !! the polynomial
   INTEGER( Int32 ), INTENT( IN ) :: obj2
+  !! the scalar factor
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_obj_Int32
 END INTERFACE
 
@@ -110,11 +226,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Multiplies a polynomial by a 64-bit integer
+!
+! Use it as `obj1 * obj2`.
+! The code converts `obj2` to `REAL(DFP)` and multiplies each
+! coefficient of `obj1` by it.
+! The degrees and the variable name do not change.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the scaled polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_obj_Int8]]
+
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_obj_Int64( obj1, obj2 ) RESULT( ans )
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj1
+  !! the polynomial
   INTEGER( Int64 ), INTENT( IN ) :: obj2
+  !! the scalar factor
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_obj_Int64
 END INTERFACE
 
@@ -122,12 +259,33 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Multiplies a polynomial by a 32-bit real number
+!
+! Use it as `obj1 * obj2`.
+! The code converts `obj2` to `REAL(DFP)` and multiplies each
+! coefficient of `obj1` by it.
+! The degrees and the variable name do not change.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the scaled polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_obj_Int8]]
+
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_obj_Real32( obj1, obj2 ) &
   & RESULT( ans )
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj1
+  !! the polynomial
   REAL( Real32 ), INTENT( IN ) :: obj2
+  !! the scalar factor
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_obj_Real32
 END INTERFACE
 
@@ -135,12 +293,33 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Multiplies a polynomial by a 64-bit real number
+!
+! Use it as `obj1 * obj2`.
+! The code converts `obj2` to `REAL(DFP)` and multiplies each
+! coefficient of `obj1` by it.
+! The degrees and the variable name do not change.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the scaled polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_obj_Int8]]
+
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_obj_Real64( obj1, obj2 )  &
   & RESULT( ans )
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj1
+  !! the polynomial
   REAL( Real64 ), INTENT( IN ) :: obj2
+  !! the scalar factor
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_obj_Real64
 END INTERFACE
 
@@ -148,11 +327,32 @@ END INTERFACE
 !                                            Multiplication@OperatorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Multiplies an 8-bit integer by a polynomial
+!
+! Use it as `obj1 * obj2`.
+! The code converts `obj1` to `REAL(DFP)` and multiplies each
+! coefficient of `obj2` by it.
+! The degrees and the variable name do not change.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the scaled polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_obj_Int8]]
+
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_Int8_obj( obj1, obj2 ) RESULT( ans )
   INTEGER( Int8 ), INTENT( IN ) :: obj1
+  !! the scalar factor
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj2
+  !! the polynomial
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_Int8_obj
 END INTERFACE
 
@@ -160,11 +360,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Multiplies a 16-bit integer by a polynomial
+!
+! Use it as `obj1 * obj2`.
+! The code converts `obj1` to `REAL(DFP)` and multiplies each
+! coefficient of `obj2` by it.
+! The degrees and the variable name do not change.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the scaled polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_Int8_obj]]
+
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_Int16_obj( obj1, obj2 ) RESULT( ans )
   INTEGER( Int16 ), INTENT( IN ) :: obj1
+  !! the scalar factor
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj2
+  !! the polynomial
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_Int16_obj
 END INTERFACE
 
@@ -172,11 +393,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Multiplies a 32-bit integer by a polynomial
+!
+! Use it as `obj1 * obj2`.
+! The code converts `obj1` to `REAL(DFP)` and multiplies each
+! coefficient of `obj2` by it.
+! The degrees and the variable name do not change.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the scaled polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_Int8_obj]]
+
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_Int32_obj( obj1, obj2 ) RESULT( ans )
   INTEGER( Int32 ), INTENT( IN ) :: obj1
+  !! the scalar factor
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj2
+  !! the polynomial
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_Int32_obj
 END INTERFACE
 
@@ -184,11 +426,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Multiplies a 64-bit integer by a polynomial
+!
+! Use it as `obj1 * obj2`.
+! The code converts `obj1` to `REAL(DFP)` and multiplies each
+! coefficient of `obj2` by it.
+! The degrees and the variable name do not change.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the scaled polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_Int8_obj]]
+
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_Int64_obj( obj1, obj2 ) RESULT( ans )
   INTEGER( Int64 ), INTENT( IN ) :: obj1
+  !! the scalar factor
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj2
+  !! the polynomial
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_Int64_obj
 END INTERFACE
 
@@ -196,12 +459,33 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Multiplies a 32-bit real number by a polynomial
+!
+! Use it as `obj1 * obj2`.
+! The code converts `obj1` to `REAL(DFP)` and multiplies each
+! coefficient of `obj2` by it.
+! The degrees and the variable name do not change.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the scaled polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_Int8_obj]]
+
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_Real32_obj( obj1, obj2 ) &
   & RESULT( ans )
   REAL( Real32 ), INTENT( IN ) :: obj1
+  !! the scalar factor
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj2
+  !! the polynomial
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_Real32_obj
 END INTERFACE
 
@@ -209,11 +493,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Multiplies a 64-bit real number by a polynomial
+!
+! Use it as `obj1 * obj2`.
+! The code converts `obj1` to `REAL(DFP)` and multiplies each
+! coefficient of `obj2` by it.
+! The degrees and the variable name do not change.
+!
+! Returns:
+!   ans : `Polynomial1D_` - the scaled polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+!
+! See also: [[func_Multiplication_Int8_obj]]
+
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Multiplication_Real64_obj( obj1, obj2 ) &
   & RESULT( ans )
   REAL( Real64 ), INTENT( IN ) :: obj1
+  !! the scalar factor
   CLASS( Polynomial1D_ ), INTENT( IN ) :: obj2
+  !! the polynomial
   TYPE( Polynomial1D_ ) :: ans
+  !! the product
 END FUNCTION func_Multiplication_Real64_obj
 END INTERFACE

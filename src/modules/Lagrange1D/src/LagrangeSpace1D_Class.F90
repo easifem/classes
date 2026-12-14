@@ -33,19 +33,36 @@ PRIVATE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary: Lagrange space are defined
+! date: 2022-08-27
+! summary: Space of Lagrange polynomials in one dimension
 !
-!{!pages/LagrangeSpace1D_.md!}
+! `LagrangeSpace1D_` holds the Lagrange basis polynomials of a set of
+! points. It extends `AbstractPolynomialSpace1D_`, which stores the
+! order. Each basis polynomial is 1 at one point and 0 at every other
+! point.
+!
+! Create the space with `Initiate`, or with the functions
+! `LagrangeSpace1D` and `LagrangeSpace1D_Pointer`. Free it with
+! `Deallocate`. The finalizer calls `Deallocate` too.
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange1D/examples/LagrangeSpace1D_test_1.F90)
+!
+! See also: [[LagrangeSpace1D_:Initiate]]
 
 TYPE, EXTENDS(AbstractPolynomialSpace1D_) :: LagrangeSpace1D_
   PRIVATE
   TYPE(Lagrange1D_), ALLOCATABLE :: x(:)
+  !! basis polynomials, one for each point
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => func_Initiate
+  !! Initiates the space from a set of points
   PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => func_Deallocate
+  !! Deallocates the data of the space
   PROCEDURE, PUBLIC, PASS(obj) :: Display => func_Display
+  !! Displays the space
   FINAL :: func_Final
 END TYPE LagrangeSpace1D_
 
@@ -55,8 +72,15 @@ PUBLIC :: LagrangeSpace1D_
 !                                                    LagrangeSpace1DPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer wrapper of `LagrangeSpace1D_`
+!
+! Use it to build arrays of pointers to `LagrangeSpace1D_` objects.
+
 TYPE :: LagrangeSpace1DPointer_
   CLASS(LagrangeSpace1D_), POINTER :: ptr => NULL()
+  !! pointer to a Lagrange space, null by default
 END TYPE LagrangeSpace1DPointer_
 
 PUBLIC :: LagrangeSpace1DPointer_
@@ -66,19 +90,33 @@ PUBLIC :: LagrangeSpace1DPointer_
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary: Initiate the Lagrangee space
+! date: 2022-08-27
+! summary: Initiates the Lagrange space from a set of points
+!
+! Builds one Lagrange basis polynomial for each point in `x`. The i-th
+! polynomial is 1 at `x(i)` and 0 at every other point. The routine
+! also sets the order of the space to `order`.
+!
+! @note
+! `SIZE(x)` must equal `order + 1`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange1D/examples/Initiate_test_4.F90)
+!
+! See also: [[LagrangeSpace1D_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE func_Initiate(obj, x, order, varname)
     CLASS(LagrangeSpace1D_), INTENT(INOUT) :: obj
-    !!
+    !! the Lagrange space
     REAL(DFP), INTENT(IN) :: x(:)
-    !! points, order = size(x) - 1
+    !! interpolation points, `SIZE(x) = order + 1`
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! order of the space
     CHARACTER(LEN=*), INTENT(IN) :: varname
-    !! variable varname
+    !! name of the variable of the polynomials, for example "x"
   END SUBROUTINE func_Initiate
 END INTERFACE
 
@@ -86,20 +124,36 @@ END INTERFACE
 !                                         LagrangeSpace1D@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary: Constructor for lagrange basis of first kind
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-27
+! summary: Returns the Lagrange space of a set of points
+!
+! Returns a `LagrangeSpace1D_` built from the points `x`. Call it through
+! the generic name `LagrangeSpace1D`.
+!
+! @note
+! `SIZE(x)` must equal `order + 1`.
+! @endnote
+!
+! Returns:
+!   ans : `LagrangeSpace1D_` - the Lagrange space
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange1D/examples/LagrangeSpace1D_test_1.F90)
+!
+! See also: [[LagrangeSpace1D_:Initiate]]
 
 INTERFACE
   MODULE FUNCTION LagrangeSpace1D1(x, order, varname) RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:)
-    !! points, order = size(x) - 1
+    !! interpolation points, `SIZE(x) = order + 1`
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! order of the space
     CHARACTER(LEN=*), INTENT(IN) :: varname
-    !! variable varname
+    !! name of the variable of the polynomials, for example "x"
     TYPE(LagrangeSpace1D_) :: ans
-    !! Lagrange basis in 1D
+    !! the Lagrange space
   END FUNCTION LagrangeSpace1D1
 END INTERFACE
 
@@ -113,20 +167,41 @@ PUBLIC :: LagrangeSpace1D
 !                                 LagrangeSpace1D_Pointer@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 4 Aug 2022
-! summary: Constructor for Lagrange basis of first kind
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-04
+! summary: Returns a pointer to the Lagrange space of a set of points
+!
+! Allocates a new `LagrangeSpace1D_`, initiates it from the points `x`
+! and returns a pointer to it. Call it through the generic name
+! `LagrangeSpace1D_Pointer`.
+!
+! @note
+! `SIZE(x)` must equal `order + 1`.
+! @endnote
+!
+! @note
+! The caller owns the pointer and must deallocate it.
+! @endnote
+!
+! Returns:
+!   ans : `LagrangeSpace1D_` pointer - the new Lagrange space
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange1D/examples/LagrangeSpace1D_Pointer_test_1.F90)
+!
+! See also: [[LagrangeSpace1D_:Initiate]]
 
 INTERFACE
   MODULE FUNCTION LagrangeSpace1D_Pointer1(x, order, varname) RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:)
-    !! points, order = size(x) - 1
+    !! interpolation points, `SIZE(x) = order + 1`
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! order of the space
     CHARACTER(LEN=*), INTENT(IN) :: varname
-    !! variable varname
+    !! name of the variable of the polynomials, for example "x"
     CLASS(LagrangeSpace1D_), POINTER :: ans
-    !! Lagrange basis in 1D
+    !! pointer to the new Lagrange space
   END FUNCTION LagrangeSpace1D_Pointer1
 END INTERFACE
 
@@ -141,12 +216,22 @@ PUBLIC :: LagrangeSpace1D_Pointer
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 4 Aug 2022
-! summary:         Deallocate the object
+! date: 2022-08-04
+! summary: Deallocates the data of the Lagrange space
+!
+! Frees the basis polynomials and the data of the parent space. You can
+! call `Initiate` again afterwards.
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange1D/examples/Deallocate_test_1.F90)
+!
+! See also: [[LagrangeSpace1D_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE func_Deallocate(obj)
     CLASS(LagrangeSpace1D_), INTENT(INOUT) :: obj
+    !! the Lagrange space
   END SUBROUTINE func_Deallocate
 END INTERFACE
 
@@ -155,12 +240,18 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 4 Aug 2022
-! summary:         Finalizer for chebyshev space
+! date: 2022-08-04
+! summary: Finalizer of the Lagrange space
+!
+! Frees the data of the Lagrange space when the object goes out of scope.
+! The compiler calls it; do not call it yourself.
+!
+! See also: [[LagrangeSpace1D_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE func_Final(obj)
     TYPE(LagrangeSpace1D_), INTENT(INOUT) :: obj
+    !! the Lagrange space
   END SUBROUTINE func_Final
 END INTERFACE
 
@@ -168,11 +259,32 @@ END INTERFACE
 !                                                            Display@Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Displays the Lagrange space
+!
+! Writes the data of the parent space first.
+! If the basis polynomials exist, it then writes their number.
+! After that it writes each basis polynomial, labelled `N(i)=`.
+!
+! @note
+! The routine does not write `msg` at present.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange1D/examples/Display_test_1.F90)
+!
+! See also: [[LagrangeSpace1D_:Initiate]]
+
 INTERFACE
   MODULE SUBROUTINE func_Display(obj, msg, unitno)
     CLASS(LagrangeSpace1D_), INTENT(IN) :: obj
+    !! the Lagrange space
     CHARACTER(LEN=*), INTENT(IN) :: msg
+    !! message; not written at present
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output file
   END SUBROUTINE func_Display
 END INTERFACE
 

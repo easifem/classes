@@ -1,0 +1,38 @@
+# Input file for the tests of the vector routines:
+# SolidMaterialNamesFromToml_test_1, ImportFromToml_test_2 and
+# ImportFromToml_test_3.
+#
+# The table [kernel] lists two materials in solidMaterialNames.
+# Each name is a sub-table of [kernel].
+
+[kernel]
+solidMaterialNames = ["steel", "rubber"]
+
+# E = 2.6 and nu = 0.3 give lambda = 1.5 and G = 1.
+[kernel.steel]
+name = "steel"
+propNames = ["massDensity"]
+stressStrainModel = "linearElasticModel"
+
+[kernel.steel.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+value = 7850.0
+
+[kernel.steel.linearElasticModel]
+name = "linearElasticModel"
+elasticityType = "ISO"
+isPlaneStrain = true
+youngsModulus = 2.6
+poissonRatio = 0.3
+
+# The name key differs from the table name. The vector routines
+# set the name of the material to the table name "rubber".
+[kernel.rubber]
+name = "rubberName"
+propNames = ["massDensity"]
+
+[kernel.rubber.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+value = 1100.0

@@ -45,27 +45,45 @@ INTEGER(I4B), PARAMETER :: FPAR_LENGTH = 14
 !                                                                LinSolver_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: Native linear solver
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Native serial linear solver for sparse matrices
 !
-!# Introduction
+! `LinSolver_` solves a sparse linear system `A x = b` on one process.
+! It wraps the iterative Krylov solvers of the SPARSKIT library by
+! Yousef Saad.
 !
-! This data type defines a native linear solver, It uses LinSolver library.
-! [[LinSolver_]] data type is a container around Yusef Saad's LinSolver
-! lib. It is used for solvign the linear system with sparse matrices
+! `LinSolver_` extends [[AbstractLinSolver_]]. The parent holds the
+! options: solver name, preconditioner, tolerances, maximum number of
+! iterations and Krylov subspace size. The usual way to fill them is
+! `ImportFromToml`.
 !
-! - Reference : https://www-users.cs.umn.edu/~saad/software/SPARSKIT/
-! - This class interface LinSolver and `EASIFEM`
+! To solve a system, follow these steps.
+!
+! 1. Fill the options, for example with `ImportFromToml`. This also
+!    calls `Initiate`.
+! 2. Call `Set` with the matrix. It sizes the workspace.
+! 3. Call `Solve` with the solution and the right-hand side.
+!
+! The solver names handled by `Solve` are `GMRES`, `CG`, `CGNR`, `BCG`,
+! `DBCG`, `BCGSTAB`, `TFQMR`, `FOM`, `FGMRES`, `DQGMRES` and `SUPERLU`.
+!
+! Reference: https://www-users.cs.umn.edu/~saad/software/SPARSKIT/
+!
+! See also: [[AbstractLinSolver_]], [[LinSolver_:Initiate]],
+! [[LinSolver_:Set]], [[LinSolver_:Solve]]
 
 TYPE, EXTENDS(AbstractLinSolver_) :: LinSolver_
   PRIVATE
   INTEGER(I4B) :: ipar(IPAR_LENGTH) = 0
-  !! Integer parameters
+  !! Integer parameters of the SPARSKIT solvers, such as the
+  !! preconditioner side, the convergence test and the maximum
+  !! number of iterations. `Initiate` fills them.
   REAL(DFP) :: fpar(FPAR_LENGTH) = 0.0_DFP
-  !! Real parameters
+  !! Real parameters of the SPARSKIT solvers, such as the tolerances.
+  !! `Initiate` fills them, and `Solve` writes the convergence data.
   REAL(DFP), ALLOCATABLE :: W(:)
-  !! Workspace
+  !! Workspace of the iterative solver. `Set` allocates it.
 
 CONTAINS
   PRIVATE
@@ -91,14 +109,29 @@ END TYPE LinSolver_
 !                                                              TypeLinSolver
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Default `LinSolver_` constant
+!
+! `TypeLinSolver` is a `LinSolver_` object with its default component
+! values. It is not initiated.
+
 TYPE(LinSolver_), PARAMETER :: TypeLinSolver = LinSolver_()
 
 !----------------------------------------------------------------------------
 !                                                         LinSolverPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer wrapper around `LinSolver_`
+!
+! Use `LinSolverPointer_` to build arrays of pointers to `LinSolver_`
+! objects.
+
 TYPE :: LinSolverPointer_
   CLASS(LinSolver_), POINTER :: Ptr => NULL()
+  !! Pointer to a `LinSolver_` object
 END TYPE LinSolverPointer_
 
 !----------------------------------------------------------------------------
@@ -108,10 +141,30 @@ END TYPE LinSolverPointer_
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-03-15
 ! summary: Initiate the linear solver
+!
+! Prepares the solver parameters from the options stored in `obj`.
+! The options are the preconditioner, the convergence test, the Krylov
+! subspace size, the maximum number of iterations and the tolerances.
+!
+! Fill the options first, for example with `ImportFromToml`, which
+! calls `Initiate` for you. Without options, it uses the defaults.
+!
+! `Initiate` marks the object as initiated and clears the data of any
+! earlier solve. It does not allocate the workspace. Call `Set` for
+! that.
+!
+! `LinSolverInitiate` is a generic name for the same routine.
+!
+! Examples
+!
+! - [test 1](|classes|LinSolver/examples/Initiate_test_1.F90)
+!
+! See also: [[LinSolver_:Set]], [[LinSolver_:DEALLOCATE]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj)
     CLASS(LinSolver_), INTENT(INOUT) :: obj
+    !! The linear solver to initiate
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -123,9 +176,27 @@ END INTERFACE LinSolverInitiate
 !                                             Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Deallocate the data of the linear solver
+!
+! Resets the options and the solver parameters, frees the workspace and
+! detaches the matrix. Afterwards the object is not initiated.
+!
+! The matrix itself is not deleted.
+!
+! `LinSolverDeallocate` is a generic name for the same routine.
+!
+! Examples
+!
+! - [test 1](|classes|LinSolver/examples/Initiate_test_1.F90)
+!
+! See also: [[LinSolver_:Initiate]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(LinSolver_), INTENT(INOUT) :: obj
+    !! The linear solver to deallocate
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -137,9 +208,19 @@ END INTERFACE LinSolverDeallocate
 !                                                 Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finalizer of the linear solver
+!
+! Runs when a `LinSolver_` object goes out of scope. It calls
+! `DEALLOCATE`.
+!
+! See also: [[LinSolver_:DEALLOCATE]]
+
 INTERFACE
   MODULE SUBROUTINE obj_final(obj)
     TYPE(LinSolver_), INTENT(INOUT) :: obj
+    !! The linear solver to finalize
   END SUBROUTINE obj_final
 END INTERFACE
 
@@ -147,10 +228,37 @@ END INTERFACE
 !                                                            Set@SetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Set the matrix of the linear system
+!
+! Attaches the matrix `amat` to the solver and allocates the workspace.
+! The workspace size depends on the solver name and on the matrix size.
+!
+! The solver keeps a pointer to `amat`. It does not copy the matrix.
+!
+! @note
+! Initiate the solver before calling `Set`. The workspace size depends
+! on the options read by `Initiate`.
+! @endnote
+!
+! @note
+! `amat` must stay allocated while the solver uses it. It must hold
+! its preconditioner when the options ask for one.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|LinSolver/examples/Set_test_1.F90)
+!
+! See also: [[LinSolver_:Initiate]], [[LinSolver_:Solve]]
+
 INTERFACE
   MODULE SUBROUTINE obj_Set(obj, amat)
     CLASS(LinSolver_), INTENT(INOUT) :: obj
+    !! The linear solver
     CLASS(AbstractMatrixField_), TARGET, INTENT(INOUT) :: amat
+    !! The matrix `A` of the system `A x = b`. It must be square.
   END SUBROUTINE obj_Set
 END INTERFACE
 
@@ -158,19 +266,41 @@ END INTERFACE
 !                                                        Solve@SolveMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 25 Aug 2021
-! summary:         This routine solves the system of linear equation
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-25
+! summary: Solve the system of linear equations
 !
-!# Introduction
-! This routine solves the system of linear equation
-! On entry `sol` can contain the initial guess
+! Solves `A x = b` for `sol`. The matrix `A` is the one given to `Set`.
+! The method follows the solver name stored in the options.
+!
+! The iterative solvers start from the values in `sol`. Put the initial
+! guess there before the call. On return, `sol` holds the solution.
+!
+! If the solver hits the iteration limit before convergence, `Solve` raises
+! an error. Otherwise it stores the iteration count and the residual
+! norms in the solver. With `SUPERLU`, `A` must be a `MatrixField_`.
+!
+! @note
+! Call `Initiate` and `Set` before `Solve`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|LinSolver/examples/Solve_test_1.F90)
+!   with CG
+! - [test 2](|classes|LinSolver/examples/Solve_test_2.F90)
+!   with GMRES, BICGSTAB and TFQMR
+!
+! See also: [[LinSolver_:Set]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Solve(obj, sol, rhs)
     CLASS(LinSolver_), INTENT(INOUT) :: obj
+    !! The linear solver
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: sol
+    !! The solution `x`. On entry it holds the initial guess.
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: rhs
+    !! The right-hand side `b`
   END SUBROUTINE obj_Solve
 END INTERFACE
 

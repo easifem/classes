@@ -43,21 +43,38 @@ PUBLIC :: QuadrangleH1DGLagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: QuadrangleH1DGLagrangeFE finite element interfaces
+! summary: Discontinuous Galerkin Lagrange finite element on a quadrangle
 !
-! Extends QuadrangleH1FE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Pointer factories transfer ownership to their
-! caller. Reset a target with its DEALLOCATE binding, then free owned
-! allocations with intrinsic DEALLOCATE. The declared FiniteElementDeallocate
-! vector helpers currently lack implementations.
+! This type is a quadrangle Lagrange finite element for discontinuous
+! Galerkin (DG) methods. It extends `QuadrangleH1LagrangeFE_` and adds
+! no data components. It keeps the initialization state and the basis
+! options of the parent type.
 !
+! In DG, each element owns its nodes, so it needs no orientation. The
+! type overrides two methods for this reason.
+!
+! 1. `SetOrientation` stores the unit orientation for all cells, faces
+!    and edges. It ignores the orientation the caller supplies.
+! 2. `FixOrientOfNptrs` leaves the connectivity unchanged.
+!
+! The factory `QuadrangleH1DGLagrangeFEPointer` allocates a new target.
+! The caller owns it. To free it, call `DEALLOCATE` of the object first.
+! Then use the intrinsic `DEALLOCATE` on the pointer.
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Quadrangle/FixOrientOfNptrs_test_1.F90)
+!
+! See also: [[QuadrangleH1LagrangeFE_]]
+
 TYPE, EXTENDS(QuadrangleH1LagrangeFE_) :: QuadrangleH1DGLagrangeFE_
 CONTAINS
-  ! Deferred methods from TriangleH1DGFE_
+  ! Methods overridden from QuadrangleH1LagrangeFE_
   !@Methods
   PROCEDURE, PUBLIC, PASS(obj) :: FixOrientOfNptrs => obj_FixOrientOfNptrs
+  !! Leaves the node connectivity unchanged
   PROCEDURE, PUBLIC, PASS(obj) :: SetOrientation => obj_SetOrientation
+  !! Stores the unit orientation for all cells, faces and edges
   ! Deferred methods from AbstractFE_
   !@Methods
 END TYPE QuadrangleH1DGLagrangeFE_
@@ -68,14 +85,18 @@ END TYPE QuadrangleH1DGLagrangeFE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Nullable QuadrangleH1DGLagrangeFE pointer wrapper
+! summary: Nullable pointer to a `QuadrangleH1DGLagrangeFE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! This type wraps a pointer to a `QuadrangleH1DGLagrangeFE_` target. It
+! is useful for arrays of finite element pointers.
 !
+! The pointer `ptr` starts as `NULL()`. The wrapper does not own its
+! target. Keep a separate owning reference if you need to free the
+! target later.
+
 TYPE :: QuadrangleH1DGLagrangeFEPointer_
   CLASS(QuadrangleH1DGLagrangeFE_), POINTER :: ptr => NULL()
+  !! Pointer to the finite element; `NULL()` until it is associated
 END TYPE QuadrangleH1DGLagrangeFEPointer_
 
 !----------------------------------------------------------------------------
@@ -86,34 +107,20 @@ END TYPE QuadrangleH1DGLagrangeFEPointer_
 ! date: 2024-07-12
 ! summary: Allocate an uninitialized finite element target
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new `QuadrangleH1DGLagrangeFE_` and returns a pointer to
+! it. The element is not initialized. Call `Initiate` before you use it.
+!
+! The caller owns the target. To free it, call its `DEALLOCATE` binding
+! first. Then use the intrinsic `DEALLOCATE` on the pointer.
 !
 ! Returns:
-! ans : TYPE(QuadrangleH1DGLagrangeFE_) - Allocated finite element target
-! returned to the caller.
+!   ans : POINTER to `QuadrangleH1DGLagrangeFE_` - the new target
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE QuadrangleH1DGLagrangeFE_Class, ONLY: FE_ => QuadrangleH1DGLagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE QuadrangleH1DGLagrangeFE_Class, ONLY: &
-!   NewFE => QuadrangleH1DGLagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - [test 1](|classes|H1FE/examples/Quadrangle/FixOrientOfNptrs_test_1.F90)
 !
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
-!
-! See also: [[AbstractFE_]]
+! See also: [[QuadrangleH1DGLagrangeFE_]]
 
 INTERFACE QuadrangleH1DGLagrangeFEPointer
   MODULE FUNCTION obj_QuadrangleH1DGLagrangeFEPointer1() RESULT(ans)
@@ -128,19 +135,25 @@ END INTERFACE QuadrangleH1DGLagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-18
-! summary: Do not reorder connectivity
+! summary: Leaves the node connectivity unchanged
 !
-! We do not need reodering in case of DG. So we are overloading this method.
-! This method does nothing.
+! Does nothing. A DG element needs no reordering of its connectivity.
+! This routine replaces the reordering of `QuadrangleH1LagrangeFE_`.
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Quadrangle/FixOrientOfNptrs_test_1.F90)
+!
+! See also: [[QuadrangleH1LagrangeFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_FixOrientOfNptrs(obj, nptrs, tsize)
     CLASS(QuadrangleH1DGLagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! Node connectivity; the first tsize entries form the active buffer.
+    !! Node connectivity; it is not changed.
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! Number of active connectivity entries.
+    !! Number of active connectivity entries; it is not used.
   END SUBROUTINE obj_FixOrientOfNptrs
 END INTERFACE
 
@@ -150,34 +163,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-31
-! summary: We do not need orientation in DG.
+! summary: Stores the unit orientation for all cells, faces and edges
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG
-! vikaWe do not need orientation in DG.
+! Sets the cell, face and edge orientations of the element to one. A DG
+! element needs no orientation, so the routine ignores every argument.
+! It replaces the routine of `QuadrangleH1LagrangeFE_`.
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG. That is why this routine
-! overloads this method from [[QuadrangleH1FE_]].
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Quadrangle/FixOrientOfNptrs_test_1.F90)
+!
+! See also: [[QuadrangleH1LagrangeFE_]]
+
 INTERFACE
   MODULE SUBROUTINE obj_SetOrientation( &
     obj, cellOrient, faceOrient, edgeOrient, tCell, tFace, tEdge, errCheck)
     CLASS(QuadrangleH1DGLagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
-    !! Cell orientation data; conventions depend on element topology.
+    !! Cell orientation; it is not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
-    !! Facet orientations, normally three rows per facet.
+    !! Face orientation; it is not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrient(:)
-    !! Edge orientation data.
+    !! Edge orientation; it is not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Size of `cellOrient`; it is not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Number of face columns of `faceOrient`; it is not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Size of `edgeOrient`; it is not used.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! Debug check control; it is not used.
   END SUBROUTINE obj_SetOrientation
 END INTERFACE
 

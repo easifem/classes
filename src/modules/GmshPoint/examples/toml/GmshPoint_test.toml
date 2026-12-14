@@ -1,0 +1,34 @@
+# One point with all keys
+[point]
+x = 1.5
+y = -2.0
+z = 0.25
+meshSize = 0.1
+id = 7
+
+# A point with missing keys: they get the defaults
+# (x = y = z = 0, meshSize = 0, id = 0)
+[partial]
+x = 3.0
+
+# A list of points
+[[points]]
+x = 0.0
+y = 0.0
+z = 0.0
+meshSize = 0.5
+id = 1
+
+[[points]]
+x = 1.0
+y = 0.0
+z = 0.0
+meshSize = 0.5
+id = 2
+
+[[points]]
+x = 1.0
+y = 1.0
+z = 0.0
+meshSize = 0.25
+id = 3

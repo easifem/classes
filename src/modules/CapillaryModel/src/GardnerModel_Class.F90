@@ -36,34 +36,54 @@ PUBLIC :: GardnerModelPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-09
-! summary: Capillary model
+! summary: Gardner capillary model
 !
-!# GardnerModel_
+! `GardnerModel_` is the Gardner model of the soil water retention curve.
+! It gives the degree of saturation `sw` and the relative permeability
+! `krw` of water from the suction.
 !
-! Van Genuchten-Mualem capillary models.
-! Saturation is computed using the van Genuchten model and
-! Relative permeability is computed using the Mualem model.
+! The model has four parameters, stored in this order in `params`:
+! `pe`, `pg`, `smin` and `smax`.
 !
-! The following parameters are defined in the order: pe, pg, smin, smax
+! `GardnerModel_` adds no components to `AbstractCapillaryModel_`.
+! It overrides `GetValue1`, `GetValue2` and `ImportFromToml1`.
+!
+! Formula:
+!   $$ s_e = \min\left(1, \exp\frac{p_e - s}{p_g}\right) $$
+!   $$ s_w = (s_{max} - s_{min}) s_e + s_{min}, \quad k_{rw} = s_e $$
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/GardnerGetValue_test_1.F90)
+!   computes `sw` and `krw`
+! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
+!   reads the parameters from toml
 
 TYPE, EXTENDS(AbstractCapillaryModel_) :: GardnerModel_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue1 => obj_GetValue1
-  !! Get saturation
+  !! Gets `sw` and `krw` for one suction
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue2 => obj_GetValue2
-  !! Get saturation
+  !! Gets `sw` and `krw` for a vector of suctions
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
-  !! Import abstract capillary model from toml
+  !! Reads the model from a toml table
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
-  !! Import abstract capillary model from toml
+  !! Reads the model from a toml file (not finished)
 END TYPE GardnerModel_
 
 !----------------------------------------------------------------------------
 !                                                     CapillaryModelPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a `GardnerModel_`
+!
+! Wraps a pointer, so that one can build arrays of Gardner models.
+
 TYPE :: GardnerModelPointer_
   CLASS(GardnerModel_), POINTER :: ptr => NULL()
+  !! pointer to a Gardner model, null by default
 END TYPE GardnerModelPointer_
 
 !----------------------------------------------------------------------------
@@ -74,22 +94,35 @@ END TYPE GardnerModelPointer_
 ! date: 2026-07-13
 ! summary: Get sw and krw from input parameters and suction
 !
-!# GetValue
+! Computes the degree of saturation `sw` and the relative permeability
+! `krw` of water for one value of suction.
 !
-! Get sw and krw from input parameters and suction.
+! The routine reads `pe`, `pg`, `smin` and `smax` from `params(1:4)`.
+! It does not use the parameters stored in `obj`.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/GardnerGetValue_test_1.F90)
+! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
+!   with parameters read from toml
+!
+! See also: [[GardnerModel_Class:obj_GetValue2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetValue1(obj, params, suction, isSuction, sw, krw)
     CLASS(GardnerModel_), INTENT(INOUT) :: obj
+    !! Gardner model
     REAL(DFP), INTENT(IN) :: params(:)
+    !! parameters `pe`, `pg`, `smin` and `smax`, at least 4 values
     REAL(DFP), INTENT(IN) :: suction
+    !! suction, or the fluid pressure when `isSuction` is false
     LOGICAL(LGT), INTENT(IN) :: isSuction
-    !! if it is true then suction is suction, otherwise suction is
-    !! fluid pressure, and suction is given by -suction.
+    !! if true, `suction` is the suction. Otherwise `suction` is the
+    !! fluid pressure and the suction is `-suction`.
     REAL(DFP), INTENT(OUT) :: sw
-    !! Degree of saturation of water
+    !! degree of saturation of water
     REAL(DFP), INTENT(OUT) :: krw
-    !! Relative permeability of water
+    !! relative permeability of water
   END SUBROUTINE obj_GetValue1
 END INTERFACE
 
@@ -101,23 +134,39 @@ END INTERFACE
 ! date: 2026-07-13
 ! summary: Get a vector of sw and krw from parameters and suctions
 !
-!# GetSaturation
+! Computes the degree of saturation `sw` and the relative permeability
+! `krw` of water for a vector of suctions.
 !
-! Get a vector of sw and krw from parameters and suctions.
+! The routine reads `pe`, `pg`, `smin` and `smax` from `params(1:4)`.
+! It does not use the parameters stored in `obj`.
+!
+! @note
+! `sw` and `krw` must have at least `SIZE(suction)` entries. The routine
+! does not allocate them.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/GardnerGetValue_test_1.F90)
+!
+! See also: [[GardnerModel_Class:obj_GetValue1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetValue2(obj, params, suction, isSuction, sw, &
                                   krw)
     CLASS(GardnerModel_), INTENT(INOUT) :: obj
+    !! Gardner model
     REAL(DFP), INTENT(IN) :: params(:)
+    !! parameters `pe`, `pg`, `smin` and `smax`, at least 4 values
     REAL(DFP), INTENT(IN) :: suction(:)
+    !! suctions, or fluid pressures when `isSuction` is false
     LOGICAL(LGT), INTENT(IN) :: isSuction
-    !! if it is true then suction is suction, otherwise suction is
-    !! fluid pressure, and suction is given by -suction.
+    !! if true, `suction` holds suctions. Otherwise `suction` holds
+    !! fluid pressures and the suction is `-suction`.
     REAL(DFP), INTENT(INOUT) :: sw(:)
-    !! degree of saturation of water
+    !! degree of saturation of water, one value per suction
     REAL(DFP), INTENT(INOUT) :: krw(:)
-    !! relative permeability of water
+    !! relative permeability of water, one value per suction
   END SUBROUTINE obj_GetValue2
 END INTERFACE
 
@@ -129,15 +178,27 @@ END INTERFACE
 ! date: 2026-07-09
 ! summary: Import from toml
 !
-!# ImportFromToml
+! Reads the four parameters of the Gardner model from a toml table.
 !
-! Import capillary model from toml.
+! 1. It deallocates `obj`.
+! 2. It sets `obj%name` to `"Gardner"` and `obj%totalParameters` to 4.
+! 3. It reads the keys `pe`, `pg`, `smin` and `smax` into `obj%params`.
+!
+! A key that is missing gets the value 0. In a debug build, a missing
+! key raises an error.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[GardnerModel_Class:obj_ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(GardnerModel_), INTENT(INOUT) :: obj
+    !! Gardner model
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! toml table
+    !! toml table with the keys `pe`, `pg`, `smin` and `smax`
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -147,20 +208,30 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate capillary model from the toml file
+! summary: Import the Gardner model from a toml file
 !
-!# ImportFromToml
+! Reads the Gardner model from the table `tomlName` of a toml file.
 !
-! Import capillary model from toml file.
+! @note
+! This routine is not finished. It sets nothing and raises an error in
+! a debug build. Use `ImportFromToml` with a toml table instead.
+! @endnote
+!
+! See also: [[GardnerModel_Class:obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, tomlName, afile, filename, printToml)
     CLASS(GardnerModel_), INTENT(INOUT) :: obj
+    !! Gardner model
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the toml table that holds the model
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! toml file that is already open
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! if true, prints the toml table; not used yet
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

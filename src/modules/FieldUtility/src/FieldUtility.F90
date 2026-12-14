@@ -16,6 +16,14 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Helper routines that act on fields and meshes together
+!
+! This module holds utility routines that connect a field to a mesh.
+! At present it has one routine, [[FieldUtility:VectorFieldSetNodeCoord]].
+! It copies the node coordinates of a mesh into a vector field.
+
 MODULE FieldUtility
 USE GlobalData, ONLY: DFP, LGT, I4B
 USE VectorField_Class, ONLY: VectorField_
@@ -35,12 +43,36 @@ PUBLIC :: VectorFieldSetNodeCoord
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-08-25
-! summary: Set NodeCoord Field (VectorField) from AbstractMesh
+! summary: Set a vector field to the node coordinates of a mesh
+!
+! This routine copies the coordinates of each mesh node into the vector
+! field `obj`.
+!
+! 1. It loops over the node numbers from the smallest to the largest
+!    node number of `mesh`.
+! 2. It skips numbers that are not nodes of `mesh`.
+! 3. It reads the coordinates of each node and stores them as the value
+!    of `obj` at that node.
+!
+! Let `n` be the number of coordinates the mesh gives per node. Let
+! `nsd` be the number of space components of `obj`. The routine stores
+! `MIN(n, nsd)` components at each node. It ignores extra coordinates.
+!
+! @note
+! Initiate `obj` before the call. `nsd` must not be larger than `n`:
+! the Set method of [[VectorField_]] expects `nsd` values per node.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FieldUtility/examples/VectorFieldSetNodeCoord_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE VectorFieldSetNodeCoord(obj, mesh)
     CLASS(VectorField_), INTENT(INOUT) :: obj
+    !! vector field that receives the node coordinates
     CLASS(AbstractMesh_), INTENT(INOUT) :: mesh
+    !! mesh that provides the node coordinates
   END SUBROUTINE VectorFieldSetNodeCoord
 END INTERFACE
 

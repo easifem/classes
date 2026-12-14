@@ -53,32 +53,24 @@ CHARACTER(*), PARAMETER :: modName = "PrismH1HierarchicalFE_Class"
 ! date: 2026-10-29
 ! summary: PrismH1HierarchicalFE finite element interfaces
 !
-! Extends PrismH1FE_ without introducing additional data components. Inherits
-! the initialization state and basis options and overrides the operations
-! listed below. Some declared operations are WIP placeholders and report
-! under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1FE.md. Pointer factories transfer ownership to their caller.
-! Reset a target with its DEALLOCATE binding, then free owned allocations with
-! intrinsic DEALLOCATE. The declared FiniteElementDeallocate vector helpers
-! currently lack implementations.
+! `PrismH1HierarchicalFE_` extends `PrismH1FE_`. It adds no data
+! components. It inherits the quadrature and interpolation-point
+! bindings of `PrismH1FE_`. It adds the bindings for the shape data and
+! the order.
+!
+! @note
+! All the bindings of this type and of `PrismH1FE_` are placeholders.
+! They do nothing, and in DEBUG mode they raise an under-development
+! error.
+! @endnote
+!
+! The pointer function `PrismH1HierarchicalFEPointer` allocates an empty
+! object. The caller owns it. To free it, call its `DEALLOCATE` binding
+! and then the intrinsic `DEALLOCATE`.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PrismH1HierarchicalFE_Class, ONLY: FE_ => PrismH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PrismH1HierarchicalFE_Class, ONLY: NewFE => PrismH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1HierarchicalFE_EmptyConstructor_test_1.F90)
 !
 TYPE, EXTENDS(PrismH1FE_) :: PrismH1HierarchicalFE_
 CONTAINS
@@ -98,14 +90,18 @@ END TYPE PrismH1HierarchicalFE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Nullable PrismH1HierarchicalFE pointer wrapper
+! summary: Pointer wrapper for `PrismH1HierarchicalFE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! The wrapper holds one polymorphic pointer to a `PrismH1HierarchicalFE_`
+! object. The pointer is null at first. Use the wrapper to build arrays
+! of pointers.
+!
+! The wrapper does not own its target. The caller must keep an owning
+! reference and free the target.
 !
 TYPE :: PrismH1HierarchicalFEPointer_
   CLASS(PrismH1HierarchicalFE_), POINTER :: ptr => NULL()
+  !! Pointer to the element object. It is null at first.
 END TYPE PrismH1HierarchicalFEPointer_
 
 !----------------------------------------------------------------------------
@@ -114,33 +110,20 @@ END TYPE PrismH1HierarchicalFEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Allocate an uninitialized finite element target
+! summary: Allocate an empty element and return a pointer to it
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! This function allocates a new `PrismH1HierarchicalFE_` object. It does
+! not initiate the object.
+!
+! The caller owns the allocation. To free it, call the `DEALLOCATE`
+! binding of the object, then the intrinsic `DEALLOCATE` on the pointer.
 !
 ! Returns:
-! ans : TYPE(PrismH1HierarchicalFE_) - Allocated finite element target
-! returned to the caller.
+! ans : TYPE(PrismH1HierarchicalFE_) - pointer to the new element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PrismH1HierarchicalFE_Class, ONLY: FE_ => PrismH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PrismH1HierarchicalFE_Class, ONLY: NewFE => PrismH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1HierarchicalFE_EmptyConstructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -159,35 +142,21 @@ END INTERFACE PrismH1HierarchicalFEPointer
 ! date: 2024-06-24
 ! summary: Configured pointer constructor (WIP)
 !
-! This overload is declared but its implementation is a WIP placeholder rather
-! than a configured constructor. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This function is meant to allocate a hierarchical element and
+! initiate it from the given order and quadrature data.
+!
+! @note
+! It is not implemented yet. It only allocates an empty element and
+! ignores all arguments. In DEBUG mode it also raises an
+! under-development error.
+! @endnote
 !
 ! Returns:
-! ans : TYPE(PrismH1HierarchicalFE_) - Allocated finite element target
-! returned to the caller.
+! ans : TYPE(PrismH1HierarchicalFE_) - pointer to the new element
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PrismH1HierarchicalFE_Class, ONLY: FE_ => PrismH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PrismH1HierarchicalFE_Class, ONLY: NewFE => PrismH1HierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE(order=2_I4B, nsd=3_I4B, quadratureOrder=[6_I4B])
-! CALL OK(ASSOCIATED(ptr), "Configured constructor allocates a target")
-! CALL OK(ptr%isInit, "Target is initialized")
-! CALL OK(ptr%opt%GetTotalDOF() == 9_I4B, &
-!   "Constructor establishes quadratic DOFs")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1HierarchicalFE_Constructor_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -196,23 +165,23 @@ INTERFACE PrismH1HierarchicalFEPointer
     order, nsd, cellOrient, quadratureType, quadratureOrder, &
     quadratureAlpha, quadratureBeta, quadratureLambda) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: order
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial order of the element. Not used.
     INTEGER(I4B), INTENT(IN) :: nsd
-    !! Physical spatial dimension of the finite element.
+    !! Spatial dimension. Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(3)
-    !! Cell orientation data; conventions depend on element topology.
+    !! Orientation of the cell. Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
-    !! Quadrature rule type codes by reference direction.
+    !! Quadrature type in each direction. Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder(:)
-    !! Quadrature accuracy orders by reference direction.
+    !! Quadrature order in each direction. Not used.
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha(:)
-    !! Quadrature Jacobi alpha parameters by direction.
+    !! Jacobi `alpha` parameter in each direction. Not used.
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta(:)
-    !! Quadrature Jacobi beta parameters by direction.
+    !! Jacobi `beta` parameter in each direction. Not used.
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda(:)
-    !! Quadrature ultraspherical parameters by direction.
+    !! Ultraspherical parameter in each direction. Not used.
     TYPE(PrismH1HierarchicalFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! Pointer to the new element.
   END FUNCTION obj_PrismH1HierarchicalFEPointer2
 END INTERFACE PrismH1HierarchicalFEPointer
 
@@ -222,45 +191,26 @@ END INTERFACE PrismH1HierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Declared vector cleanup overload without an implementation
+! summary: Deallocate a vector of elements (not implemented)
 !
-! This public FiniteElementDeallocate overload is declared but has no matching
-! implementation in the active submodule for this class. Calls fail to link
-! against the installed library. The example demonstrates both declared
-! cleanup overloads; it is retained as a regression test for the missing
-! implementation.
+! This overload is meant to reset every element of `obj` and then
+! deallocate the vector.
+!
+! @warning
+! The interface is declared, but no submodule implements it. A call
+! fails at link time.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PrismH1HierarchicalFE_Class, ONLY: FE_ => PrismH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PrismH1HierarchicalFE_Class, ONLY: &
-!   Wrapper_ => PrismH1HierarchicalFEPointer_
-! USE PrismH1HierarchicalFE_Class, ONLY: ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
-!
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1HierarchicalFE_Deallocate_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Vector(obj)
     TYPE(PrismH1HierarchicalFE_), ALLOCATABLE :: obj(:)
-    !! Allocatable finite element value vector to reset and deallocate.
+    !! Vector of elements to reset and deallocate.
   END SUBROUTINE Deallocate_Vector
 END INTERFACE FiniteElementDeallocate
 
@@ -270,45 +220,26 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-09
-! summary: Declared vector cleanup overload without an implementation
+! summary: Deallocate a vector of element pointers (not implemented)
 !
-! This public FiniteElementDeallocate overload is declared but has no matching
-! implementation in the active submodule for this class. Calls fail to link
-! against the installed library. The example demonstrates both declared
-! cleanup overloads; it is retained as a regression test for the missing
-! implementation.
+! This overload is meant to deallocate a vector of pointer wrappers.
+! It does not free the targets of the pointers.
+!
+! @warning
+! The interface is declared, but no submodule implements it. A call
+! fails at link time.
+! @endwarning
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE PrismH1HierarchicalFE_Class, ONLY: FE_ => PrismH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PrismH1HierarchicalFE_Class, ONLY: &
-!   Wrapper_ => PrismH1HierarchicalFEPointer_
-! USE PrismH1HierarchicalFE_Class, ONLY: ReleaseFE => FiniteElementDeallocate
-! IMPLICIT NONE
-! TYPE(FE_), ALLOCATABLE :: values(:)
-! TYPE(Wrapper_), ALLOCATABLE :: refs(:)
-! TYPE(FE_), TARGET :: target
-!
-! ALLOCATE(values(2))
-! CALL ReleaseFE(values)
-! CALL OK(.NOT. ALLOCATED(values), "Value vector released")
-! ALLOCATE(refs(2))
-! refs(1)%ptr => target
-! CALL ReleaseFE(refs)
-! CALL OK(.NOT. ALLOCATED(refs), "Pointer wrappers released")
-! CALL OK(.NOT. target%isInit, "Target reset and still accessible")
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1HierarchicalFE_Deallocate_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
     TYPE(PrismH1HierarchicalFEPointer_), ALLOCATABLE :: obj(:)
-    !! Allocatable pointer-wrapper vector; target allocations are not freed.
+    !! Vector of pointer wrappers to deallocate. The targets stay allocated.
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE FiniteElementDeallocate
 
@@ -318,44 +249,30 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Local Elem Shape Data (WIP)
+! summary: Get shape data on the reference prism (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to compute the shape functions and their
+! derivatives on the reference prism at the points of `quad`.
+!
+! @note
+! It is not implemented yet. It does nothing and leaves `elemsd`
+! unchanged. In DEBUG mode it raises an under-development error.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PrismH1HierarchicalFE_Class, ONLY: FE_ => PrismH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: QuadraturePoint_
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes
-! TYPE(QuadraturePoint_) :: quad
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%GetLocalElemShapeData(elemsd=shapes, quad=quad)
-! CALL OK(shapes%nips > 0_I4B, "Local shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1HierarchicalFE_GetLocalElemShapeData_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(PrismH1HierarchicalFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Hierarchical prism element.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Shape data on the reference prism.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Quadrature points on the reference prism.
   END SUBROUTINE obj_GetLocalElemShapeData
 END INTERFACE
 
@@ -365,30 +282,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Set Order (WIP)
+! summary: Set the polynomial order of the element (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to set the order of the cell, the faces and the
+! edges of the element.
+!
+! @note
+! It is not implemented yet. It does nothing and ignores all arguments.
+! In DEBUG mode it raises an under-development error.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE PrismH1HierarchicalFE_Class, ONLY: FE_ => PrismH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-!
-!
-! ! This operation is currently a WIP placeholder.
-! CALL obj%SetOrder(order=1_I4B)
-! CALL OK(obj%opt%GetTotalDOF() > 0_I4B, "SetOrder establishes DOFs")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1HierarchicalFE_SetOrder_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
@@ -397,25 +303,25 @@ INTERFACE
     obj, order, anisoOrder, cellOrder, faceOrder, edgeOrder, tCell, tFace, &
     tEdge, errCheck)
     CLASS(PrismH1HierarchicalFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Hierarchical prism element.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Isotropic order. Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
-    !! Anisotropic approximation orders by reference direction.
+    !! Order in each reference direction. Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell approximation degrees; counts and broadcasting follow BasisOpt_.
+    !! Order of the cell. Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
-    !! Facet approximation degrees; three rows and one column per facet.
+    !! Order of each face, one column per face. Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
-    !! Approximation orders on the edges.
+    !! Order of each edge. Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Number of entries used in `cellOrder`. Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Number of columns used in `faceOrder`. Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Number of entries used in `edgeOrder`. Not used.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! Switch for extra checks. Not used.
   END SUBROUTINE obj_SetOrder
 END INTERFACE
 
@@ -425,48 +331,32 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Get Global Elem Shape Data (WIP)
+! summary: Get shape data on a physical prism (WIP)
 !
-! This binding is currently a WIP placeholder. It does not perform the
-! operation described by the interface name. The implementation raises an
-! under-development error in DEBUG mode. The example intentionally exposes the
-! unsupported call.
+! This routine is meant to map the shape data `elemsd` from the
+! reference prism to the physical prism with nodes `xij`.
+!
+! @note
+! It is not implemented yet. It does nothing and leaves `elemsd`
+! unchanged. In DEBUG mode it raises an under-development error.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE GlobalData, ONLY: I4B
-! USE GlobalData, ONLY: DFP
-! USE PrismH1HierarchicalFE_Class, ONLY: FE_ => PrismH1HierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE BaseType, ONLY: ElemShapeData_
-! IMPLICIT NONE
-! TYPE(FE_) :: obj
-! TYPE(ElemShapeData_) :: shapes, geometry
-! REAL(DFP) :: xij(3, 8)
-!
-! ! This operation is currently a WIP placeholder.
-! xij = 0.0_DFP
-! CALL obj%GetGlobalElemShapeData( &
-!   elemsd=shapes, geoelemsd=geometry, xij=xij)
-! CALL OK(shapes%nips > 0_I4B, "Mapped shapes populated")
-! CALL obj%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|H1FE/examples/Prism/PrismH1HierarchicalFE_GetGlobalElemShapeData_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetGlobalElemShapeData(obj, elemsd, xij, geoelemsd)
     CLASS(PrismH1HierarchicalFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! Hierarchical prism element.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Shape data on the reference prism. It is mapped to the physical prism.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry-node coordinates; coordinate directions are rows.
+    !! Nodal coordinates of the physical prism. Each column is one node.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Required prepared geometry shapes at matching reference points.
+    !! Shape data of the geometry on the reference prism.
   END SUBROUTINE obj_GetGlobalElemShapeData
 END INTERFACE
 

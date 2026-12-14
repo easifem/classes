@@ -1,0 +1,137 @@
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Values of nodal fields at the points of the Lagrange grid
+!
+! The fields of VTKMeshUtility_test.toml live on the unit square with
+! four Quadrangle4 elements. They are set by
+! f(x, y) = 1 + 2 x + 3 y + x y and g(x, y) = [f(x, y), 4 - x + y].
+! Both functions lie in the space of every field, so the values from
+! VTKGetLagrangeValues equal the functions at the points of
+! VTKGetLagrangeGrid.
+
+PROGRAM main
+USE BaseType, ONLY: math => TypeMathOpt
+USE BaseType, ONLY: TypeFEVariableOpt
+USE BaseType, ONLY: InterfaceScalarSubroutine
+USE BaseType, ONLY: InterfaceVectorSubroutine
+USE ExceptionHandler_Class, ONLY: e
+USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
+USE FEDOF_Class, ONLY: FEDOF_
+USE FEDomain_Class, ONLY: FEDomain_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: INT8
+USE ScalarField_Class, ONLY: ScalarField_
+USE Test_Method, ONLY: OK
+USE UserFunction_Class, ONLY: UserFunction_
+USE VectorField_Class, ONLY: VectorField_
+USE VTKMeshUtility, ONLY: VTKGetLagrangeGrid
+USE VTKMeshUtility, ONLY: VTKGetLagrangeValues
+IMPLICIT NONE
+
+CHARACTER(*), PARAMETER :: tomlFileName = "VTKMeshUtility_test.toml"
+REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
+TYPE(FEDomain_) :: dom
+TYPE(FEDOF_), TARGET :: vfedof, vgeofedof, wfedof, wgeofedof
+TYPE(ScalarField_) :: w
+TYPE(VectorField_) :: v
+TYPE(UserFunction_) :: sfunc, vfunc
+PROCEDURE(InterfaceScalarSubroutine), POINTER :: sptr
+PROCEDURE(InterfaceVectorSubroutine), POINTER :: vptr
+REAL(DFP), ALLOCATABLE :: points(:, :), values(:, :)
+INTEGER(I4B), ALLOCATABLE :: connectivity(:), offsets(:)
+INTEGER(INT8), ALLOCATABLE :: types(:)
+
+CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
+
+CALL sfunc%Initiate(NAME="f", returnType=TypeFEVariableOpt%scalar, &
+                    argType=TypeFEVariableOpt%space, numArgs=4, &
+                    numReturns=1)
+sptr => scalarFunc
+CALL sfunc%SetScalarFunctionPointer(func=sptr)
+
+CALL vfunc%Initiate(NAME="g", returnType=TypeFEVariableOpt%vector, &
+                    argType=TypeFEVariableOpt%space, numArgs=4, &
+                    numReturns=2)
+vptr => vectorFunc
+CALL vfunc%SetVectorFunctionPointer(func=vptr)
+
+CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
+CALL v%ImportFromToml(fedof=vfedof, geofedof=vgeofedof, dom=dom, &
+                      filename=tomlFileName, tomlName="v")
+CALL w%ImportFromToml(fedof=wfedof, geofedof=wgeofedof, dom=dom, &
+                      filename=tomlFileName, tomlName="w")
+
+CALL v%Set(VALUE=0.0_DFP)
+CALL v%SetByFunction(func=vfunc)
+CALL w%Set(VALUE=0.0_DFP)
+CALL w%SetByFunction(func=sfunc)
+
+! Test 1: scalar field of order 2, nine points per cell
+BLOCK
+  INTEGER(I4B) :: ii
+  REAL(DFP) :: want
+  LOGICAL :: isok
+  CALL VTKGetLagrangeGrid(fedof=wfedof, geofedof=wgeofedof, &
+                          points=points, connectivity=connectivity, &
+                          offsets=offsets, types=types)
+  CALL VTKGetLagrangeValues(field=w, values=values)
+  CALL OK(ALL(SHAPE(values) .EQ. [1, SIZE(points, 2)]), &
+          "scalar: values has shape (1, nPoints)")
+  isok = .TRUE.
+  DO ii = 1, SIZE(points, 2)
+    CALL scalarFunc(points(:, ii), 3, want)
+    isok = isok .AND. ABS(values(1, ii) - want) .LT. tol
+  END DO
+  CALL OK(isok, "scalar: values equal f at the points")
+END BLOCK
+
+! Test 2: vector field of order 1, padded to three components
+BLOCK
+  INTEGER(I4B) :: ii, tsize
+  REAL(DFP) :: want(2)
+  LOGICAL :: isok
+  CALL VTKGetLagrangeGrid(fedof=vfedof, geofedof=vgeofedof, &
+                          points=points, connectivity=connectivity, &
+                          offsets=offsets, types=types)
+  CALL VTKGetLagrangeValues(field=v, values=values)
+  CALL OK(ALL(SHAPE(values) .EQ. [3, SIZE(points, 2)]), &
+          "vector: values has shape (3, nPoints)")
+  isok = .TRUE.
+  DO ii = 1, SIZE(points, 2)
+    CALL vectorFunc(points(:, ii), 3, want, tsize)
+    isok = isok .AND. ALL(ABS(values(1:2, ii) - want) .LT. tol)
+  END DO
+  CALL OK(isok, "vector: components 1, 2 equal g at the points")
+  CALL OK(ALL(values(3, :) .EQ. 0.0_DFP), "vector: component 3 is zero")
+END BLOCK
+
+CALL v%DEALLOCATE()
+CALL w%DEALLOCATE()
+CALL vfedof%DEALLOCATE()
+CALL vgeofedof%DEALLOCATE()
+CALL wfedof%DEALLOCATE()
+CALL wgeofedof%DEALLOCATE()
+CALL dom%DEALLOCATE()
+
+CONTAINS
+
+SUBROUTINE scalarFunc(args, nargs, ans)
+  REAL(DFP), INTENT(IN) :: args(:)
+  INTEGER(I4B), INTENT(IN) :: nargs
+  REAL(DFP), INTENT(INOUT) :: ans
+  ans = 1.0_DFP + 2.0_DFP * args(1) + 3.0_DFP * args(2) &
+        + args(1) * args(2)
+END SUBROUTINE scalarFunc
+
+SUBROUTINE vectorFunc(args, nargs, ans, tsize)
+  REAL(DFP), INTENT(IN) :: args(:)
+  INTEGER(I4B), INTENT(IN) :: nargs
+  REAL(DFP), INTENT(INOUT) :: ans(:)
+  INTEGER(I4B), INTENT(OUT) :: tsize
+  tsize = 2
+  CALL scalarFunc(args, nargs, ans(1))
+  ans(2) = 4.0_DFP - args(1) + args(2)
+END SUBROUTINE vectorFunc
+
+END PROGRAM main

@@ -36,36 +36,63 @@ PUBLIC :: VanGenuchtenMualemModelPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-09
-! summary: Capillary model
+! summary: Van Genuchten-Mualem capillary model
 !
-!# VanGenuchtenMualemModel_
+! This type computes the degree of saturation `sw` and the relative
+! permeability `krw` of water from the suction.
+! The van Genuchten model gives `sw`.
+! The Mualem model gives `krw`.
 !
-! Van Genuchten-Mualem capillary models.
-! Saturation is computed using the van Genuchten model and
-! Relative permeability is computed using the Mualem model.
+! The model has five parameters, stored in `params` in this order.
 !
-! The following parameters are defined in the order: ng, pg, smin, smax, k
+! 1. `ng`, the van Genuchten shape exponent, with `ng` > 1.
+! 2. `pg`, the van Genuchten pressure scale, with `pg` > 0.
+! 3. `smin`, the residual degree of saturation.
+! 4. `smax`, the maximum degree of saturation.
+! 5. `k`, the Mualem pore-connectivity exponent.
 !
-! mg is computed from ng by using mg = 1 - 1/ng
+! The model computes `mg` from `ng` as `mg = 1 - 1/ng`.
+! The type adds no components to [[AbstractCapillaryModel_]].
+!
+! Formula:
+!   $$ s_e = \left[1 + (s/p_g)^{n_g}\right]^{-m_g} $$
+!   $$ s_w = (s_{max} - s_{min}) s_e + s_{min} $$
+!   $$ k_{rw} = s_e^{k} \left[1 - (1 - s_e^{1/m_g})^{m_g}\right]^2 $$
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_1.F90)
+! - [test 2](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
+!   reads the parameters from toml
+!
+! See also: [[AbstractCapillaryModel_]], [[GardnerModel_]]
 
 TYPE, EXTENDS(AbstractCapillaryModel_) :: VanGenuchtenMualemModel_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue1 => obj_GetValue1
-  !! Get saturation
+  !! Gets `sw` and `krw` for one suction value
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue2 => obj_GetValue2
-  !! Get saturation
+  !! Gets `sw` and `krw` for a vector of suction values
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
-  !! Import abstract capillary model from toml
+  !! Reads the model from a toml table
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
-  !! Import abstract capillary model from toml
+  !! Reads the model from a toml file; not implemented yet
 END TYPE VanGenuchtenMualemModel_
 
 !----------------------------------------------------------------------------
-!                                                     CapillaryModelPointer_
+!                                          VanGenuchtenMualemModelPointer_
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a Van Genuchten-Mualem model
+!
+! This type wraps a pointer to [[VanGenuchtenMualemModel_]].
+! Use it to build arrays of model pointers.
 
 TYPE :: VanGenuchtenMualemModelPointer_
   CLASS(VanGenuchtenMualemModel_), POINTER :: ptr => NULL()
+  !! pointer to the model; null by default
 END TYPE VanGenuchtenMualemModelPointer_
 
 !----------------------------------------------------------------------------
@@ -74,24 +101,37 @@ END TYPE VanGenuchtenMualemModelPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-13
-! summary: Get sw and krw from input parameters and suction
+! summary: Get sw and krw from the parameters and one suction value
 !
-!# GetValue
+! This routine computes the degree of saturation `sw` and the relative
+! permeability `krw` of water for one suction value.
+! It uses the parameters in `params` and ignores those stored in `obj`.
 !
-! Get sw and krw from input parameters and suction.
+! If `isSuction` is false, `suction` holds the fluid pressure.
+! The routine then uses `-suction` as the suction.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_1.F90)
+!
+! See also: [[VanGenuchtenMualemModel_:GetValue2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetValue1(obj, params, suction, isSuction, sw, krw)
     CLASS(VanGenuchtenMualemModel_), INTENT(INOUT) :: obj
+    !! capillary model
     REAL(DFP), INTENT(IN) :: params(:)
+    !! model parameters `ng`, `pg`, `smin`, `smax`, `k`, in this order;
+    !! the size is at least 5
     REAL(DFP), INTENT(IN) :: suction
+    !! suction, or fluid pressure when `isSuction` is false
     LOGICAL(LGT), INTENT(IN) :: isSuction
-    !! if it is true then suction is suction, otherwise suction is
-    !! fluid pressure, and suction is given by -suction.
+    !! if true, `suction` is the suction;
+    !! if false, `suction` is the fluid pressure
     REAL(DFP), INTENT(OUT) :: sw
-    !! Degree of saturation of water
+    !! degree of saturation of water
     REAL(DFP), INTENT(OUT) :: krw
-    !! Relative permeability of water
+    !! relative permeability of water
   END SUBROUTINE obj_GetValue1
 END INTERFACE
 
@@ -101,25 +141,38 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-13
-! summary: Get a vector of sw and krw from parameters and suctions
+! summary: Get vectors of sw and krw from the parameters and suctions
 !
-!# GetSaturation
+! This routine computes the degree of saturation `sw` and the relative
+! permeability `krw` of water for each entry of `suction`.
+! It uses the parameters in `params` and ignores those stored in `obj`.
 !
-! Get a vector of sw and krw from parameters and suctions.
+! If `isSuction` is false, `suction` holds fluid pressures.
+! The routine then uses `-suction` as the suction.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_1.F90)
+!
+! See also: [[VanGenuchtenMualemModel_:GetValue1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetValue2(obj, params, suction, isSuction, sw, &
                                   krw)
     CLASS(VanGenuchtenMualemModel_), INTENT(INOUT) :: obj
+    !! capillary model
     REAL(DFP), INTENT(IN) :: params(:)
+    !! model parameters `ng`, `pg`, `smin`, `smax`, `k`, in this order;
+    !! the size is at least 5
     REAL(DFP), INTENT(IN) :: suction(:)
+    !! suctions, or fluid pressures when `isSuction` is false
     LOGICAL(LGT), INTENT(IN) :: isSuction
-    !! if it is true then suction is suction, otherwise suction is
-    !! fluid pressure, and suction is given by -suction.
+    !! if true, `suction` holds suctions;
+    !! if false, `suction` holds fluid pressures
     REAL(DFP), INTENT(INOUT) :: sw(:)
-    !! degree of saturation of water
+    !! degree of saturation of water, `SIZE(sw) >= SIZE(suction)`
     REAL(DFP), INTENT(INOUT) :: krw(:)
-    !! relative permeability of water
+    !! relative permeability of water, `SIZE(krw) >= SIZE(suction)`
   END SUBROUTINE obj_GetValue2
 END INTERFACE
 
@@ -129,17 +182,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-07-09
-! summary: Import from toml
+! summary: Import the model from a toml table
 !
-!# ImportFromToml
+! This routine reads the model parameters from a toml table.
 !
-! Import capillary model from toml.
+! 1. It deallocates `obj`.
+! 2. It sets the name to `"VanGenuchtenMualem"`.
+! 3. It reads the keys `ng`, `pg`, `smin`, `smax` and `k` from `table`.
+!
+! A key that is missing gets the value 0.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
+!   reads the table `[vgm]` of the toml file
+!
+! See also: [[VanGenuchtenMualemModel_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(VanGenuchtenMualemModel_), INTENT(INOUT) :: obj
+    !! capillary model
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! toml table
+    !! toml table that holds the keys `ng`, `pg`, `smin`, `smax`, `k`
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -149,20 +214,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate capillary model from the toml file
+! summary:  Import the model from a toml file
 !
-!# ImportFromToml
+! This routine will read the model from a toml file.
 !
-! Import capillary model from toml file.
+! @warning
+! This routine is not implemented yet.
+! It does nothing, and raises an error in debug builds.
+! Use `ImportFromToml1` with a toml table instead.
+! @endwarning
+!
+! See also: [[VanGenuchtenMualemModel_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, tomlName, afile, filename, printToml)
     CLASS(VanGenuchtenMualemModel_), INTENT(INOUT) :: obj
+    !! capillary model
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the toml table that holds the model
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! toml file that is already open
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! if true, prints the toml table; not used yet
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

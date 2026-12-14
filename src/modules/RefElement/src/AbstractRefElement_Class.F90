@@ -39,26 +39,38 @@ PUBLIC :: AbstractRefElementDeallocate
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 9 Aug 2022
-! summary: AbstractRefElement class is defined
+! date: 2022-08-09
+! summary: Abstract base type of all reference elements
 !
-!{!pages/docs-api/AbstractRefElement/AbstractRefElement_.md!}
+! `AbstractRefElement_` holds the data common to every reference element.
+! These are the nodal coordinates and topology, the element name, the
+! basis continuity and the basis interpolation type.
+! Child types such as `RefLine_` and `RefTriangle_` extend it.
+!
+! A child type must implement three deferred methods.
+!
+! 1. `RefCoord` returns the reference nodal coordinates.
+! 2. `GetName` returns the element type.
+! 3. `GetFacetElements` returns the facet elements.
+!
+! Call `Initiate` before you use any other method, except `GetName` and
+! `RefCoord`.
 !
 ! Changes:
-!   - 18 Aug 2022
+!   - 2022-08-18
 
 TYPE, ABSTRACT :: AbstractRefElement_
   PRIVATE
   TYPE(ReferenceElement_) :: refelem
+  !! reference element: nodes, entity counts and topology
   TYPE(String) :: nameStr
   !! name of the element
   CLASS(BaseContinuity_), ALLOCATABLE :: baseContinuity
-  !! continuity or conformity of basis defined on reference
-  !! element, following values are allowed
-  !! H1, HCurl, HDiv, DG
+  !! continuity or conformity of the basis on the reference element.
+  !! The allowed values are H1, HCurl, HDiv and DG.
   CLASS(BaseInterpolation_), ALLOCATABLE :: baseInterpolation
-  !! Type of basis functions used for interpolation on reference
-  !! element, Following values are allowed
+  !! Type of basis functions used for interpolation on the reference
+  !! element. The allowed values are
   !! LagrangeInterpolation
   !! HermitInterpolation
   !! SerendipityInterpolation
@@ -124,8 +136,21 @@ END TYPE AbstractRefElement_
 !                                                AbstractRefElementPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to an abstract reference element
+!
+! This type wraps a pointer to any reference element.
+! You can build an array of it to hold elements of different types.
+! `GetFacetElements` uses it to return the facets.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetFacetElements_test_1.F90)
+
 TYPE :: AbstractRefElementPointer_
   CLASS(AbstractRefElement_), POINTER :: ptr => NULL()
+  !! pointer to the reference element, null by default
 END TYPE AbstractRefElementPointer_
 
 !----------------------------------------------------------------------------
@@ -134,16 +159,33 @@ END TYPE AbstractRefElementPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-09
-! summary: Return the reference coordiante of linear element
+! summary: Returns the reference nodal coordinates of the element
+!
+! This deferred method returns the coordinates of the nodes of the
+! reference element.
+! The coordinates depend on the basis interpolation and the basis
+! continuity.
+! A child type must implement it.
+!
+! The result `ans` has one row per spatial direction.
+! It has one column per node.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/RefCoord_test_1.F90)
 
 ABSTRACT INTERFACE
   FUNCTION refelem_RefCoord(obj, baseInterpolation, baseContinuity) &
     RESULT(ans)
     IMPORT AbstractRefElement_, I4B, DFP
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     CHARACTER(*), INTENT(IN) :: baseInterpolation
+    !! basis interpolation type, for example "Lagrange"
     CHARACTER(*), INTENT(IN) :: baseContinuity
+    !! basis continuity, for example "H1"
     REAL(DFP), ALLOCATABLE :: ans(:, :)
+    !! nodal coordinates, one column per node
   END FUNCTION refelem_RefCoord
 END INTERFACE
 
@@ -152,19 +194,25 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 25 July 2022
-! summary: Return the name of the element
+! date: 2022-07-25
+! summary: Returns the element type of the reference element
 !
-!# Introduction
+! This deferred method returns an integer code for the element type.
+! The code is one of the element type constants, for example `Line2`
+! or `Triangle3`.
+! A child type must implement it.
 !
-! This routine returns the name of the element. This should be implemented
-! by the child class.
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetName_test_1.F90)
 
 ABSTRACT INTERFACE
   FUNCTION refelem_GetName(obj) RESULT(ans)
     IMPORT AbstractRefElement_, I4B
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     INTEGER(I4B) :: ans
+    !! element type code
   END FUNCTION refelem_GetName
 END INTERFACE
 
@@ -173,19 +221,24 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 16 June 2022
-! summary: This routine returns the facet elements
+! date: 2022-06-16
+! summary: Returns the facet elements of the reference element
 !
-!# Introduction
+! This deferred method returns the facets of the element.
+! Each facet is itself a reference element.
+! A child type must implement it.
 !
-! Returns the facet elements. This routine should be implemented by the
-! child classes.
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetFacetElements_test_1.F90)
 
 ABSTRACT INTERFACE
   SUBROUTINE refelem_GetFacetElements(obj, ans)
     IMPORT AbstractRefElement_, AbstractRefElementPointer_
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     TYPE(AbstractRefElementPointer_), ALLOCATABLE :: ans(:)
+    !! pointers to the facet elements
   END SUBROUTINE refelem_GetFacetElements
 END INTERFACE
 
@@ -194,41 +247,62 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 9 Aug 2022
-! summary: Initiate the instance of Reference element
+! date: 2022-08-09
+! summary: Initiates the reference element
+!
+! This routine sets up the reference element for the spatial
+! dimension `nsd`.
+! It first deallocates any data in `obj`.
+!
+! You can give the nodal coordinates in two ways.
+!
+! 1. Pass `xij`. The routine then ignores `baseContinuity` and
+!    `baseInterpolation`.
+! 2. Omit `xij`. Then pass both `baseContinuity` and `baseInterpolation`.
+!    The coordinates come from `RefCoord`.
+!
+! The element type comes from `GetName` of the child type.
+!
+! @note
+! If `SIZE(xij, 1)` is not `nsd`, the routine raises an error and returns.
+! It also raises an error if `xij` is absent and `baseContinuity` or
+! `baseInterpolation` is absent.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/Initiate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE refelem_Initiate(obj, nsd, baseContinuity,  &
     & baseInterpolation, xij)
     CLASS(AbstractRefElement_), INTENT(INOUT) :: obj
+    !! reference element
     INTEGER(I4B), INTENT(IN) :: nsd
       !! Spatial dimension of element
     CHARACTER(*), OPTIONAL, INTENT(IN) :: baseContinuity
       !! Continuity or Conformity of basis function.
-      !! This parameter is used to determine the nodal coordinates of
-      !! reference element, when xij is not present.
-      !! If xij is present then this parameter is ignored
+      !! The routine uses it to find the nodal coordinates when `xij`
+      !! is absent. If `xij` is present, the routine ignores it.
       !! H1 * Default
       !! HDiv
       !! HCurl
       !! DG
     CHARACTER(*), OPTIONAL, INTENT(IN) :: baseInterpolation
       !! Basis function family used for interpolation.
-      !! This parameter is used to determine the nodal coordinates of
-      !! reference element, when xij is not present.
-      !! If xij is present then this parameter is ignored
+      !! The routine uses it to find the nodal coordinates when `xij`
+      !! is absent. If `xij` is present, the routine ignores it.
       !! LagrangeInterpolation, LagrangePolynomial
       !! SerendipityInterpolation, SerendipityPolynomial
       !! HierarchyInterpolation, HierarchyPolynomial
       !! OrthogonalInterpolation, OrthogonalPolynomial
       !! HermitInterpolation, HermitPolynomial
     REAL(DFP), OPTIONAL, INTENT(IN) :: xij(:, :)
-      !! Nodal coordiantes of reference element
-      !! The number of rows in xij are nsd.
-      !! The rows  cooresponds to the x , y, and z components
-      !! The columns denotes the nodal point
-      !! If xij is present then baseContinuity and
-      !! baseInterpolation are ignored.
+      !! Nodal coordinates of the reference element.
+      !! It has `nsd` rows, one for each of x, y and z.
+      !! Each column holds one node.
+      !! If `xij` is present, the routine ignores `baseContinuity`
+      !! and `baseInterpolation`.
   END SUBROUTINE refelem_Initiate
 END INTERFACE
 
@@ -237,18 +311,30 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 16 June 2022
-! summary: Returns the topology of reference element
+! date: 2022-06-16
+! summary: Returns the topology of the reference element
 !
-!# Introduction
+! This function returns the topology of the entities of the element.
+! The entities are the nodes, edges, faces and the cell.
 !
-!- This routine returns the topology of [[AbstractRefElement_]]
+! If `xidim` is present, the result holds the entities of that
+! dimension and no others.
+! Otherwise it holds the entities of all dimensions, ordered by
+! dimension.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetTopology_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION refelem_GetTopology(obj, xidim) RESULT(ans)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: xidim
+    !! entity dimension, from 0 to the dimension of the element.
+    !! Default: all dimensions
     TYPE(ReferenceTopology_), ALLOCATABLE :: ans(:)
+    !! topology of the selected entities
   END FUNCTION refelem_GetTopology
 END INTERFACE
 
@@ -257,19 +343,26 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 2 March 2022
-! summary: This subroutine copies one reference element into other
+! date: 2022-03-02
+! summary: Copies a reference element into another
 !
-!# Introduction
+! This routine copies `obj2` into `obj`.
+! It first deallocates `obj`.
+! It then copies the reference element data and the name.
+! It copies the basis continuity and interpolation when `obj2` has them.
 !
-! This subroutine copies one reference element into other
-! This subroutine also defines an assignment operator for `obj1=obj2`
-! type opertions
+! The routine also defines the assignment `obj = obj2`.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/Copy_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE refelem_Copy(obj, obj2)
     CLASS(AbstractRefElement_), INTENT(INOUT) :: obj
+    !! target reference element
     CLASS(AbstractRefElement_), INTENT(IN) :: obj2
+    !! source reference element
   END SUBROUTINE refelem_Copy
 END INTERFACE
 
@@ -278,12 +371,20 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 1 March 2022
-! summary: Deallocates the data stored inside the [[AbstractRefElement_]]
+! date: 2022-03-01
+! summary: Deallocates the data stored in the reference element
+!
+! This routine frees the reference element data and clears the name.
+! It also deallocates `baseContinuity` and `baseInterpolation`.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/Deallocate_test_1.F90)
 
 INTERFACE AbstractRefElementDeallocate
   MODULE SUBROUTINE refelem_Deallocate(obj)
     CLASS(AbstractRefElement_), INTENT(INOUT) :: obj
+    !! reference element
   END SUBROUTINE refelem_Deallocate
 END INTERFACE AbstractRefElementDeallocate
 
@@ -292,16 +393,27 @@ END INTERFACE AbstractRefElementDeallocate
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 20 May 2022
-! summary: Display the AbstractRefElement
+! date: 2022-05-20
+! summary: Prints the reference element
+!
+! This routine prints `msg`, then the reference element data.
+! It then prints the basis continuity and the basis interpolation.
+! It prints "NOT ALLOCATED" for a basis setting that is not allocated.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/Display_test_1.F90)
 
 INTERFACE AbstractRefElementDisplay
   MODULE SUBROUTINE refelem_Display(obj, msg, unitno, notFull)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the element
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitno
+    !! unit number of the output file. Default: the standard output
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: notFull
-    !! if present and true then only a summary is printed
+    !! if present and true, the routine prints a summary
   END SUBROUTINE refelem_Display
 END INTERFACE AbstractRefElementDisplay
 
@@ -310,13 +422,25 @@ END INTERFACE AbstractRefElementDisplay
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 20 May 2022
-! summary: Display the contents in mardown format
+! date: 2022-05-20
+! summary: Returns the reference element as a Markdown string
+!
+! This function encodes the reference element data in Markdown.
+! It adds a table with the basis continuity and the basis
+! interpolation.
+! The table shows "NOT ALLOCATED" for a basis setting that is not
+! allocated.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/MdEncode_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION refelem_MdEncode(obj) RESULT(ans)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     TYPE(String) :: ans
+    !! Markdown text
   END FUNCTION refelem_MdEncode
 END INTERFACE
 
@@ -325,13 +449,27 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 20 May 2022
-! summary: Display the reference elements in react components
+! date: 2022-05-20
+! summary: Returns the reference element as React components (not active)
+!
+! This function should encode the reference element as React
+! components.
+! The code of the function sits in a comment.
+! The function does not set `ans`, so do not use the result.
+!
+! @warning
+! The result of this function has no defined value until someone
+! restores the implementation.
+! @endwarning
+!
+! See also: [[refelem_MdEncode]]
 
 INTERFACE
   MODULE FUNCTION refelem_ReactEncode(obj) RESULT(ans)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     TYPE(String) :: ans
+    !! React text, not set
   END FUNCTION refelem_ReactEncode
 END INTERFACE
 
@@ -340,13 +478,22 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 1 March 2022
+! date: 2022-03-01
 ! summary: Returns the total number of nodes in the reference element
+!
+! This function returns the number of nodes of the reference element.
+! It is elemental, so `obj` can be an array.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetNNE_test_1.F90)
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION refelem_GetNNE(obj) RESULT(ans)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     INTEGER(I4B) :: ans
+    !! number of nodes
   END FUNCTION refelem_GetNNE
 END INTERFACE
 
@@ -355,13 +502,26 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 9 Aug 2022
-! summary: Returns NSD of the reference element
+! date: 2022-08-09
+! summary: Returns the spatial dimension of the reference element
+!
+! This function returns the spatial dimension `nsd` of the reference
+! element.
+! This is the number of coordinates of each node.
+! It is elemental, so `obj` can be an array.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetNSD_test_1.F90)
+!
+! See also: [[refelem_GetXidimension]]
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION refelem_GetNSD(obj) RESULT(ans)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     INTEGER(I4B) :: ans
+    !! spatial dimension
   END FUNCTION refelem_GetNSD
 END INTERFACE
 
@@ -370,13 +530,27 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 9 Aug 2022
-! summary: Returns xidimension of the reference element
+! date: 2022-08-09
+! summary: Returns the xi dimension of the reference element
+!
+! This function returns the xi dimension of the reference element.
+! This is the dimension of the element itself.
+! It is 1 for a line, 2 for a triangle and 3 for a tetrahedron.
+! It can be smaller than the spatial dimension.
+! It is elemental, so `obj` can be an array.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetXidimension_test_1.F90)
+!
+! See also: [[refelem_GetNSD]]
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION refelem_GetXidimension(obj) RESULT(ans)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     INTEGER(I4B) :: ans
+    !! xi dimension
   END FUNCTION refelem_GetXidimension
 END INTERFACE
 
@@ -385,13 +559,27 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 9 Aug 2022
-! summary: Get the element topology
+! date: 2022-08-09
+! summary: Returns the element topology of the reference element
+!
+! This function returns the topology of the element, such as line,
+! triangle, quadrangle or tetrahedron.
+! It derives the value from the element type.
+! It returns 0 if the element type is not known.
+! It is elemental, so `obj` can be an array.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetElementTopology_test_1.F90)
+!
+! See also: [[refelem_GetTopology]]
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION refelem_GetElementTopology(obj) RESULT(ans)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     INTEGER(I4B) :: ans
+    !! element topology
   END FUNCTION refelem_GetElementTopology
 END INTERFACE
 
@@ -400,13 +588,21 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 16 June 2022
-! summary: Returns the connectivity of reference element
+! date: 2022-06-16
+! summary: Returns the connectivity of the reference element
+!
+! This function returns the local node numbers of the reference element.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetNptrs_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION refelem_GetNptrs(obj) RESULT(ans)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     INTEGER(I4B), ALLOCATABLE :: ans(:)
+    !! local node numbers of the element
   END FUNCTION refelem_GetNptrs
 END INTERFACE
 
@@ -415,24 +611,33 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 11 April 2022
-! summary: Returns the facet matrix
+! date: 2022-04-11
+! summary: Returns the facet matrix of the reference element
 !
-!# Introduction
+! This function returns one row per facet of the reference element.
+! The columns of each row are:
 !
-! Returns the facet matrix of a reference element.
+! 1. element type of the facet
+! 2. xi dimension of the facet
+! 3. number of nodes `nns` of the facet
+! 4. local node numbers of the facet, in columns 4 to `nns + 3`
 !
-! - Number of rows are equal to the number of facet in an element
-! - Number of columns = MAX( NNS )
-! - First column => ElementTopology
-! - Second Column => XiDimension
-! - Third column => NNS
-! - 4 to NNS + 3 => Local Nptrs
+! The matrix has `3 + MAX(nns)` columns.
+! Unused entries are 0.
+! A point gives a matrix with 0 rows.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetFacetMatrix_test_1.F90)
+!
+! See also: [[refelem_GetFacetElements]]
 
 INTERFACE
   MODULE FUNCTION refelem_GetFacetMatrix(obj) RESULT(ans)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     INTEGER(I4B), ALLOCATABLE :: ans(:, :)
+    !! facet matrix, one row per facet
   END FUNCTION refelem_GetFacetMatrix
 END INTERFACE
 
@@ -441,13 +646,26 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 9 Aug 2022
-! summary: Returns the node coordinate of a reference element
+! date: 2022-08-09
+! summary: Returns the node coordinates of the reference element
+!
+! This function returns a copy of the nodal coordinates of the
+! reference element.
+! Each column holds one node.
+! If the coordinates are not set, the result has shape `(0, 0)`.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetNodeCoord_test_1.F90)
+!
+! See also: [[refelem_GetInterpolationPoint]]
 
 INTERFACE
   MODULE FUNCTION refelem_GetNodeCoord(obj) RESULT(ans)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     REAL(DFP), ALLOCATABLE :: ans(:, :)
+    !! node coordinates, one node per column
   END FUNCTION refelem_GetNodeCoord
 END INTERFACE
 
@@ -456,17 +674,35 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 28 Aug 2022
-! summary: Get the lattice points on reference element
+! date: 2022-08-28
+! summary: Returns the interpolation points on the reference element
+!
+! This function returns the interpolation points of the given `order`
+! on the reference element.
+! Each column holds one point.
+! The points use the nodal coordinates of the element.
+!
+! For a point element, the result is a single column of three zeros.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetInterpolationPoint_test_1.F90)
+!
+! See also: [[refelem_GetNodeCoord]]
 
 INTERFACE
   MODULE FUNCTION refelem_GetInterpolationPoint(obj, order, ipType, layout) &
      & RESULT(ans)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     INTEGER(I4B), INTENT(IN) :: order
+    !! order of the interpolation
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ipType
+    !! type of the interpolation point, such as `Equidistance`
     CHARACTER(*), INTENT(IN) :: layout
+    !! ordering of the points, such as `"VEFC"` or `"INCREASING"`
     REAL(DFP), ALLOCATABLE :: ans(:, :)
+    !! interpolation points, one point per column
   END FUNCTION refelem_GetInterpolationPoint
 END INTERFACE
 
@@ -475,8 +711,32 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date:  2023-08-08
-! summary: Set parameters of reference element
+! date: 2023-08-08
+! summary: Sets parameters of the reference element
+!
+! This routine sets the data of the reference element.
+! It changes the data whose argument is present.
+! The other data stay as they are.
+!
+! The routine applies the arguments in this order:
+!
+! 1. `xij`, `entityCounts`, `xidimension`, `name`, `nameStr`, `nsd`
+! 2. `topology`
+! 3. `baseContinuity` and `baseInterpolation`
+! 4. `refelem`
+!
+! @note
+! If `refelem` is present, it replaces the whole reference element
+! data of `obj`. This includes the values set by the other arguments
+! of the same call, except `nameStr`, `baseContinuity` and
+! `baseInterpolation`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/SetParam_test_1.F90)
+!
+! See also: [[refelem_GetParam]]
 
 INTERFACE
   MODULE SUBROUTINE refelem_SetParam(&
@@ -492,27 +752,33 @@ INTERFACE
     & baseInterpolation, &
     & refelem)
     CLASS(AbstractRefElement_), INTENT(INOUT) :: obj
+    !! reference element
     REAL(DFP), OPTIONAL, INTENT(IN) :: xij(:, :)
+    !! nodal coordinates, one node per column
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: entityCounts(4)
+    !! number of entities of dimension 0 to 3
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: xidimension
+    !! xi dimension of the element
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: name
+    !! element type
     CHARACTER(*), OPTIONAL, INTENT(IN) :: nameStr
+    !! name of the element as a string
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nsd
+    !! spatial dimension of the element
     TYPE(ReferenceTopology_), OPTIONAL, INTENT(IN) :: topology(:)
+    !! topology of the entities. It replaces the current topology.
     CHARACTER(*), OPTIONAL, INTENT(IN) :: baseContinuity
-      !! Continuity or Conformity of basis function.
-      !! H1 * Default
-      !! HDiv
-      !! HCurl
-      !! DG
+    !! continuity or conformity of the basis function:
+    !! `"H1"` (default), `"HDiv"`, `"HCurl"` or `"DG"`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: baseInterpolation
-      !! Basis function family used for interpolation
-      !! LagrangeInterpolation, LagrangePolynomial
-      !! SerendipityInterpolation, SerendipityPolynomial
-      !! HierarchyInterpolation, HierarchyPolynomial
-      !! OrthogonalInterpolation, OrthogonalPolynomial
-      !! HermitInterpolation, HermitPolynomial
+    !! basis function family used for interpolation:
+    !! `"LagrangeInterpolation"`, `"LagrangePolynomial"`,
+    !! `"SerendipityInterpolation"`, `"SerendipityPolynomial"`,
+    !! `"HierarchyInterpolation"`, `"HierarchyPolynomial"`,
+    !! `"OrthogonalInterpolation"`, `"OrthogonalPolynomial"`,
+    !! `"HermitInterpolation"` or `"HermitPolynomial"`
     TYPE(ReferenceElement_), OPTIONAL, INTENT(IN) :: refelem
+    !! reference element data. It replaces the data of `obj`.
   END SUBROUTINE refelem_SetParam
 END INTERFACE
 
@@ -522,7 +788,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-08-08
-! summary: Get parameters of reference element
+! summary: Gets parameters of the reference element
+!
+! This routine copies the data of the reference element into the
+! arguments that are present.
+! It leaves the absent arguments alone.
+!
+! If `xij` or `topology` has no data in `obj`, the routine leaves that
+! argument as it is.
+! If `baseContinuity` or `baseInterpolation` is not set in `obj`, the
+! routine raises an error.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetParam_test_1.F90)
+!
+! See also: [[refelem_SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE refelem_GetParam(&
@@ -538,35 +819,34 @@ INTERFACE
     & baseInterpolation, &
     & refelem)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element
     REAL(DFP), OPTIONAL, ALLOCATABLE, INTENT(OUT) :: xij(:, :)
-      !! Nodal coordiantes of reference element
+    !! nodal coordinates, one node per column
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: entityCounts(4)
-      !! Entity counts 0D to 3D
+    !! number of entities of dimension 0 to 3
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: xidimension
-      !! xi dimension of element
+    !! xi dimension of the element
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: name
-      !! name of element
+    !! element type
     TYPE(String), OPTIONAL, INTENT(OUT) :: nameStr
-      !! string name of element
+    !! name of the element as a string
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nsd
-      !! spatial dimension of element
+    !! spatial dimension of the element
     TYPE(ReferenceTopology_), OPTIONAL, ALLOCATABLE, INTENT(OUT) :: &
       topology(:)
-      !! vector of point topology
+    !! topology of the entities
     TYPE(String), OPTIONAL, INTENT(OUT) :: baseContinuity
-      !! Continuity or Conformity of basis function.
-      !! H1 * Default
-      !! HDiv
-      !! HCurl
-      !! DG
+    !! continuity or conformity of the basis function:
+    !! "H1", "HDiv", "HCurl" or "DG"
     TYPE(String), OPTIONAL, INTENT(OUT) :: baseInterpolation
-      !! Basis function family used for interpolation
-      !! LagrangeInterpolation, LagrangePolynomial
-      !! SerendipityInterpolation, SerendipityPolynomial
-      !! HierarchyInterpolation, HierarchyPolynomial
-      !! OrthogonalInterpolation, OrthogonalPolynomial
-      !! HermitInterpolation, HermitPolynomial
+    !! basis function family used for interpolation:
+    !! LagrangeInterpolation, LagrangePolynomial,
+    !! SerendipityInterpolation, SerendipityPolynomial,
+    !! HierarchyInterpolation, HierarchyPolynomial,
+    !! OrthogonalInterpolation, OrthogonalPolynomial,
+    !! HermitInterpolation or HermitPolynomial
     TYPE(ReferenceElement_), OPTIONAL, INTENT(OUT) :: refelem
+    !! reference element data
   END SUBROUTINE refelem_GetParam
 END INTERFACE
 

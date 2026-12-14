@@ -18,10 +18,11 @@
 ! date: 2021-07-15
 ! summary: Native serial block finite element matrix field
 !
-! This module defines [[BlockMatrixField_]], a [[MatrixField_]] whose
-! rows and columns can belong to several physical variables, each with
-! its own FEDOF. It uses the `NATIVE_SERIAL` engine and stores the
-! matrix in DOF_FMT.
+! This module defines [[BlockMatrixField_]].
+! It is a [[MatrixField_]] whose rows and columns can belong to several
+! physical variables, each with its own FEDOF.
+! It uses the `NATIVE_SERIAL` engine.
+! It stores the matrix in the `DOF_FMT` storage format.
 
 MODULE BlockMatrixField_Class
 USE AbstractField_Class, ONLY: AbstractField_
@@ -53,17 +54,22 @@ INTEGER(I4B), PARAMETER :: mystorageformat = DOF_FMT
 ! date: 2021-07-15
 ! summary: Native serial block finite element matrix
 !
-! [[BlockMatrixField_]] extends [[MatrixField_]] and has no components
-! of its own. Next to the fedof of [[AbstractField_]], it keeps one
-! FEDOF pointer per physical variable in `fedofs`.
+! [[BlockMatrixField_]] extends [[MatrixField_]] and adds no components.
+! It uses the components of [[AbstractMatrixField_]].
+! These include `rowFedofs` and `colFedofs`, which hold one FEDOF pointer
+! per physical variable.
 !
-! At present a [[BlockMatrixField_]] is created by the Initiate method
-! of [[MatrixField_]], from a node field or another matrix field. This
-! gives one physical variable. The constructors for several physical
-! variables (from a ParameterList_) are removed. All other methods
-! except Import come from [[MatrixField_]].
+! At present you create a [[BlockMatrixField_]] with the `Initiate`
+! method of [[MatrixField_]].
+! The input is a node field or another matrix field.
+! This gives one physical variable.
+! The constructors for several physical variables, which took a
+! `ParameterList_`, are removed.
+! Every method except `Import` comes from [[MatrixField_]].
 !
-! Full example: src/modules/BlockMatrixField/examples/Initiate_test_1.F90
+! Examples
+!
+! - [test 1](|classes|BlockMatrixField/examples/Initiate_test_1.F90)
 !
 ! See also: [[MatrixField_]], [[AbstractMatrixField_]]
 
@@ -154,14 +160,15 @@ END TYPE BlockMatrixField_
 ! date: 2021-07-16
 ! summary: Finalizer of a block matrix field
 !
-! This finalizer calls the DEALLOCATE method of [[MatrixField_]].
+! The compiler calls this finalizer when `obj` goes out of scope.
+! It frees the field with the `DEALLOCATE` method of [[MatrixField_]].
 !
 ! See also: [[MatrixField_:obj_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Final(obj)
     TYPE(BlockMatrixField_), INTENT(INOUT) :: obj
-    !! block matrix field
+    !! block matrix field to free
   END SUBROUTINE obj_Final
 END INTERFACE
 
@@ -173,22 +180,45 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Import a block matrix field from an HDF5 file
 !
-! This routine reads a matrix field written by the Export method of
-! [[MatrixField_]] from the group `group` of an HDF5 file open in read
-! mode. obj must not be initiated, and rowFedof or rowFedofs must be
-! present.
+! This routine reads a matrix field from an HDF5 file.
+! The field must have been written by the `Export` method of
+! [[MatrixField_]].
+! The file must be open in read mode.
 !
-!- AbstractFieldImport reads the data of [[AbstractField_]] (name,
-!  engine, fieldType, comm and sizes).
-!- matrixProp and isRectangle are read from `group`.
-!- The number of physical variables is read from
-!  `group/tPhysicalVarNames`. If only rowFedof is given, `rowFedofs`
-!  gets one pointer to rowFedof per physical variable; colFedof is
-!  handled in the same way.
-!- The FEDOF pointers are set by [[AbstractMatrixFieldSetFEDOF]]; an
-!  absent column argument takes the row value (square matrix).
-!- The CSR matrix is read from `group/mat`.
-!- The preconditioner is read from `group/pmat` if it is present.
+! `obj` must not be initiated.
+! You must give `rowFedof` or `rowFedofs`.
+!
+! The routine does the following steps.
+!
+! 1. It reads the data of [[AbstractField_]] from `group`. This is the
+!    name, engine, field type, communicator and sizes.
+! 2. It reads the matrix property and the rectangle flag from `group`.
+! 3. It reads the number of physical variables from
+!    `group/tPhysicalVarNames`.
+! 4. It sets the row and column FEDOF pointers of `obj`.
+! 5. It reads the CSR matrix from `group/mat`.
+! 6. It reads the preconditioner from `group/pmat`, if that dataset
+!    exists.
+!
+! If you give `rowFedof`, the routine uses it for every physical
+! variable. The same holds for `colFedof`.
+! If you give an array such as `rowFedofs`, it needs one pointer per
+! physical variable.
+!
+! A column argument that you leave out takes the value of the matching
+! row argument. This gives a square matrix.
+!
+! @note
+! `group/mat` must exist in the file. A file without it cannot be
+! imported yet.
+! @endnote
+!
+! @warning
+! The routine does not read the Dirichlet state `IntR1/dbcPtrs` and
+! `RealR1/submatA`. After the import, `IsSubmatInitiated` is false.
+! It also needs `group/tPhysicalVarNames`, which the export of a
+! rectangle matrix does not write.
+! @endwarning
 !
 ! Changes:
 !   - 2026-11-10: Keep the name, engine and fieldType read by
@@ -201,93 +231,10 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE BlockMatrixField_Class, ONLY: BlockMatrixField_
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDOF_Class, ONLY: FEDOFPointer_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: I4B
-! USE HDF5File_Class, ONLY: HDF5File_
-! USE Test_Method, ONLY: OK
-! USE VectorField_Class, ONLY: VectorField_
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "BlockMatrixField_test.toml"
-! CHARACTER(*), PARAMETER :: filename = "./Import_test_1.h5"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(VectorField_) :: v
-! TYPE(BlockMatrixField_) :: obj, obj2, obj3
-! TYPE(FEDOFPointer_) :: fedofs(1)
-! TYPE(HDF5File_) :: h5
-! REAL(DFP) :: val1, val2
-! INTEGER(I4B) :: ii
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL v%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
-!                       filename=tomlFileName, tomlName="v")
-! CALL obj%Initiate(obj2=v)
-! DO ii = 1, SIZE(obj%mat%A)
-!   obj%mat%A(ii) = REAL(ii, DFP)
-! END DO
-!
-! CALL h5%Initiate(filename=filename, mode="NEW")
-! CALL h5%OPEN()
-! CALL obj%Export(hdf5=h5, group="/K")
-! CALL h5%DEALLOCATE()
-!
-! ! Test 1: one fedof for all physical variables
-! CALL h5%Initiate(filename=filename, mode="READ")
-! CALL h5%OPEN()
-! CALL obj2%Import(hdf5=h5, group="/K", rowFedof=fedof, &
-!                   rowGeoFedof=geofedof)
-! CALL h5%DEALLOCATE()
-!
-! CALL OK(obj2%IsInitiated(), "Import: IsInitiated")
-! CALL OK(obj2%GetName() .EQ. "v", "Import: name")
-! CALL OK(obj2%GetEngineName() .EQ. "NATIVE_SERIAL", "Import: engine")
-! CALL OK(ALL(obj2%SHAPE() .EQ. [12, 12]), "Import: Shape")
-! CALL OK(obj2%mat%csr%nnz .EQ. 112, "Import: nnz")
-! CALL OK(ALL(obj2%mat%csr%JA .EQ. obj%mat%csr%JA), "Import: sparsity")
-! CALL OK(ALL(ABS(obj2%mat%A - obj%mat%A) .LT. tol), "Import: values")
-! CALL obj%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=2, jdof=1, &
-!              VALUE=val1)
-! CALL obj2%Get(iNodeNum=5, jNodeNum=6, islocal=math%yes, idof=2, jdof=1, &
-!               VALUE=val2)
-! CALL OK(ABS(val1 - val2) .LT. tol, "Import: dof, Get(5, 6)")
-! CALL OK(SIZE(obj2%rowFedofs) .EQ. 1, "Import: one fedof per variable")
-! CALL OK(ASSOCIATED(obj2%rowFedofs(1)%ptr, fedof), "Import: rowFedofs(1)")
-! CALL OK(ASSOCIATED(obj2%colFedofs(1)%ptr, fedof), "Import: colFedofs(1)")
-!
-! ! Test 2: one fedof pointer per physical variable
-! fedofs(1)%ptr => fedof
-! CALL h5%Initiate(filename=filename, mode="READ")
-! CALL h5%OPEN()
-! CALL obj3%Import(hdf5=h5, group="/K", rowFedofs=fedofs)
-! CALL h5%DEALLOCATE()
-!
-! CALL OK(obj3%IsInitiated(), "Import fedofs: IsInitiated")
-! CALL OK(ALL(ABS(obj3%mat%A - obj%mat%A) .LT. tol), "Import fedofs: values")
-! CALL OK(SIZE(obj3%rowFedofs) .EQ. 1, "Import fedofs: SIZE(rowFedofs)")
-! CALL OK(ASSOCIATED(obj3%rowFedofs(1)%ptr, fedof), "Import fedofs: row")
-! CALL OK(ASSOCIATED(obj3%colFedofs(1)%ptr, fedof), "Import fedofs: col")
-!
-! NULLIFY (fedofs(1)%ptr)
-! CALL obj3%DEALLOCATE()
-! CALL obj2%DEALLOCATE()
-! CALL obj%DEALLOCATE()
-! CALL v%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|BlockMatrixField/examples/Import_test_1.F90)
+!   with one FEDOF for all variables, and one pointer per variable
+! - [test 2](|classes|BlockMatrixField/examples/Import_test_2.F90)
+!   with explicit column FEDOFs, and an export and import round trip
 !
 ! See also: [[MatrixField_:obj_Export]], [[MatrixField_:obj_Import]]
 
@@ -296,27 +243,30 @@ INTERFACE
                                rowGeoFedof, rowGeoFedofs, colFedof, &
                                colFedofs, colGeoFedof, colGeoFedofs)
     CLASS(BlockMatrixField_), INTENT(INOUT) :: obj
-    !! matrix field, not initiated
+    !! matrix field, must not be initiated
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
     !! HDF5 file open in read mode
     CHARACTER(*), INTENT(IN) :: group
     !! group of the matrix field in the HDF5 file
     CLASS(FEDOF_), OPTIONAL, TARGET, INTENT(IN) :: rowFedof
-    !! FEDOF of the rows
+    !! FEDOF of the rows, used for every physical variable
     TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: rowFedofs(:)
-    !! FEDOF of the rows, one for each physical variable
+    !! FEDOF of the rows, one pointer for each physical variable
     CLASS(FEDOF_), OPTIONAL, TARGET, INTENT(IN) :: rowGeoFedof
     !! geometric FEDOF of the rows
     TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: rowGeoFedofs(:)
-    !! geometric FEDOF of the rows, one for each physical variable
+    !! geometric FEDOF of the rows, one pointer for each physical variable
     CLASS(FEDOF_), OPTIONAL, TARGET, INTENT(IN) :: colFedof
-    !! FEDOF of the columns, default is rowFedof
+    !! FEDOF of the columns, used for every physical variable.
+    !! Default is `rowFedof`.
     TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: colFedofs(:)
-    !! FEDOF of the columns, default is rowFedofs
+    !! FEDOF of the columns, one pointer for each physical variable.
+    !! Default is `rowFedofs`.
     CLASS(FEDOF_), OPTIONAL, TARGET, INTENT(IN) :: colGeoFedof
-    !! geometric FEDOF of the columns, default is rowGeoFedof
+    !! geometric FEDOF of the columns. Default is `rowGeoFedof`.
     TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: colGeoFedofs(:)
-    !! geometric FEDOF of the columns, default is rowGeoFedofs
+    !! geometric FEDOF of the columns, one pointer for each physical
+    !! variable. Default is `rowGeoFedofs`.
   END SUBROUTINE obj_Import
 END INTERFACE
 

@@ -1,0 +1,26 @@
+# One physical group with all keys
+[group]
+dim = 2
+id = 3
+name = "domain"
+tags = [1, 2]
+
+# A physical group without a name: the name gets the default
+# physicalEntities_dim_<dim>_indx_<id>
+[unnamed]
+dim = 1
+id = 4
+tags = [5]
+
+# A list of physical groups
+[[groups]]
+dim = 1
+id = 1
+name = "left"
+tags = [1]
+
+[[groups]]
+dim = 1
+id = 2
+name = "right"
+tags = [2, 3]

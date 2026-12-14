@@ -43,36 +43,20 @@ PUBLIC :: PrismH1DGHierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: PrismH1DGHierarchicalFE finite element interfaces
+! summary: Discontinuous Galerkin hierarchical element on a prism
 !
-! Extends PrismH1DGFE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Some declared operations are WIP placeholders and
-! report under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1DGFE.md. Pointer factories transfer ownership to their caller.
-! Reset a target with its DEALLOCATE binding, then free owned allocations with
-! intrinsic DEALLOCATE. The declared FiniteElementDeallocate vector helpers
-! currently lack implementations.
+! `PrismH1DGHierarchicalFE_` extends `PrismH1HierarchicalFE_`. It adds no
+! data components. It uses the same hierarchical basis as its parent.
 !
-! Examples
+! A discontinuous Galerkin (DG) element needs no node reordering and no
+! orientation. The type therefore overrides two bindings:
 !
-!```fortran
-! PROGRAM main
-! USE PrismH1DGHierarchicalFE_Class, ONLY: &
-!   FE_ => PrismH1DGHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PrismH1DGHierarchicalFE_Class, ONLY: &
-!   NewFE => PrismH1DGHierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - `FixOrientOfNptrs` leaves the connectivity as it is.
+! - `SetOrientation` sets a unit orientation.
 !
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! The pointer function `PrismH1DGHierarchicalFEPointer` allocates an
+! empty object. The caller owns it. To free it, call its `DEALLOCATE`
+! binding and then the intrinsic `DEALLOCATE`.
 !
 TYPE, EXTENDS(PrismH1HierarchicalFE_) :: PrismH1DGHierarchicalFE_
 
@@ -92,14 +76,18 @@ END TYPE PrismH1DGHierarchicalFE_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: Nullable PrismH1DGHierarchicalFE pointer wrapper
+! summary: Pointer wrapper for `PrismH1DGHierarchicalFE_`
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! The wrapper holds one polymorphic pointer to a
+! `PrismH1DGHierarchicalFE_` object. The pointer is null at first. Use
+! the wrapper to build arrays of pointers.
+!
+! The wrapper does not own its target. The caller must keep an owning
+! reference and free the target.
 !
 TYPE :: PrismH1DGHierarchicalFEPointer_
   CLASS(PrismH1DGHierarchicalFE_), POINTER :: ptr => NULL()
+  !! Pointer to the element object. It is null at first.
 END TYPE PrismH1DGHierarchicalFEPointer_
 
 !----------------------------------------------------------------------------
@@ -108,42 +96,23 @@ END TYPE PrismH1DGHierarchicalFEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Allocate an uninitialized finite element target
+! summary: Allocate an empty element and return a pointer to it
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! This function allocates a new `PrismH1DGHierarchicalFE_` object. It
+! does not initiate the object.
+!
+! The caller owns the allocation. To free it, call the `DEALLOCATE`
+! binding of the object, then the intrinsic `DEALLOCATE` on the pointer.
 !
 ! Returns:
-! ans : TYPE(PrismH1DGHierarchicalFE_) - Allocated finite element target
-! returned to the caller.
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-! USE PrismH1DGHierarchicalFE_Class, ONLY: &
-!   FE_ => PrismH1DGHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PrismH1DGHierarchicalFE_Class, ONLY: &
-!   NewFE => PrismH1DGHierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! ans : TYPE(PrismH1DGHierarchicalFE_) - pointer to the new element
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE PrismH1DGHierarchicalFEPointer
   MODULE FUNCTION obj_PrismH1DGHierarchicalFEPointer1() RESULT(ans)
     TYPE(PrismH1DGHierarchicalFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! Pointer to the new element.
   END FUNCTION obj_PrismH1DGHierarchicalFEPointer1
 END INTERFACE PrismH1DGHierarchicalFEPointer
 
@@ -153,19 +122,21 @@ END INTERFACE PrismH1DGHierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-18
-! summary: Do not reorder connectivity
+! summary: Leave the connectivity as it is
 !
-! We do not need reodering in case of DG. So we are overloading this method.
-! This method does nothing.
+! A DG element needs no node reordering. This routine overrides the
+! parent method and does nothing. It leaves `nptrs` unchanged.
+!
+! See also: [[PrismH1HierarchicalFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_FixOrientOfNptrs(obj, nptrs, tsize)
     CLASS(PrismH1DGHierarchicalFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! DG hierarchical prism element.
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! Node connectivity; the first tsize entries form the active buffer.
+    !! Node numbers of the element. Not changed.
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! Number of active connectivity entries.
+    !! Number of entries of `nptrs` in use. Not used.
   END SUBROUTINE obj_FixOrientOfNptrs
 END INTERFACE
 
@@ -175,34 +146,35 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-31
-! summary: We do not need orientation in DG.
+! summary: Set unit orientation, as DG needs no orientation
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG
-! vikaWe do not need orientation in DG.
+! A DG element needs no orientation. This routine overrides the method
+! of the parent type.
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG. That is why this routine
-! overloads this method from [[TetrahedronH1FE_]].
+! It sets every cell, face and edge orientation of the element to 1.
+! It ignores all arguments except `obj`.
+!
+! See also: [[PrismH1HierarchicalFE_]]
+
 INTERFACE
   MODULE SUBROUTINE obj_SetOrientation( &
     obj, cellOrient, faceOrient, edgeOrient, tCell, tFace, tEdge, errCheck)
     CLASS(PrismH1DGHierarchicalFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! DG hierarchical prism element. Its orientation is set to 1.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
-    !! Cell orientation data; conventions depend on element topology.
+    !! Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
-    !! Facet orientations, normally three rows per facet.
+    !! Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrient(:)
-    !! Edge orientation data.
+    !! Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Not used.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! Not used.
   END SUBROUTINE obj_SetOrientation
 END INTERFACE
 

@@ -41,16 +41,22 @@ CHARACTER(*), PARAMETER :: modName = "AbstractOneDimFE_Class"
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary: Abstract class for finite element is defined
+! date: 2022-08-27
+! summary: Abstract class for a one-dimensional finite element
 !
-!{!pages/docs-api/AbstractOneDimFE/AbstractOneDimFE_.md!}
+! `AbstractOneDimFE_` is the parent of the one-dimensional finite
+! elements. It holds the options of the element in the component `opt`.
+! Child types add the basis functions.
+!
+! Call `Initiate` before you use an object.
+! `DEALLOCATE` resets it.
 
 TYPE, ABSTRACT :: AbstractOneDimFE_
   ! PRIVATE
   LOGICAL(LGT) :: isInit = .FALSE.
-  !! It is set to true at the time of constructor
+  !! It is true after `Initiate` and false after `DEALLOCATE`
   TYPE(OneDimBasisOpt_) :: opt
+  !! Options of the element: basis, order, reference element, quadrature
 
 CONTAINS
 
@@ -59,26 +65,27 @@ CONTAINS
   ! CONSTRUCTOR:
   !@ConstructorMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiate method from the parameter list
+  !! Initiates the element from its arguments
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Copy => obj_Copy
-  !! Initiate by copy
+  !! Copies another element into this one
   GENERIC, PUBLIC :: ASSIGNMENT(=) => Copy
-  !! Initiate by copy
+  !! Assignment `obj = obj2` calls `Copy`
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: DEALLOCATE => &
     obj_Deallocate
-  !! Deallocate the data stored in an instance
+  !! Deallocates the data stored in an instance
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IsInitiated => &
     obj_IsInitiated
+  !! Returns true if `Initiate` has run on the element
 
   !IO:
   !@IOMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Display => obj_Display
-  !! Display the content of a finite element
+  !! Displays the content of a finite element
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: MdEncode => obj_MdEncode
-  !! Display the contents
+  !! Encodes the contents in markdown format
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: ReactEncode => &
     obj_ReactEncode
-  !! Display the contents
+  !! Encodes the contents in react components
 
   !IO:
   !@TomlMethods
@@ -95,8 +102,7 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetParam => obj_SetParam
   !! Sets the parameters of finite element
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetOrder => obj_SetOrder
-  !! Set the order and reallocate appropriate data in
-  !! already initiated AbstractOneDimFE_
+  !! Sets the order of an element that `Initiate` has already set up
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetQuadratureOrder => &
     obj_SetQuadratureOrder
   !! Set the quadrature order
@@ -171,8 +177,17 @@ END TYPE AbstractOneDimFE_
 !                                                   AbstractOneDimFEPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to an `AbstractOneDimFE_` object
+!
+! Use this type to build arrays of pointers to elements.
+! The elements may have different child types.
+! `Deallocate_Ptr_Vector` deallocates such an array.
+
 TYPE :: AbstractOneDimFEPointer_
   CLASS(AbstractOneDimFE_), POINTER :: ptr => NULL()
+  !! Pointer to the element. It points to nothing by default.
 END TYPE AbstractOneDimFEPointer_
 
 !----------------------------------------------------------------------------
@@ -180,8 +195,23 @@ END TYPE AbstractOneDimFEPointer_
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
+! date: 2022-08-27
 ! summary: Initiates an instance of the finite element
+!
+! Sets the options of `obj` from the arguments and marks it as initiated.
+! The routine passes the arguments to the `Initiate` method of `obj%opt`.
+! That method sets the defaults of the optional arguments.
+!
+! @note
+! `AbstractOneDimFE_` is abstract. Call this routine on an object of a
+! child type, such as `OneDimLagrangeFE_`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/Initiate_test_1.F90)
+!
+! See also: [[OneDimBasisOpt_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate( &
@@ -192,16 +222,12 @@ INTERFACE
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
     !! Finite element object
     CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! Continuity or Conformity of basis function.
-    !! This parameter is used to determine the nodal coordinates of
-    !! reference element, when xij is not present.
-    !! If xij is present then this parameter is ignored
-    !! H1* (default), HDiv, HCurl, DG
+    !! Continuity or conformity of the basis function.
+    !! The routine uses it to choose the reference element domain.
+    !! H1, HDiv, HCurl, DG
     CHARACTER(*), INTENT(IN) :: baseInterpolation
-    !! Basis function family used for interpolation.
-    !! This parameter is used to determine the nodal coordinates of
-    !! reference element, when xij is not present.
-    !! If xij is present then this parameter is ignored
+    !! Basis function family for interpolation.
+    !! The routine uses it to choose the reference element domain.
     !! LagrangeInterpolation, LagrangePolynomial
     !! SerendipityInterpolation, SerendipityPolynomial
     !! HierarchyInterpolation, HierarchyPolynomial
@@ -211,9 +237,9 @@ INTERFACE
     !! Finite element type
     !! Default is Scalar, For HDiv and Hcurl it should be Vector
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ipType
-    !! Interpolation point type, It is required when
-    !! baseInterpol is LagrangePolynomial
-    !! Default ipType is Equidistance
+    !! Interpolation point type.
+    !! You must give it when `baseInterpolation` is LagrangePolynomial.
+    !! The default `ipType` is Equidistance.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: basisType
     !! Basis type: Legendre, Lobatto, Ultraspherical,
     !! Jacobi, Monomial
@@ -234,11 +260,11 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
     !! Accuracy of quadrature rule
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: quadratureIsOrder
-    !! If true, then quadratureOrder is used to set the number of
+    !! If true, then `quadratureOrder` sets the size of the rule
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureNips
     !! Number of integration points
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: quadratureIsNips
-    !! If true, then quadratureNips is used to set the number of
+    !! If true, then `quadratureNips` sets the size of the rule
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha
     !! Jacobi parameter for quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta
@@ -259,11 +285,20 @@ END INTERFACE AbstractOneDimFEInitiate
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-22
 ! summary: Initiates an instance of the finite element by copying
+!
+! Copies the state and the options of `obj2` into `obj`.
+! The assignment `obj = obj2` calls this routine.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/Copy_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Copy(obj, obj2)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! The element to initiate
     CLASS(AbstractOneDimFE_), INTENT(IN) :: obj2
+    !! The element to copy
   END SUBROUTINE obj_Copy
 END INTERFACE
 
@@ -272,12 +307,21 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 29 Aug 2022
+! date: 2022-08-29
 ! summary: Deallocate the data
+!
+! Resets the options of `obj` and marks it as not initiated.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/Deallocate_test_1.F90)
+!
+! See also: [[obj_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! The element to reset
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -291,12 +335,24 @@ END INTERFACE AbstractOneDimFEDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-21
-! summary: Returns isInit
+! summary: Returns true if `Initiate` has run on the element
+!
+! Returns the flag `obj%isInit`.
+! It is true after `Initiate` and false after `DEALLOCATE`.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true if `Initiate` has run on `obj`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/IsInitiated_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! The element to test
     LOGICAL(LGT) :: ans
+    !! True if `Initiate` has run on the element
   END FUNCTION obj_IsInitiated
 END INTERFACE
 
@@ -306,11 +362,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary:  Deallocate the vector of NeumannBC_
+! summary:  Deallocate a vector of [[AbstractOneDimFEPointer_]]
+!
+! Deallocates each element that the pointers in `obj` point to.
+! It then nullifies the pointers and deallocates `obj`.
+! The routine skips pointers that are not associated.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
     TYPE(AbstractOneDimFEPointer_), ALLOCATABLE :: obj(:)
+    !! The vector of pointers to deallocate
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE
 
@@ -329,13 +394,28 @@ END INTERFACE DEALLOCATE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-14
 ! summary: Display the content
+!
+! Prints `msg`, then the flag `isInit`.
+! If `isInit` is true, it also prints the options in `obj%opt`.
+!
+! @note
+! The routine accepts `notFull` but does not use it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/Display_test_1.F90)
 
 INTERFACE AbstractOneDimFEDisplay
   MODULE SUBROUTINE obj_Display(obj, msg, unitno, notFull)
     CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
+    !! The element to display
     CHARACTER(*), INTENT(IN) :: msg
+    !! Message printed before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! Unit number of the output
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: notFull
+    !! Not used
   END SUBROUTINE obj_Display
 END INTERFACE AbstractOneDimFEDisplay
 
@@ -344,13 +424,21 @@ END INTERFACE AbstractOneDimFEDisplay
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 20 May 2022
-! summary: Display the contents in mardown format
+! date: 2022-05-20
+! summary: Display the contents in markdown format
+!
+! Should return the contents of `obj` as a markdown string.
+!
+! @warning
+! This routine is not finished. It raises an error when called.
+! @endwarning
 
 INTERFACE
   MODULE FUNCTION obj_MdEncode(obj) RESULT(ans)
     CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
+    !! The element to encode
     TYPE(String) :: ans
+    !! The markdown text
   END FUNCTION obj_MdEncode
 END INTERFACE
 
@@ -359,13 +447,21 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 20 May 2022
+! date: 2022-05-20
 ! summary: Display the reference elements in react components
+!
+! Should return the contents of `obj` as react components.
+!
+! @warning
+! This routine is not finished. It raises an error when called.
+! @endwarning
 
 INTERFACE
   MODULE FUNCTION obj_ReactEncode(obj) RESULT(ans)
     CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
+    !! The element to encode
     TYPE(String) :: ans
+    !! The react text
   END FUNCTION obj_ReactEncode
 END INTERFACE
 
@@ -374,8 +470,23 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
+! date: 2022-08-27
 ! summary: Set the parameters
+!
+! Sets the parameters you pass and leaves the others unchanged.
+! Every argument except `obj` is optional.
+! The routine passes the arguments to the `SetParam` method of `obj%opt`.
+!
+! @note
+! This routine does not change `tdof` when you change `order`.
+! Use [[obj_SetOrder]] to change the order.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/SetParam_test_1.F90)
+!
+! See also: [[obj_GetParam]], [[obj_SetOrder]], [[OneDimBasisOpt_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetParam( &
@@ -406,7 +517,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: refElemDomain
     !! Domain of reference element
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: firstCall
-    !!
+    !! If true, the routine builds the shape functions from scratch
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType
     !! Quadrature type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
@@ -420,7 +531,9 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda
     !! Ultraspherical parameter for quadrature
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: dofType
+    !! Degree of freedom type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: transformType
+    !! Transformation type, from reference element to physical element
   END SUBROUTINE obj_SetParam
 END INTERFACE
 
@@ -430,14 +543,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-07-12
-! summary:  This routine set order in the already initiated AbstractOneDimFE_
+! summary: Set the order of the element
+!
+! Sets the order of the basis functions in `obj%opt`.
+! It also updates the number of degrees of freedom and makes the next
+! evaluation of the shape functions start afresh.
+!
+! @note
+! This routine does not change the quadrature rule.
+! Call [[obj_SetQuadratureOrder]] if the rule must follow the new order.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/SetOrder_test_1.F90)
+!
+! See also: [[obj_SetParam]], [[OneDimBasisOpt_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetOrder(obj, order)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
-    !! abstract finite element
+    !! The element
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! Order of the basis functions
   END SUBROUTINE obj_SetOrder
 END INTERFACE
 
@@ -447,14 +575,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-21
-! summary: Set quadrature order
+! summary: Set the order of the quadrature rule
+!
+! Sets the order of the quadrature rule in `obj%opt`.
+! The rule for a spectral Lagrange element may ignore `order`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/SetQuadratureOrder_test_1.F90)
+!
+! See also: [[obj_SetQuadratureType]], [[obj_SetOrder]],
+! [[OneDimBasisOpt_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetQuadratureOrder(obj, order)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
-    !! abstract finite element
+    !! The element
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! Order of the quadrature rule
   END SUBROUTINE obj_SetQuadratureOrder
 END INTERFACE
 
@@ -464,17 +602,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-21
-! summary: Set quadrature order
+! summary: Set the type of the quadrature rule
+!
+! Sets the type of the quadrature rule in `obj%opt`.
+! You can also set the Jacobi or ultraspherical parameters of the rule.
+! The rule for a spectral Lagrange element may ignore `quadratureType`.
+!
+! @note
+! The type `AbstractOneDimFE_` has no binding for this routine, and the
+! module does not make it public. So no code outside the module can
+! call it yet.
+! @endnote
+!
+! See also: [[obj_SetQuadratureOrder]], [[obj_SetParam]],
+! [[OneDimBasisOpt_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetQuadratureType( &
     obj, quadratureType, alpha, beta, lambda)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
-    !! abstract finite element
+    !! The element
     INTEGER(I4B), INTENT(IN) :: quadratureType
-    !! quadrature type
+    !! Quadrature type
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha, beta, lambda
-    !! parameters for jacobi and ultraspherical parameters
+    !! `alpha` and `beta` are Jacobi parameters of the quadrature rule.
+    !! `lambda` is the ultraspherical parameter.
   END SUBROUTINE obj_SetQuadratureType
 END INTERFACE
 
@@ -484,36 +636,57 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-02
-! summary: Get time dof value for a constant function
+! summary: Get the time dof values of the constant function 1
+!
+! Computes the degrees of freedom of the constant function `1` on a
+! time element.
+! The routine projects the function onto the basis functions of the
+! element in the L2 sense.
+!
+! If `onlyFaceBubble` is true, the routine subtracts the linear
+! interpolation of the vertex values first.
+! It then returns the dofs of the interior (bubble) functions alone.
+! Otherwise it returns the dofs of all basis functions.
+!
+! @note
+! The routine does not use `times` and `icompo`.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|AbstractOneDimFE/examples/GetTimeDOFValue_test_2.F90)
+!
+! See also: [[obj_GetTimeDOFValueFromSTFunction]],
+! [[obj_GetDOFValueFromConstant]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetTimeDOFValueFromConstant( &
     obj, elemsd, times, ans, tsize, massMat, ipiv, funcValue, &
     onlyFaceBubble, icompo)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
-    !! Abstract finite elemenet
+    !! The element
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
-    !! element shape function defined inside the cell
+    !! Time element shape data
     REAL(DFP), INTENT(IN) :: times(:)
-    !! nodal coordinates of reference element
+    !! Time coordinates of the two vertices. The routine does not use it.
     REAL(DFP), INTENT(INOUT) :: ans(:)
-    !! nodal coordinates of interpolation points
+    !! The dof values. The routine writes `ans(1:tsize)`.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! data written in xij
+    !! Number of values written in `ans`
     REAL(DFP), INTENT(INOUT) :: massMat(:, :)
-    !! mass matrix
+    !! Work array for the mass matrix.
+    !! Its size should be at least `elemsd%nns` by `elemsd%nns`.
     INTEGER(I4B), INTENT(INOUT) :: ipiv(:)
-    !! pivot indices for LU decomposition of mass matrix
+    !! Work array for the pivot indices of the LU decomposition.
+    !! Its size should be at least `elemsd%nns`.
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
-    !! function values at quadrature points will be stored here
-    !! used internally, size should be atleast elemsd%nips
+    !! Work array for the function values at the quadrature points.
+    !! Its size should be at least `elemsd%nips`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
-    !! if true then we include only face bubble, that is,
-    !! only include internal face bubble.
+    !! If true, return the dofs of the interior functions alone.
+    !! You should pass it, because the routine reads it without checking.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
-    !! tVertices are needed when onlyFaceBubble is true
-    !! tVertices are total number of vertex degree of
-    !! freedom
+    !! Not used
   END SUBROUTINE obj_GetTimeDOFValueFromConstant
 END INTERFACE
 
@@ -523,39 +696,67 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-01
-! summary: Get time degree of freedom values from space-time function
+! summary: Get the time dof values of a space-time function
+!
+! Computes the degrees of freedom of a space-time function on a time
+! element, at the fixed space point `x`.
+! The routine projects the function onto the basis functions of the
+! element in the L2 sense.
+!
+! The function `func` takes four arguments.
+! The first `nsd` of them are the coordinates in `x`.
+! The fourth is the time.
+!
+! If `onlyFaceBubble` is true, the routine subtracts the linear
+! interpolation of the vertex values first.
+! It then returns the dofs of the interior (bubble) functions alone.
+! Otherwise it returns the dofs of all basis functions.
+!
+! @note
+! The routine does not use `icompo`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetTimeDOFValue_test_1.F90)
+!
+! See also: [[obj_GetTimeDOFValueFromConstant]],
+! [[obj_GetDOFValueFromTimeFunction]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetTimeDOFValueFromSTFunction( &
     obj, elemsd, x, nsd, times, func, ans, tsize, massMat, ipiv, funcValue, &
     onlyFaceBubble, icompo)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! The element
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
-    !! time element shape data
+    !! Time element shape data
     REAL(DFP), INTENT(IN) :: x(:)
-    !! a space point coordinate
+    !! Coordinates of the space point.
+    !! The routine reads `x(1:nsd)`.
     INTEGER(I4B), INTENT(IN) :: nsd
-    !! number of space dimensions
+    !! Number of space dimensions
     REAL(DFP), INTENT(IN) :: times(:)
-    !! time element coordinates
+    !! Time coordinates of the two vertices, `[t1, t2]`
     TYPE(UserFunction_), INTENT(INOUT) :: func
-    !! user defined functions quadrature values of function
-    !! It should be space-time function with 4 argumnets
+    !! Space-time function with four arguments
     REAL(DFP), INTENT(INOUT) :: ans(:)
-    !! returned dof values
+    !! The dof values. The routine writes `ans(1:tsize)`.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! total size of returned dof values
+    !! Number of values written in `ans`
     REAL(DFP), INTENT(INOUT) :: massMat(:, :)
-    !! mass matrix used internally
-    !! size should be atleast elemsd%nns x elemsd%nns
+    !! Work array for the mass matrix.
+    !! Its size should be at least `elemsd%nns` by `elemsd%nns`.
     INTEGER(I4B), INTENT(OUT) :: ipiv(:)
-    !! size should be atleast elemsd%nns
+    !! Work array for the pivot indices of the LU decomposition.
+    !! Its size should be at least `elemsd%nns`.
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
-    !! function values at quadrature points will be stored here
-    !! used internally, size should be atleast elemsd%nips
+    !! Work array for the function values at the quadrature points.
+    !! Its size should be at least `elemsd%nips`.
     LOGICAL(LGT), INTENT(IN) :: onlyFaceBubble
-    !! if true then only inside dof are returned
+    !! If true, return the dofs of the interior functions alone
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
+    !! Not used
   END SUBROUTINE obj_GetTimeDOFValueFromSTFunction
 END INTERFACE
 
@@ -565,36 +766,61 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-02
-! summary: Get time dof value for a constant function
+! summary: Get the dof values of the constant function 1
+!
+! Computes the degrees of freedom of the constant function `1` on the
+! element.
+! The routine projects the function onto the basis functions of the
+! element in the L2 sense.
+!
+! If `onlyFaceBubble` is true, the routine returns the dofs of the
+! interior (bubble) functions alone.
+! Otherwise it returns the dofs of all basis functions.
+!
+! @note
+! The routine does not use `times` and `icompo`.
+! @endnote
+!
+! @note
+! The routine never subtracts the vertex interpolation.
+! This differs from [[obj_GetTimeDOFValueFromConstant]].
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetDOFValueFromConstant_test_1.F90)
+!
+! See also: [[obj_GetTimeDOFValueFromConstant]],
+! [[obj_GetDOFValueFromSpaceFunction]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetDOFValueFromConstant( &
     obj, elemsd, times, ans, tsize, massMat, ipiv, funcValue, &
     onlyFaceBubble, icompo)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
-    !! Abstract finite elemenet
+    !! The element
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
-    !! element shape function defined inside the cell
+    !! Element shape data
     REAL(DFP), INTENT(IN) :: times(:)
-    !! nodal coordinates of reference element
+    !! Not used
     REAL(DFP), INTENT(INOUT) :: ans(:)
-    !! nodal coordinates of interpolation points
+    !! The dof values. The routine writes `ans(1:tsize)`.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! data written in xij
+    !! Number of values written in `ans`
     REAL(DFP), INTENT(INOUT) :: massMat(:, :)
-    !! mass matrix
+    !! Work array for the mass matrix.
+    !! Its size should be at least `elemsd%nns` by `elemsd%nns`.
     INTEGER(I4B), INTENT(INOUT) :: ipiv(:)
-    !! pivot indices for LU decomposition of mass matrix
+    !! Work array for the pivot indices of the LU decomposition.
+    !! Its size should be at least `elemsd%nns`.
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
-    !! function values at quadrature points will be stored here
-    !! used internally, size should be atleast elemsd%nips
+    !! Work array for the function values at the quadrature points.
+    !! Its size should be at least `elemsd%nips`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
-    !! if true then we include only face bubble, that is,
-    !! only include internal face bubble.
+    !! If true, return the dofs of the interior functions alone.
+    !! You should pass it, because the routine reads it without checking.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
-    !! tVertices are needed when onlyFaceBubble is true
-    !! tVertices are total number of vertex degree of
-    !! freedom
+    !! Not used
   END SUBROUTINE obj_GetDOFValueFromConstant
 END INTERFACE
 
@@ -604,34 +830,56 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-01
-! summary: Get time degree of freedom values from space-time function
+! summary: Get the dof values of a function of space
+!
+! Computes the degrees of freedom of a function of one space variable
+! on the element.
+! The function `func` takes one argument, the space coordinate.
+!
+! If `onlyFaceBubble` is true, the routine subtracts the linear
+! interpolation of the vertex values first.
+! It then returns the dofs of the interior (bubble) functions alone.
+!
+! If `onlyFaceBubble` is false, the routine returns the vertex values
+! first, in `ans(1:2)`.
+! Then it adds the dofs of the interior functions, if the element has
+! any.
+! These come from the L2 projection of the function.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetDOFValueFromSpaceFunction_test_1.F90)
+!
+! See also: [[obj_GetDOFValueFromTimeFunction]],
+! [[obj_GetDOFValueFromConstant]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetDOFValueFromSpaceFunction( &
     obj, elemsd, x, func, ans, tsize, massMat, ipiv, funcValue, &
     onlyFaceBubble)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! The element
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
-    !! space element shape data
+    !! Space element shape data
     REAL(DFP), INTENT(IN) :: x(:)
-    !! These are nodal coordinates of vertices of elements
-    !! We only have two vertices
+    !! Coordinates of the two vertices of the element, `[x1, x2]`
     TYPE(UserFunction_), INTENT(INOUT) :: func
-    !! User defined function of space, it should have 1 argument
+    !! Function of space with one argument
     REAL(DFP), INTENT(INOUT) :: ans(:)
-    !! returned dof values
+    !! The dof values. The routine writes `ans(1:tsize)`.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! total size of returned dof values
+    !! Number of values written in `ans`
     REAL(DFP), INTENT(INOUT) :: massMat(:, :)
-    !! mass matrix used internally
-    !! size should be atleast elemsd%nns x elemsd%nns
+    !! Work array for the mass matrix.
+    !! Its size should be at least `elemsd%nns` by `elemsd%nns`.
     INTEGER(I4B), INTENT(OUT) :: ipiv(:)
-    !! size should be atleast elemsd%nns
+    !! Work array for the pivot indices of the LU decomposition.
+    !! Its size should be at least `elemsd%nns`.
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
-    !! function values at quadrature points will be stored here
-    !! used internally, size should be atleast elemsd%nips
+    !! Work array for the function values at the quadrature points.
+    !! Its size should be at least `elemsd%nips`.
     LOGICAL(LGT), INTENT(IN) :: onlyFaceBubble
-    !! if true then only inside dof are returned
+    !! If true, return the dofs of the interior functions alone
   END SUBROUTINE obj_GetDOFValueFromSpaceFunction
 END INTERFACE
 
@@ -641,34 +889,56 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-01
-! summary: Get time degree of freedom values from space-time function
+! summary: Get the dof values of a function of time
+!
+! Computes the degrees of freedom of a function of time on a time
+! element.
+! The function `func` takes one argument, the time.
+!
+! If `onlyFaceBubble` is true, the routine subtracts the linear
+! interpolation of the vertex values first.
+! It then returns the dofs of the interior (bubble) functions alone.
+!
+! If `onlyFaceBubble` is false, the routine returns the vertex values
+! first, in `ans(1:2)`.
+! Then it adds the dofs of the interior functions, if the element has
+! any.
+! These come from the L2 projection of the function.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetDOFValueFromTimeFunction_test_1.F90)
+!
+! See also: [[obj_GetDOFValueFromSpaceFunction]],
+! [[obj_GetTimeDOFValueFromSTFunction]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetDOFValueFromTimeFunction( &
     obj, elemsd, times, func, ans, tsize, massMat, ipiv, funcValue, &
     onlyFaceBubble)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! The element
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
-    !! time element shape data
+    !! Time element shape data
     REAL(DFP), INTENT(IN) :: times(:)
-    !! These are nodal coordinates of vertices of time elements
-    !! We only have two vertices, [t1, t2]
+    !! Time coordinates of the two vertices, `[t1, t2]`
     TYPE(UserFunction_), INTENT(INOUT) :: func
-    !! User defined function of time, it should have 1 argument
+    !! Function of time with one argument
     REAL(DFP), INTENT(INOUT) :: ans(:)
-    !! returned dof values
+    !! The dof values. The routine writes `ans(1:tsize)`.
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! total size of returned dof values
+    !! Number of values written in `ans`
     REAL(DFP), INTENT(INOUT) :: massMat(:, :)
-    !! mass matrix used internally
-    !! size should be atleast elemsd%nns x elemsd%nns
+    !! Work array for the mass matrix.
+    !! Its size should be at least `elemsd%nns` by `elemsd%nns`.
     INTEGER(I4B), INTENT(OUT) :: ipiv(:)
-    !! size should be atleast elemsd%nns
+    !! Work array for the pivot indices of the LU decomposition.
+    !! Its size should be at least `elemsd%nns`.
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
-    !! function values at quadrature points will be stored here
-    !! used internally, size should be atleast elemsd%nips
+    !! Work array for the function values at the quadrature points.
+    !! Its size should be at least `elemsd%nips`.
     LOGICAL(LGT), INTENT(IN) :: onlyFaceBubble
-    !! if true then only inside dof are returned
+    !! If true, return the dofs of the interior functions alone
   END SUBROUTINE obj_GetDOFValueFromTimeFunction
 END INTERFACE
 
@@ -677,8 +947,23 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
+! date: 2022-08-27
 ! summary: Get the parameters
+!
+! Returns the values of the parameters you ask for.
+! Every argument except `obj` is optional.
+! The routine fills the arguments you pass and leaves the rest alone.
+! Most values come from `obj%opt`.
+!
+! @note
+! The routine accepts `quadratureNips` but never sets it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetParam_test_1.F90)
+!
+! See also: [[obj_SetParam]], [[OneDimBasisOpt_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetParam( &
@@ -688,7 +973,7 @@ INTERFACE
     quadratureAlpha, quadratureBeta, quadratureLambda, dofType, &
     transformType)
     CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
-    !! Abstract one dimenstional finite element
+    !! The element
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: order
     !! order of element (isotropic order)
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: fetype
@@ -710,9 +995,9 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: refElemDomain
     !! Domain of reference element
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: firstCall
-    !!
+    !! If true, the next call builds the shape functions from scratch
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isInitiated
-    !! Returns isInitiated
+    !! True if `Initiate` has run on the element
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: quadratureType
     !! Quadrature type
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: quadratureOrder
@@ -726,7 +1011,9 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(OUT) :: quadratureLambda
     !! Ultraspherical parameter for quadrature
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: dofType
+    !! Degree of freedom type
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: transformType
+    !! Transformation type, from reference element to physical element
   END SUBROUTINE obj_GetParam
 END INTERFACE
 
@@ -736,13 +1023,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-08-15
-! summary:  Get local element shape data shape data
+! summary:  Get the shape data of the reference element
+!
+! Computes the shape functions and their derivatives on the reference
+! element. It uses the points of `quad` and stores the result in
+! `elemsd`.
+!
+! @note
+! A child class must override this routine. In debug builds, the
+! version in this class raises an error.
+! @endnote
+!
+! See also: [[obj_GetLocalFacetElemShapeData]],
+! [[obj_GetGlobalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! Finite element
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Shape data on the reference element
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
+    !! Quadrature points for the shape data
   END SUBROUTINE obj_GetLocalElemShapeData
 END INTERFACE
 
@@ -752,12 +1054,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-08-15
-! summary:  Get local element shape data shape data in cell and facet
+! summary:  Get the shape data at the two end points of the element
+!
+! Computes the shape data on the reference element. It evaluates the
+! data at the two end points. These end points are the facets of a
+! line element.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetLocalFacetElemShapeData_test_1.F90)
+!
+! See also: [[obj_GetLocalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetLocalFacetElemShapeData(obj, elemsd)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! Finite element
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Shape data at the two end points
   END SUBROUTINE obj_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -767,24 +1081,38 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-08-15
-! summary:  Get Global element shape data shape data
+! summary:  Get the shape data on the physical element
+!
+! Converts the local shape data in `elemsd` to shape data on the
+! physical element. It uses the nodal coordinates `xij` and the
+! geometry shape functions in `geoelemsd`.
+!
+! @note
+! Call [[obj_GetLocalElemShapeData]] for `elemsd` and `geoelemsd`
+! first. Both must use the same quadrature points.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetGlobalElemShapeData_test_1.F90)
+!
+! See also: [[obj_GetGlobalElemShapeData2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetGlobalElemShapeData(obj, elemsd, xij, geoelemsd)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
-    !! Abstract finite element
+    !! Finite element
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! shape function data
+    !! Shape data. On input it holds the local data. On output it
+    !! holds the data on the physical element.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! nodal coordinates of element
-    !! The number of rows in xij should be same as the spatial dimension
-    !! The number of columns should be same as the number of nodes
-    !! present in the reference element in geoElemsd.
+    !! Nodal coordinates of the element.
+    !! The number of rows is at least the spatial dimension.
+    !! The number of columns is at least the number of nodes of the
+    !! geometry element in `geoelemsd`.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! shape function data for geometry which contains local shape function
-    !! data. If not present then the local shape function in elemsd
-    !! will be used for geometry. This means we are dealing with
-    !! isoparametric shape functions.
+    !! Local shape data of the geometry.
+    !! The routine reads it and does not change it.
   END SUBROUTINE obj_GetGlobalElemShapeData
 END INTERFACE
 
@@ -794,30 +1122,49 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-08-15
-! summary:  Get Global element shape data shape data
+! summary:  Get the shape data on the physical element in one call
+!
+! Builds the shape data of the element and of its geometry. Then it
+! converts them to shape data on the physical element.
+!
+! 1. It gets the quadrature points, unless `doNotInitQuad` is true.
+! 2. It computes the geometry shape data in `geoelemsd` with order 1.
+! 3. It computes the local shape data in `elemsd` with the order of
+!    the element.
+! 4. It converts `elemsd` to the physical element using `xij`.
+!
+! @note
+! The order of the element is the same after the call.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetGlobalElemShapeData2_test_1.F90)
+!
+! See also: [[obj_GetGlobalElemShapeData]],
+! [[obj_GetGlobalTimeElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetGlobalElemShapeData2( &
     obj, elemsd, xij, geoelemsd, quad, doNotInitQuad)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
-    !! Abstract finite element
+    !! Finite element
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! time shape function data
+    !! Shape data on the physical element
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! nodal coordinates of element
-    !! The number of rows in xij should be same as the spatial dimension
-    !! The number of columns should be same as the number of nodes
-    !! present in the reference element in geoElemsd.
+    !! Nodal coordinates of the element.
+    !! The number of rows is at least the spatial dimension.
+    !! The number of columns is at least the number of nodes of the
+    !! geometry element.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Shape function data for geometry which contains local shape function
-    !! data. This will be constructed inside the routine
+    !! Local shape data of the geometry.
+    !! The routine builds it.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! time quadrature points, this will be constructed inside
-    !! the routine
+    !! Quadrature points.
+    !! The routine builds them, unless `doNotInitQuad` is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: doNotInitQuad
-    !! If doNotInitQuad is true then we skip initiating the quad
-    !! In this case quad is given.
-    !! Default value of doNotInitQuad is false.
+    !! If true, the routine uses the given `quad` and does not build it.
+    !! Default is false.
   END SUBROUTINE obj_GetGlobalElemShapeData2
 END INTERFACE
 
@@ -827,27 +1174,48 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-08-15
-! summary:  Get Global element shape data shape data
+! summary:  Get the shape data of a time element
+!
+! Builds the shape data of a one-dimensional time element. The element
+! lies between two times. The routine converts the local shape data to
+! shape data on that time interval.
+!
+! 1. It gets the quadrature points, unless `doNotInitQuad` is true.
+! 2. It computes the geometry shape data in `geoelemsd` with order 1.
+! 3. It computes the local shape data in `elemsd` with the order of
+!    the element.
+! 4. It converts `elemsd` to the time interval `times(1:2)`.
+!
+! @note
+! The order of the element is the same after the call.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetGlobalTimeElemShapeData_test_1.F90)
+!
+! See also: [[obj_GetGlobalTimeFacetElemShapeData]],
+! [[obj_GetGlobalElemShapeData2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetGlobalTimeElemShapeData( &
     obj, elemsd, times, geoelemsd, quad, doNotInitQuad)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
-    !! Abstract finite element
+    !! Finite element
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! time shape function data
+    !! Shape data on the time element
     REAL(DFP), INTENT(IN) :: times(:)
-    !! time coordinates of time element
+    !! Start and end time of the element.
+    !! The routine uses `times(1:2)`.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Shape function data for geometry which contains local shape function
-    !! data. This will be constructed inside the routine
+    !! Local shape data of the geometry.
+    !! The routine builds it.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! time quadrature points, this will be constructed inside
-    !! the routine
+    !! Quadrature points.
+    !! The routine builds them, unless `doNotInitQuad` is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: doNotInitQuad
-    !! If doNotInitQuad is true then we skip initiating the quad
-    !! In this case quad is given.
-    !! Default value of doNotInitQuad is false.
+    !! If true, the routine uses the given `quad` and does not build it.
+    !! Default is false.
   END SUBROUTINE obj_GetGlobalTimeElemShapeData
 END INTERFACE
 
@@ -857,20 +1225,41 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-08-15
-! summary:  Get Global element shape data shape data
+! summary:  Get the shape data at the two end times of a time element
+!
+! Builds the shape data of a time element at its two end points.
+! These end points are the facets of the element.
+!
+! 1. It uses the end points of the reference element as quadrature
+!    points.
+! 2. It computes the geometry shape data in `geoelemsd` with order 1.
+! 3. It computes the local shape data in `elemsd` with the order of
+!    the element.
+! 4. It converts `elemsd` to the time interval `times(1:2)`.
+!
+! @note
+! The order of the element is the same after the call.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetGlobalTimeFacetElemShapeData_test_1.F90)
+!
+! See also: [[obj_GetGlobalTimeElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetGlobalTimeFacetElemShapeData( &
     obj, elemsd, times, geoelemsd)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
-    !! Abstract finite element
+    !! Finite element
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! time shape function data
+    !! Shape data at the two end times
     REAL(DFP), INTENT(IN) :: times(:)
-    !! time coordinates of time element
+    !! Start and end time of the element.
+    !! The routine uses `times(1:2)`.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Shape function data for geometry which contains local shape function
-    !! data. This will be constructed inside the routine
+    !! Local shape data of the geometry.
+    !! The routine builds it.
   END SUBROUTINE obj_GetGlobalTimeFacetElemShapeData
 END INTERFACE
 
@@ -881,10 +1270,20 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-19
 ! summary: Get the quadrature points for the finite element
+!
+! Returns the quadrature points that follow from the quadrature
+! options of the element.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetQuadraturePoints_test_1.F90)
+!
+! See also: [[obj_GetQuadratureOrder]], [[obj_GetTotalQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetQuadraturePoints(obj, quad)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! Finite element
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
     !! Quadrature points
   END SUBROUTINE obj_GetQuadraturePoints
@@ -896,12 +1295,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-19
-! summary: Get the quadrature Order for the finite element
+! summary: Get the quadrature order for the finite element
+!
+! Returns the order of the quadrature rule of the element.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetQuadratureOrder_test_1.F90)
+!
+! See also: [[obj_GetQuadraturePoints]], [[obj_SetQuadratureOrder]]
 
 INTERFACE
   MODULE FUNCTION obj_GetQuadratureOrder(obj) RESULT(ans)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! Finite element
     INTEGER(I4B) :: ans
+    !! Order of the quadrature rule
   END FUNCTION obj_GetQuadratureOrder
 END INTERFACE
 
@@ -911,13 +1320,33 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2026-05-14
-! summary:  Get Interpolation points valid for lagrange
+! summary:  Get the interpolation points of a Lagrange element
+!
+! Copies the interpolation points of the element into `xij`.
+! Each column holds one point.
+! The vertices come first, then the internal points.
+!
+! @note
+! Call a routine that builds the local shape data first, for example
+! [[obj_GetLocalElemShapeData]]. Before that call, the element holds
+! no points.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetInterpolationPoints_test_1.F90)
+!
+! See also: [[obj_GetLocalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetInterpolationPoints(obj, xij, nrow, ncol)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! Finite element
     REAL(DFP), INTENT(INOUT) :: xij(:, :)
+    !! Interpolation points.
+    !! It must hold at least `nrow` rows and `ncol` columns.
     INTEGER(I4B), INTENT(INOUT) :: nrow, ncol
+    !! Number of rows and columns written to `xij`
   END SUBROUTINE obj_GetInterpolationPoints
 END INTERFACE
 
@@ -927,12 +1356,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-21
-! summary:  Get base interpolation
+! summary:  Get the interpolation family of the basis functions
+!
+! Returns the four-letter interpolation code of the element.
+! For example, `"LAGR"` stands for Lagrange.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetBaseInterpolation_test_1.F90)
+!
+! See also: [[obj_GetBaseContinuity]]
 
 INTERFACE
   MODULE FUNCTION obj_GetBaseInterpolation(obj) RESULT(ans)
     CLASS(AbstractOneDimFE_), INTENT(in) :: obj
+    !! Finite element
     CHARACTER(4) :: ans
+    !! Interpolation code in upper case
   END FUNCTION obj_GetBaseInterpolation
 END INTERFACE
 
@@ -942,12 +1382,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-21
-! summary:  Get base continuity
+! summary:  Get the continuity of the basis functions
+!
+! Returns the two-letter continuity code of the element.
+! The code is one of `"H1"`, `"HC"`, `"HD"` or `"DG"`, in upper case.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetBaseContinuity_test_1.F90)
+!
+! See also: [[obj_GetBaseInterpolation]]
 
 INTERFACE
   MODULE FUNCTION obj_GetBaseContinuity(obj) RESULT(ans)
     CLASS(AbstractOneDimFE_), INTENT(in) :: obj
+    !! Finite element
     CHARACTER(2) :: ans
+    !! Continuity code in upper case
   END FUNCTION obj_GetBaseContinuity
 END INTERFACE
 
@@ -958,11 +1409,21 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-24
 ! summary:  Get the order of the finite element
+!
+! Returns the order of the basis functions of the element.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetOrder_test_1.F90)
+!
+! See also: [[obj_SetOrder]]
 
 INTERFACE
   MODULE FUNCTION obj_GetOrder(obj) RESULT(ans)
     CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
+    !! Finite element
     INTEGER(I4B) :: ans
+    !! Order of the basis functions
   END FUNCTION obj_GetOrder
 END INTERFACE
 
@@ -973,11 +1434,21 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-21
 ! summary: Get total number of quadrature points
+!
+! Returns the number of points of the quadrature rule of the element.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/GetTotalQuadraturePoints_test_1.F90)
+!
+! See also: [[obj_GetQuadraturePoints]], [[obj_GetQuadratureOrder]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalQuadraturePoints(obj) RESULT(ans)
     CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
+    !! Finite element
     INTEGER(I4B) :: ans
+    !! Number of quadrature points
   END FUNCTION obj_GetTotalQuadraturePoints
 END INTERFACE
 
@@ -987,12 +1458,25 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate param from the toml file
+! summary:  Initiate the element from a toml table
+!
+! Initiates `obj` with the options read from `table`.
+! It first removes any earlier content of `obj`.
+! The keys are the keys of `OneDimBasisOpt_`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/ImportFromToml_test_1.F90)
+!   reads the table `fe` of `ImportFromToml_test_1.toml`
+!
+! See also: [[obj_ImportFromToml2]], [[OneDimBasisOpt_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! Finite element
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! Toml table that holds the keys
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -1002,16 +1486,38 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate kernel from the toml file
+! summary:  Initiate the element from a toml file
+!
+! Reads the toml file, finds the table named `tomlName` and initiates
+! `obj` from it.
+! Give the file as `afile` or as `filename`.
+! The keys are the same as for [[obj_ImportFromToml1]].
+!
+! @note
+! In debug builds the routine raises an error when the table is
+! missing. Release builds do not check.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|AbstractOneDimFE/examples/ImportFromToml_test_2.F90)
+!   reads the table `fe` of `ImportFromToml_test_1.toml`
+!
+! See also: [[obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, &
                                         filename, printToml)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    !! Finite element
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! Name of the table to read
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! Open toml file
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! Name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! Not used by this routine
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

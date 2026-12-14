@@ -1,0 +1,25 @@
+# Input for ImportFromToml_test_1.F90 and
+# GmshCurveLoopImportFromToml_test_1.F90
+
+# a curve loop with all keys, curves given by "line"
+[loop1]
+id = 2
+line = [1, 2, 3, 4]
+reorient = true
+
+# a curve loop with curves given by "curve", default id and reorient
+[loop2]
+curve = [5, -6, 7]
+
+# a vector of curve loops
+[[curveLoop]]
+id = 1
+line = [1, 2, 3, 4]
+
+[[curveLoop]]
+id = 2
+curve = [5, 6]
+reorient = true
+
+[[curveLoop]]
+line = [8, 9, 10]

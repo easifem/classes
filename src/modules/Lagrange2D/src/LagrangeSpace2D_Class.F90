@@ -33,19 +33,34 @@ PRIVATE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary: Lagrange space are defined
+! date: 2022-08-27
+! summary: Space of Lagrange polynomials in two variables
 !
-!{!pages/LagrangeSpace2D_.md!}
+! This type holds the Lagrange basis of one element. The basis has one
+! polynomial for each interpolation point. Each polynomial is a
+! `Lagrange2D_`. It is 1 at its own point and 0 at the other points.
+!
+! The type extends `AbstractPolynomialSpace2D_`, which stores the order of
+! the space. Call `Initiate` to build the basis and `Deallocate` to free it.
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/LagrangeSpace2D_test_1.F90)
+!
+! See also: [[LagrangeSpace2D_:Initiate]], [[LagrangeSpace2D]]
 
 TYPE, EXTENDS(AbstractPolynomialSpace2D_) :: LagrangeSpace2D_
   PRIVATE
   TYPE(Lagrange2D_), ALLOCATABLE :: x(:)
+  !! the Lagrange polynomials, one for each interpolation point
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => func_Initiate
+  !! builds the Lagrange basis from the interpolation points
   PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => func_Deallocate
+  !! frees the basis and resets the order
   PROCEDURE, PUBLIC, PASS(obj) :: Display => func_Display
+  !! prints the space
   FINAL :: func_Final
 END TYPE LagrangeSpace2D_
 
@@ -55,8 +70,18 @@ PUBLIC :: LagrangeSpace2D_
 !                                                    LagrangeSpace2DPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Wrapper of a pointer to `LagrangeSpace2D_`
+!
+! Use this type to build arrays of pointers to `LagrangeSpace2D_`.
+! The pointer `ptr` is null by default.
+!
+! See also: [[LagrangeSpace2D_]]
+
 TYPE :: LagrangeSpace2DPointer_
   CLASS(LagrangeSpace2D_), POINTER :: ptr => NULL()
+  !! pointer to a Lagrange space
 END TYPE LagrangeSpace2DPointer_
 
 PUBLIC :: LagrangeSpace2DPointer_
@@ -66,23 +91,42 @@ PUBLIC :: LagrangeSpace2DPointer_
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary: Initiate the Lagrangee space
+! date: 2022-08-27
+! summary: Build the Lagrange space from the interpolation points
+!
+! This routine builds one Lagrange polynomial for each point in `x`.
+! It sets the order of the space to `order`.
+!
+! The routine does the following.
+!
+! 1. Builds the Vandermonde matrix of the points.
+! 2. Inverts it with an LU decomposition.
+! 3. Builds each polynomial from one column of the inverse.
+!
+! @note
+! Call `Deallocate` first if `obj` is already initiated.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Initiate_test_1.F90)
+!
+! See also: [[LagrangeSpace2D]], [[LagrangeSpace2D_Pointer]]
 
 INTERFACE
   MODULE SUBROUTINE func_Initiate(obj, x, order, varname1, varname2, elemType)
     CLASS(LagrangeSpace2D_), INTENT(INOUT) :: obj
-    !!
+    !! the Lagrange space to build
     REAL(DFP), INTENT(IN) :: x(:, :)
-    !! points
+    !! interpolation points, one point per column
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! element type
+    !! element type, `Triangle` or `Quadrangle`
   END SUBROUTINE func_Initiate
 END INTERFACE
 
@@ -90,25 +134,34 @@ END INTERFACE
 !                                                    LagrangeSpace2D@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 Aug 2022
-! summary: Constructor for lagrange basis of first kind
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-27
+! summary: Return the Lagrange space of the given points
+!
+! This function returns a `LagrangeSpace2D_` with one Lagrange polynomial
+! for each point in `x`. It works like `Initiate`.
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/LagrangeSpace2D_test_1.F90)
+!
+! See also: [[LagrangeSpace2D_:Initiate]]
 
 INTERFACE
   MODULE FUNCTION LagrangeSpace2D1(x, order, varname1, varname2, elemType) &
     & RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:, :)
-    !! points, order = size(x) - 1
+    !! interpolation points, one point per column
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! element type
+    !! element type, `Triangle` or `Quadrangle`
     TYPE(LagrangeSpace2D_) :: ans
-    !! Lagrange basis in 1D
+    !! the Lagrange space
   END FUNCTION LagrangeSpace2D1
 END INTERFACE
 
@@ -122,25 +175,38 @@ PUBLIC :: LagrangeSpace2D
 !                                           LagrangeSpace2D_Pointer@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 4 Aug 2022
-! summary: Constructor for Lagrange basis of first kind
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-04
+! summary: Return a pointer to the Lagrange space of the given points
+!
+! This function allocates a new `LagrangeSpace2D_` and returns a pointer
+! to it. The space has one Lagrange polynomial for each point in `x`.
+!
+! @note
+! The caller owns the returned pointer. Deallocate it when done.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/LagrangeSpace2D_Pointer_test_1.F90)
+!
+! See also: [[LagrangeSpace2D_:Initiate]]
 
 INTERFACE
   MODULE FUNCTION LagrangeSpace2D_Pointer1(x, order, varname1, varname2, &
     & elemType) RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:, :)
-    !! points, order = size(x) - 1
+    !! interpolation points, one point per column
     INTEGER(I4B), INTENT(IN) :: order
-    !! order
+    !! polynomial order
     CHARACTER(LEN=*), INTENT(IN) :: varname1
-    !! variable varname
+    !! name of the first variable, for example "x"
     CHARACTER(LEN=*), INTENT(IN) :: varname2
-    !! variable varname
+    !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
-    !! element type
+    !! element type, `Triangle` or `Quadrangle`
     CLASS(LagrangeSpace2D_), POINTER :: ans
-    !! Lagrange basis in 1D
+    !! pointer to the Lagrange space
   END FUNCTION LagrangeSpace2D_Pointer1
 END INTERFACE
 
@@ -155,12 +221,22 @@ PUBLIC :: LagrangeSpace2D_Pointer
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 4 Aug 2022
-! summary:         Deallocate the object
+! date: 2022-08-04
+! summary: Free the Lagrange space
+!
+! This routine frees every polynomial of the space and resets the order
+! to zero. It is safe to call on a space that is not initiated.
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Deallocate_test_1.F90)
+!
+! See also: [[LagrangeSpace2D_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE func_Deallocate(obj)
     CLASS(LagrangeSpace2D_), INTENT(INOUT) :: obj
+    !! the Lagrange space to free
   END SUBROUTINE func_Deallocate
 END INTERFACE
 
@@ -169,12 +245,18 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 4 Aug 2022
-! summary:         Finalizer for chebyshev space
+! date: 2022-08-04
+! summary: Finalizer of the Lagrange space
+!
+! The compiler calls this routine when a `LagrangeSpace2D_` object goes
+! out of scope. It frees the polynomials of the space, as `Deallocate` does.
+!
+! See also: [[LagrangeSpace2D_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE func_Final(obj)
     TYPE(LagrangeSpace2D_), INTENT(INOUT) :: obj
+    !! the Lagrange space to finalize
   END SUBROUTINE func_Final
 END INTERFACE
 
@@ -182,11 +264,32 @@ END INTERFACE
 !                                                            Display@Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Display the Lagrange space
+!
+! This routine writes the Lagrange space to the screen or to a unit.
+! It writes the order of the space first.
+! If the space holds basis functions, it then writes their total number.
+! After that it writes each basis function as `N(i)=`.
+!
+! @note
+! The text in `msg` is not written at present.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Display_test_1.F90)
+
 INTERFACE
   MODULE SUBROUTINE func_Display(obj, msg, unitno)
     CLASS(LagrangeSpace2D_), INTENT(IN) :: obj
+    !! the Lagrange space to display
     CHARACTER(LEN=*), INTENT(IN) :: msg
+    !! message to show; the routine does not write it at present
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output; if absent, the routine writes to
+    !! the screen
   END SUBROUTINE func_Display
 END INTERFACE
 

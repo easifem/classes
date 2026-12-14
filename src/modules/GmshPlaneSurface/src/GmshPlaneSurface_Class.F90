@@ -40,57 +40,94 @@ INTEGER(I4B), PARAMETER :: innerloopExpandSize = math%two_i
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-25
 ! summary: Gmsh plane surface
+!
+! A plane surface is the area inside an outer loop. Optional inner loops
+! cut holes into it. Each loop is a [[GmshCurveLoop_]].
+!
+! The type stores the outer loop by value. It stores the inner loops as
+! an array of pointers, `innerloops`. The first `innerloopsSize`
+! entries of this array are in use; the others are spare capacity.
+!
+! The id `indx` is the tag of the surface in Gmsh.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/Initiate_test_1.F90)
+! - [test 2](|classes|GmshPlaneSurface/examples/Initiate_test_2.F90)
 
 TYPE :: GmshPlaneSurface_
   PRIVATE
   INTEGER(I4B) :: indx = math%one_i
-  !! surface id
+  !! id of the surface; the default is 1
   LOGICAL(LGT) :: isInnerLoop = math%no
-  !! does inner loop exists
+  !! true if the surface has inner loops
   INTEGER(I4B) :: innerloopsSize = math%zero_i
-  !! size of inner loops
+  !! number of inner loops in use
   INTEGER(I4B) :: innerloopsCapacity = math%zero_i
-  !! capacity of inner loops
+  !! number of inner loops that `innerloops` can hold
   TYPE(GmshCurveLoop_) :: outerloop
-  !! outer loop
+  !! outer boundary loop of the surface
   TYPE(GmshCurveLoopPointer_), ALLOCATABLE :: innerloops(:)
-  !! inner loops inside the plane surface
+  !! pointers to the loops of the holes inside the surface
 
 CONTAINS
 
   !  @Methods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! set the surface from its loops and id
   PROCEDURE, PUBLIC, PASS(obj) :: SetOuterloop => obj_SetOuterloop
+  !! set the outer loop
   PROCEDURE, PUBLIC, PASS(obj) :: SetInnerloops => obj_SetInnerloops
+  !! replace all inner loops
   PROCEDURE, PUBLIC, PASS(obj) :: SetInnerloop => obj_SetInnerloop
+  !! set one inner loop
   PROCEDURE, PUBLIC, PASS(obj) :: AddInnerloop => obj_AddInnerloop
+  !! append an inner loop
   PROCEDURE, PUBLIC, PASS(obj) :: AllocateInnerloops => &
     obj_AllocateInnerloops
+  !! make room for a given number of inner loops
   PROCEDURE, PUBLIC, PASS(obj) :: SetIndx => obj_SetIndx
+  !! set the id of the surface
   PROCEDURE, PUBLIC, PASS(obj) :: GetOuterloop => obj_GetOuterloop
+  !! get a copy of the outer loop
   PROCEDURE, PUBLIC, PASS(obj) :: GetInnerloops => &
     obj_GetInnerloops
+  !! get pointers to all inner loops
   PROCEDURE, PUBLIC, PASS(obj) :: GetInnerloopPointer => &
     obj_GetInnerloopPointer
+  !! get a pointer to one inner loop
   PROCEDURE, PUBLIC, PASS(obj) :: GetIndx => obj_GetIndx
+  !! get the id of the surface
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
+  !! print the surface
 
   ! @TomlMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+  !! read the surface from a toml table
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
+  !! read the surface from a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
+  !! read the surface from toml
 
   ! @GmshMethods
   PROCEDURE, PUBLIC, PASS(obj) :: CreateGmshModel => obj_CreateGmshModel
-  !! create gmsh model
+  !! add the surface to a Gmsh model
 END TYPE GmshPlaneSurface_
 
 !----------------------------------------------------------------------------
 !                                                   GmshPlaneSurfacePointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a GmshPlaneSurface_
+!
+! Wraps a pointer to [[GmshPlaneSurface_]]. Use it to build arrays of
+! plane surfaces, for example with `GmshPlaneSurfaceImportFromToml`.
+
 TYPE :: GmshPlaneSurfacePointer_
   CLASS(GmshPlaneSurface_), POINTER :: ptr => NULL()
+  !! pointer to the plane surface
 END TYPE GmshPlaneSurfacePointer_
 
 !----------------------------------------------------------------------------
@@ -101,16 +138,28 @@ END TYPE GmshPlaneSurfacePointer_
 ! date: 2026-03-24
 ! summary: Initiate GmshPlaneSurface
 !
-!# Initiate
+! Sets up a plane surface from its outer loop, its inner loops and its id.
 !
-! Initiate GmshPlaneSurface.
+! The routine copies `outerloop` and each loop of `innerloops` into `obj`.
+! The routine skips an entry of `innerloops` with a null pointer.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/Initiate_test_1.F90)
+! - [test 2](|classes|GmshPlaneSurface/examples/Initiate_test_2.F90)
+!
+! See also: [[GmshPlaneSurface_:SetOuterloop]],
+! [[GmshPlaneSurface_:SetInnerloops]], [[GmshPlaneSurface_:SetIndx]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, outerloop, innerloops, indx)
     CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
     TYPE(GmshCurveLoop_), INTENT(IN) :: outerloop
+    !! outer boundary loop of the surface
     TYPE(GmshCurveLoopPointer_), INTENT(IN) :: innerloops(:)
+    !! loops of the holes inside the surface
     INTEGER(I4B), INTENT(IN) :: indx
+    !! id of the surface
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -122,14 +171,19 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Set outerloop in GmshPlaneSurface
 !
-!# SetOuterloop
+! Copies `outerloop` into the outer loop of the surface.
 !
-! Set outerloop in GmshPlaneSurface.
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/SetOuterloop_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:GetOuterloop]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetOuterloop(obj, outerloop)
     CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
     TYPE(GmshCurveLoop_), INTENT(IN) :: outerloop
+    !! outer boundary loop of the surface
   END SUBROUTINE obj_SetOuterloop
 END INTERFACE
 
@@ -141,14 +195,24 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Set all Innerloops in GmshPlaneSurface
 !
-!# SetInnerloop
+! Replaces all inner loops of the surface with the loops in `innerloops`.
 !
-! Set all Innerloops in GmshPlaneSurface.
+! The routine first resizes the inner loops to `SIZE(innerloops)`.
+! It then copies each loop.
+! The routine skips an entry with a null pointer.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/SetInnerloops_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:SetInnerloop]],
+! [[GmshPlaneSurface_:GetInnerloops]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetInnerloops(obj, innerloops)
     CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
     TYPE(GmshCurveLoopPointer_), INTENT(IN) :: innerloops(:)
+    !! loops of the holes inside the surface
   END SUBROUTINE obj_SetInnerloops
 END INTERFACE
 
@@ -160,15 +224,28 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Set an innerloop in GmshPlaneSurface
 !
-!# SetInnerloop
+! Copies `innerloop` into the inner loop number `loopId`.
 !
-! Set a innerloop in GmshPlaneSurface.
+! @note
+! Space for the inner loops must exist before the call. Call
+! `AllocateInnerloops` or `Initiate` first. `loopId` must not exceed
+! the current number of inner loops.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/SetInnerloop_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:AllocateInnerloops]],
+! [[GmshPlaneSurface_:AddInnerloop]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetInnerloop(obj, innerloop, loopId)
     CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
     TYPE(GmshCurveLoop_), TARGET, INTENT(IN) :: innerloop
+    !! loop to copy
     INTEGER(I4B), INTENT(IN) :: loopId
+    !! position of the inner loop, in the range 1 to the number of loops
   END SUBROUTINE obj_SetInnerloop
 END INTERFACE
 
@@ -178,16 +255,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Add (append) a innerloop in GmshPlaneSurface
+! summary: Append an inner loop to GmshPlaneSurface
 !
-!# AddInnerloop
+! Appends a copy of `innerloop` after the existing inner loops.
+! The number of inner loops grows by one.
 !
-! Add (append) a innerloop in GmshPlaneSurface.
+! @note
+! The inner loops need storage before the call. Call
+! `AllocateInnerloops` or `Initiate` first, even with size zero.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/AddInnerloop_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:SetInnerloop]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AddInnerloop(obj, innerloop)
     CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
     TYPE(GmshCurveLoop_), TARGET, INTENT(IN) :: innerloop
+    !! loop to append
   END SUBROUTINE obj_AddInnerloop
 END INTERFACE
 
@@ -199,14 +287,23 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: allocate inner loops
 !
-!# AllocateInnerloops
+! Makes room for `tsize` inner loops and sets their number to `tsize`.
 !
-! Allocate innerloops in GmshPlaneSurface.
+! If the current storage is large enough, the routine keeps it.
+! Otherwise the routine reallocates the storage and drops the old pointers.
+! The loops themselves are not set.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/AllocateInnerloops_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:SetInnerloop]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AllocateInnerloops(obj, tsize)
     CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
     INTEGER(I4B), INTENT(IN) :: tsize
+    !! number of inner loops
   END SUBROUTINE obj_AllocateInnerloops
 END INTERFACE
 
@@ -216,16 +313,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set indx GmshPlaneSurface
+! summary: Set the id of GmshPlaneSurface
 !
-!# SetIndx
+! Sets the id of the surface to `indx`.
 !
-! Set indx in GmshPlaneSurface
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/SetIndx_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:GetIndx]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetIndx(obj, indx)
     CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
     INTEGER(I4B), INTENT(IN) :: indx
+    !! id of the surface
   END SUBROUTINE obj_SetIndx
 END INTERFACE
 
@@ -237,14 +339,22 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Get outerloop from GmshPlaneSurface
 !
-!# GetOuterloop
+! Returns a copy of the outer loop of the surface.
 !
-! Get outerloop from GmshPlaneSurface.
+! Returns:
+!   ans : `GmshCurveLoop_` - copy of the outer loop
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/SetOuterloop_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:SetOuterloop]]
 
 INTERFACE
   MODULE FUNCTION obj_GetOuterloop(obj) RESULT(ans)
     CLASS(GmshPlaneSurface_), INTENT(IN) :: obj
     TYPE(GmshCurveLoop_) :: ans
+    !! copy of the outer loop
   END FUNCTION obj_GetOuterloop
 END INTERFACE
 
@@ -256,14 +366,29 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Get all innerloops from GmshPlaneSurface
 !
-!# GetInnerLoops
+! Returns pointers to all inner loops of the surface.
 !
-! Get all the innerloops from GmshPlaneSurface.
+! @note
+! The pointers refer to the loops stored in `obj`. They are not copies.
+! Changing a loop through `ans` changes the surface.
+! @endnote
+!
+! Returns:
+!   ans : `GmshCurveLoopPointer_` - one pointer per inner loop
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/SetInnerloops_test_1.F90)
+! - [test 1](|classes|GmshPlaneSurface/examples/AllocateInnerloops_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:SetInnerloops]],
+! [[GmshPlaneSurface_:GetInnerloopPointer]]
 
 INTERFACE
   MODULE FUNCTION obj_GetInnerloops(obj) RESULT(ans)
     CLASS(GmshPlaneSurface_), INTENT(IN) :: obj
     TYPE(GmshCurveLoopPointer_), ALLOCATABLE :: ans(:)
+    !! pointers to the inner loops, one for each loop
   END FUNCTION obj_GetInnerloops
 END INTERFACE
 
@@ -275,15 +400,29 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Get an innerloop from GmshPlaneSurface
 !
-!# GetInnerLoop
+! Returns a pointer to the inner loop number `loopId`.
 !
-! Get an innerloop from GmshPlaneSurface.
+! @note
+! The pointer refers to the loop stored in `obj`. It is not a copy.
+! @endnote
+!
+! Returns:
+!   ans : `CLASS(GmshCurveLoop_), POINTER` - the inner loop
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/SetInnerloop_test_1.F90)
+! - [test 2](|classes|GmshPlaneSurface/examples/Initiate_test_2.F90)
+!
+! See also: [[GmshPlaneSurface_:GetInnerloops]]
 
 INTERFACE
   MODULE FUNCTION obj_GetInnerloopPointer(obj, loopId) RESULT(ans)
     CLASS(GmshPlaneSurface_), INTENT(IN) :: obj
     INTEGER(I4B), INTENT(IN) :: loopId
+    !! position of the inner loop, in the range 1 to the number of loops
     CLASS(GmshCurveLoop_), POINTER :: ans
+    !! pointer to the inner loop
   END FUNCTION obj_GetInnerloopPointer
 END INTERFACE
 
@@ -295,14 +434,25 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Get indx from GmshPlaneSurface
 !
-!# GetIndx
+! Returns the id of the surface.
 !
-! Get indx from GmshPlaneSurface.
+! The type keeps the id as an integer. The function returns it as a
+! real number of kind `DFP`.
+!
+! Returns:
+!   ans : REAL(DFP) - id of the surface
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/SetIndx_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:SetIndx]]
 
 INTERFACE
   MODULE FUNCTION obj_GetIndx(obj) RESULT(ans)
     CLASS(GmshPlaneSurface_), INTENT(IN) :: obj
     REAL(DFP) :: ans
+    !! id of the surface
   END FUNCTION obj_GetIndx
 END INTERFACE
 
@@ -314,15 +464,23 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Display GmshPlaneSurface
 !
-!# Display
+! Prints the plane surface.
 !
-! Display GmshPlaneSurface.
+! The output holds the message `msg`, the id, the outer loop and the
+! number and capacity of the inner loops. It then lists each inner loop.
+! The routine skips null pointers.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed first
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output file
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -334,14 +492,28 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Import from toml table.
 !
-!# ImportFromToml
+! Sets the plane surface from a toml table.
 !
-! Import GmshPlaneSurface from toml table.
+! The table has these keys.
+!
+! - `outerloop`: a table with the outer loop. You must give it.
+! - `innerloops`: an array of tables, one for each inner loop. It is
+!   optional.
+! - `id`: the id of the surface. The default is 0.
+!
+! Examples
+!
+! - [test 2](|classes|GmshPlaneSurface/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[GmshPlaneSurface_:ImportFromToml2]],
+! [[GmshPlaneSurface_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
+    !! plane surface to set
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table that holds the surface
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -353,32 +525,31 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Import GmshPlaneSurface from toml file
 !
-!# ImportFromToml
+! Reads the plane surface from the table `tomlName` of a toml file.
 !
-! Import GmshPlaneSurface from toml file. After getting the toml table from
-! the provided file, this method calls ImportFromToml1.
+! The toml source is either the open file `afile` or the file named
+! `filename`. Give one of them. The routine then reads the table in the
+! same way as the version that takes a toml table.
 !
-!## Examples
+! Examples
 !
-!```fortran
-!{{% fortran-code file="examples/ImportFromToml_test_1.F90" %}}
-!```
+! - [test 1](|classes|GmshPlaneSurface/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, tomlName, afile, filename, printToml)
     CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
-    !! GmshPlaneSurface
+    !! plane surface to set
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the key
+    !! name of the toml table that holds the surface
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! txt file where toml config is stored
+    !! open text file that holds the toml config
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! you can pass the filename, then we will make
-    !! the file, open it and read the toml config and
-    !! close the file.
+    !! name of the toml file; the routine opens, reads and closes it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if it is true then we will print the toml config
+    !! not used; the routine ignores it
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -389,14 +560,32 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
 ! summary: Initiate a vector of GmshPlaneSurface_ from the toml table
+!
+! Reads the array of tables `tomlName` from `table` and creates one
+! plane surface for each entry.
+!
+! If the array is not in `table`, `obj` gets size zero.
+!
+! @note
+! If `obj` is already allocated, its size must equal the number of
+! entries in the array. The routine then reuses the pointers that are
+! already associated.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/GmshPlaneSurfaceImportFromToml_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:ImportFromToml]]
 
 INTERFACE GmshPlaneSurfaceImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml3(obj, table, tomlName)
     TYPE(GmshPlaneSurfacePointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Should be allocated outside
+    !! plane surfaces read from the table, one for each entry
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! Toml table to returned
+    !! toml table that holds the array
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the toml array of tables
   END SUBROUTINE obj_ImportFromToml3
 END INTERFACE GmshPlaneSurfaceImportFromToml
 
@@ -407,22 +596,33 @@ END INTERFACE GmshPlaneSurfaceImportFromToml
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-25
 ! summary: Import a vector of GmshPlaneSurfacePointer_ from toml file
+!
+! Reads the array of tables `tomlName` from a toml file and creates one
+! plane surface for each table.
+!
+! The toml source is either the open file `afile` or the file named
+! `filename`. Give one of them. The routine then calls the version of
+! `GmshPlaneSurfaceImportFromToml` that takes a toml table.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/GmshPlaneSurfaceImportFromToml_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:ImportFromToml]]
 
 INTERFACE GmshPlaneSurfaceImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml4( &
     obj, tomlName, afile, filename, printToml)
     TYPE(GmshPlaneSurfacePointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Gmsh point
+    !! plane surfaces read from the file, one for each toml table
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the key
+    !! name of the toml array of tables
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! txt file where toml config is stored
+    !! open text file that holds the toml config
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! you can pass the filename, then we will make
-    !! the file, open it and read the toml config and
-    !! close the file.
+    !! name of the toml file; the routine opens, reads and closes it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if it is true then we will print the toml config
+    !! not used; the routine ignores it
   END SUBROUTINE obj_ImportFromToml4
 END INTERFACE GmshPlaneSurfaceImportFromToml
 
@@ -434,14 +634,30 @@ END INTERFACE GmshPlaneSurfaceImportFromToml
 ! date: 2026-03-26
 ! summary: Create gmsh model for plane surface
 !
-!# CreateGmshModel
+! Adds the plane surface to the geometry of `gmsh`.
 !
-! Create gmsh model for plane surface.
+! The routine does the following steps.
+!
+! 1. It adds the outer loop to the model.
+! 2. It adds each inner loop to the model. It skips null pointers.
+! 3. It adds the surface, bounded by the outer loop and the inner loops.
+!
+! If the id of the surface is not zero, it becomes the Gmsh tag of the
+! surface. If the id is zero, Gmsh picks a tag. The routine then stores
+! that tag as the new id of the surface.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/CreateGmshModel_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:GetIndx]]
 
 INTERFACE
   MODULE SUBROUTINE obj_CreateGmshModel(obj, gmsh)
     CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
+    !! plane surface; its id may change if it is zero on entry
     TYPE(Gmsh_), INTENT(INOUT) :: gmsh
+    !! Gmsh object that receives the geometry
   END SUBROUTINE obj_CreateGmshModel
 END INTERFACE
 

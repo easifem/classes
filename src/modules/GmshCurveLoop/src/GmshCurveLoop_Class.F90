@@ -34,40 +34,83 @@ PUBLIC :: GmshCurveLoopImportFromToml
 !                                                             GmshCurveLoop_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Describes a closed loop of Gmsh curves
+!
+! `GmshCurveLoop_` holds the data of one curve loop of a Gmsh model.
+! A curve loop is an ordered list of curve entities that form a closed
+! boundary. A plane surface uses such a loop as its outer or inner
+! boundary.
+!
+! The type has three components.
+!
+! - `indx` is the id of the loop in the Gmsh model. It defaults to 1.
+! - `reorient` tells whether the loop is reoriented. It defaults to
+!   `.FALSE.`.
+! - `curveId` holds the ids of the curve entities of the loop. It is
+!   not allocated until the loop is set.
+!
+! All components are private. Use the type-bound procedures to read and
+! change them.
+!
+! See also: [[GmshCurveLoopPointer_]]
+
 TYPE :: GmshCurveLoop_
   PRIVATE
   INTEGER(I4B) :: indx = math%one_i
-  !! surface id
+  !! id of the curve loop in the Gmsh model, default 1
   LOGICAL(LGT) :: reorient = math%no
-  !! should we reorient the loop
+  !! if `.TRUE.`, the loop is reoriented, default `.FALSE.`
   INTEGER(I4B), ALLOCATABLE :: curveId(:)
-  !! indx of curve entities
+  !! ids of the curve entities that form the loop
 CONTAINS
 
   ! @Methods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Sets `curveId`, `indx` and `reorient` in one call
   PROCEDURE, PUBLIC, PASS(obj) :: SetCurveId => obj_SetCurveId
+  !! Sets the curve ids of the loop
   PROCEDURE, PUBLIC, PASS(obj) :: SetIndx => obj_SetIndx
+  !! Sets the id of the loop
   PROCEDURE, PUBLIC, PASS(obj) :: GetCurveId => obj_GetCurveId
+  !! Returns the curve ids of the loop
   PROCEDURE, PUBLIC, PASS(obj) :: GetIndx => obj_GetIndx
+  !! Returns the id of the loop
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
+  !! Prints the loop
   PROCEDURE, PUBLIC, PASS(obj) :: Copy => obj_Copy
+  !! Copies another loop into this one
 
   ! @TomlMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+  !! Imports the loop from a toml table
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
+  !! Imports the loop from a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
+  !! Generic name of the toml import methods
 
   !@GmshMethods
   PROCEDURE, PUBLIC, PASS(obj) :: CreateGmshModel => obj_CreateGmshModel
+  !! Adds the loop to a Gmsh model
 END TYPE GmshCurveLoop_
 
 !----------------------------------------------------------------------------
 !                                                      GmshCurveLoopPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer wrapper of GmshCurveLoop_
+!
+! `GmshCurveLoopPointer_` holds a pointer to a [[GmshCurveLoop_]].
+! Use it to build arrays of pointers to curve loops.
+!
+! See also: [[GmshCurveLoop_]]
+
 TYPE :: GmshCurveLoopPointer_
   CLASS(GmshCurveLoop_), POINTER :: ptr => NULL()
+  !! pointer to a curve loop, not associated by default
 END TYPE GmshCurveLoopPointer_
 
 !----------------------------------------------------------------------------
@@ -78,16 +121,26 @@ END TYPE GmshCurveLoopPointer_
 ! date: 2026-03-24
 ! summary: Initiate GmshCurveLoop
 !
-!# Initiate
+! Sets the curve ids, the id and the reorient flag of the loop.
+! The routine copies `curveId` into `obj`. It replaces any curve ids
+! stored before.
 !
-! Initiate GmshCurveLoop.
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/Initiate_test_1.F90)
+!
+! See also: [[GmshCurveLoop_:SetCurveId]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, curveId, indx, reorient)
     CLASS(GmshCurveLoop_), INTENT(INOUT) :: obj
+    !! the curve loop
     INTEGER(I4B), INTENT(IN) :: curveId(:)
+    !! ids of the curve entities that form the loop
     INTEGER(I4B), INTENT(IN) :: indx
+    !! id of the loop
     LOGICAL(LGT), INTENT(IN) :: reorient
+    !! if `.TRUE.`, the loop is reoriented
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -99,14 +152,22 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Set CurveId in GmshCurveLoop
 !
-!# SetCurveId
+! Sets the curve ids of the loop.
+! The routine copies `curveId` into `obj`. It replaces any curve ids
+! stored before. The id and the reorient flag stay unchanged.
 !
-! Set CurveId in GmshCurveLoop.
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/SetCurveId_test_1.F90)
+!
+! See also: [[GmshCurveLoop_:GetCurveId]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetCurveId(obj, curveId)
     CLASS(GmshCurveLoop_), INTENT(INOUT) :: obj
+    !! the curve loop
     INTEGER(I4B), INTENT(IN) :: curveId(:)
+    !! ids of the curve entities that form the loop
   END SUBROUTINE obj_SetCurveId
 END INTERFACE
 
@@ -118,14 +179,20 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Set indx GmshCurveLoop
 !
-!# SetIndx
+! Sets the id of the loop in the Gmsh model.
 !
-! Set indx in GmshCurveLoop
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/SetCurveId_test_1.F90)
+!
+! See also: [[GmshCurveLoop_:GetIndx]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetIndx(obj, indx)
     CLASS(GmshCurveLoop_), INTENT(INOUT) :: obj
+    !! the curve loop
     INTEGER(I4B), INTENT(IN) :: indx
+    !! id of the loop
   END SUBROUTINE obj_SetIndx
 END INTERFACE
 
@@ -137,14 +204,16 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Set Reorient GmshCurveLoop
 !
-!# SetReorient
+! Sets the reorient flag of the loop.
 !
-! Set Reorient in GmshCurveLoop
+! See also: [[GmshCurveLoop_:GetReorient]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetReorient(obj, reorient)
     CLASS(GmshCurveLoop_), INTENT(INOUT) :: obj
+    !! the curve loop
     LOGICAL(LGT), INTENT(IN) :: reorient
+    !! if `.TRUE.`, the loop is reoriented
   END SUBROUTINE obj_SetReorient
 END INTERFACE
 
@@ -156,14 +225,26 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Get CurveId from GmshCurveLoop
 !
-!# GetCurveId
+! Returns a copy of the curve ids of the loop.
+! The result is empty if no curve ids are set.
 !
-! Get CurveId from GmshCurveLoop.
+! Returns:
+!   ans : INTEGER(I4B) - allocatable array of curve ids
+!
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/Initiate_test_1.F90)
+! - [test 1](|classes|GmshCurveLoop/examples/SetCurveId_test_1.F90)
+! - [test 1](|classes|GmshCurveLoop/examples/Copy_test_1.F90)
+!
+! See also: [[GmshCurveLoop_:SetCurveId]]
 
 INTERFACE
   MODULE FUNCTION obj_GetCurveId(obj) RESULT(ans)
     CLASS(GmshCurveLoop_), INTENT(IN) :: obj
+    !! the curve loop
     INTEGER(I4B), ALLOCATABLE :: ans(:)
+    !! ids of the curve entities that form the loop
   END FUNCTION obj_GetCurveId
 END INTERFACE
 
@@ -175,14 +256,25 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Get indx from GmshCurveLoop
 !
-!# GetIndx
+! Returns the id of the loop in the Gmsh model.
 !
-! Get indx from GmshCurveLoop.
+! Returns:
+!   ans : INTEGER(I4B) - id of the loop
+!
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/Initiate_test_1.F90)
+! - [test 1](|classes|GmshCurveLoop/examples/SetCurveId_test_1.F90)
+! - [test 1](|classes|GmshCurveLoop/examples/Copy_test_1.F90)
+!
+! See also: [[GmshCurveLoop_:SetIndx]]
 
 INTERFACE
   MODULE FUNCTION obj_GetIndx(obj) RESULT(ans)
     CLASS(GmshCurveLoop_), INTENT(IN) :: obj
+    !! the curve loop
     INTEGER(I4B) :: ans
+    !! id of the loop
   END FUNCTION obj_GetIndx
 END INTERFACE
 
@@ -194,14 +286,19 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Get Reorient from GmshCurveLoop
 !
-!# GetReorient
+! Returns the reorient flag of the loop.
 !
-! Get Reorient from GmshCurveLoop.
+! Returns:
+!   ans : LOGICAL(LGT) - `.TRUE.` if the loop is reoriented
+!
+! See also: [[GmshCurveLoop_:SetReorient]]
 
 INTERFACE
   MODULE FUNCTION obj_GetReorient(obj) RESULT(ans)
     CLASS(GmshCurveLoop_), INTENT(IN) :: obj
+    !! the curve loop
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if the loop is reoriented
   END FUNCTION obj_GetReorient
 END INTERFACE
 
@@ -212,11 +309,20 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-25
 ! summary: Copy GmshCurveLoop
+!
+! Copies the id, the reorient flag and the curve ids of `obj2` into
+! `obj`. The routine replaces any curve ids stored in `obj`.
+!
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/Copy_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Copy(obj, obj2)
     CLASS(GmshCurveLoop_), INTENT(INOUT) :: obj
+    !! the loop that receives the data
     CLASS(GmshCurveLoop_), INTENT(IN) :: obj2
+    !! the loop to copy from
   END SUBROUTINE obj_Copy
 END INTERFACE
 
@@ -228,15 +334,21 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Display GmshCurveLoop
 !
-!# Display
+! Prints the message `msg`, then the id, the reorient flag and the
+! curve ids of the loop.
 !
-! Display GmshCurveLoop.
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(GmshCurveLoop_), INTENT(INOUT) :: obj
+    !! the curve loop
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the data
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output; default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -248,14 +360,32 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Import from toml table.
 !
-!# ImportFromToml
+! Sets the curve loop from a toml table. The table has these keys.
 !
-! Import GmshCurveLoop from toml table.
+! - `line` or `curve` is the array of curve ids. The routine reads
+!   `line` first and reads `curve` only if `line` is missing.
+! - `id` is the id of the loop. It defaults to 0, so that Gmsh picks
+!   the id when the loop is created.
+! - `reorient` is a boolean. It defaults to `.FALSE.`.
+!
+! @note
+! The curve ids are required. In a debug build, the routine reports an
+! error if both `line` and `curve` are missing.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/ImportFromToml_test_1.F90)
+!   reads through [[GmshCurveLoop_:ImportFromToml2]]
+!
+! See also: [[GmshCurveLoop_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(GmshCurveLoop_), INTENT(INOUT) :: obj
+    !! the curve loop
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table of one curve loop
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -267,32 +397,30 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Import GmshCurveLoop from toml file
 !
-!# ImportFromToml
+! Reads a toml file and imports the table named `tomlName` into `obj`.
+! The file comes from `afile` if given, else from `filename`.
+! The table has the same keys as in
+! [[GmshCurveLoop_:ImportFromToml1]].
 !
-! Import GmshCurveLoop from toml file. After getting the toml table from
-! the provided file, this method calls ImportFromToml1.
+! Examples
 !
-!## Examples
+! - [test 1](|classes|GmshCurveLoop/examples/ImportFromToml_test_1.F90)
 !
-!```fortran
-!{{% fortran-code file="examples/ImportFromToml_test_1.F90" %}}
-!```
+! See also: [[GmshCurveLoop_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
     obj, tomlName, afile, filename, printToml)
     CLASS(GmshCurveLoop_), INTENT(INOUT) :: obj
-    !! GmshCurveLoop
+    !! the curve loop
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the key
+    !! name of the table in the toml file
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! txt file where toml config is stored
+    !! text file that holds the toml config
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! you can pass the filename, then we will make
-    !! the file, open it and read the toml config and
-    !! close the file.
+    !! name of the toml file; the routine opens, reads and closes it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if it is true then we will print the toml config
+    !! not used by this routine
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -303,14 +431,37 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
 ! summary: Initiate a vector of GmshCurveLoop_ from the toml table
+!
+! Imports an array of tables named `tomlName` from `table`. Each table
+! describes one curve loop, as in [[GmshCurveLoop_:ImportFromToml1]].
+!
+! 1. If `tomlName` is not in `table`, the routine allocates `obj` with
+!    size zero.
+! 2. If `obj` is not allocated, the routine allocates it with one
+!    entry per table.
+! 3. For each entry whose `ptr` is not associated, the routine
+!    allocates a new `GmshCurveLoop_`.
+! 4. The routine imports each table into the loop that `ptr` points to.
+!
+! @note
+! If `obj` is allocated already, its size must equal the number of
+! tables. The routine does not resize it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/GmshCurveLoopImportFromToml_test_1.F90)
+!
+! See also: [[GmshCurveLoop_:ImportFromToml4]]
 
 INTERFACE GmshCurveLoopImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml3(obj, table, tomlName)
     TYPE(GmshCurveLoopPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Should be allocated outside
+    !! the vector of curve loop pointers to fill
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! Toml table to returned
+    !! toml table that holds the array `tomlName`
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the array of tables in `table`
   END SUBROUTINE obj_ImportFromToml3
 END INTERFACE GmshCurveLoopImportFromToml
 
@@ -321,22 +472,32 @@ END INTERFACE GmshCurveLoopImportFromToml
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-25
 ! summary: Import a vector of GmshCurveLoopPointer_ from toml file
+!
+! Reads a toml file, then imports the array of tables named `tomlName`
+! into `obj`. See [[GmshCurveLoop_:ImportFromToml3]] for the rules.
+!
+! The file comes from `afile` if given, else from `filename`.
+! `obj` need not be allocated.
+!
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/GmshCurveLoopImportFromToml_test_1.F90)
+!
+! See also: [[GmshCurveLoop_:ImportFromToml3]]
 
 INTERFACE GmshCurveLoopImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml4( &
     obj, tomlName, afile, filename, printToml)
     TYPE(GmshCurveLoopPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Gmsh point
+    !! the vector of curve loop pointers to fill
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the key
+    !! name of the array of tables in the toml file
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! txt file where toml config is stored
+    !! text file that holds the toml config
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! you can pass the filename, then we will make
-    !! the file, open it and read the toml config and
-    !! close the file.
+    !! name of the toml file; the routine opens, reads and closes it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if it is true then we will print the toml config
+    !! not used by this routine
   END SUBROUTINE obj_ImportFromToml4
 END INTERFACE GmshCurveLoopImportFromToml
 
@@ -348,14 +509,33 @@ END INTERFACE GmshCurveLoopImportFromToml
 ! date: 2026-03-26
 ! summary: Create gmsh model for GmshCurveLoop_
 !
-!# CreateGmshModel
+! Adds the curve loop to the current Gmsh model through `gmsh%model%geo`.
+! The curves must exist in the model before the call.
 !
-! Create gmsh model for GmshCurveLoop_
+! If `indx` is not zero, the loop gets `indx` as its tag.
+! If `indx` is zero, Gmsh picks a new tag. The routine stores that tag
+! in `obj`.
+!
+! If no curve ids are set, the routine does nothing.
+!
+! @note
+! The routine does not synchronize the model. Call the `synchronize`
+! method of `gmsh%model%geo` afterwards.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/CreateGmshModel_test_1.F90)
+!   needs a build with `USE_GMSH_SDK`
+!
+! See also: [[GmshCurveLoop_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_CreateGmshModel(obj, gmsh)
     CLASS(GmshCurveLoop_), INTENT(INOUT) :: obj
+    !! the curve loop, `indx` may change if it is zero
     TYPE(Gmsh_), INTENT(INOUT) :: gmsh
+    !! an initialized Gmsh session with a current model
   END SUBROUTINE obj_CreateGmshModel
 END INTERFACE
 

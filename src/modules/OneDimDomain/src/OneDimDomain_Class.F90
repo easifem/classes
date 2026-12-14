@@ -51,12 +51,11 @@ TYPE :: OneDimDomain_
   INTEGER(I4B) :: totalNodes = math%zero_i
   !! total number of nodes in the domain
   REAL(DFP), ALLOCATABLE :: elemLength(:)
-  !! length of each element
-  !! the size should be equal to totalElements
-  !! When isElemLengthUniform is true, then
-  !! size of elemLength is 1
+  !! length of each element.
+  !! Its size equals `totalElements`.
+  !! If `isElemLengthUniform` is true, its size is 1.
   REAL(DFP), ALLOCATABLE :: nodeCoord(:)
-  !! node coordinates, the size of nodeCoord is tNodes
+  !! node coordinates, its size is `totalNodes`
   REAL(DFP) :: xij(1, MAX_ORDER + 1) = math%zero
   !! nodal coordinates in an element of mesh
 
@@ -65,11 +64,11 @@ CONTAINS
 
   ! @ConstructorMethods
   PROCEDURE, PASS(obj) :: Initiate1 => obj_Initiate1
-  !! Initiate the object with totalElements
+  !! Initiate the object with `totalElements`
   PROCEDURE, PASS(obj) :: Initiate2 => obj_Initiate2
-  !! Initiate the object with elemLength
+  !! Initiate the object with `elemLength`
   PROCEDURE, PASS(obj) :: Initiate3 => obj_Initiate3
-  !! Initiate the object with totalElements and elemLength
+  !! Initiate the object with `totalElements` and `elemLength`
   GENERIC, PUBLIC :: Initiate => Initiate1, &
     Initiate2, Initiate3
 
@@ -88,19 +87,19 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: SetParam => obj_SetParam
   !! Set the parameters of the object
   PROCEDURE, PUBLIC, PASS(obj) :: SetDomain => obj_SetDomain
-  !! Set obj%domain
+  !! Set `obj%domain`
   PROCEDURE, PUBLIC, PASS(obj) :: ChangeDomain => obj_ChangeDomain
-  !! Change obj%domain
+  !! Change `obj%domain`
   PROCEDURE, PUBLIC, PASS(obj) :: SetTotalElements => obj_SetTotalElements
-  !! Set obj%totalElements
+  !! Set `obj%totalElements`
   PROCEDURE, PUBLIC, PASS(obj) :: SetTotalNodes => obj_SetTotalNodes
-  !! Set obj%totalNodes
+  !! Set `obj%totalNodes`
   PROCEDURE, PASS(obj) :: SetElemLength1 => obj_SetElemLength1
-  !! Set entire elemLength array
-  !! obj%elemLength = value
+  !! Set the entire `elemLength` array
+  !! `obj%elemLength = value`
   PROCEDURE, PASS(obj) :: SetElemLength2 => obj_SetElemLength2
   !! Set a single element length
-  !! obj%elemLength(indx) = value
+  !! `obj%elemLength(indx) = value`
   GENERIC, PUBLIC :: SetElemLength => SetElemLength1, &
     SetElemLength2
   PROCEDURE, PUBLIC, PASS(obj) :: SetNodeCoord => obj_SetNodeCoord
@@ -147,14 +146,26 @@ END TYPE OneDimDomain_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-22
-! summary: This method is used to initiate the object
+! summary: Initiates the domain with a number of uniform elements
+!
+! This routine initiates `obj` on `domain` with `totalElements`
+! elements of equal length. The number of nodes is `totalElements + 1`.
+! It computes the node coordinates.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/Initiate_test_1.F90)
+!
+! See also: [[OneDimDomain_:Initiate2]], [[OneDimDomain_:Initiate3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate1(obj, domain, totalElements)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object
     REAL(DFP), INTENT(IN) :: domain(2)
+    !! `domain(1)` is the start point, `domain(2)` is the end point
     INTEGER(I4B), INTENT(IN) :: totalElements
-    !! Total number of elements in the domain
+    !! total number of elements in the domain
   END SUBROUTINE obj_Initiate1
 END INTERFACE
 
@@ -164,14 +175,32 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-22
-! summary:  This method is used to initiate the object
+! summary: Initiates the domain with uniform elements of a given length
+!
+! This routine initiates `obj` on `domain` with elements that all
+! have the length `elemLength`.
+! The number of elements is `(domain(2) - domain(1)) / elemLength`,
+! cut to an integer. The number of nodes is one more.
+!
+! @note
+! If the domain length is not a multiple of `elemLength`, the elements
+! do not cover the whole domain.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/Initiate_test_1.F90)
+!
+! See also: [[OneDimDomain_:Initiate1]], [[OneDimDomain_:Initiate3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate2(obj, domain, elemLength)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object
     REAL(DFP), INTENT(IN) :: domain(2)
+    !! `domain(1)` is the start point, `domain(2)` is the end point
     REAL(DFP), INTENT(IN) :: elemLength
-    !! Total number of elements in the domain
+    !! length of every element
   END SUBROUTINE obj_Initiate2
 END INTERFACE
 
@@ -181,18 +210,42 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-22
-! summary:  This method is used to initiate the object
+! summary: Initiates the domain with a length for each element
+!
+! This routine initiates `obj` on `domain` with `totalElements`
+! elements. The number of nodes is `totalElements + 1`.
+!
+! If `elemLength` has one entry, all elements have that length.
+! Otherwise, element `i` gets the length `elemLength(i)`.
+!
+! @note
+! The routine does not check that the lengths add up to the size of
+! `domain`.
+! @endnote
+!
+! @note
+! If `elemLength` has one entry, the routine does not compute the node
+! coordinates.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/Initiate_test_1.F90)
+!
+! See also: [[OneDimDomain_:Initiate1]], [[OneDimDomain_:Initiate2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate3(obj, domain, totalElements, elemLength)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object
     REAL(DFP), INTENT(IN) :: domain(2)
-    !! domain of the object
+    !! `domain(1)` is the start point, `domain(2)` is the end point
     INTEGER(I4B), INTENT(IN) :: totalElements
-    !! Total number of elements in the domain
+    !! total number of elements in the domain
     REAL(DFP), INTENT(IN) :: elemLength(:)
-    !! Total number of elements in the domain
-    !! Only 1 to totalElements length are used
+    !! length of each element.
+    !! If its size is 1, all elements have this length.
+    !! Otherwise, the routine uses entries 1 to `totalElements`.
   END SUBROUTINE obj_Initiate3
 END INTERFACE
 
@@ -200,9 +253,27 @@ END INTERFACE
 !                                                                 Deallocate
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Resets the object and frees its element lengths
+!
+! This routine sets `domain`, `totalElements`, `totalNodes` and `xij`
+! to zero. It sets `isElemLengthUniform` to false.
+! It deallocates `elemLength`.
+!
+! @note
+! This routine does not change `isInit` and does not deallocate
+! `nodeCoord`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/Deallocate_test_1.F90)
+
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -212,13 +283,30 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary:  Display the contents of the object
+! summary: Displays the contents of the object
+!
+! This routine prints the message `msg` and then `isInit`.
+! If the object is not initiated, it stops there.
+!
+! Otherwise it also prints `isElemLengthUniform`, `domain`,
+! `totalElements` and `totalNodes`. It prints `elemLength` and
+! `nodeCoord` with their sizes if they have memory.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/Display_test_1.F90)
+!
+! See also: [[OneDimDomain_:DisplayMeshInfo]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(OneDimDomain_), INTENT(IN) :: obj
+    !! the domain object
     CHARACTER(*), OPTIONAL, INTENT(IN) :: msg
+    !! message printed before the data
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output
+    !! If absent, the routine writes to the standard output
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -228,16 +316,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary: Set all parameters of the object
+! summary: Sets the parameters of the object that are present
+!
+! This routine sets each argument that is present and leaves the others
+! unchanged. It calls [[OneDimDomain_:SetDomain]],
+! [[OneDimDomain_:SetTotalElements]], [[OneDimDomain_:SetTotalNodes]]
+! and [[OneDimDomain_:SetElemLength1]] in this order.
+!
+! @note
+! This routine does not check that the values agree with each other.
+! It does not update the node coordinates.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/SetParam_test_1.F90)
+!
+! See also: [[OneDimDomain_:SetDomain]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetParam(obj, domain, totalElements, totalNodes, &
                                  elemLength)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object
     REAL(DFP), OPTIONAL, INTENT(IN) :: domain(2)
+    !! start and end points
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: totalElements
+    !! total number of elements
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: totalNodes
+    !! total number of nodes
     REAL(DFP), OPTIONAL, INTENT(IN) :: elemLength(:)
+    !! length of each element
   END SUBROUTINE obj_SetParam
 END INTERFACE
 
@@ -247,12 +356,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary:  This method sets the domain of the object
+! summary: Sets the start and end points of the domain
+!
+! This routine stores `domain` in `obj` and does nothing else.
+! It does not update the element lengths or the node coordinates.
+!
+! @note
+! To change the domain and update the mesh, use
+! [[OneDimDomain_:ChangeDomain]].
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/SetDomain_test_1.F90)
+!
+! See also: [[OneDimDomain_:ChangeDomain]], [[OneDimDomain_:SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetDomain(obj, domain)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object
     REAL(DFP), INTENT(IN) :: domain(2)
+    !! `domain(1)` is the start point, `domain(2)` is the end point
   END SUBROUTINE obj_SetDomain
 END INTERFACE
 
@@ -262,12 +387,30 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary:  This method Changes the domain of the object
+! summary: Changes the start and end points of the domain
+!
+! This routine stores the new end points in `obj` and recomputes the
+! node coordinates.
+! If all elements have the same length, it also recomputes that length.
+!
+! @note
+! If the elements have different lengths, the routine keeps them.
+! The last node then may not lie at the new end point.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/ChangeDomain_test_1.F90)
+!
+! See also: [[OneDimDomain_:SetDomain]],
+! [[OneDimDomain_:SetNodeCoord]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ChangeDomain(obj, domain)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object
     REAL(DFP), INTENT(IN) :: domain(2)
+    !! `domain(1)` is the new start point, `domain(2)` is the new end point
   END SUBROUTINE obj_ChangeDomain
 END INTERFACE
 
@@ -277,12 +420,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary:  Set obj%totalElements
+! summary: Sets the total number of elements
+!
+! This routine stores `totalElements` in `obj`.
+! It does not change the element lengths or the number of nodes.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/SetTotalElements_test_1.F90)
+!
+! See also: [[OneDimDomain_:GetTotalElements]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetTotalElements(obj, totalElements)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object
     INTEGER(I4B), INTENT(IN) :: totalElements
+    !! total number of elements
   END SUBROUTINE obj_SetTotalElements
 END INTERFACE
 
@@ -292,12 +446,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary:  Set obj%totalNodes
+! summary: Sets the total number of nodes
+!
+! This routine stores `totalNodes` in `obj`.
+! It does not change the node coordinates.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/SetTotalNodes_test_1.F90)
+!
+! See also: [[OneDimDomain_:GetTotalNodes]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetTotalNodes(obj, totalNodes)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object
     INTEGER(I4B), INTENT(IN) :: totalNodes
+    !! total number of nodes
   END SUBROUTINE obj_SetTotalNodes
 END INTERFACE
 
@@ -307,12 +472,34 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary: Set the entire elemLength array
+! summary: Sets the lengths of all elements
+!
+! This routine copies `VALUE` into the element length array.
+! It allocates the array with the size of `VALUE`.
+!
+! @note
+! It does not change the node coordinates.
+! @endnote
+!
+! @note
+! In a debug build, the routine stops if the array exists already.
+! It also stops if `VALUE` has more than one entry and its size
+! differs from `totalElements`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/SetElemLength_test_1.F90)
+!
+! See also: [[OneDimDomain_:SetElemLength2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetElemLength1(obj, VALUE)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object
     REAL(DFP), INTENT(IN) :: VALUE(:)
+    !! length of each element
+    !! One entry means all elements have that length
   END SUBROUTINE obj_SetElemLength1
 END INTERFACE
 
@@ -322,13 +509,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary:  Set a single element length
+! summary: Sets the length of one element
+!
+! This routine sets entry `indx` of the element length array to `VALUE`.
+!
+! @note
+! The element length array must exist already.
+! It does not change the node coordinates.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/SetElemLength_test_1.F90)
+!
+! See also: [[OneDimDomain_:SetElemLength1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetElemLength2(obj, indx, VALUE)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object
     INTEGER(I4B), INTENT(IN) :: indx
+    !! index of the element, at most `totalElements`
     REAL(DFP), INTENT(IN) :: VALUE
+    !! new length of the element
   END SUBROUTINE obj_SetElemLength2
 END INTERFACE
 
@@ -338,15 +541,30 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-08-27
-! summary: Set nodeCoord
+! summary: Computes the node coordinates
 !
-!# SetNodeCoord
+! This routine computes the coordinates of all nodes of `obj`.
+! The first node is at the start point of the domain.
+! Each next node lies one element length further.
 !
-! Set node coord after initiating the object.
+! Set the domain, `totalNodes` and the element lengths before you call it.
+!
+! @note
+! The routine allocates `nodeCoord` with `totalNodes` entries.
+! It replaces any earlier coordinates.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/SetNodeCoord_test_1.F90)
+!
+! See also: [[OneDimDomain_:SetTotalNodes]],
+! [[OneDimDomain_:SetElemLength1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetNodeCoord(obj)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object
   END SUBROUTINE obj_SetNodeCoord
 END INTERFACE
 
@@ -356,12 +574,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary:  Get the domain of the object
+! summary: Returns the start and end points of the domain
+!
+! This function returns the two end points of the domain.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/GetDomain_test_1.F90)
+!
+! See also: [[OneDimDomain_:SetDomain]]
 
 INTERFACE
   MODULE FUNCTION obj_GetDomain(obj) RESULT(ans)
     CLASS(OneDimDomain_), INTENT(IN) :: obj
+    !! the domain object
     REAL(DFP) :: ans(2)
+    !! `ans(1)` is the start point, `ans(2)` is the end point
   END FUNCTION obj_GetDomain
 END INTERFACE
 
@@ -371,12 +599,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary:  Get the tatal number of elements
+! summary: Returns the total number of elements
+!
+! This function returns the number of elements stored in `obj`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/GetTotalElements_test_1.F90)
+!
+! See also: [[OneDimDomain_:SetTotalElements]],
+! [[OneDimDomain_:IsElementPresent]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalElements(obj) RESULT(ans)
     CLASS(OneDimDomain_), INTENT(IN) :: obj
+    !! the domain object
     INTEGER(I4B) :: ans
+    !! total number of elements
   END FUNCTION obj_GetTotalElements
 END INTERFACE
 
@@ -386,12 +625,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary: Get the total number of nodes
+! summary: Returns the total number of nodes
+!
+! This function returns the number of nodes stored in `obj`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/GetTotalNodes_test_1.F90)
+!
+! See also: [[OneDimDomain_:SetTotalNodes]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalNodes(obj) RESULT(ans)
     CLASS(OneDimDomain_), INTENT(IN) :: obj
+    !! the domain object
     INTEGER(I4B) :: ans
+    !! total number of nodes
   END FUNCTION obj_GetTotalNodes
 END INTERFACE
 
@@ -401,14 +650,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary:  Get an entry from the element length array
+! summary: Returns the length of one element
+!
+! This function returns the length of the element `globalElement`.
+! If all elements have the same length, it returns that length.
+!
+! @note
+! The function does not check that `globalElement` is in range.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/GetElemLength_test_1.F90)
+!
+! See also: [[OneDimDomain_:SetElemLength1]]
 
 INTERFACE
   MODULE FUNCTION obj_GetElemLength(obj, globalElement, islocal) RESULT(ans)
     CLASS(OneDimDomain_), INTENT(IN) :: obj
+    !! the domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
+    !! element number
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
+    !! reserved; the function does not use it
     REAL(DFP) :: ans
+    !! length of the element
   END FUNCTION obj_GetElemLength
 END INTERFACE
 
@@ -416,11 +682,30 @@ END INTERFACE
 !                                                            DisplayMeshInfo
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Displays a short summary of the domain mesh
+!
+! This routine prints the message `msg`, then `domain`, `totalNodes`,
+! `isElemLengthUniform` and `totalElements`.
+! If `elemLength` has memory, it also prints its size.
+! It does not print the array values.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/DisplayMeshInfo_test_1.F90)
+!
+! See also: [[OneDimDomain_:Display]]
+
 INTERFACE
   MODULE SUBROUTINE obj_DisplayMeshInfo(obj, msg, unitno)
     CLASS(OneDimDomain_), INTENT(in) :: obj
+    !! the domain object
     CHARACTER(*), OPTIONAL, INTENT(in) :: msg
+    !! message printed before the data
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output
+    !! If absent, the routine writes to the standard output
   END SUBROUTINE obj_DisplayMeshInfo
 END INTERFACE
 
@@ -430,12 +715,41 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary: Initialize by importing data from toml config
+! summary: Initiates the object from a TOML table
+!
+! This routine first deallocates `obj`. It then reads these keys from
+! `table` and calls `Initiate`.
+!
+! - `domain`: the start and end points, two real numbers.
+! - `totalElements`: the number of elements.
+! - `elemLength`: one length or one length per element.
+!
+! The keys select the form of `Initiate`:
+!
+! 1. `domain` and `totalElements` give uniform elements.
+! 2. `domain` and a single `elemLength` give uniform elements of that
+!    length.
+! 3. `domain`, `totalElements` and an `elemLength` list give one length
+!    per element.
+!
+! @note
+! Other key combinations initiate nothing. In a debug build they raise
+! an error.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[OneDimDomain_:Initiate1]], [[OneDimDomain_:Initiate2]],
+! [[OneDimDomain_:Initiate3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object to initiate
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! the TOML table that holds the keys
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -445,16 +759,33 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-13
-! summary: Import from toml
+! summary: Initiates the object from a named table of a TOML file
+!
+! This routine reads a TOML file and finds the table called `tomlName`.
+! It then initiates `obj` from that table.
+!
+! Pass either an open file `afile` or a file name `filename`.
+! The table content follows [[OneDimDomain_:ImportFromToml1]].
+!
+! Examples
+!
+! - [test 2](|classes|OneDimDomain/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[OneDimDomain_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
                                         printToml)
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
+    !! the domain object to initiate
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the table in the TOML file
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! an open TOML file
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the TOML file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! reserved; the routine does not use it
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -462,13 +793,34 @@ END INTERFACE
 !                                                           IsElementPresent
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Checks whether an element number belongs to the domain
+!
+! This function returns `.TRUE.` if `globalElement` is not larger than
+! the total number of elements. Otherwise it returns `.FALSE.`.
+!
+! @note
+! It does not check that `globalElement` is positive.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/IsElementPresent_test_1.F90)
+!
+! See also: [[OneDimDomain_:GetTotalElements]]
+
 INTERFACE
   MODULE FUNCTION obj_IsElementPresent(obj, globalElement, islocal) &
     RESULT(ans)
     CLASS(OneDimDomain_), INTENT(IN) :: obj
+    !! the domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
+    !! element number
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
+    !! reserved; the function does not use it
     LOGICAL(LGT) :: ans
+    !! `.TRUE.` if the element is present
   END FUNCTION obj_IsElementPresent
 END INTERFACE
 
@@ -476,44 +828,90 @@ END INTERFACE
 !                                                  GetLocalElemNumber@Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the local element number
+!
+! This function returns the local number of the element `globalElement`.
+! In a one dimensional domain the local and global numbers are equal.
+! The routine returns `globalElement`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/GetLocalElemNumber_test_1.F90)
+!
+! See also: [[OneDimDomain_:GetLocalNodeNumber]]
+
 INTERFACE
   MODULE FUNCTION obj_GetLocalElemNumber(obj, globalElement, islocal) &
     RESULT(ans)
     CLASS(OneDimDomain_), INTENT(IN) :: obj
+    !! the domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number
+    !! element number
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! if islocal = .true. then global element number is local
+    !! reserved; the function does not use it
     INTEGER(I4B) :: ans
-    !! local element number
+    !! local element number, equal to `globalElement`
   END FUNCTION obj_GetLocalElemNumber
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                 GetLocalElemNumber@Methods
+!                                                  GetLocalNodeNumber@Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the local node number
+!
+! This function returns the local number of the node `globalNode`.
+! In a one dimensional domain the local and global numbers are equal.
+! The routine returns `globalNode`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/GetLocalNodeNumber_test_1.F90)
+!
+! See also: [[OneDimDomain_:GetLocalElemNumber]]
 
 INTERFACE
   MODULE FUNCTION obj_GetLocalNodeNumber(obj, globalNode, islocal) &
     RESULT(ans)
     CLASS(OneDimDomain_), INTENT(IN) :: obj
+    !! the domain object
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global element number
+    !! node number
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! if islocal = .true. then global element number is local
+    !! reserved; the function does not use it
     INTEGER(I4B) :: ans
-    !! local element number
+    !! local node number, equal to `globalNode`
   END FUNCTION obj_GetLocalNodeNumber
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                   GetTotalVertexDOF@Methods
+!                                                 GetTotalVertexNodes@Methods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the total number of vertex nodes
+!
+! This function returns the number of vertex nodes of `obj`.
+! Every node of a one dimensional domain is a vertex node.
+! The result equals the total number of nodes.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/GetTotalVertexNodes_test_1.F90)
+!
+! See also: [[OneDimDomain_:GetTotalNodes]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalVertexNodes(obj) RESULT(ans)
     CLASS(OneDimDomain_), INTENT(in) :: obj
+    !! the domain object
     INTEGER(I4B) :: ans
+    !! total number of vertex nodes
   END FUNCTION obj_GetTotalVertexNodes
 END INTERFACE
 
@@ -523,17 +921,40 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-21
-! summary:  Get connectivity of the element without any allocation
+! summary: Returns the node numbers of one element
+!
+! This routine writes the two node numbers of the element
+! `globalElement` into `ans`.
+! The first node is the local element number.
+! The second node is the next number.
+! The routine does not allocate memory.
+!
+! @note
+! `ans` must hold at least two entries.
+! The routine does not check this.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/GetConnectivity__test_1.F90)
+!
+! See also: [[OneDimDomain_:GetLocalElemNumber]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetConnectivity_(obj, globalElement, ans, tsize, &
                                          opt, islocal)
     CLASS(OneDimDomain_), INTENT(IN) :: obj
+    !! the domain object
     INTEGER(I4B), INTENT(IN) :: globalElement
+    !! element number
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
+    !! node numbers of the element; the routine writes `ans(1:2)`
     INTEGER(I4B), INTENT(OUT) :: tsize
+    !! number of nodes written to `ans`, always 2
     CHARACTER(*), OPTIONAL, INTENT(IN) :: opt
+    !! reserved; the routine does not use it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
+    !! reserved; the routine does not use it
   END SUBROUTINE obj_GetConnectivity_
 END INTERFACE
 
@@ -543,18 +964,31 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-08-27
-! summary: Get nodal coordinates
+! summary: Returns the coordinate of one node
 !
-!# GetNodeCoord
+! This function returns the coordinate of the node `globalNode`.
 !
-! Get nodal coordinates.
+! @note
+! Call `SetNodeCoord` first to fill the coordinates.
+! The function does not check that `globalNode` is in range.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/GetNodeCoord_test_1.F90)
+!
+! See also: [[OneDimDomain_:SetNodeCoord]]
 
 INTERFACE
   MODULE FUNCTION obj_GetNodeCoord(obj, globalNode, islocal) RESULT(ans)
     CLASS(OneDimDomain_), INTENT(IN) :: obj
+    !! the domain object
     INTEGER(I4B), INTENT(IN) :: globalNode
+    !! node number
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
+    !! reserved; the function does not use it
     REAL(DFP) :: ans
+    !! coordinate of the node
   END FUNCTION obj_GetNodeCoord
 END INTERFACE
 
@@ -562,11 +996,33 @@ END INTERFACE
 !                                                GetElemNumFromCoord@Methods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finds the element that contains a coordinate
+!
+! This function returns the number of the element that contains the
+! point `nodeCoord`.
+! It returns -1 if the point lies outside the domain.
+! A point on the shared node of two elements belongs to either one.
+!
+! @note
+! Call `SetNodeCoord` first to fill the coordinates.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimDomain/examples/GetElemNumFromCoord_test_1.F90)
+!
+! See also: [[OneDimDomain_:GetNodeCoord]]
+
 INTERFACE
   MODULE FUNCTION obj_GetElemNumFromCoord(obj, nodeCoord) RESULT(ans)
     CLASS(OneDimDomain_), INTENT(IN) :: obj
+    !! the domain object
     REAL(DFP), INTENT(IN) :: nodeCoord
+    !! coordinate of the point
     INTEGER(I4B) :: ans
+    !! element number, or -1 if the point is outside the domain
   END FUNCTION obj_GetElemNumFromCoord
 END INTERFACE
 

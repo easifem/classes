@@ -18,12 +18,15 @@
 ! date: 2021-06-28
 ! summary: Block node field with the LIS engine
 !
-! This module is built only with USE_LIS; otherwise the stub
-! NO_BlockNodeFieldLis_Class.F90 is used.
+! This module defines `BlockNodeFieldLis_`, a block node field that
+! stores its values in a LIS vector.
+!
+! The build includes this module only with `USE_LIS`.
+! Without it, the stub `NO_BlockNodeFieldLis_Class.F90` is used.
 !
 ! Changes:
 ! - 2026-11-16: Documentation of the current state (issue #653)
-! - 2026-11-16: Set18 added to the Set generic (issue #654); modName
+! - 2026-11-16: Set18 added to the Set generic (issue #654); `modName`
 !   moved to the submodules (issue #655)
 ! - 2026-11-16: Initiate1, Initiate2 and DEALLOCATE create and destroy
 !   the LIS vector (issue #653, step 1)
@@ -63,32 +66,42 @@ PUBLIC :: BlockNodeFieldLisPointer_
 ! date: 2022-01-06
 ! summary: Block node field with the LIS engine
 !
-! BlockNodeFieldLis_ is a [[BlockNodeField_]] whose values are stored in
-! a LIS vector (obj%lis_ptr) instead of the native vector realVec, as in
-! [[ScalarFieldLis_]]. The DOF data, the FEDOFs and the layout are the
-! same as in [[BlockNodeField_]], and its Set, Get and Dirichlet BC
-! methods can be used: they reach the values through the methods based
-! on the index of a value (SetSingle, SetAll, SetMultiple, GetSingle,
-! GetMultiple), which this class overrides.
+! `BlockNodeFieldLis_` is a [[BlockNodeField_]] that keeps its values in
+! a LIS vector, as [[ScalarFieldLis_]] does.
+! The DOF data, the FEDOFs and the layout are the same as in
+! [[BlockNodeField_]].
 !
-! realVec is allocated but it is not kept up to date: it is filled from
-! the LIS vector (lis_vector_gather) only by Display and Export.
-! GetPointer is not available.
+! The `Set`, `Get` and Dirichlet boundary condition methods of the
+! parent work on this class.
+! They reach the values through `SetSingle`, `SetAll`, `SetMultiple`,
+! `GetSingle` and `GetMultiple`, which this class overrides.
 !
-! Initiate (from arguments or by copying another node field) creates the
-! LIS vector and sets the engine to LIS_OMP; DEALLOCATE destroys it. The
-! LIS library must be started before a field is initiated, by
-! LisOmpEngine_%Initiate (lis_initialize), and stopped after the fields
-! are deallocated, by LisOmpEngine_%DEALLOCATE (lis_finalize).
+! The component `realVec` is allocated but it is not kept up to date.
+! `Display` and `Export` fill it from the LIS vector first.
+! `GetPointer` is not available.
 !
-! The class has these limits.
+! To use a field:
 !
-!- The BLAS methods (AXPY, SCAL, COPY, Swap, norms, DOT_PRODUCT, PMUL,
-!  Reciprocal) call the LIS vector routines, so their field arguments
-!  must also use the LIS engine. To move values between engines use
-!  Set(VALUE=field) or SetMultiple with a field.
-!- Import always raises an error, and Export calls the Export of
-!  [[BlockNodeField_]], which is under development.
+! 1. Start the LIS library with `LisOmpEngine_%Initiate`.
+! 2. Call `Initiate`, from arguments or by copying another node field.
+!    This creates the LIS vector and sets the engine to `LIS_OMP`.
+! 3. Work with the field.
+! 4. Call `DEALLOCATE`, which destroys the LIS vector.
+! 5. Stop the LIS library with `LisOmpEngine_%DEALLOCATE`.
+!
+! @note
+! The BLAS methods are `AXPY`, `SCAL`, `COPY`, `Swap`, the norms,
+! `DOT_PRODUCT`, `PMUL` and `Reciprocal`.
+! Their field arguments must also use the LIS engine.
+! To move values between engines, use `Set` with a field or
+! `SetMultiple` with a field.
+! @endnote
+!
+! @note
+! `Import` is not implemented; in debug builds it raises an error.
+! `Export` calls the `Export` of [[BlockNodeField_]], which is under
+! development.
+! @endnote
 !
 ! See also: [[BlockNodeField_]], [[ScalarFieldLis_]]
 
@@ -106,16 +119,16 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Destroy the LIS vector and deallocate the data
   PROCEDURE, PUBLIC, PASS(obj) :: Size => obj_Size
-  !! Returns the local size of the field (local_n)
+  !! Returns the local size of the field
   FINAL :: obj_Final
   !! Finalizer
 
   ! IO:
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-  !! Import from HDF5File_ (under construction, raises an error)
+  !! Import from `HDF5File_`; not implemented
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-  !! Gather the LIS vector and export to HDF5File_
+  !! Gather the LIS vector and export to `HDF5File_`
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Gather the LIS vector and display the content
 
@@ -165,7 +178,7 @@ CONTAINS
   PROCEDURE, PASS(obj) :: Set18 => obj_Set18
   !! Set one DOF of ivar from another node field
   GENERIC, PUBLIC :: Set => Set18
-  !! Adds Set18 to the Set generic of BlockNodeField_
+  !! Adds Set18 to the Set generic of `BlockNodeField_`
 
   ! GET:
   ! @GetMethods
@@ -180,7 +193,7 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetMultiple3 => obj_GetMultiple3
   !! Get entries in a range into a range of VALUE
   PROCEDURE, PUBLIC, PASS(obj) :: GetMultiple4 => obj_GetMultiple4
-  !! Set or add scale times entries in a range to a range of VALUE
+  !! Set or add scaled entries in a range to a range of VALUE
 
 END TYPE BlockNodeFieldLis_
 
@@ -191,10 +204,15 @@ END TYPE BlockNodeFieldLis_
 !> author: Vikas Sharma, Ph. D.
 ! date: 2022-01-06
 ! summary: Pointer to a block node field with the LIS engine
+!
+! Holds a pointer to a [[BlockNodeFieldLis_]].
+! Use it to build arrays of such fields.
+!
+! See also: [[BlockNodeFieldLis_]]
 
 TYPE :: BlockNodeFieldLisPointer_
   CLASS(BlockNodeFieldLis_), POINTER :: ptr => NULL()
-  !! pointer to a block node field with the LIS engine
+  !! pointer to the block node field, `NULL()` by default
 END TYPE BlockNodeFieldLisPointer_
 
 !----------------------------------------------------------------------------
@@ -205,7 +223,10 @@ END TYPE BlockNodeFieldLisPointer_
 ! date: 2022-01-06
 ! summary: Finalizer, deallocates the field
 !
-! Calls obj%DEALLOCATE(), which destroys the LIS vector.
+! Deallocates the field when the compiler finalizes it.
+! It calls `obj%DEALLOCATE()`, which destroys the LIS vector.
+!
+! See also: [[obj_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Final(obj)
@@ -222,36 +243,24 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Initiate a LIS block node field by copying another node field
 !
-! If obj is initiated it is deallocated first (its LIS vector is
-! destroyed). Then the data of obj2 are copied by
-! AbstractNodeFieldInitiate (see [[BlockNodeField_:obj_Initiate1]]), a
-! new LIS vector of size local_n (global size global_n) is created, and
-! the values are copied into it:
+! Makes `obj` a copy of the node field `obj2`.
+! The new field has its own LIS vector. `obj2` is not changed.
 !
-!- if obj2 is a BlockNodeFieldLis_, from the LIS vector of obj2
-!  (lis_vector_copy);
-!- otherwise (a native node field), from the native vector of values
-!  copied from obj2 (lis_vector_scatter).
+! 1. If `obj` is already initiated, it is deallocated first.
+! 2. The data of `obj2` are copied into `obj`, as in
+!    [[BlockNodeField_:obj_Initiate1]].
+! 3. The engine of `obj` is set to `"LIS_OMP"`.
+! 4. A LIS vector of size `local_n` (global size `global_n`) is created.
+! 5. The values of `obj2` are copied into the LIS vector.
 !
-! obj2 is not changed, and obj has its own LIS vector.
+! If `obj2` is a `BlockNodeFieldLis_`, the values come from its LIS
+! vector. If `obj2` is a native node field, they come from its array of
+! values.
 !
 ! Examples
 !
-!```fortran
-! TYPE(LisOmpEngine_) :: lis
-! TYPE(BlockNodeFieldLis_) :: u, v
-! CALL lis%Initiate()
-! ! u is initiated with Initiate(name, ...), see [[obj_Initiate2]]
-! CALL v%Initiate(obj2=u)
-! CALL OK(v%SIZE() .EQ. u%SIZE(), "Initiate1: Size")
-! CALL v%DEALLOCATE()
-! CALL u%DEALLOCATE()
-! CALL lis%DEALLOCATE()
-!```
-!
-! Full examples:
-! src/modules/BlockNodeFieldLis/examples/Initiate_test_1.F90,
-! src/modules/BlockNodeFieldLis/examples/Initiate_test_2.F90
+! - [test 1](|classes|BlockNodeFieldLis/examples/Initiate_test_1.F90)
+! - [test 2](|classes|BlockNodeFieldLis/examples/Initiate_test_2.F90)
 !
 ! See also: [[obj_Initiate2]], [[obj_Deallocate]]
 
@@ -261,14 +270,14 @@ INTERFACE
     CLASS(BlockNodeFieldLis_), INTENT(INOUT) :: obj
     !! LIS block node field to be initiated
     CLASS(AbstractField_), INTENT(INOUT) :: obj2
-    !! field to copy, it should be a child of AbstractNodeField_
-    !! (BlockNodeFieldLis_ or a native BlockNodeField_)
+    !! field to copy, a child of `AbstractNodeField_`
+    !! (`BlockNodeFieldLis_` or a native `BlockNodeField_`)
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: copyFull
-    !! passed to AbstractNodeFieldInitiate
+    !! passed on when the data of `obj2` are copied
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: copyStructure
-    !! not used
+    !! passed on when the data of `obj2` are copied
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: usePointer
-    !! not used
+    !! passed on when the data of `obj2` are copied
   END SUBROUTINE obj_Initiate1
 END INTERFACE
 
@@ -280,36 +289,24 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Initiate a LIS block node field from arguments
 !
-! If obj is initiated it is deallocated first (its LIS vector is
-! destroyed). Then the DOF data, the DOF object and the FEDOF pointers
-! are set as in [[BlockNodeField_:obj_Initiate2]], the engine is set to
-! LIS_OMP (whatever engine is given), and a LIS vector of size local_n
-! (global size global_n) is created. The values are not set.
+! Initiates a block node field from a list of arguments.
+! The field has one physical variable per entry of the argument lists.
+!
+! 1. If `obj` is already initiated, it is deallocated first.
+! 2. The DOF data, the DOF object and the FEDOF pointers are set, as in
+!    [[BlockNodeField_:obj_Initiate2]].
+! 3. The engine is set to `"LIS_OMP"`.
+! 4. A LIS vector of size `local_n` (global size `global_n`) is created.
+!
+! The values of the field are not set.
+!
+! @note
+! The `engine` argument is ignored. The engine is always `"LIS_OMP"`.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(LisOmpEngine_) :: lis
-! TYPE(FEDOFPointer_) :: fedofs(1), geofedofs(1)
-! TYPE(BlockNodeFieldLis_) :: u
-! CALL lis%Initiate()
-! ! fedofs(1)%ptr, geofedofs(1)%ptr point to FEDOFs with six nodes
-! ! V has two space components, P has one: 6 * 2 + 6 * 1 = 18 values
-! CALL u%Initiate( &
-!   name="u", engine="LIS_OMP", storageFMT=DOF_FMT, &
-!   spaceCompo=[2, 1], isSpaceCompo=math%yes, &
-!   isSpaceCompoScalar=math%no, timeCompo=[1, 1], isTimeCompo=math%yes, &
-!   isTimeCompoScalar=math%no, tPhysicalVarNames=2, &
-!   physicalVarNames=["V", "P"], isPhysicalVarNames=math%yes, &
-!   isPhysicalVarNamesScalar=math%no, tNodes=[6, 6], isTNodes=math%yes, &
-!   isTNodesScalar=math%no, tSize=18, fedof=fedofs, geofedof=geofedofs)
-! CALL OK(u%SIZE() .EQ. 18, "Initiate2: Size")
-! CALL u%DEALLOCATE()
-! CALL lis%DEALLOCATE()
-!```
-!
-! Full example:
-! src/modules/BlockNodeFieldLis/examples/Initiate_test_1.F90
+! - [test 1](|classes|BlockNodeFieldLis/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_Initiate1]], [[obj_Deallocate]],
 ! [[BlockNodeField_:obj_Initiate2]]
@@ -326,58 +323,56 @@ INTERFACE
     CHARACTER(*), INTENT(IN) :: name
     !! name of the field defined in [[AbstractField_]]
     CHARACTER(*), INTENT(IN) :: engine
-    !! name of the engine; not used, the engine is set to LIS_OMP
+    !! name of the engine; ignored, the engine is set to `"LIS_OMP"`
     INTEGER(I4B), INTENT(IN) :: storageFMT
     !! storage format, see [[FieldOpt_Class:TypeFieldOpt]]
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
-    !! space components, size tPhysicalVarNames
+    !! space components, size `tPhysicalVarNames`
     LOGICAL(LGT), INTENT(IN) :: isSpaceCompo
-    !! if true we will try to access spaceCompo
+    !! if true, `spaceCompo` is read
     LOGICAL(LGT), INTENT(IN) :: isSpaceCompoScalar
-    !! is space component scalar,
-    !! in this case we only access spaceCompo(1)
+    !! if true, `spaceCompo` is a scalar and `spaceCompo(1)` is read
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
-    !! time components, size tPhysicalVarNames
+    !! time components, size `tPhysicalVarNames`
     LOGICAL(LGT), INTENT(IN) :: isTimeCompo
-    !! if true we will try to access TimeCompo
+    !! if true, `timeCompo` is read
     LOGICAL(LGT), INTENT(IN) :: isTimeCompoScalar
-    !! is Time component scalar,
-    !! in this case we only access TimeCompo(1)
+    !! if true, `timeCompo` is a scalar and `timeCompo(1)` is read
     INTEGER(I4B), INTENT(IN) :: tPhysicalVarNames
-    !! total physical variable names
+    !! total number of physical variables
     CHARACTER(*), INTENT(IN) :: physicalVarNames(:)
-    !! names of the physical variables, size tPhysicalVarNames
+    !! names of the physical variables, size `tPhysicalVarNames`
     LOGICAL(LGT), INTENT(IN) :: isPhysicalVarNames
-    !! logical variable to check if physicalVarNames is present or not
+    !! if true, `physicalVarNames` is read
     LOGICAL(LGT), INTENT(IN) :: isPhysicalVarNamesScalar
-    !! if true then we physicalVarNames is scalar
+    !! if true, `physicalVarNames` is a scalar
     INTEGER(I4B), INTENT(IN)  :: tNodes(:)
     !! total number of nodes in each physical variable
     LOGICAL(LGT), INTENT(IN) :: isTNodes
-    !! if true we will try to access tNodes
+    !! if true, `tNodes` is read
     LOGICAL(LGT), INTENT(IN) :: isTNodesScalar
-    !! is tNodes scalar
+    !! if true, `tNodes` is a scalar
     INTEGER(I4B), INTENT(IN) :: tSize
     !! total size of node field
     TYPE(FEDOFPointer_), INTENT(IN) :: fedof(:)
     !! FEDOF of each physical variable, size 1 (same FEDOF for all)
-    !! or tPhysicalVarNames
+    !! or `tPhysicalVarNames`
     TYPE(FEDOFPointer_), INTENT(IN) :: geofedof(:)
     !! geometry FEDOF of each physical variable, size 1 or
-    !! tPhysicalVarNames
+    !! `tPhysicalVarNames`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: fieldType
-    !! field type, see TypeFieldOpt for the names, default is
-    !! TypeFieldOpt%normal, defined in [[AbstractField_]]
+    !! field type, see `TypeFieldOpt` for the names, default is
+    !! `TypeFieldOpt%normal`, defined in [[AbstractField_]]
     INTEGER(I4B), INTENT(IN), OPTIONAL :: comm
     !! communication group
-    !! Only needed for parallel environment, defined in [[AbstractField_]]
+    !! Needed in a parallel environment, defined in [[AbstractField_]]
     INTEGER(I4B), INTENT(IN), OPTIONAL :: local_n
-    !! local size of field on each processor, default tSize
+    !! local size of field on each processor, default `tSize`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: global_n
-    !! global size of field on distributed on processors, default tSize
+    !! global size of field on distributed on processors, default `tSize`
     TYPE(TimeFEDOFPointer_), INTENT(IN), OPTIONAL :: timefedof(:)
     !! TimeFEDOF of each physical variable, size 1 or
-    !! tPhysicalVarNames
+    !! `tPhysicalVarNames`
   END SUBROUTINE obj_Initiate2
 END INTERFACE
 
@@ -389,11 +384,18 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Destroy the LIS vector and deallocate the object
 !
-! The LIS vector is destroyed (lis_vector_destroy), then the data of the
-! node field are deallocated (AbstractNodeFieldDeallocate). Call it
-! before LisOmpEngine_%DEALLOCATE (lis_finalize).
+! Destroys the LIS vector and deallocates the data of the node field.
 !
-! See also: [[obj_Initiate2]] (contains an example)
+! @note
+! Call it before `LisOmpEngine_%DEALLOCATE`, which finalizes the LIS
+! library.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_Initiate2]], [[obj_Final]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -410,20 +412,20 @@ END INTERFACE
 ! date: 2023-03-25
 ! summary: Returns the local size of the field
 !
-! Returns obj%local_n, the number of values stored on this process.
-! dims is not used.
+! Returns the number of values stored on this process.
+! The argument `dims` is ignored.
 !
 ! Returns:
-!   ans : INTEGER(I4B) - obj%local_n
+!   ans : INTEGER(I4B) - the local size `obj%local_n`
 
 INTERFACE
   MODULE FUNCTION obj_Size(obj, dims) RESULT(ans)
     CLASS(BlockNodeFieldLis_), INTENT(IN) :: obj
     !! block node field with the LIS engine
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dims
-    !! not used
+    !! ignored
     INTEGER(I4B) :: ans
-    !! local size, obj%local_n
+    !! local size, `obj%local_n`
   END FUNCTION obj_Size
 END INTERFACE
 
@@ -435,9 +437,12 @@ END INTERFACE
 ! date: 2023-03-28
 ! summary: Display the content
 !
-! If the LIS vector exists, gather it into the native vector of values
-! and display the field with AbstractNodeFieldDisplay. If obj%lis_ptr
-! is null (the field is not initiated) nothing is displayed.
+! Prints the message `msg` and the content of the field.
+! If the field is not initiated, nothing is printed.
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
@@ -458,7 +463,12 @@ END INTERFACE
 ! date: 2023-03-28
 ! summary: Import the field from HDF5File_
 !
-! This routine is under construction; it always raises an error.
+! Imports the field from an HDF5 file. This routine is under
+! construction and does nothing yet.
+!
+! @note
+! In debug builds it raises an error.
+! @endnote
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group, fedof, fedofs, timefedof, &
@@ -488,10 +498,9 @@ END INTERFACE
 ! date: 2023-03-28
 ! summary: Export data into HDF5File_
 !
-! If the LIS vector exists, gather it into the native vector of values
-! and call the Export of [[BlockNodeField_]], which is still under
-! development and raises an error. If obj%lis_ptr is null (the field is
-! not initiated) nothing is exported.
+! Exports the field to an HDF5 file, using the `Export` of
+! [[BlockNodeField_]]. That routine is under development and raises an
+! error. If the field is not initiated, nothing is exported.
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
@@ -512,33 +521,31 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: obj = obj + scale * x
 !
-! Calls lis_vector_axpy. x must use the LIS engine and have the same
-! size as obj.
+! Adds `scale * x` to the values of `obj`.
+!
+! @note
+! `x` must use the LIS engine and have the same size as `obj`.
+! In debug builds the engine is checked.
+! To combine fields of different engines, use `Set(VALUE=x)` first.
+! @endnote
 !
 ! Formula:
-!   $$ obj = obj + s*x $$
+!   $$ obj = obj + s x $$
 !
 ! Examples
 !
-!```fortran
-! w = 0.0_DFP
-! CALL w%AXPY(x=x, scale=2.0_DFP)
-! CALL w%Get(VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - 2.0_DFP * src) .LT. tol), "AXPY: w + s * x")
-!```
-!
-! Full example: src/modules/BlockNodeFieldLis/examples/AXPY_test_1.F90
+! - [test 1](|classes|BlockNodeFieldLis/examples/AXPY_test_1.F90)
 !
 ! See also: [[obj_AXPY2]], [[obj_AXPY3]], [[obj_SCAL]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AXPY1(obj, x, scale)
     CLASS(BlockNodeFieldLis_), INTENT(INOUT) :: obj
-    !! LIS block node field, obj = obj + scale * x
+    !! LIS block node field, updated to `obj + scale * x`
     CLASS(AbstractNodeField_), INTENT(INOUT) :: x
-    !! node field with the LIS engine
+    !! node field with the LIS engine, same size as `obj`
     REAL(DFP), INTENT(IN) :: scale
-    !! scale
+    !! factor that multiplies `x`
   END SUBROUTINE obj_AXPY1
 END INTERFACE
 
@@ -550,12 +557,21 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: obj = obj + a1 * x1 + a2 * x2
 !
-! Calls lis_vector_axpy twice. x1 and x2 must use the LIS engine.
+! Adds `a1 * x1` and `a2 * x2` to the values of `obj`.
+!
+! @note
+! `x1` and `x2` must use the LIS engine and have the same size as `obj`.
+! In debug builds the engines are checked.
+! @endnote
 !
 ! Formula:
 !   $$ obj = obj + a_1 x_1 + a_2 x_2 $$
 !
-! See also: [[obj_AXPY1]] (contains an example)
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/AXPY_test_1.F90)
+!
+! See also: [[obj_AXPY1]], [[obj_AXPY3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AXPY2(obj, x1, x2, a1, a2)
@@ -566,9 +582,9 @@ INTERFACE
     CLASS(AbstractNodeField_), INTENT(INOUT) :: x2
     !! second node field with the LIS engine
     REAL(DFP), INTENT(IN) :: a1
-    !! scale of x1
+    !! factor that multiplies `x1`
     REAL(DFP), INTENT(IN) :: a2
-    !! scale of x2
+    !! factor that multiplies `x2`
   END SUBROUTINE obj_AXPY2
 END INTERFACE
 
@@ -580,13 +596,21 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: obj = obj + a1 * x1 + a2 * x2 + a3 * x3
 !
-! Calls lis_vector_axpy three times. x1, x2 and x3 must use the LIS
-! engine.
+! Adds `a1 * x1`, `a2 * x2` and `a3 * x3` to the values of `obj`.
+!
+! @note
+! `x1`, `x2` and `x3` must use the LIS engine and have the same size as
+! `obj`. In debug builds the engines are checked.
+! @endnote
 !
 ! Formula:
 !   $$ obj = obj + a_1 x_1 + a_2 x_2 + a_3 x_3 $$
 !
-! See also: [[obj_AXPY1]] (contains an example)
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/AXPY_test_1.F90)
+!
+! See also: [[obj_AXPY1]], [[obj_AXPY2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AXPY3(obj, x1, x2, x3, a1, a2, a3)
@@ -599,11 +623,11 @@ INTERFACE
     CLASS(AbstractNodeField_), INTENT(INOUT) :: x3
     !! third node field with the LIS engine
     REAL(DFP), INTENT(IN) :: a1
-    !! scale of x1
+    !! factor that multiplies `x1`
     REAL(DFP), INTENT(IN) :: a2
-    !! scale of x2
+    !! factor that multiplies `x2`
     REAL(DFP), INTENT(IN) :: a3
-    !! scale of x3
+    !! factor that multiplies `x3`
   END SUBROUTINE obj_AXPY3
 END INTERFACE
 
@@ -615,16 +639,23 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Scaling, obj = scale * obj
 !
-! Calls lis_vector_scale.
+! Multiplies every value of `obj` by `scale`.
 !
-! See also: [[obj_AXPY1]] (contains an example)
+! Formula:
+!   $$ obj = s \, obj $$
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/AXPY_test_1.F90)
+!
+! See also: [[obj_AXPY1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SCAL(obj, scale)
     CLASS(BlockNodeFieldLis_), INTENT(INOUT) :: obj
-    !! LIS block node field
+    !! LIS block node field, updated to `scale * obj`
     REAL(DFP), INTENT(IN) :: scale
-    !! scale
+    !! factor that multiplies `obj`
   END SUBROUTINE obj_SCAL
 END INTERFACE
 
@@ -636,18 +667,26 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Copy the values, obj = obj2
 !
-! Calls lis_vector_copy. obj2 must use the same engine (LIS_OMP) and
-! have the same size as obj; the engine is checked in debug mode. To
-! copy a field of another engine use Set(VALUE=obj2).
+! Copies the values of `obj2` into `obj`.
 !
-! See also: [[obj_AXPY1]] (contains an example), [[obj_Swap]]
+! @note
+! `obj2` must use the same engine as `obj` and have the same size.
+! In debug builds the engine is checked.
+! To copy a field of another engine, use `Set(VALUE=obj2)`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/AXPY_test_1.F90)
+!
+! See also: [[obj_Swap]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Copy(obj, obj2)
     CLASS(BlockNodeFieldLis_), INTENT(INOUT) :: obj
-    !! LIS block node field, obj = obj2
+    !! LIS block node field, receives the values of `obj2`
     CLASS(AbstractNodeField_), INTENT(IN) :: obj2
-    !! node field of the same size and engine
+    !! node field with the same size and engine as `obj`
   END SUBROUTINE obj_Copy
 END INTERFACE
 
@@ -659,24 +698,30 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Swap the values of two node fields, obj <=> obj2
 !
-! Exchange the nodal values stored in the LIS vectors of obj and obj2
-! by calling lis_vector_swap. Only the values are exchanged; the other
-! components (name, fedof, dof data, ...) of obj and obj2 are not
-! changed. This method overrides the Swap method of AbstractNodeField_.
+! Exchanges the values of `obj` and `obj2`.
+! The other data of the two fields, such as name and DOF data, stay
+! as they are.
+! This method overrides `Swap` of `AbstractNodeField_`.
 !
+! @note
 ! Both fields must be initiated with the LIS engine and have the same
-! size. In debug mode an error is raised when the LIS vector of obj or
-! obj2 is null, or when obj%Size() and obj2%Size() differ.
+! size. In debug builds an error occurs if a LIS vector is null, the
+! engines differ, or `obj%Size()` and `obj2%Size()` differ.
+! @endnote
 !
-! See also: [[obj_AXPY1]] (contains an example), [[obj_Copy]]
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/AXPY_test_1.F90)
+!
+! See also: [[obj_Copy]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Swap(obj, obj2)
     CLASS(BlockNodeFieldLis_), INTENT(INOUT) :: obj
-    !! first node field, on return it contains the values of obj2
+    !! first node field, holds the values of `obj2` on return
     CLASS(AbstractNodeField_), INTENT(INOUT) :: obj2
-    !! second node field (LIS engine), on return it contains the values
-    !! of obj
+    !! second node field with the LIS engine, holds the values of `obj`
+    !! on return
   END SUBROUTINE obj_Swap
 END INTERFACE
 
@@ -688,7 +733,7 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Returns the L2 norm
 !
-! Calls lis_vector_nrm2.
+! Returns the Euclidean norm of all values of the field.
 !
 ! Returns:
 !   ans : REAL(DFP) - L2 norm of the values
@@ -698,16 +743,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeFieldLis_) :: x, y, z
-! ! x, y and z are initiated with the same layout, see [[obj_Initiate2]]
-! CALL OK(ABS(x%Norm2() - SQRT(2109.0_DFP)) .LT. tol, "Norm2")
-! CALL OK(ABS(x%DOT_PRODUCT(obj2=y) + 23.0_DFP) .LT. tol, "DOT_PRODUCT")
-! CALL z%PMUL(obj1=x, obj2=y)
-! CALL z%Reciprocal()
-!```
-!
-! Full example: src/modules/BlockNodeFieldLis/examples/Norm2_test_1.F90
+! - [test 1](|classes|BlockNodeFieldLis/examples/Norm2_test_1.F90)
 !
 ! See also: [[obj_Norm1]], [[obj_Normi]]
 
@@ -728,7 +764,7 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Returns the L1 norm (sum of absolute values)
 !
-! Calls lis_vector_nrm1.
+! Returns the sum of the absolute values of the field.
 !
 ! Returns:
 !   ans : REAL(DFP) - L1 norm of the values
@@ -736,7 +772,11 @@ END INTERFACE
 ! Formula:
 !   $$ ans = \sum_i |x_i| $$
 !
-! See also: [[obj_Norm2]] (contains an example)
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/Norm2_test_1.F90)
+!
+! See also: [[obj_Norm2]], [[obj_Normi]]
 
 INTERFACE
   MODULE FUNCTION obj_Norm1(obj) RESULT(ans)
@@ -755,10 +795,12 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Returns the infinity norm (largest absolute value)
 !
-! Calls lis_vector_nrmi.
+! Returns the largest absolute value of the field.
 !
-! With the OpenMP build of LIS this needs a LIS built after the fix of
-! lis_vector_nrmi in the easifem fork of LIS (lis-latest).
+! @note
+! With the OpenMP build of LIS, you need a LIS version with the fix of
+! `lis_vector_nrmi`. The easifem fork of LIS (`lis-latest`) has it.
+! @endnote
 !
 ! Returns:
 !   ans : REAL(DFP) - infinity norm of the values
@@ -766,7 +808,11 @@ END INTERFACE
 ! Formula:
 !   $$ ans = \max_i |x_i| $$
 !
-! See also: [[obj_Norm2]] (contains an example)
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/Norm2_test_1.F90)
+!
+! See also: [[obj_Norm2]], [[obj_Norm1]]
 
 INTERFACE
   MODULE FUNCTION obj_Normi(obj) RESULT(ans)
@@ -785,8 +831,12 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Dot product of obj and obj2
 !
-! Calls lis_vector_dot. obj2 must use the LIS engine and have the same
-! size.
+! Returns the dot product of the values of `obj` and `obj2`.
+!
+! @note
+! `obj2` must use the LIS engine and have the same size as `obj`.
+! In debug builds the engine is checked.
+! @endnote
 !
 ! Returns:
 !   ans : REAL(DFP) - dot product
@@ -794,14 +844,18 @@ END INTERFACE
 ! Formula:
 !   $$ ans = \sum_i x_i y_i $$
 !
-! See also: [[obj_Norm2]] (contains an example)
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/Norm2_test_1.F90)
+!
+! See also: [[obj_Norm2]]
 
 INTERFACE
   MODULE FUNCTION obj_DOT_PRODUCT(obj, obj2) RESULT(ans)
     CLASS(BlockNodeFieldLis_), INTENT(IN) :: obj
     !! LIS block node field
     CLASS(AbstractNodeField_), INTENT(IN) :: obj2
-    !! node field with the LIS engine
+    !! node field with the LIS engine, same size as `obj`
     REAL(DFP) :: ans
     !! dot product
   END FUNCTION obj_DOT_PRODUCT
@@ -815,13 +869,23 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Entry by entry product, obj = obj1 * obj2
 !
-! Calls lis_vector_pmul. obj1 and obj2 must use the LIS engine and have
-! the same size as obj.
+! Multiplies `obj1` and `obj2` entry by entry and stores the result in
+! `obj`.
+!
+! @note
+! `obj1` and `obj2` must use the LIS engine and have the same size as
+! `obj`. Debug builds check the engine.
+! @endnote
 !
 ! Formula:
 !   $$ obj_i = (obj1)_i (obj2)_i $$
 !
-! See also: [[obj_Norm2]] (contains an example), [[obj_Reciprocal]]
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/Norm2_test_1.F90)
+!   with `Reciprocal`
+!
+! See also: [[obj_Reciprocal]]
 
 INTERFACE
   MODULE SUBROUTINE obj_PMUL(obj, obj1, obj2)
@@ -842,12 +906,21 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Entry by entry reciprocal, obj = 1 / obj
 !
-! Calls lis_vector_reciprocal. The entries must not be zero.
+! Replaces every entry of `obj` by its reciprocal.
+!
+! @warning
+! No entry of `obj` may be zero.
+! @endwarning
 !
 ! Formula:
 !   $$ obj_i = 1 / obj_i $$
 !
-! See also: [[obj_Norm2]] (contains an example), [[obj_PMUL]]
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/Norm2_test_1.F90)
+!   with `PMUL`
+!
+! See also: [[obj_PMUL]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Reciprocal(obj)
@@ -864,19 +937,15 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Set single entry
 !
-! Sets entry indx of the LIS vector to scale * VALUE
-! (lis_vector_set_value with LIS_INS_VALUE), or adds scale * VALUE when
-! addContribution is true (LIS_ADD_VALUE).
+! Sets the entry `indx` of the field to `scale * VALUE`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entry instead.
 !
 ! Examples
 !
-!```fortran
-! CALL x%SetSingle(indx=3, VALUE=2.0_DFP, scale=4.0_DFP)
-! CALL x%GetSingle(indx=3, VALUE=val)
-! CALL OK(ABS(val - 8.0_DFP) .LT. tol, "SetSingle: scale * value")
-!```
-!
-! Full example: src/modules/BlockNodeFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|BlockNodeFieldLis/examples/SetMultiple_test_1.F90)
+!   sets and gets one entry
 !
 ! See also: [[obj_GetSingle]], [[obj_SetAll]]
 
@@ -885,7 +954,7 @@ INTERFACE
     CLASS(BlockNodeFieldLis_), INTENT(INOUT) :: obj
     !! LIS block node field
     INTEGER(I4B), INTENT(IN) :: indx
-    !! index of the entry, 1 <= indx <= obj%Size()
+    !! index of the entry, from 1 to `obj%Size()`
     REAL(DFP), INTENT(IN) :: VALUE
     !! value
     REAL(DFP), INTENT(IN), OPTIONAL :: scale
@@ -903,27 +972,21 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Set all the values
 !
-! Sets all entries to scale * VALUE (lis_vector_set_all), or adds
-! scale * VALUE to each entry when addContribution is true
-! (lis_vector_shift with -scale * VALUE, since LIS computes
-! x_i - sigma). Set(VALUE) and the assignment obj = VALUE of
-! [[BlockNodeField_]] call this method.
+! Sets every entry of the field to `scale * VALUE`.
+! This covers all components at all nodes.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to each entry
+! instead.
 !
 ! Changes:
-!   - 2026-11-17: add with lis_vector_shift; before, a loop of
-!     lis_vector_set_value over indices 1..local_n, which was slow and
-!     used local indices as global ones under MPI
+!   - 2026-11-17: the add mode uses a LIS shift of the vector. Before, it
+!     looped over the local indices, which was slow and used local
+!     indices as global ones under MPI.
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeFieldLis_) :: u
-! ! u is initiated, see [[obj_Initiate2]]
-! CALL u%Set(VALUE=2.0_DFP)
-! CALL u%Set(VALUE=1.0_DFP, scale=2.0_DFP, addContribution=math%yes)
-!```
-!
-! Full example: src/modules/BlockNodeFieldLis/examples/Set_test_1.F90
+! - [test 1](|classes|BlockNodeFieldLis/examples/Set_test_1.F90)
+!   with `scale` and `addContribution`
 !
 ! See also: [[obj_SetSingle]]
 
@@ -948,21 +1011,16 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Set multiple entries using indices
 !
-! Sets entry indx(i) to scale * VALUE(i) for i = 1, ..., SIZE(indx)
-! (lis_vector_set_values4), or adds scale * VALUE(i) when
-! addContribution is true.
+! Sets the entries `indx(i)` to `scale * VALUE(i)`.
+! Here `i` runs from 1 to `SIZE(indx)`.
+!
+! If `addContribution` is true, it adds `scale * VALUE(i)` to the current
+! entries instead.
 !
 ! Examples
 !
-!```fortran
-! CALL x%SetMultiple(indx=[2, 4], VALUE=[10.0_DFP, 20.0_DFP], &
-!                    scale=2.0_DFP)
-! CALL x%GetMultiple(indx=[4, 2], VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found(1:2) - [40.0_DFP, 20.0_DFP]) .LT. tol), &
-!         "SetMultiple indx: scale * value")
-!```
-!
-! Full example: src/modules/BlockNodeFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|BlockNodeFieldLis/examples/SetMultiple_test_1.F90)
+!   with `scale` and `addContribution`
 !
 ! See also: [[obj_SetMultiple2]], [[obj_GetMultiple1]]
 
@@ -989,19 +1047,17 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Set multiple entries in a range
 !
-! Sets the entries istart, istart + stride, ..., iend to scale * VALUE(1),
-! scale * VALUE(2), ... (lis_vector_set_values5), or adds them when
-! addContribution is true. The number of entries is
-! (iend - istart) / stride + 1.
+! Sets the entries `istart`, `istart + stride`, ..., up to `iend`.
+! The k-th entry of the range gets `scale * VALUE(k)`.
+! The range has `(iend - istart) / stride + 1` entries.
+!
+! If `addContribution` is true, it adds these values to the current
+! entries instead.
 !
 ! Examples
 !
-!```fortran
-! CALL x%SetMultiple(istart=1, iend=5, stride=2, &
-!                    VALUE=[1.0_DFP, 2.0_DFP, 3.0_DFP], scale=3.0_DFP)
-!```
-!
-! Full example: src/modules/BlockNodeFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|BlockNodeFieldLis/examples/SetMultiple_test_1.F90)
+!   with `stride` 2
 !
 ! See also: [[obj_SetMultiple1]], [[obj_GetMultiple2]]
 
@@ -1029,21 +1085,17 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Set multiple entries in a range from a range of value
 !
-! Sets the entries istart:iend:stride of obj to scale times the entries
-! istart_value:iend_value:stride_value of VALUE
-! (lis_vector_set_values8), or adds them when addContribution is true.
-! Both ranges have (iend - istart) / stride + 1 entries.
+! Sets the range `istart:iend:stride` of `obj` to `scale` times the range
+! `istart_value:iend_value:stride_value` of `VALUE`.
+! Both ranges have `(iend - istart) / stride + 1` entries.
+!
+! If `addContribution` is true, it adds these values to the current
+! entries instead.
 !
 ! Examples
 !
-!```fortran
-! ! x(2:6:2) = -1 * src(4:6)
-! CALL x%SetMultiple(istart=2, iend=6, stride=2, VALUE=src, &
-!                    istart_value=4, iend_value=6, stride_value=1, &
-!                    scale=-1.0_DFP)
-!```
-!
-! Full example: src/modules/BlockNodeFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|BlockNodeFieldLis/examples/SetMultiple_test_1.F90)
+!   with `scale` -1
 !
 ! See also: [[obj_SetMultiple2]], [[obj_GetMultiple3]]
 
@@ -1074,19 +1126,16 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Set multiple entries in a range to one value
 !
-! Sets the entries istart:iend:stride to scale * VALUE
-! (lis_vector_set_values6), or adds scale * VALUE when addContribution
-! is true.
+! Sets the range `istart:iend:stride` of `obj` to `scale * VALUE`.
+! Every entry of the range gets the same value.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries instead.
 !
 ! Examples
 !
-!```fortran
-! ! x(1:6:3) = 0.5 * 8
-! CALL x%SetMultiple(istart=1, iend=6, stride=3, VALUE=8.0_DFP, &
-!                    scale=0.5_DFP)
-!```
-!
-! Full example: src/modules/BlockNodeFieldLis/examples/SetMultiple_test_1.F90
+! - [test 1](|classes|BlockNodeFieldLis/examples/SetMultiple_test_1.F90)
+!   with `scale` 0.5
 !
 ! See also: [[obj_SetMultiple2]], [[obj_SetAll]]
 
@@ -1114,33 +1163,26 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Set multiple entries in a range from a range of another field
 !
-! obj(istart:iend:stride) is set to scale * VALUE(istart_value::
-! stride_value), or scale times these values is added when
-! addContribution is true. The number of values is given by the range
-! of obj. VALUE can have any engine:
+! Sets the range `istart:iend:stride` of `obj` to `scale` times a range
+! of the node field `VALUE`.
+! The range of `VALUE` starts at `istart_value` and uses `stride_value`.
+! Both ranges have the same number of entries.
 !
-!- NATIVE: its vector of values is passed to [[obj_SetMultiple3]],
-!  no temporary array,
-!- LIS: scale times the range of VALUE is set (or added) in the range
-!  of obj (lis_vector_set_values9), no temporary array,
-!- otherwise: the range of VALUE is copied into a temporary array by
-!  GetMultiple of VALUE, then set by [[obj_SetMultiple3]].
+! If `addContribution` is true, it adds these values to the current
+! entries instead.
+!
+! `VALUE` can use any engine. The LIS and NATIVE engines need no
+! temporary array.
 !
 ! @note
-!   obj and VALUE can be the same field, but then the two ranges should
-!   not overlap.
+! `obj` and `VALUE` can be the same field. The two ranges must not
+! overlap.
 ! @endnote
 !
 ! Examples
 !
-!```fortran
-! ! x(1:3) = x(1:3) + 2 * y(4:6)
-! CALL x%SetMultiple(istart=1, iend=3, stride=1, VALUE=y, &
-!                    istart_value=4, iend_value=6, stride_value=1, &
-!                    scale=2.0_DFP, addContribution=math%yes)
-!```
-!
-! Full example: src/modules/BlockNodeFieldLis/examples/SetMultiple_test_2.F90
+! - [test 2](|classes|BlockNodeFieldLis/examples/SetMultiple_test_2.F90)
+!   with a native and a LIS source field
 !
 ! See also: [[obj_SetMultiple3]], [[obj_GetMultiple4]]
 
@@ -1171,12 +1213,12 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Not available, returns NULL
 !
-! The values are stored in the LIS vector, not in realVec, so no
-! pointer to them can be returned. The result is NULL and in debug mode
-! an error is raised. Use Get or GetMultiple instead.
+! Returns a null pointer. The values live in the LIS vector, so no
+! pointer to them exists. In debug builds it also raises an error.
+! Use `Get` or `GetMultiple` instead.
 !
 ! Returns:
-!   ans : REAL(DFP), POINTER - NULL
+!   ans : REAL(DFP), POINTER - a null pointer
 !
 ! See also: [[obj_GetMultiple2]]
 
@@ -1197,16 +1239,21 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Get single entry
 !
-! Returns entry indx of the LIS vector (lis_vector_get_value).
+! Returns the entry `indx` of the field in `VALUE`.
 !
-! See also: [[obj_SetSingle]] (contains an example)
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/SetMultiple_test_1.F90)
+!   with `SetSingle`
+!
+! See also: [[obj_SetSingle]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetSingle(obj, indx, VALUE)
     CLASS(BlockNodeFieldLis_), INTENT(INOUT) :: obj
     !! LIS block node field
     INTEGER(I4B), INTENT(IN) :: indx
-    !! index of the entry, 1 <= indx <= obj%Size()
+    !! index of the entry, from 1 to `obj%Size()`
     REAL(DFP), INTENT(OUT) :: VALUE
     !! value of the entry
   END SUBROUTINE obj_GetSingle
@@ -1220,10 +1267,17 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Get multiple entries using indices
 !
-! VALUE(i) is entry indx(i) of the LIS vector, i = 1, ..., SIZE(indx)
-! (lis_vector_get_values_from_index); tsize = SIZE(indx).
+! Gets the entries `indx(i)` of the field into `VALUE(i)`.
+! Here `i` runs from 1 to `SIZE(indx)`.
 !
-! See also: [[obj_SetMultiple1]] (contains an example)
+! The output `tsize` is `SIZE(indx)`.
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/SetMultiple_test_1.F90)
+!   with `SetMultiple`
+!
+! See also: [[obj_SetMultiple1]], [[obj_GetSingle]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetMultiple1(obj, indx, VALUE, tsize)
@@ -1232,9 +1286,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: indx(:)
     !! indices of the entries
     REAL(DFP), INTENT(OUT) :: VALUE(:)
-    !! values, SIZE(VALUE) >= SIZE(indx)
+    !! values, `SIZE(VALUE)` must be at least `SIZE(indx)`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values written in VALUE, SIZE(indx)
+    !! number of values written in `VALUE`, equal to `SIZE(indx)`
   END SUBROUTINE obj_GetMultiple1
 END INTERFACE
 
@@ -1246,12 +1300,17 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Get multiple entries in a range
 !
-! VALUE(1:tsize) are the entries istart:iend:stride of the LIS vector
-! (lis_vector_get_values_from_range), with
-! tsize = (iend - istart) / stride + 1. Get(VALUE, tsize) of
-! [[BlockNodeField_]] calls this method.
+! Gets the range `istart:iend:stride` of the field into `VALUE`.
+! The k-th entry of the range goes to `VALUE(k)`.
 !
-! See also: [[obj_SetMultiple2]] (contains an example)
+! The output `tsize` is `(iend - istart) / stride + 1`.
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeFieldLis/examples/SetMultiple_test_1.F90)
+!   with `stride` 1
+!
+! See also: [[obj_SetMultiple2]], [[obj_GetMultiple1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetMultiple2(obj, istart, iend, stride, VALUE, tsize)
@@ -1260,9 +1319,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: istart, iend, stride
     !! range of entries of obj
     REAL(DFP), INTENT(OUT) :: VALUE(:)
-    !! values, SIZE(VALUE) >= tsize
+    !! values, `SIZE(VALUE)` must be at least `tsize`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values written in VALUE
+    !! number of values written in `VALUE`
   END SUBROUTINE obj_GetMultiple2
 END INTERFACE
 
@@ -1274,10 +1333,11 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Get multiple entries in a range into a range of value
 !
-! The entries istart:iend:stride of the LIS vector are written in
-! VALUE(istart_value:iend_value:stride_value)
-! (lis_vector_get_values_from_range2); the other entries of VALUE are
-! not changed. tsize = (iend - istart) / stride + 1.
+! Gets the range `istart:iend:stride` of the field into the range
+! `istart_value:iend_value:stride_value` of `VALUE`.
+! The other entries of `VALUE` keep their values.
+!
+! The output `tsize` is `(iend - istart) / stride + 1`.
 !
 ! Changes:
 !   - 2026-11-18: VALUE is INTENT(INOUT) (it was INTENT(OUT)), so the
@@ -1285,16 +1345,10 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! ! found(4:6) = x(1:3)
-! CALL x%GetMultiple(istart=1, iend=3, stride=1, VALUE=found, &
-!                    istart_value=4, iend_value=6, stride_value=1, &
-!                    tsize=tsize)
-!```
+! - [test 1](|classes|BlockNodeFieldLis/examples/SetMultiple_test_1.F90)
+!   copies `x(1:3)` to `found(4:6)`
 !
-! Full example: src/modules/BlockNodeFieldLis/examples/SetMultiple_test_1.F90
-!
-! See also: [[obj_SetMultiple3]]
+! See also: [[obj_SetMultiple3]], [[obj_GetMultiple4]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetMultiple3(obj, istart, iend, stride, VALUE, &
@@ -1305,11 +1359,11 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: istart, iend, stride
     !! range of entries of obj
     REAL(DFP), INTENT(INOUT) :: VALUE(:)
-    !! values, entries istart_value:iend_value:stride_value are written
+    !! values, the range `istart_value:iend_value:stride_value` is written
     INTEGER(I4B), INTENT(IN) :: istart_value, iend_value, stride_value
-    !! range of entries of VALUE, same number of entries as obj range
+    !! range of entries of `VALUE`, same number of entries as range of `obj`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values written in VALUE
+    !! number of values written in `VALUE`
   END SUBROUTINE obj_GetMultiple3
 END INTERFACE
 
@@ -1321,24 +1375,22 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Scale entries in a range and set or add them to VALUE
 !
-! VALUE(istart_value::stride_value) = scale * obj(istart:iend:stride),
-! or scale * obj(istart:iend:stride) is added when addContribution is
-! true. The number of values is given by the range of obj; the other
-! entries of VALUE are not changed. With scale 1 and without
-! addContribution the values are written directly
-! (lis_vector_get_values_from_range2); otherwise they are first copied
-! into obj%tempVec.
+! Sets the range `istart_value:iend_value:stride_value` of `VALUE` to
+! `scale` times the range `istart:iend:stride` of the field.
+! The other entries of `VALUE` keep their values.
+!
+! If `addContribution` is true, it adds these values to the current
+! entries of `VALUE` instead.
+!
+! @note
+! In debug builds the add mode stops with an error when the work array
+! `obj%tempVec` is already in use.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! ! found(2:6:2) = found(2:6:2) + 2 * x(1:5:2)
-! CALL x%GetMultiple(istart=1, iend=5, stride=2, VALUE=found, &
-!                    istart_value=2, iend_value=6, stride_value=2, &
-!                    scale=2.0_DFP, addContribution=math%yes)
-!```
-!
-! Full example: src/modules/BlockNodeFieldLis/examples/SetMultiple_test_2.F90
+! - [test 2](|classes|BlockNodeFieldLis/examples/SetMultiple_test_2.F90)
+!   with `scale` 2 and `addContribution`
 !
 ! See also: [[obj_GetMultiple3]], [[obj_SetMultiple5]]
 
@@ -1351,9 +1403,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: istart, iend, stride
     !! range of entries of obj
     REAL(DFP), INTENT(INOUT) :: VALUE(:)
-    !! values are set or added in the range of VALUE
+    !! values, set or added in the range of `VALUE`
     INTEGER(I4B), INTENT(IN) :: istart_value, iend_value, stride_value
-    !! range of entries of VALUE
+    !! range of entries of `VALUE`
     REAL(DFP), INTENT(IN), OPTIONAL :: scale
     !! scale, default 1
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
@@ -1369,19 +1421,32 @@ END INTERFACE
 ! date: 2024-06-08
 ! summary: Set one DOF of a physical variable from another node field
 !
-! Set local DOF idof of physical variable ivar at all nodes from local
-! DOF idof_value of physical variable ivar_value of VALUE. VALUE can be
-! a native or LIS scalar, vector, space-time scalar or space-time
-! vector field. If addContribution is true, obj = obj + scale * VALUE
-! for these entries.
+! Copies one DOF of a physical variable of `VALUE` into one DOF of
+! `obj`, at all nodes.
 !
-! It is called through the generic Set (keyword arguments ivar, idof,
-! VALUE, ivar_value, idof_value). Until the LIS layer exists
-! (issue #653) the values go to the native vector of values for the
-! native VALUE types, and to obj%lis_ptr (which is 0) for the LIS ones.
+! The source is local DOF `idof_value` of variable `ivar_value` of
+! `VALUE`. The target is local DOF `idof` of variable `ivar` of `obj`.
+!
+! `VALUE` can be a scalar, vector, space-time scalar or space-time
+! vector field. Each can have the native or the LIS engine.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the target.
+! Otherwise it sets the target to `scale * VALUE`.
+!
+! Call it through the generic `Set`, with the keyword arguments `ivar`,
+! `idof`, `VALUE`, `ivar_value` and `idof_value`.
+!
+! @note
+! For a `ScalarField_`, `ivar_value` and `idof_value` are not used.
+! For a `ScalarFieldLis_`, the first DOF is used.
+! @endnote
 !
 ! Changes:
 !   - 2026-11-16: Added to the Set generic (issue #654).
+!
+! Examples
+!
+! - [test 3](|classes|BlockNodeFieldLis/examples/Set_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Set18(obj, ivar, idof, VALUE, ivar_value, &
@@ -1399,7 +1464,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: idof_value
     !! local degree of freedom number in value
     REAL(DFP), INTENT(IN), OPTIONAL :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, default 1; it also applies when the values are set
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
     !! if true, add scale * VALUE, else set; default false
   END SUBROUTINE obj_Set18

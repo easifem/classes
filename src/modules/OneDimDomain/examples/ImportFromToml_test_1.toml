@@ -1,0 +1,9 @@
+[onedimDomain1]
+domain = [0.0, 2.0]
+totalElements = 4
+# uniform elements: 4 elements of length 0.5
+
+[onedimDomain2]
+domain = [0.0, 2.0]
+elemLength = 0.25
+# uniform elements: 8 elements of length 0.25

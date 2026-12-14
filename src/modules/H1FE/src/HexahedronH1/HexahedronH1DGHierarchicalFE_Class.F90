@@ -45,35 +45,26 @@ PUBLIC :: HexahedronH1DGHierarchicalFEPointer
 ! date: 2026-10-29
 ! summary: HexahedronH1DGHierarchicalFE finite element interfaces
 !
-! Extends HexahedronH1DGFE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Some declared operations are WIP placeholders and
-! report under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1DGFE.md. Pointer factories transfer ownership to their caller.
-! Reset a target with its DEALLOCATE binding, then free owned allocations with
-! intrinsic DEALLOCATE. The declared FiniteElementDeallocate vector helpers
-! currently lack implementations.
+! Discontinuous Galerkin (DG) hierarchical finite element on a
+! hexahedron. It extends [[HexahedronH1HierarchicalFE_]] and adds no
+! data components. It inherits the state and basis options of the
+! parent type.
 !
-! Examples
+! The type overrides two bindings: `FixOrientOfNptrs` and
+! `SetOrientation`.
+! A DG element needs no reordering of the connectivity and no
+! orientation. `FixOrientOfNptrs` leaves `nptrs` unchanged.
+! `SetOrientation` ignores its arguments and sets every cell,
+! face and edge orientation flag to 1.
 !
-!```fortran
-! PROGRAM main
-! USE HexahedronH1DGHierarchicalFE_Class, ONLY: &
-!   FE_ => HexahedronH1DGHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE HexahedronH1DGHierarchicalFE_Class, ONLY: &
-!   NewFE => HexahedronH1DGHierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! Use `HexahedronH1DGHierarchicalFEPointer` to allocate an object.
+! The caller owns the allocation.
+! To free it, call its `DEALLOCATE` binding, then the intrinsic
+! `DEALLOCATE`.
 !
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! No test calls these bindings on an object of this type yet.
 !
+! See also: [[HexahedronH1HierarchicalFE_]], [[AbstractFE_]]
 TYPE, EXTENDS(HexahedronH1HierarchicalFE_) :: HexahedronH1DGHierarchicalFE_
 CONTAINS
   ! Deferred methods from TriangleH1DGFE_
@@ -92,12 +83,17 @@ END TYPE HexahedronH1DGHierarchicalFE_
 ! date: 2026-10-29
 ! summary: Nullable HexahedronH1DGHierarchicalFE pointer wrapper
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Wraps a pointer to a [[HexahedronH1DGHierarchicalFE_]] object. Use it
+! to build arrays of pointers.
 !
+! The component `ptr` is a polymorphic pointer. It starts as `NULL()`.
+! The wrapper does not own its target. Keep another reference to the
+! target, so you can free it later.
+!
+! See also: [[HexahedronH1DGHierarchicalFE_]]
 TYPE :: HexahedronH1DGHierarchicalFEPointer_
   CLASS(HexahedronH1DGHierarchicalFE_), POINTER :: ptr => NULL()
+  !! Pointer to the finite element target; `NULL()` at start.
 END TYPE HexahedronH1DGHierarchicalFEPointer_
 
 !----------------------------------------------------------------------------
@@ -108,33 +104,14 @@ END TYPE HexahedronH1DGHierarchicalFEPointer_
 ! date: 2024-07-12
 ! summary: Allocate an uninitialized finite element target
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new `HexahedronH1DGHierarchicalFE_` object and returns a
+! pointer to it. The object is not initiated.
+!
+! The caller owns the allocation. When done, call the `DEALLOCATE`
+! binding of the object. Then free it with the intrinsic `DEALLOCATE`.
 !
 ! Returns:
-! ans : TYPE(HexahedronH1DGHierarchicalFE_) - Allocated finite element target
-! returned to the caller.
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-! USE HexahedronH1DGHierarchicalFE_Class, ONLY: &
-!   FE_ => HexahedronH1DGHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE HexahedronH1DGHierarchicalFE_Class, ONLY: &
-!   NewFE => HexahedronH1DGHierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+!   ans : TYPE(HexahedronH1DGHierarchicalFE_) - pointer to the new object
 !
 ! See also: [[AbstractFE_]]
 
@@ -153,8 +130,10 @@ END INTERFACE HexahedronH1DGHierarchicalFEPointer
 ! date: 2026-10-18
 ! summary: Do not reorder connectivity
 !
-! We do not need reodering in case of DG. So we are overloading this method.
-! This method does nothing.
+! Leaves `nptrs` unchanged.
+!
+! A DG element needs no reordering of its connectivity. The type
+! overrides this method, and the override does nothing.
 
 INTERFACE
   MODULE SUBROUTINE obj_FixOrientOfNptrs(obj, nptrs, tsize)
@@ -173,34 +152,32 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-31
-! summary: We do not need orientation in DG.
+! summary: Sets unit orientation; a DG element needs none.
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG
-! vikaWe do not need orientation in DG.
+! Sets every cell, face and edge orientation flag of `obj` to 1.
+! A DG element needs no orientation.
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG. That is why this routine
-! overloads this method from [[TetrahedronH1FE_]].
+! The type overrides this method from [[HexahedronH1HierarchicalFE_]].
+! The override ignores all its optional arguments.
 INTERFACE
   MODULE SUBROUTINE obj_SetOrientation( &
     obj, cellOrient, faceOrient, edgeOrient, tCell, tFace, tEdge, errCheck)
     CLASS(HexahedronH1DGHierarchicalFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
-    !! Cell orientation data; conventions depend on element topology.
+    !! Cell orientation; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
-    !! Facet orientations, normally three rows per facet.
+    !! Face orientations; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrient(:)
-    !! Edge orientation data.
+    !! Edge orientations; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Size of `cellOrient`; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Number of face columns; ignored.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Size of `edgeOrient`; ignored.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! Error check flag; ignored.
   END SUBROUTINE obj_SetOrientation
 END INTERFACE
 

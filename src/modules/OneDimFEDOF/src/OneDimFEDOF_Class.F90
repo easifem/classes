@@ -40,19 +40,42 @@ PUBLIC :: OneDimFEDOFPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-14
-! summary: OneDimFEDOF data type
+! summary: Degrees of freedom of a one dimensional finite element space
+!
+! `OneDimFEDOF_` stores the cell order, the degree of freedom layout and
+! the finite element of a one dimensional mesh.
+!
+! The degrees of freedom are numbered in two groups.
+!
+! 1. Vertex degrees of freedom come first, one per vertex node.
+! 2. Cell degrees of freedom follow. A cell of order `p` has `p - 1` of
+!    them, and a cell of order 1 or 0 has none.
+!
+! Use `Initiate` to build an object and `DEALLOCATE` to release it.
+! All components are private.
+!
+! @note
+! The object keeps a pointer to the mesh and does not copy it. The mesh
+! must outlive the object.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/Initiate_test_1.F90)
+! - [test 4](|classes|OneDimFEDOF/examples/Initiate_test_4.F90)
+!   with a different order in each cell
 
 TYPE :: OneDimFEDOF_
   PRIVATE
   LOGICAL(LGT) :: isinit = math%no
   !! It is set to true when OneDimFEDOF is initiated
   LOGICAL(LGT) :: isLagrange = math%yes
-  !! It is set to true when baseInterpolation are lagrangian
+  !! It is true when `baseInterpolation` is Lagrange.
   LOGICAL(LGT) :: isMaxConSet = math%no
-  !! It is set to true when maxCon is set in GetMaxTotalConnectivity
+  !! It is true after `GetMaxTotalConnectivity` has set `maxCon`.
   LOGICAL(LGT) :: isMaxQuadPointSet = math%no
-  !! It is set to true when maxQuadPoint is set in
-  !! GetMaxTotalQuadraturePoints
+  !! It is true after `GetMaxTotalQuadraturePoints` has set
+  !! `maxQuadPoint`.
   INTEGER(I4B) :: tdof = math%zero_i
   !! Total number of degrees of freedom
   INTEGER(I4B) :: tCells = math%zero_i
@@ -60,39 +83,34 @@ TYPE :: OneDimFEDOF_
   INTEGER(I4B) :: tNodes = math%zero_i
   !! Total number of vertex nodes
   INTEGER(I4B) :: maxCon = math%zero_i
-  !! maximum number of connectivity
+  !! maximum size of the connectivity of an element
   INTEGER(I4B) :: maxQuadPoint = math%zero_i
-  !! maximum number of quadrature points
+  !! maximum number of quadrature points in an element
   INTEGER(I4B) :: maxCellOrder = math%zero_i
   !! maximum value of cell order
   INTEGER(I4B) :: scaleForQuadOrder = math%two_i
-  !! scale calculating the order of required quadrature
-  !! quadratureOrder=scaleForQuadOrder*cellOrder
+  !! scale used to compute the order of the quadrature.
+  !! `quadratureOrder = scaleForQuadOrder * cellOrder`
   CHARACTER(2) :: baseContinuity = "H1"
-  !! continuity or conformity of basis defined on reference
-  !! element, following values are allowed
-  !! H1, HCurl, HDiv, DG
+  !! Continuity of the basis on the reference element.
+  !! The allowed values are H1, HCurl, HDiv and DG.
   CHARACTER(4) :: baseInterpolation = "LAGR"
-  !! Type of basis functions used for interpolation on reference
-  !! element, Following values are allowed
-  !! LAGR: LagrangeInterpolation
-  !! HIER: HierarchyInterpolation
-  !! ORTHO: OrthogonalInterpolation
-  !! HERM: HermitInterpolation
-  !! SERE: SerendipityInterpolation
+  !! Type of basis functions used for interpolation on the reference
+  !! element. The allowed values are:
+  !! LAGR for Lagrange,
+  !! HIER for hierarchical,
+  !! ORTHO for orthogonal,
+  !! HERM for Hermite,
+  !! SERE for serendipity.
   INTEGER(I4B), ALLOCATABLE :: cellOrder(:)
-  !! Order of each cell
-  !! the size of cellOrder is equal to the obj%tCells
-  !! Get connectivity of an element
-  !! Get entity number of an element
-  !! Get the cell number of an element (this is global element number)
-  !! convert it to the local element number
-  !! use this local element number to get cell order from cellOrder
+  !! Order of each cell.
+  !! The size is `tCells`.
+  !! It is indexed by the local element number.
   INTEGER(I4B), ALLOCATABLE :: cellIA(:)
-  !! sparsity for cell,
-  !! the size of cellIA is equal to the tCells + 1
-  !! The degrees of freedom of icell is stored in
-  !! cellJA(cellIA(icell):cellIA(icell+1)-1)
+  !! Start index of the cell degrees of freedom of each cell.
+  !! The size is `tCells + 1`.
+  !! The cell degrees of freedom of cell `icell` are numbered from
+  !! `cellIA(icell)` to `cellIA(icell + 1) - 1`.
   CLASS(AbstractOneDimFE_), POINTER :: fe => NULL()
   !! pointer to finite element object
   !! point, line, triangle, quadrangle, tetrahedron, hexahedron, prism,
@@ -145,12 +163,12 @@ CONTAINS
   !! Set sparsity in the CSRMatrix by using single OneDimFEDOF
   !! This is for non block matrix
   PROCEDURE, PUBLIC, PASS(obj) :: SetFE => obj_SetFE
-  !! Set finite element for a given globalElement
+  !! Set the finite element for a given `globalElement`
 
   !@GetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetCaseName => obj_GetCaseName
-  !! Get the case name of OneDimFEDOF, it returns
-  !! baseContinuity+baseInterpolation
+  !! Get the case name of OneDimFEDOF.
+  !! It returns `baseContinuity` followed by `baseInterpolation`.
   PROCEDURE, PUBLIC, PASS(obj) :: GetVertexDOF => obj_GetVertexDOF
   !! Get vertex degrees of freedom
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalVertexDOF => obj_GetTotalVertexDOF
@@ -191,8 +209,15 @@ END TYPE OneDimFEDOF_
 !                                                        OneDimFEDOFPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a `OneDimFEDOF_` object
+!
+! Use this type to build arrays of pointers to [[OneDimFEDOF_]].
+
 TYPE :: OneDimFEDOFPointer_
   TYPE(OneDimFEDOF_), POINTER :: ptr => NULL()
+  !! pointer to the `OneDimFEDOF_` object
 END TYPE OneDimFEDOFPointer_
 
 !----------------------------------------------------------------------------
@@ -201,11 +226,26 @@ END TYPE OneDimFEDOFPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-14
-! summary: Initiate an instance of fe dof
+! summary: Initiate `OneDimFEDOF_` with the same order in every cell
 !
-!# Initiate
+! Initiates the object on `mesh`. Every cell gets the polynomial order
+! `order`.
 !
-! This method makes order0(1) from order and calls obj_Initiate2.
+! This routine builds a one-element order array and passes it on to
+! [[OneDimFEDOF_:Initiate2]].
+!
+! @note
+! `obj` is deallocated first, so any earlier content is lost.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/Initiate_test_1.F90)
+!   Lagrange basis, order 1 and order 2
+! - [test 2](|classes|OneDimFEDOF/examples/Initiate_test_2.F90)
+!   hierarchical basis
+!
+! See also: [[OneDimFEDOF_:Initiate2]], [[OneDimFEDOF_:Initiate3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate1( &
@@ -214,49 +254,48 @@ INTERFACE
     quadratureNips, quadratureAlpha, quadratureBeta, quadratureLambda, &
     scaleForQuadOrder, mesh)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! the object to initiate
     INTEGER(I4B), INTENT(IN) :: order
-    !! homogeneous value of order
+    !! order of every cell
     CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! continuity of basis (regularity)
+    !! continuity of the basis, for example `"H1"`
     CHARACTER(*), INTENT(IN) :: baseInterpolation
-    !! basis function used for interpolation
+    !! type of basis, for example `"LAGR"` or `"HIER"`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fetype
-    !! Finite element type
-    !! Default is Scalar, (Vector)
-    !! Read docs of AbstractOneDimFE
+    !! finite element type
+    !! see `AbstractOneDimFE_` for the default
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ipType
-    !! interpolation type
-    !! Read docs of AbstractOneDimFE
+    !! interpolation point type
+    !! see `AbstractOneDimFE_` for the default
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: basisType
-    !! type of basis function used for constructing the Lagrange polynomial
-    !! Used when baseInterpolation is Lagrange
-    !! Read docs of AbstractOneDimFE
+    !! type of basis used to build the Lagrange polynomial
+    !! used when `baseInterpolation` is `"LAGR"`
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
-    !! alpha parameter for jacobian polynomial
-    !! Read docs of AbstractOneDimFE
+    !! alpha parameter of the Jacobi polynomial
+    !! used when `basisType` is Jacobi
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta
-    !! beta parameter for jacobian polynomial
-    !! Read docs of AbstractOneDimFE
+    !! beta parameter of the Jacobi polynomial
+    !! used when `basisType` is Jacobi
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda
-    !! lambda parameter for Ultraspherical parameter
-    !! used when baseInterpolation is Lagrange
-    !! used when basistype is Ultraspherical
+    !! parameter of the Ultraspherical polynomial
+    !! used when `basisType` is Ultraspherical
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType
-    !! Quadrature type
+    !! quadrature type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
-    !! Accuracy of quadrature rule
+    !! accuracy of the quadrature rule
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureNips
-    !! Number of integration points
+    !! number of integration points
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha
-    !! Jacobi parameter for quadrature
+    !! Jacobi parameter for the quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta
-    !! Jacobi parameter for quadrature
+    !! Jacobi parameter for the quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda
-    !! Ultraspherical parameter for quadrature
+    !! Ultraspherical parameter for the quadrature
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: scaleForQuadOrder
-    !! scale for order of quadrature
+    !! scale used to compute the quadrature order from the cell order
+    !! default is 2
     CLASS(OneDimDomain_), TARGET, INTENT(IN) :: mesh
-    !! cell mesh
+    !! the one dimensional mesh
   END SUBROUTINE obj_Initiate1
 END INTERFACE
 
@@ -266,12 +305,34 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-14
-! summary: Initiate an instance of fe dof
+! summary: Initiate `OneDimFEDOF_` with a given order in each cell
 !
-!# Initiate
+! Initiates the object on `mesh`. The array `order` gives the order of
+! each cell.
 !
-! This method initiate one dimensional fedof. In this routine we
-! can specify order for each element.
+! 1. It deallocates `obj`.
+! 2. It creates the finite element from `baseContinuity` and
+!    `baseInterpolation`.
+! 3. It stores the mesh pointer and the number of cells and vertex nodes.
+! 4. It sets the cell orders and the degree of freedom layout.
+!
+! If `order` has one entry, every cell gets that order.
+! Otherwise, `order(ii)` is the order of element `ii`.
+! The argument `islocal` tells whether `ii` is a local or a global
+! element number.
+!
+! @note
+! Elements missing from the mesh are skipped.
+! @endnote
+!
+! Examples
+!
+! - [test 3](|classes|OneDimFEDOF/examples/Initiate_test_3.F90)
+!   hierarchical basis
+! - [test 4](|classes|OneDimFEDOF/examples/Initiate_test_4.F90)
+!   Lagrange basis
+!
+! See also: [[OneDimFEDOF_:Initiate1]], [[OneDimFEDOF_:Initiate3]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate2( &
@@ -280,64 +341,54 @@ INTERFACE
     quadratureOrder, quadratureNips, quadratureAlpha, quadratureBeta, &
     quadratureLambda, scaleForQuadOrder, mesh)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
-    !! Finite degree of freedom object
+    !! the object to initiate
     INTEGER(I4B), INTENT(IN) :: order(:)
-    !! Inhomogeneous value of order
-    !! This is order of each cell element
-    !! see the note on islocal
+    !! order of each cell
+    !! one entry sets the same order in every cell
+    !! otherwise `order(ii)` belongs to element `ii`, see `islocal`
     CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! continuity of basis (regularity)
-    !! Read the docs of AbstractOneDimFE
+    !! continuity of the basis, for example `"H1"`
     CHARACTER(*), INTENT(IN) :: baseInterpolation
-    !! basis function used for interpolation
-    !! Read the docs of AbstractOneDimFE
+    !! type of basis, for example `"LAGR"` or `"HIER"`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fetype
-    !! Finite element type
-    !! Default is Scalar (Vector)
-    !! Read docs of AbstractOneDimFE
+    !! finite element type
+    !! see `AbstractOneDimFE_` for the default
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ipType
-    !! interpolation type
-    !! used when baseInterpolation is Lagrange
+    !! interpolation point type
+    !! used when `baseInterpolation` is `"LAGR"`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: basisType
-    !! type of basis function used for
-    !! constructing the Lagrange polynomial
-    !! Used when baseInterpolation is Lagrange
+    !! type of basis used to build the Lagrange polynomial
+    !! used when `baseInterpolation` is `"LAGR"`
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
-    !! alpha parameter for jacobian parameter
-    !! used when baseInterpolation is Lagrange
-    !! used when basistype is Jacobi
+    !! alpha parameter of the Jacobi polynomial
+    !! used when `basisType` is Jacobi
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta
-    !! beta parameter for jacobian parameter
-    !! used when baseInterpolation is Lagrange
-    !! used when basistype is Jacobi
+    !! beta parameter of the Jacobi polynomial
+    !! used when `basisType` is Jacobi
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda
-    !! lambda parameter for Ultraspherical parameter
-    !! used when baseInterpolation is Lagrange
-    !! used when basistype is Ultraspherical
+    !! parameter of the Ultraspherical polynomial
+    !! used when `basisType` is Ultraspherical
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! islocal denotes whether the order(:) is based on
-    !! local element or global element number.
-    !! local element means in order(ii) ii is the local
-    !! element number, global element means in order(ii) ii is the
-    !! global element number. Note that getting local element
-    !! number is difficult for user, so it is better to use
-    !! global element number.
+    !! if true, `ii` in `order(ii)` is a local element number.
+    !! if false, `ii` is a global element number.
+    !! global numbers are easier for the caller.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType
-    !! Quadrature type
+    !! quadrature type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
-    !! Accuracy of quadrature rule
+    !! accuracy of the quadrature rule
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureNips
-    !! Number of integration points
+    !! number of integration points
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha
-    !! Jacobi parameter for quadrature
+    !! Jacobi parameter for the quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta
-    !! Jacobi parameter for quadrature
+    !! Jacobi parameter for the quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda
-    !! Ultraspherical parameter for quadrature
+    !! Ultraspherical parameter for the quadrature
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: scaleForQuadOrder
-    !! scale for order of quadrature
+    !! scale used to compute the quadrature order from the cell order
+    !! default is 2
     CLASS(OneDimDomain_), TARGET, INTENT(IN) :: mesh
-    !! cell mesh
+    !! the one dimensional mesh
   END SUBROUTINE obj_Initiate2
 END INTERFACE
 
@@ -347,17 +398,33 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-14
-! summary: Initiate an instance of OneDimFEDOF
+! summary: Initiate `OneDimFEDOF_` with orders given by global element
 !
-!# Initiate
+! Works like [[OneDimFEDOF_:Initiate2]], but `order` pairs each global
+! element number with its order.
 !
-! This routine is similar to the obj_Initiate2, but the order of the
-! element is defined for global element numbers.
-! The number of rows in order is equal to 2
-! the first row contains the global element number
-! the second row contains the order.
+! `order` has two rows and one column per element.
+! The first row holds the global element number.
+! The second row holds the order of that element.
 !
-! This routine will make order0(:) from order(:,:) and call initiate2
+! The routine converts `order` to local element numbering and then
+! initiates the object.
+!
+! @warning
+! The arguments `fetype`, `quadratureType`, `quadratureOrder`,
+! `quadratureNips`, `quadratureAlpha`, `quadratureBeta` and
+! `quadratureLambda` are not passed on. The routine ignores them.
+! @endwarning
+!
+! @note
+! `order` must have one column for every element of `mesh`.
+! @endnote
+!
+! Examples
+!
+! - [test 5](|classes|OneDimFEDOF/examples/Initiate_test_5.F90)
+!
+! See also: [[OneDimFEDOF_:Initiate1]], [[OneDimFEDOF_:Initiate2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate3( &
@@ -366,57 +433,51 @@ INTERFACE
     quadratureNips, quadratureAlpha, quadratureBeta, quadratureLambda, &
     scaleForQuadOrder, mesh)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! the object to initiate
     INTEGER(I4B), INTENT(IN) :: order(:, :)
-    !! The number of columns in order is equal to total number of elements
-    !! The number of rows in order is equal to 2
-    !! The first row contains the global element number
-    !! the second rows contains the order of that element
+    !! element numbers and orders.
+    !! the shape is `2` by the number of elements.
+    !! `order(1, :)` holds the global element numbers.
+    !! `order(2, :)` holds the order of each element.
     CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! continuity of basis function
-    !! Read the docs of AbstractOneDimFE
+    !! continuity of the basis, for example `"H1"`
     CHARACTER(*), INTENT(IN) :: baseInterpolation
-    !! interpolation of basis
-    !! Read the docs of AbstractOneDimFE
+    !! type of basis, for example `"LAGR"` or `"HIER"`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fetype
-    !! Finite element type
-    !! Default is Scalar (Vector)
-    !! Read docs of AbstractOneDimFE
+    !! finite element type, ignored by this routine
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ipType
-    !! Interpolation type
-    !! used when baseInterpolation is Lagrange
-    !! Read the docs of AbstractOneDimFE
+    !! interpolation point type
+    !! used when `baseInterpolation` is `"LAGR"`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: basisType
-    !! type of basis function used for
-    !! constructing the Lagrange polynomial
-    !! Used when baseInterpolation is Lagrange
+    !! type of basis used to build the Lagrange polynomial
+    !! used when `baseInterpolation` is `"LAGR"`
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
-    !! alpha parameter for jacobian parameter
-    !! used when baseInterpolation is Lagrange
-    !! used when basistype is Jacobi
+    !! alpha parameter of the Jacobi polynomial
+    !! used when `basisType` is Jacobi
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta
-    !! beta parameter for jacobian parameter
-    !! used when baseInterpolation is Lagrange
-    !! used when basistype is Jacobi
+    !! beta parameter of the Jacobi polynomial
+    !! used when `basisType` is Jacobi
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda
-    !! lambda parameter for Ultraspherical parameter
-    !! used when baseInterpolation is Lagrange
-    !! used when basistype is Ultraspherical
+    !! parameter of the Ultraspherical polynomial
+    !! used when `basisType` is Ultraspherical
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType
-    !! Quadrature type
+    !! quadrature type, ignored by this routine
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
-    !! Accuracy of quadrature rule
+    !! accuracy of the quadrature rule, ignored by this routine
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureNips(1)
-    !! Number of integration points
+    !! number of integration points, ignored by this routine
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha
-    !! Jacobi parameter for quadrature
+    !! Jacobi parameter for the quadrature, ignored by this routine
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta
-    !! Jacobi parameter for quadrature
+    !! Jacobi parameter for the quadrature, ignored by this routine
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda
-    !! Ultraspherical parameter for quadrature
+    !! Ultraspherical parameter for the quadrature, ignored by this
+    !! routine
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: scaleForQuadOrder
-    !! scale for order of quadrature
+    !! scale used to compute the quadrature order from the cell order
+    !! default is 2
     CLASS(OneDimDomain_), TARGET, INTENT(IN) :: mesh
-    !! mesh
+    !! the one dimensional mesh
   END SUBROUTINE obj_Initiate3
 END INTERFACE
 
@@ -426,17 +487,30 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-23
-! summary: This method copy obj2 in obj
+! summary: Copy `obj2` into `obj`
 !
-!# Copy
+! Copies `obj2` into `obj`. The assignment `obj = obj2` calls this
+! routine.
 !
-! This method is used to copy the contents of obj2 in obj.
-! This method is same as the assignment operator (=).
+! `obj` is deallocated first. Then the routine copies the initiated
+! flag, `tdof`, `maxCon`, `maxCellOrder` and `cellOrder`.
+!
+! @warning
+! The routine does not copy the other components. These are the finite
+! element, the mesh pointer, `cellIA`, `tCells`, `tNodes` and the
+! base continuity and interpolation.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/Copy_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Copy(obj, obj2)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! the copy
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj2
+    !! the object to copy
   END SUBROUTINE obj_Copy
 END INTERFACE
 
@@ -446,11 +520,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-20
-! summary: Deallocate the data
+! summary: Release the data of `OneDimFEDOF_`
+!
+! Marks the object as not initiated. It resets `tdof`, `maxCon` and
+! `maxCellOrder` to zero and frees `cellOrder` and `cellIA`.
+! It deallocates the finite element and nullifies the `fe` and `mesh`
+! pointers. The mesh itself is not touched.
+!
+! It is safe to call this routine on an object that is not initiated.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! the object to deallocate
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -460,12 +546,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-14
-! summary:  Returns true if the OneDimFEDOF is initiated
+! summary: Returns true if the `OneDimFEDOF_` is initiated
+!
+! Returns true after `Initiate` and false after `DEALLOCATE`.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true if the object is initiated
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
+    !! the object to check
     LOGICAL(LGT) :: ans
+    !! true if the object is initiated
   END FUNCTION obj_IsInitiated
 END INTERFACE
 
@@ -475,15 +572,17 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-06
-! summary:  Allocate the sizes of cellOrder and cellIA
+! summary: Allocate `cellOrder` and `cellIA`
 !
-!# AllocateSizes
+! Allocates `cellOrder` with size `tCells` and `cellIA` with size
+! `tCells + 1`. The initiate routines call it after they set `tCells`.
 !
-! Allocate the sizes of cellOrder and cellIA
+! This is a private helper. Callers do not need it.
 
 INTERFACE
   MODULE SUBROUTINE obj_AllocateSizes(obj)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! the object whose arrays are allocated
   END SUBROUTINE obj_AllocateSizes
 END INTERFACE
 
@@ -493,13 +592,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-19
-! summary: Display the content of FE DOF
+! summary: Display the content of `OneDimFEDOF_`
+!
+! Prints `msg` and then the components of the object.
+! It also prints the finite element and the mesh when they are set.
+!
+! If the object is not initiated, it prints nothing but `msg` and the
+! initiated flag.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[OneDimFEDOF_:DisplayCellOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! the object to display
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output
+    !! default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -509,15 +624,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-19
-! summary: Display cell order
+! summary: Display the cell order
+!
+! Prints whether `cellOrder` is allocated, its size and its values.
+!
+! See also: [[OneDimFEDOF_:Display]]
 
 INTERFACE
   MODULE SUBROUTINE obj_DisplayCellOrder(obj, msg, unitno, full)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! the object to display
     CHARACTER(*), INTENT(IN) :: msg
+    !! message for the user
+    !! the routine does not print it
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output
+    !! default is the screen
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: full
-    !! if full is present and true then all data will be displayed.
+    !! if present and true, the routine prints all values of `cellOrder`
   END SUBROUTINE obj_DisplayCellOrder
 END INTERFACE
 
@@ -527,13 +651,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate param from the toml file
+! summary: Initiate `OneDimFEDOF_` from a toml table
+!
+! Initiates `obj` on `mesh` with the data of `table`.
+! The routine deallocates `obj` first.
+!
+! The table can hold these keys.
+!
+! - `order` gives the order of each cell. It is required.
+! - `islocal` tells whether `order(ii)` uses local or global element
+!   numbers. The default is true.
+! - `scaleForQuadOrder` scales the cell order to get the quadrature
+!   order. The default is 2.
+!
+! The table also holds the keys of the finite element. The routine reads
+! them with the finite element object, which gives the base continuity
+! and the base interpolation.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[OneDimFEDOF_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, mesh)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! the object to initiate
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! the toml table to read
     CLASS(OneDimDomain_), TARGET, INTENT(IN) :: mesh
+    !! the one dimensional mesh
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -543,17 +691,41 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary:  Initiate kernel from the toml file
+! summary: Initiate `OneDimFEDOF_` from a named table of a toml file
+!
+! Reads the toml file, finds the table `tomlName` and initiates `obj`
+! from it.
+! The table must hold the keys described in
+! [[OneDimFEDOF_:ImportFromToml1]].
+!
+! Give the toml content with `afile` or with `filename`.
+!
+! @note
+! `mesh` is optional in this interface, but the routine needs it.
+! Always pass `mesh`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[OneDimFEDOF_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, mesh, afile, &
                                         filename, printToml)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! the object to initiate
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the toml table to read
     CLASS(OneDimDomain_), OPTIONAL, TARGET, INTENT(IN) :: mesh
+    !! the one dimensional mesh
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! toml file that is already open
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! not used by this routine
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -563,21 +735,33 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-22
-! summary: Set the cell order
+! summary: Set the order of each cell
+!
+! Sets `cellOrder` and then rebuilds the degree of freedom layout.
+! This method is private.
+!
+! If `order` has one entry, every cell gets that order.
+! Otherwise, `order(ii)` is the order of element `ii`.
+! Elements missing from the mesh are skipped.
+!
+! After this, the routine updates `maxCellOrder`, `cellIA` and `tdof`.
+!
+! @note
+! `obj` must be allocated first, for example by `AllocateSizes`.
+! @endnote
 
 INTERFACE
   MODULE SUBROUTINE obj_SetCellOrder(obj, order, islocal)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! the degree of freedom object
     INTEGER(I4B), INTENT(IN) :: order(:)
-    !! this is cell order
+    !! order of each cell
+    !! one entry sets the same order in every cell
+    !! otherwise `order(ii)` belongs to element `ii`, see `islocal`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! islocal denotes whether the order(:) is based on
-    !! local element or global element number.
-    !! local element means in order(ii) ii is the local
-    !! element number, global element means in order(ii) ii is the
-    !! global element number. Note that getting local element
-    !! number is difficult for user, so it is better to use
-    !! global element number.
+    !! if true, `ii` in `order(ii)` is a local element number.
+    !! if false, `ii` is a global element number.
+    !! global numbers are easier for the caller.
   END SUBROUTINE obj_SetCellOrder
 END INTERFACE
 
@@ -585,14 +769,27 @@ END INTERFACE
 !                                                         SetSparsity@Methods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-09
-! summary: Set sparsity in CSRMatrix_ from AbstractDomain_
+! summary: Set the sparsity pattern of a `CSRMatrix_`
+!
+! Sets the sparsity pattern of `mat` for a non-block matrix.
+! Two degrees of freedom are coupled when they share an element.
+!
+! 1. It reads the connectivity of every element.
+! 2. It adds the coupling of each degree of freedom of the element.
+! 3. It finishes the sparsity pattern of `mat`.
+!
+! Examples
+!
+! - [test 4](|classes|OneDimFEDOF/examples/SetSparsity_test_4.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetSparsity1(obj, mat)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! the degree of freedom object
     TYPE(CSRMatrix_), INTENT(INOUT) :: mat
+    !! the matrix whose sparsity pattern is set
   END SUBROUTINE obj_SetSparsity1
 END INTERFACE
 
@@ -602,22 +799,30 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-22
-! summary: Set the finite element for a global element
+! summary: Set the finite element for one element
 !
-!# Introduction
+! Prepares the finite element object `obj%fe` for one element.
+! It runs these steps.
 !
-! This method sets the finite element for a given global element number.
-! This method transfer data from FEDOF to FE object. For example,
-! - It sets order of the finite element and quadrature
+! 1. It sets the order of the finite element to the cell order of the
+!    element.
+! 2. It sets the quadrature order to that cell order times
+!    `scaleForQuadOrder`.
+!
+! Call this routine before you use `obj%fe` on an element.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/SetFE_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetFE(obj, globalElement, islocal)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
-    !! FEDOF object
+    !! the degree of freedom object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global element number
+    !! element number, see `islocal`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! if true then global element is local element
+    !! if true, `globalElement` is a local element number
   END SUBROUTINE obj_SetFE
 END INTERFACE
 
@@ -627,12 +832,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-07-27
-! summary:  Get the case name of OneDimFEDOF
+! summary: Get the case name of the degree of freedom object
+!
+! Returns the base continuity followed by the base interpolation.
+! For example, `"H1"` and `"LAGR"` give `"H1LAGR"`.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetCaseName_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetCaseName(obj) RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
+    !! the degree of freedom object
     CHARACTER(6) :: ans
+    !! base continuity and base interpolation joined
   END FUNCTION obj_GetCaseName
 END INTERFACE
 
@@ -642,25 +856,41 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-14
-! summary: Get the connectivity (function)
+! summary: Get the connectivity of an element as a new array
+!
+! Returns the degree of freedom numbers of one element.
+! The vertex degrees of freedom come first, then the cell ones.
+! The values are the same as those of [[OneDimFEDOF_:GetConnectivity_]].
+!
+! The result has one entry for every degree of freedom of the element,
+! whatever `opt` is.
+!
+! @note
+! If `opt` selects part of the connectivity, the other entries of
+! `ans` stay undefined. Use [[OneDimFEDOF_:GetConnectivity_]] to get the
+! number of values written.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetConnectivity_test_1.F90)
+!
+! See also: [[OneDimFEDOF_:GetConnectivity_]]
 
 INTERFACE
   MODULE FUNCTION obj_GetConnectivity(obj, opt, globalElement, islocal) &
     RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
-    !! OneDimFEDOF object
+    !! the degree of freedom object
     CHARACTER(*), INTENT(IN) :: opt
-    !! opt = Vertex
-    !! opt = Edge
-    !! opt = Face
-    !! opt = Cell
-    !! opt = All
+    !! part of the connectivity to return
+    !! `"V"` for vertex, `"C"` for cell, any other value for both
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! Global element number
+    !! element number, see `islocal`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! if islocal true then globalElement is local element number
+    !! if true, `globalElement` is a local element number
     INTEGER(I4B), ALLOCATABLE :: ans(:)
-    !! connectivity of element
+    !! connectivity of the element
   END FUNCTION obj_GetConnectivity
 END INTERFACE
 
@@ -670,31 +900,43 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-14
-! summary: Get the connectivity
+! summary: Get the connectivity of an element into an existing array
 !
-!# GetConnectivity_
+! Writes the degree of freedom numbers of one element into `ans`.
+! The vertex degrees of freedom come first, then the cell ones.
 !
-! Get the connectivity of an element.
+! The argument `opt` selects the part to return.
+!
+! - `"V"` or `"v"` returns the two vertex degrees of freedom.
+! - `"C"` or `"c"` returns the cell degrees of freedom.
+! - Any other value returns both, for example `"A"` for all.
+!
+! @note
+! `ans` must be large enough for the selected values.
+! The routine does not check its size.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetConnectivity_test_1.F90)
+!
+! See also: [[OneDimFEDOF_:GetConnectivity]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetConnectivity_(obj, ans, tsize, opt, &
                                          globalElement, islocal)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
-    !! OneDimFEDOF object
+    !! the degree of freedom object
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! connectivity of element
+    !! connectivity of the element, written in `ans(1:tsize)`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! total size of data written in con
+    !! number of values written in `ans`
     CHARACTER(*), INTENT(IN) :: opt
-    !! opt = Vertex
-    !! opt = Edge
-    !! opt = Face
-    !! opt = Cell
-    !! opt = All
+    !! part of the connectivity to return, see the description
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! Global element number
+    !! element number, see `islocal`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! if islocal true then globalElement is local element number
+    !! if true, `globalElement` is a local element number
   END SUBROUTINE obj_GetConnectivity_
 END INTERFACE
 
@@ -704,21 +946,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-07
-! summary:  Get vertex degree of freedom
+! summary: Get the vertex degree of freedom of a node
+!
+! Returns the degree of freedom of one vertex node.
+! A vertex has one, so `tsize` is always 1.
+! The degree of freedom equals the local node number of the vertex.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetVertexDOF_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_GetVertexDOF(obj, globalNode, ans, tsize, islocal)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
-    !! OneDimFEDOF object
+    !! the degree of freedom object
     INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number
-    !! this number should be obtained from the connectivity methods
+    !! node number, see `islocal`
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! vertex degree of freedom
+    !! vertex degree of freedom, written in `ans(1)`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! total size of data written in ans
+    !! number of values written in `ans`, always 1
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true then globalNode is local node number
+    !! if true, `globalNode` is a local node number
   END SUBROUTINE obj_GetVertexDOF
 END INTERFACE
 
@@ -728,15 +977,34 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-08
-! summary:  Get cell degree of freedom
+! summary: Get the cell degrees of freedom of an element
+!
+! Returns the numbers of the cell degrees of freedom of one element.
+! The numbers are consecutive.
+! An element of order 0 or 1 has none, so `tsize` is 0.
+!
+! @note
+! `ans` must be large enough for all cell degrees of freedom.
+! The routine does not check its size.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetCellOrder_test_1.F90)
+! - [test 1](|classes|OneDimFEDOF/examples/GetConnectivity_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_GetCellDOF(obj, globalElement, ans, tsize, islocal)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
+    !! the degree of freedom object
     INTEGER(I4B), INTENT(IN) :: globalElement
+    !! element number, see `islocal`
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
+    !! cell degree of freedom numbers, written in `ans(1:tsize)`
     INTEGER(I4B), INTENT(OUT) :: tsize
+    !! number of values written in `ans`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
+    !! if true, `globalElement` is a local element number
   END SUBROUTINE obj_GetCellDOF
 END INTERFACE
 
@@ -746,15 +1014,32 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-08
-! summary: Get total cell degree of freedom
+! summary: Returns the number of cell DOF in one element
+!
+! This function returns the number of cell degrees of freedom of the
+! element `globalElement`. It does not count the vertex DOF.
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of cell DOF in the element
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetMethods_test_1.F90)
+! - [test 1](|classes|OneDimFEDOF/examples/GetCellOrder_test_1.F90)
+!
+! See also: [[obj_GetTotalDOF2]], [[obj_GetCellDOF]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalCellDOF(obj, globalElement, islocal) &
     RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
+    !! OneDimFEDOF object
     INTEGER(I4B), INTENT(IN) :: globalElement
+    !! global element number, or local number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
+    !! if true, `globalElement` is a local element number
     INTEGER(I4B) :: ans
+    !! number of cell DOF in the element
   END FUNCTION obj_GetTotalCellDOF
 END INTERFACE
 
@@ -764,13 +1049,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-07-29
-! summary:  Returns total number of vertex dof of the entire OneDimFEDOF
-! In other words, it returns the total number of vertex nodes in mesh
+! summary:  Returns the total number of vertex DOF of the whole object
+!
+! This function returns the number of vertex DOF in the whole object.
+! This equals the number of vertex nodes in the mesh.
+!
+! Returns:
+!   ans : INTEGER(I4B) - total number of vertex DOF
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetVertexDOF_test_1.F90)
+!
+! See also: [[obj_GetTotalDOF1]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalVertexDOF(obj) RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
+    !! OneDimFEDOF object
     INTEGER(I4B) :: ans
+    !! total number of vertex DOF
   END FUNCTION obj_GetTotalVertexDOF
 END INTERFACE
 
@@ -780,12 +1078,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-21
-! summary: Returns total number of dof in the OneDimFEDOF
+! summary: Returns the total number of DOF in the whole object
+!
+! This function returns the number of DOF of the whole object.
+! It counts the vertex DOF and the cell DOF of all elements.
+!
+! Returns:
+!   ans : INTEGER(I4B) - total number of DOF
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetCellOrder_test_1.F90)
+! - [test 1](|classes|OneDimFEDOF/examples/Deallocate_test_1.F90)
+!
+! See also: [[obj_GetTotalVertexDOF]], [[obj_GetTotalDOF2]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalDOF1(obj) RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
+    !! OneDimFEDOF object
     INTEGER(I4B) :: ans
+    !! total number of DOF
   END FUNCTION obj_GetTotalDOF1
 END INTERFACE
 
@@ -795,14 +1108,32 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-21
-! summary: Returns total number of dof in the OneDimFEDOF
+! summary: Returns the total number of DOF in one element
+!
+! This function returns the number of DOF of the element `globalElement`.
+! The count is the 2 vertex DOF plus the cell DOF of the element.
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of DOF in the element
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetMethods_test_1.F90)
+! - [test 1](|classes|OneDimFEDOF/examples/GetCellOrder_test_1.F90)
+!
+! See also: [[obj_GetTotalDOF1]], [[obj_GetTotalDOF3]],
+! [[obj_GetTotalCellDOF]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalDOF2(obj, globalElement, islocal) RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
+    !! OneDimFEDOF object
     INTEGER(I4B), INTENT(IN) :: globalElement
+    !! global element number, or local number if `islocal` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
+    !! if true, `globalElement` is a local element number
     INTEGER(I4B) :: ans
+    !! number of DOF in the element
   END FUNCTION obj_GetTotalDOF2
 END INTERFACE
 
@@ -812,20 +1143,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-21
-! summary: Returns total number of dof in the OneDimFEDOF with opt filter
+! summary: Returns the number of DOF in one element, filtered by `opt`
+!
+! This function counts the DOF of the element `globalElement`.
+! The argument `opt` selects which DOF are counted.
+! The routine reads the first letter of `opt`, in upper or lower case.
+!
+! - `"Vertex"` counts the 2 vertex DOF.
+! - `"Cell"` counts the cell DOF.
+! - Any other value counts all DOF.
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of selected DOF in the element
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetMethods_test_1.F90)
+!
+! See also: [[obj_GetTotalDOF2]], [[obj_GetTotalCellDOF]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalDOF3(obj, globalElement, opt, islocal) &
     RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global or local element number
+    !! global element number, or local number if `islocal` is true
     CHARACTER(*), INTENT(IN) :: opt
-    !! opt = Vertex, Cell, All
+    !! filter: "Vertex", "Cell" or "All"
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! if islocal true then globalElement is local element number
+    !! if true, `globalElement` is a local element number
     INTEGER(I4B) :: ans
-    !! Total number of dof in the OneDimFEDOF with opt filter
+    !! number of selected DOF in the element
   END FUNCTION obj_GetTotalDOF3
 END INTERFACE
 
@@ -835,12 +1183,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-23
-! summary: Get the mesh pointer
+! summary: Returns a pointer to the mesh
+!
+! This function returns a pointer to the mesh of the object.
+! The pointer targets the mesh stored in `obj`. It is not a copy.
+!
+! Returns:
+!   ans : POINTER to `OneDimDomain_` - the mesh
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetMeshPointer_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetMeshPointer(obj) RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
+    !! OneDimFEDOF object
     CLASS(OneDimDomain_), POINTER :: ans
+    !! pointer to the mesh
   END FUNCTION obj_GetMeshPointer
 END INTERFACE
 
@@ -850,12 +1210,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-05-24
-! summary: Get the base interpolation
+! summary: Returns the name of the base interpolation
+!
+! This function returns the name of the base interpolation of the
+! object.
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - name of the base interpolation
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetCaseName_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetBaseInterpolation(obj) RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
+    !! OneDimFEDOF object
     CHARACTER(:), ALLOCATABLE :: ans
+    !! name of the base interpolation
   END FUNCTION obj_GetBaseInterpolation
 END INTERFACE
 
@@ -865,18 +1237,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-17
-! summary:  Get the order of cell
+! summary:  Returns the polynomial order of one cell
+!
+! This function returns the order stored for the element
+! `globalElement`.
+!
+! Returns:
+!   ans : INTEGER(I4B) - order of the cell
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetCellOrder_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetCellOrder(obj, globalElement, islocal) RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
     !! OneDimFEDOF object
     INTEGER(I4B), INTENT(IN) :: globalElement
-    !! global or local element number
+    !! global element number, or local number if `islocal` is true
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
-    !! if true then globalElement is local element
+    !! if true, `globalElement` is a local element number
     INTEGER(I4B) :: ans
-    !! cell order
+    !! order of the cell
   END FUNCTION obj_GetCellOrder
 END INTERFACE
 
@@ -886,12 +1268,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-17
-! summary: Get maximum size of connectivity
+! summary: Returns the largest number of DOF in any element
+!
+! This function returns the largest element DOF count over all
+! elements. This is the maximum size of an element connectivity.
+!
+! The first call computes the value and stores it in `obj`. Later
+! calls return the stored value.
+!
+! Returns:
+!   ans : INTEGER(I4B) - maximum number of DOF in one element
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetCellOrder_test_1.F90)
+!
+! See also: [[obj_GetTotalDOF2]]
 
 INTERFACE
   MODULE FUNCTION obj_GetMaxTotalConnectivity(obj) RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! OneDimFEDOF object, updated on the first call
     INTEGER(I4B) :: ans
+    !! maximum number of DOF in one element
   END FUNCTION obj_GetMaxTotalConnectivity
 END INTERFACE
 
@@ -901,16 +1300,34 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-17
-! summary: Get maximum number of quadrature points in an element
+! summary: Returns the number of quadrature points of an element
 !
-!# GetMaxTotalQuadraturePoints
+! This function is meant to return the largest number of quadrature
+! points in any element.
 !
-! This method returns the maximum number of quadrature points in an element
+! For each cell, the quadrature order is the cell order times
+! `scaleForQuadOrder`. The first call computes the value and stores it
+! in `obj`. Later calls return the stored value.
+!
+! @warning
+! The code keeps the value of the last cell, not the maximum, and
+! `ans` is not set to zero first. The result is wrong when cell orders
+! differ.
+! @endwarning
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of quadrature points
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetMaxTotalQuadraturePoints_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetMaxTotalQuadraturePoints(obj) RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
+    !! OneDimFEDOF object, updated on the first call
     INTEGER(I4B) :: ans
+    !! number of quadrature points
   END FUNCTION obj_GetMaxTotalQuadraturePoints
 END INTERFACE
 
@@ -921,11 +1338,29 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-10-21
 ! summary:  Get the finite element pointer
+!
+! This function returns a pointer to the finite element object of `obj`.
+! The pointer targets the object stored in `obj`. It is not a copy.
+!
+! The pointer is not associated before `Initiate` and after `DEALLOCATE`.
+!
+! Returns:
+!   ans : POINTER to `AbstractOneDimFE_` - the finite element
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/GetMeshPointer_test_1.F90)
+! - [test 2](|classes|OneDimFEDOF/examples/SetFE_test_1.F90)
+! - [test 3](|classes|OneDimFEDOF/examples/Deallocate_test_1.F90)
+!
+! See also: [[OneDimFEDOF_:GetMeshPointer]]
 
 INTERFACE
   MODULE FUNCTION obj_GetFEPointer(obj) RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(IN) :: obj
+    !! OneDimFEDOF object
     CLASS(AbstractOneDimFE_), POINTER :: ans
+    !! pointer to the finite element
   END FUNCTION obj_GetFEPointer
 END INTERFACE
 

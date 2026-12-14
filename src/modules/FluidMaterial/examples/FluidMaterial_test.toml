@@ -1,0 +1,53 @@
+# One fluid material, read by ImportFromToml(table)
+# There is no stressStrainModel key, so no model is created.
+[fluid]
+name = "water"
+propNames = ["massDensity", "viscosity"]
+
+[fluid.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+numArgs = 0
+numReturns = 1
+value = 1000.0
+
+[fluid.viscosity]
+returnType = "Scalar"
+argType = "Constant"
+numArgs = 0
+numReturns = 1
+value = 0.001
+
+# Several fluid materials, read by FluidMaterialImportFromToml
+# The key fluidMaterialNames lists the sub-tables to read.
+[fluids]
+fluidMaterialNames = ["fluid1", "fluid2"]
+
+[fluids.fluid1]
+name = "water"
+propNames = ["massDensity"]
+
+[fluids.fluid1.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+numArgs = 0
+numReturns = 1
+value = 1000.0
+
+[fluids.fluid2]
+name = "oil"
+propNames = ["massDensity", "viscosity"]
+
+[fluids.fluid2.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+numArgs = 0
+numReturns = 1
+value = 900.0
+
+[fluids.fluid2.viscosity]
+returnType = "Scalar"
+argType = "Constant"
+numArgs = 0
+numReturns = 1
+value = 0.1

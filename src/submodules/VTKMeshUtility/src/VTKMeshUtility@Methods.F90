@@ -216,11 +216,18 @@ END PROCEDURE VTKGetFieldCompo
 
 !> author: Shion Shimizu
 ! date: 2026-10-24
-! summary: Loop over cells for Lagrange grid and Lagrange values
+! summary: Loop over cells for the Lagrange grid and Lagrange values
 !
-! If points is present, then the grid (points, connectivity, offsets,
-! types) is computed. If field is present, then values are computed.
-! Both use the same cells and the same points in the same order.
+! This private routine serves [[VTKGetLagrangeGrid]] and
+! [[VTKGetLagrangeValues]].
+!
+! - If `points` is present, it computes the grid. The grid arrays are
+!   `points`, `connectivity`, `offsets` and `types`.
+! - If `field` is present, it computes `values`.
+!
+! Both outputs use the same cells and the same points in the same
+! order. If a cell has no VTK cell type, the routine raises an error
+! and returns.
 
 SUBROUTINE LagrangeWorker(fedof, geofedof, points, connectivity, &
                           offsets, types, field, values)

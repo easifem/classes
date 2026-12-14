@@ -1,0 +1,10 @@
+[ustfem]
+name = "UStfemAlgorithm2"
+scalingOpt = "K"
+
+[vstfem]
+name = "VStfemAlgorithm2"
+scalingOpt = "I"
+
+[noname]
+scalingOpt = "M"

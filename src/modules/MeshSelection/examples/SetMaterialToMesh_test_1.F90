@@ -17,7 +17,7 @@ USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: filename = &
-                           "../../FEMesh/examples/meshdata/very_small_quad4_mesh_two_region.h5"
+                           "./meshdata/very_small_quad4_mesh_two_region.h5"
 TYPE(MeshSelection_) :: obj
 TYPE(FEDomain_) :: dom
 TYPE(HDF5File_) :: meshfile

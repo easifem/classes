@@ -35,20 +35,32 @@ PUBLIC :: RefLinePointer_
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 9 Aug 2022
-! summary:         RefLine class is defined
+! date: 2022-08-09
+! summary: Reference element for a line
 !
-!{!pages/docs-api/RefLine/RefLine_.md!}
+! `RefLine_` is the reference element of a line with two nodes.
+! The nodes are at -1 and 1 on the x axis.
+! The two facets are point elements.
+! It extends `AbstractRefElement_` and adds no components.
+! It implements the three deferred methods.
+!
+! Call `Initiate` before you use the other methods.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetName_test_1.F90)
+! - [test 2](|classes|RefElement/examples/RefCoord_test_1.F90)
+! - [test 3](|classes|RefElement/examples/GetFacetElements_test_1.F90)
 
 TYPE, EXTENDS(AbstractRefElement_) :: RefLine_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetName => refelem_GetName
-  !! Return the name of the element
+  !! returns the element type `Line2`
   PROCEDURE, PUBLIC, PASS(obj) :: GetFacetElements => &
     & refelem_GetFacetElements
-  !! Returns the facet elements
+  !! returns the two point facets
   PROCEDURE, PUBLIC, PASS(obj) :: RefCoord => refelem_RefCoord
-  !! returns coordiantes of linear reference elements
+  !! returns the reference coordinates of the nodes
 END TYPE RefLine_
 
 !----------------------------------------------------------------------------
@@ -57,10 +69,14 @@ END TYPE RefLine_
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-08-08
-! summary:  Rererence Line Pointer
+! summary: Pointer to a line reference element
+!
+! This type wraps a pointer to a `RefLine_`.
+! You can build an array of it.
 
 TYPE :: RefLinePointer_
   CLASS(RefLine_), POINTER :: ptr => NULL()
+  !! pointer to the line element, null by default
 END TYPE RefLinePointer_
 
 !----------------------------------------------------------------------------
@@ -69,15 +85,27 @@ END TYPE RefLinePointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-09
-! summary: Return the reference coordiante of linear element
+! summary: Returns the reference coordinates of the line element
+!
+! This function returns the coordinates of the two nodes.
+! The nodes are at -1 and 1 on the x axis.
+! The result does not depend on `baseInterpolation` or `baseContinuity`.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/RefCoord_test_1.F90)
 
 INTERFACE
  MODULE FUNCTION refelem_RefCoord(obj, baseInterpolation, baseContinuity) &
   & RESULT(ans)
     CLASS(RefLine_), INTENT(IN) :: obj
+    !! line element
     CHARACTER(*), INTENT(IN) :: baseInterpolation
+    !! basis interpolation type, not used
     CHARACTER(*), INTENT(IN) :: baseContinuity
+    !! basis continuity, not used
     REAL(DFP), ALLOCATABLE :: ans(:, :)
+    !! nodal coordinates, one column per node, x in the first row
   END FUNCTION refelem_RefCoord
 END INTERFACE
 
@@ -86,13 +114,22 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 25 July 2022
-! summary: Returns the name of the element
+! date: 2022-07-25
+! summary: Returns the name of the line element
+!
+! This function returns the integer element name `Line2`.
+! You can call it before `Initiate`.
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetName_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION refelem_GetName(obj) RESULT(ans)
     CLASS(RefLine_), INTENT(IN) :: obj
+    !! line element
     INTEGER(I4B) :: ans
+    !! element name, always `Line2`
   END FUNCTION refelem_GetName
 END INTERFACE
 
@@ -101,17 +138,30 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 16 June 2021
-! summary: This routine returns the facet elements
+! date: 2021-06-16
+! summary: Returns the facet elements of the line element
 !
-!# Introduction
+! The facets of a line are its two end points.
+! This routine allocates `ans` with two entries.
+! Each entry points to a new `RefPoint_`.
+! Each point gets the space dimension, `baseContinuity` and
+! `baseInterpolation` of `obj`.
 !
-! The facet elements in the case of line are points.
+! @note
+! Call `Initiate` on `obj` first.
+! The routine reads the settings of `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/GetFacetElements_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE refelem_GetFacetElements(obj, ans)
     CLASS(RefLine_), INTENT(IN) :: obj
+    !! line element
     TYPE(AbstractRefElementPointer_), ALLOCATABLE :: ans(:)
+    !! the two point facets, allocated with size 2
   END SUBROUTINE refelem_GetFacetElements
 END INTERFACE
 

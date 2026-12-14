@@ -190,11 +190,22 @@ TYPE(QuadratureOpt_) :: TypeQuadratureOpt = QuadratureOpt_()
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-06-27
 ! summary: Copy the content from obj2 to obj
+!
+! Copies every component of `obj2` into `obj`.
+! This includes the initiation flag `isInit`.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Copy_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Copy(obj, obj2)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object that receives the options
     CLASS(QuadratureOpt_), INTENT(IN) :: obj2
+    !! the object to copy from
   END SUBROUTINE obj_Copy
 END INTERFACE
 
@@ -205,14 +216,23 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-06-27
 ! summary: Display the content of the object
+!
+! Prints the message `msg` and then the value of `isInit`.
+! If the object is not initiated, it prints nothing more.
+! Otherwise it prints all options, one per line.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(QuadratureOpt_), INTENT(IN) :: obj
+    !! the object to display
     CHARACTER(*), INTENT(IN), OPTIONAL :: msg
-  !! Message to display
+    !! message printed before the content
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitNo
-  !! Unit number for writing
+    !! unit number for writing
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -222,7 +242,34 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-07-05
-! summary: Sets the parameters for 1D quadrature options
+! summary: Set the parameters of the quadrature options
+!
+! Sets the options that are present. Other options keep their values.
+!
+! Each of `quadratureType`, `order`, `nips`, `alpha`, `beta` and `lambda`
+! has a vector form and three scalar forms, for example `order`,
+! `order1`, `order2` and `order3`.
+! The scalar forms set one direction each.
+!
+! If `isHomogeneous` is true, the vector forms take the first entry
+! and use it for all directions.
+! The scalar forms are not allowed then.
+!
+! Setting `order` makes `isOrder` true and `isNips` false.
+! Setting `nips` does the opposite.
+! The routine reads `isOrder` and `isNips` last.
+! They overwrite these flags.
+!
+! @note
+! The routine reads `isHomogeneous` first.
+! Pass it in the same call as the vector arguments.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/SetParam_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetParam( &
@@ -232,35 +279,44 @@ INTERFACE
     alpha1, alpha2, alpha3, beta, beta1, beta2, beta3, lambda, lambda1, &
     lambda2, lambda3, refelemDomain, refelemCoord)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to change
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isHomogeneous
+    !! true if all directions share the same options
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nsd
     !! number of spatial dimensions
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: xidim
-    !! xidimension of the element
+    !! xi dimension of the element
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureType(:)
-    !! Quadrature type in each direction, Maximum size can be 3
-    !! If size is 1, then all directions have same quuadrature type
-    !! When isHomogeneous is true, the we consider only the first entry
+    !! quadrature type in each direction, at most 3 entries.
+    !! If `isHomogeneous` is true, the routine reads the first entry.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureType1
-    !! It works only when isHomogeneous is false
+    !! quadrature type in direction 1, for `isHomogeneous` false
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureType2
+    !! quadrature type in direction 2, for `isHomogeneous` false
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureType3
+    !! quadrature type in direction 3, for `isHomogeneous` false
     INTEGER(I4B), INTENT(IN), OPTIONAL :: order(3), order1, order2, order3
+    !! order of accuracy in each direction, or in direction 1, 2 or 3
     INTEGER(I4B), INTENT(IN), OPTIONAL :: nips(3), nips1, nips2, nips3
+    !! number of integration points in each direction, or in direction
+    !! 1, 2 or 3
     REAL(DFP), INTENT(IN), OPTIONAL :: alpha(3), alpha1, alpha2, alpha3
+    !! alpha parameter in each direction, or in direction 1, 2 or 3
     REAL(DFP), INTENT(IN), OPTIONAL :: beta(3), beta1, beta2, beta3
+    !! beta parameter in each direction, or in direction 1, 2 or 3
     REAL(DFP), INTENT(IN), OPTIONAL :: lambda(3), lambda1, lambda2, lambda3
-    !! If isHomogenous is true, then we access only the first entry
-    !! Otherwise we access 1:nsd entries
+    !! lambda parameter in each direction, or in direction 1, 2 or 3
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: topoType
-    !! Topology name
+    !! element topology name
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isOrder
     !! construct quadrature points based on order of accuracy
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isNips
     !! construct quadrature points based on number of integration points
     CHARACTER(1), OPTIONAL, INTENT(IN) :: refelemDomain
-    !! String name for reference element domain.
+    !! reference element domain, "U" for unit or "B" for biunit
     REAL(DFP), OPTIONAL, INTENT(IN) :: refelemCoord(:, :)
+    !! coordinates of the reference element, one column per vertex.
+    !! The routine reads at most 3 rows and 8 columns.
   END SUBROUTINE obj_SetParam
 END INTERFACE
 
@@ -271,26 +327,51 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-01
 ! summary:  Initiate by parameters
+!
+! Resets the object to its default values and marks it as initiated.
+! Then it sets the options that are present, as [[QuadratureOpt_:SetParam]]
+! does.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Initiate_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetParam]], [[QuadratureOpt_:Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate( &
     obj, isHomogeneous, quadratureType, order, isOrder, nips, isNips, &
     alpha, beta, lambda, topoType, nsd, xidim, refelemDomain, refelemCoord)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to initiate
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isHomogeneous
+    !! true if all directions share the same options
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureType(:)
+    !! quadrature type in each direction, at most 3 entries
     INTEGER(I4B), INTENT(IN), OPTIONAL :: order(:)
+    !! order of accuracy in each direction, at most 3 entries
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isOrder
+    !! construct quadrature points based on order of accuracy
     INTEGER(I4B), INTENT(IN), OPTIONAL :: nips(:)
+    !! number of integration points in each direction, at most 3 entries
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isNips
+    !! construct quadrature points based on number of integration points
     REAL(DFP), INTENT(IN), OPTIONAL :: alpha(:)
+    !! alpha parameter in each direction, at most 3 entries
     REAL(DFP), INTENT(IN), OPTIONAL :: beta(:)
+    !! beta parameter in each direction, at most 3 entries
     REAL(DFP), INTENT(IN), OPTIONAL :: lambda(:)
+    !! lambda parameter in each direction, at most 3 entries
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nsd
+    !! number of spatial dimensions
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: xidim
+    !! xi dimension of the element
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: topoType
+    !! element topology name
     CHARACTER(1), OPTIONAL, INTENT(IN) :: refelemDomain
+    !! reference element domain, "U" for unit or "B" for biunit
     REAL(DFP), OPTIONAL, INTENT(IN) :: refelemCoord(:, :)
+    !! coordinates of the reference element, one column per vertex
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -301,6 +382,22 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-06-19
 ! summary: Get parameters of quadrature
+!
+! Returns the options that are present in the argument list.
+! Each of `quadratureType`, `order`, `nips`, `alpha`, `beta` and `lambda`
+! has a vector form with 3 entries and three scalar forms, for example
+! `order`, `order1`, `order2` and `order3`.
+!
+! @note
+! The vector arguments must have at least 3 entries.
+! The routine writes all 3 directions, whatever `isHomogeneous` is.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/GetParam_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetParam( &
@@ -309,41 +406,65 @@ INTERFACE
     nips3, alpha, alpha1, alpha2, alpha3, beta, beta1, beta2, beta3, lambda, &
     lambda1, lambda2, lambda3, nsd, topoType, isOrder, isNips)
     CLASS(QuadratureOpt_), INTENT(IN) :: obj
+    !! the object to read
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isHomogeneous
+    !! true if all directions share the same options
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: quadratureType(:)
-    !! The size of quadratureType should be 3
+    !! quadrature type in each direction, size at least 3
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: quadratureType1
+    !! quadrature type in direction 1
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: quadratureType2
+    !! quadrature type in direction 2
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: quadratureType3
+    !! quadrature type in direction 3
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: order(:)
-    !! The size of order should be 3
+    !! order of accuracy in each direction, size at least 3
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: order1
+    !! order of accuracy in direction 1
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: order2
+    !! order of accuracy in direction 2
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: order3
+    !! order of accuracy in direction 3
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: nips(:)
-    !! The size of nips should be 3
+    !! number of integration points in each direction, size at least 3
     REAL(DFP), OPTIONAL, INTENT(OUT) :: nips1
+    !! number of integration points in direction 1
     REAL(DFP), OPTIONAL, INTENT(OUT) :: nips2
+    !! number of integration points in direction 2
     REAL(DFP), OPTIONAL, INTENT(OUT) :: nips3
+    !! number of integration points in direction 3
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: alpha(:)
-    !! The size of alpha should be 3
+    !! alpha parameter in each direction, size at least 3
     REAL(DFP), OPTIONAL, INTENT(OUT) :: alpha1
+    !! alpha parameter in direction 1
     REAL(DFP), OPTIONAL, INTENT(OUT) :: alpha2
+    !! alpha parameter in direction 2
     REAL(DFP), OPTIONAL, INTENT(OUT) :: alpha3
+    !! alpha parameter in direction 3
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: beta(:)
-    !! The size of beta should be 3
+    !! beta parameter in each direction, size at least 3
     REAL(DFP), OPTIONAL, INTENT(OUT) :: beta1
+    !! beta parameter in direction 1
     REAL(DFP), OPTIONAL, INTENT(OUT) :: beta2
+    !! beta parameter in direction 2
     REAL(DFP), OPTIONAL, INTENT(OUT) :: beta3
+    !! beta parameter in direction 3
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: lambda(:)
-    !! The size of lambda should be 3
+    !! lambda parameter in each direction, size at least 3
     REAL(DFP), OPTIONAL, INTENT(OUT) :: lambda1
+    !! lambda parameter in direction 1
     REAL(DFP), OPTIONAL, INTENT(OUT) :: lambda2
+    !! lambda parameter in direction 2
     REAL(DFP), OPTIONAL, INTENT(OUT) :: lambda3
+    !! lambda parameter in direction 3
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nsd
+    !! number of spatial dimensions
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: topoType
+    !! element topology name
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isOrder
+    !! true if the points follow from the order of accuracy
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isNips
+    !! true if the points follow from the number of integration points
   END SUBROUTINE obj_GetParam
 END INTERFACE
 
@@ -355,22 +476,50 @@ END INTERFACE
 ! date: 2025-07-01
 ! summary: Import data from toml table
 !
-!# Introduction
-! The toml table should have following contents:
+! Resets the object, marks it as initiated, and reads the options from
+! the toml table `table`.
+! Keys that are missing keep their default values.
 !
-!```toml
-!```
+! The table can have these keys.
+!
+! - `isHomogeneous`: boolean, default false.
+! - `nsd`: integer.
+! - `topoType`: element name as a string. The routine maps it to a topology.
+! - `quadratureType`: one string, or an array of up to 3 strings.
+! - `order`: one integer, or an array of up to 3 integers.
+! - `nips`: one integer, or an array of up to 3 integers.
+! - `alpha`, `beta`, `lambda`: one real, or an array of up to 3 reals.
+!
+! A single value applies to all three directions.
+! The key `order` sets `isOrder` and the key `nips` sets `isNips`.
+!
+! The optional arguments `topoType`, `nsd`, `xidim`, `refelemDomain` and
+! `refelemCoord` take effect after the table.
+! They overwrite the values read from the table.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[QuadratureOpt_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, topoType, nsd, xidim, &
                                         refelemDomain, refelemCoord)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to initiate
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! the toml table that holds the options
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: topoType
+    !! element topology name, overwrites the table value
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nsd
+    !! number of spatial dimensions, overwrites the table value
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: xidim
+    !! xi dimension of the element
     CHARACTER(1), OPTIONAL, INTENT(IN) :: refelemDomain
+    !! reference element domain, "U" for unit or "B" for biunit
     REAL(DFP), OPTIONAL, INTENT(IN) :: refelemCoord(:, :)
+    !! coordinates of the reference element, one column per vertex
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -380,22 +529,48 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-01
-! summary:  Import TimeOpt from toml file
+! summary:  Import quadrature options from a toml file
+!
+! Reads a toml file, finds the table named `tomlName`, and imports the
+! options from it.
+! Give the file either as the open file `afile` or by its name `filename`.
+!
+! See [[QuadratureOpt_:ImportFromToml1]] for the keys of the table.
+!
+! @note
+! In release builds a missing table is not reported.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|QuadratureOpt/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[QuadratureOpt_:ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
                                         printToml, topoType, nsd, xidim, &
                                         refelemDomain, refelemCoord)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to initiate
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the table in the toml file
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
+    !! the toml file, already open
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! if present, debug builds print the table to the screen
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: topoType
+    !! element topology name, overwrites the table value
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nsd
+    !! number of spatial dimensions, overwrites the table value
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: xidim
+    !! xi dimension of the element
     CHARACTER(1), OPTIONAL, INTENT(IN) :: refelemDomain
+    !! reference element domain, "U" for unit or "B" for biunit
     REAL(DFP), OPTIONAL, INTENT(IN) :: refelemCoord(:, :)
+    !! coordinates of the reference element, one column per vertex
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -406,10 +581,20 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-01
 ! summary:  Deallocate the object
+!
+! Resets every component to its default value.
+! The object is then not initiated.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Deallocate_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(QuadratureOpt_), INTENT(inout) :: obj
+    !! the object to reset
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -419,13 +604,39 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-15
-! summary: Get the quadrature points on line
+! summary: Get the quadrature points on a line
+!
+! Builds the quadrature points of a line element from the options in `obj`.
+!
+! 1. If `isOrder` is true, the number of points follows from `order(1)`
+!    and `quadratureType(1)`.
+! 2. Otherwise, the number of points is `nips(1)`.
+!
+! The line ends are the first two columns of `refelemCoord`.
+! The routine uses `alpha(1)`, `beta(1)` and `lambda(1)` for the
+! quadrature types that need them.
+!
+! @note
+! `isOrder` and `isNips` must not both be true.
+! Debug builds report an error then.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Line_GetQuadraturePoints_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Triangle_GetQuadraturePoints]],
+! [[QuadratureOpt_:Quadrangle_GetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Line_GetQuadraturePoints(obj, quad)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the quadrature options
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Quadrature points
+    !! the quadrature points.
+    !! Each column is one point.
+    !! The first `xidim` rows are the coordinates and the last row is the
+    !! weight.
   END SUBROUTINE Line_GetQuadraturePoints
 END INTERFACE
 
@@ -435,13 +646,39 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-15
-! summary: Get the quadrature points on triangle
+! summary: Get the quadrature points on a triangle
+!
+! Builds the quadrature points of a triangle from the options in `obj`.
+!
+! 1. If `isOrder` is true, the number of points follows from `order(1)`
+!    and `quadratureType(1)`.
+! 2. Otherwise, the number of points is `nips(1)`.
+!
+! The triangle vertices are the first three columns of `refelemCoord`.
+! The reference triangle is `refelemDomain`.
+!
+! @note
+! `xidim` must be nonzero.
+! `isOrder` and `isNips` must not both be true.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Triangle_GetQuadraturePoints_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Line_GetQuadraturePoints]],
+! [[QuadratureOpt_:Quadrangle_GetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Triangle_GetQuadraturePoints(obj, quad)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the quadrature options
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Quadrature points
+    !! the quadrature points.
+    !! Each column is one point.
+    !! The first `xidim` rows are the coordinates and the last row is the
+    !! weight.
   END SUBROUTINE Triangle_GetQuadraturePoints
 END INTERFACE
 
@@ -451,13 +688,40 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-15
-! summary: Get the quadrature points on Quadrangle
+! summary: Get the quadrature points on a quadrangle
+!
+! Builds the quadrature points of a quadrangle from the options in `obj`.
+!
+! 1. If `isOrder` is true, the number of points in each direction follows
+!    from `order(1:2)` and `quadratureType(1:2)`.
+! 2. Otherwise, the numbers of points are `nips(1)` and `nips(2)`.
+!
+! The total number of points is the product of the two numbers.
+! The quadrangle vertices are the first four columns of `refelemCoord`.
+! The reference quadrangle is `refelemDomain`.
+!
+! @note
+! `xidim` must be nonzero.
+! `isOrder` and `isNips` must not both be true.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Quadrangle_GetQuadraturePoints_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Line_GetQuadraturePoints]],
+! [[QuadratureOpt_:Triangle_GetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Quadrangle_GetQuadraturePoints(obj, quad)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the quadrature options
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Quadrature points
+    !! the quadrature points.
+    !! Each column is one point.
+    !! The first `xidim` rows are the coordinates and the last row is the
+    !! weight.
   END SUBROUTINE Quadrangle_GetQuadraturePoints
 END INTERFACE
 
@@ -467,14 +731,27 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-15
-! summary: Get the quadrature points on local face of the cell
+! summary: Get the quadrature points on a face of a line element
+!
+! Intended to give the quadrature points on a local face of a line.
+!
+! @warning
+! This routine is not implemented yet.
+! It leaves `quad` and `facetQuad` unchanged.
+! Debug builds report an error.
+! @endwarning
+!
+! See also: [[QuadratureOpt_:Triangle_GetFacetQuadraturePoints]],
+! [[QuadratureOpt_:Quadrangle_GetFacetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Line_GetFacetQuadraturePoints( &
     obj, quad, facetQuad, localFaceNumber)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the quadrature options
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad, facetQuad
-    !! Quadrature points
+    !! `quad` holds the points on the face in the cell coordinates.
+    !! `facetQuad` holds them in the face coordinates.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! local face number of the cell
   END SUBROUTINE Line_GetFacetQuadraturePoints
@@ -486,16 +763,45 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-15
-! summary: Get the quadrature points on local face of the cell
+! summary: Get the quadrature points on a face of a triangle
+!
+! Builds the quadrature points on one edge of a triangle.
+! It gives them twice: in the face coordinates and in the cell
+! coordinates.
+!
+! 1. If `isOrder` is true, the number of points follows from `order(1)`
+!    and `quadratureType(1)`.
+! 2. Otherwise, the number of points is `nips(1)`.
+! 3. The routine builds the points on the line `[-1, 1]` in `facetQuad`.
+! 4. It maps them onto the edge `localFaceNumber` of the triangle.
+!    The result is in `quad`.
+!
+! @note
+! `xidim` must be nonzero.
+! `isOrder` and `isNips` must not both be true.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Triangle_GetFacetQuadraturePoints_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Quadrangle_GetFacetQuadraturePoints]],
+! [[QuadratureOpt_:Triangle_GetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Triangle_GetFacetQuadraturePoints( &
     obj, quad, facetQuad, localFaceNumber)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the quadrature options
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad, facetQuad
-    !! Quadrature points
+    !! `quad` holds the points on the edge in the cell coordinates.
+    !! Its first `xidim` rows are the coordinates and its last row is the
+    !! weight.
+    !! `facetQuad` holds the points on the line `[-1, 1]`.
+    !! Its first row is the coordinate and its second row is the weight.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! local face number of the cell
+    !! local edge number of the triangle, from 1 to 3
   END SUBROUTINE Triangle_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -505,16 +811,45 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-15
-! summary: Get the quadrature points on local face of the cell
+! summary: Get the quadrature points on a face of a quadrangle
+!
+! Builds the quadrature points on one edge of a quadrangle.
+! It gives them twice: in the face coordinates and in the cell
+! coordinates.
+!
+! 1. If `isOrder` is true, the number of points follows from `order(1)`
+!    and `quadratureType(1)`.
+! 2. Otherwise, the number of points is `nips(1)`.
+! 3. The routine builds the points on the line `[-1, 1]` in `facetQuad`.
+! 4. It maps them onto the edge `localFaceNumber` of the quadrangle.
+!    The result is in `quad`.
+!
+! @note
+! `xidim` must be nonzero.
+! `isOrder` and `isNips` must not both be true.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Quadrangle_GetFacetQuadraturePoints_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Triangle_GetFacetQuadraturePoints]],
+! [[QuadratureOpt_:Quadrangle_GetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE Quadrangle_GetFacetQuadraturePoints( &
     obj, quad, facetQuad, localFaceNumber)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the quadrature options
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad, facetQuad
-    !! Quadrature points
+    !! `quad` holds the points on the edge in the cell coordinates.
+    !! Its first `xidim` rows are the coordinates and its last row is the
+    !! weight.
+    !! `facetQuad` holds the points on the line `[-1, 1]`.
+    !! Its first row is the coordinate and its second row is the weight.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! local face number of the cell
+    !! local edge number of the quadrangle, from 1 to 4
   END SUBROUTINE Quadrangle_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -524,12 +859,38 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-15
-! summary: Get the total quadrature points
+! summary: Get the total number of quadrature points
+!
+! Returns the number of quadrature points for the current options.
+!
+! If `isNips` is true, the result comes from `nips`.
+! For a quadrangle it is the product of the entries for the two
+! directions.
+! For a hexahedron it is the product for the three directions.
+! For other topologies it is the first entry.
+! If `isHomogeneous` is true, the first entry serves every direction.
+!
+! If `isOrder` is true, the result comes from the orders and the
+! quadrature types, for the topology `topoType`.
+!
+! @note
+! Either `isOrder` or `isNips` must be true.
+! Otherwise the result is not defined.
+! @endnote
+!
+! Returns:
+!   ans : INTEGER(I4B) - total number of quadrature points
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/GetTotalQuadraturePoints_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalQuadraturePoints(obj) RESULT(ans)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the quadrature options
     INTEGER(I4B) :: ans
+    !! total number of quadrature points
   END FUNCTION obj_GetTotalQuadraturePoints
 END INTERFACE
 
@@ -540,11 +901,24 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
 ! summary: Set the reference element coordinates
+!
+! Stores the coordinates of the reference element.
+! Each column is one vertex.
+! It keeps at most 3 rows and 8 columns.
+! It drops extra rows and columns.
+! Other entries keep their values.
+! If `refelemCoord` is absent, nothing changes.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/SetRefElemCoord_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetRefElemCoord(obj, refelemCoord)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to change
     REAL(DFP), OPTIONAL, INTENT(IN) :: refelemCoord(:, :)
+    !! coordinates of the reference element, one column per vertex
   END SUBROUTINE obj_SetRefElemCoord
 END INTERFACE
 
@@ -555,14 +929,43 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
 ! summary: Set the order of accuracy
+!
+! Sets the order of accuracy in each direction.
+! It makes `isOrder` true and `isNips` false.
+!
+! 1. If `order` is present and `isHomogeneous` is true, every direction
+!    gets `order(1)`.
+! 2. If `order` is present and `isHomogeneous` is false, the routine
+!    copies the first three entries of `order`.
+! 3. Otherwise, each of `order1`, `order2` and `order3` sets its own
+!    direction.
+!
+! If no argument is present, nothing changes.
+!
+! @note
+! If `isHomogeneous` is true, pass `order` and not `order1`, `order2`
+! or `order3`.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/SetOrder_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetOrder(obj, order, order1, order2, order3)
     CLASS(QuadratureOpt_), INTENT(inout) :: obj
+    !! the object to change
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order(:)
+    !! order of accuracy in each direction, at most 3 entries
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order1
+    !! order of accuracy in direction 1
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order2
+    !! order of accuracy in direction 2
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order3
+    !! order of accuracy in direction 3
   END SUBROUTINE obj_SetOrder
 END INTERFACE
 
@@ -572,12 +975,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set the order of accuracy on line
+! summary: Set the order of accuracy on a line
+!
+! Sets the order of accuracy to `order` in every direction.
+! It makes `isHomogeneous` and `isOrder` true and `isNips` false.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Line_SetOrder_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetOrder]]
 
 INTERFACE
   MODULE SUBROUTINE Line_SetOrder(obj, order)
     CLASS(QuadratureOpt_), INTENT(inout) :: obj
+    !! the object to change
     INTEGER(I4B), INTENT(IN) :: order
+    !! order of accuracy
   END SUBROUTINE Line_SetOrder
 END INTERFACE
 
@@ -587,12 +1001,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set the order of accuracy on triangle
+! summary: Set the order of accuracy on a triangle
+!
+! Sets the order of accuracy to `order` in every direction.
+! It makes `isHomogeneous` and `isOrder` true and `isNips` false.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Triangle_SetOrder_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetOrder]]
 
 INTERFACE
   MODULE SUBROUTINE Triangle_SetOrder(obj, order)
     CLASS(QuadratureOpt_), INTENT(inout) :: obj
+    !! the object to change
     INTEGER(I4B), INTENT(IN) :: order
+    !! order of accuracy
   END SUBROUTINE Triangle_SetOrder
 END INTERFACE
 
@@ -602,14 +1027,44 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Set the order of accuracy on Quadrangle
+! summary: Set the order of accuracy on a quadrangle
+!
+! Sets the order of accuracy in the two directions.
+! It makes `isOrder` true and `isNips` false.
+!
+! 1. If `order` has one entry, both directions get it.
+!    `isHomogeneous` becomes true.
+! 2. If `order` has two or more entries, the directions get `order(1)`
+!    and `order(2)`.
+!    `isHomogeneous` becomes false.
+! 3. If `order1` and `order2` are both present, the directions get them.
+!    `isHomogeneous` becomes false.
+! 4. If one of `order1` and `order2` is present and `isHomogeneous`
+!    is true, both directions get it.
+! 5. If one of them is present and `isHomogeneous` is false, its own
+!    direction changes and the other keeps its value.
+!
+! @note
+! Pass at least one of `order`, `order1` and `order2`.
+! If you pass none, the order of accuracy is not defined.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Quadrangle_SetOrder_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetOrder]]
 
 INTERFACE
   MODULE SUBROUTINE Quadrangle_SetOrder(obj, order, order1, order2)
     CLASS(QuadratureOpt_), INTENT(inout) :: obj
+    !! the object to change
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order(:)
+    !! order of accuracy, one entry or one per direction
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order1
+    !! order of accuracy in direction 1
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order2
+    !! order of accuracy in direction 2
   END SUBROUTINE Quadrangle_SetOrder
 END INTERFACE
 
@@ -620,15 +1075,44 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
 ! summary:  Set the quadrature type
+!
+! Sets the quadrature type in each direction.
+! It also stores the matching upper-case name of the type.
+!
+! 1. If `quadratureType` is present and `isHomogeneous` is true, every
+!    direction gets `quadratureType(1)`.
+! 2. If `quadratureType` is present and `isHomogeneous` is false, the
+!    routine copies the first three entries of `quadratureType`.
+! 3. Otherwise, each of `quadratureType1`, `quadratureType2` and
+!    `quadratureType3` sets its own direction.
+!
+! If no argument is present, nothing changes.
+!
+! @note
+! If `isHomogeneous` is true, pass `quadratureType` and not
+! `quadratureType1`, `quadratureType2` or `quadratureType3`.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/SetQuadratureType_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetQuadratureType( &
     obj, quadratureType, quadratureType1, quadratureType2, quadratureType3)
     CLASS(QuadratureOpt_), INTENT(inout) :: obj
+    !! the object to change
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
+    !! quadrature type in each direction, at most 3 entries
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType1
+    !! quadrature type in direction 1
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType2
+    !! quadrature type in direction 2
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType3
+    !! quadrature type in direction 3
   END SUBROUTINE obj_SetQuadratureType
 END INTERFACE
 
@@ -639,11 +1123,23 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
 ! summary: Set type of quadrature on line
+!
+! Sets the quadrature type to `quadratureType` in every direction.
+! It also stores the matching upper-case name of the type.
+! It makes `isHomogeneous` true.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Line_SetQuadratureType_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetQuadratureType]]
 
 INTERFACE
   MODULE SUBROUTINE Line_SetQuadratureType(obj, quadratureType)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to change
     INTEGER(I4B), INTENT(IN) :: quadratureType
+    !! quadrature type
   END SUBROUTINE Line_SetQuadratureType
 END INTERFACE
 
@@ -654,11 +1150,23 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
 ! summary: Set type of quadrature on triangle
+!
+! Sets the quadrature type to `quadratureType` in every direction.
+! It also stores the matching upper-case name of the type.
+! It makes `isHomogeneous` true.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Triangle_SetQuadratureType_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetQuadratureType]]
 
 INTERFACE
   MODULE SUBROUTINE Triangle_SetQuadratureType(obj, quadratureType)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to change
     INTEGER(I4B), INTENT(IN) :: quadratureType
+    !! quadrature type
   END SUBROUTINE Triangle_SetQuadratureType
 END INTERFACE
 
@@ -669,14 +1177,41 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
 ! summary: Set type of quadrature on Quadrangle
+!
+! Sets the quadrature type in the two directions of a quadrangle.
+!
+! 1. If `quadratureType` has one entry, every direction gets it.
+!    `isHomogeneous` becomes true.
+! 2. If `quadratureType` has more entries, directions 1 and 2 get the
+!    first two. `isHomogeneous` becomes false.
+! 3. If `quadratureType1` and `quadratureType2` are both present,
+!    they set directions 1 and 2. `isHomogeneous` becomes false.
+! 4. If one of them is present and `isHomogeneous` is true, every
+!    direction gets that value.
+! 5. If one of them is present and `isHomogeneous` is false, its own
+!    direction changes. The other directions keep their values.
+!
+! @note
+! This routine does not update the stored upper-case name of the type.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Quadrangle_SetQuadratureType_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetQuadratureType]]
 
 INTERFACE
   MODULE SUBROUTINE Quadrangle_SetQuadratureType( &
     obj, quadratureType, quadratureType1, quadratureType2)
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to change
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
+    !! quadrature type in each direction, one or two entries
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType1
+    !! quadrature type in direction 1
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType2
+    !! quadrature type in direction 2
   END SUBROUTINE Quadrangle_SetQuadratureType
 END INTERFACE
 
@@ -687,14 +1222,43 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
 ! summary: Set the number of integration points
+!
+! Sets the number of integration points in each direction.
+! It makes `isNips` true and `isOrder` false.
+!
+! 1. If `nips` is present and `isHomogeneous` is true, every direction
+!    gets `nips(1)`.
+! 2. If `nips` is present and `isHomogeneous` is false, the routine
+!    copies the first three entries of `nips`.
+! 3. Otherwise, each of `nips1`, `nips2` and `nips3` sets its own
+!    direction.
+!
+! If no argument is present, nothing changes.
+!
+! @note
+! If `isHomogeneous` is true, pass `nips` and not `nips1`, `nips2`
+! or `nips3`.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/SetNips_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetOrder]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetNips(obj, nips, nips1, nips2, nips3)
     CLASS(QuadratureOpt_), INTENT(inout) :: obj
+    !! the object to change
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nips(:)
+    !! number of points in each direction, at most 3 entries
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nips1
+    !! number of points in direction 1
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nips2
+    !! number of points in direction 2
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nips3
+    !! number of points in direction 3
   END SUBROUTINE obj_SetNips
 END INTERFACE
 
@@ -705,14 +1269,43 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
 ! summary: Set the alpha parameter
+!
+! Sets the `alpha` parameter of the Jacobi polynomials in each
+! direction.
+!
+! 1. If `alpha` is present and `isHomogeneous` is true, every direction
+!    gets `alpha(1)`.
+! 2. If `alpha` is present and `isHomogeneous` is false, the routine
+!    copies the first three entries of `alpha`.
+! 3. Otherwise, each of `alpha1`, `alpha2` and `alpha3` sets its own
+!    direction.
+!
+! If no argument is present, nothing changes.
+!
+! @note
+! If `isHomogeneous` is true, pass `alpha` and not `alpha1`, `alpha2`
+! or `alpha3`.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/SetAlpha_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetAlpha(obj, alpha, alpha1, alpha2, alpha3)
     CLASS(QuadratureOpt_), INTENT(inout) :: obj
+    !! the object to change
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha(:)
+    !! alpha in each direction, at most 3 entries
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha1
+    !! alpha in direction 1
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha2
+    !! alpha in direction 2
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha3
+    !! alpha in direction 3
   END SUBROUTINE obj_SetAlpha
 END INTERFACE
 
@@ -723,14 +1316,43 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
 ! summary: Set the beta parameter
+!
+! Sets the `beta` parameter of the Jacobi polynomials in each
+! direction.
+!
+! 1. If `beta` is present and `isHomogeneous` is true, every direction
+!    gets `beta(1)`.
+! 2. If `beta` is present and `isHomogeneous` is false, the routine
+!    copies the first three entries of `beta`.
+! 3. Otherwise, each of `beta1`, `beta2` and `beta3` sets its own
+!    direction.
+!
+! If no argument is present, nothing changes.
+!
+! @note
+! If `isHomogeneous` is true, pass `beta` and not `beta1`, `beta2`
+! or `beta3`.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/SetBeta_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetBeta(obj, beta, beta1, beta2, beta3)
     CLASS(QuadratureOpt_), INTENT(inout) :: obj
+    !! the object to change
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta(:)
+    !! beta in each direction, at most 3 entries
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta1
+    !! beta in direction 1
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta2
+    !! beta in direction 2
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta3
+    !! beta in direction 3
   END SUBROUTINE obj_SetBeta
 END INTERFACE
 
@@ -741,14 +1363,43 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
 ! summary: Set the lambda parameter
+!
+! Sets the `lambda` parameter of the ultraspherical polynomials in
+! each direction.
+!
+! 1. If `lambda` is present and `isHomogeneous` is true, every
+!    direction gets `lambda(1)`.
+! 2. If `lambda` is present and `isHomogeneous` is false, the routine
+!    copies the first three entries of `lambda`.
+! 3. Otherwise, each of `lambda1`, `lambda2` and `lambda3` sets its
+!    own direction.
+!
+! If no argument is present, nothing changes.
+!
+! @note
+! If `isHomogeneous` is true, pass `lambda` and not `lambda1`,
+! `lambda2` or `lambda3`.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/SetLambda_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetParam]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetLambda(obj, lambda, lambda1, lambda2, lambda3)
     CLASS(QuadratureOpt_), INTENT(inout) :: obj
+    !! the object to change
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda(:)
+    !! lambda in each direction, at most 3 entries
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda1
+    !! lambda in direction 1
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda2
+    !! lambda in direction 2
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda3
+    !! lambda in direction 3
   END SUBROUTINE obj_SetLambda
 END INTERFACE
 

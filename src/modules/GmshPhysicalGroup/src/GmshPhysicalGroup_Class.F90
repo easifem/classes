@@ -84,19 +84,29 @@ END TYPE GmshPhysicalGroupPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Initiate GmshPhysicalGroup
+! summary: Initiate a physical group
 !
-!# Initiate
+! Sets the dimension, the name and the index of the physical group.
+! Copies the entity tags into the object.
+! The new tags replace any tags stored before.
 !
-! Initiate GmshPhysicalGroup.
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/Initiate_test_1.F90)
+!
+! See also: [[obj_SetTags]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, dim, tags, name, indx)
     CLASS(GmshPhysicalGroup_), INTENT(INOUT) :: obj
     INTEGER(I4B), INTENT(IN) :: dim
+    !! dimension of the physical group
     INTEGER(I4B), INTENT(IN) :: tags(:)
+    !! ids of the geometric entities in the group
     CHARACTER(*), INTENT(IN) :: name
+    !! name of the physical group
     INTEGER(I4B), INTENT(IN) :: indx
+    !! physical id of the group
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -106,16 +116,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set dim GmshPhysicalGroup
+! summary: Set the dimension of a physical group
 !
-!# SetDim
+! Sets the dimension of the physical group.
+! The other components stay unchanged.
 !
-! Set dim in GmshPhysicalGroup
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/SetDim_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetDim(obj, dim)
     CLASS(GmshPhysicalGroup_), INTENT(INOUT) :: obj
     INTEGER(I4B), INTENT(IN) :: dim
+    !! dimension of the physical group
   END SUBROUTINE obj_SetDim
 END INTERFACE
 
@@ -125,16 +139,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set indx GmshPhysicalGroup
+! summary: Set the physical id of a physical group
 !
-!# SetIndx
+! Sets the physical id `indx` of the physical group.
+! The other components stay unchanged.
 !
-! Set indx in GmshPhysicalGroup
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/SetIndx_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetIndx(obj, indx)
     CLASS(GmshPhysicalGroup_), INTENT(INOUT) :: obj
     INTEGER(I4B), INTENT(IN) :: indx
+    !! physical id of the group
   END SUBROUTINE obj_SetIndx
 END INTERFACE
 
@@ -144,16 +162,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set name GmshPhysicalGroup
+! summary: Set the name of a physical group
 !
-!# SetName
+! Sets the name of the physical group.
+! The other components stay unchanged.
 !
-! Set name in GmshPhysicalGroup
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/SetName_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetName(obj, name)
     CLASS(GmshPhysicalGroup_), INTENT(INOUT) :: obj
     CHARACTER(*), INTENT(IN) :: name
+    !! name of the physical group
   END SUBROUTINE obj_SetName
 END INTERFACE
 
@@ -163,16 +185,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set tags in GmshPhysicalGroup
+! summary: Set the entity tags of a physical group
 !
-!# SetTags
+! Sets the ids of the geometric entities in the physical group.
+! Copies `tags` and replaces any tags stored before.
 !
-! Set tags in GmshPhysicalGroup.
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/SetTags_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetTags(obj, tags)
     CLASS(GmshPhysicalGroup_), INTENT(INOUT) :: obj
     INTEGER(I4B), INTENT(IN) :: tags(:)
+    !! ids of the geometric entities in the group
   END SUBROUTINE obj_SetTags
 END INTERFACE
 
@@ -182,16 +208,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Get dim from GmshPhysicalGroup
+! summary: Get the dimension of a physical group
 !
-!# GetDim
+! Returns the dimension of the physical group.
 !
-! Get dim from GmshPhysicalGroup.
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/SetDim_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetDim(obj) RESULT(ans)
     CLASS(GmshPhysicalGroup_), INTENT(IN) :: obj
     INTEGER(I4B) :: ans
+    !! dimension of the physical group
   END FUNCTION obj_GetDim
 END INTERFACE
 
@@ -201,16 +230,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Get indx from GmshPhysicalGroup
+! summary: Get the physical id of a physical group
 !
-!# GetIndx
+! Returns the physical id `indx` of the physical group.
 !
-! Get indx from GmshPhysicalGroup.
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/SetIndx_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetIndx(obj) RESULT(ans)
     CLASS(GmshPhysicalGroup_), INTENT(IN) :: obj
     INTEGER(I4B) :: ans
+    !! physical id of the group
   END FUNCTION obj_GetIndx
 END INTERFACE
 
@@ -220,16 +252,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Get name from GmshPhysicalGroup
+! summary: Get the name of a physical group
 !
-!# GetName
+! Returns the name of the physical group.
 !
-! Get name from GmshPhysicalGroup.
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/SetName_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetName(obj) RESULT(ans)
     CLASS(GmshPhysicalGroup_), INTENT(IN) :: obj
     CHARACTER(:), ALLOCATABLE :: ans
+    !! name of the physical group
   END FUNCTION obj_GetName
 END INTERFACE
 
@@ -239,16 +274,20 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Get tags from GmshPhysicalGroup
+! summary: Get the entity tags of a physical group
 !
-!# GetTags
+! Returns the ids of the geometric entities in the physical group.
+! The result is empty if the group has no tags.
 !
-! Get tags from GmshPhysicalGroup.
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/SetTags_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetTags(obj) RESULT(ans)
     CLASS(GmshPhysicalGroup_), INTENT(IN) :: obj
     INTEGER(I4B), ALLOCATABLE :: ans(:)
+    !! ids of the geometric entities in the group
   END FUNCTION obj_GetTags
 END INTERFACE
 
@@ -258,12 +297,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-25
-! summary: Copy GmshPhysicalGroup
+! summary: Copy a physical group
+!
+! Copies the dimension, index, name and tags of `obj2` into `obj`.
+! The new tags replace any tags in `obj`.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/Copy_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Copy(obj, obj2)
     CLASS(GmshPhysicalGroup_), INTENT(INOUT) :: obj
+    !! the copy
     CLASS(GmshPhysicalGroup_), INTENT(IN) :: obj2
+    !! the physical group to copy
   END SUBROUTINE obj_Copy
 END INTERFACE
 
@@ -275,15 +323,21 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Display GmshPhysicalGroup
 !
-!# Display
+! Prints the message `msg`, then the id, name, dimension and tags of
+! the physical group.
 !
-! Display GmshPhysicalGroup.
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(GmshPhysicalGroup_), INTENT(INOUT) :: obj
+    !! the physical group to print
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the group
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+    !! unit number of the output; the default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -295,14 +349,29 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Import from toml table.
 !
-!# ImportFromToml
+! Reads a physical group from a toml table.
+! It then initiates `obj` with the values read.
 !
-! Import GmshPhysicalGroup from toml table.
+! The table can hold these keys.
+!
+! - `dim`: dimension of the group. The default is 0.
+! - `id`: physical id of the group. The default is 0.
+! - `name`: name of the group. The default is
+!   `physicalEntities_dim_<dim>_indx_<id>`.
+! - `tags`: array of entity ids in the group.
+!
+! Examples
+!
+! - [test 2](|classes|GmshPhysicalGroup/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[obj_ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(GmshPhysicalGroup_), INTENT(INOUT) :: obj
+    !! the physical group to fill
     TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table that holds the keys of one group
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -314,16 +383,16 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Import GmshPhysicalGroup from toml file
 !
-!# ImportFromToml
+! Reads a physical group from a toml file.
+! The group is the table named `tomlName` in the file.
+! Pass the file as `afile` or by its name in `filename`.
+! The table has the same keys as in [[obj_ImportFromToml1]].
 !
-! Import GmshPhysicalGroup from toml file. After getting the toml table from
-! the provided file, this method calls ImportFromToml1.
+! Examples
 !
-!## Examples
+! - [test 1](|classes|GmshPhysicalGroup/examples/ImportFromToml_test_1.F90)
 !
-!```fortran
-!{{% fortran-code file="examples/ImportFromToml_test_1.F90" %}}
-!```
+! See also: [[obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
@@ -333,13 +402,12 @@ INTERFACE
     CHARACTER(*), INTENT(IN) :: tomlName
     !! name of the key
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! txt file where toml config is stored
+    !! txt file that holds the toml config
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! you can pass the filename, then we will make
-    !! the file, open it and read the toml config and
-    !! close the file.
+    !! name of the toml file; the routine opens it,
+    !! reads the toml config and closes it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if it is true then we will print the toml config
+    !! not used
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -350,14 +418,37 @@ END INTERFACE
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
 ! summary: Initiate a vector of GmshPhysicalGroup_ from the toml table
+!
+! Reads the array of tables under the key `tomlName` in `table`.
+! Each item of the array describes one physical group.
+! The generic name is `GmshPhysicalGroupImportFromToml`.
+!
+! 1. If the key is missing, `obj` gets size zero.
+! 2. If `obj` is not allocated, the routine allocates it with one item
+!    per table.
+! 3. Each pointer of `obj` that is not associated gets a new
+!    `GmshPhysicalGroup_`.
+! 4. [[GmshPhysicalGroup_:ImportFromToml]] reads each group.
+!
+! @note
+! If `obj` is already allocated, its size must equal the number of
+! tables in the array.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/GmshPhysicalGroupImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml4]]
 
 INTERFACE GmshPhysicalGroupImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml3(obj, table, tomlName)
     TYPE(GmshPhysicalGroupPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Should be allocated outside
+    !! the physical groups read from the table
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! Toml table to returned
+    !! toml table that holds the key `tomlName`
     CHARACTER(*), INTENT(IN) :: tomlName
+    !! name of the key that holds the array of groups
   END SUBROUTINE obj_ImportFromToml3
 END INTERFACE GmshPhysicalGroupImportFromToml
 
@@ -368,22 +459,36 @@ END INTERFACE GmshPhysicalGroupImportFromToml
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-25
 ! summary: Import a vector of GmshPhysicalGroupPointer_ from toml file
+!
+! Reads the toml config from a file and fills `obj` with the physical
+! groups found under the key `tomlName`.
+! Pass the file as `afile` or by its name in `filename`.
+! The generic name is `GmshPhysicalGroupImportFromToml`.
+!
+! Each item of the array holds one group in the format described in
+! [[GmshPhysicalGroup_:ImportFromToml]].
+! See [[obj_ImportFromToml3]] for the rules on `obj`.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/GmshPhysicalGroupImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml3]]
 
 INTERFACE GmshPhysicalGroupImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml4( &
     obj, tomlName, afile, filename, printToml)
     TYPE(GmshPhysicalGroupPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Gmsh point
+    !! the physical groups read from the toml config
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the key
+    !! name of the key that holds the array of groups
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! txt file where toml config is stored
+    !! txt file that holds the toml config
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! you can pass the filename, then we will make
-    !! the file, open it and read the toml config and
-    !! close the file.
+    !! name of the toml file; the routine opens it,
+    !! reads the toml config and closes it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if it is true then we will print the toml config
+    !! not used
   END SUBROUTINE obj_ImportFromToml4
 END INTERFACE GmshPhysicalGroupImportFromToml
 
@@ -395,14 +500,25 @@ END INTERFACE GmshPhysicalGroupImportFromToml
 ! date: 2026-03-26
 ! summary: Create gmsh model for GmshPhysicalGroup_
 !
-!# CreateGmshModel
+! Adds the physical group `obj` to the model of `gmsh`.
+! The group uses its dimension, entity tags and name.
 !
-! Create gmsh model for GmshPhysicalGroup_
+! If `obj%indx` is not zero, the group gets that id.
+! If `obj%indx` is zero, Gmsh picks the id and the routine stores it
+! in `obj%indx`.
+!
+! The routine does nothing if the tags of `obj` are not allocated.
+!
+! Examples
+!
+! - [test 1](|classes|GmshPhysicalGroup/examples/CreateGmshModel_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_CreateGmshModel(obj, gmsh)
     CLASS(GmshPhysicalGroup_), INTENT(INOUT) :: obj
+    !! the physical group to add
     TYPE(Gmsh_), INTENT(INOUT) :: gmsh
+    !! the Gmsh session that holds the model
   END SUBROUTINE obj_CreateGmshModel
 END INTERFACE
 

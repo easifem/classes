@@ -1,0 +1,88 @@
+# Cross section of a small earthen dam: a trapezoid with base 10 m,
+# crest 2 m and height 4 m.
+#
+#        4 ---3--- 3
+#       /           \
+#      4             2
+#     /               \
+#    1 ------- 1 ------ 2
+#
+# Physical groups: the dam body (surface 1), the base (line 1) and the
+# upstream face (line 4).
+[dam]
+recombineAll = true
+filename = "EarthenDamMesh2_test.msh"
+
+[[dam.point]]
+x = 0.0
+y = 0.0
+z = 0.0
+meshSize = 1.0
+id = 1
+
+[[dam.point]]
+x = 10.0
+y = 0.0
+z = 0.0
+meshSize = 1.0
+id = 2
+
+[[dam.point]]
+x = 6.0
+y = 4.0
+z = 0.0
+meshSize = 1.0
+id = 3
+
+[[dam.point]]
+x = 4.0
+y = 4.0
+z = 0.0
+meshSize = 1.0
+id = 4
+
+[[dam.line]]
+point = [1, 2]
+id = 1
+
+[[dam.line]]
+point = [2, 3]
+id = 2
+
+[[dam.line]]
+point = [3, 4]
+id = 3
+
+[[dam.line]]
+point = [4, 1]
+id = 4
+
+[[dam.planeSurface]]
+id = 1
+
+[dam.planeSurface.outerloop]
+id = 1
+curve = [1, 2, 3, 4]
+
+[[dam.physicalGroup]]
+dim = 2
+id = 1
+name = "dam"
+tags = [1]
+
+[[dam.physicalGroup]]
+dim = 1
+id = 1
+name = "base"
+tags = [1]
+
+[[dam.physicalGroup]]
+dim = 1
+id = 2
+name = "upstream"
+tags = [4]
+
+# A table with no key: recombineAll gets .FALSE., filename gets
+# "EarthenDamMesh2.msh", and there are no points, lines, surfaces or
+# physical groups.
+[empty]

@@ -29,8 +29,19 @@ PRIVATE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 3 Aug 2022
-! summary: Chebyshev1 orthogonal polynomial
+! date: 2022-08-03
+! summary: Chebyshev orthogonal polynomial of the first kind
+!
+! `ChebyshevFirst1D_` holds the Chebyshev polynomial of the first kind in
+! one variable. It extends [[AbstractOrthopol1D_]] and adds no components.
+! All data lives in the parent type.
+!
+! The polynomials are orthogonal on `[-1, 1]` with the weight function
+! `1/sqrt(1-x^2)`. This type provides the weight function, the recurrence
+! coefficients, the zeros and the Gauss-type quadrature rules.
+!
+! Use [[ChebyshevFirst1D]] or [[ChebyshevFirst1D_Pointer]] to create an
+! object.
 !
 !{!pages/ChebyshevFirst1D_.md!}
 
@@ -52,9 +63,10 @@ TYPE, EXTENDS( AbstractOrthopol1D_ ) :: ChebyshevFirst1D_
   !! Weight function
   PROCEDURE, PUBLIC, PASS( obj ) :: GetRecurrenceCoeff => &
     & Orthopol_GetRecurrenceCoeff
+  !! Get recurrence coefficients
   PROCEDURE, PUBLIC, PASS( obj ) :: GetCoeffScale => &
     & Orthopol_GetCoeffScale
-  !! Get recurrence coefficient
+  !! Get recurrence coefficients and scaling coefficients
   PROCEDURE, PUBLIC, PASS( obj ) :: Zeros => Orthopol_Zeros
   !! zeros of polynomial
   PROCEDURE, PUBLIC, PASS( obj ) :: GaussQuadrature => &
@@ -75,8 +87,16 @@ PUBLIC :: ChebyshevFirst1D_
 !                                           ChebyshevFirst1DPointer_
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Pointer to a [[ChebyshevFirst1D_]] object
+!
+! This type wraps a pointer to `ChebyshevFirst1D_`. Use it to build arrays
+! of pointers, because Fortran has no arrays of pointers.
+
 TYPE :: ChebyshevFirst1DPointer_
   CLASS( ChebyshevFirst1D_ ), POINTER :: ptr => NULL()
+  !! Pointer to the polynomial, null by default
 END TYPE ChebyshevFirst1DPointer_
 
 PUBLIC :: ChebyshevFirst1DPointer_
@@ -85,9 +105,18 @@ PUBLIC :: ChebyshevFirst1DPointer_
 !                                                  Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finalizer of [[ChebyshevFirst1D_]]
+!
+! The compiler calls this routine when an object goes out of scope.
+! It also calls it when you deallocate the object. The routine releases
+! the memory held by the object.
+
 INTERFACE
 MODULE SUBROUTINE Orthopol_Final( obj )
   TYPE( ChebyshevFirst1D_ ), INTENT( INOUT ) :: obj
+    !! the polynomial to finalize
 END SUBROUTINE Orthopol_Final
 END INTERFACE
 
@@ -95,21 +124,34 @@ END INTERFACE
 !                                 ChebyshevFirst1D@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 4 Aug 2022
-! summary: Constructor for Chebyshev polynomial of first kind
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-04
+! summary: Constructor for the Chebyshev polynomial of the first kind
+!
+! This function returns a [[ChebyshevFirst1D_]] object of order `n`.
+!
+! If `isMonic` is true, the leading coefficient of each polynomial is 1.
+! If `isOrthonormal` is true, the polynomials are orthonormal.
+!
+! Examples
+!
+! - [test 1](|classes|ChebyshevFirst1D/examples/ChebyshevFirst1D_test_1.F90)
+!
+! See also: [[ChebyshevFirst1D_Pointer1]], [[Orthopol_GetCoeffScale]]
 
 INTERFACE
 MODULE FUNCTION ChebyshevFirst1D1( varname, n, isMonic, &
     & isOrthonormal ) RESULT( ans )
   CHARACTER( LEN = * ), INTENT( IN ) :: varname
-    !! variable name
+    !! name of the variable of the polynomial
   INTEGER( I4B ), INTENT( IN ) :: n
-    !! order of chebyshev polynomial
+    !! order of the Chebyshev polynomial
   LOGICAL( LGT ), OPTIONAL, INTENT( IN ) :: isMonic
-    !! Default is .FALSE., if true then leading coeff of poly is 1
+    !! if true, the leading coefficient of the polynomial is 1.
+    !! Default is `.FALSE.`
   LOGICAL( LGT ), OPTIONAL, INTENT( IN ) :: isOrthonormal
-    !! Default is .FALSE., if true then the polynomials are orthonormal
+    !! if true, the polynomials are orthonormal.
+    !! Default is `.FALSE.`
   TYPE( ChebyshevFirst1D_ ) :: ans
     !! Chebyshev polynomial of first kind
 END FUNCTION ChebyshevFirst1D1
@@ -125,21 +167,40 @@ PUBLIC :: ChebyshevFirst1D
 !                                ChebyshevFirst1D_Pointer@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 4 Aug 2022
-! summary: Constructor for Chebyshev1 polynomial of first kind
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-04
+! summary: Pointer constructor for the Chebyshev polynomial of first kind
+!
+! This function allocates a [[ChebyshevFirst1D_]] object of order `n` and
+! returns a pointer to it.
+!
+! If `isMonic` is true, the leading coefficient of each polynomial is 1.
+! If `isOrthonormal` is true, the polynomials are orthonormal.
+!
+! @note
+! The caller owns the returned object. Deallocate it when you no longer
+! need it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|ChebyshevFirst1D/examples/ChebyshevFirst1D_Pointer_test_1.F90)
+!
+! See also: [[ChebyshevFirst1D1]]
 
 INTERFACE
 MODULE FUNCTION ChebyshevFirst1D_Pointer1( varname, n, &
   & isMonic, isOrthonormal ) RESULT( ans )
   CHARACTER( LEN = * ), INTENT( IN ) :: varname
-    !! variable name
+    !! name of the variable of the polynomial
   INTEGER( I4B ), INTENT( IN ) :: n
-    !! order of chebyshev polynomial
+    !! order of the Chebyshev polynomial
   LOGICAL( LGT ), OPTIONAL, INTENT( IN ) :: isMonic
-    !! Default is .FALSE., if true then leading coeff of poly is 1
+    !! if true, the leading coefficient of the polynomial is 1.
+    !! Default is `.FALSE.`
   LOGICAL( LGT ), OPTIONAL, INTENT( IN ) :: isOrthonormal
-    !! Default is .FALSE., if true then the polynomials are orthonormal
+    !! if true, the polynomials are orthonormal.
+    !! Default is `.FALSE.`
   CLASS( ChebyshevFirst1D_ ), POINTER :: ans
     !! Chebyshev polynomial of first kind
 END FUNCTION ChebyshevFirst1D_Pointer1
@@ -156,13 +217,22 @@ PUBLIC :: ChebyshevFirst1D_Pointer
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 3 Aug 2022
-! summary: Return the string for UID
+! date: 2022-08-03
+! summary: Returns the string for the unique ID of the polynomial
+!
+! The string is `"T"`, then the order of the polynomial, then the name of
+! the variable. For order 3 and variable `x`, it is `"T3x"`.
+!
+! Examples
+!
+! - [test 1](|classes|ChebyshevFirst1D/examples/GetStringForUID_test_1.F90)
 
 INTERFACE
 MODULE ELEMENTAL FUNCTION Orthopol_GetStringForUID( obj ) RESULT( ans )
   CLASS( ChebyshevFirst1D_ ), INTENT( IN ) :: obj
+    !! the Chebyshev polynomial
   TYPE( String ) :: ans
+    !! the unique ID string
 END FUNCTION Orthopol_GetStringForUID
 END INTERFACE
 
@@ -170,15 +240,33 @@ END INTERFACE
 !                                                           Weight@GetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 2 Aug 2022
-! summary: Evaluate the weight function
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-02
+! summary: Evaluates the weight function
+!
+! This function returns the weight function of the Chebyshev polynomials
+! of the first kind at the point `x`.
+!
+! @note
+! At `x = 1` and `x = -1` the weight function is infinite. In that case
+! the function returns 0.
+! @endnote
+!
+! Formula:
+!   $$ w(x) = \frac{1}{\sqrt{1-x^2}} $$
+!
+! Examples
+!
+! - [test 1](|classes|ChebyshevFirst1D/examples/Weight_test_1.F90)
 
 INTERFACE
 MODULE ELEMENTAL FUNCTION Orthopol_Weight( obj, x ) RESULT( ans )
   CLASS( ChebyshevFirst1D_ ), INTENT( IN ) :: obj
+    !! the Chebyshev polynomial
   REAL( DFP ), INTENT( IN ) :: x
+    !! the point of evaluation, in the range `[-1, 1]`
   REAL( DFP ) :: ans
+    !! the value of the weight function at `x`
 END FUNCTION Orthopol_Weight
 END INTERFACE
 
@@ -186,15 +274,33 @@ END INTERFACE
 !                                               GetRecurrenceCoeff@GetMethod
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 2 Aug 2022
-! summary: Returns the recurrence coefficient
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-08-02
+! summary: Returns the recurrence coefficients
+!
+! This function returns the first `n` recurrence coefficients of the
+! Chebyshev polynomials of the first kind.
+!
+! Column 1 holds `alpha`, which is zero for every row. Column 2 holds
+! `beta`. Row 0 of `beta` is `pi`, row 1 is 0.5 and the other rows are
+! 0.25.
+!
+! Examples
+!
+! - [test 1](|classes|ChebyshevFirst1D/examples/GetRecurrenceCoeff_test_1.F90)
+! - [test 2](|classes|ChebyshevFirst1D/examples/GetRecurrenceCoeff_test_2.F90)
+!
+! See also: [[Orthopol_GetCoeffScale]]
 
 INTERFACE
 MODULE PURE FUNCTION Orthopol_GetRecurrenceCoeff(obj, n) RESULT(ans)
   CLASS( ChebyshevFirst1D_ ), INTENT( IN ) :: obj
+    !! the Chebyshev polynomial
   INTEGER( I4B ), INTENT( IN ) :: n
+    !! number of rows to return
   REAL( DFP ) :: ans( 0:n-1, 1:2 )
+    !! recurrence coefficients, rows `0:n-1`.
+    !! Column 1 is `alpha` and column 2 is `beta`
 END FUNCTION Orthopol_GetRecurrenceCoeff
 END INTERFACE
 
@@ -202,15 +308,52 @@ END INTERFACE
 !                                                   GetCoeffScale@GetMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the recurrence and scaling coefficients
+!
+! This routine returns the first `n` recurrence coefficients in `coeff`
+! and the matching scaling coefficients in `scale`. Together they define
+! the polynomial of order `n`.
+!
+! The scaling depends on the options:
+!
+! 1. By default, column 1 of `scale` is 2 in every row except row 0.
+!    Row 0 is 1.
+! 2. If `isOrthonormal` is true, row 0 of column 1 is `1/sqrt(2)`.
+! 3. If `isMonic` is true, every entry of `scale` is 1.
+! 4. If both are true, column 1 is `1/sqrt(beta(i+1))` and column 2 is
+!    `1/sqrt(beta(i+1)*beta(i))` for row `i`. Here `beta` is column 2
+!    of the recurrence coefficients.
+!
+! Column 2 of `scale` is not set independently. In the non-monic case,
+! row 0 equals row 0 of column 1. Each later row is the product of two
+! consecutive entries of column 1.
+!
+! Examples
+!
+! - [test 1](|classes|ChebyshevFirst1D/examples/GetCoeffScale_test_1.F90)
+!
+! See also: [[Orthopol_GetRecurrenceCoeff]]
+
 INTERFACE
 MODULE PURE SUBROUTINE Orthopol_GetCoeffScale( obj, n, coeff, scale, &
   & isMonic, isOrthonormal )
   CLASS( ChebyshevFirst1D_ ), INTENT( IN ) :: obj
+    !! the Chebyshev polynomial
   INTEGER( I4B ), INTENT( IN ) :: n
+    !! order of the polynomial, the number of rows returned
   REAL( DFP ), INTENT( OUT ) :: coeff(0:,1:)
+    !! recurrence coefficients, rows `0:n-1`.
+    !! Column 1 is `alpha` and column 2 is `beta`
   REAL( DFP ), INTENT( OUT ) :: scale(0:,1:)
+    !! scaling coefficients, rows `0:n-1` and two columns
   LOGICAL( LGT ), OPTIONAL, INTENT( IN ) :: isMonic
+    !! if true, the leading coefficient of the polynomial is 1.
+    !! Default is `.FALSE.`
   LOGICAL( LGT ), OPTIONAL, INTENT( IN ) :: isOrthonormal
+    !! if true, the polynomials are orthonormal.
+    !! Default is `.FALSE.`
 END SUBROUTINE Orthopol_GetCoeffScale
 END INTERFACE
 
@@ -219,13 +362,25 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 2 Aug 2022
-! summary: 	Returns zeros of jacobi polynomial
+! date: 2022-08-02
+! summary: Returns the zeros of the Chebyshev polynomial
+!
+! This function returns the `n` zeros of the polynomial, where `n` is its
+! order. The zeros are in increasing order.
+!
+! Formula:
+!   $$ x_i = -\cos\left(\frac{(2i-1)\pi}{2n}\right), i=1,\ldots,n $$
+!
+! Examples
+!
+! - [test 1](|classes|ChebyshevFirst1D/examples/Zeros_test_1.F90)
 
 INTERFACE
 MODULE FUNCTION Orthopol_Zeros( obj ) RESULT( ans )
   CLASS( ChebyshevFirst1D_ ), INTENT( IN ) :: obj
+    !! the Chebyshev polynomial
   REAL( DFP ), ALLOCATABLE :: ans( : )
+    !! the zeros, of size `n`
 END FUNCTION Orthopol_Zeros
 END INTERFACE
 
@@ -234,13 +389,32 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 3 Aug 2022
-! summary: 	Returns Gauss quadrature points and weights
+! date: 2022-08-03
+! summary: Returns Gauss quadrature points and weights
+!
+! This function returns the Gauss-Chebyshev rule with `n` points, where
+! `n` is the order of the polynomial. The rule integrates against the
+! weight function `1/sqrt(1-x^2)` on `[-1, 1]`.
+!
+! The points are the zeros of the polynomial. Every weight is `pi/n`.
+!
+! Formula:
+!   $$ x_i = -\cos\left(\frac{(2i-1)\pi}{2n}\right), w_i = \frac{\pi}{n},
+!   i=1,\ldots,n $$
+!
+! Examples
+!
+! - [test 1](|classes|ChebyshevFirst1D/examples/GaussQuadrature_test_1.F90)
+!
+! See also: [[Orthopol_Zeros]]
 
 INTERFACE
 MODULE FUNCTION Orthopol_GaussQuadrature( obj ) RESULT( ans )
   CLASS( ChebyshevFirst1D_ ), INTENT( IN ) :: obj
+    !! the Chebyshev polynomial
   REAL( DFP ), ALLOCATABLE :: ans( :, : )
+    !! quadrature rule of shape `n` by 2.
+    !! Column 1 holds the points and column 2 holds the weights
 END FUNCTION Orthopol_GaussQuadrature
 END INTERFACE
 
@@ -249,15 +423,45 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 3 Aug 2022
-! summary: 	Returns GaussRadau quadrature points and weights
+! date: 2022-08-03
+! summary: Returns Gauss-Radau quadrature points and weights
+!
+! This function returns the Gauss-Radau-Chebyshev rule with `n+1`
+! points, where `n` is the order of the polynomial. The rule integrates
+! against the weight function `1/sqrt(1-x^2)` on `[-1, 1]`.
+!
+! The first point is the left end point `-1`. The weights are all equal
+! to `pi/(2n+1)`, except the first weight, which is half of that.
+!
+! @warning
+! The weights are half the correct values. They sum to `pi/2`, but the
+! integral of the weight function is `pi`. The correct weights are
+! `pi/(2n+1)` at the end point and `2*pi/(2n+1)` elsewhere.
+! @endwarning
+!
+! @note
+! The routine always includes the end point `-1`. It does not read the
+! argument `a`.
+! @endnote
+!
+! Formula:
+!   $$ x_i = -\cos\left(\frac{2 i \pi}{2n+1}\right), i=0,\ldots,n $$
+!
+! Examples
+!
+! - [test 1](|classes|ChebyshevFirst1D/examples/GaussRadauQuadrature_test_1.F90)
+!
+! See also: [[Orthopol_GaussQuadrature]]
 
 INTERFACE
 MODULE FUNCTION Orthopol_GaussRadauQuadrature( obj, a ) RESULT( ans )
   CLASS( ChebyshevFirst1D_ ), INTENT( IN ) :: obj
+    !! the Chebyshev polynomial
   REAL( DFP ), INTENT( IN ) :: a
-  !! it should be either + 1 or -1
+    !! the fixed end point, either `+1` or `-1`. The routine ignores it
   REAL( DFP ), ALLOCATABLE :: ans( :, : )
+    !! quadrature rule of shape `n+1` by 2.
+    !! Column 1 holds the points and column 2 holds the weights
 END FUNCTION Orthopol_GaussRadauQuadrature
 END INTERFACE
 
@@ -266,13 +470,33 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 3 Aug 2022
-! summary: 	Returns GaussLobatto quadrature points and weights
+! date: 2022-08-03
+! summary: Returns Gauss-Lobatto quadrature points and weights
+!
+! This function returns the Gauss-Lobatto-Chebyshev rule with `n+2`
+! points, where `n` is the order of the polynomial. The rule integrates
+! against the weight function `1/sqrt(1-x^2)` on `[-1, 1]`.
+!
+! The first and last points are the end points `-1` and `1`. The weights
+! are all equal to `pi/(n+1)`, except the two end weights, which are
+! half of that.
+!
+! Formula:
+!   $$ x_i = -\cos\left(\frac{i \pi}{n+1}\right), i=0,\ldots,n+1 $$
+!
+! Examples
+!
+! - [test 1](|classes|ChebyshevFirst1D/examples/GaussLobattoQuadrature_test_1.F90)
+!
+! See also: [[Orthopol_GaussQuadrature]]
 
 INTERFACE
 MODULE FUNCTION Orthopol_GaussLobattoQuadrature( obj ) RESULT( ans )
   CLASS( ChebyshevFirst1D_ ), INTENT( IN ) :: obj
+    !! the Chebyshev polynomial
   REAL( DFP ), ALLOCATABLE :: ans( :, : )
+    !! quadrature rule of shape `n+2` by 2.
+    !! Column 1 holds the points and column 2 holds the weights
 END FUNCTION Orthopol_GaussLobattoQuadrature
 END INTERFACE
 

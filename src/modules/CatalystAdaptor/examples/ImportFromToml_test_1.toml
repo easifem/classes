@@ -1,0 +1,23 @@
+# Inputs of ImportFromToml_test_1.F90
+# isActive = false keeps the tests independent of USE_CATALYST.
+
+# case1: all options are given
+[case1.catalyst]
+isActive = false
+scripts = ["./a.py", "./b.py"]
+implementation = "myimpl"
+searchPath = "/opt/catalyst"
+frequency = 5
+channelName = "mesh"
+
+[case1.catalyst.env]
+CATALYST_EXPORT_DIR = "./results"
+
+# case2: only isActive is given, frequency 0 becomes 1
+[case2.catalyst]
+isActive = false
+frequency = 0
+
+# case3: no catalyst table
+[case3]
+foo = 1

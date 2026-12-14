@@ -70,52 +70,64 @@ END TYPE ElementConnectivity_
 !                                                       DomainConnectivity_
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: This data type contains connectivity data between two [[domain_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Connectivity data between two meshes or two domains
 !
-!{!pages/DomainConnectivity_.md!}
+! `DomainConnectivity_` links the entities of one mesh or domain to the
+! entities of another. Call the `initiate...Data` methods to fill it.
+! The object holds three kinds of data.
+!
+! 1. Node to node: `nodeToNode` maps a node of the first mesh to the
+!    matching node of the second mesh.
+! 2. Cell to cell: `cellToCell` maps a cell of the first mesh to the
+!    matching cell of the second mesh.
+! 3. Facet to cell: `facetToCell` stores, for each facet element, its
+!    master cell and its slave cell.
+!
+! Domain 1 is the first mesh or domain, domain 2 is the second.
+! A facet element lies between two cells. The master cell and the slave
+! cell are those two cells.
+!
+! @note
+! The `initiateCellToCellData` methods have no active code.
+! They do not fill `cellToCell` yet.
+! @endnote
+!
+! Use `Deallocate` to release the data.
+!
+! See also: [[dc_Deallocate]]
 
 TYPE :: DomainConnectivity_
   PRIVATE
   LOGICAL(LGT), PUBLIC :: isInitiated = .FALSE.
-  !! True if an instance of [[DomainConnectivity_]] is initiated
+  !! Reserved flag, `.FALSE.` by default. No method sets it to `.TRUE.`.
   LOGICAL(LGT), PUBLIC :: isFacetToCell = .FALSE.
-  !! True if FacetToCell data is allocated and initiated
+  !! `.TRUE.` once `initiateFacetToCellData` has filled `facetToCell`
   LOGICAL(LGT), PUBLIC :: isNodeToNode = .FALSE.
-  !! True if nodeToNode data is initiate
+  !! `.TRUE.` once `initiateNodeToNodeData` has filled `nodeToNode`
   LOGICAL(LGT), PUBLIC :: isCellToCell = .FALSE.
-  !! True if elemToElem data is initiated
+  !! `.FALSE.` by default. No method sets it to `.TRUE.` yet.
   INTEGER(I4B), ALLOCATABLE :: nodeToNode(:)
-  !! Node to node connectivity
-  !! Size of NodeToNode is equal to the largest node number in
-  !! domain-1 or mesh-1 (depending upon how the data is initiated)
-  !! NodeToNode(i) => global node number in domain-2, corresponding to
-  !! global node number `i` in domain-1
+  !! Node to node connectivity.
+  !! Its size is the largest node number in domain 1 or mesh 1.
+  !! `nodeToNode(i)` is the global node number in domain 2
+  !! that matches the global node number `i` in domain 1.
   INTEGER(I4B), ALLOCATABLE :: cellToCell(:)
-  !! Cell to cell connectivity
-  !! CellToCell(ielem) => global elem number in domain-2,
-  !! corresponding to
-  !! global node number `ielem` in domain-1
+  !! Cell to cell connectivity.
+  !! `cellToCell(ielem)` is the global cell number in domain 2
+  !! that matches the global cell number `ielem` in domain 1.
   INTEGER(I4B), ALLOCATABLE :: cellToCellExtraData(:, :)
-  !! Currently, cellToCellExtraData has two rows
-  !! the first row is dim
-  !! the second row is entityNum
-  !! the column represents the element number
-  !! example: iel1 in domain1
-  !! cellToCell(iel) gives iel2 in domain2
-  !! cellToCellExtraData(1, iel1) gives
-  !! dimension of mesh which contains iel2
-  !! cellToCellExtraData(2, iel1) gives
-  !! entityNum of mesh which contains iel2
-  !! In this way,
-  !! domain2%getMeshPointer(dim, entityNum)
-  !! can give us the pointer to the mesh
-  !! which contains the iel2
+  !! Extra data for `cellToCell`, with two rows.
+  !! Row 1 is the dimension of the mesh that holds the matching cell.
+  !! Row 2 is the entity number of that mesh.
+  !! Column `iel1` belongs to the cell `iel1` in domain 1.
+  !! The matching cell in domain 2 is `cellToCell(iel1)`.
+  !! Pass both rows to `getMeshPointer` of domain 2 to get that mesh.
   TYPE(FacetConnectivity_), ALLOCATABLE :: facetToCell(:)
-  !! Facet connectivity, Facet to cell data
+  !! Facet to cell data, one entry for each facet element
   TYPE(ElementConnectivity_), ALLOCATABLE :: elemToElem(:)
-  !! ElemToElem connectivity  data
+  !! Element to element data. No method fills it.
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => dc_Deallocate
@@ -126,35 +138,34 @@ CONTAINS
   ! @NodeMethods
   !
   PROCEDURE, PASS(obj) :: dc_initiateNodeToNodeData1
-  !! Initiate [[DomainConnectivity_:nodeToNode]]
+  !! Fills `nodeToNode` from two meshes
   PROCEDURE, PASS(obj) :: dc_initiateNodeToNodeData2
-  !! Initiate [[DomainConnectivity_:nodeToNode]]
+  !! Fills `nodeToNode` from two domains
   GENERIC, PUBLIC :: initiateNodeToNodeData => &
     dc_InitiateNodeToNodeData1, &
     dc_initiateNodeToNodeData2
-  !! Initiate [[DomainConnectivity_:nodeToNode]]
+  !! Fills `nodeToNode`
   PROCEDURE, PUBLIC, PASS(obj) :: getNodeToNodePointer => &
     dc_getNodeToNodePointer
-  !! Return pointer to the [[DomainConnectivity_:nodeToNode]]
+  !! Returns a pointer to `nodeToNode`
   !
   ! @CellMethods
   !
   PROCEDURE, PUBLIC, PASS(obj) :: dc_initiateCellToCellData1
-  !! Initiates [[DomainConnectivity_:cellToCell]] data
+  !! Fills `cellToCell` from two meshes
   PROCEDURE, PUBLIC, PASS(obj) :: dc_initiateCellToCellData2
-  !! Initiates [[DomainConnectivity_:cellToCell]] data
+  !! Fills `cellToCell` from two domains
   GENERIC, PUBLIC :: initiateCellToCellData => &
     dc_initiateCellToCellData1, &
     dc_initiateCellToCellData2
-  !! Initiates [[DomainConnectivity_:cellToCell]] data
+  !! Fills `cellToCell`
   PROCEDURE, PUBLIC, PASS(obj) :: getCellToCellPointer => &
     dc_getCellToCellPointer
-  !! Return pointer to the [[DomainConnectivity_:CellToCell]]
+  !! Returns a pointer to `cellToCell`
   PROCEDURE, PUBLIC, PASS(obj) :: getDimEntityNum => &
     dc_getDimEntityNum
-  !! Returns the dim and entity num of mesh which contains
-  !! the element (in domain2) which is connected to element
-  !! in domain 1.
+  !! Returns the dimension and entity number of a mesh in domain 2.
+  !! The mesh holds the cell that matches a cell of domain 1.
   !
   ! @FacetMethods
   !
@@ -162,96 +173,95 @@ CONTAINS
   PROCEDURE, PRIVATE, PASS(obj) :: dc_initiateFacetToCellData2
   PROCEDURE, PRIVATE, PASS(obj) :: dc_initiateFacetToCellData3
   PROCEDURE, PRIVATE, PASS(obj) :: dc_initiateFacetToCellData4
-  !! Initiate facet to cell connectivity
-  !! [[DomainConnectivity_:facetToCell]]
+  !! Fills `facetToCell`
   GENERIC, PUBLIC :: initiateFacetToCellData => &
     dc_InitiateFacetToCellData1, &
     dc_initiateFacetToCellData2, &
     dc_initiateFacetToCellData3, &
     dc_initiateFacetToCellData4
-  !! Initiate facet to cell connectivity
-  !! [[DomainConnectivity_:facetToCell]]
+  !! Fills `facetToCell`
   PROCEDURE, PRIVATE, PASS(obj) :: dc_masterCellNumber1
-  !! Return the masterCell number of a given facet
+  !! Returns the master cell number of one facet
   PROCEDURE, PRIVATE, PASS(obj) :: dc_masterCellNumber2
-  !! Return the masterCell numbers of given facet elements
+  !! Returns the master cell numbers of a list of facets
   PROCEDURE, PRIVATE, PASS(obj) :: dc_masterCellNumber3
-  !! Return the masterCell numbers of given facet elements
+  !! Returns the master cell numbers of all facets
   GENERIC, PUBLIC :: masterCellNumber => &
     dc_MasterCellNumber1, &
     dc_masterCellNumber2, &
     dc_masterCellNumber3
   PROCEDURE, PRIVATE, PASS(obj) :: dc_slaveCellNumber1
-  !! Return the slaveCell number of a given facet
+  !! Returns the slave cell number of one facet
   PROCEDURE, PRIVATE, PASS(obj) :: dc_slaveCellNumber2
-  !! Return the slaveCell numbers of given facet elements
+  !! Returns the slave cell numbers of a list of facets
   PROCEDURE, PRIVATE, PASS(obj) :: dc_slaveCellNumber3
-  !! Return the slaveCell numbers of given facet elements
+  !! Returns the slave cell numbers of all facets
   GENERIC, PUBLIC :: slaveCellNumber => &
     dc_SlaveCellNumber1, &
     dc_slaveCellNumber2, &
     dc_slaveCellNumber3
-  !! Return the cell numbers of given facet elements
+  !! Returns the slave cell numbers of facets
   PROCEDURE, PRIVATE, PASS(obj) :: dc_masterFacetLocalID1
-  !! Return the facet local id in cell element
+  !! Returns the local facet ID in the master cell of one facet
   PROCEDURE, PRIVATE, PASS(obj) :: dc_masterFacetLocalID2
-  !! Return the facet local id in cell element
+  !! Returns the local facet IDs in the master cells of a list of facets
   PROCEDURE, PRIVATE, PASS(obj) :: dc_masterFacetLocalID3
-  !! Return the facet local id in cell element
+  !! Returns the local facet IDs in the master cells of all facets
   GENERIC, PUBLIC :: masterFacetLocalID => &
     dc_masterFacetLocalID1, &
     dc_masterFacetLocalID2, &
     dc_masterFacetLocalID3
-  !! Return the facet local id in cell element
+  !! Returns the local facet IDs in master cells
   PROCEDURE, PRIVATE, PASS(obj) :: dc_slaveFacetLocalID1
-  !! Return the facet local id in cell element
+  !! Returns the local facet ID in the slave cell of one facet
   PROCEDURE, PRIVATE, PASS(obj) :: dc_slaveFacetLocalID2
-  !! Return the facet local id in cell element
+  !! Returns the local facet IDs in the slave cells of a list of facets
   PROCEDURE, PRIVATE, PASS(obj) :: dc_slaveFacetLocalID3
-  !! Return the facet local id in cell element
+  !! Returns the local facet IDs in the slave cells of all facets
   GENERIC, PUBLIC :: slaveFacetLocalID => &
     dc_slaveFacetLocalID1, &
     dc_slaveFacetLocalID2, &
     dc_slaveFacetLocalID3
-  !! Return the facet local id in cell element
+  !! Returns the local facet IDs in slave cells
   PROCEDURE, PRIVATE, PASS(obj) :: dc_masterDimTag1
-  !! (dim, entityNum) of master cell
+  !! Returns the dimension and entity number of the master cell of one facet
   PROCEDURE, PRIVATE, PASS(obj) :: dc_masterDimTag2
-  !! (dim, entityNum) of master cell
+  !! Returns the dimension and entity number of master cells of a list
   PROCEDURE, PRIVATE, PASS(obj) :: dc_masterDimTag3
-  !! (dim, entityNum) of master cell
+  !! Returns the dimension and entity number of master cells of all facets
   GENERIC, PUBLIC :: masterDimTag => &
     dc_masterDimTag1, &
     dc_masterDimTag2, &
     dc_masterDimTag3
-  !! (dim, entityNum) of master cell
+  !! Returns the dimension and entity number of master cells
   PROCEDURE, PRIVATE, PASS(obj) :: dc_slaveDimTag1
-  !! (dim, entityNum) of slave cell
+  !! Returns the dimension and entity number of the slave cell of one facet
   PROCEDURE, PRIVATE, PASS(obj) :: dc_slaveDimTag2
-  !! (dim, entityNum) of slave cell
+  !! Returns the dimension and entity number of slave cells of a list
   PROCEDURE, PRIVATE, PASS(obj) :: dc_slaveDimTag3
-  !! (dim, entityNum) of slave cell
+  !! Returns the dimension and entity number of slave cells of all facets
   GENERIC, PUBLIC :: slaveDimTag => &
     dc_slaveDimTag1, &
     dc_slaveDimTag2, &
     dc_slaveDimTag3
-  !! (dim, entityNum) of slave cell
+  !! Returns the dimension and entity number of slave cells
   PROCEDURE, PRIVATE, PASS(obj) :: dc_GlobalFacetID1
-  !! global facet id of local facet id is returned
+  !! Returns the global element number of one facet element
   PROCEDURE, PRIVATE, PASS(obj) :: dc_GlobalFacetID2
-  !! global facet id of local facet id is returned
+  !! Returns the global element numbers of a list of facet elements
   PROCEDURE, PRIVATE, PASS(obj) :: dc_GlobalFacetID3
-  !! global facet id of local facet id is returned
+  !! Returns the global element numbers of all facet elements
   GENERIC, PUBLIC :: GlobalFacetID => &
     dc_GlobalFacetID1, &
     dc_GlobalFacetID2, &
     dc_GlobalFacetID3
-  !! global facet id of local facet id is returned
+  !! Returns the global element numbers of facet elements
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalFacet => &
     dc_GetTotalFacet
-  !! returns size of facetToCell
+  !! Returns the number of facet elements in `facetToCell`
   PROCEDURE, PUBLIC, PASS(obj) :: DisplayFacetToCellData => &
     dc_DisplayFacetToCellData
+  !! Displays the `facetToCell` data
 END TYPE DomainConnectivity_
 
 !----------------------------------------------------------------------------
@@ -266,19 +276,27 @@ END TYPE DomainConnectivityPointer_
 !                                          Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
 ! summary: Deallocates the data stored in [[DomainConnectivity_]]
 !
-!# Introduction
+! This subroutine frees `facetToCell`, `nodeToNode`, `cellToCell` and
+! `elemToElem`.
+! It also sets `isInitiated`, `isFacetToCell`, `isNodeToNode` and
+! `isCellToCell` to `.FALSE.`.
 !
-! This subroutine deallocate the data stored in [[DomainConnectivity_]]
+! You can initiate the object again after calling it.
 !
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/Deallocate_test_1.F90)
+!
+! See also: [[dc_Deallocate2]], [[dc_Deallocate3]]
 
 INTERFACE
   MODULE SUBROUTINE dc_Deallocate(obj)
     CLASS(DomainConnectivity_), INTENT(INOUT) :: obj
-    !! Mesh connectivity object
+    !! Domain connectivity object
   END SUBROUTINE dc_Deallocate
 END INTERFACE
 
@@ -288,11 +306,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary: Deallocate a vector of DomainConnectivity_
+! summary: Deallocate a vector of [[DomainConnectivity_]]
+!
+! This subroutine deallocates the data of each element of `obj`.
+! Then it deallocates `obj`.
+! It does nothing if `obj` is not allocated.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/Deallocate_test_1.F90)
+!
+! See also: [[dc_Deallocate]]
 
 INTERFACE DomainConnectivityDeallocate
   MODULE SUBROUTINE dc_Deallocate2(obj)
     TYPE(DomainConnectivity_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! vector of domain connectivity objects
   END SUBROUTINE dc_Deallocate2
 END INTERFACE DomainConnectivityDeallocate
 
@@ -302,11 +331,28 @@ END INTERFACE DomainConnectivityDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary: Deallocate a vector of DomainConnectivityPointer_
+! summary: Deallocate a vector of [[DomainConnectivityPointer_]]
+!
+! For each element of `obj` with an associated pointer, this subroutine
+! deallocates the data of the target and nullifies the pointer.
+! Then it deallocates `obj`.
+! It does nothing if `obj` is not allocated.
+!
+! @note
+! The targets themselves stay allocated. This subroutine frees their
+! data.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/Deallocate_test_1.F90)
+!
+! See also: [[dc_Deallocate]]
 
 INTERFACE DomainConnectivityDeallocate
   MODULE SUBROUTINE dc_Deallocate3(obj)
     TYPE(DomainConnectivityPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! vector of pointers to domain connectivity objects
   END SUBROUTINE dc_Deallocate3
 END INTERFACE DomainConnectivityDeallocate
 
@@ -314,9 +360,19 @@ END INTERFACE DomainConnectivityDeallocate
 !                                                  Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Finalizer of [[DomainConnectivity_]]
+!
+! The compiler calls this subroutine when an object goes out of scope.
+! It deallocates the data of `obj`.
+!
+! See also: [[dc_Deallocate]]
+
 INTERFACE
   MODULE SUBROUTINE dc_Final(obj)
     TYPE(DomainConnectivity_), INTENT(INOUT) :: obj
+    !! domain connectivity object
   END SUBROUTINE dc_Final
 END INTERFACE
 
@@ -324,15 +380,29 @@ END INTERFACE
 !                                          DisplayFacetToCellData@IOMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 6 March 2022
-! summary: Display FaceToCellData
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-03-06
+! summary: Display the facet to cell data
+!
+! This subroutine prints `msg`, a header line, and one line for each
+! entry of `obj%facetToCell`.
+! Each line holds the facet id and the cell data of the master and the
+! slave cell.
+!
+! It prints nothing if `obj%facetToCell` is not allocated.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/DisplayFacetToCellData_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE dc_DisplayFacetToCellData(obj, msg, unitno)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
+    !! domain connectivity object
     CHARACTER(*), INTENT(IN) :: msg
+    !! message printed before the data
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitno
+    !! unit number of the output file, passed to `Display`
   END SUBROUTINE dc_DisplayFacetToCellData
 END INTERFACE
 
@@ -340,41 +410,47 @@ END INTERFACE
 !                                  InitiateNodeToNodeData@NodeToNodeMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2021-11-10
-! summary: Generate node to node connectivity
+! summary: Generate node to node connectivity between two meshes
 !
-!# Introduction
+! This subroutine initiates `obj%nodeToNode` for the mesh of dimension
+! `dim1` in `domain1` and the mesh of dimension `dim2` in `domain2`.
+! The mesh of a dimension holds all entities of that dimension.
 !
-!  This subroutine generates the node to node connectivity between two meshes
+! Two nodes match when their coordinates are approximately equal.
+! Then `obj%nodeToNode(i)` holds the global node number in `domain2`
+! of the node that matches the node `i` of `domain1`.
+! The value is zero when no node matches.
 !
-! - `obj%nodeToNode` will be initiated
-! - `domain1` main domain
-! - `domain2` secondary domain
-! - `dim1` dimension of the mesh in `domain1`
-! - `dim2` dimension of the mesh in `domain2`
-! - the mesh of a dimension holds all entities of that dimension
+! The subroutine raises an error if a domain is not initiated.
+! It also raises an error if the bounding boxes of the two meshes do
+! not overlap.
+! It raises a warning if `obj%nodeToNode` is already initiated.
 !
-!@warn
-!In this case bounds of [[DomainConnectivity_:nodeToNode]] will be from
-!1 to mesh1%maxNptrs.
-!@endwarn
+! @note
+! The size of `obj%nodeToNode` is the largest node number of the mesh
+! in `domain1`. The lower bound is 1.
+! @endnote
 !
-! Changes:
-!   - 2021-11-10
+! Examples
+!
+! - [test 2](|classes|DomainConnectivity/examples/InitiateNodeToNodeData_test_2.F90)
+!
+! See also: [[dc_InitiateNodeToNodeData2]], [[dc_GetNodeToNodePointer]]
 
 INTERFACE
   MODULE SUBROUTINE dc_InitiateNodeToNodeData1(obj, domain1, domain2, &
                                                dim1, dim2)
     CLASS(DomainConnectivity_), INTENT(INOUT) :: obj
-    !! Domain connectivity object,
-    !! [[DomainConnectivity:nodeToNode]] will be initiated
+    !! Domain connectivity object.
+    !! Its `nodeToNode` is initiated.
     CLASS(AbstractDomain_), INTENT(IN) :: domain1
-    !! Primary domain, in nodeToNode(i), i denotes the
-    !! global node number in domain1 domain.
+    !! Primary domain. The index `i` of `nodeToNode(i)` is a global
+    !! node number in `domain1`.
     CLASS(AbstractDomain_), INTENT(IN) :: domain2
-    !! secondary domain, => nodeToNode(i) denotes the
-    !! global node number in `domain2` domain.
+    !! Secondary domain. The value `nodeToNode(i)` is a global
+    !! node number in `domain2`.
     INTEGER(I4B), INTENT(IN) :: dim1
     !! dimension of mesh in domain1
     INTEGER(I4B), INTENT(IN) :: dim2
@@ -386,36 +462,46 @@ END INTERFACE
 !                                         InitiateNodeToNodeData@NodeMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2021-11-10
-! summary: Generate node to node connectivity
+! summary: Generate node to node connectivity between two domains
 !
-!# Introduction
+! This subroutine initiates `obj%nodeToNode` for all nodes of `domain1`
+! and `domain2`.
 !
-!  This subroutine generates the node to node connectivity between two domains
+! Two nodes match when their coordinates are approximately equal.
+! Then `obj%nodeToNode(i)` holds the global node number in `domain2`
+! of the node that matches the node `i` of `domain1`.
+! The value is zero when no node matches.
+! If both domains share the same coordinates, each node maps to itself.
 !
-!@note
-!In this routine nodeToNode connectivity info of all meshes in domain1 to
-!all meshes in the domain2 will be generated!
-!@endnote
+! The subroutine raises an error if a domain is not initiated.
+! It also raises an error if the bounding boxes of the two domains do
+! not overlap.
+! It raises a warning if `obj%nodeToNode` is already initiated.
 !
-! - `obj%nodeToNode` will be initiated
-! - `domain1` main domain
-! - `domain2` secondary domain
+! @note
+! The size of `obj%nodeToNode` is the largest node number of `domain1`.
+! The lower bound is 1.
+! @endnote
 !
-! Changes:
-!   - 2021-11-10
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/InitiateNodeToNodeData_test_1.F90)
+!
+! See also: [[dc_InitiateNodeToNodeData1]], [[dc_GetNodeToNodePointer]]
 
 INTERFACE
   MODULE SUBROUTINE dc_InitiateNodeToNodeData2(obj, domain1, domain2)
     CLASS(DomainConnectivity_), INTENT(INOUT) :: obj
-    !! Domain connectivity object
+    !! Domain connectivity object.
+    !! Its `nodeToNode` is initiated.
     CLASS(AbstractDomain_), INTENT(IN) :: domain1
-    !! Primary domain, in nodeToNode(i), i denotes the
-    !! global node number in domain1 domain.
+    !! Primary domain. The index `i` of `nodeToNode(i)` is a global
+    !! node number in `domain1`.
     CLASS(AbstractDomain_), INTENT(IN) :: domain2
-    !! Secondary domain => nodeToNode(i) denotes the
-    !! global node number in domain2 domain.
+    !! Secondary domain. The value `nodeToNode(i)` is a global
+    !! node number in `domain2`.
   END SUBROUTINE dc_InitiateNodeToNodeData2
 END INTERFACE
 
@@ -423,23 +509,28 @@ END INTERFACE
 !                                           getNodeToNodePointer@NodeMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2021-11-10
 ! summary: Returns the node to node connectivity info
 !
-!# Introduction
+! This function returns a pointer to `obj%nodeToNode`.
+! The pointer is not a copy, so do not change the values through it.
 !
-!  This function returns the pointer
-!  to [[DomainConnectivity_:nodeToNode]]
+! Returns:
+!   ans : INTEGER(I4B) - pointer to `obj%nodeToNode`
 !
+! Examples
 !
-! Changes:
-!   - 2021-11-10
+! - [test 1](|classes|DomainConnectivity/examples/InitiateNodeToNodeData_test_1.F90)
+!
+! See also: [[dc_InitiateNodeToNodeData1]], [[dc_InitiateNodeToNodeData2]]
 
 INTERFACE
   MODULE FUNCTION dc_getNodeToNodePointer(obj) RESULT(ans)
     CLASS(DomainConnectivity_), TARGET, INTENT(IN) :: obj
+    !! domain connectivity object
     INTEGER(I4B), POINTER :: ans(:)
+    !! pointer to `obj%nodeToNode`
   END FUNCTION dc_getNodeToNodePointer
 END INTERFACE
 
@@ -447,46 +538,42 @@ END INTERFACE
 !                                         InitiateCellToCellData@CellMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2021-11-10
-! summary: Generate cell to cell connectivity
+! summary: Generate cell to cell connectivity between two meshes
 !
-!# Introduction
+! This subroutine is meant to initiate `obj%cellToCell` for the mesh of
+! dimension `dim1` in `domain1` and the mesh of dimension `dim2` in
+! `domain2`.
+! The mesh of a dimension holds all entities of that dimension.
 !
-!This subroutine generates the cell to cell connectivity between
-!two meshes
+! @warning
+! This routine is not implemented yet. It does not change `obj`.
+! In a debug build it raises an error.
+! @endwarning
 !
-! - `obj%cellToCell` will be initiated
-! - `domain1` main domain
-! - `domain2` secondary domain
-! - `dim1` dimension of the mesh in `domain1`
-! - `dim2` dimension of the mesh in `domain2`
-! - the mesh of a dimension holds all entities of that dimension
+! The intended rules are as follows.
 !
-! Following points should be noted
+! - Cells of both meshes have the same topology. A triangle mesh
+!   pairs with a triangle mesh.
+! - Both meshes have the same dimension of elements. A surface mesh
+!   pairs with a surface mesh.
+! - `obj%nodeToNode` is initiated before the call.
 !
-! - The topology of elements in both meshes should be the same, this
-! means that if one mesh is triangle then other mesh should be a triangle
-! - The xidim of the elements in both meshes should be the same, this means
-! that if the mesh1 is surface mesh then mesh2 should be a surface mesh
-! - This routine needs [[DomainConnectivity_:nodeToNode]] information, so
-! make sure it is initiated before calling this routine.
-!
-! Changes:
-!   - 2021-11-10
+! See also: [[dc_InitiateCellToCellData2]]
 
 INTERFACE
   MODULE SUBROUTINE dc_initiateCellToCellData1(obj, domain1, domain2, &
                                                dim1, dim2)
     CLASS(DomainConnectivity_), INTENT(INOUT) :: obj
-    !! Domain connectivity object,
-    !! [[DomainConnectivity:cellToCell]] will be initiated
+    !! Domain connectivity object.
+    !! Its `cellToCell` is meant to be initiated.
     CLASS(AbstractDomain_), INTENT(IN) :: domain1
-    !! Primary domain, in cellToCell(i), i denotes the
-    !! global element number in domain1 domain.
+    !! Primary domain. The index `i` of `cellToCell(i)` is a global
+    !! element number in `domain1`.
     CLASS(AbstractDomain_), INTENT(IN) :: domain2
-    !! secondary domain, => cellToCell(i) denotes the
-    !! global cell number in `domain2` domain.
+    !! Secondary domain. The value `cellToCell(i)` is a global
+    !! element number in `domain2`.
     INTEGER(I4B), INTENT(IN) :: dim1
     !! dimension of mesh in domain1
     INTEGER(I4B), INTENT(IN) :: dim2
@@ -498,68 +585,41 @@ END INTERFACE
 !                                        InitiateCellToCellData@NodeMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2021-11-10
-! summary: Generate cell to cell connectivity
+! summary: Generate cell to cell connectivity between two domains
 !
-!# Introduction
+! This subroutine is meant to map each cell of `domain1` to a cell of
+! `domain2` and store the map in `obj%cellToCell`.
+! Two domains of the same region with different element orders are
+! allowed, for example a domain of `Triangle3` and one of `Triangle6`.
 !
-!This subroutine generates the cell to cell connectivity between
-!two domains.
+! The intended result is as follows.
 !
-! - `obj%cellToCell` will be initiated
-! - `domain1` main domain
-! - `domain2` secondary domain
+! - `obj%cellToCell(iel)` is the global element number in `domain2`
+!   of the cell that matches the cell `iel` of `domain1`.
+! - The value is zero if no cell matches.
+! - The size of `obj%cellToCell` is the largest element number of
+!   `domain1`. The lower bound is 1.
 !
-!@note
-!All **CELL** elements in domain-1 will be mapped to **CELL**
-!elements in domain-2.
-!@endnote
+! @warning
+! This routine is not implemented yet. It does not change `obj`.
+! In a debug build it raises an error.
+! @endwarning
 !
-!@note
-!If cellToCell(iel) is equal to zero then it means there is
-!no element found in domain-2 corresponding to element number
-!iel in domain-1.
-!@endnote
-!
-!@note
-!The size of [[DomainConnectivity_:cellToCell]] is the largest
-!element number present in domain1.
-!@endnote
-!
-!@todo
-!TODO
-!Currently, lowerbound and upper bound of cellToCell is 1 and
-!domain1%maxElemNumber. In future it the lower bound will be
-!domain1%minElemNumber.
-!@endtodo
-!
-!@note
-!Following points should be noted before calling this routine
-!
-! - This routine provides map between cell elements
-!of one domain to cell elements of another domain.
-! - The topology of the both elements should be the same
-! - There is one to one mapping between elements of domain 1
-! and elements of domain2
-! - This routine works well for two domains of same region
-! with same/different order. For example, domain of tri3 and domain
-! of tri6 elements.
-!@endnote
-!
-! Changes:
-!   - 2021-11-10
+! See also: [[dc_InitiateCellToCellData1]]
 
 INTERFACE
   MODULE SUBROUTINE dc_InitiateCellToCellData2(obj, domain1, domain2)
     CLASS(DomainConnectivity_), INTENT(INOUT) :: obj
-    !! Domain connectivity object
+    !! Domain connectivity object.
+    !! Its `cellToCell` is meant to be initiated.
     CLASS(AbstractDomain_), INTENT(IN) :: domain1
-    !! Primary domain, in CellToCell(i), i denotes the
-    !! global element number in domain1 domain.
+    !! Primary domain. The index `i` of `cellToCell(i)` is a global
+    !! element number in `domain1`.
     CLASS(AbstractDomain_), INTENT(IN) :: domain2
-    !! Secondary domain => CellToCell(i) denotes the
-    !! global element number in domain2 domain.
+    !! Secondary domain. The value `cellToCell(i)` is a global
+    !! element number in `domain2`.
   END SUBROUTINE dc_InitiateCellToCellData2
 END INTERFACE
 
@@ -567,21 +627,30 @@ END INTERFACE
 !                                           getCellToCellPointer@CellMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2021-11-10
-! summary: Returns pointer to  cell-to-cell data
+! summary: Returns a pointer to the cell-to-cell data
 !
-!# Introduction
+! This function returns a pointer to the `cellToCell` component of `obj`.
+! Entry `ielem` holds the element number in domain 2 that matches
+! element `ielem` of domain 1.
 !
-! This function returns the pointer to [[DomainConnectivity_:CellToCell]]
+! The pointer is not a copy. Changing it changes `obj`.
+!
+! @note
+! Call `InitiateCellToCellData` first. Otherwise `cellToCell` is not
+! allocated and the pointer is not associated.
+! @endnote
 !
 ! Changes:
-!   - 2021-11-10
+!   - 2021-11-10: Initial version
 
 INTERFACE
   MODULE FUNCTION dc_getCellToCellPointer(obj) RESULT(ans)
     CLASS(DomainConnectivity_), TARGET, INTENT(IN) :: obj
+    !! Domain connectivity data
     INTEGER(I4B), POINTER :: ans(:)
+    !! pointer to `obj%cellToCell`
   END FUNCTION dc_getCellToCellPointer
 END INTERFACE
 
@@ -589,22 +658,34 @@ END INTERFACE
 !                                                getDimEntityNum@CellMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
+!> author: Vikas Sharma, Ph. D.
 ! date: 2021-11-10
-! summary: Returns pointer to  cell-to-cell data
+! summary: Returns the dimension and entity number of the matching mesh
 !
-!# Introduction
+! Takes an element of domain 1 and returns two integers. They locate the
+! mesh in domain 2 that holds the matching element.
 !
-! This function returns the pointer to [[DomainConnectivity_:CellToCell]]
+! 1. `ans(1)` is the dimension of that mesh.
+! 2. `ans(2)` is the entity number of that mesh.
+!
+! Use both numbers to get the mesh from domain 2.
+!
+! @note
+! Call `InitiateCellToCellData` first. Otherwise the extra data is not
+! allocated.
+! @endnote
 !
 ! Changes:
-!   - 2021-11-10
+!   - 2021-11-10: Initial version
 
 INTERFACE
   MODULE PURE FUNCTION dc_getDimEntityNum(obj, globalElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: globalElement
+    !! global element number in domain 1
     INTEGER(I4B) :: ans(2)
+    !! dimension and entity number of the mesh in domain 2
   END FUNCTION dc_getDimEntityNum
 END INTERFACE
 
@@ -612,15 +693,30 @@ END INTERFACE
 !                                       InitiateFacetToCellData@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 March 2022
-! summary: This is a helper routine for dc_InitiateFacetToCellData1
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-03-14
+! summary: Finds the master or slave cell of each facet in a cell mesh
 !
-!# Introduction
+! For each element of `facetMesh`, this routine finds one cell of
+! `cellMesh` that has the facet on its boundary. It stores the cell in
+! the `facetToCell` data of `obj`.
 !
-! - This routine initiate `facetToCell` for given facetMesh and CellMesh
-! - In this case facetMesh should be a boundary of cellMesh
-! - This routine should not be used for internal boundary.
+! 1. If `isMaster` is true, the routine stores the cell as the master cell.
+! 2. If `isMaster` is false, the routine stores the cell as the slave cell.
+!
+! If `cellMesh` has no node-to-elements data, the routine builds it.
+! If `obj%isFacetToCell` is true, the routine does nothing.
+!
+! @note
+! `facetMesh` must be a boundary of `cellMesh`. Do not use this routine
+! for an internal boundary. Use [[dc_InitiateFacetToCellData3]] instead.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/InitiateFacetToCellData_test_1.F90)
+!
+! See also: [[dc_InitiateFacetToCellData2]]
 
 INTERFACE
   MODULE SUBROUTINE dc_InitiateFacetToCellData1(obj, facetMesh, &
@@ -630,12 +726,12 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: facetMesh
     !! Mesh of facet elements
     CLASS(AbstractMesh_), INTENT(INOUT) :: cellMesh
-    !! Master mesh
+    !! Mesh of cell elements
     INTEGER(I4B), INTENT(IN) :: dim
     !! dimension of the cells; the entity of a cell is its mesh id
     LOGICAL(LGT), INTENT(IN) :: isMaster
-    !! if true then cell Mesh is master cell
-    !! if false then cell mesh is slave cell
+    !! if true, `cellMesh` holds the master cells
+    !! if false, `cellMesh` holds the slave cells
   END SUBROUTINE dc_InitiateFacetToCellData1
 END INTERFACE
 
@@ -643,18 +739,29 @@ END INTERFACE
 !                                      InitiateFacetToCellData@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Generate the connectivity matrix between cell and facet mesh.
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Finds the master and slave cells of each facet in two domains
 !
-!# Introduction
+! For each element of `facetMesh`, this routine finds a master cell in
+! `masterDomain` and a slave cell in `slaveDomain`. It stores both in the
+! `facetToCell` data of `obj`.
 !
-! This subroutine generates the faceToCell connectivity data between
-! between masterDomain, slaveDomain and faceMesh.
+! The cells come from the mesh of `masterDomain` and `slaveDomain` whose
+! dimension is one more than the dimension of `facetMesh`.
+! If `obj%isFacetToCell` is true, the routine does nothing.
 !
-! In this case facetMesh should a boundary of masterDomain and slaveDomain
-! In otherwords, facetMesh cannot represent the internal boundary.
-! This routine calls `dc_InitiateFacetToCellData1` routine.
+! @note
+! `facetMesh` must be a boundary of both domains. It cannot be an
+! internal boundary. The dimension of `facetMesh` must be less than the
+! spatial dimension of `masterDomain`.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|DomainConnectivity/examples/InitiateFacetToCellData_test_2.F90)
+!
+! See also: [[dc_InitiateFacetToCellData1]]
 
 INTERFACE
   MODULE SUBROUTINE dc_InitiateFacetToCellData2(obj, facetMesh, &
@@ -674,14 +781,28 @@ END INTERFACE
 !                                       InitiateFacetToCellData@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 March 2022
-! summary: This is a helper routine for dc_InitiateFacetToCellData1
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-03-14
+! summary: Finds all cells of each facet in one cell mesh
 !
-!# Introduction
+! For each element of `facetMesh`, this routine finds every cell of
+! `cellMesh` that has the facet on its boundary. It stores up to two
+! cells per facet in the `facetToCell` data of `obj`.
+! The first cell found is the master cell. The second is the slave cell.
 !
-! - This routine initiate `facetToCell` for given facetMesh and CellMesh
-! - In this case facetMesh can be an internal boundary of cellMesh
+! The facet may lie inside `cellMesh`, so it can have two cells.
+! If `obj%isFacetToCell` is true, the routine does nothing.
+!
+! @note
+! The routine raises an error if a facet has no cell in `cellMesh`.
+! It also raises an error if a facet has more than two cells.
+! @endnote
+!
+! Examples
+!
+! - [test 3](|classes|DomainConnectivity/examples/InitiateFacetToCellData_test_3.F90)
+!
+! See also: [[dc_InitiateFacetToCellData1]]
 
 INTERFACE
   MODULE SUBROUTINE dc_InitiateFacetToCellData3(obj, facetMesh, &
@@ -691,7 +812,7 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: facetMesh
     !! Mesh of facet elements
     CLASS(AbstractMesh_), INTENT(INOUT) :: cellMesh
-    !! Master mesh
+    !! Mesh of cell elements
     INTEGER(I4B), INTENT(IN) :: dim
     !! dimension of the cells; the entity of a cell is its mesh id
   END SUBROUTINE dc_InitiateFacetToCellData3
@@ -701,14 +822,31 @@ END INTERFACE
 !                                       InitiateFacetToCellData@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 14 March 2022
-! summary: This is a helper routine for dc_InitiateFacetToCellData1
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-03-14
+! summary: Finds all cells of each facet in one domain
 !
-!# Introduction
+! For each element of `facetMesh`, this routine finds every cell of
+! `cellDomain` that has the facet on its boundary. It stores up to two
+! cells per facet in the `facetToCell` data of `obj`.
+! The first cell found is the master cell. The second is the slave cell.
 !
-! - This routine initiate `facetToCell` for given facetMesh and CellMesh
-! - In this case facetMesh can be an internal boundary of cellMesh
+! The cells come from the mesh of `cellDomain` whose dimension is one
+! more than the dimension of `facetMesh`.
+! The facet may be an internal boundary, so it can have two cells.
+! If `obj%isFacetToCell` is true, the routine does nothing.
+!
+! @note
+! The dimension of `facetMesh` must be less than the spatial dimension
+! of `cellDomain`. A facet with no cell gives a warning.
+! A facet with more than two cells gives an error.
+! @endnote
+!
+! Examples
+!
+! - [test 4](|classes|DomainConnectivity/examples/InitiateFacetToCellData_test_4.F90)
+!
+! See also: [[dc_InitiateFacetToCellData3]]
 
 INTERFACE
   MODULE SUBROUTINE dc_InitiateFacetToCellData4(obj, facetMesh, cellDomain)
@@ -717,7 +855,7 @@ INTERFACE
     CLASS(AbstractMesh_), INTENT(INOUT) :: facetMesh
     !! Mesh of facet elements
     CLASS(AbstractDomain_), INTENT(INOUT) :: cellDomain
-    !! Master mesh
+    !! Domain of cell elements
   END SUBROUTINE dc_InitiateFacetToCellData4
 END INTERFACE
 
@@ -725,23 +863,32 @@ END INTERFACE
 !                                                    CellNumber@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns master cell number of given facet number
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the master cell number of a facet element
 !
-!# Introduction
+! Returns the global number of the master cell of one facet element.
+! The result is zero if the facet has no master cell.
 !
-! - Returns master cell number of given facet number
-! - If cell number is zero it means facet element does not have a master cell
+! @note
+! `localElement` is the position of the facet in the `facetToCell` data.
+! It follows the order of the facet mesh used to initiate `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/MasterCellNumber_test_1.F90)
+!
+! See also: [[dc_MasterCellNumber2]], [[dc_MasterCellNumber3]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_MasterCellNumber1(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement
-    !! Facet element number
+    !! position of the facet element, from 1 to the number of facets
     INTEGER(I4B) :: ans
-    !! Cell number
+    !! global number of the master cell
   END FUNCTION dc_MasterCellNumber1
 END INTERFACE
 
@@ -749,23 +896,27 @@ END INTERFACE
 !                                                    CellNumber@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns master cell number of given facet number
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the master cell numbers of a list of facet elements
 !
-!# Introduction
+! Returns the global number of the master cell for each facet in
+! `localElement`. An entry is zero if that facet has no master cell.
 !
-! - Returns master cell number of given facet number
-! - if master cell number is zero it means facet element is an orphan
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/MasterCellNumber_test_1.F90)
+!
+! See also: [[dc_MasterCellNumber1]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_MasterCellNumber2(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement(:)
-    !! List of facet element numbers
+    !! positions of the facet elements, as in [[dc_MasterCellNumber1]]
     INTEGER(I4B) :: ans(SIZE(localElement))
-    !! List of cell element numbers
+    !! global numbers of the master cells
   END FUNCTION dc_MasterCellNumber2
 END INTERFACE
 
@@ -773,16 +924,27 @@ END INTERFACE
 !                                                    CellNumber@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns master cell number of given facet number
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the master cell numbers of all facet elements
+!
+! Returns the global number of the master cell of every facet, in the
+! order of the `facetToCell` data. An entry is zero if that facet has no
+! master cell. If the facet data is not allocated, the result has
+! size zero.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/MasterCellNumber_test_1.F90)
+!
+! See also: [[dc_MasterCellNumber1]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_MasterCellNumber3(obj) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), ALLOCATABLE :: ans(:)
-    !! List of cell element numbers
+    !! global numbers of the master cells, one per facet
   END FUNCTION dc_MasterCellNumber3
 END INTERFACE
 
@@ -790,23 +952,32 @@ END INTERFACE
 !                                                    CellNumber@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns slave cell number of given facet number
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the slave cell number of a facet element
 !
-!# Introduction
+! Returns the global number of the slave cell of one facet element.
+! The result is zero if the facet has no slave cell.
 !
-! - Returns slave cell number of given facet number
-! - If slave cell number is zero it means facet element is an orphan
+! @note
+! `localElement` is the position of the facet in the `facetToCell` data.
+! It follows the order of the facet mesh used to initiate `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/SlaveCellNumber_test_1.F90)
+!
+! See also: [[dc_MasterCellNumber1]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_SlaveCellNumber1(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement
-    !! Facet element number
+    !! position of the facet element, from 1 to the number of facets
     INTEGER(I4B) :: ans
-    !! Cell number
+    !! global number of the slave cell
   END FUNCTION dc_SlaveCellNumber1
 END INTERFACE
 
@@ -814,23 +985,32 @@ END INTERFACE
 !                                                    CellNumber@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns slave cell number of given facet number
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the slave cell numbers of a list of facet elements
 !
-!# Introduction
+! Returns the global number of the slave cell of each facet element
+! in `localElement`. An entry is zero if that facet has no slave cell.
 !
-! - Returns slave cell number of given facet number
-! - if slave cell number is zero it means facet element is an orphan
+! @note
+! Each entry of `localElement` is a position in the `facetToCell` data.
+! It follows the order of the facet mesh used to initiate `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/SlaveCellNumber_test_1.F90)
+!
+! See also: [[dc_SlaveCellNumber1]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_SlaveCellNumber2(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement(:)
-    !! List of facet element numbers
+    !! positions of the facet elements, each from 1 to the number of facets
     INTEGER(I4B) :: ans(SIZE(localElement))
-    !! List of cell element numbers
+    !! global numbers of the slave cells, one per entry of `localElement`
   END FUNCTION dc_SlaveCellNumber2
 END INTERFACE
 
@@ -838,16 +1018,26 @@ END INTERFACE
 !                                                    CellNumber@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns slave cell number of given facet number
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the slave cell numbers of all facet elements
+!
+! Returns the global number of the slave cell of every facet element.
+! An entry is zero if that facet has no slave cell.
+! The result is empty if `obj` has no `facetToCell` data.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/SlaveCellNumber_test_1.F90)
+!
+! See also: [[dc_SlaveCellNumber1]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_SlaveCellNumber3(obj) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), ALLOCATABLE :: ans(:)
-    !! List of cell element numbers
+    !! global numbers of the slave cells, one per facet element
   END FUNCTION dc_SlaveCellNumber3
 END INTERFACE
 
@@ -855,23 +1045,32 @@ END INTERFACE
 !                                          masterFacetLocalID@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the local facet id in master cell element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the local facet ID of a facet element in its master cell
 !
-!# Introduction
+! Returns the local ID of the face of the master cell that touches one
+! facet element. The local ID counts the faces of the master cell.
 !
-! Returns the local facet id in master cell element which is in contact with
-! facet element
+! @note
+! `localElement` is the position of the facet in the `facetToCell` data.
+! It follows the order of the facet mesh used to initiate `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/MasterFacetLocalID_test_1.F90)
+!
+! See also: [[dc_masterFacetLocalID2]], [[dc_masterFacetLocalID3]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_masterFacetLocalID1(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity object
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement
-    !! Facet element number
+    !! position of the facet element, from 1 to the number of facets
     INTEGER(I4B) :: ans
-    !! Local facet ID
+    !! local facet ID in the master cell
   END FUNCTION dc_masterFacetLocalID1
 END INTERFACE
 
@@ -879,29 +1078,32 @@ END INTERFACE
 !                                           masterFacetLocalID@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the local facet id in master cell element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the local facet IDs of a list of facet elements
 !
-!# Introduction
+! Returns the local ID of the face of the master cell that touches each
+! facet element in `localElement`.
 !
-! Returns the local facet id in master cell element which is in contact with
-! facet element
+! @note
+! Each entry of `localElement` is a position in the `facetToCell` data.
+! It follows the order of the facet mesh used to initiate `obj`.
+! @endnote
 !
-!## Usage
+! Examples
 !
-!```fortran
-! id = obj % FacetLocalID( FacetNum )
-!```
+! - [test 1](|classes|DomainConnectivity/examples/MasterFacetLocalID_test_1.F90)
+!
+! See also: [[dc_masterFacetLocalID1]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_masterFacetLocalID2(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement(:)
-    !! List of facet element numbers
+    !! positions of the facet elements, each from 1 to the number of facets
     INTEGER(I4B) :: ans(SIZE(localElement))
-    !! List of local facet IDs
+    !! local facet IDs in the master cells, one per entry of `localElement`
   END FUNCTION dc_masterFacetLocalID2
 END INTERFACE
 
@@ -909,16 +1111,25 @@ END INTERFACE
 !                                           masterFacetLocalID@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the local facet id in master cell element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the local facet IDs of all facet elements
+!
+! Returns the local ID of the face of the master cell that touches each
+! facet element. The result is empty if `obj` has no `facetToCell` data.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/MasterFacetLocalID_test_1.F90)
+!
+! See also: [[dc_masterFacetLocalID1]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_masterFacetLocalID3(obj) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), ALLOCATABLE :: ans(:)
-    !! List of local facet IDs
+    !! local facet IDs in the master cells, one per facet element
   END FUNCTION dc_masterFacetLocalID3
 END INTERFACE
 
@@ -926,23 +1137,32 @@ END INTERFACE
 !                                          slaveFacetLocalID@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the local facet id in slave cell element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the local facet ID of a facet element in its slave cell
 !
-!# Introduction
+! Returns the local ID of the face of the slave cell that touches one
+! facet element. The local ID counts the faces of the slave cell.
 !
-! Returns the local facet id in slave cell element which is in contact with
-! facet element
+! @note
+! `localElement` is the position of the facet in the `facetToCell` data.
+! It follows the order of the facet mesh used to initiate `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/SlaveFacetLocalID_test_1.F90)
+!
+! See also: [[dc_slaveFacetLocalID2]], [[dc_slaveFacetLocalID3]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_slaveFacetLocalID1(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity object
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement
-    !! Facet element number
+    !! position of the facet element, from 1 to the number of facets
     INTEGER(I4B) :: ans
-    !! Local facet ID
+    !! local facet ID in the slave cell
   END FUNCTION dc_slaveFacetLocalID1
 END INTERFACE
 
@@ -950,18 +1170,32 @@ END INTERFACE
 !                                           slaveFacetLocalID@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the local facet id in slave cell element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the local facet IDs of a list of facet elements
+!
+! Returns the local ID of the face of the slave cell that touches each
+! facet element in `localElement`.
+!
+! @note
+! Each entry of `localElement` is a position in the `facetToCell` data.
+! It follows the order of the facet mesh used to initiate `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/SlaveFacetLocalID_test_1.F90)
+!
+! See also: [[dc_slaveFacetLocalID1]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_slaveFacetLocalID2(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement(:)
-    !! List of facet element numbers
+    !! positions of the facet elements, each from 1 to the number of facets
     INTEGER(I4B) :: ans(SIZE(localElement))
-    !! List of local facet IDs
+    !! local facet IDs in the slave cells, one per entry of `localElement`
   END FUNCTION dc_slaveFacetLocalID2
 END INTERFACE
 
@@ -969,16 +1203,25 @@ END INTERFACE
 !                                           slaveFacetLocalID@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the local facet id in slave cell element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the local facet IDs of all facet elements
+!
+! Returns the local ID of the face of the slave cell that touches each
+! facet element. The result is empty if `obj` has no `facetToCell` data.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/SlaveFacetLocalID_test_1.F90)
+!
+! See also: [[dc_slaveFacetLocalID1]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_slaveFacetLocalID3(obj) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), ALLOCATABLE :: ans(:)
-    !! List of local facet IDs
+    !! local facet IDs in the slave cells, one per facet element
   END FUNCTION dc_slaveFacetLocalID3
 END INTERFACE
 
@@ -986,18 +1229,33 @@ END INTERFACE
 !                                                  masterDimTag@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the (dimtag, entityNum) in master cell element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the dimension and entity number of the master cell
+!
+! Returns the dimension and the entity number of the master cell of one
+! facet element. The entity number identifies the geometric entity that
+! holds the cell.
+!
+! @note
+! `localElement` is the position of the facet in the `facetToCell` data.
+! It follows the order of the facet mesh used to initiate `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/MasterDimTag_test_1.F90)
+!
+! See also: [[dc_masterDimTag2]], [[dc_masterDimTag3]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_masterDimTag1(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity object
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement
-    !! Facet element number
+    !! position of the facet element, from 1 to the number of facets
     INTEGER(I4B) :: ans(2)
-    !! dim, entityNum
+    !! `ans(1)` is the dimension, `ans(2)` is the entity number
   END FUNCTION dc_masterDimTag1
 END INTERFACE
 
@@ -1005,18 +1263,33 @@ END INTERFACE
 !                                           masterDimTag@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the (dimtag, entityNum) in master cell element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the dimension and entity number of master cells
+!
+! Returns the dimension and the entity number of the master cell of each
+! facet element in `localElement`. Column `ii` of the result belongs to
+! `localElement(ii)`.
+!
+! @note
+! Each entry of `localElement` is a position in the `facetToCell` data.
+! It follows the order of the facet mesh used to initiate `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/MasterDimTag_test_1.F90)
+!
+! See also: [[dc_masterDimTag1]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_masterDimTag2(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement(:)
-    !! List of facet element numbers
+    !! positions of the facet elements, each from 1 to the number of facets
     INTEGER(I4B) :: ans(2, SIZE(localElement))
-    !! dim, entityNum
+    !! row 1 is the dimension, row 2 is the entity number
   END FUNCTION dc_masterDimTag2
 END INTERFACE
 
@@ -1024,17 +1297,35 @@ END INTERFACE
 !                                           masterDimTag@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the (dimtag, entityNum) in master cell element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the dimension and entity number of all master cells
+!
+! Returns the dimension and the entity number of the master cell of
+! every facet element. The facets keep the order of `facetToCell`.
+!
+! If `isTranspose` is `.FALSE.`, the result has shape `[2, n]`.
+! Column `ii` belongs to facet `ii`.
+! If `isTranspose` is `.TRUE.`, the result has shape `[n, 2]`.
+! Row `ii` belongs to facet `ii`.
+!
+! Here `n` is the number of facets. If `obj` holds no facet data, the
+! result has shape `[0, 0]`.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/MasterDimTag_test_1.F90)
+!
+! See also: [[dc_masterDimTag1]], [[dc_masterDimTag2]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_masterDimTag3(obj, isTranspose) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     LOGICAL(LGT), INTENT(IN) :: isTranspose
+    !! `.FALSE.` gives shape `[2, n]`, `.TRUE.` gives shape `[n, 2]`
     INTEGER(I4B), ALLOCATABLE :: ans(:, :)
-    !! dim, entityNum
+    !! the dimension and the entity number, as set by `isTranspose`
   END FUNCTION dc_masterDimTag3
 END INTERFACE
 
@@ -1042,18 +1333,33 @@ END INTERFACE
 !                                                  slaveDimTag@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the (dimtag, entityNum) in slave cell element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the dimension and entity number of the slave cell
+!
+! Returns the dimension and the entity number of the slave cell of one
+! facet element. The entity number identifies the geometric entity that
+! holds the cell.
+!
+! @note
+! `localElement` is the position of the facet in the `facetToCell` data.
+! It follows the order of the facet mesh used to initiate `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/SlaveDimTag_test_1.F90)
+!
+! See also: [[dc_slaveDimTag2]], [[dc_slaveDimTag3]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_slaveDimTag1(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity object
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement
-    !! Facet element number
+    !! position of the facet element, from 1 to the number of facets
     INTEGER(I4B) :: ans(2)
-    !! dim, entityNum
+    !! `ans(1)` is the dimension, `ans(2)` is the entity number
   END FUNCTION dc_slaveDimTag1
 END INTERFACE
 
@@ -1061,18 +1367,33 @@ END INTERFACE
 !                                           slaveDimTag@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the (dimtag, entityNum) in slave cell element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the dimension and entity number of slave cells
+!
+! Returns the dimension and the entity number of the slave cell of each
+! facet element in `localElement`. Column `ii` of the result belongs to
+! `localElement(ii)`.
+!
+! @note
+! Each entry of `localElement` is a position in the `facetToCell` data.
+! It follows the order of the facet mesh used to initiate `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/SlaveDimTag_test_1.F90)
+!
+! See also: [[dc_slaveDimTag1]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_slaveDimTag2(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement(:)
-    !! List of facet element numbers
+    !! positions of the facet elements, each from 1 to the number of facets
     INTEGER(I4B) :: ans(2, SIZE(localElement))
-    !! dim, entityNum
+    !! row 1 is the dimension, row 2 is the entity number
   END FUNCTION dc_slaveDimTag2
 END INTERFACE
 
@@ -1080,17 +1401,35 @@ END INTERFACE
 !                                           slaveDimTag@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the (dimtag, entityNum) in slave cell element
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the dimension and entity number of all slave cells
+!
+! Returns the dimension and the entity number of the slave cell of
+! every facet element. The facets keep the order of `facetToCell`.
+!
+! If `isTranspose` is `.FALSE.`, the result has shape `[2, n]`.
+! Column `ii` belongs to facet `ii`.
+! If `isTranspose` is `.TRUE.`, the result has shape `[n, 2]`.
+! Row `ii` belongs to facet `ii`.
+!
+! Here `n` is the number of facets. If `obj` holds no facet data, the
+! result has shape `[0, 0]`.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/SlaveDimTag_test_1.F90)
+!
+! See also: [[dc_slaveDimTag1]], [[dc_slaveDimTag2]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_slaveDimTag3(obj, isTranspose) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     LOGICAL(LGT), INTENT(IN) :: isTranspose
+    !! `.FALSE.` gives shape `[2, n]`, `.TRUE.` gives shape `[n, 2]`
     INTEGER(I4B), ALLOCATABLE :: ans(:, :)
-    !! dim, entityNum
+    !! the dimension and the entity number, as set by `isTranspose`
   END FUNCTION dc_slaveDimTag3
 END INTERFACE
 
@@ -1098,17 +1437,27 @@ END INTERFACE
 !                                                GlobalFacetID@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the local global facet id
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the global element number of a facet element
+!
+! Returns the global element number of one facet element in the facet
+! mesh. `localElement` is the facet position in the `facetToCell` data.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/GlobalFacetID_test_1.F90)
+!
+! See also: [[dc_GlobalFacetID2]], [[dc_GlobalFacetID3]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_GlobalFacetID1(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity object
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement
-    !! Facet element number
+    !! position of the facet element, from 1 to the number of facets
     INTEGER(I4B) :: ans
+    !! global element number of the facet element in the facet mesh
   END FUNCTION dc_GlobalFacetID1
 END INTERFACE
 
@@ -1116,17 +1465,27 @@ END INTERFACE
 !                                           GlobalFacetID@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the global facet id
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the global element numbers of a list of facet elements
+!
+! Returns the global element number in the facet mesh of each facet in
+! `localElement`. Entry `ii` of the result belongs to `localElement(ii)`.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/GlobalFacetID_test_1.F90)
+!
+! See also: [[dc_GlobalFacetID1]], [[dc_GlobalFacetID3]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_GlobalFacetID2(obj, localElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: localElement(:)
-    !! List of facet element numbers
+    !! positions of the facet elements, each from 1 to the number of facets
     INTEGER(I4B) :: ans(SIZE(localElement))
+    !! global element numbers of the facet elements in the facet mesh
   END FUNCTION dc_GlobalFacetID2
 END INTERFACE
 
@@ -1134,26 +1493,51 @@ END INTERFACE
 !                                           GlobalFacetID@FacetMethods
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 12 Oct 2021
-! summary: Returns the global facet id
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-10-12
+! summary: Returns the global element numbers of all facet elements
+!
+! Returns the global element number in the facet mesh of every facet
+! element. Entry `ii` belongs to the facet at position `ii` in the
+! `facetToCell` data. If `obj` holds no facet data, the result has
+! size 0.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/GlobalFacetID_test_1.F90)
+!
+! See also: [[dc_GlobalFacetID1]], [[dc_GlobalFacetID2]]
 
 INTERFACE
   MODULE PURE FUNCTION dc_GlobalFacetID3(obj) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
-    !! Mesh connectivity data
+    !! Domain connectivity data
     INTEGER(I4B), ALLOCATABLE :: ans(:)
+    !! global element numbers of the facet elements in the facet mesh
   END FUNCTION dc_GlobalFacetID3
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!
+!                                               GetTotalFacet@FacetMethods
 !----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-13
+! summary: Returns the number of facet elements in the connectivity data
+!
+! Returns the number of entries in the `facetToCell` data.
+! It returns 0 if `obj` holds no facet data.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/GetTotalFacet_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION dc_GetTotalFacet(obj) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
+    !! Domain connectivity data
     INTEGER(I4B) :: ans
+    !! number of facet elements
   END FUNCTION dc_GetTotalFacet
 END INTERFACE
 

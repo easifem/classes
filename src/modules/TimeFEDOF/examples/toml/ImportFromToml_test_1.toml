@@ -1,0 +1,22 @@
+# Order 2 Lagrange time element, quadrature order = 2 * 3 = 6
+[time]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+order = 2
+scaleForQuadOrder = 3
+quadOptName = "quadOpt"
+
+[time.quadOpt]
+quadratureType = "GaussLegendre"
+
+# Order 1 hierarchical time element, scaleForQuadOrder is the default 2
+[time2]
+baseContinuity = "H1"
+baseInterpolation = "Hierarchical"
+order = 1
+quadOptName = "quadOpt"
+
+[time2.quadOpt]
+quadratureType = "GaussLegendre"

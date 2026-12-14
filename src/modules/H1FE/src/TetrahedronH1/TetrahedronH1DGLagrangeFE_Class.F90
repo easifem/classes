@@ -45,34 +45,15 @@ PUBLIC :: TetrahedronH1DGLagrangeFEPointer
 ! date: 2026-10-29
 ! summary: TetrahedronH1DGLagrangeFE finite element interfaces
 !
-! Extends TetrahedronH1DGFE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Some declared operations are WIP placeholders and
-! report under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1DGFE.md. Pointer factories transfer ownership to their caller.
-! Reset a target with its DEALLOCATE binding, then free owned allocations with
-! intrinsic DEALLOCATE. The declared FiniteElementDeallocate vector helpers
-! currently lack implementations.
+! Discontinuous Galerkin (DG) H1 Lagrange finite element on a tetrahedron.
+! It extends `TetrahedronH1LagrangeFE_` and adds no data components.
 !
-! Examples
+! A DG element shares no degrees of freedom with its neighbours.
+! It needs no reordering of the connectivity and no orientation data.
+! The type therefore overrides two bindings of its parent:
 !
-!```fortran
-! PROGRAM main
-! USE TetrahedronH1DGLagrangeFE_Class, ONLY: &
-!   FE_ => TetrahedronH1DGLagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE TetrahedronH1DGLagrangeFE_Class, ONLY: &
-!   NewFE => TetrahedronH1DGLagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! 1. `FixOrientOfNptrs` does nothing.
+! 2. `SetOrientation` sets every orientation flag to 1.
 !
 TYPE, EXTENDS(TetrahedronH1LagrangeFE_) :: TetrahedronH1DGLagrangeFE_
 END TYPE TetrahedronH1DGLagrangeFE_
@@ -85,12 +66,14 @@ END TYPE TetrahedronH1DGLagrangeFE_
 ! date: 2026-10-29
 ! summary: Nullable TetrahedronH1DGLagrangeFE pointer wrapper
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! Holds a pointer to a `TetrahedronH1DGLagrangeFE_`. It is useful for
+! arrays of pointers.
+! The wrapper does not own its target. Keep another reference to the
+! target if you must deallocate it.
 !
 TYPE :: TetrahedronH1DGLagrangeFEPointer_
   CLASS(TetrahedronH1DGLagrangeFE_), POINTER :: ptr => NULL()
+  !! pointer to the element; null by default
 END TYPE TetrahedronH1DGLagrangeFEPointer_
 
 !----------------------------------------------------------------------------
@@ -99,42 +82,25 @@ END TYPE TetrahedronH1DGLagrangeFEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Allocate an uninitialized finite element target
+! summary: Allocates an empty `TetrahedronH1DGLagrangeFE_`
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new `TetrahedronH1DGLagrangeFE_` and returns a pointer to
+! it. The element is not initiated.
+!
+! @note
+! The caller owns the pointer. Call `ans%DEALLOCATE()` to reset the
+! element. Then free it with the intrinsic `DEALLOCATE`.
+! @endnote
 !
 ! Returns:
-! ans : TYPE(TetrahedronH1DGLagrangeFE_) - Allocated finite element target
-! returned to the caller.
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-! USE TetrahedronH1DGLagrangeFE_Class, ONLY: &
-!   FE_ => TetrahedronH1DGLagrangeFE_
-! USE Test_Method, ONLY: OK
-! USE TetrahedronH1DGLagrangeFE_Class, ONLY: &
-!   NewFE => TetrahedronH1DGLagrangeFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+!   ans : TYPE(TetrahedronH1DGLagrangeFE_), POINTER - the new element
 !
 ! See also: [[AbstractFE_]]
 
 INTERFACE TetrahedronH1DGLagrangeFEPointer
   MODULE FUNCTION obj_TetrahedronH1DGLagrangeFEPointer1() RESULT(ans)
     TYPE(TetrahedronH1DGLagrangeFE_), POINTER :: ans
-    !! Allocated finite element target returned to the caller.
+    !! the new, uninitiated element
   END FUNCTION obj_TetrahedronH1DGLagrangeFEPointer1
 END INTERFACE TetrahedronH1DGLagrangeFEPointer
 
@@ -144,19 +110,22 @@ END INTERFACE TetrahedronH1DGLagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-18
-! summary: Do not reorder connectivity
+! summary: Leaves the connectivity unchanged
 !
-! We do not need reodering in case of DG. So we are overloading this method.
-! This method does nothing.
+! A DG element needs no reordering of its connectivity.
+! This routine replaces the version of the parent type and does nothing.
+! It is kept so that callers can treat all elements alike.
+!
+! See also: [[TetrahedronH1FE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_FixOrientOfNptrs(obj, nptrs, tsize)
     CLASS(TetrahedronH1DGLagrangeFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! the finite element
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! Node connectivity; the first tsize entries form the active buffer.
+    !! node numbers of the element; not changed
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! Number of active connectivity entries.
+    !! number of active entries in `nptrs`; not used
   END SUBROUTINE obj_FixOrientOfNptrs
 END INTERFACE
 
@@ -166,34 +135,38 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-31
-! summary: We do not need orientation in DG.
+! summary: Sets all orientation flags to 1
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG
-! vikaWe do not need orientation in DG.
+! A DG element needs no orientation data.
+! This routine sets the orientation of the cell, of every face and of
+! every edge to 1. It replaces the version of the parent type.
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG. That is why this routine
-! overloads this method from [[TetrahedronH1FE_]].
+! @note
+! All arguments except `obj` are ignored. The routine does not read the
+! orientation you pass.
+! @endnote
+!
+! See also: [[TetrahedronH1FE_]]
+
 INTERFACE
   MODULE SUBROUTINE obj_SetOrientation( &
     obj, cellOrient, faceOrient, edgeOrient, tCell, tFace, tEdge, errCheck)
     CLASS(TetrahedronH1DGLagrangeFE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
+    !! the finite element
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
-    !! Cell orientation data; conventions depend on element topology.
+    !! cell orientation; ignored
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
-    !! Facet orientations, normally three rows per facet.
+    !! face orientations, three rows per face; ignored
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrient(:)
-    !! Edge orientation data.
+    !! edge orientations; ignored
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! number of active entries in `cellOrient`; ignored
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! number of active columns in `faceOrient`; ignored
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! number of active entries in `edgeOrient`; ignored
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! error-check flag; ignored
   END SUBROUTINE obj_SetOrientation
 END INTERFACE
 

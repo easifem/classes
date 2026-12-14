@@ -57,25 +57,28 @@ PUBLIC :: TypeMeshSelection
 ! summary: Datatype for selecting mesh (group of elements) in domain
 !
 ! A selection can be made by mesh ID, element number, node number and
-! bounding box, and these can be used together. Each of them has one list
-! for each dimension (point, curve, surface and volume). Global node
-! numbers can also be given without a dimension, in nodeNum.
+! bounding box. These can be used together.
+! Each of them has one list for each dimension: point, curve, surface and
+! volume.
+! Global node numbers can also be given without a dimension, in `nodeNum`.
 !
-! The usual order of calls is Initiate, then Add for each list, then Set.
-! The Get methods with a dom argument turn mesh IDs into elements or nodes.
+! The usual order of calls is as follows.
+!
+! 1. `Initiate` the object.
+! 2. `Add` the data of each list.
+! 3. Call `Set` to finish the selection.
+!
+! The `Get` methods with a `dom` argument turn mesh IDs into elements or
+! nodes of the domain.
 !
 ! Examples
 !
-!```fortran
-! TYPE(MeshSelection_) :: obj
-! CALL obj%Initiate()
-! CALL obj%Add(dim=2, meshID=[2])
-! CALL obj%Add(dim=1, elemNum=[15])
-! CALL obj%Set()
-! tsize = obj%GetTotalElemNum(dom=dom)
-!```
-!
-! Full example: src/modules/MeshSelection/examples/GetElemNum_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/Initiate_test_1.F90)
+!   initiating, flags and deallocating
+! - [test 1](|classes|MeshSelection/examples/GetElemNum_test_1.F90)
+!   getting selected elements
+! - [test 1](|classes|MeshSelection/examples/GetNodeNum_test_1.F90)
+!   getting selected nodes
 
 TYPE :: MeshSelection_
   PRIVATE
@@ -90,29 +93,29 @@ TYPE :: MeshSelection_
   ! TODO: Convert all intvector into allocatable array
   ! and use expand operation instead of append
   INTEGER(I4B) :: totalPointMeshid = 0
-  !! Not used, Add does not update it
+  !! Not used, `Add` does not update it
   INTEGER(I4B) :: totalCurveMeshid = 0
-  !! Not used, Add does not update it
+  !! Not used, `Add` does not update it
   INTEGER(I4B) :: totalSurfaceMeshid = 0
-  !! Not used, Add does not update it
+  !! Not used, `Add` does not update it
   INTEGER(I4B) :: totalVolumeMeshid = 0
-  !! Not used, Add does not update it
+  !! Not used, `Add` does not update it
   INTEGER(I4B) :: totalPointElemnum = 0
-  !! Not used, Add does not update it
+  !! Not used, `Add` does not update it
   INTEGER(I4B) :: totalCurveElemnum = 0
-  !! Not used, Add does not update it
+  !! Not used, `Add` does not update it
   INTEGER(I4B) :: totalSurfaceElemnum = 0
-  !! Not used, Add does not update it
+  !! Not used, `Add` does not update it
   INTEGER(I4B) :: totalVolumeElemnum = 0
-  !! Not used, Add does not update it
+  !! Not used, `Add` does not update it
   INTEGER(I4B) :: totalPointNodenum = 0
-  !! Not used, Add does not update it
+  !! Not used, `Add` does not update it
   INTEGER(I4B) :: totalCurveNodenum = 0
-  !! Not used, Add does not update it
+  !! Not used, `Add` does not update it
   INTEGER(I4B) :: totalSurfaceNodenum = 0
-  !! Not used, Add does not update it
+  !! Not used, `Add` does not update it
   INTEGER(I4B) :: totalVolumeNodenum = 0
-  !! Not used, Add does not update it
+  !! Not used, `Add` does not update it
   TYPE(IntVector_) :: pointMeshID
     !! It denotes the IDs of mesh which has xidim = 0 (point-mesh)
   TYPE(IntVector_) :: curveMeshID
@@ -130,15 +133,15 @@ TYPE :: MeshSelection_
   TYPE(IntVector_) :: volumeElemNum
     !! Element number in mesh of volume
   TYPE(IntVector_) :: pointNodeNum
-    !! Global node numbers of dim 0, Set appends them to nodeNum
+    !! Global node numbers of dim 0, `Set` appends them to `nodeNum`
   TYPE(IntVector_) :: curveNodeNum
-    !! Global node numbers of dim 1, Set appends them to nodeNum
+    !! Global node numbers of dim 1, `Set` appends them to `nodeNum`
   TYPE(IntVector_) :: surfaceNodeNum
-    !! Global node numbers of dim 2, Set appends them to nodeNum
+    !! Global node numbers of dim 2, `Set` appends them to `nodeNum`
   TYPE(IntVector_) :: volumeNodeNum
-    !! Global node numbers of dim 3, Set appends them to nodeNum
+    !! Global node numbers of dim 3, `Set` appends them to `nodeNum`
   TYPE(IntVector_) :: nodeNum
-    !! Global node numbers of the selection, sorted and unique after Set
+    !! Global node numbers of the selection, sorted and unique after `Set`
   TYPE(BoundingBox_), ALLOCATABLE :: pointBox(:)
   !! boxes for point
   TYPE(BoundingBox_), ALLOCATABLE :: curveBox(:)
@@ -248,7 +251,7 @@ CONTAINS
     GetTotalNodeNum3
   !! Returns the number of selected nodes
   PROCEDURE, PRIVATE, PASS(obj) :: GetNodeNum1 => obj_GetNodeNum1
-  !! nodeNum
+  !! List `nodeNum`
   PROCEDURE, PRIVATE, PASS(obj) :: GetNodeNum2 => obj_GetNodeNum2
   !! Selected nodes of a dimension
   PROCEDURE, PRIVATE, PASS(obj) :: GetNodeNum3 => obj_GetNodeNum3
@@ -293,10 +296,11 @@ END TYPE MeshSelectionPointer_
 ! date: 2026-11-06
 ! summary: Returns true if the object is initiated
 !
-! An object is initiated by Initiate, Import or ImportFromToml.
+! The object becomes initiated after `Initiate`, `Import` or
+! `ImportFromToml`. `Deallocate` makes it not initiated again.
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true after Initiate, Import or ImportFromToml
+!   ans : LOGICAL(LGT) - true if the object is initiated
 !
 ! See also: [[obj_Initiate1]], [[obj_Deallocate]]
 
@@ -317,7 +321,8 @@ END INTERFACE
 ! date: 2026-11-06
 ! summary: Returns true if the selection by mesh ID is active
 !
-! The flag is set by Initiate, and also by Add with meshID.
+! `Initiate` turns the flag on when `isSelectionByMeshID` is true.
+! `Add` turns it on when you give `meshID` and `dim`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the selection by mesh ID is active
@@ -341,7 +346,8 @@ END INTERFACE
 ! date: 2026-11-06
 ! summary: Returns true if the selection by element number is active
 !
-! The flag is set by Initiate, and also by Add with elemNum.
+! `Initiate` turns the flag on when `isSelectionByElemNum` is true.
+! `Add` turns it on when you give `elemNum` and `dim`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the selection by element number is active
@@ -365,7 +371,8 @@ END INTERFACE
 ! date: 2026-11-06
 ! summary: Returns true if the selection by node number is active
 !
-! The flag is set by Initiate, and also by Add with nodeNum.
+! `Initiate` turns the flag on when `isSelectionByNodeNum` is true.
+! `Add` turns it on when you give `nodeNum`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the selection by node number is active
@@ -389,7 +396,8 @@ END INTERFACE
 ! date: 2026-11-06
 ! summary: Returns true if the selection by bounding box is active
 !
-! The flag is set by Initiate, and also by Add with box.
+! `Initiate` turns the flag on when `isSelectionByBox` is true.
+! `Add` turns it on when you give `box` and `dim`.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the selection by bounding box is active
@@ -413,19 +421,18 @@ END INTERFACE
 ! date: 2023-09-09
 ! summary: Reallocate a vector of MeshSelection_
 !
-! If obj is not allocated then it is allocated. If its size is not tsize
-! then it is deallocated and allocated again. If its size is tsize then it
-! is not changed, and its instances keep their data.
+! Makes `obj` a vector of size `tsize`. The generic name is
+! `MeshSelectionReallocate`.
+!
+! 1. If `obj` is not allocated, it allocates `obj` with size `tsize`.
+! 2. If `obj` has another size, it deallocates `obj` and allocates it
+!    again. The new items stay uninitiated.
+! 3. If `obj` already has size `tsize`, it changes nothing. Its items
+!    keep their data.
 !
 ! Examples
 !
-!```fortran
-! TYPE(MeshSelection_), ALLOCATABLE :: vec(:)
-! CALL MeshSelectionReallocate(vec, 2_I4B)
-! CALL OK(SIZE(vec) .EQ. 2, "MeshSelectionReallocate")
-!```
-!
-! Full example: src/modules/MeshSelection/examples/Add_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/Reallocate_test_1.F90)
 !
 ! See also: [[Deallocate_Vector]]
 
@@ -446,6 +453,21 @@ END INTERFACE MeshSelectionReallocate
 ! date: 2023-09-09
 ! summary: Reallocate a vector of MeshSelectionPointer_
 !
+! Makes `obj` a vector of size `tsize`. The generic name is
+! `MeshSelectionReallocate`.
+!
+! 1. If `obj` is not allocated, it allocates `obj` with size `tsize`.
+! 2. If `obj` has another size, it deallocates `obj` and allocates it
+!    again.
+! 3. If `obj` already has size `tsize`, it keeps its size.
+!
+! In every case, it nullifies the `ptr` component of each item. It does
+! not deallocate the targets.
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/Reallocate_test_1.F90)
+!
 ! See also: [[Reallocate_Vector]], [[Deallocate_Ptr_Vector]]
 
 INTERFACE MeshSelectionReallocate
@@ -465,6 +487,14 @@ END INTERFACE MeshSelectionReallocate
 ! date: 2023-09-09
 ! summary: Deallocate a vector of MeshSelection_
 !
+! Deallocates the data of each item of `obj`, then deallocates `obj`.
+! Nothing happens if `obj` is not allocated. The generic name is
+! `MeshSelectionDeallocate`.
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/Reallocate_test_1.F90)
+!
 ! See also: [[Reallocate_Vector]]
 
 INTERFACE MeshSelectionDeallocate
@@ -481,6 +511,18 @@ END INTERFACE MeshSelectionDeallocate
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-09
 ! summary: Deallocate a vector of MeshSelectionPointer_
+!
+! Deallocates the data of each target that `ptr` points to, and
+! nullifies `ptr`. Then it deallocates `obj`. Items with a null `ptr` are
+! skipped. Nothing happens if `obj` is not allocated.
+!
+! @note
+! The targets stay allocated as objects. Only their data is deallocated.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/Reallocate_test_1.F90)
 !
 ! See also: [[Reallocate_Ptr_Vector]]
 
@@ -499,23 +541,24 @@ END INTERFACE MeshSelectionDeallocate
 ! date: 2021-08-28
 ! summary: Initiate an instance of MeshSelection_ (Deprecated)
 !
-! Deallocates obj, marks it as initiated and sets the selection flags from
-! the options. The data is added later by Add, and Set is called when
-! adding is finished.
+! Initiates `obj` and switches on the selection modes you ask for.
+! A mode that you leave out stays off.
+!
+! 1. Deallocate the old data of `obj`.
+! 2. Mark `obj` as initiated.
+! 3. Set the four selection flags from the optional arguments.
+!
+! Add the selected data later with `Add`. Call `Set` when adding is done.
+!
+! @note
+! This routine is deprecated.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(MeshSelection_) :: obj
-! CALL obj%Initiate(isSelectionByMeshID=math%yes)
-! CALL obj%Add(dim=2, meshID=[1, 2])
-! CALL obj%Set()
-! CALL OK(obj%IsSelectionByMeshID(), "Initiate: option meshID")
-!```
+! - [test 1](|classes|MeshSelection/examples/Initiate_test_1.F90)
 !
-! Full example: src/modules/MeshSelection/examples/Initiate_test_1.F90
-!
-! See also: [[obj_Initiate2]], [[obj_Add]], [[obj_Set]]
+! See also: [[obj_Add]], [[obj_Set]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate1( &
@@ -542,84 +585,21 @@ END INTERFACE
 ! date: 2021-09-01
 ! summary: Copy an instance of MeshSelection_ by assignment
 !
-! Copies the flags and the lists of mesh IDs, element numbers and node
-! numbers of obj2 to obj. The copy does not share data with obj2. The lists
-! of obj which are not allocated in obj2 are removed.
+! Copies the selection `obj2` into `obj`. It is the assignment
+! `obj = obj2`.
 !
-! A box list is copied if it is allocated in obj2. Otherwise the box list
-! of obj is removed.
+! It copies the flags, the mesh IDs, the element numbers, the node numbers
+! and the boxes. The copy does not share data with `obj2`.
+!
+! The copy replaces the old content of `obj`. A list that `obj2` does not
+! hold is removed from `obj`. This holds for the box lists too.
 !
 ! Changes:
 !   - 2026-11-06: Box lists which are not allocated in obj2 are removed
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE GlobalData, ONLY: I4B
-! USE MeshSelection_Class, ONLY: MeshSelection_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! TYPE(MeshSelection_) :: obj, obj2
-!
-! CALL e%SetQuietMode(math%yes)
-!
-! CALL obj%Initiate()
-! CALL obj%Add(dim=2, meshID=[2, 1])
-! CALL obj%Add(dim=1, elemNum=[7, 8])
-! CALL obj%Add(nodeNum=[4, 3])
-! CALL obj%Set()
-!
-! ! Test 1: assignment copies the flags and the data
-! BLOCK
-!   INTEGER(I4B) :: ans(4), tsize
-!
-!   obj2 = obj
-!   CALL OK(obj2%IsInitiated(), "Copy: IsInitiated")
-!   CALL OK(obj2%IsSelectionByMeshID(), "Copy: meshID flag")
-!   CALL OK(obj2%IsSelectionByElemNum(), "Copy: elemNum flag")
-!   CALL OK(obj2%IsSelectionByNodeNum(), "Copy: nodeNum flag")
-!   CALL OK(.NOT. obj2%IsSelectionByBox(), "Copy: box flag")
-!   CALL OK(ALL(obj2%GetMeshID(dim=2) .EQ. [1, 2]), "Copy: meshID")
-!
-!   CALL obj2%GetElemNum(dim=1, ans=ans, tsize=tsize)
-!   CALL OK(tsize .EQ. 2, "Copy: size of elemNum")
-!   CALL OK(ALL(ans(1:tsize) .EQ. [7, 8]), "Copy: elemNum")
-!
-!   CALL obj2%GetNodeNum(ans=ans, tsize=tsize)
-!   CALL OK(tsize .EQ. 2, "Copy: size of nodeNum")
-!   CALL OK(ALL(ans(1:tsize) .EQ. [3, 4]), "Copy: nodeNum")
-! END BLOCK
-!
-! ! Test 2: the copy does not share data with the source
-! BLOCK
-!   CALL obj%Add(dim=2, meshID=[9])
-!   CALL OK(SIZE(obj%GetMeshID(dim=2)) .EQ. 3, "Copy: source grows")
-!   CALL OK(SIZE(obj2%GetMeshID(dim=2)) .EQ. 2, "Copy: copy is unchanged")
-! END BLOCK
-!
-! ! Test 3: the data of the destination is replaced by the source
-! BLOCK
-!   TYPE(MeshSelection_) :: other
-!
-!   CALL other%Initiate()
-!   CALL other%Add(dim=3, meshID=[5])
-!   obj2 = other
-!   CALL OK(.NOT. obj2%IsSelectionByElemNum(), "Copy: replaces elemNum flag")
-!   CALL OK(ALL(obj2%GetMeshID(dim=3) .EQ. [5]), "Copy: replaces meshID")
-!   CALL OK(SIZE(obj2%GetMeshID(dim=2)) .EQ. 0, "Copy: drops old meshID")
-!   CALL OK(.NOT. obj2%IsElemNumAllocated(dim=1), "Copy: drops old elemNum")
-!   CALL OK(.NOT. obj2%IsNodeNumAllocated(), "Copy: drops old nodeNum")
-!   CALL other%DEALLOCATE()
-! END BLOCK
-!
-! CALL obj%DEALLOCATE()
-! CALL obj2%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|MeshSelection/examples/Copy_test_1.F90)
 !
 ! See also: [[obj_Deallocate]]
 
@@ -640,17 +620,8 @@ END INTERFACE
 ! date: 2021-08-28
 ! summary: Deallocate the data of MeshSelection_
 !
-! Removes every list and resets the flags. After this call IsInitiated is
-! false.
-!
-! Examples
-!
-!```fortran
-! CALL obj%DEALLOCATE()
-! CALL OK(.NOT. obj%IsInitiated(), "Deallocate: IsInitiated")
-!```
-!
-! Full example: src/modules/MeshSelection/examples/Initiate_test_1.F90
+! Removes every list and turns off all selection flags.
+! After the call, `IsInitiated` returns false.
 !
 ! See also: [[obj_Initiate1]]
 
@@ -669,7 +640,8 @@ END INTERFACE
 ! date: 2021-08-28
 ! summary: Finalizer of MeshSelection_
 !
-! Calls [[obj_Deallocate]].
+! Frees the data of the object when it goes out of scope.
+! It does the same as [[obj_Deallocate]]. You never call it yourself.
 
 INTERFACE
   MODULE SUBROUTINE obj_Final(obj)
@@ -686,30 +658,32 @@ END INTERFACE
 ! date: 2021-08-28
 ! summary: Add mesh IDs, elements, nodes or boxes to the selection
 !
-! Each given list is appended to the list of dimension dim, so several
-! lists can be given in one call. Each list sets its selection flag, even
-! if Initiate did not set it.
+! Appends mesh IDs, element numbers, node numbers or bounding boxes to
+! the selection. You can give several lists in one call.
 !
-! - meshID goes to pointMeshID, curveMeshID, surfaceMeshID or volumeMeshID.
-! - elemNum goes to pointElemNum, curveElemNum, surfaceElemNum or
-!   volumeElemNum.
-! - nodeNum goes to pointNodeNum, curveNodeNum, surfaceNodeNum or
-!   volumeNodeNum. Without dim it goes to nodeNum.
-! - box goes to pointBox, curveBox, surfaceBox or volumeBox.
+! Each list goes to the list of the dimension `dim`.
 !
-! Without dim the lists meshID, elemNum and box are ignored. Duplicates are
-! kept until Set is called.
+! - `meshID` goes to the mesh IDs of that dimension.
+! - `elemNum` goes to the element numbers of that dimension.
+! - `nodeNum` goes to the node numbers of that dimension. Without `dim`,
+!   it goes to the common list `nodeNum`.
+! - `box` goes to the boxes of that dimension.
+!
+! Each list given turns on its selection flag. This holds even if
+! `Initiate` did not set the flag.
+!
+! @note
+! Without `dim`, the lists `meshID`, `elemNum` and `box` are ignored.
+! They do not turn on their flags.
+! @endnote
+!
+! Duplicates stay in the lists until you call `Set`.
+!
+! In a debug build, `dim` must be 0, 1, 2 or 3 when it is used.
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Initiate()
-! CALL obj%Add(dim=0, meshID=[5, 3])
-! CALL obj%Add(dim=0, meshID=[3, 1])
-! CALL OK(ALL(obj%GetMeshID(dim=0) .EQ. [5, 3, 3, 1]), "Add: appends")
-!```
-!
-! Full example: src/modules/MeshSelection/examples/Add_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/Add_test_1.F90)
 !
 ! See also: [[obj_Set]], [[obj_GetMeshID]]
 
@@ -741,26 +715,16 @@ END INTERFACE
 ! date: 2021-08-28
 ! summary: Finish adding data to the selection
 !
-! Call this routine when no more data will be added.
+! Cleans up the selection. Call it after the last `Add`.
 !
-! - The lists of mesh IDs and element numbers are sorted, and their
-!   duplicates are removed.
-! - The node lists of each dimension are appended to nodeNum, and nodeNum
-!   is sorted and its duplicates are removed. The lists of each dimension
-!   are kept.
-! - Boxes are not changed.
+! 1. It sorts the mesh IDs of each dimension and removes duplicates.
+! 2. It sorts the element numbers of each dimension and removes
+!    duplicates.
+! 3. It appends the node lists of each dimension to `nodeNum`. Then it
+!    sorts `nodeNum` and removes duplicates.
 !
-! Calling it again gives the same selection.
-!
-! Examples
-!
-!```fortran
-! CALL obj%Add(dim=0, meshID=[5, 3, 3, 1])
-! CALL obj%Set()
-! CALL OK(ALL(obj%GetMeshID(dim=0) .EQ. [1, 3, 5]), "Set: unique, sorted")
-!```
-!
-! Full example: src/modules/MeshSelection/examples/Add_test_1.F90
+! The node lists of each dimension stay unchanged. The boxes stay
+! unchanged too. Calling `Set` again gives the same selection.
 !
 ! See also: [[obj_Add]], [[obj_Set2]]
 
@@ -779,21 +743,8 @@ END INTERFACE
 ! date: 2021-08-28
 ! summary: Call Set for each instance of a vector
 !
-! This routine is available as MeshSelectionSet.
-!
-! Examples
-!
-!```fortran
-! TYPE(MeshSelection_), ALLOCATABLE :: vec(:)
-! CALL MeshSelectionReallocate(vec, 2_I4B)
-! CALL vec(1)%Initiate()
-! CALL vec(2)%Initiate()
-! CALL vec(1)%Add(dim=1, meshID=[2, 2, 1])
-! CALL vec(2)%Add(dim=1, meshID=[4, 4])
-! CALL MeshSelectionSet(vec)
-!```
-!
-! Full example: src/modules/MeshSelection/examples/Add_test_1.F90
+! Calls `Set` on every element of the vector `obj`.
+! The generic name of this routine is `MeshSelectionSet`.
 !
 ! See also: [[obj_Set]]
 
@@ -812,105 +763,26 @@ END INTERFACE MeshSelectionSet
 ! date: 2024-09-29
 ! summary: Set the material of the selected elements
 !
-! Sets the material of medium for the elements selected in the lists of
-! dimension dim. The mesh of dimension dim is taken from dom, and its
-! number of media must be set before, see SetTotalMedium of the domain.
+! Sets the material of `medium` for the selected elements of dimension
+! `dim`. It changes the mesh of that dimension in `dom`.
 !
-! - For each mesh ID of dim it calls
-!   mesh%SetMaterial(entityNum, material, medium).
-! - For each element number of dim it calls
-!   mesh%SetMaterial(medium, material, globalElement, islocal).
+! It uses the mesh IDs and the element numbers selected for `dim`.
+! It ignores the selections by node number and by bounding box.
 !
-! The selections by node number and by box are not used.
+! A medium is a kind of matter, such as soil or fluid. The material is
+! the type within that medium.
+!
+! @note
+! Set the number of media of the mesh before the call, with
+! `SetTotalMedium` of the domain.
+! @endnote
+!
+! In a debug build, `dim` must be 0, 1, 2 or 3, and the mesh of that
+! dimension must exist.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE AbstractMesh_Class, ONLY: AbstractMesh_
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: I4B
-! USE HDF5File_Class, ONLY: HDF5File_
-! USE MeshSelection_Class, ONLY: MeshSelection_
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: filename = &
-!   "../../FEMesh/examples/meshdata/very_small_quad4_mesh_two_region.h5"
-! TYPE(MeshSelection_) :: obj
-! TYPE(FEDomain_) :: dom
-! TYPE(HDF5File_) :: meshfile
-! CLASS(AbstractMesh_), POINTER :: mesh
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL meshfile%Initiate(filename, mode="READ")
-! CALL meshfile%OPEN()
-! CALL dom%Initiate(meshfile, '')
-! CALL dom%SetTotalMedium(dim=2_I4B, n=2_I4B)
-! CALL dom%SetTotalMedium(dim=1_I4B, n=1_I4B)
-!
-! ! Test 1: selection by mesh id and by element number, explicit dim
-! BLOCK
-!   mesh => dom%GetMeshPointer(dim=2)
-!
-!   CALL obj%Initiate()
-!   CALL obj%Add(dim=2, meshID=[2])
-!   CALL obj%Set()
-!   CALL obj%SetMaterialToMesh(dom=dom, dim=2_I4B, medium=1_I4B, &
-!                              material=5_I4B)
-!   CALL OK(mesh%GetMaterial(medium=1, globalElement=20) .EQ. 5, &
-!           "meshID: first element of entity")
-!   CALL OK(mesh%GetMaterial(medium=1, globalElement=21) .EQ. 5, &
-!           "meshID: second element of entity")
-!
-!   CALL obj%Initiate()
-!   CALL obj%Add(dim=2, elemNum=[18])
-!   CALL obj%Set()
-!   CALL obj%SetMaterialToMesh(dom=dom, dim=2_I4B, medium=1_I4B, &
-!                              material=7_I4B)
-!   CALL OK(mesh%GetMaterial(medium=1, globalElement=18) .EQ. 7, &
-!           "elemNum: selected element")
-!   CALL OK(mesh%GetMaterial(medium=1, globalElement=19) .NE. 7, &
-!           "elemNum: other element is unchanged")
-!   CALL OK(mesh%GetMaterial(medium=1, globalElement=20) .EQ. 5, &
-!           "elemNum: other entity is unchanged")
-! END BLOCK
-!
-! ! Test 2: dim defaults to nsd, each medium has its own material
-! BLOCK
-!   CALL obj%Initiate()
-!   CALL obj%Add(dim=2, meshID=[1])
-!   CALL obj%Set()
-!   CALL obj%SetMaterialToMesh(dom=dom, medium=2_I4B, material=3_I4B)
-!   CALL OK(mesh%GetMaterial(medium=2, globalElement=19) .EQ. 3, &
-!           "nsd: medium=2 is set")
-!   CALL OK(mesh%GetMaterial(medium=1, globalElement=18) .EQ. 7, &
-!           "nsd: medium=1 is unchanged")
-! END BLOCK
-!
-! ! Test 3: lower dimensional mesh
-! BLOCK
-!   CLASS(AbstractMesh_), POINTER :: curve
-!
-!   curve => dom%GetMeshPointer(dim=1)
-!   CALL obj%Initiate()
-!   CALL obj%Add(dim=1, meshID=[1])
-!   CALL obj%Set()
-!   CALL obj%SetMaterialToMesh(dom=dom, dim=1_I4B, medium=1_I4B, &
-!                              material=9_I4B)
-!   CALL OK(curve%GetMaterial(medium=1, globalElement=7) .EQ. 9, &
-!           "curve mesh: selected element")
-!   curve => NULL()
-! END BLOCK
-!
-! mesh => NULL()
-! CALL obj%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! CALL meshfile%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|MeshSelection/examples/SetMaterialToMesh_test_1.F90)
 !
 ! See also: [[obj_SetMaterialToMesh2]]
 
@@ -943,7 +815,15 @@ END INTERFACE MeshSelectionSetMaterialToMesh
 ! date: 2024-09-29
 ! summary: Set the material of the selected elements of the top mesh
 !
-! Calls [[obj_SetMaterialToMesh1]] with dim=dom%GetNSD().
+! Sets the material of `medium` for the selected elements of the top
+! mesh of `dom`. The top mesh has the dimension `dom%GetNSD()`.
+!
+! This is the same as calling [[obj_SetMaterialToMesh1]] with `dim` equal
+! to the number of space dimensions of the domain.
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/SetMaterialToMesh_test_1.F90)
 !
 ! See also: [[obj_SetMaterialToMesh1]]
 
@@ -972,26 +852,24 @@ END INTERFACE MeshSelectionSetMaterialToMesh
 ! date: 2021-08-28
 ! summary: Initiate the object from an HDF5 file
 !
-! Reads the data written by Export from group. Datasets which are missing
-! are skipped, and a list which is present sets its selection flag. Set is
-! not needed afterwards, because Export writes the lists as they are.
+! Reads a selection from the group `group` of an open HDF5 file.
+! Write the group with `Export` first. The object becomes initiated.
 !
-! Boxes are not read, so the box flag can be true with no boxes.
+! It skips datasets that are missing. A list that is present turns on its
+! selection flag. You do not need to call `Set` afterwards.
 !
-! In a debug build obj must not be initiated, and the file must be open and
-! readable.
+! @note
+! It does not read boxes. The box flag can therefore be true while the
+! object holds no boxes.
+! @endnote
+!
+! In a debug build, `obj` must not be initiated. The file must be open
+! with read access.
 !
 ! Examples
 !
-!```fortran
-! CALL hdf5file%Initiate(filename=filename, mode="READ")
-! CALL hdf5file%OPEN()
-! CALL obj2%IMPORT(hdf5=hdf5file, group="selection")
-! CALL hdf5file%DEALLOCATE()
-! CALL OK(ALL(obj2%GetMeshID(dim=2) .EQ. [3, 8]), "Import: meshID dim=2")
-!```
-!
-! Full example: src/modules/MeshSelection/examples/Export_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/Export_test_1.F90)
+!   exports a selection, then imports it back
 !
 ! See also: [[obj_Export]]
 
@@ -1016,7 +894,9 @@ END INTERFACE
 ! date: 2023-11-08
 ! summary: Initiate the object from a toml table
 !
-! Deallocates obj, reads the flags and the data from table, and calls Set.
+! Replaces the content of `obj` with the selection stored in `table`.
+! Old data of `obj` is lost.
+!
 ! The table has this form.
 !
 !```toml
@@ -1044,23 +924,20 @@ END INTERFACE
 ! ]
 !```
 !
-! Each of the tables meshID, elemNum, nodeNum and box is optional, as is
-! each of its keys point, line, surface and volume. A list can also be the
-! name of a text file. A table which is present sets its flag to true, even
-! if the flag is false in the file. In a debug build a true flag without
-! its table is an error.
+! Each of the tables `meshID`, `elemNum`, `nodeNum` and `box` is optional.
+! Each of the keys `point`, `line`, `surface` and `volume` is optional too.
+! A list can also be the name of a text file.
+!
+! A table which is present sets its flag to true, even if the file says
+! false. In a debug build, a true flag without its table is an error.
+!
+! After reading, it calls `Set` to finish the selection.
 !
 ! Examples
 !
-!```fortran
-! CALL obj%ImportFromToml(table=node)
-! CALL OK(ALL(obj%GetMeshID(dim=1) .EQ. [2, 5, 6, 7]), &
-!         "ImportFromToml(table): replaces old data")
-!```
+! - [test 2](|classes|MeshSelection/examples/ImportFromToml_test_2.F90)
 !
-! Full example: src/modules/MeshSelection/examples/ImportFromToml_test_1.F90
-!
-! See also: [[obj_ImportFromToml2]], [[obj_ImportParamFromToml]]
+! See also: [[obj_ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, dom)
@@ -1081,51 +958,15 @@ END INTERFACE
 ! date: 2023-11-08
 ! summary: Initiate the object from a toml file
 !
-! Reads the table named tomlName from afile or filename, and calls
-! [[obj_ImportFromToml1]]. In a debug build a missing table is an error.
+! Reads the selection from the table `tomlName` of a toml file.
+! The table has the form given in [[obj_ImportFromToml1]].
+!
+! Give the file by `afile` or by `filename`. If you give `afile`, it must
+! be open. In a debug build, a missing table is an error.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE ExceptionHandler_Class, ONLY: e
-! USE GlobalData, ONLY: I4B
-! USE MeshSelection_Class, ONLY: MeshSelection_
-! USE Test_Method, ONLY: OK
-! USE tomlf, ONLY: toml_get => get_value
-! USE tomlf, ONLY: toml_table
-! USE TomlUtility, ONLY: GetValue
-! IMPLICIT NONE
-! CHARACTER(*), PARAMETER :: filename = "./toml/MeshSelection.toml"
-! TYPE(MeshSelection_) :: obj
-! INTEGER(I4B) :: ans(16), tsize
-! CALL e%SetQuietMode(math%yes)
-! ! Test 1: ImportFromToml reads every table of [region]
-! BLOCK
-!   CALL obj%ImportFromToml(tomlName="region", filename=filename)
-!   CALL OK(obj%IsInitiated(), "ImportFromToml: IsInitiated")
-!   CALL OK(obj%IsSelectionByMeshID(), "ImportFromToml: meshID flag")
-!   CALL OK(obj%IsSelectionByElemNum(), &
-!           "ImportFromToml: elemNum flag, table sets flag")
-!   CALL OK(obj%IsSelectionByNodeNum(), "ImportFromToml: nodeNum flag")
-!   CALL OK(obj%IsSelectionByBox(), "ImportFromToml: box flag")
-!   CALL OK(ALL(obj%GetMeshID(dim=0) .EQ. [1, 2, 3, 4, 5, 6]), "meshID point")
-!   CALL OK(ALL(obj%GetMeshID(dim=1) .EQ. [2, 5, 6, 7]), "meshID line")
-!   CALL OK(ALL(obj%GetMeshID(dim=2) .EQ. [1, 3, 5, 6, 8]), "meshID surface")
-!   CALL OK(ALL(obj%GetMeshID(dim=3) .EQ. [1, 2, 3]), "meshID from txt file")
-!   CALL obj%GetElemNum(dim=2, ans=ans, tsize=tsize)
-!   CALL OK(tsize .EQ. 3, "elemNum: size")
-!   CALL OK(ALL(ans(1:tsize) .EQ. [1, 2, 3]), "elemNum: values")
-!   ! Set has collected the nodes of every dimension
-!   CALL obj%GetNodeNum(ans=ans, tsize=tsize)
-!   CALL OK(tsize .EQ. 11, "nodeNum: size")
-!   CALL OK(ALL(ans(1:tsize) .EQ. [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]), &
-!           "nodeNum: values")
-!   CALL obj%DEALLOCATE()
-! END BLOCK
-! END PROGRAM main
-!```
+! - [test 1](|classes|MeshSelection/examples/ImportFromToml_test_1.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -1155,32 +996,28 @@ END INTERFACE
 ! date: 2021-08-28
 ! summary: Export the object to an HDF5 file
 !
-! Writes these datasets in group. A list is written only if it is
-! allocated, and nothing is written if obj is not initiated.
+! Writes the selection to an open HDF5 file, under the group `group`.
+! If `obj` is not initiated, it writes nothing.
 !
-! - isSelectionByMeshID, isSelectionByElemNum, isSelectionByNodeNum and
-!   isSelectionByBox
-! - PointMeshID, CurveMeshID, SurfaceMeshID and VolumeMeshID
-! - PointElemNum, CurveElemNum, SurfaceElemNum and VolumeElemNum
-! - NodeNum
+! It writes these datasets. A list is written only if it holds data.
 !
-! Boxes are not written. The node lists of each dimension are not written,
-! so call Set first to collect them in NodeNum.
+! - `isSelectionByMeshID`, `isSelectionByElemNum`, `isSelectionByNodeNum`
+!   and `isSelectionByBox`
+! - `PointMeshID`, `CurveMeshID`, `SurfaceMeshID` and `VolumeMeshID`
+! - `PointElemNum`, `CurveElemNum`, `SurfaceElemNum` and `VolumeElemNum`
+! - `NodeNum`
 !
-! In a debug build the file must be open and writable.
+! @note
+! It does not write boxes. It does not write the node lists of each
+! dimension either. Call `Set` before `Export` to collect them in
+! `NodeNum`.
+! @endnote
+!
+! In a debug build, the file must be open with write access.
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Set()
-! CALL hdf5file%Initiate(filename=filename, mode="NEW")
-! CALL hdf5file%OPEN()
-! CALL obj%Export(hdf5=hdf5file, group="selection")
-! CALL OK(hdf5file%PathExists("selection/NodeNum"), "Export: nodeNum")
-! CALL hdf5file%DEALLOCATE()
-!```
-!
-! Full example: src/modules/MeshSelection/examples/Export_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/Export_test_1.F90)
 !
 ! See also: [[obj_Import]]
 
@@ -1203,23 +1040,27 @@ END INTERFACE
 ! date: 2021-08-28
 ! summary: Display the content of the object
 !
-! Writes msg, the flags, and the lists which are allocated. If obj is not
-! initiated then only msg and the state are written.
+! Writes the content of `obj` to the unit `unitNo`.
 !
-! This routine is available as MeshSelectionDisplay.
+! 1. It writes `msg` and whether `obj` is initiated.
+! 2. It writes the four selection flags.
+! 3. For each dimension, it writes whether the mesh ID, element number,
+!    node number and bounding box lists exist.
+! 4. It writes the content of each list that exists. Before each list it
+!    writes again whether the list exists.
+!
+! If `obj` is not initiated, it stops after step 1.
+!
+! The combined node list `nodeNum` is not written.
+!
+! The generic name is `MeshSelectionDisplay`.
 !
 ! Changes:
-!   - 2026-11-06: All lines are written to unitNo
+!   - 2026-11-06: All lines are written to `unitNo`
 !
 ! Examples
 !
-!```fortran
-! OPEN (NEWUNIT=unitNo, STATUS="SCRATCH", ACTION="READWRITE")
-! CALL MeshSelectionDisplay(obj, "selection", unitNo=unitNo)
-! CLOSE (unitNo)
-!```
-!
-! Full example: src/modules/MeshSelection/examples/Add_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/Display_test_1.F90)
 !
 ! See also: [[obj_Display_Vector]], [[obj_Display_Ptr_Vector]]
 
@@ -1246,6 +1087,16 @@ END INTERFACE MeshSelectionDisplay
 ! date: 2021-08-27
 ! summary: Display the content of a vector of MeshSelection_
 !
+! Writes the content of every item of `obj`, in order. The message of
+! item `ii` is `msg` followed by `(ii): `. Each item is written as
+! described in [[obj_Display]].
+!
+! The generic name is `MeshSelectionDisplay`.
+!
+! Examples
+!
+! - [test 2](|classes|MeshSelection/examples/Display_test_2.F90)
+!
 ! See also: [[obj_Display]]
 
 INTERFACE MeshSelectionDisplay
@@ -1266,6 +1117,18 @@ END INTERFACE MeshSelectionDisplay
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-08-27
 ! summary: Display the content of a vector of MeshSelectionPointer_
+!
+! Writes `msg`, then handles each item of `obj` in order.
+!
+! 1. It writes whether the `ptr` component of item `ii` is associated.
+! 2. If it is associated, it writes the target as described in
+!    [[obj_Display]]. The message is `msg` followed by `(ii): `.
+!
+! The generic name is `MeshSelectionDisplay`.
+!
+! Examples
+!
+! - [test 2](|classes|MeshSelection/examples/Display_test_2.F90)
 !
 ! See also: [[obj_Display]]
 
@@ -1288,24 +1151,17 @@ END INTERFACE MeshSelectionDisplay
 ! date: 2021-08-31
 ! summary: Returns the mesh IDs of a dimension
 !
-! Returns a copy of the mesh ID list of dim.
+! Returns a copy of the mesh ID list of the dimension `dim`.
+!
+! The result has size zero if `obj` has no list of this dimension.
+! The result also has size zero if `dim` is not in 0 to 3. In a debug
+! build, such a `dim` is also an error.
 !
 ! Returns:
 !   ans : INTEGER(I4B), ALLOCATABLE - mesh IDs of dim, size zero if there
 !     is no list of dim or dim is not in 0 to 3
 !
-! Examples
-!
-!```fortran
-! CALL obj%Initiate()
-! CALL obj%Add(dim=2, meshID=[3])
-! CALL OK(ALL(obj%GetMeshID(dim=2) .EQ. [3]), "Add: dim=2")
-! CALL OK(SIZE(obj%GetMeshID(dim=1)) .EQ. 0, "GetMeshID: empty list")
-!```
-!
-! Full example: src/modules/MeshSelection/examples/Add_test_1.F90
-!
-! See also: [[obj_IsMeshIDAllocated]], [[obj_Add]]
+! See also: [[obj_GetMeshID_]], [[obj_IsMeshIDAllocated]], [[obj_Add]]
 
 INTERFACE
   MODULE FUNCTION obj_GetMeshID(obj, dim) RESULT(ans)
@@ -1323,11 +1179,26 @@ END INTERFACE
 !----------------------------------------------------------------------------
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-11-07
-! summary: GetMeshID of given dimension without allocation.
+! summary: Copies the mesh IDs of a dimension into a preallocated vector
 !
-! This is method is similar to the [[obj_GetMeshID]] function.
-! But this method does not allocates data.
+! Copies the mesh ID list of the dimension `dim` into `ans`.
+! It returns the number of copied values in `tsize`. It does not allocate
+! `ans`.
 !
+! `tsize` is zero if `obj` has no list of this dimension. It is also zero
+! if `dim` is not in 0 to 3.
+!
+! @note
+! `ans` must be large enough for the list. Use [[obj_GetMeshID]] to find
+! the size.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/GetMeshID__test_1.F90)
+!
+! See also: [[obj_GetMeshID]]
+
 INTERFACE
   MODULE SUBROUTINE obj_GetMeshID_(obj, dim, ans, tsize)
     CLASS(MeshSelection_), INTENT(IN) :: obj
@@ -1349,11 +1220,12 @@ END INTERFACE
 ! date: 2021-08-31
 ! summary: Returns true if the mesh ID list of dim is allocated
 !
-! The list is allocated by Add, Import or ImportFromToml.
+! Tells whether `obj` holds a mesh ID list for the dimension `dim`.
+! The methods `Add`, `Import` and `ImportFromToml` create the list.
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true if the list of dim is allocated, false if dim
-!     is not in 0 to 3
+!   ans : LOGICAL(LGT) - true if the list of `dim` is allocated.
+!     It is false if `dim` is not in 0 to 3.
 !
 ! See also: [[obj_GetMeshID]]
 
@@ -1376,11 +1248,12 @@ END INTERFACE
 ! date: 2021-08-31
 ! summary: Returns true if the element list of dim is allocated
 !
-! The list is allocated by Add, Import or ImportFromToml.
+! Tells whether `obj` holds an element number list for the dimension
+! `dim`. The methods `Add`, `Import` and `ImportFromToml` create the list.
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true if the list of dim is allocated, false if dim
-!     is not in 0 to 3
+!   ans : LOGICAL(LGT) - true if the list of `dim` is allocated.
+!     It is false if `dim` is not in 0 to 3.
 !
 ! See also: [[obj_GetElemNum1]]
 
@@ -1403,11 +1276,12 @@ END INTERFACE
 ! date: 2021-08-31
 ! summary: Returns true if nodeNum is allocated
 !
-! Only nodeNum is checked. The node lists of each dimension are collected
-! in nodeNum by Set, so this function can be false before Set.
+! Tells whether `obj` holds the combined node list `nodeNum`. It does not
+! check the node lists of single dimensions. The method `Set` builds
+! `nodeNum`, so this function can be false before `Set`.
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true if nodeNum is allocated
+!   ans : LOGICAL(LGT) - true if `nodeNum` is allocated
 !
 ! See also: [[obj_Set]], [[obj_GetNodeNum1]]
 
@@ -1428,15 +1302,14 @@ END INTERFACE
 ! date: 2026-11-06
 ! summary: Returns the flags of the object
 !
-! Each present argument gets the value of the matching query function.
+! Returns the state flags of `obj`.
+! Each argument that is present receives its flag.
+! Arguments that are absent are skipped.
 !
 ! Examples
 !
-!```fortran
-! CALL obj%GetParam(isInitiated=isInit, isSelectionByMeshID=byMesh)
-!```
-!
-! Full example: src/modules/MeshSelection/examples/Initiate_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/Initiate_test_1.F90)
+!   see Test 4
 !
 ! See also: [[obj_IsInitiated]], [[obj_IsSelectionByMeshID]]
 
@@ -1467,11 +1340,21 @@ END INTERFACE
 ! date: 2024-07-17
 ! summary: Returns the size of the element list of a dimension
 !
-! Mesh IDs are not counted, see [[obj_GetTotalElemNum2]].
+! Returns the number of entries in the element number list of `dim`.
+! It does not count the elements of mesh IDs.
+! For that, use [[obj_GetTotalElemNum2]].
+!
+! @note
+! If `dim` is not in 0 to 3, the result is 0 in a release build.
+! A debug build raises an error.
+! @endnote
 !
 ! Returns:
-!   ans : INTEGER(I4B) - size of the element list of dim, zero if the
-!     selection by element number is not active
+!   ans : INTEGER(I4B) - size of the list, 0 if the list is empty
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/GetElemNum_test_1.F90)
 !
 ! See also: [[obj_GetElemNum1]]
 
@@ -1494,11 +1377,17 @@ END INTERFACE
 ! date: 2024-07-17
 ! summary: Returns the number of selected elements of a dimension
 !
-! Adds the elements of the mesh IDs of dim to the size of the element list
-! of dim. An element which is in both selections is counted twice. Nodes
-! and boxes are not used.
+! Returns the number of elements selected in dimension `dim`.
+! It adds two counts.
 !
-! If dom has no mesh of dimension dim then the mesh IDs of dim are skipped.
+! 1. The size of the element number list of `dim`.
+! 2. The number of elements in each mesh ID of `dim`, taken from `dom`.
+!
+! An element that is in both selections is counted twice.
+! Selections by node number and by box are not used.
+!
+! If `dom` has no mesh of dimension `dim`, the mesh IDs are skipped.
+! The result is then the size of the element number list.
 !
 ! Changes:
 !   - 2026-11-06: A dimension with no mesh in dom is skipped
@@ -1508,13 +1397,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Add(dim=2, meshID=[2])
-! CALL obj%Set()
-! CALL OK(obj%GetTotalElemNum(dim=2, dom=dom) .EQ. 2, "meshID: total dim=2")
-!```
-!
-! Full example: src/modules/MeshSelection/examples/GetElemNum_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/GetElemNum_test_1.F90)
 !
 ! See also: [[obj_GetElemNum2]]
 
@@ -1539,10 +1422,17 @@ END INTERFACE
 ! date: 2024-07-17
 ! summary: Returns the size of the element lists of all dimensions
 !
-! Returns the sum of [[obj_GetTotalElemNum1]] for dim from 0 to 3.
+! Returns the number of entries in the element number lists of all
+! dimensions. It adds the sizes of the lists for dimensions 0 to 3.
+! It does not count the elements of mesh IDs.
+! For that, use [[obj_GetTotalElemNum4]].
 !
 ! Returns:
 !   ans : INTEGER(I4B) - size needed by [[obj_GetElemNum3]]
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/GetElemNum_test_1.F90)
 !
 ! See also: [[obj_GetElemNum3]]
 
@@ -1563,14 +1453,21 @@ END INTERFACE
 ! date: 2024-09-29
 ! summary: Returns the number of selected elements of all dimensions
 !
-! Returns the sum of [[obj_GetTotalElemNum2]] for dim from 0 to 3. The
-! mesh IDs of a dimension with no mesh in dom are skipped.
+! Returns the number of elements selected in all dimensions.
+! It adds the counts of [[obj_GetTotalElemNum2]] for dimensions 0 to 3.
+!
+! If `dom` has no mesh of some dimension, the mesh IDs of that dimension
+! are skipped.
 !
 ! Changes:
 !   - 2026-11-06: A dimension with no mesh in dom is skipped
 !
 ! Returns:
 !   ans : INTEGER(I4B) - size needed by [[obj_GetElemNum4]]
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/GetElemNum_test_1.F90)
 !
 ! See also: [[obj_GetElemNum4]]
 
@@ -1593,19 +1490,20 @@ END INTERFACE
 ! date: 2021-08-31
 ! summary: Get the element list of a dimension
 !
-! On return tsize is zero if the selection by element number is not active.
-! Mesh IDs are not used, see [[obj_GetElemNum2]].
+! Copies the element number list of `dim` into `ans`.
+! `tsize` is the number of entries written.
+! It is 0 if the list is empty.
+!
+! It does not use mesh IDs.
+! For that, use [[obj_GetElemNum2]].
+!
+! @note
+! `ans` must be large enough, see [[obj_GetTotalElemNum1]].
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Add(dim=2, elemNum=[20, 18])
-! CALL obj%Set()
-! CALL obj%GetElemNum(dim=2, ans=ans, tsize=tsize)
-! CALL OK(ALL(ans(1:tsize) .EQ. [18, 20]), "elemNum: values dim=2")
-!```
-!
-! Full example: src/modules/MeshSelection/examples/GetElemNum_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/GetElemNum_test_1.F90)
 !
 ! See also: [[obj_GetTotalElemNum1]]
 
@@ -1616,7 +1514,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: dim
     !! dimension: 0 point, 1 curve, 2 surface, 3 volume
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! element numbers, size at least obj%GetTotalElemNum(dim)
+    !! element numbers, size at least `obj%GetTotalElemNum(dim)`
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! size of element number
   END SUBROUTINE obj_GetElemNum1
@@ -1630,26 +1528,29 @@ END INTERFACE
 ! date: 2021-11-13
 ! summary: Get the selected elements of a dimension
 !
-! Returns the element list of dim, followed by the elements of each mesh
-! ID of dim. Element numbers are global. An element which is in both
-! selections comes twice. Selections by node number and box are not used.
+! Copies the selected elements of dimension `dim` into `ans`.
+! `tsize` is the number of entries written.
 !
-! If dom has no mesh of dimension dim then the mesh IDs of dim are skipped.
+! 1. It writes the element number list of `dim`.
+! 2. It appends the elements of each mesh ID of `dim`, taken from `dom`.
+!
+! The numbers are global element numbers.
+! An element that is in both selections appears twice.
+! Selections by node number and by box are not used.
+!
+! If `dom` has no mesh of dimension `dim`, the mesh IDs are skipped.
+! Only the element number list is then written.
+!
+! @note
+! `ans` must be large enough, see [[obj_GetTotalElemNum2]].
+! @endnote
 !
 ! Changes:
 !   - 2026-11-06: A dimension with no mesh in dom is skipped
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Add(dim=2, elemNum=[18])
-! CALL obj%Add(dim=2, meshID=[2])
-! CALL obj%Set()
-! CALL obj%GetElemNum(dim=2, dom=dom, ans=ans, tsize=tsize)
-! CALL OK(ALL(ans(1:tsize) .EQ. [18, 20, 21]), "both: values")
-!```
-!
-! Full example: src/modules/MeshSelection/examples/GetElemNum_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/GetElemNum_test_1.F90)
 !
 ! See also: [[obj_GetTotalElemNum2]]
 
@@ -1662,7 +1563,8 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: dom
     !! abstract domain
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! global element numbers, size at least obj%GetTotalElemNum(dim, dom)
+    !! global element numbers, size at least
+    !! `obj%GetTotalElemNum(dim, dom)`
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! size of element number
   END SUBROUTINE obj_GetElemNum2
@@ -1676,7 +1578,19 @@ END INTERFACE
 ! date: 2021-08-31
 ! summary: Get the element lists of all dimensions
 !
-! Calls [[obj_GetElemNum1]] for dim from 0 to 3, and joins the results.
+! Copies the element number lists of dimensions 0 to 3 into `ans`, one
+! after the other. `tsize` is the number of entries written.
+!
+! It does not use mesh IDs.
+! For that, use [[obj_GetElemNum4]].
+!
+! @note
+! `ans` must be large enough, see [[obj_GetTotalElemNum3]].
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/GetElemNum_test_1.F90)
 !
 ! See also: [[obj_GetTotalElemNum3]]
 
@@ -1685,7 +1599,7 @@ INTERFACE
     CLASS(MeshSelection_), INTENT(IN) :: obj
     !! mesh selection
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! element numbers, size at least obj%GetTotalElemNum()
+    !! element numbers, size at least `obj%GetTotalElemNum()`
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! number of entries written to ans
   END SUBROUTINE obj_GetElemNum3
@@ -1699,11 +1613,23 @@ END INTERFACE
 ! date: 2021-11-13
 ! summary: Get the selected elements of all dimensions
 !
-! Calls [[obj_GetElemNum2]] for dim from 0 to 3, and joins the results. The
-! mesh IDs of a dimension with no mesh in dom are skipped.
+! Copies the selected elements of dimensions 0 to 3 into `ans`, one
+! dimension after the other. `tsize` is the number of entries written.
+!
+! For each dimension, it writes what [[obj_GetElemNum2]] writes.
+! If `dom` has no mesh of some dimension, the mesh IDs of that dimension
+! are skipped.
+!
+! @note
+! `ans` must be large enough, see [[obj_GetTotalElemNum4]].
+! @endnote
 !
 ! Changes:
 !   - 2026-11-06: A dimension with no mesh in dom is skipped
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/GetElemNum_test_1.F90)
 !
 ! See also: [[obj_GetTotalElemNum4]]
 
@@ -1714,7 +1640,7 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: dom
     !! domain which has the meshes
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! global element numbers, size at least obj%GetTotalElemNum(dom)
+    !! global element numbers, size at least `obj%GetTotalElemNum(dom)`
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! number of entries written to ans
   END SUBROUTINE obj_GetElemNum4
@@ -1728,10 +1654,21 @@ END INTERFACE
 ! date: 2024-07-17
 ! summary: Returns the size of nodeNum
 !
-! The node lists of each dimension are in nodeNum only after Set.
+! Returns the number of entries in `nodeNum`, the list of global node
+! numbers of the selection.
+! It does not count the nodes of mesh IDs or of elements.
+! For those, use [[obj_GetTotalNodeNum2]].
+!
+! @note
+! The node lists of each dimension join `nodeNum` only after `Set`.
+! @endnote
 !
 ! Returns:
-!   ans : INTEGER(I4B) - size needed by [[obj_GetNodeNum1]]
+!   ans : INTEGER(I4B) - size needed by [[obj_GetNodeNum1]], 0 if empty
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/GetNodeNum_test_1.F90)
 !
 ! See also: [[obj_GetNodeNum1]], [[obj_Set]]
 
@@ -1752,31 +1689,30 @@ END INTERFACE
 ! date: 2024-07-17
 ! summary: Returns the number of selected nodes of a dimension
 !
-! Returns the sum of these numbers.
+! Returns the number of nodes selected in dimension `dim`.
+! It adds three counts.
 !
-! - The size of nodeNum, unless onlydim is true.
-! - The number of nodes of each mesh ID of dim.
-! - The number of unique nodes of the element list of dim.
+! 1. The size of `nodeNum`, if the selection by node number is active.
+!    It is skipped if `onlydim` is true.
+! 2. The number of nodes of each mesh ID of `dim`, taken from `dom`.
+! 3. The number of nodes of the element number list of `dim`.
+!    A node shared by these elements is counted once.
 !
-! A node which is in more than one of these, or in two mesh IDs, is counted
-! each time.
+! A node that appears in more than one of these counts is counted each
+! time. Selection by box is not used.
+!
+! If `dom` has no mesh of dimension `dim`, only the count of `nodeNum`
+! is returned.
 !
 ! Changes:
-!   - 2026-11-06: onlydim is read by value, so .FALSE. keeps nodeNum
+!   - 2026-11-06: `onlydim` is read by value, so `.FALSE.` keeps `nodeNum`
 !
 ! Returns:
 !   ans : INTEGER(I4B) - size needed by [[obj_GetNodeNum2]]
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Add(nodeNum=[10, 9])
-! CALL obj%Add(dim=2, meshID=[2])
-! CALL obj%Set()
-! CALL OK(obj%GetTotalNodeNum(dim=2, dom=dom) .EQ. 8, "dim: with nodeNum")
-!```
-!
-! Full example: src/modules/MeshSelection/examples/GetNodeNum_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/GetNodeNum_test_1.F90)
 !
 ! See also: [[obj_GetNodeNum2]]
 
@@ -1803,12 +1739,18 @@ END INTERFACE
 ! date: 2021-08-31
 ! summary: Returns the number of selected nodes of all dimensions
 !
-! Returns the sum of [[obj_GetTotalNodeNum2]] for dim from 0 to the spatial
-! dimension of dom. The size of nodeNum is added once. Lists of a dimension
-! above the spatial dimension are skipped.
+! Returns the number of nodes selected in all dimensions.
+! It adds the counts of [[obj_GetTotalNodeNum2]] for each dimension from 0
+! to the spatial dimension of `dom`.
+! The size of `nodeNum` is added once.
+! Lists of a dimension above the spatial dimension are skipped.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - size needed by [[obj_GetNodeNum3]]
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/GetNodeNum_test_1.F90)
 !
 ! See also: [[obj_GetNodeNum3]]
 
@@ -1831,19 +1773,21 @@ END INTERFACE
 ! date: 2021-08-31
 ! summary: Get nodeNum
 !
-! The node lists of each dimension are in nodeNum only after Set. On return
-! tsize is zero if nodeNum is empty.
+! Copies the list `nodeNum` into `ans`.
+! `tsize` is the number of entries written.
+! It is 0 if the list is empty.
+!
+! It does not use mesh IDs or element numbers.
+! For those, use [[obj_GetNodeNum2]].
+!
+! @note
+! `ans` must be large enough, see [[obj_GetTotalNodeNum1]].
+! The node lists of each dimension join `nodeNum` only after `Set`.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Add(nodeNum=[10, 9])
-! CALL obj%Set()
-! CALL obj%GetNodeNum(ans=ans, tsize=tsize)
-! CALL OK(ALL(ans(1:tsize) .EQ. [9, 10]), "nodeNum: values")
-!```
-!
-! Full example: src/modules/MeshSelection/examples/GetNodeNum_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/GetNodeNum_test_1.F90)
 !
 ! See also: [[obj_GetTotalNodeNum1]]
 
@@ -1852,7 +1796,7 @@ INTERFACE
     CLASS(MeshSelection_), INTENT(IN) :: obj
     !! mesh selection
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! node numbers, size at least obj%GetTotalNodeNum()
+    !! node numbers, size at least `obj%GetTotalNodeNum()`
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! number of entries written to ans
   END SUBROUTINE obj_GetNodeNum1
@@ -1866,24 +1810,28 @@ END INTERFACE
 ! date: 2021-08-31
 ! summary: Get the selected nodes of a dimension
 !
-! Returns nodeNum (unless onlydim is true), followed by the nodes of
-! each mesh ID of dim and the unique nodes of the element list of dim. The
-! result can have repeated nodes, see [[obj_GetTotalNodeNum2]]. The
-! selection by box is not used.
+! Copies the global node numbers selected in dimension `dim` into `ans`.
+! `tsize` is the number of entries written.
+!
+! 1. It writes `nodeNum`, if the selection by node number is active.
+!    It skips this step if `onlydim` is true.
+! 2. It appends the nodes of each mesh ID of `dim`, taken from `dom`.
+! 3. It appends the nodes of the element number list of `dim`.
+!
+! The result can hold repeated nodes, see [[obj_GetTotalNodeNum2]].
+! Selection by box is not used.
+! If `dom` has no mesh of dimension `dim`, only `nodeNum` is written.
+!
+! @note
+! `ans` must be large enough, see [[obj_GetTotalNodeNum2]].
+! @endnote
 !
 ! Changes:
-!   - 2026-11-06: onlydim is read by value, so .FALSE. keeps nodeNum
+!   - 2026-11-06: `onlydim` is read by value, so `.FALSE.` keeps `nodeNum`
 !
 ! Examples
 !
-!```fortran
-! CALL obj%Add(dim=2, meshID=[2])
-! CALL obj%Set()
-! CALL obj%GetNodeNum(dim=2, dom=dom, ans=ans, tsize=tsize)
-! CALL OK(tsize .EQ. 6, "meshID: size")
-!```
-!
-! Full example: src/modules/MeshSelection/examples/GetNodeNum_test_1.F90
+! - [test 1](|classes|MeshSelection/examples/GetNodeNum_test_1.F90)
 !
 ! See also: [[obj_GetTotalNodeNum2]]
 
@@ -1896,7 +1844,7 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: dom
     !! domain which has the meshes
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! node numbers, size at least obj%GetTotalNodeNum(dim, dom)
+    !! node numbers, size at least `obj%GetTotalNodeNum(dim, dom)`
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! number of entries written to ans
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlydim
@@ -1912,9 +1860,21 @@ END INTERFACE
 ! date: 2021-08-31
 ! summary: Get the selected nodes of all dimensions
 !
-! Calls [[obj_GetNodeNum2]] for dim from 0 to the spatial dimension of dom,
-! and joins the results. nodeNum is used once. The result can have repeated
-! nodes.
+! Copies the global node numbers selected in all dimensions into `ans`.
+! `tsize` is the number of entries written.
+!
+! For each dimension from 0 to the spatial dimension of `dom`, it writes
+! what [[obj_GetNodeNum2]] writes.
+! It writes `nodeNum` once.
+! The result can hold repeated nodes.
+!
+! @note
+! `ans` must be large enough, see [[obj_GetTotalNodeNum3]].
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|MeshSelection/examples/GetNodeNum_test_1.F90)
 !
 ! See also: [[obj_GetTotalNodeNum3]]
 
@@ -1925,7 +1885,7 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: dom
     !! domain which has the meshes
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! node numbers, size at least obj%GetTotalNodeNum(dom)
+    !! node numbers, size at least `obj%GetTotalNodeNum(dom)`
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! number of entries written to ans
   END SUBROUTINE obj_GetNodeNum3

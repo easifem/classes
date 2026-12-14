@@ -43,36 +43,18 @@ PUBLIC :: PyramidH1DGHierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-29
-! summary: PyramidH1DGHierarchicalFE finite element interfaces
+! summary: Discontinuous Galerkin hierarchical H1 finite element on a pyramid
 !
-! Extends PyramidH1DGFE_ without introducing additional data components.
-! Inherits the initialization state and basis options and overrides the
-! operations listed below. Some declared operations are WIP placeholders and
-! report under-development errors in DEBUG mode; see each interface and
-! bugs_report/H1DGFE.md. Pointer factories transfer ownership to their caller.
-! Reset a target with its DEALLOCATE binding, then free owned allocations with
-! intrinsic DEALLOCATE. The declared FiniteElementDeallocate vector helpers
-! currently lack implementations.
+! This type extends `PyramidH1HierarchicalFE_`. It adds no data components.
+! It uses the data and the methods of the parent type.
 !
-! Examples
+! The type overrides two bindings, because a discontinuous Galerkin
+! element needs no connectivity reordering and no orientation:
 !
-!```fortran
-! PROGRAM main
-! USE PyramidH1DGHierarchicalFE_Class, ONLY: &
-!   FE_ => PyramidH1DGHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PyramidH1DGHierarchicalFE_Class, ONLY: &
-!   NewFE => PyramidH1DGHierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
+! - `FixOrientOfNptrs` leaves the connectivity unchanged.
+! - `SetOrientation` sets every orientation to one.
 !
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+! Use [[PyramidH1DGHierarchicalFEPointer]] to allocate an element.
 !
 TYPE, EXTENDS(PyramidH1HierarchicalFE_) :: PyramidH1DGHierarchicalFE_
 
@@ -94,9 +76,12 @@ END TYPE PyramidH1DGHierarchicalFE_
 ! date: 2026-10-29
 ! summary: Nullable PyramidH1DGHierarchicalFE pointer wrapper
 !
-! Contains a polymorphic ptr initialized to NULL(). The wrapper does not
-! establish ownership of its target; retain an owning reference when target
-! allocations must be deallocated.
+! This type holds one pointer to a `PyramidH1DGHierarchicalFE_` element.
+! Use it to build arrays of element pointers.
+!
+! - `ptr` points to the element. It is null at the start.
+! - The wrapper does not own the target. The caller must free the target
+!   with `DEALLOCATE`.
 !
 TYPE :: PyramidH1DGHierarchicalFEPointer_
   CLASS(PyramidH1DGHierarchicalFE_), POINTER :: ptr => NULL()
@@ -110,33 +95,14 @@ END TYPE PyramidH1DGHierarchicalFEPointer_
 ! date: 2024-07-12
 ! summary: Allocate an uninitialized finite element target
 !
-! Allocates a new target of the concrete finite element type without calling
-! Initiate. The caller owns the allocation: call its DEALLOCATE binding to
-! reset state, then use intrinsic DEALLOCATE on the target when finished.
+! Allocates a new `PyramidH1DGHierarchicalFE_` element and returns a
+! pointer to it. The element is not initiated.
+!
+! The caller owns the element. When finished, call the `DEALLOCATE`
+! binding of the element, then the intrinsic `DEALLOCATE` on the pointer.
 !
 ! Returns:
-! ans : TYPE(PyramidH1DGHierarchicalFE_) - Allocated finite element target
-! returned to the caller.
-!
-! Examples
-!
-!```fortran
-! PROGRAM main
-! USE PyramidH1DGHierarchicalFE_Class, ONLY: &
-!   FE_ => PyramidH1DGHierarchicalFE_
-! USE Test_Method, ONLY: OK
-! USE PyramidH1DGHierarchicalFE_Class, ONLY: &
-!   NewFE => PyramidH1DGHierarchicalFEPointer
-! IMPLICIT NONE
-! TYPE(FE_), POINTER :: ptr
-!
-! ptr => NewFE()
-! CALL OK(ASSOCIATED(ptr), "Empty constructor allocates a target")
-! CALL OK(.NOT. ptr%isInit, "Empty target starts uninitialized")
-! CALL ptr%DEALLOCATE()
-! DEALLOCATE(ptr)
-! END PROGRAM main
-!```
+!   ans : TYPE(PyramidH1DGHierarchicalFE_) - pointer to the new element
 !
 ! See also: [[AbstractFE_]]
 
@@ -153,10 +119,11 @@ END INTERFACE PyramidH1DGHierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-18
-! summary: Do not reorder connectivity
+! summary: Keep the connectivity unchanged
 !
-! We do not need reodering in case of DG. So we are overloading this method.
-! This method does nothing.
+! This routine does nothing. It leaves `nptrs` unchanged.
+! A discontinuous Galerkin element needs no reordering of its nodes.
+! The routine overrides the method of the parent type.
 
 INTERFACE
   MODULE SUBROUTINE obj_FixOrientOfNptrs(obj, nptrs, tsize)
@@ -175,15 +142,16 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-31
-! summary: We do not need orientation in DG.
+! summary: Set all orientations of the element to one
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG
-! vikaWe do not need orientation in DG.
+! This routine sets the cell, face and edge orientations of `obj` to one.
+! A discontinuous Galerkin element needs no orientation.
+! The routine overrides the method of the parent type.
 !
-! This method sets unit orientation, we do not need
-! orientation in case of DG. That is why this routine
-! overloads this method from [[TetrahedronH1FE_]].
+! @note
+! All arguments are ignored. The orientations are always set to one.
+! @endnote
+
 INTERFACE
   MODULE SUBROUTINE obj_SetOrientation( &
     obj, cellOrient, faceOrient, edgeOrient, tCell, tFace, tEdge, errCheck)

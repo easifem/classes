@@ -7,11 +7,7 @@ USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: I4B
 USE MeshSelection_Class, ONLY: MeshSelection_
-USE MeshSelection_Class, ONLY: MeshSelectionImportFromToml
 USE Test_Method, ONLY: OK
-USE tomlf, ONLY: toml_get => get_value
-USE tomlf, ONLY: toml_table
-USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 CHARACTER(*), PARAMETER :: filename = "./toml/MeshSelection.toml"
 TYPE(MeshSelection_) :: obj

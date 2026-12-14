@@ -60,59 +60,50 @@ PUBLIC :: BlockNodeFieldDeallocate
 ! summary: Node field with several physical variables (multiphysics)
 !
 ! A block node field holds several physical variables in one vector,
-! for example velocity and pressure. Physical variable ivar has
-! spaceCompo(ivar) space components and timeCompo(ivar) time
-! components, so it has tdof(ivar) = spaceCompo(ivar) * timeCompo(ivar)
-! degrees of freedom (DOFs) at each of its tNodes(ivar) nodes. The local
-! DOF of space component s and time component t of ivar is
-! s + (t - 1) * spaceCompo(ivar).
+! for example velocity and pressure.
 !
-! Each physical variable has its own FEDOF, geometry FEDOF and
-! (optionally) TimeFEDOF, stored in obj%fedofs(ivar), obj%geofedofs(ivar)
-! and obj%timefedofs(ivar). The single pointers obj%fedof, obj%geofedof
-! and obj%timefedof are not used and stay NULL.
+! Physical variable `ivar` has `spaceCompo(ivar)` space components and
+! `timeCompo(ivar)` time components. It has
+! `tdof(ivar) = spaceCompo(ivar) * timeCompo(ivar)` degrees of freedom
+! (DOFs) at each of its `tNodes(ivar)` nodes. The local DOF of space
+! component `s` and time component `t` is `s + (t - 1) * spaceCompo(ivar)`.
 !
-! Initiate the field with Initiate (from arguments, normally with
-! storageFMT = DOF_FMT) or Initiate(obj2) (copy of another block field),
-! and free it with DEALLOCATE. In DOF format the values are stored DOF by
-! DOF: all nodes of DOF 1 of variable 1, all nodes of DOF 2 of
-! variable 1, ..., then the DOFs of variable 2, and so on.
+! Each physical variable has its own FEDOF, geometry FEDOF and,
+! optionally, TimeFEDOF. The field keeps them in `obj%fedofs(ivar)`,
+! `obj%geofedofs(ivar)` and `obj%timefedofs(ivar)`. The single pointers
+! `obj%fedof`, `obj%geofedof` and `obj%timefedof` are not used and stay
+! `NULL()`.
 !
-! The values are set by Set (all values, by ivar and idof, by ivar,
-! by ivar, spaceCompo and timeCompo, from another block field) and the
-! Dirichlet boundary condition methods, and read by Get.
+! Initiate the field with `Initiate` from arguments. You pass
+! `storageFMT = DOF_FMT` in most cases. Or copy another block field with
+! `Initiate(obj2)`. Free it with `DEALLOCATE`.
 !
-! In all Set and Get methods globalNode is a local node number, and
-! islocal must be true.
+! In DOF format the field stores the values DOF by DOF.
+! First come all nodes of DOF 1 of variable 1.
+! Then come all nodes of DOF 2 of variable 1, and so on.
+! The DOFs of variable 2 follow those of variable 1.
 !
-! Import and Export (HDF5) and ImportFromToml are not implemented yet;
-! they raise an error.
+! `Set` sets the values. It can set all values, the values of one
+! variable or DOF, or the values of one space-time component. It can also
+! copy another block field. The Dirichlet boundary condition methods
+! change values too. `Get` reads them.
+!
+! In all `Set` and `Get` methods, `globalNode` is a local node number and
+! `islocal` must be true.
+!
+! `Import`, `Export` and `ImportFromToml` are not implemented yet.
+! They raise an error in debug mode.
 !
 ! Changes:
-!   - 2026-11-16: Added Initiate (obj_Initiate1, obj_Initiate2);
-!     removed the unused component idofs.
+!   - 2026-11-16: Added Initiate (`obj_Initiate1`, `obj_Initiate2`);
+!     removed the unused component `idofs`.
 !
 ! Examples
 !
-!```fortran
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(FEDOFPointer_) :: fedofs(1), geofedofs(1)
-! TYPE(BlockNodeField_) :: u
-! ! fedof and geofedof are initiated with six nodes
-! fedofs(1)%ptr => fedof
-! geofedofs(1)%ptr => geofedof
-! ! V has two space components, P has one
-! CALL u%Initiate( &
-!   name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-!   spaceCompo=[2, 1], isSpaceCompo=math%yes, &
-!   isSpaceCompoScalar=math%no, timeCompo=[1, 1], isTimeCompo=math%yes, &
-!   isTimeCompoScalar=math%no, tPhysicalVarNames=2, &
-!   physicalVarNames=["V", "P"], isPhysicalVarNames=math%yes, &
-!   isPhysicalVarNamesScalar=math%no, tNodes=[6, 6], isTNodes=math%yes, &
-!   isTNodesScalar=math%no, tSize=18, fedof=fedofs, geofedof=geofedofs)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Initiate_test_1.F90
+! - [test 1](|classes|BlockNodeField/examples/Initiate_test_1.F90)
+!   initiate from arguments, copy and deallocate
+! - [test 1](|classes|BlockNodeField/examples/Set_test_1.F90)
+!   set all values
 !
 ! See also: [[obj_Initiate2]], [[obj_Initiate1]]
 
@@ -126,15 +117,15 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate2 => obj_Initiate2
   !! Initiate from arguments
   GENERIC, PUBLIC :: Initiate => Initiate2
-  !! Generic method to initiate (Initiate1 is added by AbstractField_)
+  !! Generic method to initiate; `Initiate1` comes from `AbstractField_`
 
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
   !! Initiate from a toml table (under development)
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-  !! Import from HDF5File_ (under development)
+  !! Import from `HDF5File_` (under development)
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-  !! Export to HDF5File_ (under development)
+  !! Export to `HDF5File_` (under development)
 
   ! @SetMethods
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set1 => obj_Set1
@@ -153,30 +144,30 @@ CONTAINS
   !! Set entries at nodes from a vector, filter: ivar, idof
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set8 => obj_Set8
   !! Set entries at nodes from a vector
-  !! filter: ivar, spaceCompo, timeCompo
+  !! filter: `ivar`, `spaceCompo`, `timeCompo`
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set9 => obj_Set9
   !! Set entries at nodes to a scalar
-  !! filter: ivar, spaceCompo, timeCompo
+  !! filter: `ivar`, `spaceCompo`, `timeCompo`
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set10 => obj_Set10
   !! Set entries at nodes from a vector
-  !! filter: ivar, spaceCompo, timeCompo(:)
+  !! filter: `ivar`, `spaceCompo`, `timeCompo(:)`
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set11 => obj_Set11
   !! Set entries at nodes to a scalar
-  !! filter: ivar, spaceCompo, timeCompo(:)
+  !! filter: `ivar`, `spaceCompo`, `timeCompo(:)`
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set12 => obj_Set12
   !! Set entries at nodes from a vector
-  !! filter: ivar, spaceCompo(:), timeCompo
+  !! filter: `ivar`, `spaceCompo(:)`, `timeCompo`
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set13 => obj_Set13
   !! Set entries at nodes to a scalar
-  !! filter: ivar, spaceCompo(:), timeCompo
+  !! filter: `ivar`, `spaceCompo(:)`, `timeCompo`
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set14 => obj_Set14
-  !! Set a single entry, filter: ivar, spaceCompo, timeCompo
+  !! Set a single entry, filter: `ivar`, `spaceCompo`, `timeCompo`
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set15 => obj_Set15
   !! Set entries of one node to a scalar
-  !! filter: ivar, spaceCompo, timeCompo(:)
+  !! filter: `ivar`, `spaceCompo`, `timeCompo(:)`
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set16 => obj_Set16
   !! Set entries of one node to a scalar
-  !! filter: ivar, spaceCompo(:), timeCompo
+  !! filter: `ivar`, `spaceCompo(:)`, `timeCompo`
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Set17 => obj_Set17
   !! Set (copy or add) from another block node field
   GENERIC, PUBLIC :: Set => Set1, Set2, Set3, Set4, &
@@ -201,10 +192,10 @@ CONTAINS
   !! Get all DOFs of ivar at nodes in FEVariable, filter: ivar
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Get6 => obj_Get6
   !! Get entries at nodes in a rank-1 vector
-  !! filter: ivar, spaceCompo, timeCompo
+  !! filter: `ivar`, `spaceCompo`, `timeCompo`
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: Get7 => obj_Get7
   !! Get entries at nodes in FEVariable
-  !! filter: ivar, spaceCompo, timeCompo
+  !! filter: `ivar`, `spaceCompo`, `timeCompo`
   GENERIC, PUBLIC :: Get => Get1, Get2, Get3, Get4, &
     Get5, Get6, Get7
   !! Generic method to get values
@@ -236,6 +227,9 @@ END TYPE BlockNodeField_
 !> author: Vikas Sharma, Ph. D.
 ! date: 2022-01-06
 ! summary: Pointer to a block node field
+!
+! This type wraps a pointer so that you can build arrays of pointers to
+! block node fields. [[BlockNodeFieldDeallocate]] frees such an array.
 
 TYPE :: BlockNodeFieldPointer_
   CLASS(BlockNodeField_), POINTER :: ptr => NULL()
@@ -249,6 +243,9 @@ END TYPE BlockNodeFieldPointer_
 !> author: Vikas Sharma, Ph. D.
 ! date: 2022-01-06
 ! summary: Finalizer, deallocates the field
+!
+! The compiler calls this routine when a `BlockNodeField_` variable goes
+! out of scope. It calls `DEALLOCATE` on `obj`.
 !
 ! See also: [[AbstractNodeField_Class:obj_Deallocate]]
 
@@ -267,22 +264,20 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Initiate a block node field by copying another node field
 !
-! If obj is initiated it is deallocated first. Then the data of obj2 are
-! copied by [[AbstractNodeField_Class:obj_Initiate1]]: the data of
-! AbstractField_ (name, engine, ...), the DOF object, the values, and
-! the pointers fedofs, geofedofs and timefedofs (obj points to the same
-! FEDOF objects as obj2). obj2 is not changed.
+! This routine makes `obj` a copy of the node field `obj2`.
+!
+! 1. If `obj` is already initiated, it deallocates `obj` first.
+! 2. The parent routine [[AbstractNodeField_Class:obj_Initiate1]] copies
+!    the data of `obj2`. This covers the general field data such as name
+!    and engine, the DOF object and the values.
+! 3. It also copies the pointers `fedofs`, `geofedofs` and `timefedofs`.
+!    `obj` then points to the same FEDOF objects as `obj2`.
+!
+! `obj2` is not changed.
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u, v
-! ! u is initiated with Initiate(name, ...), see [[obj_Initiate2]]
-! CALL v%Initiate(obj2=u)
-! CALL OK(v%SIZE() .EQ. u%SIZE(), "Initiate1: Size")
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Initiate_test_1.F90
+! - [test 1](|classes|BlockNodeField/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_Initiate2]]
 
@@ -290,15 +285,15 @@ INTERFACE
   MODULE SUBROUTINE obj_Initiate1(obj, obj2, copyFull, copyStructure, &
                                   usePointer)
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
-    !! node field
+    !! block node field to initiate
     CLASS(AbstractField_), INTENT(INOUT) :: obj2
-    !! It should be a child of AbstractNodeField_
+    !! field to copy, it must be a child of `AbstractNodeField_`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: copyFull
-    !! not used
+    !! passed on to the parent `Initiate`, which ignores it; no effect
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: copyStructure
-    !! not used
+    !! passed on to the parent `Initiate`, which ignores it; no effect
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: usePointer
-    !! not used
+    !! passed on to the parent `Initiate`, which ignores it; no effect
   END SUBROUTINE obj_Initiate1
 END INTERFACE
 
@@ -310,39 +305,27 @@ END INTERFACE
 ! date: 2026-11-16
 ! summary: Initiate a block node field from arguments
 !
-! If obj is initiated it is deallocated first. Then
-! [[AbstractNodeField_Class:obj_Initiate3]] sets the DOF data, the DOF
-! object, the vector of values (tSize entries), local_n and global_n,
-! and stores the FEDOF pointers in obj%fedofs, obj%geofedofs and
-! (if timefedof is present) obj%timefedofs.
+! This routine initiates a block node field from its layout.
 !
-! All the DOF arguments are required. The sizes of spaceCompo,
-! timeCompo, physicalVarNames and tNodes must be tPhysicalVarNames, and
-! tSize must be the sum of tNodes(i) * spaceCompo(i) * timeCompo(i).
-! Only the first character of each physical variable name is stored.
+! 1. If `obj` is already initiated, it deallocates `obj` first.
+! 2. The parent routine [[AbstractNodeField_Class:obj_Initiate3]] sets
+!    the DOF data, the DOF object and the vector of `tSize` values.
+! 3. It sets `local_n` and `global_n`.
+! 4. It stores the FEDOF pointers in `obj%fedofs` and `obj%geofedofs`.
+!    If `timefedof` is present, it also stores `obj%timefedofs`.
+!
+! The DOF arguments are all required. The arrays `spaceCompo`,
+! `timeCompo`, `physicalVarNames` and `tNodes` must have size
+! `tPhysicalVarNames`. The value of `tSize` must be the sum of
+! `tNodes(i) * spaceCompo(i) * timeCompo(i)` over all variables.
+!
+! @note
+! The field keeps the first character of each physical variable name.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(FEDOFPointer_) :: fedofs(1), geofedofs(1)
-! TYPE(BlockNodeField_) :: u
-! ! fedof and geofedof are initiated with six nodes
-! fedofs(1)%ptr => fedof
-! geofedofs(1)%ptr => geofedof
-! ! V has two space components, P has one: 6 * 2 + 6 * 1 = 18 values
-! CALL u%Initiate( &
-!   name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-!   spaceCompo=[2, 1], isSpaceCompo=math%yes, &
-!   isSpaceCompoScalar=math%no, timeCompo=[1, 1], isTimeCompo=math%yes, &
-!   isTimeCompoScalar=math%no, tPhysicalVarNames=2, &
-!   physicalVarNames=["V", "P"], isPhysicalVarNames=math%yes, &
-!   isPhysicalVarNamesScalar=math%no, tNodes=[6, 6], isTNodes=math%yes, &
-!   isTNodesScalar=math%no, tSize=18, fedof=fedofs, geofedof=geofedofs)
-! CALL OK(u%SIZE() .EQ. 18, "Initiate2: Size")
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Initiate_test_1.F90
+! - [test 1](|classes|BlockNodeField/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_Initiate1]], [[AbstractNodeField_Class:obj_Initiate3]]
 
@@ -362,64 +345,63 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: storageFMT
     !! storage format, see [[FieldOpt_Class:TypeFieldOpt]]
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
-    !! space components, tsize of spaceCompo should be same as
-    !! tPhysicalVarNames
+    !! space components, `SIZE(spaceCompo)` should equal
+    !! `tPhysicalVarNames`
     LOGICAL(LGT), INTENT(IN) :: isSpaceCompo
-    !! if true we will try to access spaceCompo
+    !! if true, the routine reads `spaceCompo`
     LOGICAL(LGT), INTENT(IN) :: isSpaceCompoScalar
     !! is space component scalar,
-    !! in this case we only access spaceCompo(1)
+    !! in this case the routine reads `spaceCompo(1)` only
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
-    !! Time components
+    !! time components
     LOGICAL(LGT), INTENT(IN) :: isTimeCompo
-    !! if true we will try to access TimeCompo
+    !! if true, the routine reads `timeCompo`
     LOGICAL(LGT), INTENT(IN) :: isTimeCompoScalar
-    !! is Time component scalar,
-    !! in this case we only access TimeCompo(1)
+    !! is time component scalar,
+    !! in this case the routine reads `timeCompo(1)` only
     INTEGER(I4B), INTENT(IN) :: tPhysicalVarNames
-    !! total physical variable names
-    !! if it is zero, then physicalVarNames will not be written
-    !! evenif physicalVarNames is present, and isPhysicalVarNames
-    !! is true
+    !! total number of physical variables.
+    !! If it is zero, the routine ignores `physicalVarNames`,
+    !! even if `isPhysicalVarNames` is true
     CHARACTER(*), INTENT(IN) :: physicalVarNames(:)
-    !! Names of the physical variables, size of physicalVarNames should
-    !! be same as tPhysicalVarNames
+    !! names of the physical variables, `SIZE(physicalVarNames)` should
+    !! equal `tPhysicalVarNames`
     LOGICAL(LGT), INTENT(IN) :: isPhysicalVarNames
-    !! logical variable to check if physicalVarNames is present or not
-    !! if it is false then physicalVarNames will not be written
+    !! true if `physicalVarNames` is present.
+    !! If it is false, the routine ignores `physicalVarNames`
     LOGICAL(LGT), INTENT(IN) :: isPhysicalVarNamesScalar
-    !! if true then we physicalVarNames is scalar
+    !! if true, `physicalVarNames` is a scalar
     INTEGER(I4B), INTENT(IN)  :: tNodes(:)
     !! total number of nodes in each physical variable
     LOGICAL(LGT), INTENT(IN) :: isTNodes
-    !! if true we will try to access tNodes
+    !! if true, the routine reads `tNodes`
     LOGICAL(LGT), INTENT(IN) :: isTNodesScalar
-    !! is tNodes scalar
+    !! is `tNodes` scalar
     INTEGER(I4B), INTENT(IN) :: tSize
     !! total size of node field
     TYPE(FEDOFPointer_), INTENT(IN) :: fedof(:)
     !! FEDOF of each physical variable, size 1 (same FEDOF for all)
-    !! or tPhysicalVarNames
+    !! or `tPhysicalVarNames`
     TYPE(FEDOFPointer_), INTENT(IN) :: geofedof(:)
     !! geometry FEDOF of each physical variable, size 1 or
-    !! tPhysicalVarNames
+    !! `tPhysicalVarNames`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: fieldType
-    !! field type, see TypeFieldOpt for the names, default is
-    !! TypeFieldOpt%normal, defined in [[AbstractField_]]
+    !! field type, see `TypeFieldOpt` for the names, default is
+    !! `TypeFieldOpt%normal`, defined in [[AbstractField_]]
     INTEGER(I4B), INTENT(IN), OPTIONAL :: comm
-    !! communication group
-    !! Only needed for parallel environment, defined in [[AbstractField_]]
+    !! communication group.
+    !! Needed in a parallel environment, defined in [[AbstractField_]]
     INTEGER(I4B), INTENT(IN), OPTIONAL :: local_n
-    !! local size of field on each processor
-    !! Only needed for parallel environment
+    !! local size of field on each processor.
+    !! Needed in a parallel environment.
     !! Defined in [[AbstractField_]]
     INTEGER(I4B), INTENT(IN), OPTIONAL :: global_n
-    !! global size of field on distributed on processors
-    !! Only needed for parallel environment
+    !! global size of field on distributed on processors.
+    !! Needed in a parallel environment.
     !! Defined in [[AbstractField_]]
     TYPE(TimeFEDOFPointer_), INTENT(IN), OPTIONAL :: timefedof(:)
     !! TimeFEDOF of each physical variable, size 1 or
-    !! tPhysicalVarNames
+    !! `tPhysicalVarNames`
   END SUBROUTINE obj_Initiate2
 END INTERFACE
 
@@ -431,19 +413,18 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Deallocate a vector of block node field pointers
 !
-! Deallocate every associated field, nullify its pointer, and then
-! deallocate the vector.
+! This routine frees a vector of block node field pointers.
+! It does nothing if `obj` is not allocated.
+!
+! 1. For each entry with an associated pointer, it calls `DEALLOCATE`
+!    on the field and nullifies the pointer.
+! 2. It deallocates the vector `obj`.
+!
+! The routine does not free the memory that the pointers point to.
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeFieldPointer_), ALLOCATABLE :: fields(:)
-! ALLOCATE (fields(2))
-! ALLOCATE (fields(1)%ptr, fields(2)%ptr)
-! ! ... initiate and use the fields
-! CALL BlockNodeFieldDeallocate(fields)
-! CALL OK(.NOT. ALLOCATED(fields), "BlockNodeFieldDeallocate")
-!```
+! - [test 1](|classes|BlockNodeField/examples/Deallocate_test_1.F90)
 
 INTERFACE BlockNodeFieldDeallocate
   MODULE SUBROUTINE obj_Deallocate_ptr_vector(obj)
@@ -460,9 +441,10 @@ END INTERFACE BlockNodeFieldDeallocate
 ! date: 2026-11-15
 ! summary: Initiate a block node field from a toml table
 !
-! This routine is under development; it raises an error in debug
-! mode and does nothing otherwise. Initiate the field with
-! Initiate instead.
+! @warning
+! This routine is under development. It raises an error in debug mode
+! and does nothing otherwise. Use `Initiate` instead.
+! @endwarning
 !
 ! See also: [[AbstractNodeField_:obj_ImportFromToml1]]
 
@@ -490,7 +472,10 @@ END INTERFACE
 ! date: 2021-07-16
 ! summary: Import the field from HDF5File_
 !
-! This routine is under construction; it always raises an error.
+! @warning
+! This routine is under construction. In debug mode it always raises an
+! error. Otherwise it does nothing.
+! @endwarning
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group, fedof, fedofs, timefedof, &
@@ -520,7 +505,10 @@ END INTERFACE
 ! date: 2023-11-24
 ! summary: Export data into HDF5File_
 !
-! This routine is under development; it always raises an error.
+! @warning
+! This routine is under development. In debug mode it always raises an
+! error. Otherwise it does nothing.
+! @endwarning
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
@@ -541,89 +529,15 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set all values to a scalar
 !
-! If addContribution is true, obj = obj + scale * VALUE; otherwise all
-! values are set to VALUE.
+! Sets every value of the field to `VALUE`.
+! This covers all components at all nodes.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! values instead.
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE BlockNodeField_Class, ONLY: BlockNodeField_
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDOF_Class, ONLY: FEDOFPointer_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: DOF_FMT
-! USE GlobalData, ONLY: I4B
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "BlockNodeField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(FEDOFPointer_) :: fedofs(1), geofedofs(1)
-! TYPE(BlockNodeField_) :: u
-! REAL(DFP) :: src(18), found(18)
-! INTEGER(I4B) :: ii, tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL fedof%ImportFromToml(tomlName="space", filename=tomlFileName, &
-!                           dom=dom)
-! CALL geofedof%ImportFromToml(tomlName="geofedof", &
-!                              filename=tomlFileName, dom=dom)
-! fedofs(1)%ptr => fedof
-! geofedofs(1)%ptr => geofedof
-!
-! CALL u%Initiate( &
-!   name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-!   spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-!   timeCompo=[1, 1], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-!   tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
-!   isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-!   tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=18, &
-!   fedof=fedofs, geofedof=geofedofs)
-!
-! CALL OK(u%IsInitiated(), "Initiate: IsInitiated")
-! CALL OK(u%SIZE() .EQ. 18, "Initiate: Size")
-!
-! ! Set all values to a scalar (obj_Set1), Get all values (obj_Get2)
-! CALL u%Set(VALUE=2.0_DFP)
-! CALL u%Get(VALUE=found, tsize=tsize)
-! CALL OK(tsize .EQ. 18, "Get all: tsize")
-! CALL OK(ALL(ABS(found - 2.0_DFP) .LT. tol), "Set all to a scalar")
-!
-! ! Assignment (obj_Assign)
-! u = 3.0_DFP
-! CALL u%Get(VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - 3.0_DFP) .LT. tol), "Assignment u = 3")
-!
-! ! Add a scalar: u = u + 2 * 1
-! CALL u%Set(VALUE=1.0_DFP, scale=2.0_DFP, addContribution=math%yes)
-! CALL u%Get(VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - 5.0_DFP) .LT. tol), "Add a scalar")
-!
-! ! Set all values from a vector (obj_Set2)
-! src = [(REAL(ii, DFP), ii=1, 18)]
-! CALL u%Set(VALUE=src)
-! CALL u%Get(VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - src) .LT. tol), "Set all from a vector")
-!
-! ! Add a vector: u = u + 2 * src
-! CALL u%Set(VALUE=src, scale=2.0_DFP, addContribution=math%yes)
-! CALL u%Get(VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - 3.0_DFP * src) .LT. tol), "Add a vector")
-!
-! CALL u%DEALLOCATE()
-! CALL OK(.NOT. u%IsInitiated(), "DEALLOCATE: not initiated")
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 1](|classes|BlockNodeField/examples/Set_test_1.F90)
 !
 ! See also: [[obj_Assign]], [[obj_Set2]], [[obj_Get2]]
 
@@ -634,9 +548,9 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: VALUE
     !! scalar value
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used only if `addContribution` is true; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set1
 END INTERFACE
 
@@ -648,22 +562,18 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set all values from a vector
 !
-! VALUE(i) is the value of entry i of the field, in the storage order
-! of the field (see [[BlockNodeField_]]). If addContribution is true,
-! obj = obj + scale * VALUE.
+! Sets every value of the field from the vector `VALUE`.
+! Entry `i` of `VALUE` becomes entry `i` of the field, in the storage
+! order of the field. See [[BlockNodeField_]].
+!
+! `SIZE(VALUE)` must equal `obj%SIZE()`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! values instead.
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! REAL(DFP) :: src(18)
-! ! u has 18 values
-! src = [(REAL(ii, DFP), ii=1, 18)]
-! CALL u%Set(VALUE=src)
-! CALL u%Set(VALUE=src, scale=2.0_DFP, addContribution=math%yes)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_1.F90
+! - [test 1](|classes|BlockNodeField/examples/Set_test_1.F90)
 !
 ! See also: [[obj_Set1]], [[obj_Get2]]
 
@@ -672,11 +582,11 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     REAL(DFP), INTENT(IN) :: VALUE(:)
-    !! values, SIZE(VALUE) = obj%SIZE()
+    !! values, `SIZE(VALUE) = obj%SIZE()`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used only if `addContribution` is true; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set2
 END INTERFACE
 
@@ -688,22 +598,17 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set a single entry by ivar and idof
 !
-! Set local DOF idof of physical variable ivar at node globalNode. If
-! addContribution is true, the entry becomes entry + scale * VALUE.
+! Sets one entry at one node.
+! The entry is local DOF `idof` of physical variable `ivar` at the node
+! `globalNode`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entry instead.
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! ! u has V (two space components) and P (one component) on 6 nodes
-! ! V_y of node 3
-! CALL u%Set(globalNode=3, islocal=math%yes, VALUE=4.0_DFP, ivar=1, &
-!            idof=2)
-! CALL u%Get(VALUE=val, globalNode=3, islocal=math%yes, ivar=1, idof=2)
-! CALL OK(ABS(val - 4.0_DFP) .LT. tol, "Set3")
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_2.F90
+! - [test 2](|classes|BlockNodeField/examples/Set_test_2.F90)
+! - [test 7](|classes|BlockNodeField/examples/Set_test_7.F90)
 !
 ! See also: [[obj_Set6]], [[obj_Set7]], [[obj_Get1]]
 
@@ -715,17 +620,17 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, as `globalNode` is a local node number
     REAL(DFP), INTENT(IN) :: VALUE
     !! value
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: idof
-    !! local degree of freedom number in ivar, 1 to tdof(ivar)
+    !! local degree of freedom number in `ivar`, 1 to `tdof(ivar)`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used only if `addContribution` is true; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set3
 END INTERFACE
 
@@ -737,19 +642,20 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set all DOFs of a physical variable at nodes to a scalar
 !
-! Set all tdof(ivar) DOFs of physical variable ivar at every node in
-! globalNode to VALUE.
+! Sets every DOF of physical variable `ivar` to `VALUE` at each node in
+! `globalNode`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries instead.
+!
+! @note
+! A physical variable can have at most 128 DOFs here.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! ! u has V (two space components) and P (one component) on 6 nodes
-! ! V_x and V_y of nodes 2, 3
-! CALL u%Set(globalNode=[2, 3], islocal=math%yes, VALUE=5.0_DFP, ivar=1)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_3.F90
+! - [test 3](|classes|BlockNodeField/examples/Set_test_3.F90)
+! - [test 7](|classes|BlockNodeField/examples/Set_test_7.F90)
 !
 ! See also: [[obj_Set5]]
 
@@ -761,15 +667,15 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, as `globalNode` is a local node number
     REAL(DFP), INTENT(IN) :: VALUE
-    !! value to be set
+    !! value to set
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used only if `addContribution` is true; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set4
 END INTERFACE
 
@@ -781,25 +687,25 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set all DOFs of a physical variable at nodes from a vector
 !
-! Set all tdof(ivar) DOFs of physical variable ivar at the nodes in
-! globalNode. In DOF format VALUE is in DOF order: all nodes of DOF 1
-! of ivar, then all nodes of DOF 2, and so on, so the value of local DOF
-! k at globalNode(i) is VALUE((k - 1) * SIZE(globalNode) + i).
+! Sets every DOF of physical variable `ivar` at the nodes in
+! `globalNode` from the vector `VALUE`.
 !
-! Note that the order of the arguments differs from the other Set
-! methods (VALUE comes before islocal); use keyword arguments.
+! `VALUE` is in DOF order. It holds all nodes of DOF 1, then all nodes
+! of DOF 2, and so on. The value of local DOF `k` at `globalNode(i)` is
+! `VALUE((k - 1) * SIZE(globalNode) + i)`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries instead.
+!
+! @note
+! In this method `VALUE` comes before `islocal`. The other `Set`
+! methods take `islocal` first. Use keyword arguments.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! ! u has V (two space components) and P (one component) on 6 nodes
-! ! V_x = 1, 2 and V_y = 3, 4 at nodes 4, 5
-! CALL u%Set(globalNode=[4, 5], islocal=math%yes, ivar=1, &
-!            VALUE=[1.0_DFP, 2.0_DFP, 3.0_DFP, 4.0_DFP])
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_3.F90
+! - [test 3](|classes|BlockNodeField/examples/Set_test_3.F90)
+! - [test 7](|classes|BlockNodeField/examples/Set_test_7.F90)
 !
 ! See also: [[obj_Set4]]
 
@@ -811,16 +717,16 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, as `globalNode` is a local node number
     REAL(DFP), INTENT(IN) :: VALUE(:)
-    !! values of all DOFs of ivar at globalNode, in DOF order,
-    !! SIZE(VALUE) = SIZE(globalNode) * tdof(ivar)
+    !! values of all DOFs of `ivar` at `globalNode`, in DOF order,
+    !! `SIZE(VALUE) = SIZE(globalNode) * tdof(ivar)`
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used only if `addContribution` is true; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set5
 END INTERFACE
 
@@ -832,7 +738,16 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set one DOF of a physical variable at nodes to a scalar
 !
-! Calls [[obj_Set3]] for each node in globalNode.
+! Sets local DOF `idof` of physical variable `ivar` to `VALUE` at each
+! node in `globalNode`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries instead.
+!
+! Examples
+!
+! - [test 2](|classes|BlockNodeField/examples/Set_test_2.F90)
+! - [test 7](|classes|BlockNodeField/examples/Set_test_7.F90)
 !
 ! See also: [[obj_Set3]], [[obj_Set7]]
 
@@ -844,17 +759,17 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, as `globalNode` is a local node number
     REAL(DFP), INTENT(IN) :: VALUE
-    !! constant value which will be assigned to the globalnode
+    !! value to set at each node
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: idof
-    !! local degree of freedom number in ivar
+    !! local degree of freedom number in `ivar`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used only if `addContribution` is true; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set6
 END INTERFACE
 
@@ -866,20 +781,16 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set one DOF of a physical variable at nodes from a vector
 !
-! Set local DOF idof of physical variable ivar at globalNode(i) to
-! VALUE(i).
+! Sets local DOF `idof` of physical variable `ivar` at `globalNode(i)`
+! to `VALUE(i)`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries instead.
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! ! u has V (two space components) and P (one component) on 6 nodes
-! ! V_x of nodes 4, 5, 6
-! CALL u%Set(globalNode=[4, 5, 6], islocal=math%yes, &
-!            VALUE=[1.0_DFP, 2.0_DFP, 3.0_DFP], ivar=1, idof=1)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_2.F90
+! - [test 2](|classes|BlockNodeField/examples/Set_test_2.F90)
+! - [test 7](|classes|BlockNodeField/examples/Set_test_7.F90)
 !
 ! See also: [[obj_Set3]], [[obj_Set6]], [[obj_Get3]]
 
@@ -891,17 +802,17 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, as `globalNode` is a local node number
     REAL(DFP), INTENT(IN) :: VALUE(:)
-    !! values, SIZE(VALUE) = SIZE(globalNode)
+    !! values, `SIZE(VALUE) = SIZE(globalNode)`
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: idof
-    !! local degree of freedom number in ivar
+    !! local degree of freedom number in `ivar`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used only if `addContribution` is true; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set7
 END INTERFACE
 
@@ -913,21 +824,17 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set one space-time component at nodes from a vector
 !
-! Set space component spaceCompo and time component timeCompo of
-! physical variable ivar at globalNode(i) to VALUE(i).
+! Sets one space-time component of physical variable `ivar` at
+! `globalNode(i)` to `VALUE(i)`.
+! The component has space component `spaceCompo` and time component
+! `timeCompo`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries instead.
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! ! u has V (two space components) and P (one component) on 6 nodes
-! ! V_y of nodes 1, 2, 3
-! CALL u%Set(globalNode=[1, 2, 3], islocal=math%yes, &
-!            VALUE=[1.0_DFP, 2.0_DFP, 3.0_DFP], ivar=1, spaceCompo=2, &
-!            timeCompo=1)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_4.F90
+! - [test 4](|classes|BlockNodeField/examples/Set_test_4.F90)
 !
 ! See also: [[obj_Set9]], [[obj_Get6]]
 
@@ -940,9 +847,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, as `globalNode` is a local node number
     REAL(DFP), INTENT(IN) :: VALUE(:)
-    !! values, SIZE(VALUE) = SIZE(globalNode)
+    !! values, `SIZE(VALUE) = SIZE(globalNode)`
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: spaceCompo
@@ -950,9 +857,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component number in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used only if `addContribution` is true; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set8
 END INTERFACE
 
@@ -964,9 +871,17 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set one space-time component at nodes to a scalar
 !
-! Calls [[obj_Set8]] with VALUE repeated SIZE(globalNode) times.
+! Sets one space-time component of physical variable `ivar` to `VALUE`
+! at each node in `globalNode`.
+! The component has space component `spaceCompo` and time component
+! `timeCompo`.
 !
-! Full example: src/modules/BlockNodeField/examples/Set_test_4.F90
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries instead.
+!
+! Examples
+!
+! - [test 4](|classes|BlockNodeField/examples/Set_test_4.F90)
 !
 ! See also: [[obj_Set8]]
 
@@ -979,19 +894,19 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, as `globalNode` is a local node number
     REAL(DFP), INTENT(IN) :: VALUE
     !! scalar value
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: spaceCompo
-    !! space component in the physical variable
+    !! space component number in the physical variable
     INTEGER(I4B), INTENT(IN) :: timeCompo
-    !! time component in the physical variable
+    !! time component number in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used only if `addContribution` is true; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set9
 END INTERFACE
 
@@ -1003,23 +918,19 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set several time components at nodes from a vector
 !
-! Set space component spaceCompo and the time components timeCompo(:)
-! of physical variable ivar at the nodes in globalNode. VALUE is in node
-! order: the value of timeCompo(j) at globalNode(i) is
-! VALUE((i - 1) * SIZE(timeCompo) + j).
+! Sets the time components `timeCompo(:)` of space component
+! `spaceCompo` of physical variable `ivar` at the nodes in `globalNode`.
+! The values come from the vector `VALUE`.
+!
+! `VALUE` is in node order. The value of time component `timeCompo(j)`
+! at `globalNode(i)` is `VALUE((i - 1) * SIZE(timeCompo) + j)`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` to the current
+! entries instead.
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! ! u has U (two space, two time components) on 6 nodes
-! ! U_y at nodes 1, 2: node 1 (t1, t2) = 1, 2; node 2 (t1, t2) = 3, 4
-! CALL u%Set(globalNode=[1, 2], islocal=math%yes, &
-!            VALUE=[1.0_DFP, 2.0_DFP, 3.0_DFP, 4.0_DFP], ivar=1, &
-!            spaceCompo=2, timeCompo=[1, 2])
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_5.F90
+! - [test 5](|classes|BlockNodeField/examples/Set_test_5.F90)
 !
 ! See also: [[obj_Set11]], [[obj_Set15]]
 
@@ -1032,20 +943,20 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, as `globalNode` is a local node number
     REAL(DFP), INTENT(IN) :: VALUE(:)
     !! values in node order,
-    !! SIZE(VALUE) = SIZE(globalNode) * SIZE(timeCompo)
+    !! `SIZE(VALUE) = SIZE(globalNode) * SIZE(timeCompo)`
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: spaceCompo
-    !! space component in the physical variable
+    !! space component number in the physical variable
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
-    !! time components in the physical variable
+    !! time component numbers in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used only if `addContribution` is true; default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set10
 END INTERFACE
 
@@ -1057,10 +968,20 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set several time components at nodes to a scalar
 !
-! Calls [[obj_Set10]] with VALUE repeated
-! SIZE(globalNode) * SIZE(timeCompo) times.
+! Sets several time components at several nodes to a scalar.
+! The components are the space component `spaceCompo` at the time
+! components `timeCompo(:)` of the physical variable `ivar`. Each one
+! becomes `VALUE` at every node in `globalNode`.
 !
-! Full example: src/modules/BlockNodeField/examples/Set_test_5.F90
+! If `addContribution` is true, it adds `scale * VALUE` instead.
+!
+! @note
+! `islocal` must be true. `globalNode` holds local node numbers.
+! @endnote
+!
+! Examples
+!
+! - [test 5](|classes|BlockNodeField/examples/Set_test_5.F90)
 !
 ! See also: [[obj_Set10]]
 
@@ -1073,7 +994,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, `globalNode` holds local node numbers
     REAL(DFP), INTENT(IN) :: VALUE
     !! scalar value
     INTEGER(I4B), INTENT(IN) :: ivar
@@ -1083,9 +1004,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
     !! time components in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used if `addContribution` is true, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set11
 END INTERFACE
 
@@ -1097,23 +1018,22 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set several space components at nodes from a vector
 !
-! Set the space components spaceCompo(:) and time component timeCompo
-! of physical variable ivar at the nodes in globalNode. VALUE is in node
-! order: the value of spaceCompo(j) at globalNode(i) is
-! VALUE((i - 1) * SIZE(spaceCompo) + j).
+! Sets several space components at several nodes from a vector.
+! The components are `spaceCompo(:)` at the time component `timeCompo`
+! of the physical variable `ivar`.
+!
+! `VALUE` is in node order. The value of `spaceCompo(j)` at
+! `globalNode(i)` is `VALUE((i - 1) * SIZE(spaceCompo) + j)`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` instead.
+!
+! @note
+! `islocal` must be true. `globalNode` holds local node numbers.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! ! u has U (two space, two time components) on 6 nodes
-! ! U at time 2, nodes 5, 6: node 5 (x, y) = 1, 2; node 6 (x, y) = 3, 4
-! CALL u%Set(globalNode=[5, 6], islocal=math%yes, &
-!            VALUE=[1.0_DFP, 2.0_DFP, 3.0_DFP, 4.0_DFP], ivar=1, &
-!            spaceCompo=[1, 2], timeCompo=2)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_5.F90
+! - [test 5](|classes|BlockNodeField/examples/Set_test_5.F90)
 !
 ! See also: [[obj_Set13]], [[obj_Set16]]
 
@@ -1126,10 +1046,10 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, `globalNode` holds local node numbers
     REAL(DFP), INTENT(IN) :: VALUE(:)
     !! values in node order,
-    !! SIZE(VALUE) = SIZE(globalNode) * SIZE(spaceCompo)
+    !! `SIZE(VALUE) = SIZE(globalNode) * SIZE(spaceCompo)`
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
@@ -1137,9 +1057,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used if `addContribution` is true, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set12
 END INTERFACE
 
@@ -1151,10 +1071,20 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set several space components at nodes to a scalar
 !
-! Calls [[obj_Set12]] with VALUE repeated
-! SIZE(globalNode) * SIZE(spaceCompo) times.
+! Sets several space components at several nodes to a scalar.
+! The components are `spaceCompo(:)` at the time component `timeCompo`
+! of the physical variable `ivar`. Each one becomes `VALUE` at every node
+! in `globalNode`.
 !
-! Full example: src/modules/BlockNodeField/examples/Set_test_5.F90
+! If `addContribution` is true, it adds `scale * VALUE` instead.
+!
+! @note
+! `islocal` must be true. `globalNode` holds local node numbers.
+! @endnote
+!
+! Examples
+!
+! - [test 5](|classes|BlockNodeField/examples/Set_test_5.F90)
 !
 ! See also: [[obj_Set12]]
 
@@ -1167,7 +1097,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, `globalNode` holds local node numbers
     REAL(DFP), INTENT(IN) :: VALUE
     !! scalar value
     INTEGER(I4B), INTENT(IN) :: ivar
@@ -1177,9 +1107,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used if `addContribution` is true, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set13
 END INTERFACE
 
@@ -1191,21 +1121,20 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set a single entry by space and time components
 !
-! Set space component spaceCompo and time component timeCompo of
-! physical variable ivar at node globalNode. This method has no islocal
-! argument; globalNode is a local node number.
+! Sets one entry at one node to a scalar.
+! The entry is the space component `spaceCompo` at the time component
+! `timeCompo` of the physical variable `ivar`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` instead.
+!
+! @note
+! This method has no `islocal` argument. `globalNode` is a local node
+! number.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! ! u has V (two space components) and P (one component) on 6 nodes
-! ! V_x of node 6
-! CALL u%Set(globalNode=6, VALUE=5.0_DFP, ivar=1, spaceCompo=1, &
-!            timeCompo=1)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_4.F90
+! - [test 4](|classes|BlockNodeField/examples/Set_test_4.F90)
 !
 ! See also: [[obj_Set8]], [[obj_Set3]]
 
@@ -1226,9 +1155,9 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used if `addContribution` is true, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set14
 END INTERFACE
 
@@ -1240,22 +1169,21 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set several time components of one node to a scalar
 !
-! Set space component spaceCompo and the time components timeCompo(:)
-! of physical variable ivar at node globalNode to VALUE. This method has
-! no islocal argument; globalNode is a local node number.
+! Sets several time components of one node to a scalar.
+! The components are the space component `spaceCompo` at the time
+! components `timeCompo(:)` of the physical variable `ivar`. Each one
+! becomes `VALUE`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` instead.
+!
+! @note
+! This method has no `islocal` argument. `globalNode` is a local node
+! number.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! ! u has U (two space, two time components) and T (one space, three
-! ! time components) on 6 nodes
-! ! T at node 2, time components 2, 3
-! CALL u%Set(globalNode=2, VALUE=7.0_DFP, ivar=2, spaceCompo=1, &
-!            timeCompo=[2, 3])
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_5.F90
+! - [test 5](|classes|BlockNodeField/examples/Set_test_5.F90)
 !
 ! See also: [[obj_Set10]], [[obj_Set16]]
 
@@ -1272,13 +1200,13 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: spaceCompo
-    !! space component
+    !! space component in the physical variable
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
     !! time components in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used if `addContribution` is true, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set15
 END INTERFACE
 
@@ -1290,21 +1218,20 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set several space components of one node to a scalar
 !
-! Set the space components spaceCompo(:) and time component timeCompo
-! of physical variable ivar at node globalNode to VALUE. This method has
-! no islocal argument; globalNode is a local node number.
+! Sets several space components of one node to a scalar.
+! The components are `spaceCompo(:)` at the time component `timeCompo`
+! of the physical variable `ivar`. Each one becomes `VALUE`.
+!
+! If `addContribution` is true, it adds `scale * VALUE` instead.
+!
+! @note
+! This method has no `islocal` argument. `globalNode` is a local node
+! number.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! ! u has U (two space, two time components) on 6 nodes
-! ! U_x and U_y of node 4 at time component 2
-! CALL u%Set(globalNode=4, VALUE=8.0_DFP, ivar=1, spaceCompo=[1, 2], &
-!            timeCompo=2)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_5.F90
+! - [test 5](|classes|BlockNodeField/examples/Set_test_5.F90)
 !
 ! See also: [[obj_Set12]], [[obj_Set15]]
 
@@ -1321,13 +1248,13 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
-    !! space component numbers in ivar
+    !! space component numbers in `ivar`
     INTEGER(I4B), INTENT(IN) :: timeCompo
-    !! time component number in ivar
+    !! time component number in `ivar`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used if `addContribution` is true, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, add scale * VALUE, else set; default false
+    !! if true, add `scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set16
 END INTERFACE
 
@@ -1339,11 +1266,12 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set a block node field from another block node field
 !
-! If addContribution is true, obj = obj + scale * VALUE; otherwise the
-! values of VALUE are copied into obj (scale is not used). Both fields
-! must have the same layout and size. The values are moved with
-! SetMultiple over the whole range, so obj and VALUE can use different
-! engines (for example a LIS and a native block field).
+! Copies the values of another block node field into `obj`.
+! If `addContribution` is true, it adds `scale * VALUE` to `obj` instead.
+!
+! Both fields must have the same layout and the same size.
+! They can use different engines, for example a LIS and a native field.
+! `scale` has no effect when `addContribution` is false.
 !
 ! Changes:
 !   - 2026-11-16: Uses SetMultiple instead of COPY and AXPY, so it
@@ -1351,81 +1279,7 @@ END INTERFACE
 !
 ! Examples
 !
-!```fortran
-! PROGRAM main
-! USE BaseType, ONLY: math => TypeMathOpt
-! USE BlockNodeField_Class, ONLY: BlockNodeField_
-! USE ExceptionHandler_Class, ONLY: e
-! USE FEDOF_Class, ONLY: FEDOF_
-! USE FEDOF_Class, ONLY: FEDOFPointer_
-! USE FEDomain_Class, ONLY: FEDomain_
-! USE GlobalData, ONLY: DFP
-! USE GlobalData, ONLY: DOF_FMT
-! USE GlobalData, ONLY: I4B
-! USE Test_Method, ONLY: OK
-! IMPLICIT NONE
-!
-! CHARACTER(*), PARAMETER :: tomlFileName = "BlockNodeField_test.toml"
-! REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-! TYPE(FEDomain_) :: dom
-! TYPE(FEDOF_), TARGET :: fedof, geofedof
-! TYPE(FEDOFPointer_) :: fedofs(1), geofedofs(1)
-! TYPE(BlockNodeField_) :: u, v
-! REAL(DFP) :: src(18), found(18)
-! INTEGER(I4B) :: ii, tsize
-!
-! CALL e%SetQuietMode(math%yes)
-! CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
-! CALL fedof%ImportFromToml(tomlName="space", filename=tomlFileName, &
-!                           dom=dom)
-! CALL geofedof%ImportFromToml(tomlName="geofedof", &
-!                              filename=tomlFileName, dom=dom)
-! fedofs(1)%ptr => fedof
-! geofedofs(1)%ptr => geofedof
-!
-! CALL u%Initiate( &
-!   name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-!   spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-!   timeCompo=[1, 1], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-!   tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
-!   isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-!   tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=18, &
-!   fedof=fedofs, geofedof=geofedofs)
-!
-! CALL v%Initiate( &
-!   name="v", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-!   spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-!   timeCompo=[1, 1], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-!   tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
-!   isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-!   tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=18, &
-!   fedof=fedofs, geofedof=geofedofs)
-!
-! src = [(REAL(ii, DFP), ii=1, 18)]
-! CALL v%Set(VALUE=src)
-! u = 0.0_DFP
-!
-! ! copy (obj_Set17)
-! CALL u%Set(VALUE=v)
-! CALL u%Get(VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - src) .LT. tol), "Set17: copy")
-!
-! ! add: u = u + 2 * v
-! CALL u%Set(VALUE=v, scale=2.0_DFP, addContribution=math%yes)
-! CALL u%Get(VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - 3.0_DFP * src) .LT. tol), "Set17: add")
-!
-! ! v is not changed
-! CALL v%Get(VALUE=found, tsize=tsize)
-! CALL OK(ALL(ABS(found - src) .LT. tol), "Set17: v unchanged")
-!
-! CALL u%DEALLOCATE()
-! CALL v%DEALLOCATE()
-! CALL fedof%DEALLOCATE()
-! CALL geofedof%DEALLOCATE()
-! CALL dom%DEALLOCATE()
-! END PROGRAM main
-!```
+! - [test 6](|classes|BlockNodeField/examples/Set_test_6.F90)
 !
 ! See also: [[AbstractNodeField_Class:obj_SetMultiple5]]
 
@@ -1434,11 +1288,11 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     CLASS(BlockNodeField_), INTENT(INOUT) :: VALUE
-    !! block node field with the same layout as obj, any engine
+    !! block node field with the same layout as `obj`, any engine
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if addContribution is true, default 1
+    !! scale, used if `addContribution` is true, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, obj = obj + scale * VALUE, else copy; default false
+    !! if true, `obj = obj + scale * VALUE`, else copy; default false
   END SUBROUTINE obj_Set17
 END INTERFACE
 
@@ -1479,7 +1333,12 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Assignment, set all values to a scalar (obj = VALUE)
 !
-! Full example: src/modules/BlockNodeField/examples/Set_test_1.F90
+! This routine sets all values of `obj` to the scalar `VALUE`.
+! It is the assignment `obj = VALUE`.
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeField/examples/Set_test_1.F90)
 !
 ! See also: [[obj_Set1]]
 
@@ -1500,19 +1359,17 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Get a single entry by ivar and idof
 !
-! Return local DOF idof of physical variable ivar at node globalNode.
+! Returns the value of one degree of freedom at one node.
+! The degree of freedom is the local DOF `idof` of the physical variable
+! `ivar`, taken at the node `globalNode`.
+!
+! @note
+! `islocal` must be true. `globalNode` is a local node number.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! REAL(DFP) :: val
-! ! u has V (two space components) and P (one component) on 6 nodes
-! ! P of node 5
-! CALL u%Get(VALUE=val, globalNode=5, islocal=math%yes, ivar=2, idof=1)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_2.F90
+! - [test 2](|classes|BlockNodeField/examples/Get_test_2.F90)
 !
 ! See also: [[obj_Set3]], [[obj_Get3]]
 
@@ -1525,7 +1382,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, `globalNode` is a local node number
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: idof
@@ -1541,21 +1398,12 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Get all values
 !
-! Return all values of the field in storage order (see
-! [[BlockNodeField_]]).
+! Returns all values of the field in storage order.
+! [[BlockNodeField_]] explains the storage order.
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! REAL(DFP) :: found(18)
-! INTEGER(I4B) :: tsize
-! ! u has 18 values
-! CALL u%Get(VALUE=found, tsize=tsize)
-! CALL OK(tsize .EQ. 18, "Get all: tsize")
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_1.F90
+! - [test 2](|classes|BlockNodeField/examples/Get_test_2.F90)
 !
 ! See also: [[obj_Set2]]
 
@@ -1564,9 +1412,9 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     REAL(DFP), INTENT(INOUT) :: VALUE(:)
-    !! all values, SIZE(VALUE) >= obj%SIZE()
+    !! all values, `SIZE(VALUE)` must be at least `obj%SIZE()`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values written in VALUE, obj%SIZE()
+    !! number of values written to `VALUE`, equal to `obj%SIZE()`
   END SUBROUTINE obj_Get2
 END INTERFACE
 
@@ -1578,22 +1426,17 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Get one DOF of a physical variable at nodes
 !
-! VALUE(i) is local DOF idof of physical variable ivar at
-! globalNode(i).
+! Returns one degree of freedom of a physical variable at several nodes.
+! The degree of freedom is the local DOF `idof` of the physical variable
+! `ivar`. `VALUE(i)` holds its value at `globalNode(i)`.
+!
+! @note
+! `islocal` must be true. `globalNode` holds local node numbers.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! REAL(DFP) :: vec(3)
-! INTEGER(I4B) :: tsize
-! ! u has V (two space components) and P (one component) on 6 nodes
-! ! V_x of nodes 4, 5, 6
-! CALL u%Get(VALUE=vec, tsize=tsize, globalNode=[4, 5, 6], &
-!            islocal=math%yes, ivar=1, idof=1)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_2.F90
+! - [test 2](|classes|BlockNodeField/examples/Get_test_2.F90)
 !
 ! See also: [[obj_Set7]], [[obj_Get4]]
 
@@ -1603,13 +1446,13 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     REAL(DFP), INTENT(INOUT) :: VALUE(:)
-    !! values, SIZE(VALUE) = SIZE(globalNode)
+    !! values, `SIZE(VALUE) = SIZE(globalNode)`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values written in VALUE, SIZE(globalNode)
+    !! number of values written to `VALUE`, equal to `SIZE(globalNode)`
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, `globalNode` holds local node numbers
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: idof
@@ -1625,21 +1468,20 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Get one DOF of a physical variable at nodes in FEVariable
 !
-! Same as [[obj_Get3]], but the values are returned as a nodal scalar,
-! space FEVariable (val(i) is the value at globalNode(i)).
+! Returns one degree of freedom of a physical variable at several nodes.
+! The degree of freedom is the local DOF `idof` of the physical variable
+! `ivar`.
+!
+! The result is a nodal FEVariable of type scalar, space.
+! Its entry `i` holds the value at `globalNode(i)`.
+!
+! @note
+! `islocal` must be true. `globalNode` holds local node numbers.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! TYPE(FEVariable_) :: fevar
-! ! u has V (two space components) and P (one component) on 6 nodes
-! ! V_y at nodes 2, 4
-! CALL u%Get(VALUE=fevar, globalNode=[2, 4], islocal=math%yes, ivar=1, &
-!            idof=2)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Get_test_1.F90
+! - [test 1](|classes|BlockNodeField/examples/Get_test_1.F90)
 !
 ! See also: [[obj_Get3]], [[obj_Get5]]
 
@@ -1648,11 +1490,12 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     TYPE(FEVariable_), INTENT(INOUT) :: VALUE
-    !! nodal FEVariable, TypeFEVariableScalar, TypeFEVariableSpace
+    !! nodal FEVariable of type `TypeFEVariableScalar` and
+    !! `TypeFEVariableSpace`
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, `globalNode` holds local node numbers
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: idof
@@ -1668,28 +1511,27 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Get all DOFs of a physical variable at nodes in FEVariable
 !
-! Return all DOFs of physical variable ivar at the nodes in globalNode
-! as a nodal FEVariable. The type depends on the components of ivar:
+! Returns all DOFs of the physical variable `ivar` at the nodes in
+! `globalNode`. The result is a nodal FEVariable.
 !
-!- spaceCompo = 1, timeCompo = 1: scalar, space; val(i) at node i.
-!- spaceCompo > 1, timeCompo = 1: vector, space; val(s, i).
-!- spaceCompo = 1, timeCompo > 1: scalar, space-time; val(i, t).
-!- spaceCompo > 1, timeCompo > 1: vector, space-time; val(s, i, t).
+! Its type depends on the number of space and time components of `ivar`.
+! Here `i` is the position in `globalNode`, `s` is the space component
+! and `t` is the time component.
 !
-! Here i is the position in globalNode, s the space component and t the
-! time component.
+! - One space and one time component: scalar, space. Entry `val(i)`.
+! - Several space, one time component: vector, space. Entry `val(s, i)`.
+! - One space, several time components: scalar, space-time.
+!   Entry `val(i, t)`.
+! - Several space and time components: vector, space-time.
+!   Entry `val(s, i, t)`.
+!
+! @note
+! `islocal` must be true. `globalNode` holds local node numbers.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! TYPE(FEVariable_) :: fevar
-! ! u has V (two space components) and P (one component) on 6 nodes
-! ! V at nodes 2, 4: vector, space FEVariable, shape (2, 2)
-! CALL u%Get(VALUE=fevar, globalNode=[2, 4], islocal=math%yes, ivar=1)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Get_test_1.F90
+! - [test 1](|classes|BlockNodeField/examples/Get_test_1.F90)
 !
 ! See also: [[obj_GetFEVariable]], [[obj_Get4]], [[obj_Get7]]
 
@@ -1698,12 +1540,13 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     TYPE(FEVariable_), INTENT(INOUT) :: VALUE
-    !! nodal FEVariable; scalar if spaceCompo is 1, otherwise vector;
-    !! space if timeCompo is 1, otherwise space-time
+    !! nodal FEVariable. It is scalar if `ivar` has one space component,
+    !! otherwise vector. It is space if `ivar` has one time component,
+    !! otherwise space-time.
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, `globalNode` holds local node numbers
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
   END SUBROUTINE obj_Get5
@@ -1717,22 +1560,20 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Get one space-time component at nodes
 !
-! VALUE(i) is space component spaceCompo and time component timeCompo
-! of physical variable ivar at globalNode(i).
+! Returns one space-time component of a physical variable at several
+! nodes. The component is given by `spaceCompo` and `timeCompo` of the
+! physical variable `ivar`. `VALUE(i)` holds its value at `globalNode(i)`.
+!
+! @note
+! `islocal` must be true. `globalNode` holds local node numbers.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! REAL(DFP) :: vec(3)
-! INTEGER(I4B) :: tsize
-! ! u has V (two space components) and P (one component) on 6 nodes
-! ! V_y of nodes 1, 2, 3
-! CALL u%Get(VALUE=vec, tsize=tsize, globalNode=[1, 2, 3], &
-!            islocal=math%yes, ivar=1, spaceCompo=2, timeCompo=1)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Set_test_4.F90
+! - [test 4](|classes|BlockNodeField/examples/Set_test_4.F90)
+!   with `obj_Set8`, one time component
+! - [test 2](|classes|BlockNodeField/examples/Get_test_2.F90)
+!   space-time field
 !
 ! See also: [[obj_Set8]], [[obj_Get7]]
 
@@ -1742,13 +1583,13 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     REAL(DFP), INTENT(INOUT) :: VALUE(:)
-    !! values, SIZE(VALUE) = SIZE(globalNode)
+    !! values, `SIZE(VALUE) = SIZE(globalNode)`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values written in VALUE, SIZE(globalNode)
+    !! number of values written to `VALUE`, equal to `SIZE(globalNode)`
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, `globalNode` holds local node numbers
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: spaceCompo
@@ -1766,10 +1607,20 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Get one space-time component at nodes in FEVariable
 !
-! Same as [[obj_Get6]], but the values are returned as a nodal scalar,
-! space FEVariable (val(i) is the value at globalNode(i)).
+! Returns one space-time component of a physical variable at several
+! nodes. The component is given by `spaceCompo` and `timeCompo` of the
+! physical variable `ivar`.
 !
-! Full example: src/modules/BlockNodeField/examples/Get_test_1.F90
+! The result is a nodal FEVariable of type scalar, space.
+! Its entry `i` holds the value at `globalNode(i)`.
+!
+! @note
+! `islocal` must be true. `globalNode` holds local node numbers.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeField/examples/Get_test_1.F90)
 !
 ! See also: [[obj_Get6]], [[obj_Get4]]
 
@@ -1779,11 +1630,12 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     TYPE(FEVariable_), INTENT(INOUT) :: VALUE
-    !! nodal FEVariable, TypeFEVariableScalar, TypeFEVariableSpace
+    !! nodal FEVariable of type `TypeFEVariableScalar` and
+    !! `TypeFEVariableSpace`
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, `globalNode` holds local node numbers
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     INTEGER(I4B), INTENT(IN) :: spaceCompo
@@ -1820,20 +1672,18 @@ END INTERFACE
 ! date: 2023-03-28
 ! summary: Get all DOFs of a physical variable at nodes in FEVariable
 !
-! Calls [[obj_Get5]] with ivar (default 1).
+! Returns all DOFs of the physical variable `ivar` at the nodes in
+! `globalNode` as a nodal FEVariable. If `ivar` is absent, it uses the
+! first physical variable. The type of the result is the same as in
+! [[obj_Get5]].
+!
+! @note
+! `islocal` must be true. `globalNode` holds local node numbers.
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! TYPE(FEVariable_) :: fevar
-! ! u has V (two space components) and P (one component) on 6 nodes
-! ! P at nodes 2, 4
-! CALL u%GetFEVariable(globalNode=[2, 4], islocal=math%yes, &
-!                      VALUE=fevar, ivar=2)
-!```
-!
-! Full example: src/modules/BlockNodeField/examples/Get_test_1.F90
+! - [test 1](|classes|BlockNodeField/examples/Get_test_1.F90)
 !
 ! See also: [[obj_Get5]]
 
@@ -1844,7 +1694,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! local node numbers
     LOGICAL(LGT), INTENT(IN) :: islocal
-    !! must be true, globalNode is a local node number
+    !! must be true, `globalNode` holds local node numbers
     TYPE(FEVariable_), INTENT(INOUT) :: VALUE
     !! nodal FEVariable, see [[obj_Get5]]
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ivar
@@ -1860,24 +1710,22 @@ END INTERFACE
 ! date: 2021-01-22
 ! summary: Apply one Dirichlet boundary condition to a physical variable
 !
-! Get the boundary nodes and nodal values of dbc (with
-! obj%fedofs(ivar) and obj%geofedofs(ivar)) and set space component
-! dbc%GetDOFNo() of physical variable ivar at these nodes. ivar must
-! have one time component. All other entries are unchanged.
+! Sets the values of one Dirichlet boundary condition in the field.
+!
+! 1. It gets the boundary nodes and nodal values from `dbc`.
+! 2. It sets them in the space component `dbc%GetDOFNo()` of the
+!    physical variable `ivar`.
+!
+! All other entries stay unchanged.
+!
+! @note
+! `ivar` must have one time component. For several time components, use
+! [[obj_ApplyDirichletBC3]].
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! TYPE(DirichletBCPointer_), ALLOCATABLE :: dbc(:)
-! ! u has V (two space components) and P (one component) on 6 nodes
-! CALL DirichletBCImportFromToml(obj=dbc, dom=dom, tomlName="dbc", &
-!                                filename=tomlFileName)
-! CALL u%ApplyDirichletBC(dbc=dbc(1)%ptr, ivar=1, times=0.0_DFP)
-!```
-!
-! Full example:
-! src/modules/BlockNodeField/examples/ApplyDirichletBC_test_1.F90
+! - [test 1](|classes|BlockNodeField/examples/ApplyDirichletBC_test_1.F90)
 !
 ! See also: [[obj_ApplyDirichletBC2]]
 
@@ -1886,7 +1734,7 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     CLASS(DirichletBC_), INTENT(INOUT) :: dbc
-    !! Dirichlet BC, dbc%GetDOFNo() is the space component of ivar
+    !! Dirichlet BC, `dbc%GetDOFNo()` is the space component of `ivar`
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     REAL(DFP), OPTIONAL, INTENT(IN) :: times
@@ -1903,19 +1751,18 @@ END INTERFACE
 ! summary: Apply a vector of Dirichlet boundary conditions to a
 !   physical variable
 !
-! Same as [[obj_ApplyDirichletBC1]] for each associated pointer in dbc;
-! entries that are not associated are skipped.
+! Sets the values of several Dirichlet boundary conditions in the field.
+! It applies each condition as [[obj_ApplyDirichletBC1]] does.
+! It skips the entries of `dbc` that are not associated.
+!
+! @note
+! `ivar` must have one time component. For several time components, use
+! [[obj_ApplyDirichletBC4]].
+! @endnote
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! TYPE(DirichletBCPointer_), ALLOCATABLE :: dbc(:)
-! CALL u%ApplyDirichletBC(dbc=dbc, ivar=1, times=0.0_DFP)
-!```
-!
-! Full example:
-! src/modules/BlockNodeField/examples/ApplyDirichletBC_test_1.F90
+! - [test 1](|classes|BlockNodeField/examples/ApplyDirichletBC_test_1.F90)
 !
 ! See also: [[obj_ApplyDirichletBC1]]
 
@@ -1924,7 +1771,7 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     TYPE(DirichletBCPointer_), INTENT(INOUT) :: dbc(:)
-    !! Dirichlet BCs, dbc(i)%ptr%GetDOFNo() is the space component
+    !! Dirichlet BCs, `dbc(i)%ptr%GetDOFNo()` is the space component
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     REAL(DFP), OPTIONAL, INTENT(IN) :: times
@@ -1941,27 +1788,24 @@ END INTERFACE
 ! summary: Apply one space-time Dirichlet boundary condition to a
 !   physical variable
 !
-! Get the boundary nodes and the nodal values at the time components
-! (with obj%fedofs(ivar), obj%geofedofs(ivar) and obj%timefedofs(ivar))
-! and set space component dbc%GetDOFNo() of every time component of
-! ivar at these nodes. obj%timefedofs(ivar) must be associated, that is,
-! the field must be initiated with timefedof.
+! Sets the values of one space-time Dirichlet boundary condition in the
+! field.
+!
+! 1. It gets the boundary nodes and the nodal values at each time
+!    component from `dbc`.
+! 2. It sets them in the space component `dbc%GetDOFNo()` of every time
+!    component of the physical variable `ivar`.
+!
+! @note
+! The field must be initiated with `timefedof`.
+! @endnote
 !
 ! Changes:
 !   - 2026-11-16: Bound to the generic ApplyDirichletBC (issue #645).
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! TYPE(DirichletBCPointer_), ALLOCATABLE :: dbc(:)
-! ! u is initiated with timefedof; ivar 1 has two time components
-! CALL u%ApplyDirichletBC(dbc=dbc(1)%ptr, ivar=1, &
-!                         times=[0.0_DFP, 1.0_DFP])
-!```
-!
-! Full example:
-! src/modules/BlockNodeField/examples/ApplyDirichletBC_test_2.F90
+! - [test 2](|classes|BlockNodeField/examples/ApplyDirichletBC_test_2.F90)
 !
 ! See also: [[obj_ApplyDirichletBC1]], [[obj_ApplyDirichletBC4]]
 
@@ -1970,11 +1814,11 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     CLASS(DirichletBC_), INTENT(INOUT) :: dbc
-    !! Dirichlet BC, dbc%GetDOFNo() is the space component of ivar
+    !! Dirichlet BC, `dbc%GetDOFNo()` is the space component of `ivar`
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     REAL(DFP), INTENT(IN) :: times(:)
-    !! times, size is the number of time components of ivar
+    !! times, size is the number of time components of `ivar`
   END SUBROUTINE obj_ApplyDirichletBC3
 END INTERFACE
 
@@ -1987,23 +1831,20 @@ END INTERFACE
 ! summary: Apply a vector of space-time Dirichlet boundary conditions
 !   to a physical variable
 !
-! Same as [[obj_ApplyDirichletBC3]] for each associated pointer in dbc;
-! entries that are not associated are skipped.
+! Sets the values of several space-time Dirichlet boundary conditions in
+! the field. It applies each condition as [[obj_ApplyDirichletBC3]] does.
+! It skips the entries of `dbc` that are not associated.
+!
+! @note
+! The field must be initiated with `timefedof`.
+! @endnote
 !
 ! Changes:
 !   - 2026-11-16: Bound to the generic ApplyDirichletBC (issue #645).
 !
 ! Examples
 !
-!```fortran
-! TYPE(BlockNodeField_) :: u
-! TYPE(DirichletBCPointer_), ALLOCATABLE :: dbc(:)
-! ! u is initiated with timefedof; ivar 1 has two time components
-! CALL u%ApplyDirichletBC(dbc=dbc, ivar=1, times=[0.0_DFP, 1.0_DFP])
-!```
-!
-! Full example:
-! src/modules/BlockNodeField/examples/ApplyDirichletBC_test_2.F90
+! - [test 2](|classes|BlockNodeField/examples/ApplyDirichletBC_test_2.F90)
 !
 ! See also: [[obj_ApplyDirichletBC2]], [[obj_ApplyDirichletBC3]]
 
@@ -2012,11 +1853,11 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     TYPE(DirichletBCPointer_), INTENT(INOUT) :: dbc(:)
-    !! Dirichlet BCs, dbc(i)%ptr%GetDOFNo() is the space component
+    !! Dirichlet BCs, `dbc(i)%ptr%GetDOFNo()` is the space component
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     REAL(DFP), INTENT(IN) :: times(:)
-    !! times, size is the number of time components of ivar
+    !! times, size is the number of time components of `ivar`
   END SUBROUTINE obj_ApplyDirichletBC4
 END INTERFACE
 
