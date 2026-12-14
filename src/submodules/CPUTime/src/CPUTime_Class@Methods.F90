@@ -117,7 +117,8 @@ END PROCEDURE obj_GetStringForKernelLog
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetHeaderForKernelLog
-ans = "currentTimeStep, currentTime, module, method, time, wallTime"
+ans = "currentTimeStep,currentTime,module,method,time"
+!$ ans = ans//",wallTime"
 END PROCEDURE obj_GetHeaderForKernelLog
 
 !----------------------------------------------------------------------------

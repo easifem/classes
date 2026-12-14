@@ -307,13 +307,12 @@ END INTERFACE
 ! summary: Get the header for kernel log file.
 !
 ! This function returns the column names of a kernel log file.
-! The names are `currentTimeStep`, `currentTime`, `module`, `method`,
-! `time` and `wallTime`.
-!
-! @note
-! The header always lists `wallTime`. The lines from
-! `GetStringForKernelLog` hold a wall time only with OpenMP.
-! @endnote
+! The names are separated by commas, without spaces.
+! The names are `currentTimeStep`, `currentTime`, `module`, `method`
+! and `time`.
+! With OpenMP, `wallTime` is added as the last name.
+! So the header has as many columns as the lines from
+! `GetStringForKernelLog`.
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the header line
