@@ -533,11 +533,6 @@ SUBROUTINE GetMatrixValueFromCSV(VALUE, isFound, filename)
 
   SELECT CASE (version)
   CASE (1)
-#ifdef DEBUG_VER
-    CALL AssertError2(fileCol, math%two_i, myName, &
-                      "error reading version 1, a=fileCol, b=2")
-#endif
-
     CALL GetMatrixValueFromCSV1(VALUE, isFound, afile, nrow, ncol)
 
   CASE (2)

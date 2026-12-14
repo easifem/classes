@@ -903,6 +903,8 @@ END INTERFACE GetValue_
 !
 ! - [test 3](|classes|Toml/examples/GetValue_test_3.F90)
 !   reads all sources and a missing key
+! - [test 5](|classes|Toml/examples/GetValue_test_5.F90)
+!   reads a csv version 1 file with three columns
 !
 ! See also: [[GetValue_Int32_r2_static]]
 
@@ -972,6 +974,8 @@ END INTERFACE GetValue
 !   reads toml arrays, a scalar, csv files and a missing key
 ! - [test 4](|classes|Toml/examples/GetValue__test_4.F90)
 !   reads a text file
+! - [test 5](|classes|Toml/examples/GetValue__test_5.F90)
+!   reads a csv version 1 file with three columns
 !
 ! See also: [[GetValue_Int32_r2]]
 
