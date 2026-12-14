@@ -49,7 +49,8 @@ END PROCEDURE obj_getChunkSize
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_getDataTypes
-IF (ALLOCATED(obj%DATA)) THEN
+! A file with only a header gives DATA(0, ncols), which has no row 1
+IF (ALLOCATED(obj%DATA) .AND. obj%nrows .GT. 0) THEN
   ALLOCATE (dataType(obj%ncols))
   dataType = GetDataType(obj%DATA(1, :))
 END IF

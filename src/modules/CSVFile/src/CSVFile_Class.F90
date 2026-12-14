@@ -396,10 +396,14 @@ END INTERFACE
 ! - `csv_type_logical`
 !
 ! If no data has been read, `dataType` stays unallocated.
+! It also stays unallocated if the file has no data rows, for example
+! a file with only a header.
 !
 ! Examples
 !
 ! - [test 1](|classes|CSVFile/examples/GetDataTypes_test_1.F90)
+! - [test 2](|classes|CSVFile/examples/GetDataTypes_test_2.F90)
+!   with a file that has only a header
 !
 ! See also: [[CSVFile_:GetValue]]
 
