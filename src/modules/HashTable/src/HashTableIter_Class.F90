@@ -61,6 +61,10 @@ END FUNCTION fhash_iter_init
 !----------------------------------------------------------------------------
 
 !> Return next item from iterator
+!
+! It returns `.FALSE.` when no item is left. It also returns `.FALSE.`
+! when the iterator has no table, or the table has no buckets yet
+! (no item was ever added).
 FUNCTION fhash_iter_next(iter, key, DATA) RESULT(found)
   CLASS(HashTableIter_), INTENT(inout) :: iter
   CLASS(Hashkey_), INTENT(out), ALLOCATABLE :: key
@@ -73,6 +77,7 @@ FUNCTION fhash_iter_next(iter, key, DATA) RESULT(found)
   found = .FALSE.
 
   IF (.NOT. ASSOCIATED(iter%tbl)) RETURN
+  IF (.NOT. ALLOCATED(iter%tbl%buckets)) RETURN
 
   DO WHILE (.NOT. found)
     IF (iter%bucket > SIZE(iter%tbl%buckets)) RETURN
