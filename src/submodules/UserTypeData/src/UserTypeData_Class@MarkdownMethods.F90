@@ -16,14 +16,8 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(UserTypeData_Class) MarkdownMethods
-USE ExceptionHandler_Class, ONLY: e
-USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: fileopt => TypeFileOpt
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
-USE GlobalData, ONLY: CHAR_LF
-USE GlobalData, ONLY: CHAR_SPACE
-USE InputUtility, ONLY: Input
+USE ExceptionHandler_Class, ONLY: e
 USE MarkdownFile_Class, ONLY: MarkdownFile_
 
 IMPLICIT NONE
@@ -134,6 +128,10 @@ IF (isok) THEN
   CALL md%WRITE(val=aline, iostat=iostat, iomsg=iomsg)
   CALL md%EndCodeFence()
 END IF
+
+! Close the file and reset md
+CALL md%DEALLOCATE()
+NULLIFY (field)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

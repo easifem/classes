@@ -225,6 +225,11 @@ END INTERFACE
 !    Fortran code block with the header line, each entry that has a
 !    target and the closing `END TYPE` line.
 ! 4. If `methods` exists, write a "Methods" section in the same way.
+! 5. Close the file.
+!
+! Changes:
+!
+! - 2026-12-14: closes the file before it returns (issue #766).
 !
 ! Examples
 !
