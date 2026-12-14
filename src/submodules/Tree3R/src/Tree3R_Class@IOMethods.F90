@@ -16,26 +16,46 @@
 !
 
 SUBMODULE(Tree3R_Class) IOMethods
-USE BaseMethod
+USE Display_Method, ONLY: Display
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Tree3R_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                 Display
+!                                                                   Display
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE TR_Display
-  !!
-  CALL Display( msg, unitno=unitno )
-  CALL Display( obj%n, "obj%n=", unitno=unitno )
-  CALL Display( obj%leftCoeff, "leftCoeff=", unitno=unitno)
-  CALL Display( obj%rightCoeff, "rightCoeff=", unitno=unitno)
-  !!
-  IF( ASSOCIATED( obj%left ) ) CALL obj%left%Display( msg="left=", &
-    & unitno=unitno )
-  IF( ASSOCIATED( obj%right ) ) CALL obj%right%Display( msg="right=", &
-    & unitno=unitno )
-  !!
-END PROCEDURE TR_Display
+MODULE PROCEDURE obj_Display
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Display()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL Display(msg, unitno=unitno)
+CALL Display(obj%n, "obj%n=", unitno=unitno)
+CALL Display(obj%leftCoeff, "leftCoeff=", unitno=unitno)
+CALL Display(obj%rightCoeff, "rightCoeff=", unitno=unitno)
+
+IF (ASSOCIATED(obj%left)) CALL obj%left%Display(msg="left=", &
+                                                unitno=unitno)
+IF (ASSOCIATED(obj%right)) CALL obj%right%Display(msg="right=", &
+                                                  unitno=unitno)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Display
 
 END SUBMODULE IOMethods

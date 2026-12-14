@@ -16,7 +16,9 @@
 !
 
 MODULE Tree3R_Class
-USE GlobalData
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 PRIVATE
 
@@ -42,7 +44,7 @@ PRIVATE
 ! associated.
 ! @endnote
 !
-! See also: [[Tree3R_Class:TR_Initiate]]
+! See also: [[Tree3R_Class:obj_Initiate]]
 
 TYPE :: Tree3R_
   PRIVATE
@@ -60,16 +62,16 @@ TYPE :: Tree3R_
   !! true if the node allocated its left child and must free it
 CONTAINS
   ! @ConstructorMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => TR_Deallocate
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Resets the node and frees the children it owns
-  FINAL :: TR_Final
+  FINAL :: obj_Final
   !! Resets the node when it goes out of scope
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => TR_Initiate
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Builds the tree
-  PROCEDURE, PUBLIC, PASS(obj) :: isInitiated => TR_isInitiated
+  PROCEDURE, PUBLIC, PASS(obj) :: isInitiated => obj_isInitiated
   !! Returns true if the node has a child
   ! @IOMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: Display => TR_Display
+  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Prints the tree
 END TYPE Tree3R_
 
@@ -128,13 +130,13 @@ PUBLIC :: Tree3RPointer_
 ! - [test 2](|classes|Tree3R/examples/Initiate_test_2.F90)
 !   with `n = 3`
 !
-! See also: [[Tree3R_Class:TR_Initiate]]
+! See also: [[Tree3R_Class:obj_Initiate]]
 
 INTERFACE
-  MODULE RECURSIVE SUBROUTINE TR_Deallocate(obj)
+  MODULE RECURSIVE SUBROUTINE obj_Deallocate(obj)
     CLASS(Tree3R_), INTENT(INOUT) :: obj
     !! tree to reset
-  END SUBROUTINE TR_Deallocate
+  END SUBROUTINE obj_Deallocate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -149,13 +151,13 @@ END INTERFACE
 ! calls `Deallocate`, which frees the owned nodes and leaves
 ! `lastLeft` and `lastRight` unchanged.
 !
-! See also: [[Tree3R_Class:TR_Deallocate]]
+! See also: [[Tree3R_Class:obj_Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE TR_Final(obj)
+  MODULE SUBROUTINE obj_Final(obj)
     TYPE(Tree3R_), INTENT(INOUT) :: obj
     !! tree to finalize
-  END SUBROUTINE TR_Final
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -191,12 +193,12 @@ END INTERFACE
 ! - [test 2](|classes|Tree3R/examples/Initiate_test_2.F90)
 !   with `n = 2` and `n = 3`
 !
-! See also: [[Tree3R_Class:TR_isInitiated]],
-! [[Tree3R_Class:TR_Deallocate]]
+! See also: [[Tree3R_Class:obj_isInitiated]],
+! [[Tree3R_Class:obj_Deallocate]]
 
 INTERFACE
-  MODULE RECURSIVE SUBROUTINE TR_Initiate(obj, n, leftCoeff, rightCoeff, &
-    & lastLeft, lastRight)
+  MODULE RECURSIVE SUBROUTINE obj_Initiate(obj, n, leftCoeff, rightCoeff, &
+                                           lastLeft, lastRight)
     CLASS(Tree3R_), INTENT(INOUT) :: obj
     !! tree to be built
     INTEGER(I4B), INTENT(IN) :: n
@@ -209,7 +211,7 @@ INTERFACE
     !! left element at the bottom of the tree
     CLASS(Tree3R_), TARGET, INTENT(IN) :: lastRight
     !! right element at the bottom of the tree
-  END SUBROUTINE TR_Initiate
+  END SUBROUTINE obj_Initiate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -230,15 +232,15 @@ END INTERFACE
 !
 ! - [test 1](|classes|Tree3R/examples/isInitiated_test_1.F90)
 !
-! See also: [[Tree3R_Class:TR_Initiate]]
+! See also: [[Tree3R_Class:obj_Initiate]]
 
 INTERFACE
-  MODULE ELEMENTAL FUNCTION TR_isInitiated(obj) RESULT(ans)
+  MODULE ELEMENTAL FUNCTION obj_isInitiated(obj) RESULT(ans)
     CLASS(Tree3R_), INTENT(IN) :: obj
     !! tree to check
     LOGICAL(LGT) :: ans
     !! true if the tree is initiated
-  END FUNCTION TR_isInitiated
+  END FUNCTION obj_isInitiated
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -257,17 +259,17 @@ END INTERFACE
 !
 ! - [test 1](|classes|Tree3R/examples/Display_test_1.F90)
 !
-! See also: [[Tree3R_Class:TR_Initiate]]
+! See also: [[Tree3R_Class:obj_Initiate]]
 
 INTERFACE
-  MODULE RECURSIVE SUBROUTINE TR_Display(obj, msg, unitno)
+  MODULE RECURSIVE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(Tree3R_), INTENT(IN) :: obj
     !! tree to print
     CHARACTER(LEN=*), INTENT(IN) :: msg
     !! title printed before the tree
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number to print to, optional
-  END SUBROUTINE TR_Display
+  END SUBROUTINE obj_Display
 END INTERFACE
 
 END MODULE Tree3R_Class
