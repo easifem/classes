@@ -28,28 +28,20 @@ MODULE PROCEDURE TR_Deallocate
   obj%leftCoeff = 0.0_DFP
   obj%rightCoeff = 0.0_DFP
 
+  ! obj%right is never owned: it points into the left subtree or to the
+  ! borrowed lastRight, so only nullify it
+  obj%right => NULL()
+
+  ! free the left child only if this node allocated it; a borrowed
+  ! lastLeft is only nullified
   IF (obj%isLeftOwned) THEN
-    ! obj%right points into the left subtree, so do not reset it twice
-    obj%right => NULL()
     IF (ASSOCIATED(obj%left)) THEN
       CALL obj%left%DEALLOCATE()
       DEALLOCATE (obj%left)
     END IF
-    obj%left => NULL()
-    obj%isLeftOwned = .FALSE.
-    RETURN
   END IF
-
-  IF( ASSOCIATED( obj%left ) ) THEN
-    CALL obj%left%Deallocate()
-    obj%left => NULL()
-  END IF
-  !!
-  IF( ASSOCIATED( obj%right ) ) THEN
-    CALL obj%right%Deallocate()
-    obj%right => NULL()
-  END IF
-  !!
+  obj%left => NULL()
+  obj%isLeftOwned = .FALSE.
 END PROCEDURE TR_Deallocate
 
 !----------------------------------------------------------------------------

@@ -61,7 +61,7 @@ TYPE :: Tree3R_
 CONTAINS
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => TR_Deallocate
-  !! Resets the node and its children
+  !! Resets the node and frees the children it owns
   FINAL :: TR_Final
   !! Resets the node when it goes out of scope
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => TR_Initiate
@@ -103,24 +103,28 @@ PUBLIC :: Tree3RPointer_
 ! Sets `n` and both coefficients of the node to zero.
 !
 ! If the node owns its left child (`n > 1`), it calls `Deallocate` on
-! the left child and frees it. The right child lies inside the left
-! subtree, so the node only nullifies the right pointer.
+! the left child and frees it.
 !
-! Else it calls `Deallocate` on the left and right children and
-! nullifies the pointers.
+! The node does not own its right child. The right child lies inside
+! the left subtree, or it is `lastRight`. The node only nullifies the
+! right pointer.
 !
 ! @note
-! The children include the nodes passed as `lastLeft` and `lastRight`
-! to `Initiate`. They are reset too.
+! The nodes passed as `lastLeft` and `lastRight` to `Initiate` are
+! borrowed. `Deallocate` only nullifies the pointers to them. It does
+! not change them, so they may go out of scope before the tree.
 ! @endnote
 !
 ! Changes:
 !
 ! - 2026-12-14: frees the left child that `Initiate` allocates.
+! - 2026-12-14: no longer resets `lastLeft` and `lastRight`.
 !
 ! Examples
 !
 ! - [test 1](|classes|Tree3R/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|Tree3R/examples/Deallocate_test_2.F90)
+!   borrowed leaves
 ! - [test 2](|classes|Tree3R/examples/Initiate_test_2.F90)
 !   with `n = 3`
 !
@@ -142,7 +146,8 @@ END INTERFACE
 ! summary: Finalizer of [[Tree3R_]].
 !
 ! The compiler calls it when a `Tree3R_` object goes out of scope. It
-! calls `Deallocate`.
+! calls `Deallocate`, which frees the owned nodes and leaves
+! `lastLeft` and `lastRight` unchanged.
 !
 ! See also: [[Tree3R_Class:TR_Deallocate]]
 
