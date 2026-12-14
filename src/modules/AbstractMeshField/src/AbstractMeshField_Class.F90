@@ -175,8 +175,10 @@ CONTAINS
   !! Initiate from Abstract materials and quadrature field
   PROCEDURE, PASS(obj) :: Initiate6 => obj_Initiate6
   !! Initiate from user function and quadrature field
+  PROCEDURE, PASS(obj) :: Initiate7 => obj_Initiate7
+  !! Initiate from the shape of the data of each element
   GENERIC, PUBLIC :: Initiate => Initiate1, Initiate2, Initiate3, &
-    Initiate4, Initiate5, Initiate6
+    Initiate4, Initiate5, Initiate6, Initiate7
   !! Generic initiate method
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: DEALLOCATE => &
     obj_Deallocate
@@ -202,6 +204,9 @@ CONTAINS
   !! Getting the value
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Get_ => obj_Get_
   !! Getting the value in FEVariable without allocation
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetElementValue_ => &
+    obj_GetElementValue_
+  !! Copy the values of an element into a rank-2 array
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IsInitiated => &
     obj_IsInitiated
   !! Returns true after an `Initiate` method has run
@@ -266,6 +271,9 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: CopyValue => &
     obj_CopyValue
   !! Copy the values of another field with the same blocks
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetElementValue => &
+    obj_SetElementValue
+  !! Copy a rank-2 array into the values of an element
 
   ! @InsertMethods
   PROCEDURE, NON_OVERRIDABLE, PASS(obj) :: Insert1 => obj_Insert1
@@ -484,6 +492,57 @@ INTERFACE AbstractMeshFieldInitiate
     CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
     !! mesh, the field keeps a pointer to it
   END SUBROUTINE obj_Initiate4
+END INTERFACE AbstractMeshFieldInitiate
+
+!----------------------------------------------------------------------------
+!                                                Initiate@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-01
+! summary: Initiate from the shape of the data of each element
+!
+! The shape of the data of element `iel` is `elemShape(:, iel)`. The
+! method builds the blocks of all elements at once. It allocates the sum
+! of the block sizes, so an element with less data takes less memory. A
+! block can be empty (a zero entry in its shape). All values are zero.
+!
+! Use [[obj_Set1]] or [[obj_SetElementValue]] to change the values
+! afterwards. Do not call `Insert`, because the blocks already exist.
+!
+! `SIZE(elemShape, 1)` is the length of the shape, see [[obj_Initiate4]].
+! `SIZE(elemShape, 2)` is the number of elements of the mesh, or 1 for a
+! constant field.
+!
+! Examples
+!
+! - [test 1](|classes|MeshField/examples/Initiate_test_7.F90)
+!
+! See also: [[obj_Initiate4]], [[obj_GetElementValue_]]
+
+INTERFACE AbstractMeshFieldInitiate
+  MODULE SUBROUTINE obj_Initiate7( &
+    obj, name, fieldType, engine, defineOn, varType, RANK, elemShape, mesh)
+    CLASS(AbstractMeshField_), INTENT(INOUT) :: obj
+    !! mesh field
+    CHARACTER(*), INTENT(IN) :: name
+    !! name of the field
+    INTEGER(I4B), INTENT(IN) :: fieldType
+    !! field type, normal or constant
+    CHARACTER(*), INTENT(IN) :: engine
+    !! engine
+    INTEGER(I4B), INTENT(IN) :: defineOn
+    !! define on Nodal or Quadrature
+    INTEGER(I4B), INTENT(IN) :: varType
+    !! how the field varies inside the element: constant, space, time,
+    !! `spaceTime`
+    INTEGER(I4B), INTENT(IN) :: RANK
+    !! rank of the field, scalar, vector, matrix
+    INTEGER(I4B), INTENT(IN) :: elemShape(:, :)
+    !! shape of the data of each element, `elemShape(totalShape, tSize)`
+    CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
+    !! mesh
+  END SUBROUTINE obj_Initiate7
 END INTERFACE AbstractMeshFieldInitiate
 
 !----------------------------------------------------------------------------
@@ -740,6 +799,50 @@ INTERFACE
     TYPE(FEVariable_), INTENT(INOUT) :: fevar
     !! initiated `FEVariable_` that receives the data of the element
   END SUBROUTINE obj_Get_
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                               GetElementValue_@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-01
+! summary: Copy the values of an element into a rank-2 array
+!
+! The field keeps the data of an element column-major, with the shape `s`
+! of the element. This method copies it into `ans(1:nrow, 1:ncol)` with
+! `nrow = s(1)` and `ncol` the product of the other entries of `s`. For a
+! vector field at quadrature points, `nrow` is the number of components
+! and `ncol` is the number of points. For a shape of length one,
+! `ncol = 1`. For an empty block `nrow` or `ncol` is zero.
+!
+! The method copies the values once, without a work `FEVariable_`. It
+! takes a local element number (`islocal = .TRUE.`) as the index of the
+! block, without a call to the mesh.
+!
+! Examples
+!
+! - [test 1](|classes|MeshField/examples/GetElementValue__test_1.F90)
+!
+! See also: [[obj_SetElementValue]], [[obj_Get_]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetElementValue_(obj, globalElement, islocal, ans, &
+                                         nrow, ncol)
+    CLASS(AbstractMeshField_), INTENT(IN) :: obj
+    !! mesh field
+    INTEGER(I4B), INTENT(IN) :: globalElement
+    !! element number, local if `islocal` is true
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
+    !! if true, `globalElement` is a local element number
+    REAL(DFP), INTENT(INOUT) :: ans(:, :)
+    !! values of the element in `ans(1:nrow, 1:ncol)`; the caller allocates
+    !! it
+    INTEGER(I4B), INTENT(OUT) :: nrow
+    !! first entry of the shape of the element
+    INTEGER(I4B), INTENT(OUT) :: ncol
+    !! product of the other entries of the shape
+  END SUBROUTINE obj_GetElementValue_
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1788,6 +1891,42 @@ INTERFACE
     CLASS(AbstractMeshField_), INTENT(IN) :: obj2
     !! mesh field to copy from, with the same blocks as `obj`
   END SUBROUTINE obj_CopyValue
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                SetElementValue@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-01
+! summary: Copy a rank-2 array into the values of an element
+!
+! The counterpart of [[obj_GetElementValue_]]. The array
+! `val(1:nrow, 1:ncol)` holds the data of the element in the same layout.
+! Here `nrow` is the first entry of the shape of the element, and `ncol`
+! the product of the other entries. The method reads `val(1:nrow, 1:ncol)`,
+! and `val` can be larger than the block.
+!
+! The block of the element must exist (from `Insert` or [[obj_Initiate7]]).
+! The method changes its values and keeps its shape and its place.
+!
+! Examples
+!
+! - [test 1](|classes|MeshField/examples/SetElementValue_test_1.F90)
+!
+! See also: [[obj_GetElementValue_]], [[obj_Set1]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetElementValue(obj, globalElement, islocal, val)
+    CLASS(AbstractMeshField_), INTENT(INOUT) :: obj
+    !! mesh field
+    INTEGER(I4B), INTENT(IN) :: globalElement
+    !! element number, local if `islocal` is true
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
+    !! if true, `globalElement` is a local element number
+    REAL(DFP), INTENT(IN) :: val(:, :)
+    !! values of the element in `val(1:nrow, 1:ncol)`
+  END SUBROUTINE obj_SetElementValue
 END INTERFACE
 
 !----------------------------------------------------------------------------

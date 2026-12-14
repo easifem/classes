@@ -42,8 +42,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-iel = obj%mesh%GetLocalElemNumber(globalelement=globalElement, &
-                                  islocal=islocal)
+iel = ElementIndex(obj, globalElement, islocal)
 
 SELECT CASE (obj%rank)
 
@@ -174,12 +173,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-IF (obj%fieldType .EQ. TypeField%constant) THEN
-  iel = 1
-ELSE
-  iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
-                                    islocal=islocal)
-END IF
+iel = ElementIndex(obj, globalElement, islocal)
 
 a = obj%indxVal(iel)
 b = obj%indxVal(iel + 1)
@@ -218,7 +212,6 @@ MODULE PROCEDURE obj_Get_
 CHARACTER(*), PARAMETER :: myName = "obj_Get_()"
 #endif
 INTEGER(I4B) :: iel, ii, a, b
-LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -243,13 +236,7 @@ CALL AssertError2(fevar%rank, obj%rank, myName, &
                   "a=fevar%rank, b=obj%rank")
 #endif
 
-isok = obj%fieldType .EQ. TypeField%constant
-IF (isok) THEN
-  iel = 1
-ELSE
-  iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
-                                    islocal=islocal)
-END IF
+iel = ElementIndex(obj, globalElement, islocal)
 
 a = obj%indxVal(iel)
 b = obj%indxVal(iel + 1)
@@ -278,6 +265,35 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Get_
+
+!----------------------------------------------------------------------------
+!                                                            GetElementValue_
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetElementValue_
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetElementValue_()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: iel, a, ii, jj
+
+iel = ElementIndex(obj, globalElement, islocal)
+CALL ElementBlockShape(obj, iel, nrow, ncol)
+
+#ifdef DEBUG_VER
+isok = SIZE(ans, 1) .GE. nrow .AND. SIZE(ans, 2) .GE. ncol
+CALL AssertError1(isok, myName, "ans is smaller than the block.")
+#endif
+
+a = obj%indxVal(iel) - 1
+DO jj = 1, ncol
+  DO ii = 1, nrow
+    ans(ii, jj) = obj%val(a + ii)
+  END DO
+  a = a + nrow
+END DO
+END PROCEDURE obj_GetElementValue_
 
 !----------------------------------------------------------------------------
 !                                              ScalarMeshFieldGetShapeAndSize
@@ -713,13 +729,7 @@ CALL AssertError1(isok, myName, &
                   "obj%varType is not space.")
 #endif
 
-isok = obj%fieldType .EQ. TypeField%constant
-IF (isok) THEN
-  iel = 1
-ELSE
-  iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
-                                    islocal=islocal)
-END IF
+iel = ElementIndex(obj, globalElement, islocal)
 
 a = obj%indxShape(iel)
 b = obj%indxShape(iel + 1) - 1
@@ -776,13 +786,7 @@ CALL AssertError1(isok, myName, &
                   "obj%varType is not space.")
 #endif
 
-isok = obj%fieldType .EQ. TypeField%constant
-IF (isok) THEN
-  iel = 1
-ELSE
-  iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
-                                    islocal=islocal)
-END IF
+iel = ElementIndex(obj, globalElement, islocal)
 
 #ifdef DEBUG_VER
 a = obj%indxShape(iel)
@@ -835,13 +839,7 @@ CALL AssertError1(isok, myName, &
                   "obj%varType is not Constant.")
 #endif
 
-isok = obj%fieldType .EQ. TypeField%constant
-IF (isok) THEN
-  iel = 1
-ELSE
-  iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
-                                    islocal=islocal)
-END IF
+iel = ElementIndex(obj, globalElement, islocal)
 
 #ifdef DEBUG_VER
 a = obj%indxShape(iel)
@@ -988,7 +986,6 @@ MODULE PROCEDURE obj_GetShape
 CHARACTER(*), PARAMETER :: myName = "obj_GetShape()"
 #endif
 
-LOGICAL(LGT) :: isok
 INTEGER(I4B) :: iel, ii
 
 #ifdef DEBUG_VER
@@ -999,13 +996,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #ifdef DEBUG_VER
 #endif
 
-isok = obj%fieldType .EQ. TypeField%constant
-IF (isok) THEN
-  iel = 1
-ELSE
-  iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
-                                    islocal=islocal)
-END IF
+iel = ElementIndex(obj, globalElement, islocal)
 
 tsize = 0
 DO ii = obj%indxShape(iel), obj%indxShape(iel + 1) - 1
@@ -1024,5 +1015,7 @@ END PROCEDURE obj_GetShape
 !----------------------------------------------------------------------------
 
 #include "../../include/errors.F90"
+#include "./include/ElementIndex.F90"
+#include "./include/ElementBlockShape.F90"
 
 END SUBMODULE GetMethods

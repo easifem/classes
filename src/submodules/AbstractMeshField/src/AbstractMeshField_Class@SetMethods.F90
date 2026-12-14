@@ -119,11 +119,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-iel = 1
-isok = obj%fieldType .EQ. typefield%Constant
-IF (.NOT. isok) iel = obj%mesh%GetLocalElemNumber( &
-                      globalElement=globalElement, &
-                      islocal=islocal)
+iel = ElementIndex(obj, globalElement, islocal)
 
 tsize = FEVariable_SIZE(fevar)
 tshape = GetTotalRow(rank=obj%rank, varType=obj%varType)
@@ -184,14 +180,15 @@ telem = mesh%GetTotalElements()
 
 nns = mesh%GetMaxNNE()
 nsd = mesh%GetNSD()
-ALLOCATE (nptrs(nns), xij(nsd, nns))
+! GetNodeCoord writes 3 coordinates per node, also in 2D
+ALLOCATE (nptrs(nns), xij(math%three_i, nns))
 
 DO iel = 1, telem
   CALL mesh%GetConnectivity_(globalElement=iel, islocal=math%yes, &
                              ans=nptrs, tsize=tsize)
 
   CALL mesh%GetNodeCoord( &
-    nodeCoord=xij(1:nsd, 1:tsize), nrow=nrow, &
+    nodeCoord=xij(1:math%three_i, 1:tsize), nrow=nrow, &
     ncol=ncol, globalNode=nptrs(1:tsize), islocal=math%no)
 
   CALL func%Get(fevar=fevar, xij=xij(1:nsd, 1:tsize), times=times)
@@ -332,14 +329,15 @@ mesh => obj%mesh
 nns = mesh%GetMaxNNE()
 nsd = mesh%GetNSD()
 
-ALLOCATE (nptrs(nns), xij(nsd, nns))
+! GetNodeCoord writes 3 coordinates per node, also in 2D
+ALLOCATE (nptrs(nns), xij(math%three_i, nns))
 
 iel = mesh%GetLocalElemNumber(globalElement=globalElement, islocal=islocal)
 
 CALL mesh%GetConnectivity_(globalElement=iel, islocal=math%yes, ans=nptrs, &
                            tsize=tsize)
 
-CALL mesh%GetNodeCoord(nodeCoord=xij(1:nsd, 1:tsize), nrow=nrow, &
+CALL mesh%GetNodeCoord(nodeCoord=xij(1:math%three_i, 1:tsize), nrow=nrow, &
                        ncol=ncol, globalNode=nptrs(1:tsize), islocal=math%no)
 
 CALL func%Get(fevar=fevar, xij=xij(1:nsd, 1:tsize), times=times)
@@ -521,10 +519,41 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_CopyValue
 
 !----------------------------------------------------------------------------
+!                                                             SetElementValue
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetElementValue
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetElementValue()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: iel, a, ii, jj, nrow, ncol
+
+iel = ElementIndex(obj, globalElement, islocal)
+CALL ElementBlockShape(obj, iel, nrow, ncol)
+
+#ifdef DEBUG_VER
+isok = SIZE(val, 1) .GE. nrow .AND. SIZE(val, 2) .GE. ncol
+CALL AssertError1(isok, myName, "val is smaller than the block.")
+#endif
+
+a = obj%indxVal(iel) - 1
+DO jj = 1, ncol
+  DO ii = 1, nrow
+    obj%val(a + ii) = val(ii, jj)
+  END DO
+  a = a + nrow
+END DO
+END PROCEDURE obj_SetElementValue
+
+!----------------------------------------------------------------------------
 !                                                             Include Errors
 !----------------------------------------------------------------------------
 
 #include "../../include/errors.F90"
 #include "./include/GetTotalRow.F90"
+#include "./include/ElementIndex.F90"
+#include "./include/ElementBlockShape.F90"
 
 END SUBMODULE SetMethods

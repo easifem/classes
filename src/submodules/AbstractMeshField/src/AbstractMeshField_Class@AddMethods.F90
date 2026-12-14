@@ -29,18 +29,16 @@ CONTAINS
 !                                                             MasterAdd
 !----------------------------------------------------------------------------
 
-SUBROUTINE MasterAdd(val, indxVal, add_val, indx, tsize, scale)
+SUBROUTINE MasterAdd(val, indxVal, add_val, indx, scale)
   REAL(DFP), INTENT(INOUT) :: val(:)
-  INTEGER(I4B), INTENT(INOUT) :: indxVal(:)
+  INTEGER(I4B), INTENT(IN) :: indxVal(:)
   REAL(DFP), INTENT(IN) :: add_val(:)
   INTEGER(I4B), INTENT(IN) :: indx
-  INTEGER(I4B), INTENT(IN) :: tsize
   REAL(DFP), INTENT(IN) :: scale
 
   INTEGER(I4B) :: ii
 
-  indxVal(indx + 1) = indxVal(indx) + tsize
-
+  ! the block of the element keeps its place and size
   DO ii = indxVal(indx), indxVal(indx + 1) - 1
     val(ii) = val(ii) + scale * add_val(ii - indxVal(indx) + 1)
   END DO
@@ -57,22 +55,27 @@ CHARACTER(*), PARAMETER :: myName = "obj_Add1()"
 #endif
 
 INTEGER(I4B) :: iel, tsize
+#ifdef DEBUG_VER
 LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-iel = 1
-isok = obj%fieldType .EQ. typefield%constant
-IF (.NOT. isok) iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
-                                                  islocal=islocal)
+iel = ElementIndex(obj, globalElement, islocal)
 
 tsize = FEVariable_Size(fevar)
 
+#ifdef DEBUG_VER
+isok = tsize .EQ. obj%indxVal(iel + 1) - obj%indxVal(iel)
+CALL AssertError1(isok, myName, "the size of fevar should be the "// &
+                  "size of the block of the element.")
+#endif
+
 CALL MasterAdd(val=obj%val, indxVal=obj%indxVal, add_val=fevar%val, &
-               scale=scale, indx=iel, tsize=tsize)
+               scale=scale, indx=iel)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -89,19 +92,26 @@ MODULE PROCEDURE obj_Add2
 CHARACTER(*), PARAMETER :: myName = "obj_Add2()"
 #endif
 
-INTEGER(I4B) :: iel, telem, tsize
+INTEGER(I4B) :: iel
+
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-telem = obj%mesh%GetTotalElements()
-tsize = FEVariable_Size(fevar)
+DO iel = 1, obj%tSize
+#ifdef DEBUG_VER
+  isok = FEVariable_Size(fevar) .EQ. obj%indxVal(iel + 1) - obj%indxVal(iel)
+  CALL AssertError1(isok, myName, "the size of fevar should be the "// &
+                    "size of the block of each element.")
+#endif
 
-DO iel = 1, telem
   CALL MasterAdd(val=obj%val, indxVal=obj%indxVal, add_val=fevar%val, &
-                 scale=scale, indx=iel, tsize=tsize)
+                 scale=scale, indx=iel)
 END DO
 
 #ifdef DEBUG_VER
@@ -112,7 +122,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_Add2
 
 !----------------------------------------------------------------------------
-!
+!                                                               Include Error
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
+
+!----------------------------------------------------------------------------
+!                                                                ElementIndex
+!----------------------------------------------------------------------------
+
+#include "./include/ElementIndex.F90"
 
 END SUBMODULE AddMethods

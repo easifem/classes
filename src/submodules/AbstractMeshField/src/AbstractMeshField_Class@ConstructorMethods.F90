@@ -175,7 +175,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_Initiate3()"
 #endif
 
 INTEGER(I4B) :: rank, nns, varType, fieldType, &
-                spaceCompo, dims(2), s(4), tsize, rank
+                spaceCompo, dims(2), s(4), tsize
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -276,6 +276,75 @@ END PROCEDURE obj_Initiate4
 !                                                                   Initiate
 !----------------------------------------------------------------------------
 
+MODULE PROCEDURE obj_Initiate7
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate7()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: iel, nshape
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%DEALLOCATE()
+obj%isInit = math%yes
+obj%fieldType = fieldType
+obj%name = name
+obj%engine = engine
+obj%defineOn = defineOn
+obj%varType = varType
+obj%rank = rank
+nshape = SIZE(elemShape, 1)
+obj%totalShape = nshape
+
+IF (obj%fieldType .EQ. typefield%constant) THEN
+  obj%tSize = 1
+ELSE
+  obj%tSize = mesh%GetTotalElements()
+END IF
+
+#ifdef DEBUG_VER
+CALL AssertError3(nshape, fevaropt%maxRank, myName, &
+                  "a=SIZE(elemShape, 1), b=fevaropt%maxRank")
+isok = SIZE(elemShape, 2) .EQ. obj%tSize
+CALL AssertError1(isok, myName, "SIZE(elemShape, 2) should be the "// &
+                  "number of elements, or 1 for a constant field.")
+isok = ALL(elemShape(:, 1:obj%tSize) .GE. 0)
+CALL AssertError1(isok, myName, "elemShape should not be negative.")
+#endif
+
+obj%maxShape(1:nshape) = MAXVAL(elemShape(:, 1:obj%tSize), DIM=2)
+
+CALL Reallocate(obj%indxVal, obj%tSize + 1)
+CALL Reallocate(obj%indxShape, obj%tSize + 1)
+CALL Reallocate(obj%ss, nshape * obj%tSize)
+
+obj%indxVal(1) = 1
+obj%indxShape(1) = 1
+DO iel = 1, obj%tSize
+  obj%indxVal(iel + 1) = obj%indxVal(iel) + PRODUCT(elemShape(:, iel))
+  obj%indxShape(iel + 1) = obj%indxShape(iel) + nshape
+  obj%ss(obj%indxShape(iel):obj%indxShape(iel + 1) - 1) = elemShape(:, iel)
+END DO
+
+ALLOCATE (obj%val(obj%indxVal(obj%tSize + 1) - 1))
+obj%val = math%zero
+
+obj%mesh => mesh
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate7
+
+!----------------------------------------------------------------------------
+!                                                                   Initiate
+!----------------------------------------------------------------------------
+
 MODULE PROCEDURE obj_Initiate5
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate5()"
@@ -323,7 +392,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_Initiate6()"
 #endif
 
 INTEGER(I4B) :: rank, nns, varType, fieldType, &
-                spaceCompo, dims(2), s(4), tsize, rank
+                spaceCompo, dims(2), s(4), tsize
 CLASS(AbstractMesh_), POINTER :: mesh
 
 #ifdef DEBUG_VER
