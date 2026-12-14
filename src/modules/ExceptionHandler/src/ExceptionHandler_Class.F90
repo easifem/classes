@@ -86,6 +86,19 @@ PUBLIC :: exceptionMessage
 ! - Stop on error: [[setStopOnError]] and [[isStopOnError]].
 ! - Surrogate: [[addSurrogate]] and [[getSurrogate]].
 ! - Other: [[reset]] and [[getLastMessage]].
+!
+! You can declare your own handlers of this type, for example to use
+! them as surrogates or to copy one into another with `=`.
+!
+! Examples
+!
+! - [test 1](|classes|ExceptionHandler/examples/AddSurrogate_test_1.F90)
+!
+! Changes:
+!
+! - 2026-12-14: the type is public. Before, code outside the module
+!   could not declare a handler, so the surrogate methods and the
+!   assignment could not be used.
 
 TYPE :: ExceptionHandler_
   LOGICAL(LGT), PRIVATE :: stopOnError = .TRUE.
@@ -193,7 +206,7 @@ CONTAINS
     !! raises a FATAL ERROR exception and stops the program
 END TYPE ExceptionHandler_
 
-! PUBLIC :: ExceptionHandler_
+PUBLIC :: ExceptionHandler_
 
 TYPE(ExceptionHandler_), PARAMETER, PUBLIC :: TypeExceptionHandler =&
   & ExceptionHandler_()
@@ -215,6 +228,8 @@ TYPE ExceptionHandlerPointer_
   CLASS(ExceptionHandler_), POINTER :: Ptr => NULL()
     !! pointer to a handler
 END TYPE ExceptionHandlerPointer_
+
+PUBLIC :: ExceptionHandlerPointer_
 
 INTERFACE ASSIGNMENT(=)
   MODULE PROCEDURE obj_assign_obj
@@ -372,6 +387,10 @@ END INTERFACE
 ! If `obj2` has a surrogate of its own, `obj` points to that surrogate
 ! instead.
 !
+! Examples
+!
+! - [test 1](|classes|ExceptionHandler/examples/AddSurrogate_test_1.F90)
+!
 ! See also: [[getSurrogate]], [[copyFromSurrogate]]
 
 INTERFACE
@@ -392,6 +411,10 @@ END INTERFACE
 ! summary: Returns a pointer to the surrogate of `obj`
 !
 ! If `obj` has no surrogate, `obj2` is not associated on return.
+!
+! Examples
+!
+! - [test 1](|classes|ExceptionHandler/examples/AddSurrogate_test_1.F90)
 !
 ! See also: [[addSurrogate]]
 
