@@ -337,6 +337,8 @@ SUBROUTINE GetMatrixValue1(table, key, VALUE, origin, stat, isFound, &
   END IF
 
   ! The following code will be executed when array is associated.
+  ! An empty toml array (key = []) is found and gives nrow = ncol = 0.
+  isFound = math%yes
   nrow = toml_len(array)
   DO ii = 1, nrow
     row_array => NULL()
@@ -354,7 +356,6 @@ SUBROUTINE GetMatrixValue1(table, key, VALUE, origin, stat, isFound, &
 
     IF (ii .EQ. 1) THEN
       ncol = temp_ncol
-      isFound = math%yes
     ELSE
 
 #ifdef DEBUG_VER

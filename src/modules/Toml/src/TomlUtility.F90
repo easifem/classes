@@ -345,6 +345,7 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! In a text file, lines that start with `#` are comments. The remaining
@@ -407,7 +408,8 @@ END INTERFACE GetValue
 ! If no source works, the routine sets `isFound` to false. Then `nrow`
 ! and `ncol` are zero.
 !
-! All rows of a toml array must have the same length.
+! All rows of a toml array must have the same length. An empty array,
+! `key = []`, is found and gives `nrow = ncol = 0`.
 !
 ! In a text file, lines that start with `#` are comments. The remaining
 ! lines are the rows of the matrix.
@@ -610,6 +612,7 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! In a text file, lines that start with `#` are comments. The remaining
@@ -677,7 +680,8 @@ END INTERFACE GetValue
 ! If no source works, the routine sets `isFound` to false. Then `nrow`
 ! and `ncol` are zero.
 !
-! All rows of a toml array must have the same length.
+! All rows of a toml array must have the same length. An empty array,
+! `key = []`, is found and gives `nrow = ncol = 0`.
 !
 ! In a text file, lines that start with `#` are comments. The remaining
 ! lines are the rows of the matrix.
@@ -892,6 +896,7 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! In a text file, lines that start with `#` are comments. The remaining
@@ -912,6 +917,8 @@ END INTERFACE GetValue_
 !   reads all sources and a missing key
 ! - [test 5](|classes|Toml/examples/GetValue_test_5.F90)
 !   reads a csv version 1 file with three columns
+! - [test 7](|classes|Toml/examples/GetValue_test_7.F90)
+!   reads an empty toml array
 !
 ! See also: [[GetValue_Int32_r2_static]]
 
@@ -961,7 +968,8 @@ END INTERFACE GetValue
 ! If no source works, the routine sets `isFound` to false. Then `nrow`
 ! and `ncol` are zero.
 !
-! All rows of a toml array must have the same length.
+! All rows of a toml array must have the same length. An empty array,
+! `key = []`, is found and gives `nrow = ncol = 0`.
 !
 ! In a text file, lines that start with `#` are comments. The remaining
 ! lines are the rows of the matrix.
@@ -983,6 +991,8 @@ END INTERFACE GetValue
 !   reads a text file
 ! - [test 5](|classes|Toml/examples/GetValue__test_5.F90)
 !   reads a csv version 1 file with three columns
+! - [test 7](|classes|Toml/examples/GetValue_test_7.F90)
+!   reads an empty toml array
 !
 ! See also: [[GetValue_Int32_r2]]
 
@@ -1173,6 +1183,7 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! In a text file, lines that start with `#` are comments. The remaining
@@ -1235,7 +1246,8 @@ END INTERFACE GetValue
 ! If no source works, the routine sets `isFound` to false. Then `nrow`
 ! and `ncol` are zero.
 !
-! All rows of a toml array must have the same length.
+! All rows of a toml array must have the same length. An empty array,
+! `key = []`, is found and gives `nrow = ncol = 0`.
 !
 ! In a text file, lines that start with `#` are comments. The remaining
 ! lines are the rows of the matrix.
@@ -1439,6 +1451,7 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! In a text file, lines that start with `#` are comments. The remaining
@@ -1501,7 +1514,8 @@ END INTERFACE GetValue
 ! If no source works, the routine sets `isFound` to false. Then `nrow`
 ! and `ncol` are zero.
 !
-! All rows of a toml array must have the same length.
+! All rows of a toml array must have the same length. An empty array,
+! `key = []`, is found and gives `nrow = ncol = 0`.
 !
 ! In a text file, lines that start with `#` are comments. The remaining
 ! lines are the rows of the matrix.
@@ -1715,6 +1729,7 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! In a text file, lines that start with `#` are comments. The remaining
@@ -1990,12 +2005,15 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 4](|classes|Toml/examples/GetValue_test_4.F90)
 !   reads a toml array and a single string
+! - [test 7](|classes|Toml/examples/GetValue_test_7.F90)
+!   reads an empty toml array
 !
 ! See also: [[GetValue_String_r2_static]]
 
@@ -2047,12 +2065,15 @@ END INTERFACE GetValue
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives `nrow = ncol = 0`.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 3](|classes|Toml/examples/GetValue__test_3.F90)
 !   reads a toml array of rows, a single string and a missing key
+! - [test 7](|classes|Toml/examples/GetValue_test_7.F90)
+!   reads an empty toml array
 !
 ! See also: [[GetValue_String_r2]]
 
