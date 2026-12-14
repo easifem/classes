@@ -162,10 +162,12 @@ CONTAINS
   !! Remove a value
   GENERIC, PUBLIC :: Remove => Remove_1, Remove_2
   !! Remove a node or a value
+#ifdef Binary_Tree_Activate_SetID_Method
   PROCEDURE, PUBLIC, PASS(obj) :: SetID => obj_SetID
   !! Number the values in sorted order
-  !! This works when `Binary_Tree_Activate_SetID_Method` is defined.
-  !! Then `TreeData_SetID` is called for each value.
+  !! This binding exists only when `Binary_Tree_Activate_SetID_Method`
+  !! is defined. Then `TreeData_SetID` is called for each value.
+#endif
 
 END TYPE Binary_Tree_Type_Name
 
@@ -1475,6 +1477,8 @@ SUBROUTINE TreeNodeRemove(obj, z)
   y => NULL()
 END SUBROUTINE TreeNodeRemove
 
+#ifdef Binary_Tree_Activate_SetID_Method
+
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
@@ -1488,11 +1492,16 @@ END SUBROUTINE TreeNodeRemove
 ! It does nothing if the tree is empty.
 !
 ! @note
-! The ids are set only if the macro `Binary_Tree_Activate_SetID_Method`
-! is defined.
+! This routine and the `SetID` binding exist only if the macro
+! `Binary_Tree_Activate_SetID_Method` is defined.
 ! Then `TreeData_SetID` must exist for the value type.
-! Otherwise this routine changes nothing.
+! Without the macro, a call to `SetID` does not compile.
 ! @endnote
+!
+! Changes:
+!
+! - 2026-12-14: The binding is compiled only with the macro.
+!   Before, it was a silent no-op without the macro.
 
 SUBROUTINE obj_SetID(obj)
   CLASS(Binary_Tree_Type_Name), INTENT(INOUT) :: obj
@@ -1511,12 +1520,12 @@ RECURSIVE SUBROUTINE TreeNode_SetID(obj, id)
   TYPE(TreeNode_), POINTER, INTENT(INOUT) :: obj
   INTEGER(I4B), INTENT(INOUT) :: id
 
-#ifdef Binary_Tree_Activate_SetID_Method
   IF (.NOT. ASSOCIATED(obj)) RETURN
   IF (ASSOCIATED(obj%left)) CALL TreeNode_SetID(obj%left, id)
   id = id + 1
   CALL TreeData_SetID(obj%VALUE, id)
   IF (ASSOCIATED(obj%right)) CALL TreeNode_SetID(obj%right, id)
-#endif
 
 END SUBROUTINE TreeNode_SetID
+
+#endif
