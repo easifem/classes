@@ -16,13 +16,12 @@
 !
 
 MODULE AbstractVector_Class
-USE GlobalData
-USE BaseType
-USE ExceptionHandler_Class, ONLY: e
 USE FPL, ONLY: ParameterList_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 PRIVATE
-CHARACTER(LEN=*), PARAMETER :: modName = "AbstractVector_Class"
 
 !----------------------------------------------------------------------------
 !                                                           AbstractVector_
