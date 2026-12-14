@@ -18,14 +18,14 @@
 SUBMODULE(Vector_Class) SetMethods
 USE Display_Method, ONLY: ToString
 USE DOF_Method, ONLY: OPERATOR(.tDOF.)
-USE DOF_Method, ONLY: Set
+USE DOF_Method, ONLY: DOF_Set => Set
 USE GlobalData, ONLY: DOFToNodes
 USE GlobalData, ONLY: FMT_DOF
 USE GlobalData, ONLY: FMT_NODES
 USE GlobalData, ONLY: LGT
 USE GlobalData, ONLY: NodesToDOF
 USE GlobalData, ONLY: NONE
-USE RealVector_Method, ONLY: Set
+USE RealVector_Method, ONLY: RealVector_Set => Set
 
 IMPLICIT NONE
 
@@ -65,7 +65,7 @@ IF (.NOT. isok) THEN
 END IF
 #endif
 
-CALL Set(obj%realVec, nodenum=[nodenum], VALUE=[VALUE])
+CALL RealVector_Set(obj%realVec, nodenum=[nodenum], VALUE=[VALUE])
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -98,7 +98,7 @@ IF (.NOT. isok) THEN
 END IF
 #endif
 
-CALL Set(obj%realVec, VALUE=VALUE)
+CALL RealVector_Set(obj%realVec, VALUE=VALUE)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -137,7 +137,7 @@ IF (.NOT. isok) THEN
 END IF
 #endif
 
-CALL Set(obj%realVec, VALUE=VALUE)
+CALL RealVector_Set(obj%realVec, VALUE=VALUE)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -175,7 +175,7 @@ IF (.NOT. isok) THEN
 END IF
 #endif
 
-CALL Set(obj%realVec, nodenum=nodenum, VALUE=VALUE)
+CALL RealVector_Set(obj%realVec, nodenum=nodenum, VALUE=VALUE)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -214,8 +214,8 @@ IF (.NOT. isok) THEN
 END IF
 #endif
 
-CALL Set(obj%realVec, istart=istart, iend=iend, stride=stride, &
-         VALUE=VALUE)
+CALL RealVector_Set(obj%realVec, istart=istart, iend=iend, &
+                    stride=stride, VALUE=VALUE)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -263,8 +263,8 @@ IF (.NOT. isok) THEN
 END IF
 #endif
 
-CALL Set(obj%realVec, istart=istart, iend=iend, stride=stride, &
-         VALUE=VALUE)
+CALL RealVector_Set(obj%realVec, istart=istart, iend=iend, &
+                    stride=stride, VALUE=VALUE)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -328,18 +328,18 @@ IF (PRESENT(dofs)) THEN
         localValue(jj) = VALUE(kk)
       END DO
     END IF
-    CALL Set(vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
-             VALUE=localValue, idof=dofs(ii))
+    CALL DOF_Set(vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
+                 VALUE=localValue, idof=dofs(ii))
   END DO
 ELSE
   IF (storageFMT .EQ. obj%dof%storageFMT) THEN
-    CALL Set(vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
+    CALL DOF_Set(vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
              VALUE=VALUE, conversion=[NONE])
   ELSE IF (storageFMT .EQ. FMT_NODES) THEN
-    CALL Set(vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
+    CALL DOF_Set(vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
              VALUE=VALUE, conversion=[NodesToDOF])
   ELSE
-    CALL Set(vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
+    CALL DOF_Set(vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
              VALUE=VALUE, conversion=[DOFToNodes])
   END IF
 END IF

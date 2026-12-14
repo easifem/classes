@@ -16,12 +16,12 @@
 !
 
 SUBMODULE(Vector_Class) ConstructorMethods
-USE DOF_Method, ONLY: DEALLOCATE
-USE DOF_Method, ONLY: Initiate
+USE DOF_Method, ONLY: DOF_Deallocate => DEALLOCATE
+USE DOF_Method, ONLY: DOF_Initiate => Initiate
 USE GlobalData, ONLY: FMT_DOF
 USE ReallocateUtility, ONLY: Reallocate
-USE RealVector_Method, ONLY: DEALLOCATE
-USE RealVector_Method, ONLY: Initiate
+USE RealVector_Method, ONLY: RealVector_Deallocate => DEALLOCATE
+USE RealVector_Method, ONLY: RealVector_Initiate => Initiate
 USE RealVector_Method, ONLY: SIZE
 USE String_Class, ONLY: ADJUSTL
 USE String_Class, ONLY: LEN_TRIM
@@ -176,11 +176,11 @@ ELSE
   storageFMT = FMT_DOF
 END IF
 
-CALL Initiate(obj=obj%dof, tNodes=tNodes, names=names_char, &
-              spaceCompo=spaceCompo, timeCompo=timeCompo, &
-              storageFMT=storageFMT)
+CALL DOF_Initiate(obj=obj%dof, tNodes=tNodes, names=names_char, &
+                  spaceCompo=spaceCompo, timeCompo=timeCompo, &
+                  storageFMT=storageFMT)
 
-CALL Initiate(obj%realVec, obj%dof)
+CALL RealVector_Initiate(obj%realVec, obj%dof)
 
 obj%isInitiated = .TRUE.
 obj%tSize = SIZE(obj%realVec)
@@ -216,8 +216,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 obj%tSize = 0_I4B
 obj%isInitiated = .FALSE.
-CALL DEALLOCATE (obj%realvec)
-CALL DEALLOCATE (obj%dof)
+CALL RealVector_Deallocate(obj%realvec)
+CALL DOF_Deallocate(obj%dof)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

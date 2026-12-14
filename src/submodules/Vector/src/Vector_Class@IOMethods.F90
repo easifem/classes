@@ -17,10 +17,10 @@
 
 SUBMODULE(Vector_Class) IOMethods
 USE Display_Method, ONLY: Display
-USE DOF_Method, ONLY: Display
+USE DOF_Method, ONLY: DOF_Display => Display
 USE GlobalData, ONLY: stdout
 USE InputUtility, ONLY: Input
-USE RealVector_Method, ONLY: Display
+USE RealVector_Method, ONLY: RealVector_Display => Display
 
 IMPLICIT NONE
 
@@ -53,8 +53,8 @@ ELSE
   WRITE (unitNo0, "(A)") "# isInitiated : FALSE"
 END IF
 CALL Display(obj%tSize, "# tSize : ", unitNo=unitNo0)
-CALL Display(obj%realVec, "# realVec : ", unitNo=unitNo0)
-CALL Display(obj%dof, "# dof : ", unitNo=unitNo0)
+CALL RealVector_Display(obj%realVec, "# realVec : ", unitNo=unitNo0)
+CALL DOF_Display(obj%dof, "# dof : ", unitNo=unitNo0)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
