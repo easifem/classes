@@ -67,8 +67,6 @@ PROGRAM main
   END BLOCK
 
   ! Test 4: remove the last value, then insert again
-  ! Known bug: removing the last value nullifies the root, so the
-  ! next Insert does nothing.
   BLOCK
     TYPE(IntTreeData_), POINTER :: p
 

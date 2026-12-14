@@ -1257,6 +1257,8 @@ END SUBROUTINE TreeNodeTransplant
 ! This routine takes the node of `z` out of `obj`.
 ! The size of `obj` decreases by one.
 ! It does nothing if `obj` or `z` is empty.
+! If the last node is removed, `obj` gets a new empty sentinel node.
+! The tree stays usable, so later calls to `Insert` work.
 !
 ! @note
 ! This routine does not release `z`.
@@ -1281,6 +1283,10 @@ SUBROUTINE obj_Remove_1(obj, z)
 
   CALL TreeNodeRemove(obj%sentinel, z%sentinel)
   obj%tsize = obj%tsize - 1
+
+  ! The last node was removed: keep an empty sentinel, so that
+  ! later calls to Insert still work.
+  IF (.NOT. ASSOCIATED(obj%sentinel)) ALLOCATE (obj%sentinel)
 END SUBROUTINE obj_Remove_1
 
 !----------------------------------------------------------------------------
