@@ -57,6 +57,7 @@ TYPE(String) :: myname
 TYPE(String) :: msg
 TYPE(String), ALLOCATABLE :: substr(:)
 INTEGER(I4B) :: ioerr1, ioerr2, prefixLen, ii, nn
+CHARACTER(256) :: ioMsg
 !> main
 prefix = TRIM(mesg); myname = ""; modname = ""; msg = ""
 IF (prefix%nmatchstr(":") .GT. 0) THEN
@@ -146,20 +147,21 @@ END IF
 
 !Write to the log file
 IF (isLogActive) THEN
-  WRITE (logUnit, '(a)', IOSTAT=ioerr1) prefix%chars()
-  FLUSH (logUnit)
+  ioMsg = ""
+  WRITE (logUnit, '(a)', IOSTAT=ioerr1, IOMSG=ioMsg) prefix%chars()
+  FLUSH (logUnit, IOSTAT=ioerr2, IOMSG=ioMsg)
   !Additional error message if problem writing to log file
   IF (ioerr1 .NE. 0 .OR. ioerr2 .NE. 0) THEN
     IF (isQuiet) THEN
-      msg = '[❎ ERROR ⛔]'//CHAR_LF//"Problem writing to logfile"//CHAR_LF// &
-            "Original message follows: "//CHAR_LF
+      msg = '[❎ ERROR ⛔]'//CHAR_LF//"Problem writing to logfile: "// &
+            TRIM(ioMsg)//CHAR_LF//"Original message follows: "//CHAR_LF
       prefix = msg//CHAR_LF//prefix//CHAR_LF
       WRITE (stderr, "(a)") prefix%chars()
       FLUSH (stderr)
     ELSE
       !Message was already printed.
       WRITE (stderr, '(6x,a)') 'Problem writing above message '// &
-        'to log file.'
+        'to log file: '//TRIM(ioMsg)
     END IF
   END IF
 END IF
