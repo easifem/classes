@@ -206,12 +206,14 @@ END FUNCTION obj_ASSOCIATED
 ! date:  2024-01-23
 ! summary:  Initiates an empty tree
 !
-! This creates the sentinel node of `obj`.
+! This frees the old nodes of `obj`, if any, and sets the size to
+! zero. It then creates a new sentinel node.
 ! The tree holds no values afterwards.
 !
 ! @warning
-! Call it only on a tree without a sentinel. Call `Deallocate` first
-! on a tree that owns its nodes, or `Unlink` on a subtree.
+! Do not call it on a tree from `GetNode`, `GetMin`, `GetMax`,
+! `GetSuccessor` or `GetPredecessor`: it would free nodes of the
+! source tree. Call `Unlink` on such a tree first.
 ! @endwarning
 !
 ! Examples
@@ -223,6 +225,8 @@ END FUNCTION obj_ASSOCIATED
 SUBROUTINE obj_Initiate1(obj)
   CLASS(Binary_Tree_Type_Name), INTENT(INOUT) :: obj
   !! Tree to be initiated
+  ! free the old nodes and reset the size
+  CALL obj%DEALLOCATE()
   ALLOCATE (obj%sentinel)
 END SUBROUTINE obj_Initiate1
 

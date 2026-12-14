@@ -66,7 +66,6 @@ PROGRAM main
   END BLOCK
 
   ! Test 3: Initiate() on a filled tree gives an empty tree
-  ! Known bug: Initiate does not reset the size.
   BLOCK
     TYPE(IntBinaryTree_) :: other
 
