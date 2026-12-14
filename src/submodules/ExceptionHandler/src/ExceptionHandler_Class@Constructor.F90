@@ -58,7 +58,9 @@ TYPE(String) :: msg
 TYPE(String), ALLOCATABLE :: substr(:)
 INTEGER(I4B) :: ioerr1, ioerr2, prefixLen, ii, nn
 CHARACTER(256) :: ioMsg
+LOGICAL(LGT) :: lquiet
 !> main
+lquiet = isQuiet
 prefix = TRIM(mesg); myname = ""; modname = ""; msg = ""
 IF (prefix%nmatchstr(":") .GT. 0) THEN
   CALL prefix%SPLIT(substr, "::")
@@ -94,7 +96,7 @@ CASE (EXCEPTION_INFORMATION)
 
   prefix = ' [INFORMATION] '//'  [Module] '//modname//' [Method] '//myname// &
            '  [Message] '//msg
-  IF (isLogActive) isQuiet = .TRUE.
+  IF (isLogActive) lquiet = .TRUE.
 
 CASE (EXCEPTION_WARNING)
   ! prefix = CHAR_LF// &
@@ -126,7 +128,7 @@ CASE (EXCEPTION_FATAL_ERROR)
   prefix = ' [FATAL-ERROR] '//'  [Module] '//modname//' [Method] '//myname// &
            '  [Message] '//msg
 
-  isQuiet = .FALSE.
+  lquiet = .FALSE.
 
 CASE (EXCEPTION_DEBUG)
   ! prefix = CHAR_LF// &
@@ -140,7 +142,7 @@ CASE (EXCEPTION_DEBUG)
 END SELECT
 
 !Write to the default standard error output
-IF (.NOT. isQuiet) THEN
+IF (.NOT. lquiet) THEN
   WRITE (stderr, '(a)') prefix%chars()
   FLUSH (stderr)
 END IF
@@ -152,7 +154,7 @@ IF (isLogActive) THEN
   FLUSH (logUnit, IOSTAT=ioerr2, IOMSG=ioMsg)
   !Additional error message if problem writing to log file
   IF (ioerr1 .NE. 0 .OR. ioerr2 .NE. 0) THEN
-    IF (isQuiet) THEN
+    IF (lquiet) THEN
       msg = '[❎ ERROR ⛔]'//CHAR_LF//"Problem writing to logfile: "// &
             TRIM(ioMsg)//CHAR_LF//"Original message follows: "//CHAR_LF
       prefix = msg//CHAR_LF//prefix//CHAR_LF

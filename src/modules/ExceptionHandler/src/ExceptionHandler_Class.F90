@@ -268,12 +268,20 @@ PUBLIC :: exceptionStop
 ! 2. The log file gets the message if `isLogActive` is `.TRUE.`.
 ! 3. On return, `mesg` holds the prefixed message as one line.
 !
-! An information message sets `isQuiet` to `.TRUE.` when the log file is
-! active. A fatal error always sets `isQuiet` to `.FALSE.`.
+! An information message does not go to standard error when the log
+! file is active. A fatal error always goes to standard error. These
+! rules apply to this call only. The routine does not change `isQuiet`.
 !
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/ExceptionMessage_test_1.F90)
+!
+! See also: [[raiseInformation]]
+!
+! Changes:
+!
+! - 2026-12-14: `isQuiet` is now `INTENT(IN)`. Before, a logged
+!   information message set the stored quiet flag for good.
 
 INTERFACE
   MODULE SUBROUTINE exceptionMessage(eCode, isQuiet, isLogActive, logUnit, &
@@ -282,9 +290,9 @@ INTERFACE
     !! type of exception, one of `EXCEPTION_INFORMATION`,
     !! `EXCEPTION_WARNING`, `EXCEPTION_DEBUG`, `EXCEPTION_ERROR` and
     !! `EXCEPTION_FATAL_ERROR`
-    LOGICAL(LGT), INTENT(INOUT) :: isQuiet
-    !! if `.TRUE.`, the routine writes nothing to standard error;
-    !! the routine may change it
+    LOGICAL(LGT), INTENT(IN) :: isQuiet
+    !! if `.TRUE.`, the routine writes nothing to standard error,
+    !! except for a fatal error
     LOGICAL(LGT), INTENT(IN) :: isLogActive
     !! if `.TRUE.`, the routine writes the message to the log file
     INTEGER(I4B), INTENT(IN) :: logUnit
@@ -1146,14 +1154,13 @@ END INTERFACE
 !
 ! If `obj` has a surrogate, the routine updates the surrogate instead.
 !
-! @note
-! After a message goes to the log file, the quiet flag for information is
-! `.TRUE.` from then on. See [[exceptionMessage]].
-! @endnote
+! The routine does not change the quiet flag for information. When the
+! log file is off again, information goes to standard error again.
 !
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/RaiseInformation_test_1.F90)
+! - [test 2](|classes|ExceptionHandler/examples/RaiseInformation_test_2.F90)
 !
 ! See also: [[raiseWarning]], [[exceptionMessage]]
 
