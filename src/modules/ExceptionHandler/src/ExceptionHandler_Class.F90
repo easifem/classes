@@ -446,14 +446,22 @@ END INTERFACE
 !
 ! - stop on error: `.TRUE.`
 ! - log file: inactive, with unit 666
-! - quiet mode: on for `EXCEPTION_DEBUG`, off for the other types
-! - verbose mode: all types except `EXCEPTION_DEBUG`
+! - quiet mode: `DEFAULT_QUIET_SETTINGS`, off for all types
+! - verbose mode: `DEFAULT_VERBOSE_SETTINGS`, on for all types
+!
+! These are the same settings as in a new handler.
 !
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/Reset_test_1.F90)
+! - [test 2](|classes|ExceptionHandler/examples/Reset_test_2.F90)
 !
 ! See also: [[initCounter]]
+!
+! Changes:
+!
+! - 2026-12-14: the quiet and verbose flags now match the type
+!   defaults. Before, `EXCEPTION_DEBUG` became quiet and not verbose.
 
 INTERFACE
   MODULE PURE SUBROUTINE reset(obj)

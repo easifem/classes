@@ -245,8 +245,8 @@ obj%lastMesg = ''
 obj%logFileUnit = 666
 obj%stopOnError = .TRUE.
 obj%logFileActive = .FALSE.
-obj%quiet = (/.FALSE., .FALSE., .TRUE., .FALSE./)
-obj%verbose = (/.TRUE., .TRUE., .FALSE., .TRUE./)
+obj%quiet = DEFAULT_QUIET_SETTINGS
+obj%verbose = DEFAULT_VERBOSE_SETTINGS
 END PROCEDURE reset
 
 END SUBMODULE Constructor
