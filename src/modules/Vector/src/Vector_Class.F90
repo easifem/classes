@@ -583,11 +583,11 @@ END INTERFACE
 !
 ! This function returns entry `nodenum` of `obj`.
 !
-! @warning
-! In all builds, the function checks `obj%isInitiated` and that
-! `nodenum` is at most `obj%tSize`. If a check fails, it prints an
-! information message and does not stop. It then reads the entry anyway.
-! @endwarning
+! @note
+! In debug builds, the function checks `obj%isInitiated` and that
+! `nodenum` is in `[1, obj%tSize]`. If a check fails, it raises an
+! error and returns without reading. Release builds do not check.
+! @endnote
 !
 ! Returns:
 !   ans : REAL(DFP) - the value of the entry
@@ -595,6 +595,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Vector/examples/Get_test_1.F90)
+! - [test 2](|classes|Vector/examples/Get_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION vec_get1(obj, nodenum) RESULT(ans)
@@ -616,7 +617,7 @@ END INTERFACE
 ! summary: Returns all entries of the vector.
 !
 ! This function returns a copy of all values of `obj`.
-! If `obj` is not initiated, it prints an information message.
+! In debug builds, it raises an error if `obj` is not initiated.
 !
 ! Returns:
 !   ans : REAL(DFP), ALLOCATABLE(:) - all values, of size `obj%tSize`
@@ -624,6 +625,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Vector/examples/Get_test_1.F90)
+! - [test 2](|classes|Vector/examples/Get_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION vec_get2(obj) RESULT(ans)
@@ -644,12 +646,11 @@ END INTERFACE
 !
 ! This function returns entry `nodenum(i)` of `obj` as `ans(i)`.
 !
-! @warning
-! In all builds, the function checks `obj%isInitiated` and that no
-! `nodenum(i)` is larger than `obj%tSize`. If a check fails, it prints
-! an information message and does not stop. It then reads the entries
-! anyway.
-! @endwarning
+! @note
+! In debug builds, the function checks `obj%isInitiated` and that each
+! `nodenum(i)` is in `[1, obj%tSize]`. If a check fails, it raises an
+! error and returns without reading. Release builds do not check.
+! @endnote
 !
 ! Returns:
 !   ans : REAL(DFP)(SIZE(nodenum)) - the values of the listed entries
@@ -657,6 +658,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Vector/examples/Get_test_1.F90)
+! - [test 2](|classes|Vector/examples/Get_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION vec_get3(obj, nodenum) RESULT(ans)
@@ -680,12 +682,12 @@ END INTERFACE
 ! This function returns the entries `istart`, `istart + stride`, ...
 ! up to `iend` of `obj`.
 !
-! @warning
-! In all builds, the function checks `obj%isInitiated` and that
-! `istart` and `iend` are at most `obj%tSize`. If a check fails, it
-! prints an information message and does not stop. It then reads the
-! entries anyway.
-! @endwarning
+! @note
+! In debug builds, the function checks `obj%isInitiated` and that
+! `istart` and `iend` are in `[1, obj%tSize]`. If a check fails, it
+! raises an error and returns without reading. Release builds do not
+! check.
+! @endnote
 !
 ! Returns:
 !   ans : REAL(DFP), ALLOCATABLE(:) - the values of the selected entries
@@ -693,6 +695,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Vector/examples/Get_test_1.F90)
+! - [test 2](|classes|Vector/examples/Get_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION vec_get4(obj, istart, iend, stride) RESULT(ans)
