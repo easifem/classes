@@ -243,6 +243,19 @@ END INTERFACE
 ! 3. If `ALLOCATED(obj%args)` is true, an `Interface` heading followed
 !    by the code of the procedure in a `fortran` code fence.
 !
+! The file is closed when the routine returns, so the caller can read
+! it at once.
+!
+! @note
+! The name of the procedure must not be empty. Debug builds check it
+! before the file is made.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-14: the file is closed before return, and the name check
+!   runs before the file name is built.
+!
 ! Examples
 !
 ! - [test 1](|classes|ProcedureData/examples/GenerateMarkdownDocs_test_1.F90)

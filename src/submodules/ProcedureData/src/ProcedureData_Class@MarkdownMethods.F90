@@ -55,6 +55,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+linelen = obj%name%LEN_TRIM()
+isok = linelen .NE. 0
+CALL AssertError1(isok, myName, "name is empty")
+#endif
+
 ! Create an index_.md using md, check md%content, senetize it
 filename = obj%name//".md"
 CALL md%Initiate( &
@@ -74,13 +80,6 @@ IF (isok) THEN
   CALL md%WRITE(val=aline, iostat=iostat, iomsg=iomsg)
 
 ELSE
-  linelen = obj%name%LEN_TRIM()
-  isok = linelen .NE. 0
-
-#ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, "name is empty")
-#endif
-
   CALL md%WriteH1(val=obj%name)
 END IF
 
@@ -95,6 +94,9 @@ IF (isok) THEN
   !! check error
   CALL md%EndCodeFence()
 END IF
+
+! Close the file, so it is flushed before the caller reads it
+CALL md%DEALLOCATE()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
