@@ -318,32 +318,6 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                SetMethodPointer@SetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-02-10
-! summary: Set a pointer to a method entry (not implemented)
-!
-! The intent is to make a method entry of `obj` point to `val`.
-!
-! @warning
-! This interface has no implementation and no type-bound binding.
-! `ProcedureData_` has no `methods` component. Do not call it.
-! @endwarning
-
-INTERFACE
-  MODULE SUBROUTINE obj_SetMethodPointer(obj, indx, val)
-    CLASS(ProcedureData_), INTENT(INOUT) :: obj
-    !! procedure data
-    INTEGER(I4B), INTENT(IN) :: indx
-    !! position of the method entry
-    TYPE(ProcedureEntry_), TARGET, INTENT(IN) :: val
-    !! entry that the method entry points to
-  END SUBROUTINE obj_SetMethodPointer
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                         SetName@SetMethods
 !----------------------------------------------------------------------------
 

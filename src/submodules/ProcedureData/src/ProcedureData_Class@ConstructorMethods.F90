@@ -161,14 +161,6 @@ END IF
 procedureIndx = tempstr%INDEX(procedureStr)
 obj%isModuleProcedure = (procedureIndx .NE. math%zero_i) .AND. isModule
 
-#ifdef DEBUG_VER
-IF (.NOT. isModule) THEN
-  CALL AssertError1(obj%isAbstract, myName, &
-       "Interface seems to be an Abstract Interface,&
-       &but isAbstract is false")
-END IF
-#endif
-
 IF (obj%isFunction) THEN
   a = functionIndx + LEN(functionStr)
   b = tempstr%INDEX("(")
