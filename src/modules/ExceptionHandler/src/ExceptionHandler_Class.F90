@@ -969,8 +969,10 @@ END INTERFACE
 ! date: 2021-04-04
 ! summary: Sets the unit number of the log file
 !
-! The unit must be positive. It must differ from the units of standard
-! output and standard error. The routine does not open the file.
+! The unit must differ from the units of standard input, standard output
+! and standard error, and it must not be -1. A negative unit from
+! `OPEN(NEWUNIT=...)` is valid. The routine does not open the file.
+! [[checkLogFileOK]] checks the file when you turn the log on.
 !
 ! If the unit is not valid, the routine keeps the old unit. It then raises
 ! a warning, adds one to the warning counter and stores the message as the
@@ -982,8 +984,14 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/SetLogFileUnit_test_1.F90)
+! - [test 2](|classes|ExceptionHandler/examples/SetLogFileUnit_test_2.F90)
 !
-! See also: [[getLogFileUnit]], [[setLogActive]]
+! See also: [[getLogFileUnit]], [[setLogActive]], [[checkLogFileOK]]
+!
+! Changes:
+!
+! - 2026-12-14: negative units are accepted, except -1. Before, the
+!   routine refused the units from `OPEN(NEWUNIT=...)`.
 
 INTERFACE
   MODULE RECURSIVE SUBROUTINE setLogFileUnit(obj, unit)
