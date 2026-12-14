@@ -365,11 +365,11 @@ SUBROUTINE GetVectorValue1(table, key, VALUE, origin, stat, isFound, &
 END SUBROUTINE GetVectorValue1
 
 !----------------------------------------------------------------------------
-!                                                            GetMatrixValue2
+!                                                            GetVectorValue2
 !----------------------------------------------------------------------------
 
-! READ a scalar value from toml
-! In this case shape of matrix is (1,1), this value is given in toml file
+! Read a single value under key from the toml table.
+! It goes in VALUE(1), tsize is 1 and isScalar is true.
 SUBROUTINE GetVectorValue2(table, key, VALUE, origin, stat, isFound, &
                            isScalar, tsize)
   TYPE(toml_table), INTENT(INOUT) :: table
@@ -425,15 +425,12 @@ SUBROUTINE GetVectorValue2(table, key, VALUE, origin, stat, isFound, &
 END SUBROUTINE GetVectorValue2
 
 !----------------------------------------------------------------------------
-!                                                            GetMatrixValue3
+!                                                            GetVectorValue3
 !----------------------------------------------------------------------------
 
-! READ from a txt file or csv file
-! try to read from the file
-! the data is given in a txt file
-! the filename is given in the toml file
-! the line beginning with # is treated as comment line and is ignored
-! no header csv file is expected
+! Read VALUE from a file whose name is the string under key.
+! A file with extension .csv is read by GetVectorValueFromCSV.
+! Any other file is read as a txt file by GetVectorValueFromTXT.
 SUBROUTINE GetVectorValue3(table, key, VALUE, origin, stat, isFound, &
                            isScalar, tsize)
   TYPE(toml_table), INTENT(INOUT) :: table
@@ -493,14 +490,15 @@ SUBROUTINE GetVectorValue3(table, key, VALUE, origin, stat, isFound, &
 END SUBROUTINE GetVectorValue3
 
 !----------------------------------------------------------------------------
-!                                                           GetMatrixFromCSV
+!                                                      GetVectorValueFromCSV
 !----------------------------------------------------------------------------
 
-! Read MatrixValue from CSV file
-! first three rows are comments which contains the meta data
-! the first row is just dashes for pretrtifying
-! the second row is version: 1, nrow: xx, ncol: xx
-! the third row is just dashes for prettifying
+! Read VALUE from a csv file.
+! The first three lines are comments that hold the metadata:
+! the first line is dashes,
+! the second line is version: 1, nrow: xx, ncol: xx,
+! the third line is dashes.
+! The version selects GetVectorValueFromCSV1, 2 or 3.
 SUBROUTINE GetVectorValueFromCSV(VALUE, isFound, isScalar, filename, tsize)
   _DATA_TYPE_, INTENT(INOUT) :: VALUE(:)
   LOGICAL(LGT), INTENT(INOUT) :: isFound
@@ -594,7 +592,7 @@ END SUBROUTINE GetVectorValueFromCSV
 !                                                    GetVectorValueFromCSV1
 !----------------------------------------------------------------------------
 
-! Here we are reading version 1
+! Read csv version 1: the first column holds the entries of VALUE.
 SUBROUTINE GetVectorValueFromCSV1(VALUE, isFound, isScalar, afile, &
                                   nrow, ncol, tsize)
   _DATA_TYPE_, INTENT(INOUT) :: VALUE(:)
@@ -644,10 +642,9 @@ END SUBROUTINE GetVectorValueFromCSV1
 !                                                     GetVectorValueFromCSV2
 !----------------------------------------------------------------------------
 
-! here we read version 2
-! first column is treated as row index of VALUE
-! second column is treated as column index of VALUE
-! third column is treated as value at this location
+! Read csv version 2, which has two columns.
+! The first column is an index ii of VALUE.
+! The second column is the value of VALUE(ii).
 SUBROUTINE GetVectorValueFromCSV2(VALUE, isFound, isScalar, afile, nrow, &
                                   ncol, tsize)
   _DATA_TYPE_, INTENT(INOUT) :: VALUE(:)
@@ -702,15 +699,13 @@ SUBROUTINE GetVectorValueFromCSV2(VALUE, isFound, isScalar, afile, nrow, &
 END SUBROUTINE GetVectorValueFromCSV2
 
 !----------------------------------------------------------------------------
-!                                                      GetVectorValueFromCSV2
+!                                                     GetVectorValueFromCSV3
 !----------------------------------------------------------------------------
 
-! Here we read version 3
-! Version 3 has three columns
-! First and Second column must be integers
-!     first and second integers are treated
-!     as start and end index of VALUE
-! Third column is value for VALUE(start:end)
+! Read csv version 3, which has three columns.
+! The first and second columns are integers: the start and end
+! index of VALUE.
+! The third column is the value of VALUE(start:end).
 SUBROUTINE GetVectorValueFromCSV3(VALUE, isFound, isScalar, afile, &
                                   nrow, ncol, tsize)
   _DATA_TYPE_, INTENT(INOUT) :: VALUE(:)
@@ -765,7 +760,7 @@ SUBROUTINE GetVectorValueFromCSV3(VALUE, isFound, isScalar, afile, &
 END SUBROUTINE GetVectorValueFromCSV3
 
 !----------------------------------------------------------------------------
-!                                                      GetMatrixValueFromTXT
+!                                                      GetVectorValueFromTXT
 !----------------------------------------------------------------------------
 
 SUBROUTINE GetVectorValueFromTXT(VALUE, isFound, isScalar, filename, tsize)
