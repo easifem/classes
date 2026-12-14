@@ -509,6 +509,7 @@ ans = INT(ierr, I4B)
 
 CALL Reallocate(tags, INT(tags_n_, I4B))
 CALL C2Fortran(cptr=cptr, vec=tags)
+CALL GmshFree(cptr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -543,6 +544,7 @@ ans = INT(ierr, I4B)
 
 CALL Reallocate(physicalTags, INT(physicalTags_n_, i4b))
 CALL C2Fortran(cptr=cptr, vec=physicalTags)
+CALL GmshFree(cptr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

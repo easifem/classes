@@ -24,6 +24,7 @@ USE GmshOnelabInterface, ONLY: GmshOnelabSet
 USE GmshOnelabInterface, ONLY: GmshOnelabGetNumber
 USE GmshOnelabInterface, ONLY: GmshOnelabSetString
 USE GmshOnelabInterface, ONLY: GmshOnelabGetString
+USE GmshUtility, ONLY: GmshFree
 
 USE CInterface, ONLY: C_PTR_TO_REAL_VEC
 USE CInterface, ONLY: C2Fortran
@@ -150,6 +151,7 @@ isok = PRESENT(value_n)
 IF (isok) value_n = INT(value_n_, kind=I4B)
 
 CALL C_PTR_TO_REAL_VEC(cptr=cptr, vec=VALUE)
+CALL GmshFree(cptr)
 ans = INT(ierr, I4B)
 
 #ifdef DEBUG_VER
