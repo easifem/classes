@@ -16,14 +16,16 @@
 !
 
 MODULE Vector_Class
-USE GlobalData
-USE BaseType
-USE AbstractVector_Class
+USE AbstractVector_Class, ONLY: AbstractVector_
+USE BaseType, ONLY: DOF_
+USE BaseType, ONLY: RealVector_
 USE ExceptionHandler_Class, ONLY: e
 USE FPL, ONLY: ParameterList_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
-CHARACTER(*), PARAMETER :: modName = "Vector_Class"
+
 PUBLIC :: Vector_
 PUBLIC :: VectorPointer_
 PUBLIC :: vec_checkEssentialParam
@@ -114,7 +116,7 @@ END TYPE VectorPointer_
 
 
 !----------------------------------------------------------------------------
-!                                           checkEssentialParam@Constructor
+!                                      checkEssentialParam@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -123,6 +125,11 @@ END TYPE VectorPointer_
 !
 ! This routine checks that `param` holds what [[Vector_:Initiate]] needs.
 ! It raises an error when one of these checks fails.
+!
+! @note
+! The checks run only in debug builds. In release builds the routine
+! does nothing.
+! @endnote
 !
 ! 1. `tNodes` is present and is a one-dimensional integer array.
 ! 2. `names` is present.
@@ -148,7 +155,7 @@ END INTERFACE
 
 
 !----------------------------------------------------------------------------
-!                                                      Initiate@Constructor
+!                                                 Initiate@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -196,7 +203,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                 Deallocate@Constructor
+!                                               Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -221,7 +228,7 @@ END INTERFACE DEALLOCATE
 
 
 !----------------------------------------------------------------------------
-!                                                         Final@Constructor
+!                                                    Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -241,7 +248,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                         Vector@Constructor
+!                                                   Vector@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -270,7 +277,7 @@ INTERFACE RealVector
 END INTERFACE RealVector
 
 !----------------------------------------------------------------------------
-!                                                 Vector_Pointer@Constructor
+!                                           Vector_Pointer@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -303,7 +310,7 @@ INTERFACE RealVector_Pointer
 END INTERFACE RealVector_Pointer
 
 !----------------------------------------------------------------------------
-!                                                                 Display@IO
+!                                                           Display@IOMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -347,8 +354,9 @@ END INTERFACE
 !
 ! This routine sets entry `nodenum` of `obj` to `VALUE`.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated or if `nodenum` is larger than `obj%tSize`.
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated or if `nodenum` is larger than
+! `obj%tSize`.
 !
 ! Examples
 !
@@ -375,8 +383,8 @@ END INTERFACE
 !
 ! This routine sets every entry of `obj` to `VALUE`.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated.
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated.
 !
 ! Examples
 !
@@ -401,8 +409,8 @@ END INTERFACE
 !
 ! This routine copies `VALUE` into `obj`.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated. It also raises an error if `SIZE(VALUE)` differs from
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated or if `SIZE(VALUE)` differs from
 ! `obj%tSize`.
 !
 ! Examples
@@ -429,8 +437,9 @@ END INTERFACE
 ! This routine sets entry `nodenum(i)` of `obj` to `VALUE(i)`.
 ! The numbers in `nodenum` are entry indices, not node numbers.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated or if any `nodenum(i)` is larger than `obj%tSize`.
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated or if any `nodenum(i)` is larger
+! than `obj%tSize`.
 !
 ! Examples
 !
@@ -460,8 +469,9 @@ END INTERFACE
 ! This routine sets the entries `istart`, `istart + stride`, ... up to
 ! `iend` of `obj` to `VALUE`.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated or if `istart` or `iend` is larger than `obj%tSize`.
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated or if `istart` or `iend` is larger
+! than `obj%tSize`.
 !
 ! Examples
 !
@@ -551,9 +561,9 @@ END INTERFACE
 ! If `dofs` is absent, the routine converts `VALUE` when `storageFMT`
 ! differs from the storage format of the vector.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated, if `storageFMT` is not `FMT_DOF` or `FMT_NODES`, or if
-! `SIZE(VALUE)` is not `n * m`.
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated, if `storageFMT` is not `FMT_DOF`
+! or `FMT_NODES`, or if `SIZE(VALUE)` is not `n * m`.
 !
 ! Examples
 !

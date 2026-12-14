@@ -16,8 +16,16 @@
 !
 
 SUBMODULE(Vector_Class) GetMethods
-USE BaseMethod
+USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: LGT
+USE RealVector_Method, ONLY: Get
+
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Vector_Class@GetMethods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
