@@ -750,8 +750,11 @@ SUBROUTINE GetVectorValueFromTXT(VALUE, isFound, isScalar, filename, tsize)
 #endif
   CHARACTER(1024) :: iomsg
   TYPE(TxtFile_) :: afile
-  INTEGER(I4B) :: iostat, ii
+  TYPE(String) :: astr
+  TYPE(String), ALLOCATABLE :: tokens(:)
+  INTEGER(I4B) :: iostat, ii, jj, fileRow, ntoken
   LOGICAL(LGT) :: isok
+  _DATA_TYPE_ :: temp
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -767,12 +770,16 @@ SUBROUTINE GetVectorValueFromTXT(VALUE, isFound, isScalar, filename, tsize)
                       comment="#")
 
   CALL afile%OPEN()
+  fileRow = afile%GetTotalRecords()
 
-  tsize = afile%GetTotalRecords(ignoreComment=math%yes)
+  ! Each valid line may hold several values separated by
+  ! afile%separator. All of them are appended to VALUE.
+  lineLoop: DO ii = 1, fileRow
+    CALL afile%READ(val=astr, iostat=iostat, iomsg=iomsg)
 
-  DO ii = 1, tsize
-    CALL afile%READ(val=VALUE(ii), iostat=iostat, iomsg=iomsg, &
-                    ignoreComment=math%yes)
+    isok = afile%IsValidRecord(aline=astr, ignoreComment=math%yes, &
+                               ignoreBlank=math%yes, commentSymbol="#")
+    IF (.NOT. isok) CYCLE lineLoop
 
 #ifdef DEBUG_VER
     isok = (iostat .EQ. 0) .OR. (iostat .EQ. IOSTAT_EOR) &
@@ -781,11 +788,22 @@ SUBROUTINE GetVectorValueFromTXT(VALUE, isFound, isScalar, filename, tsize)
                       'Error while reading txtfile, errmsg= '//TRIM(iomsg))
 #endif
 
-  END DO
+    CALL astr%Split(tokens=tokens, sep=afile%separator)
+    ntoken = SIZE(tokens)
+
+    DO jj = 1, ntoken
+      VALUE(tsize + jj) = tokens(jj)%to_number(temp)
+    END DO
+
+    tsize = tsize + ntoken
+  END DO lineLoop
 
   isFound = math%yes
 
   CALL afile%DEALLOCATE()
+  astr = ""
+  isok = ALLOCATED(tokens)
+  IF (isok) DEALLOCATE (tokens)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -835,6 +835,8 @@ END INTERFACE GetValue
 ! - [test 1](|classes|Toml/examples/GetValue__test_1.F90)
 ! - [test 4](|classes|Toml/examples/GetValue__test_4.F90)
 !   reads text files
+! - [test 6](|classes|Toml/examples/GetValue__test_6.F90)
+!   reads a text file with several values per line
 !
 ! See also: [[GetValue_Int32_r1]]
 
