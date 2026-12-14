@@ -624,6 +624,11 @@ END INTERFACE GetValue_
 ! 3. Version 3: each line holds `r1, r2, c1, c2, value`. It sets
 !    `VALUE(r1:r2, c1:c2)`.
 !
+! Examples
+!
+! - [test 6](|classes|Toml/examples/GetValue_test_6.F90)
+!   a missing key leaves `VALUE` unchanged
+!
 ! See also: [[GetValue_Int16_r2_static]]
 
 INTERFACE GetValue
@@ -633,7 +638,7 @@ INTERFACE GetValue
     !! the toml table to read from
     CHARACTER(*), INTENT(IN) :: key
     !! key of the value in `table`
-    INTEGER(INT16), ALLOCATABLE, INTENT(OUT) :: VALUE(:, :)
+    INTEGER(INT16), ALLOCATABLE, INTENT(INOUT) :: VALUE(:, :)
     !! the matrix read
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: origin
     !! position of the value in the toml source
