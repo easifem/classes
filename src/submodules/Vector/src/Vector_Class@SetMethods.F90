@@ -16,151 +16,305 @@
 !
 
 SUBMODULE(Vector_Class) SetMethods
-USE BaseMethod
+USE Display_Method, ONLY: ToString
+USE DOF_Method, ONLY: OPERATOR(.tDOF.)
+USE DOF_Method, ONLY: DOF_Set => Set
+USE GlobalData, ONLY: DOFToNodes
+USE GlobalData, ONLY: FMT_DOF
+USE GlobalData, ONLY: FMT_NODES
+USE GlobalData, ONLY: LGT
+USE GlobalData, ONLY: NodesToDOF
+USE GlobalData, ONLY: NONE
+USE RealVector_Method, ONLY: RealVector_Set => Set
+
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Vector_Class@SetMethods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                   set
+!                                                                       Set
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vec_set1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "vec_set1"
-
-IF (.NOT. obj%isInitiated) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-    & 'Vector object is not initiated')
-END IF
-
-IF (obj%tSize .GE. nodenum) THEN
-  CALL set(obj%realVec, nodenum=[nodenum], VALUE=[VALUE])
-ELSE
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'nodenum :: '//tostring(nodenum)// &
-  & " is greater than tSize : "//tostring(obj%tSize))
-END IF
-
-#else
-CALL set(obj%realVec, nodenum=[nodenum], VALUE=[VALUE])
+CHARACTER(*), PARAMETER :: myName = "vec_set1()"
+LOGICAL(LGT) :: isok
 #endif
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'Vector object is not initiated')
+IF (isok) THEN
+  isok = nodenum .LE. obj%tSize
+  CALL AssertError1(isok, myName, 'nodenum = '//ToString(nodenum)// &
+                    ' is greater than tSize = '//ToString(obj%tSize))
+END IF
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+CALL RealVector_Set(obj%realVec, nodenum=[nodenum], VALUE=[VALUE])
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vec_set1
 
 !----------------------------------------------------------------------------
-!                                                                       set
+!                                                                       Set
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vec_set2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "vec_set2"
-IF (.NOT. obj%isInitiated) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-    & 'Vector object is not initiated')
+CHARACTER(*), PARAMETER :: myName = "vec_set2()"
+LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'Vector object is not initiated')
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
 END IF
 #endif
-CALL set(obj%realVec, VALUE=VALUE)
+
+CALL RealVector_Set(obj%realVec, VALUE=VALUE)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vec_set2
 
 !----------------------------------------------------------------------------
-!                                                                        set
+!                                                                       Set
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vec_set3
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "vec_set3"
-IF (.NOT. obj%isInitiated) &
-  & CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'Vector object is not initiated')
-IF (obj%tSize .NE. SIZE(VALUE)) &
-  & CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'Size of given value is not same as the size of real vector')
+CHARACTER(*), PARAMETER :: myName = "vec_set3()"
+LOGICAL(LGT) :: isok
 #endif
-CALL set(obj%realVec, VALUE=VALUE)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'Vector object is not initiated')
+IF (isok) THEN
+  isok = obj%tSize .EQ. SIZE(VALUE)
+  CALL AssertError1(isok, myName, 'SIZE(VALUE) = '// &
+                    ToString(SIZE(VALUE))//' should be tSize = '// &
+                    ToString(obj%tSize))
+END IF
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+CALL RealVector_Set(obj%realVec, VALUE=VALUE)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vec_set3
 
 !----------------------------------------------------------------------------
-!                                                                        set
+!                                                                       Set
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vec_set4
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "vec_set4"
-IF (.NOT. obj%isInitiated) &
-  & CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'Vector object is not initiated')
-IF (ANY(nodenum .GT. obj%tSize)) &
-  & CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'Some of the nodenum are out of bound, nodenum>tSize')
+CHARACTER(*), PARAMETER :: myName = "vec_set4()"
+LOGICAL(LGT) :: isok
 #endif
-CALL set(obj%realVec, nodenum=nodenum, VALUE=VALUE)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'Vector object is not initiated')
+IF (isok) THEN
+  isok = ALL(nodenum .LE. obj%tSize)
+  CALL AssertError1(isok, myName, 'some nodenum are greater than '// &
+                    'tSize = '//ToString(obj%tSize))
+END IF
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+CALL RealVector_Set(obj%realVec, nodenum=nodenum, VALUE=VALUE)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vec_set4
 
 !----------------------------------------------------------------------------
-!                                                                        set
+!                                                                       Set
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vec_set5
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "vec_set5"
-IF (.NOT. obj%isInitiated) &
-  & CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'Vector object is not initiated')
-IF (istart .GT. obj%tsize .OR. iend .GT. obj%tsize) &
-  & CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'Index is out of bound')
+CHARACTER(*), PARAMETER :: myName = "vec_set5()"
+LOGICAL(LGT) :: isok
 #endif
-CALL set(obj%realVec, istart=istart, iend=iend, stride=stride, &
-  & VALUE=VALUE)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'Vector object is not initiated')
+IF (isok) THEN
+  isok = (istart .LE. obj%tSize) .AND. (iend .LE. obj%tSize)
+  CALL AssertError1(isok, myName, 'istart = '//ToString(istart)// &
+                    ' or iend = '//ToString(iend)// &
+                    ' is greater than tSize = '//ToString(obj%tSize))
+END IF
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+CALL RealVector_Set(obj%realVec, istart=istart, iend=iend, &
+                    stride=stride, VALUE=VALUE)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vec_set5
 
 !----------------------------------------------------------------------------
-!                                                                       set
+!                                                                       Set
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vec_set6
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "vec_set6"
-IF (.NOT. obj%isInitiated) &
-  & CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'Vector object is not initiated')
-IF (istart .GT. obj%tsize .OR. iend .GT. obj%tsize &
-  & .OR. INT((iend - istart + stride) / stride) .GT. obj%tsize) &
-  & CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'Index is out of bound')
+CHARACTER(*), PARAMETER :: myName = "vec_set6()"
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: nrange
 #endif
-CALL set(obj%realVec, istart=istart, iend=iend, stride=stride, &
-  & VALUE=VALUE)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'Vector object is not initiated')
+IF (isok) THEN
+  isok = (istart .GE. 1) .AND. (istart .LE. obj%tSize) &
+         .AND. (iend .GE. 1) .AND. (iend .LE. obj%tSize)
+  CALL AssertError1(isok, myName, 'istart = '//ToString(istart)// &
+                    ' or iend = '//ToString(iend)// &
+                    ' is out of bound [1, '//ToString(obj%tSize)//']')
+END IF
+IF (isok) THEN
+  nrange = (iend - istart + stride) / stride
+  isok = SIZE(VALUE) .EQ. nrange
+  CALL AssertError1(isok, myName, 'SIZE(VALUE) = '// &
+                    ToString(SIZE(VALUE))//' should be '// &
+                    ToString(nrange))
+END IF
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+CALL RealVector_Set(obj%realVec, istart=istart, iend=iend, &
+                    stride=stride, VALUE=VALUE)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vec_set6
 
 !----------------------------------------------------------------------------
-!                                                                        set
+!                                                                       Set
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vec_set7
-CHARACTER(*), PARAMETER :: myName = "vec_set7"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vec_set7()"
+LOGICAL(LGT) :: isok
+#endif
 REAL(DFP), ALLOCATABLE :: localValue(:)
 INTEGER(I4B) :: ii, jj, kk
+
 #ifdef DEBUG_VER
-IF (.NOT. obj%isInitiated) &
-  & CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'Vector object is not initiated')
-IF (storageFMT .NE. FMT_DOF .AND. storageFMT .NE. FMT_NODES) &
-  & CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'The value of storageFMT should be either ' &
-  & //TRIM(str(FMT_DOF, .TRUE.)) &
-  & //" or "//TRIM(str(FMT_NODES, .TRUE.)))
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
 #endif
+
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'Vector object is not initiated')
+IF (isok) THEN
+  isok = (storageFMT .EQ. FMT_DOF) .OR. (storageFMT .EQ. FMT_NODES)
+  CALL AssertError1(isok, myName, 'storageFMT should be either '// &
+                    ToString(FMT_DOF)//' or '//ToString(FMT_NODES))
+END IF
+IF (isok) THEN
+  IF (PRESENT(dofs)) THEN
+    ii = SIZE(dofs) * SIZE(nodeNum)
+  ELSE
+    ii = (.tDOF.obj%dof) * SIZE(nodeNum)
+  END IF
+  isok = ii .EQ. SIZE(VALUE)
+  CALL AssertError1(isok, myName, 'SIZE(VALUE) = '// &
+                    ToString(SIZE(VALUE))//' should be '//ToString(ii))
+END IF
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
 IF (PRESENT(dofs)) THEN
-  ! check the size of val
-  ii = SIZE(dofs) * SIZE(nodeNum)
-#ifdef DEBUG_VER
-  IF (ii .NE. SIZE(VALUE)) &
-    & CALL e%raiseError(modName//'::'//myName//" - " &
-    & //'The size of val is not correct: needed ' &
-    & //TRIM(str(ii, .TRUE.)) &
-    & //"but found : "//TRIM(str(SIZE(VALUE), .TRUE.)))
-#endif
   ALLOCATE (localValue(SIZE(nodeNum)))
   DO ii = 1, SIZE(dofs)
     IF (storageFMT .EQ. FMT_DOF) THEN
@@ -174,39 +328,28 @@ IF (PRESENT(dofs)) THEN
         localValue(jj) = VALUE(kk)
       END DO
     END IF
-    CALL set(Vec=obj%realVec%val, &
-      & obj=obj%dof, &
-      & nodenum=nodeNum, &
-      & VALUE=localValue, &
-      & idof=dofs(ii))
+    CALL DOF_Set(vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
+                 VALUE=localValue, idof=dofs(ii))
   END DO
 ELSE
-    !! check the size of val
-  ii = (.tdof.obj%dof) * SIZE(nodeNum)
-#ifdef DEBUG_VER
-  IF (ii .NE. SIZE(VALUE)) &
-    & CALL e%raiseError(modName//'::'//myName//" - " &
-    & //'The size of val is not correct: needed ' &
-    & //TRIM(str(ii, .TRUE.)) &
-    & //"but found : "//TRIM(str(SIZE(VALUE), .TRUE.)))
-#endif
   IF (storageFMT .EQ. obj%dof%storageFMT) THEN
-    CALL set(Vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
-      & VALUE=VALUE, Conversion=[NONE])
+    CALL DOF_Set(vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
+             VALUE=VALUE, conversion=[NONE])
+  ELSE IF (storageFMT .EQ. FMT_NODES) THEN
+    CALL DOF_Set(vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
+             VALUE=VALUE, conversion=[NodesToDOF])
   ELSE
-    IF (storageFMT .EQ. FMT_NODES) THEN
-      CALL set(Vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
-        & VALUE=VALUE, Conversion=[NodesToDOF])
-    ELSE
-      CALL set(Vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
-        & VALUE=VALUE, Conversion=[DOFtoNodes])
-    END IF
+    CALL DOF_Set(vec=obj%realVec%val, obj=obj%dof, nodenum=nodeNum, &
+             VALUE=VALUE, conversion=[DOFToNodes])
   END IF
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vec_set7
 
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
+#include "../../include/errors.F90"
 
 END SUBMODULE SetMethods

@@ -16,14 +16,16 @@
 !
 
 MODULE Vector_Class
-USE GlobalData
-USE BaseType
-USE AbstractVector_Class
+USE AbstractVector_Class, ONLY: AbstractVector_
+USE BaseType, ONLY: DOF_
+USE BaseType, ONLY: RealVector_
 USE ExceptionHandler_Class, ONLY: e
 USE FPL, ONLY: ParameterList_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
-CHARACTER(*), PARAMETER :: modName = "Vector_Class"
+
 PUBLIC :: Vector_
 PUBLIC :: VectorPointer_
 PUBLIC :: vec_checkEssentialParam
@@ -49,7 +51,6 @@ PUBLIC :: RealVector_Pointer
 ! Call `Initiate` with a parameter list before using the vector.
 !
 ! The generic names `Set` and `Get` select the specific routines.
-! `get5` is not part of the generic `Get`, so users cannot call it.
 
 TYPE, EXTENDS(AbstractVector_) :: Vector_
   PRIVATE
@@ -92,8 +93,6 @@ CONTAINS
   !! returns the listed entries
   PROCEDURE, PASS(obj) :: get4 => vec_get4
   !! returns a range of entries
-  PROCEDURE, PASS(obj) :: get5 => vec_get5
-  !! unfinished stub, private and not in the generic `Get`
 
 END TYPE Vector_
 
@@ -117,7 +116,7 @@ END TYPE VectorPointer_
 
 
 !----------------------------------------------------------------------------
-!                                           checkEssentialParam@Constructor
+!                                      checkEssentialParam@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -126,6 +125,11 @@ END TYPE VectorPointer_
 !
 ! This routine checks that `param` holds what [[Vector_:Initiate]] needs.
 ! It raises an error when one of these checks fails.
+!
+! @note
+! The checks run only in debug builds. In release builds the routine
+! does nothing.
+! @endnote
 !
 ! 1. `tNodes` is present and is a one-dimensional integer array.
 ! 2. `names` is present.
@@ -151,7 +155,7 @@ END INTERFACE
 
 
 !----------------------------------------------------------------------------
-!                                                      Initiate@Constructor
+!                                                 Initiate@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -199,7 +203,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                 Deallocate@Constructor
+!                                               Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -224,7 +228,7 @@ END INTERFACE DEALLOCATE
 
 
 !----------------------------------------------------------------------------
-!                                                         Final@Constructor
+!                                                    Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -244,7 +248,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                         Vector@Constructor
+!                                                   Vector@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -273,7 +277,7 @@ INTERFACE RealVector
 END INTERFACE RealVector
 
 !----------------------------------------------------------------------------
-!                                                 Vector_Pointer@Constructor
+!                                           Vector_Pointer@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -306,7 +310,7 @@ INTERFACE RealVector_Pointer
 END INTERFACE RealVector_Pointer
 
 !----------------------------------------------------------------------------
-!                                                                 Display@IO
+!                                                           Display@IOMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -321,17 +325,13 @@ END INTERFACE RealVector_Pointer
 ! 4. The values.
 ! 5. The DOF data.
 !
-! Items 1 and 2 go to the unit `unitNo`.
+! All items go to the unit `unitNo`.
 ! If `unitNo` is absent, they go to standard output.
-!
-! @note
-! Items 3 to 5 always go to standard output, even when `unitNo` is
-! present.
-! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|Vector/examples/Display_test_1.F90)
+! - [test 2](|classes|Vector/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE vec_Display(obj, msg, unitNo)
@@ -340,8 +340,7 @@ INTERFACE
     CHARACTER(*), INTENT(IN) :: msg
     !! message written before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
-    !! unit for the message and the `isInitiated` line; default is
-    !! standard output
+    !! unit for all the output; default is standard output
   END SUBROUTINE vec_Display
 END INTERFACE
 
@@ -355,8 +354,9 @@ END INTERFACE
 !
 ! This routine sets entry `nodenum` of `obj` to `VALUE`.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated or if `nodenum` is larger than `obj%tSize`.
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated or if `nodenum` is larger than
+! `obj%tSize`.
 !
 ! Examples
 !
@@ -383,8 +383,8 @@ END INTERFACE
 !
 ! This routine sets every entry of `obj` to `VALUE`.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated.
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated.
 !
 ! Examples
 !
@@ -409,8 +409,8 @@ END INTERFACE
 !
 ! This routine copies `VALUE` into `obj`.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated. It also raises an error if `SIZE(VALUE)` differs from
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated or if `SIZE(VALUE)` differs from
 ! `obj%tSize`.
 !
 ! Examples
@@ -437,8 +437,9 @@ END INTERFACE
 ! This routine sets entry `nodenum(i)` of `obj` to `VALUE(i)`.
 ! The numbers in `nodenum` are entry indices, not node numbers.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated or if any `nodenum(i)` is larger than `obj%tSize`.
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated or if any `nodenum(i)` is larger
+! than `obj%tSize`.
 !
 ! Examples
 !
@@ -468,8 +469,9 @@ END INTERFACE
 ! This routine sets the entries `istart`, `istart + stride`, ... up to
 ! `iend` of `obj` to `VALUE`.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated or if `istart` or `iend` is larger than `obj%tSize`.
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated or if `istart` or `iend` is larger
+! than `obj%tSize`.
 !
 ! Examples
 !
@@ -504,12 +506,15 @@ END INTERFACE
 ! `istart + stride`, ... up to `iend` of `obj`.
 ! The number of selected entries is `(iend - istart + stride) / stride`.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated or if the range is out of bounds.
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated, if `istart` or `iend` is outside
+! `[1, obj%tSize]`, or if `SIZE(VALUE)` is not the number of selected
+! entries.
 !
 ! Examples
 !
 ! - [test 2](|classes|Vector/examples/Set_test_2.F90)
+! - [test 4](|classes|Vector/examples/Set_test_4.F90)
 !
 ! See also: [[Vector_:set5]]
 
@@ -556,9 +561,9 @@ END INTERFACE
 ! If `dofs` is absent, the routine converts `VALUE` when `storageFMT`
 ! differs from the storage format of the vector.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated, if `storageFMT` is not `FMT_DOF` or `FMT_NODES`, or if
-! `SIZE(VALUE)` is not `n * m`.
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated, if `storageFMT` is not `FMT_DOF`
+! or `FMT_NODES`, or if `SIZE(VALUE)` is not `n * m`.
 !
 ! Examples
 !
@@ -591,11 +596,11 @@ END INTERFACE
 !
 ! This function returns entry `nodenum` of `obj`.
 !
-! @warning
-! In all builds, the function checks `obj%isInitiated` and that
-! `nodenum` is at most `obj%tSize`. If a check fails, it prints an
-! information message and does not stop. It then reads the entry anyway.
-! @endwarning
+! @note
+! In debug builds, the function checks `obj%isInitiated` and that
+! `nodenum` is in `[1, obj%tSize]`. If a check fails, it raises an
+! error and returns without reading. Release builds do not check.
+! @endnote
 !
 ! Returns:
 !   ans : REAL(DFP) - the value of the entry
@@ -603,6 +608,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Vector/examples/Get_test_1.F90)
+! - [test 2](|classes|Vector/examples/Get_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION vec_get1(obj, nodenum) RESULT(ans)
@@ -624,7 +630,7 @@ END INTERFACE
 ! summary: Returns all entries of the vector.
 !
 ! This function returns a copy of all values of `obj`.
-! If `obj` is not initiated, it prints an information message.
+! In debug builds, it raises an error if `obj` is not initiated.
 !
 ! Returns:
 !   ans : REAL(DFP), ALLOCATABLE(:) - all values, of size `obj%tSize`
@@ -632,6 +638,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Vector/examples/Get_test_1.F90)
+! - [test 2](|classes|Vector/examples/Get_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION vec_get2(obj) RESULT(ans)
@@ -652,12 +659,11 @@ END INTERFACE
 !
 ! This function returns entry `nodenum(i)` of `obj` as `ans(i)`.
 !
-! @warning
-! In all builds, the function checks `obj%isInitiated` and that no
-! `nodenum(i)` is larger than `obj%tSize`. If a check fails, it prints
-! an information message and does not stop. It then reads the entries
-! anyway.
-! @endwarning
+! @note
+! In debug builds, the function checks `obj%isInitiated` and that each
+! `nodenum(i)` is in `[1, obj%tSize]`. If a check fails, it raises an
+! error and returns without reading. Release builds do not check.
+! @endnote
 !
 ! Returns:
 !   ans : REAL(DFP)(SIZE(nodenum)) - the values of the listed entries
@@ -665,6 +671,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Vector/examples/Get_test_1.F90)
+! - [test 2](|classes|Vector/examples/Get_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION vec_get3(obj, nodenum) RESULT(ans)
@@ -688,12 +695,12 @@ END INTERFACE
 ! This function returns the entries `istart`, `istart + stride`, ...
 ! up to `iend` of `obj`.
 !
-! @warning
-! In all builds, the function checks `obj%isInitiated` and that
-! `istart` and `iend` are at most `obj%tSize`. If a check fails, it
-! prints an information message and does not stop. It then reads the
-! entries anyway.
-! @endwarning
+! @note
+! In debug builds, the function checks `obj%isInitiated` and that
+! `istart` and `iend` are in `[1, obj%tSize]`. If a check fails, it
+! raises an error and returns without reading. Release builds do not
+! check.
+! @endnote
 !
 ! Returns:
 !   ans : REAL(DFP), ALLOCATABLE(:) - the values of the selected entries
@@ -701,6 +708,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Vector/examples/Get_test_1.F90)
+! - [test 2](|classes|Vector/examples/Get_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION vec_get4(obj, istart, iend, stride) RESULT(ans)
@@ -715,37 +723,6 @@ INTERFACE
     REAL(DFP), ALLOCATABLE :: ans(:)
     !! the values of the selected entries
   END FUNCTION vec_get4
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                            get@getMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-25
-! summary: Unfinished stub to get the values of the listed nodes.
-!
-! This function is not implemented. It does not set `ans`; it prints
-! an information message.
-!
-! @warning
-! The binding `get5` is private and not part of the generic `Get`.
-! Users cannot call this function.
-! @endwarning
-
-INTERFACE
-  MODULE FUNCTION vec_get5(obj, nodeNum, storageFMT, dofs) RESULT(ans)
-    CLASS(Vector_), INTENT(IN) :: obj
-    !! the vector
-    INTEGER(I4B), INTENT(IN) :: nodeNum(:)
-    !! node numbers
-    INTEGER(I4B), INTENT(IN) :: storageFMT
-    !! order of the result, `FMT_DOF` or `FMT_NODES`
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: dofs(:)
-    !! DOFs to get; default is all DOFs of the vector
-    REAL(DFP), ALLOCATABLE :: ans(:)
-    !! not set by the current code
-  END FUNCTION vec_get5
 END INTERFACE
 
 END MODULE Vector_Class

@@ -16,8 +16,16 @@
 !
 
 SUBMODULE(Vector_Class) GetMethods
-USE BaseMethod
+USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: LGT
+USE RealVector_Method, ONLY: Get
+
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Vector_Class@GetMethods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -25,14 +33,38 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vec_get1
-CHARACTER(LEN=*), PARAMETER :: myName = "vec_get1"
-IF (.NOT. obj%isInitiated) &
-  & CALL e%raiseInformation(modName//'::'//myName//" - "// &
-  & 'Vector object is not initiated')
-IF (nodenum .GT. obj%tsize) &
-  & CALL e%raiseInformation(modName//'::'//myName//" - "// &
-  & 'Out of bound index')
-ans = get(obj=obj%realVec, nodenum=nodenum, dataType=1.0_DFP)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vec_get1()"
+LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'Vector object is not initiated')
+IF (isok) THEN
+  isok = (nodenum .GE. 1) .AND. (nodenum .LE. obj%tSize)
+  CALL AssertError1(isok, myName, 'nodenum = '//ToString(nodenum)// &
+                    ' is out of bound [1, '//ToString(obj%tSize)//']')
+END IF
+IF (.NOT. isok) THEN
+  ans = 0.0_DFP
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+ans = Get(obj=obj%realVec, nodenum=nodenum, dataType=1.0_DFP)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vec_get1
 
 !----------------------------------------------------------------------------
@@ -40,11 +72,33 @@ END PROCEDURE vec_get1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vec_get2
-CHARACTER(LEN=*), PARAMETER :: myName = "vec_get2"
-IF (.NOT. obj%isInitiated) &
-  & CALL e%raiseInformation(modName//'::'//myName//" - "// &
-  & 'Vector object is not initiated')
-ans = get(obj=obj%realVec, dataType=1.0_DFP)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vec_get2()"
+LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'Vector object is not initiated')
+IF (.NOT. isok) THEN
+  ALLOCATE (ans(0))
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+ans = Get(obj=obj%realVec, dataType=1.0_DFP)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vec_get2
 
 !----------------------------------------------------------------------------
@@ -52,14 +106,38 @@ END PROCEDURE vec_get2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vec_get3
-CHARACTER(LEN=*), PARAMETER :: myName = "vec_get3"
-IF (.NOT. obj%isInitiated) &
-  & CALL e%raiseInformation(modName//'::'//myName//" - "// &
-  & 'Vector object is not initiated')
-IF (ANY(nodenum .GT. obj%tsize)) &
-  & CALL e%raiseInformation(modName//'::'//myName//" - "// &
-  & 'Out of bound index')
-ans = get(obj=obj%realVec, nodenum=nodenum, dataType=1.0_DFP)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vec_get3()"
+LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'Vector object is not initiated')
+IF (isok) THEN
+  isok = ALL(nodenum .GE. 1) .AND. ALL(nodenum .LE. obj%tSize)
+  CALL AssertError1(isok, myName, 'some nodenum are out of bound [1, '// &
+                    ToString(obj%tSize)//']')
+END IF
+IF (.NOT. isok) THEN
+  ans = 0.0_DFP
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+ans = Get(obj=obj%realVec, nodenum=nodenum, dataType=1.0_DFP)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vec_get3
 
 !----------------------------------------------------------------------------
@@ -67,25 +145,43 @@ END PROCEDURE vec_get3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vec_get4
-CHARACTER(LEN=*), PARAMETER :: myName = "vec_get4"
-IF (.NOT. obj%isInitiated) &
-  & CALL e%raiseInformation(modName//'::'//myName//" - "// &
-  & 'Vector object is not initiated')
-IF (istart .GT. obj%tsize .OR. iend .GT. obj%tsize) &
-  & CALL e%raiseInformation(modName//'::'//myName//" - "// &
-  & 'Out of bound index')
-ans = get(obj=obj%realVec, istart=istart, iend=iend, stride=stride, &
-  & dataType=1.0_DFP)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vec_get4()"
+LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'Vector object is not initiated')
+IF (isok) THEN
+  isok = (istart .GE. 1) .AND. (istart .LE. obj%tSize) &
+         .AND. (iend .GE. 1) .AND. (iend .LE. obj%tSize)
+  CALL AssertError1(isok, myName, 'istart = '//ToString(istart)// &
+                    ' or iend = '//ToString(iend)// &
+                    ' is out of bound [1, '//ToString(obj%tSize)//']')
+END IF
+IF (.NOT. isok) THEN
+  ALLOCATE (ans(0))
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+ans = Get(obj=obj%realVec, istart=istart, iend=iend, stride=stride, &
+          dataType=1.0_DFP)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vec_get4
 
-!----------------------------------------------------------------------------
-!                                                                       get
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE vec_get5
-CHARACTER(LEN=*), PARAMETER :: myName = "vec_get5"
-CALL e%raiseInformation(modName//'::'//myName//" - "// &
-  & 'Vector object is not initiated')
-END PROCEDURE vec_get5
+#include "../../include/errors.F90"
 
 END SUBMODULE GetMethods
