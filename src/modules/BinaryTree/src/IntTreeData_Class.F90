@@ -25,8 +25,9 @@
 ! [[IntBinaryTree_Class]] uses this module for its node values.
 
 MODULE IntTreeData_Class
-USE GlobalData, ONLY: I4B, LGT
 USE Display_Method, ONLY: Display
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 PRIVATE
 PUBLIC :: IntTreeData_

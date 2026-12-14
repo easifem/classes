@@ -55,18 +55,18 @@ PROGRAM main
     p => copy%GetMaxPointer()
     CALL OK(p%VALUE .EQ. 8, "Initiate(other): max value")
 
-    ! A copy should not change when the source changes.
-    ! Known bug: Initiate(other) shares the nodes of other.
+    ! A copy does not change when the source changes.
     CALL tree%Remove(vals(4))
     p => copy%GetMinPointer()
     CALL OK(p%VALUE .EQ. 1, "Initiate(other): independent of other")
+    CALL OK(copy%Size() .EQ. 5, "Initiate(other): Size after Remove")
 
-    CALL copy%Unlink()
+    ! The copy owns its nodes, so it frees them.
+    CALL copy%DEALLOCATE()
     CALL tree%Insert(vals(4))
   END BLOCK
 
   ! Test 3: Initiate() on a filled tree gives an empty tree
-  ! Known bug: Initiate does not reset the size.
   BLOCK
     TYPE(IntBinaryTree_) :: other
 

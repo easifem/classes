@@ -106,12 +106,21 @@ PROGRAM main
   END BLOCK
 
   ! Test 6: Size of the returned subtree
-  ! Known bug: GetNode(opt) does not set the size.
   BLOCK
     TYPE(IntBinaryTree_) :: sub
 
     sub = tree%GetNode(-1)
     CALL OK(sub%Size() .EQ. 3, "GetNode(-1): subtree size")
+    CALL sub%Unlink()
+  END BLOCK
+
+  ! Test 7: an invalid opt gives a tree without a sentinel
+  BLOCK
+    TYPE(IntBinaryTree_) :: sub
+
+    sub = tree%GetNode(7)
+    CALL OK(.NOT. sub%ASSOCIATED(), "GetNode(7): invalid opt")
+    CALL OK(sub%Size() .EQ. 0, "GetNode(7): invalid opt size")
     CALL sub%Unlink()
   END BLOCK
 

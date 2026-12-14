@@ -24,6 +24,24 @@
 ! Use it to get the binary tree of integers with one `USE` line.
 
 MODULE BinaryTrees
-USE IntTreeData_Class
-USE IntBinaryTree_Class
+USE IntBinaryTree_Class, ONLY: IntBinaryTree_
+USE IntTreeData_Class, ONLY: Initiate
+USE IntTreeData_Class, ONLY: IntTreeData_
+USE IntTreeData_Class, ONLY: IntTreeData_Deallocate
+USE IntTreeData_Class, ONLY: IntTreeData_Display
+USE IntTreeData_Class, ONLY: IntTreeData_eq
+USE IntTreeData_Class, ONLY: IntTreeData_lt
+USE IntTreeData_Class, ONLY: IntTreeData_Pointer
+IMPLICIT NONE
+PRIVATE
+
+PUBLIC :: Initiate
+PUBLIC :: IntBinaryTree_
+PUBLIC :: IntTreeData_
+PUBLIC :: IntTreeData_Deallocate
+PUBLIC :: IntTreeData_Display
+PUBLIC :: IntTreeData_eq
+PUBLIC :: IntTreeData_lt
+PUBLIC :: IntTreeData_Pointer
+
 END MODULE BinaryTrees

@@ -2,8 +2,8 @@
 ! date: 2026-12-13
 ! summary: Insert one IntBinaryTree_ into another
 !
-! Insert(z) links the root node of z into the tree. The nodes are
-! shared, not copied, so release z with Unlink, not Deallocate.
+! Insert(z) inserts each value of z into the tree with new nodes.
+! z keeps its own nodes, so free them with Deallocate.
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt
@@ -37,7 +37,7 @@ PROGRAM main
     CALL z%Initiate()
     CALL z%Insert(vals(1))
     CALL tree%Insert(z)
-    CALL z%Unlink()
+    CALL z%DEALLOCATE()
 
     CALL OK(tree%Size() .EQ. 1, "Insert(z): Size into empty tree")
     p => tree%GetMinPointer()
@@ -53,7 +53,7 @@ PROGRAM main
       CALL z%Initiate()
       CALL z%Insert(vals(ii))
       CALL tree%Insert(z)
-      CALL z%Unlink()
+      CALL z%DEALLOCATE()
     END DO
 
     CALL OK(tree%Size() .EQ. 3, "Insert(z): Size into filled tree")
