@@ -120,17 +120,47 @@ END PROCEDURE vec_set5
 
 MODULE PROCEDURE vec_set6
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "vec_set6"
-IF (.NOT. obj%isInitiated) &
-  & CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'Vector object is not initiated')
-IF (istart .GT. obj%tsize .OR. iend .GT. obj%tsize &
-  & .OR. INT((iend - istart + stride) / stride) .GT. obj%tsize) &
-  & CALL e%raiseError(modName//'::'//myName//" - "// &
-  & 'Index is out of bound')
+CHARACTER(*), PARAMETER :: myName = "vec_set6()"
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: nrange
 #endif
-CALL set(obj%realVec, istart=istart, iend=iend, stride=stride, &
-  & VALUE=VALUE)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'Vector object is not initiated')
+IF (isok) THEN
+  isok = (istart .GE. 1) .AND. (istart .LE. obj%tSize) &
+         .AND. (iend .GE. 1) .AND. (iend .LE. obj%tSize)
+  CALL AssertError1(isok, myName, 'istart = '//ToString(istart)// &
+                    ' or iend = '//ToString(iend)// &
+                    ' is out of bound [1, '//ToString(obj%tSize)//']')
+END IF
+IF (isok) THEN
+  nrange = (iend - istart + stride) / stride
+  isok = SIZE(VALUE) .EQ. nrange
+  CALL AssertError1(isok, myName, 'SIZE(VALUE) = '// &
+                    ToString(SIZE(VALUE))//' should be '// &
+                    ToString(nrange))
+END IF
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+CALL Set(obj%realVec, istart=istart, iend=iend, stride=stride, &
+         VALUE=VALUE)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vec_set6
 
 !----------------------------------------------------------------------------
@@ -208,5 +238,7 @@ END PROCEDURE vec_set7
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE SetMethods

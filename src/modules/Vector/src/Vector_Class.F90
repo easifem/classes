@@ -496,12 +496,15 @@ END INTERFACE
 ! `istart + stride`, ... up to `iend` of `obj`.
 ! The number of selected entries is `(iend - istart + stride) / stride`.
 !
-! In debug builds, the routine raises an error if `obj` is not
-! initiated or if the range is out of bounds.
+! In debug builds, the routine raises an error and returns without
+! setting if `obj` is not initiated, if `istart` or `iend` is outside
+! `[1, obj%tSize]`, or if `SIZE(VALUE)` is not the number of selected
+! entries.
 !
 ! Examples
 !
 ! - [test 2](|classes|Vector/examples/Set_test_2.F90)
+! - [test 4](|classes|Vector/examples/Set_test_4.F90)
 !
 ! See also: [[Vector_:set5]]
 
