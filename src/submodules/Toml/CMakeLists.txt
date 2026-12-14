@@ -25,8 +25,6 @@ target_sources(
         ${src_path}/TomlUtility@BoolScalarMethods.F90
         ${src_path}/TomlUtility@BoolVectorMethods.F90
         ${src_path}/TomlUtility@BoolStaticVectorMethods.F90
-    # ${src_path}/TomlUtility@BoolMatrixMethods.F90
-    # ${src_path}/TomlUtility@BoolStaticMatrixMethods.F90
 )
 
 target_sources(
