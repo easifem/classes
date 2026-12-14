@@ -478,12 +478,14 @@ END SUBROUTINE TreeNodeDisplay
 ! The order comes from the `lt` and `eq` methods of the data type.
 ! If an equal value already exists, nothing is inserted.
 ! If `obj` or `z` has no sentinel, nothing happens.
+! If the sentinel of `z` holds no value, nothing happens.
 !
 ! The nodes are shared, not copied.
 !
 ! Examples
 !
 ! - [test 2](|classes|BinaryTree/examples/Insert_test_2.F90)
+! - [test 3](|classes|BinaryTree/examples/Insert_test_3.F90)
 !
 ! See also: [[obj_Insert_2]]
 
@@ -497,6 +499,7 @@ SUBROUTINE obj_Insert_1(obj, z)
 
   IF (.NOT. ASSOCIATED(obj%sentinel)) RETURN
   IF (.NOT. ASSOCIATED(z%sentinel)) RETURN
+  IF (.NOT. ASSOCIATED(z%sentinel%VALUE)) RETURN
 
   CALL TreeNodeInsert(obj%sentinel, z%sentinel, tsize)
 
