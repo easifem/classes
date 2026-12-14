@@ -93,6 +93,10 @@ END INTERFACE
 !> author: Shion Shimizu
 ! date: 2025-11-07
 ! summary:  master of Get C
+!
+! Examples
+!
+! - [test 4](|classes|LinearElasticModel/examples/GetC_test_4.F90)
 
 INTERFACE
   MODULE SUBROUTINE GetC(C, E, G, lambda, mu, nu, K, &
@@ -227,6 +231,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|LinearElasticModel/examples/GetPoissonRatio_test_1.F90)
+! - [test 2](|classes|LinearElasticModel/examples/GetPoissonRatio_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION GetPoissonRatio(E, G, lambda, mu, nu, K) RESULT(ans)

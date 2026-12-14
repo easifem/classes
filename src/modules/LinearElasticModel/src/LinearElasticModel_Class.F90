@@ -224,6 +224,7 @@ END TYPE LinearElasticModelPointer_
 ! Examples
 !
 ! - [test 1](|classes|LinearElasticModel/examples/SetElasticParam_test_1.F90)
+! - [test 2](|classes|LinearElasticModel/examples/SetElasticParam_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetElasticParam(obj, youngsModulus, poissonRatio)
@@ -284,6 +285,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|LinearElasticModel/examples/SetElasticityType_test_1.F90)
+! - [test 2](|classes|LinearElasticModel/examples/SetElasticityType_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetElasticityType(obj, elasticityType, &
@@ -690,6 +692,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|LinearElasticModel/examples/GetElasticParam_test_1.F90)
+! - [test 3](|classes|LinearElasticModel/examples/GetElasticParam_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_GetElasticParam( &
@@ -750,6 +753,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|LinearElasticModel/examples/GetC_test_1.F90)
 ! - [test 2](|classes|LinearElasticModel/examples/GetC_test_2.F90)
+! - [test 3](|classes|LinearElasticModel/examples/GetC_test_3.F90)
+! - [test 5](|classes|LinearElasticModel/examples/GetC_test_5.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_GetC(obj, C, nrow, ncol)
@@ -786,6 +791,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|LinearElasticModel/examples/GetInvC_test_1.F90)
 ! - [test 2](|classes|LinearElasticModel/examples/GetInvC_test_2.F90)
+! - [test 3](|classes|LinearElasticModel/examples/GetInvC_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_GetInvC(obj, invC, nrow, ncol)
@@ -818,6 +824,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|LinearElasticModel/examples/GetElasticityType_test_1.F90)
 ! - [test 2](|classes|LinearElasticModel/examples/GetElasticityType_test_2.F90)
+! - [test 3](|classes|LinearElasticModel/examples/GetElasticityType_test_3.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetElasticityType(obj) RESULT(ans)
