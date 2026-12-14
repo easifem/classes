@@ -180,7 +180,6 @@ MODULE PROCEDURE setLogActive
   IF( ASSOCIATED( obj%surrogate ) ) CALL copyFromSurrogate( obj )
   IF( isactive ) THEN
     CALL obj%checkLogFileOK()
-    obj%logFileActive=.TRUE.
   ELSE
     obj%logFileActive=.FALSE.
   END IF

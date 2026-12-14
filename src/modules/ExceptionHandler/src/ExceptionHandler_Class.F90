@@ -991,8 +991,10 @@ END INTERFACE
 !
 ! When the log file is active, the handler writes messages to it.
 !
-! If `isactive` is `.TRUE.`, the routine first checks the log file with
-! [[checkLogFileOK]]. Then it turns the log file on.
+! If `isactive` is `.TRUE.`, the routine checks the log file with
+! [[checkLogFileOK]]. It turns the log file on only if the check passes.
+! The unit must be open, formatted, sequential and open for writing.
+! Otherwise the log file stays off.
 ! If `isactive` is `.FALSE.`, it turns the log file off.
 !
 ! If `obj` has a surrogate, the routine first copies the state of the
@@ -1006,8 +1008,14 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/SetLogActive_test_1.F90)
+! - [test 2](|classes|ExceptionHandler/examples/SetLogActive_test_2.F90)
 !
 ! See also: [[isLogActive]], [[setLogFileUnit]]
+!
+! Changes:
+!
+! - 2026-12-14: the log file stays off when [[checkLogFileOK]] fails.
+!   Before, the routine turned it on anyway.
 
 INTERFACE
   MODULE RECURSIVE SUBROUTINE setLogActive(obj, isactive)
