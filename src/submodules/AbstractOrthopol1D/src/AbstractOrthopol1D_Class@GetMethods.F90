@@ -57,7 +57,8 @@ END PROCEDURE Orthopol_GetOrder
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_EvalScalar
-  ans = EvalRecurrence(obj=obj, x=x)
+  REAL(DFP) :: Jn_1
+  CALL EvalRecurrence(obj=obj, x=x, Jn=ans, Jn_1=Jn_1)
 END PROCEDURE Orthopol_EvalScalar
 
 !----------------------------------------------------------------------------
@@ -66,38 +67,43 @@ END PROCEDURE Orthopol_EvalScalar
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-15
-! summary: Value of the polynomial from the three-term recurrence
+! summary: Values of the polynomial of order n and of order n-1
 !
-! Orthopol_EvalScalar is elemental, so the recursion over the links
-! Jn_1 and Jn_2 is done here.
+! Orthopol_EvalScalar is elemental, so the recursion is done here.
+! The recursion follows only Jn_1. Each call returns two values, so it
+! visits every polynomial of the chain once.
 
-RECURSIVE PURE FUNCTION EvalRecurrence(obj, x) RESULT(ans)
+RECURSIVE PURE SUBROUTINE EvalRecurrence(obj, x, Jn, Jn_1)
   CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
-  !! orthogonal polynomial
+  !! orthogonal polynomial of order n
   REAL(DFP), INTENT(IN) :: x
   !! point at which to evaluate
-  REAL(DFP) :: ans
-  !! value of the polynomial at x
+  REAL(DFP), INTENT(OUT) :: Jn
+  !! value of the polynomial of order n at x
+  REAL(DFP), INTENT(OUT) :: Jn_1
+  !! value of the polynomial of order n-1 at x
 
-  REAL(DFP) :: Jn_1, Jn_2
+  REAL(DFP) :: Jn_2
+
+  Jn_1 = 0.0_DFP
 
   SELECT CASE (obj%n)
   CASE (-1_I4B)
-    ans = obj%Pm1(x=x)
+    Jn = obj%Pm1(x=x)
 
   CASE (0_I4B)
-    ans = obj%P0(x=x)
+    Jn = obj%P0(x=x)
+    Jn_1 = obj%Pm1(x=x)
 
   CASE DEFAULT
-    Jn_1 = 0.0_DFP
-    IF (ASSOCIATED(obj%Jn_1)) Jn_1 = EvalRecurrence(obj=obj%Jn_1, x=x)
-
     Jn_2 = 0.0_DFP
-    IF (ASSOCIATED(obj%Jn_2)) Jn_2 = EvalRecurrence(obj=obj%Jn_2, x=x)
+    IF (ASSOCIATED(obj%Jn_1)) THEN
+      CALL EvalRecurrence(obj=obj%Jn_1, x=x, Jn=Jn_1, Jn_1=Jn_2)
+    END IF
 
-    ans = (x - obj%an_1) * obj%sn_1 * Jn_1 - obj%bn_1 * obj%sn_2 * Jn_2
+    Jn = (x - obj%an_1) * obj%sn_1 * Jn_1 - obj%bn_1 * obj%sn_2 * Jn_2
   END SELECT
-END FUNCTION EvalRecurrence
+END SUBROUTINE EvalRecurrence
 
 !----------------------------------------------------------------------------
 !                                                                BasisEval
@@ -178,7 +184,9 @@ END PROCEDURE Orthopol_dPm1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_EvalGradientScalar
-  ans = EvalGradientRecurrence(obj=obj, x=x)
+  REAL(DFP) :: Jn, Jn_1, dJn_1
+  CALL EvalGradientRecurrence(obj=obj, x=x, Jn=Jn, Jn_1=Jn_1, dJn=ans, &
+                              dJn_1=dJn_1)
 END PROCEDURE Orthopol_EvalGradientScalar
 
 !----------------------------------------------------------------------------
@@ -187,46 +195,57 @@ END PROCEDURE Orthopol_EvalGradientScalar
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-15
-! summary: Derivative of the polynomial from the three-term recurrence
+! summary: Values and derivatives of the polynomials of order n and n-1
 !
-! Orthopol_EvalGradientScalar is elemental, so the recursion over the
-! links Jn_1 and Jn_2 is done here.
+! Orthopol_EvalGradientScalar is elemental, so the recursion is done
+! here. The recursion follows only Jn_1. Each call returns the values of
+! two orders, so it visits every polynomial of the chain once.
 
-RECURSIVE PURE FUNCTION EvalGradientRecurrence(obj, x) RESULT(ans)
+RECURSIVE PURE SUBROUTINE EvalGradientRecurrence(obj, x, Jn, Jn_1, &
+                                                 dJn, dJn_1)
   CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
-  !! orthogonal polynomial
+  !! orthogonal polynomial of order n
   REAL(DFP), INTENT(IN) :: x
   !! point at which to evaluate
-  REAL(DFP) :: ans
-  !! derivative of the polynomial at x
+  REAL(DFP), INTENT(OUT) :: Jn
+  !! value of the polynomial of order n at x
+  REAL(DFP), INTENT(OUT) :: Jn_1
+  !! value of the polynomial of order n-1 at x
+  REAL(DFP), INTENT(OUT) :: dJn
+  !! derivative of the polynomial of order n at x
+  REAL(DFP), INTENT(OUT) :: dJn_1
+  !! derivative of the polynomial of order n-1 at x
 
-  REAL(DFP) :: GJn_1, GJn_2, Jn_1
+  REAL(DFP) :: Jn_2, dJn_2, r1, r2
+
+  Jn_1 = 0.0_DFP
+  dJn_1 = 0.0_DFP
 
   SELECT CASE (obj%n)
   CASE (-1_I4B)
-    ans = obj%dPm1(x=x)
+    Jn = obj%Pm1(x=x)
+    dJn = obj%dPm1(x=x)
 
   CASE (0_I4B)
-    ans = obj%dP0(x=x)
+    Jn = obj%P0(x=x)
+    Jn_1 = obj%Pm1(x=x)
+    dJn = obj%dP0(x=x)
+    dJn_1 = obj%dPm1(x=x)
 
   CASE DEFAULT
-    GJn_1 = 0.0_DFP
-    Jn_1 = 0.0_DFP
+    Jn_2 = 0.0_DFP
+    dJn_2 = 0.0_DFP
     IF (ASSOCIATED(obj%Jn_1)) THEN
-      GJn_1 = EvalGradientRecurrence(obj=obj%Jn_1, x=x)
-      Jn_1 = EvalRecurrence(obj=obj%Jn_1, x=x)
+      CALL EvalGradientRecurrence(obj=obj%Jn_1, x=x, Jn=Jn_1, Jn_1=Jn_2, &
+                                  dJn=dJn_1, dJn_1=dJn_2)
     END IF
 
-    GJn_2 = 0.0_DFP
-    IF (ASSOCIATED(obj%Jn_2)) THEN
-      GJn_2 = EvalGradientRecurrence(obj=obj%Jn_2, x=x)
-    END IF
-
-    ans = (x - obj%an_1) * obj%sn_1 * GJn_1 &
-          - obj%bn_1 * obj%sn_2 * GJn_2 &
-          + obj%sn_1 * Jn_1
+    r1 = (x - obj%an_1) * obj%sn_1
+    r2 = obj%bn_1 * obj%sn_2
+    Jn = r1 * Jn_1 - r2 * Jn_2
+    dJn = r1 * dJn_1 - r2 * dJn_2 + obj%sn_1 * Jn_1
   END SELECT
-END FUNCTION EvalGradientRecurrence
+END SUBROUTINE EvalGradientRecurrence
 
 !----------------------------------------------------------------------------
 !                                                          BasisEvalGradient

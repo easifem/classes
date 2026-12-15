@@ -538,13 +538,15 @@ END INTERFACE
 ! - For order 0 it returns the value of [[Orthopol_P0]].
 ! - For a higher order it uses the three-term recurrence.
 !
-! The recurrence uses the polynomials in `Jn_1` and `Jn_2`.
-! It takes the value 0 for a link that is not associated.
+! The recurrence visits each polynomial of the `Jn_1` chain once.
+! The cost per point grows linearly with the order.
+! If `Jn_1` is not associated, the lower orders have the value 0.
 !
 ! The function is elemental, so `x` can be an array.
 !
 ! Changes:
 !   - 2026-12-15: The function is elemental, it was recursive and pure
+!   - 2026-12-15: The cost is linear in the order, it was exponential
 !
 ! Formula:
 !   $$ P_n(x) = (x - \alpha_{n-1}) s_{n-1} P_{n-1}(x)
@@ -553,6 +555,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/Eval_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/Eval_test_2.F90)
+!   with a high order
 !
 ! See also: [[Orthopol_EvalGradientScalar]]
 
@@ -693,13 +697,15 @@ END INTERFACE
 ! - For order 0 it returns the value of [[Orthopol_dP0]].
 ! - For a higher order it differentiates the three-term recurrence.
 !
-! The recurrence uses the polynomials in `Jn_1` and `Jn_2`.
-! It takes the value 0 for a link that is not associated.
+! The recurrence visits each polynomial of the `Jn_1` chain once.
+! The cost per point grows linearly with the order.
+! If `Jn_1` is not associated, the lower orders have the value 0.
 !
 ! The function is elemental, so `x` can be an array.
 !
 ! Changes:
 !   - 2026-12-15: The function is elemental, it was recursive and pure
+!   - 2026-12-15: The cost is linear in the order, it was exponential
 !
 ! Formula:
 !   $$ P_n'(x) = (x - \alpha_{n-1}) s_{n-1} P_{n-1}'(x)
@@ -708,6 +714,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/EvalGradient_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/EvalGradient_test_2.F90)
+!   with a high order
 !
 ! See also: [[Orthopol_EvalScalar]]
 
