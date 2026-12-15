@@ -32,12 +32,11 @@ CALL mshfile%Initiate(filename=filename, status="OLD", action="READ")
 CALL mshfile%OPEN()
 CALL point%GotoTag(mshFile=mshfile, error=error)
 READ (mshfile%GetUnitNo(), *) tp, tc, ts, tv
-CALL point%READ(mshFile=mshfile, dim=0, readTag=.FALSE., error=error)
-CALL point%READ(mshFile=mshfile, dim=0, readTag=.FALSE., error=error)
-CALL curve%READ(mshFile=mshfile, dim=1, readTag=.FALSE., error=error)
-CALL surface%READ(mshFile=mshfile, dim=2, readTag=.FALSE., &
-                  error=error)
-CALL volume%READ(mshFile=mshfile, dim=3, readTag=.FALSE., error=error)
+CALL point%READ(mshFile=mshfile, dim=0, error=error)
+CALL point%READ(mshFile=mshfile, dim=0, error=error)
+CALL curve%READ(mshFile=mshfile, dim=1, error=error)
+CALL surface%READ(mshFile=mshfile, dim=2, error=error)
+CALL volume%READ(mshFile=mshfile, dim=3, error=error)
 CALL mshfile%DEALLOCATE()
 
 ! point now holds the second point entity, uid 2

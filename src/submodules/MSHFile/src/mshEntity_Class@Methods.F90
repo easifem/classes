@@ -483,13 +483,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 SELECT CASE (dim)
 CASE (0)
-  CALL ReadPointEntity(obj, mshFile, readTag, error)
+  CALL ReadPointEntity(obj, mshFile, error)
 CASE (1)
-  CALL ReadCurveEntity(obj, mshFile, readTag, error)
+  CALL ReadCurveEntity(obj, mshFile, error)
 CASE (2)
-  CALL ReadSurfaceEntity(obj, mshFile, readTag, error)
+  CALL ReadSurfaceEntity(obj, mshFile, error)
 CASE (3)
-  CALL ReadVolumeEntity(obj, mshFile, readTag, error)
+  CALL ReadVolumeEntity(obj, mshFile, error)
 END SELECT
 
 #ifdef DEBUG_VER
@@ -503,7 +503,7 @@ END PROCEDURE ent_Read
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE ReadPointEntity
-CALL ReadEntityLine(obj, mshFile, 0_I4B, readTag, error)
+CALL ReadEntityLine(obj, mshFile, 0_I4B, error)
 END PROCEDURE ReadPointEntity
 
 !----------------------------------------------------------------------------
@@ -511,7 +511,7 @@ END PROCEDURE ReadPointEntity
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE ReadCurveEntity
-CALL ReadEntityLine(obj, mshFile, 1_I4B, readTag, error)
+CALL ReadEntityLine(obj, mshFile, 1_I4B, error)
 END PROCEDURE ReadCurveEntity
 
 !----------------------------------------------------------------------------
@@ -519,7 +519,7 @@ END PROCEDURE ReadCurveEntity
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE ReadSurfaceEntity
-CALL ReadEntityLine(obj, mshFile, 2_I4B, readTag, error)
+CALL ReadEntityLine(obj, mshFile, 2_I4B, error)
 END PROCEDURE ReadSurfaceEntity
 
 !----------------------------------------------------------------------------
@@ -527,7 +527,7 @@ END PROCEDURE ReadSurfaceEntity
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE ReadVolumeEntity
-CALL ReadEntityLine(obj, mshFile, 3_I4B, readTag, error)
+CALL ReadEntityLine(obj, mshFile, 3_I4B, error)
 END PROCEDURE ReadVolumeEntity
 
 !----------------------------------------------------------------------------
@@ -542,14 +542,12 @@ END PROCEDURE ReadVolumeEntity
 ! has no bounding entities. obj changes only when the whole line is read.
 !
 ! error is 0 on success, -1 if uid, box or n is missing, -2 if physical
-! tags are missing, -3 if bounding entities are missing. If GotoTag fails,
-! error has its value.
+! tags are missing, -3 if bounding entities are missing.
 
-SUBROUTINE ReadEntityLine(obj, mshFile, dim, readTag, error)
+SUBROUTINE ReadEntityLine(obj, mshFile, dim, error)
   CLASS(mshEntity_), INTENT(INOUT) :: obj
   CLASS(TxtFile_), INTENT(INOUT) :: mshFile
   INTEGER(I4B), INTENT(IN) :: dim
-  LOGICAL(LGT), INTENT(IN) :: readTag
   INTEGER(I4B), INTENT(INOUT) :: error
 
   ! Define internal variables
@@ -564,17 +562,6 @@ SUBROUTINE ReadEntityLine(obj, mshFile, dim, readTag, error)
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START]')
 #endif
-
-  error = 0
-  IF (readTag) CALL obj%GotoTag(mshFile, error)
-
-  IF (error .NE. 0) THEN
-#ifdef DEBUG_VER
-    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                            '[END]')
-#endif
-    RETURN
-  END IF
 
   ! ReadLine returns a negative iostat at the end of each line
   msg = ""

@@ -440,14 +440,18 @@ END INTERFACE Display
 !
 ! Reads the entity line of the given dimension into `obj`.
 !
-! If `readTag` is true, the routine first moves to the `$Entities` line.
-! Otherwise it reads from the current position of `mshFile`.
+! The routine reads the line at the current position of `mshFile`.
+! To read the first entity, call `GotoTag` and then read the line with
+! the four entity counts. After that, each call reads the next entity.
 !
 ! For any value of `dim` outside 0 to 3, the routine reads nothing.
 !
 ! The number of physical tags and of bounding entities has no limit.
 ! If the line is too short, the routine raises an error, returns a
 ! negative `error` and does not change `obj`.
+!
+! Changes:
+!   - 2026-12-15: Removed the argument `readTag`
 !
 ! Examples
 !
@@ -458,15 +462,13 @@ END INTERFACE Display
 ! [[ReadSurfaceEntity]], [[ReadVolumeEntity]], [[ent_GotoTag]]
 
 INTERFACE
-  MODULE SUBROUTINE ent_Read(obj, mshFile, dim, readTag, error)
+  MODULE SUBROUTINE ent_Read(obj, mshFile, dim, error)
     CLASS(mshEntity_), INTENT(INOUT) :: obj
     !! the entity to fill
     CLASS(TxtFile_), INTENT(INOUT) :: mshFile
     !! the msh file, opened for reading
     INTEGER(I4B), INTENT(IN) :: dim
     !! dimension of the entity: 0 point, 1 curve, 2 surface, 3 volume
-    LOGICAL(LGT), INTENT(IN) :: readTag
-    !! if true, go to the `$Entities` line before reading
     INTEGER(I4B), INTENT(INOUT) :: error
     !! 0 on success, nonzero on failure
   END SUBROUTINE ent_Read
@@ -484,26 +486,26 @@ END INTERFACE
 ! The line holds the tag, the coordinates `x`, `y`, `z`, the number of
 ! physical tags and the physical tags.
 !
-! If `readTag` is true, the routine first moves to the `$Entities` line.
-! If that fails, it reads nothing and returns the error.
+! The routine reads the line at the current position of `mshFile`.
 !
 ! If the line is too short, the routine raises an error, returns a
 ! negative `error` and does not change `obj`.
 ! The value -1 means too few entries for the coordinates.
 ! The value -2 means too few entries for the physical tags.
 !
+! Changes:
+!   - 2026-12-15: Removed the argument `readTag`
+!
 ! See also: [[ent_Read]], [[ReadCurveEntity]]
 
 INTERFACE
-  MODULE SUBROUTINE ReadPointEntity(obj, mshFile, readTag, error)
+  MODULE SUBROUTINE ReadPointEntity(obj, mshFile, error)
     CLASS(mshEntity_), INTENT(INOUT) :: obj
     !! the entity to fill
     CLASS(TxtFile_), INTENT(INOUT) :: mshFile
     !! the msh file, opened for reading
     INTEGER(I4B), INTENT(INOUT) :: error
     !! 0 on success, a negative value on failure
-    LOGICAL(LGT), INTENT(IN) :: readTag
-    !! if true, go to the `$Entities` line before reading
   END SUBROUTINE ReadPointEntity
 END INTERFACE
 
@@ -520,8 +522,7 @@ END INTERFACE
 ! of physical tags and the physical tags. It ends with the number of
 ! bounding points and the bounding points.
 !
-! If `readTag` is true, the routine first moves to the `$Entities` line.
-! If that fails, it reads nothing and returns the error.
+! The routine reads the line at the current position of `mshFile`.
 !
 ! If the line is too short, the routine raises an error, returns a
 ! negative `error` and does not change `obj`.
@@ -529,18 +530,19 @@ END INTERFACE
 ! The value -2 means too few entries for the physical tags.
 ! The value -3 means too few entries for the bounding points.
 !
+! Changes:
+!   - 2026-12-15: Removed the argument `readTag`
+!
 ! See also: [[ent_Read]], [[ReadSurfaceEntity]]
 
 INTERFACE
-  MODULE SUBROUTINE ReadCurveEntity(obj, mshFile, readTag, error)
+  MODULE SUBROUTINE ReadCurveEntity(obj, mshFile, error)
     CLASS(mshEntity_), INTENT(INOUT) :: obj
     !! the entity to fill
     CLASS(TxtFile_), INTENT(INOUT) :: mshFile
     !! the msh file, opened for reading
     INTEGER(I4B), INTENT(INOUT) :: error
     !! 0 on success, a negative value on failure
-    LOGICAL(LGT), INTENT(IN) :: readTag
-    !! if true, go to the `$Entities` line before reading
   END SUBROUTINE ReadCurveEntity
 END INTERFACE
 
@@ -557,8 +559,7 @@ END INTERFACE
 ! of physical tags and the physical tags. It ends with the number of
 ! bounding curves and the bounding curves.
 !
-! If `readTag` is true, the routine first moves to the `$Entities` line.
-! If that fails, it reads nothing and returns the error.
+! The routine reads the line at the current position of `mshFile`.
 !
 ! If the line is too short, the routine raises an error, returns a
 ! negative `error` and does not change `obj`.
@@ -566,18 +567,19 @@ END INTERFACE
 ! The value -2 means too few entries for the physical tags.
 ! The value -3 means too few entries for the bounding curves.
 !
+! Changes:
+!   - 2026-12-15: Removed the argument `readTag`
+!
 ! See also: [[ent_Read]], [[ReadVolumeEntity]]
 
 INTERFACE
-  MODULE SUBROUTINE ReadSurfaceEntity(obj, mshFile, readTag, error)
+  MODULE SUBROUTINE ReadSurfaceEntity(obj, mshFile, error)
     CLASS(mshEntity_), INTENT(INOUT) :: obj
     !! the entity to fill
     CLASS(TxtFile_), INTENT(INOUT) :: mshFile
     !! the msh file, opened for reading
     INTEGER(I4B), INTENT(INOUT) :: error
     !! 0 on success, a negative value if the line is too short
-    LOGICAL(LGT), INTENT(IN) :: readTag
-    !! if true, go to the `$Entities` line before reading
   END SUBROUTINE ReadSurfaceEntity
 END INTERFACE
 
@@ -594,8 +596,7 @@ END INTERFACE
 ! of physical tags and the physical tags. It ends with the number of
 ! bounding surfaces and the bounding surfaces.
 !
-! If `readTag` is true, the routine first moves to the `$Entities` line.
-! If that fails, it reads nothing and returns the error.
+! The routine reads the line at the current position of `mshFile`.
 !
 ! If the line is too short, the routine raises an error, returns a
 ! negative `error` and does not change `obj`.
@@ -603,18 +604,19 @@ END INTERFACE
 ! The value -2 means too few entries for the physical tags.
 ! The value -3 means too few entries for the bounding surfaces.
 !
+! Changes:
+!   - 2026-12-15: Removed the argument `readTag`
+!
 ! See also: [[ent_Read]], [[ReadSurfaceEntity]]
 
 INTERFACE
-  MODULE SUBROUTINE ReadVolumeEntity(obj, mshFile, readTag, error)
+  MODULE SUBROUTINE ReadVolumeEntity(obj, mshFile, error)
     CLASS(mshEntity_), INTENT(INOUT) :: obj
     !! the entity to fill
     CLASS(TxtFile_), INTENT(INOUT) :: mshFile
     !! the msh file, opened for reading
     INTEGER(I4B), INTENT(INOUT) :: error
     !! 0 on success, a negative value if the line is too short
-    LOGICAL(LGT), INTENT(IN) :: readTag
-    !! if true, go to the `$Entities` line before reading
   END SUBROUTINE ReadVolumeEntity
 END INTERFACE
 

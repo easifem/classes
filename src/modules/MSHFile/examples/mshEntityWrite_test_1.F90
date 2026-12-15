@@ -36,8 +36,7 @@ CALL mshfile%OPEN()
 CALL ent(1)%GotoTag(mshFile=mshfile, error=error)
 READ (mshfile%GetUnitNo(), *) tp, tc, ts, tv
 DO ii = 1, 5
-  CALL ent(ii)%READ(mshFile=mshfile, dim=dims(ii), readTag=.FALSE., &
-                    error=error)
+  CALL ent(ii)%READ(mshFile=mshfile, dim=dims(ii), error=error)
 END DO
 CALL mshfile%DEALLOCATE()
 
@@ -66,8 +65,7 @@ END BLOCK
 CALL infile%Initiate(filename=outname, status="OLD", action="READ")
 CALL infile%OPEN()
 DO ii = 1, 5
-  CALL ent2(ii)%READ(mshFile=infile, dim=dims(ii), readTag=.FALSE., &
-                     error=error)
+  CALL ent2(ii)%READ(mshFile=infile, dim=dims(ii), error=error)
 END DO
 
 ! Test 2: point entities keep tag, coordinates and physical tags
@@ -128,7 +126,7 @@ END BLOCK
 BLOCK
   TYPE(mshEntity_) :: pt
 
-  CALL pt%READ(mshFile=infile, dim=0, readTag=.FALSE., error=error)
+  CALL pt%READ(mshFile=infile, dim=0, error=error)
   CALL OK(pt%GetUid() .EQ. 0, "Write empty point: uid")
   CALL OK(ABS(pt%GetX()) + ABS(pt%GetY()) + ABS(pt%GetZ()) .LT. tol, &
           "Write empty point: coordinates")

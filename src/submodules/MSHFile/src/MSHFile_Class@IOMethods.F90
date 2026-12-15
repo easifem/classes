@@ -441,7 +441,7 @@ IF (te .NE. 0) ALLOCATE (obj%PointEntities(te))
 
 DO i = 1, te
   CALL obj%PointEntities(i)%READ(mshFile=obj, dim=dim, &
-                                 readTag=.FALSE., error=error)
+                                 error=error)
   ! get total physical tag
   tpt = obj%PointEntities(i)%getTotalPhysicalTags()
   IF (tpt .NE. 0) THEN
@@ -488,7 +488,7 @@ IF (te .NE. 0) ALLOCATE (obj%CurveEntities(te))
 
 DO i = 1, te
   CALL obj%CurveEntities(i)%READ(mshFile=obj, dim=dim, &
-    & readTag=.FALSE., error=error)
+                                 error=error)
   ! get total physical tag
   tpt = obj%CurveEntities(i)%getTotalPhysicalTags()
   IF (tpt .NE. 0) THEN
@@ -534,7 +534,7 @@ IF (te .NE. 0) ALLOCATE (obj%SurfaceEntities(te))
 
 DO i = 1, te
   CALL obj%SurfaceEntities(i)%READ(mshFile=obj, dim=dim, &
-    & readTag=.FALSE., error=error)
+                                 error=error)
   ! get total physical tag
   tpt = obj%SurfaceEntities(i)%getTotalPhysicalTags()
   IF (tpt .NE. 0) THEN
@@ -582,7 +582,7 @@ IF (te .NE. 0) ALLOCATE (obj%VolumeEntities(te))
 
 DO i = 1, te
   CALL obj%VolumeEntities(i)%READ(mshFile=obj, dim=dim, &
-    & readTag=.FALSE., error=error)
+                                 error=error)
   ! get total physical tag
   tpt = obj%VolumeEntities(i)%getTotalPhysicalTags()
   IF (tpt .NE. 0) THEN

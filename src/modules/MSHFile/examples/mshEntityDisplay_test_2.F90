@@ -32,10 +32,9 @@ CALL mshfile%Initiate(filename=filename, status="OLD", action="READ")
 CALL mshfile%OPEN()
 CALL curve%GotoTag(mshFile=mshfile, error=error)
 READ (mshfile%GetUnitNo(), *) tp, tc, ts, tv
-CALL curve%READ(mshFile=mshfile, dim=1, readTag=.FALSE., error=error)
-CALL surface%READ(mshFile=mshfile, dim=2, readTag=.FALSE., &
-                  error=error)
-CALL volume%READ(mshFile=mshfile, dim=3, readTag=.FALSE., error=error)
+CALL curve%READ(mshFile=mshfile, dim=1, error=error)
+CALL surface%READ(mshFile=mshfile, dim=2, error=error)
+CALL volume%READ(mshFile=mshfile, dim=3, error=error)
 CALL mshfile%DEALLOCATE()
 
 ! Only the numbers are set, not the coordinates and the connectivity

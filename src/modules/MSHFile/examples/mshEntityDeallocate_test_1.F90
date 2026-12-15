@@ -31,9 +31,9 @@ BLOCK
   CALL mshfile%OPEN()
   CALL obj%GotoTag(mshFile=mshfile, error=error)
   READ (mshfile%GetUnitNo(), *) tp, tc, ts, tv
-  CALL obj%READ(mshFile=mshfile, dim=0, readTag=.FALSE., error=error)
-  CALL obj%READ(mshFile=mshfile, dim=0, readTag=.FALSE., error=error)
-  CALL obj%READ(mshFile=mshfile, dim=1, readTag=.FALSE., error=error)
+  CALL obj%READ(mshFile=mshfile, dim=0, error=error)
+  CALL obj%READ(mshFile=mshfile, dim=0, error=error)
+  CALL obj%READ(mshFile=mshfile, dim=1, error=error)
   CALL mshfile%DEALLOCATE()
 
   CALL obj%SetElemType(1)

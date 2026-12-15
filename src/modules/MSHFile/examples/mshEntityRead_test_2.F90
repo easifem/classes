@@ -50,7 +50,7 @@ CALL mshfile%OPEN()
 
 ! Test 1: point with 300 physical tags
 BLOCK
-  CALL point%READ(mshFile=mshfile, dim=0, readTag=.FALSE., error=error)
+  CALL point%READ(mshFile=mshfile, dim=0, error=error)
   CALL OK(error .EQ. 0, "Read point: error is 0")
   CALL OK(point%GetUid() .EQ. 7, "Read point: uid")
   CALL OK(ABS(point%GetZ() - 3.0_DFP) .LT. tol, "Read point: z")
@@ -62,12 +62,11 @@ END BLOCK
 
 ! Test 2: curve, surface and volume with many tags
 BLOCK
-  CALL curve%READ(mshFile=mshfile, dim=1, readTag=.FALSE., error=error)
+  CALL curve%READ(mshFile=mshfile, dim=1, error=error)
   CALL CheckEntity(curve, 1_I4B, "Read curve: ")
-  CALL surface%READ(mshFile=mshfile, dim=2, readTag=.FALSE., &
-                    error=error)
+  CALL surface%READ(mshFile=mshfile, dim=2, error=error)
   CALL CheckEntity(surface, 2_I4B, "Read surface: ")
-  CALL volume%READ(mshFile=mshfile, dim=3, readTag=.FALSE., error=error)
+  CALL volume%READ(mshFile=mshfile, dim=3, error=error)
   CALL CheckEntity(volume, 3_I4B, "Read volume: ")
 END BLOCK
 
@@ -75,15 +74,15 @@ END BLOCK
 BLOCK
   CALL e%SetStopOnError(math%no)
 
-  CALL point%READ(mshFile=mshfile, dim=0, readTag=.FALSE., error=error)
+  CALL point%READ(mshFile=mshfile, dim=0, error=error)
   CALL OK(error .EQ. -1, "Read point: coordinates are missing")
-  CALL point%READ(mshFile=mshfile, dim=0, readTag=.FALSE., error=error)
+  CALL point%READ(mshFile=mshfile, dim=0, error=error)
   CALL OK(error .EQ. -2, "Read point: a physical tag is missing")
   CALL OK(point%GetUid() .EQ. 7, "Read point: uid is unchanged")
 
-  CALL curve%READ(mshFile=mshfile, dim=1, readTag=.FALSE., error=error)
+  CALL curve%READ(mshFile=mshfile, dim=1, error=error)
   CALL OK(error .EQ. -3, "Read curve: number of points is missing")
-  CALL curve%READ(mshFile=mshfile, dim=1, readTag=.FALSE., error=error)
+  CALL curve%READ(mshFile=mshfile, dim=1, error=error)
   CALL OK(error .EQ. -3, "Read curve: a bounding point is missing")
   CALL OK(curve%GetUid() .EQ. 1, "Read curve: uid is unchanged")
 
