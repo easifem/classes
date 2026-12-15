@@ -87,7 +87,7 @@ TYPE :: CoordOpt_
   !! Default coordinate system
 
   CHARACTER(9) :: default_char = "CARTESIAN"
-  !! default coordinate system
+  !! Name of the default coordinate system
 
 CONTAINS
 
@@ -309,7 +309,8 @@ END FUNCTION GetNSDFromName
 ! The names are `"1D_H"`, `"1D_V"`, `"2D"`, `"AXISYM"`,
 ! `"PLANE_STRESS"`, `"PLANE_STRAIN"`, `"3D"`, `"CARTESIAN"`,
 ! `"CYLINDRICAL"` and `"SPHERICAL"`.
-! If `uid` is not a valid ID, the function returns `"CARTESIAN"`.
+! If `uid` is not a valid ID, the function returns
+! `TypeCoordOpt%default_char`, which is `"CARTESIAN"`.
 ! [[GetCoordinateSystemID]] accepts all these names.
 !
 ! Changes:
@@ -362,7 +363,7 @@ FUNCTION GetCoordinateSystemName(uid) RESULT(ans)
     ans = "SPHERICAL"
 
   CASE DEFAULT
-    ans = "CARTESIAN"
+    ans = TypeCoordOpt%default_char
   END SELECT
 END FUNCTION GetCoordinateSystemName
 
