@@ -403,16 +403,25 @@ PUBLIC :: ConvertCharArrayToStr
 !
 ! This routine reads the attributes from the text of one start tag or
 ! empty element tag. The text must begin with `<` and end with `>`.
-! It counts the attributes by counting the `=` signs.
+! A value must be in single or double quotes. It may contain `=` and
+! the other kind of quote.
 !
 ! The routine allocates `attrNames` and `attrValues`. It stores the
 ! values without their quotes. The text may have blanks around `=`.
 !
-! If an error occurs, `ierr` is not zero. Then do not use the results.
+! If an error occurs, `ierr` is not zero. Then `tAttributes` is zero,
+! and the routine does not allocate `attrNames` and `attrValues`.
+!
+! Changes:
+!
+!   - 2026-12-15: accepts `=` inside a value
+!   - 2026-12-15: accepts a blank between `=` and a single quote
+!   - 2026-12-15: returns no attributes if an error occurs
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/ParseTagAttributes_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/ParseTagAttributes_test_2.F90)
 !
 ! See also: [[getTagName]]
 
@@ -431,7 +440,7 @@ INTERFACE
     !! error code
     !!  0: no error.
     !! -1: `chars` does not start with `<` and end with `>`.
-    !! -2: the text holds `==`.
+    !! -2: the text holds `==` outside a value.
     !! -3: bad attribute name.
     !! -4: bad attribute value.
   END SUBROUTINE parseTagAttributes
