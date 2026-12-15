@@ -102,7 +102,7 @@ obj%argType = UserFunctionGetArgType(strval%Chars())
 !> check the argType, and decide the importer
 #ifdef DEBUG_VER
 CALL AssertError2(obj%argType, varopt%constant, myName, &
-                  "a%obj%argType, b=varopt%constant")
+                  "a=obj%argType, b=varopt%constant")
 #endif
 
 !> scalarValue, vectorValue, matrixValue
@@ -206,7 +206,7 @@ CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=strval)
 !>
 
 #ifdef DEBUG_VER
-CALL AssertError3(obj%argType, varopt%constant, myName, &
+CALL AssertError2(obj%argType, varopt%constant, myName, &
                   "a=obj%argType, b=varopt%constant")
 #endif
 

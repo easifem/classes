@@ -17,22 +17,7 @@
 
 SUBMODULE(UserFunction_Class) GetVectorValueMethods
 USE BaseType, ONLY: varopt => TypeFEVariableOpt
-USE GlobalData, ONLY: CHAR_LF
-USE Display_Method, ONLY: ToString
 USE ReallocateUtility, ONLY: Reallocate
-USE LuaInterface, ONLY: lual_newstate
-USE LuaInterface, ONLY: lual_openlibs
-USE LuaInterface, ONLY: lual_dofile
-USE LuaInterface, ONLY: lua_getglobal
-USE LuaInterface, ONLY: lua_isfunction
-USE LuaInterface, ONLY: lua_close
-USE LuaInterface, ONLY: lua_pushnumber
-USE LuaInterface, ONLY: lua_pcall
-USE LuaInterface, ONLY: lua_ok
-USE LuaInterface, ONLY: lua_tonumber
-USE LuaInterface, ONLY: lua_pop
-USE LuaInterface, ONLY: lua_close
-USE LuaInterface, ONLY: lua_number
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -120,7 +105,7 @@ MODULE PROCEDURE obj_GetVectorValue_1
 #endif
 
     DO ii = 1, obj%numReturns
-      val(ii) = obj%vectorEqParser(ii)%ptr%Evaluate(val=args(1:obj%numArgs))
+      val(ii) = obj%vectorEqParser(ii)%Evaluate(val=args(1:obj%numArgs))
     END DO
 
   CASE (funcopt%symengineEngine)
@@ -283,7 +268,6 @@ SUBROUTINE CheckError_EquationParserEngine(obj)
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "CheckError_EquationParserEngine()"
   LOGICAL(LGT) :: isok
-  INTEGER(I4B) :: ii
 #endif
 
 #ifdef DEBUG_VER
@@ -292,12 +276,8 @@ SUBROUTINE CheckError_EquationParserEngine(obj)
 #endif
 
 #ifdef DEBUG_VER
-  DO ii = 1, obj%numReturns
-    isok = ASSOCIATED(obj%vectorEqParser(ii)%ptr)
-    CALL AssertError1(isok, myName, &
-                      "vectorEqParser(" // ToString(ii) // &
-                      ") is not ASSOCIATED.")
-  END DO
+  isok = ALLOCATED(obj%vectorEqParser)
+  CALL AssertError1(isok, myName, "vectorEqParser is not ALLOCATED.")
 #endif
 
 #ifdef DEBUG_VER

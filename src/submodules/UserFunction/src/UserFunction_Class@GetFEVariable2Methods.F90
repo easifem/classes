@@ -66,6 +66,10 @@ CASE (varopt%Constant)
   CASE (varopt%Matrix)
     CALL Matrix_Constant_GetVariable(obj=obj, fevar=fevar)
   CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "no case found for obj%returnType(1)")
+#endif
   END SELECT
 
 CASE (varopt%Space)
@@ -78,6 +82,10 @@ CASE (varopt%Space)
   CASE (varopt%Matrix)
     CALL Matrix_Space_GetVariable(obj=obj, fevar=fevar, xij=xij)
   CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "no case found for obj%returnType(2)")
+#endif
   END SELECT
 
 CASE (varopt%Time)
@@ -90,6 +98,10 @@ CASE (varopt%Time)
   CASE (varopt%Matrix)
     CALL Matrix_Time_GetVariable(obj=obj, fevar=fevar, timeVec=times)
   CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "no case found for obj%returnType(3)")
+#endif
   END SELECT
 
 CASE (varopt%SpaceTime)
@@ -105,9 +117,17 @@ CASE (varopt%SpaceTime)
     CALL Matrix_SpaceTime_GetVariable(obj=obj, fevar=fevar, xij=xij, &
                                       timeVec=times)
   CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "no case found for obj%returnType(4)")
+#endif
   END SELECT
 
 CASE DEFAULT
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "no case found for obj%argType")
+#endif
 END SELECT
 
 #ifdef DEBUG_VER
@@ -159,7 +179,7 @@ SUBROUTINE Scalar_Space_GetVariable(obj, fevar, xij)
 
   ! internal variable
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "Scalar_Constant_GetVariable()"
+  CHARACTER(*), PARAMETER :: myName = "Scalar_Space_GetVariable()"
   LOGICAL(LGT) :: isxij
 #endif
 
@@ -262,8 +282,7 @@ SUBROUTINE Scalar_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
   LOGICAL(LGT) :: isok, isxij, istimevec
 #endif
 
-  REAL(DFP), ALLOCATABLE :: val(:, :)
-  REAL(DFP) :: args(4)
+  REAL(DFP), ALLOCATABLE :: val(:, :), args(:)
   INTEGER(I4B) :: ii, tspace, ttime, jj, nsd
 
 #ifdef DEBUG_VER
@@ -282,7 +301,13 @@ SUBROUTINE Scalar_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
   tspace = SIZE(xij, 2)
   ttime = SIZE(timeVec)
 
+#ifdef DEBUG_VER
+  CALL AssertError3(nsd + 1, obj%numArgs, myName, &
+                    'a=SIZE(xij, 1)+1, b=obj%numArgs')
+#endif
+
   CALL Reallocate(val, tspace, ttime)
+  CALL Reallocate(args, obj%numArgs)
 
   DO jj = 1, ttime
     args = timeVec(jj)
@@ -298,6 +323,7 @@ SUBROUTINE Scalar_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
                      addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
+  IF (ALLOCATED(args)) DEALLOCATE (args)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -400,9 +426,12 @@ SUBROUTINE Vector_Time_GetVariable(obj, fevar, timeVec)
   REAL(DFP), OPTIONAL, INTENT(IN) :: timeVec(:)
 
   ! internal variable
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "Vector_Time_GetVariable()"
-  REAL(DFP), ALLOCATABLE :: val(:, :), r1(:)
   LOGICAL(LGT) :: istimevec
+#endif
+
+  REAL(DFP), ALLOCATABLE :: val(:, :), r1(:)
   INTEGER(I4B) :: nrow, ncol, jj
 
 #ifdef DEBUG_VER
@@ -471,6 +500,12 @@ SUBROUTINE Vector_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
   dim2 = SIZE(xij, 2)
   nsd = SIZE(xij, 1)
   dim3 = SIZE(timeVec)
+
+#ifdef DEBUG_VER
+  CALL AssertError3(nsd + 1, obj%numArgs, myName, &
+                    'a=SIZE(xij, 1)+1, b=obj%numArgs')
+#endif
+
   CALL Reallocate(val, dim1, dim2, dim3)
   CALL Reallocate(args, obj%numArgs)
 
@@ -658,7 +693,7 @@ SUBROUTINE Matrix_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
 #endif
 
   REAL(DFP), ALLOCATABLE :: val(:, :, :, :), r2(:, :), args(:)
-  INTEGER(I4B) :: ii, jj, dim1, dim2, dim3, dim4
+  INTEGER(I4B) :: ii, jj, dim1, dim2, dim3, dim4, nsd
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -676,6 +711,12 @@ SUBROUTINE Matrix_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
   dim2 = obj%returnShape(2)
   dim3 = SIZE(xij, 2)
   dim4 = SIZE(timeVec)
+  nsd = SIZE(xij, 1)
+
+#ifdef DEBUG_VER
+  CALL AssertError3(nsd + 1, obj%numArgs, myName, &
+                    'a=SIZE(xij, 1)+1, b=obj%numArgs')
+#endif
 
   CALL Reallocate(val, dim1, dim2, dim3, dim4)
   CALL Reallocate(args, obj%numArgs)
@@ -683,7 +724,7 @@ SUBROUTINE Matrix_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
   DO jj = 1, dim4
     args = timeVec(jj)
     DO ii = 1, dim3
-      args(1:obj%numArgs) = xij(1:obj%numArgs, ii)
+      args(1:nsd) = xij(1:nsd, ii)
       CALL obj%Get(val=r2, args=args)
       val(1:dim1, 1:dim2, ii, jj) = r2(1:dim1, 1:dim2)
     END DO

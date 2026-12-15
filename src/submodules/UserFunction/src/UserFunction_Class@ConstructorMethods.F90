@@ -86,10 +86,7 @@ END PROCEDURE UserFunctionGetArgType
 !                                                         GetDefaultNumArgs
 !----------------------------------------------------------------------------
 
-FUNCTION GetDefaultNumArgs(argType) RESULT(ans)
-  INTEGER(I4B), INTENT(IN) :: argType
-  INTEGER(I4B) :: ans
-
+MODULE PROCEDURE GetDefaultNumArgs
   SELECT CASE (argType)
   CASE (varopt%Constant)
     ans = funcopt%constFuncArgs
@@ -102,17 +99,13 @@ FUNCTION GetDefaultNumArgs(argType) RESULT(ans)
   CASE DEFAULT
     ans = -1
   END SELECT
-
-END FUNCTION GetDefaultNumArgs
+END PROCEDURE GetDefaultNumArgs
 
 !----------------------------------------------------------------------------
 !                                                     GetDefaultNumReturns
 !----------------------------------------------------------------------------
 
-FUNCTION GetDefaultNumReturns(returnType) RESULT(ans)
-  INTEGER(I4B), INTENT(IN) :: returnType
-  INTEGER(I4B) :: ans
-
+MODULE PROCEDURE GetDefaultNumReturns
   SELECT CASE (returnType)
   CASE (varopt%Scalar)
     ans = funcopt%scalarFuncNumReturns
@@ -123,7 +116,7 @@ FUNCTION GetDefaultNumReturns(returnType) RESULT(ans)
   CASE DEFAULT
     ans = -1
   END SELECT
-END FUNCTION GetDefaultNumReturns
+END PROCEDURE GetDefaultNumReturns
 
 !----------------------------------------------------------------------------
 !                                                             Deallocate
@@ -134,7 +127,6 @@ MODULE PROCEDURE obj_Deallocate
   CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
 #endif
 
-  INTEGER(I4B) :: ii, jj
   LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -153,6 +145,7 @@ MODULE PROCEDURE obj_Deallocate
   obj%isLuaScript = math%no
   obj%luaScript = ""
   obj%luaFunctionName = ""
+  obj%engineID = math%zero_i
   obj%returnType = math%zero_i
   obj%returnShape = math%zero_i
   obj%argType = math%zero_i
@@ -167,21 +160,11 @@ MODULE PROCEDURE obj_Deallocate
   obj%matrixFunction => NULL()
   CALL obj%scalarEqParser%DEALLOCATE()
 
-  DO ii = 1, funcopt%vectorFuncNumReturns
-    isok = ASSOCIATED(obj%vectorEqParser(ii)%ptr)
-    IF (isok) THEN
-      CALL obj%vectorEqParser(ii)%ptr%DEALLOCATE()
-    END IF
-  END DO
+  isok = ALLOCATED(obj%vectorEqParser)
+  IF (isok) DEALLOCATE (obj%vectorEqParser)
 
-  DO jj = 1, funcopt%matrixFuncNumReturns
-    DO ii = 1, funcopt%matrixFuncNumReturns
-      isok = ASSOCIATED(obj%matrixEqParser(ii, jj)%ptr)
-      IF (isok) THEN
-        CALL obj%matrixEqParser(ii, jj)%ptr%DEALLOCATE()
-      END IF
-    END DO
-  END DO
+  isok = ALLOCATED(obj%matrixEqParser)
+  IF (isok) DEALLOCATE (obj%matrixEqParser)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -196,6 +179,82 @@ END PROCEDURE obj_Deallocate
 MODULE PROCEDURE obj_Final
   CALL obj%DEALLOCATE()
 END PROCEDURE obj_Final
+
+!----------------------------------------------------------------------------
+!                                                                       Copy
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Copy
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_Copy()"
+#endif
+
+  TYPE(EquationParser_) :: scalarEqParser
+  TYPE(EquationParser_), ALLOCATABLE :: vectorEqParser(:)
+  TYPE(EquationParser_), ALLOCATABLE :: matrixEqParser(:, :)
+  INTEGER(I4B) :: nrow, ncol
+  LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ! The copy never shares the Lua state of obj2.
+  ! It opens its own state at the first evaluation.
+#ifdef USE_LUA
+  IF (obj%isLuaStateOpen) CALL lua_close(obj%luaState)
+#endif
+  obj%luaState = C_NULL_PTR
+  obj%isLuaStateOpen = math%no
+
+  ! Copy the parsers of obj2 before the parsers of obj are freed
+  scalarEqParser = obj2%scalarEqParser
+
+  isok = ALLOCATED(obj2%vectorEqParser)
+  IF (isok) THEN
+    nrow = SIZE(obj2%vectorEqParser)
+    ALLOCATE (vectorEqParser(nrow))
+    vectorEqParser = obj2%vectorEqParser
+  END IF
+
+  isok = ALLOCATED(obj2%matrixEqParser)
+  IF (isok) THEN
+    nrow = SIZE(obj2%matrixEqParser, 1)
+    ncol = SIZE(obj2%matrixEqParser, 2)
+    ALLOCATE (matrixEqParser(nrow, ncol))
+    matrixEqParser = obj2%matrixEqParser
+  END IF
+
+  obj%isInit = obj2%isInit
+  obj%isExternalFunc = obj2%isExternalFunc
+  obj%isLuaScript = obj2%isLuaScript
+  obj%luaScript = obj2%luaScript
+  obj%luaFunctionName = obj2%luaFunctionName
+  obj%engineID = obj2%engineID
+  obj%returnType = obj2%returnType
+  obj%returnShape = obj2%returnShape
+  obj%argType = obj2%argType
+  obj%numArgs = obj2%numArgs
+  obj%numReturns = obj2%numReturns
+  obj%scalarValue = obj2%scalarValue
+  obj%name = obj2%name
+  obj%vectorValue = obj2%vectorValue
+  obj%matrixValue = obj2%matrixValue
+  obj%scalarFunction => obj2%scalarFunction
+  obj%vectorFunction => obj2%vectorFunction
+  obj%matrixFunction => obj2%matrixFunction
+
+  ! MOVE_ALLOC also frees the old parsers of obj if obj2 has none
+  obj%scalarEqParser = scalarEqParser
+  CALL MOVE_ALLOC(from=vectorEqParser, to=obj%vectorEqParser)
+  CALL MOVE_ALLOC(from=matrixEqParser, to=obj%matrixEqParser)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_Copy
 
 !----------------------------------------------------------------------------
 !                                                                    Initiate
@@ -250,6 +309,20 @@ MODULE PROCEDURE obj_Initiate
     tsize = returnShape(1) * returnShape(2)
     CALL AssertError2(tsize, obj%numReturns, myName, &
                       'a=returnShaoe(1)*returnShape(2), b=obj%numReturns')
+
+    CALL AssertError3(returnShape(1), funcopt%maxMatrixValue, myName, &
+                      'a=returnShape(1), b=funcopt%maxMatrixValue')
+
+    CALL AssertError3(returnShape(2), funcopt%maxMatrixValue, myName, &
+                      'a=returnShape(2), b=funcopt%maxMatrixValue')
+  END IF
+#endif
+
+#ifdef DEBUG_VER
+  isok = obj%returnType == varopt%vector
+  IF (isok) THEN
+    CALL AssertError3(obj%numReturns, funcopt%maxVectorValue, myName, &
+                      'a=obj%numReturns, b=funcopt%maxVectorValue')
   END IF
 #endif
 

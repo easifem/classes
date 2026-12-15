@@ -28,7 +28,6 @@ USE LuaInterface, ONLY: lua_pcall
 USE LuaInterface, ONLY: lua_ok
 USE LuaInterface, ONLY: lua_tonumber
 USE LuaInterface, ONLY: lua_pop
-USE LuaInterface, ONLY: lua_close
 USE LuaInterface, ONLY: lua_number
 USE LuaInterface, ONLY: lua_pushvalue
 IMPLICIT NONE
@@ -210,7 +209,7 @@ CONTAINS
 
 MODULE PROCEDURE GetVectorValue_Lua1
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "GetValue_Lua()"
+  CHARACTER(*), PARAMETER :: myName = "GetVectorValue_Lua1()"
 #endif
 
 #ifdef DEBUG_VER

@@ -23,7 +23,6 @@ USE ReallocateUtility, ONLY: Reallocate
 #ifdef USE_LUA
 USE LuaInterface, ONLY: lua_close
 #endif
-USE EquationParser_Class, ONLY: EquationParser_Pointer
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -247,6 +246,9 @@ MODULE PROCEDURE obj_SetVectorConstantVal
   tsize = SIZE(val)
   CALL AssertError3(obj%numReturns, tsize, myName, &
                     'a = obj%numReturns and b=size(val)')
+
+  CALL AssertError3(obj%numReturns, funcopt%maxVectorValue, myName, &
+                    'a=obj%numReturns, b=funcopt%maxVectorValue')
 #endif
 
   obj%vectorValue(1:obj%numReturns) = val(1:obj%numReturns)
@@ -292,6 +294,12 @@ MODULE PROCEDURE obj_SetMatrixConstantVal
 
   CALL AssertError3(obj%returnShape(2), myshape(2), myName, &
                     'shape mismatch: a=obj%returnShape(2) and b=cols of val')
+
+  CALL AssertError3(obj%returnShape(1), funcopt%maxMatrixValue, myName, &
+                    'a=obj%returnShape(1), b=funcopt%maxMatrixValue')
+
+  CALL AssertError3(obj%returnShape(2), funcopt%maxMatrixValue, myName, &
+                    'a=obj%returnShape(2), b=funcopt%maxMatrixValue')
 #endif
 
   obj%matrixValue(1:obj%returnShape(1), 1:obj%returnShape(2)) = &
@@ -334,7 +342,7 @@ END PROCEDURE obj_SetScalarEquationParser
 
 MODULE PROCEDURE obj_SetVectorEquationParser
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_GetVectorEquationParser()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetVectorEquationParser()"
 #endif
 
   INTEGER(I4B) :: ii
@@ -356,16 +364,17 @@ MODULE PROCEDURE obj_SetVectorEquationParser
 #endif
 
 #ifdef DEBUG_VER
-  CALL AssertError3(tfuncStrs, funcopt%vectorFuncNumReturns, myName, &
-                    "a=size(funcStr), b=obj%vectorFuncNumReturns")
+  CALL AssertError3(tfuncStrs, funcopt%maxVectorValue, myName, &
+                    "a=size(funcStr), b=funcopt%maxVectorValue")
 #endif
 
-  DO ii = 1, obj%numReturns
-    isok = ASSOCIATED(obj%vectorEqParser(ii)%ptr)
-    IF (isok) CALL obj%vectorEqParser(ii)%ptr%DEALLOCATE()
+  isok = ALLOCATED(obj%vectorEqParser)
+  IF (isok) DEALLOCATE (obj%vectorEqParser)
+  ALLOCATE (obj%vectorEqParser(obj%numReturns))
 
-    obj%vectorEqParser(ii)%ptr => &
-      EquationParser_Pointer(funcStr=funcStr(ii)%chars(), var=var)
+  DO ii = 1, obj%numReturns
+    CALL obj%vectorEqParser(ii)%Initiate(funcStr=funcStr(ii)%chars(), &
+                                         var=var)
   END DO
 
   obj%engineID = funcopt%equationParserEngine
@@ -409,13 +418,14 @@ MODULE PROCEDURE obj_SetMatrixEquationParser
                     "a=obj%returnShape(2), b=Cols in funcStr")
 #endif
 
+  isok = ALLOCATED(obj%matrixEqParser)
+  IF (isok) DEALLOCATE (obj%matrixEqParser)
+  ALLOCATE (obj%matrixEqParser(obj%returnShape(1), obj%returnShape(2)))
+
   DO jj = 1, obj%returnShape(2)
     DO ii = 1, obj%returnShape(1)
-      isok = ASSOCIATED(obj%matrixEqParser(ii, jj)%ptr)
-      IF (isok) CALL obj%matrixEqParser(ii, jj)%ptr%DEALLOCATE()
-
-      obj%matrixEqParser(ii, jj)%ptr => &
-        EquationParser_Pointer(funcStr=funcStr(ii, jj)%Chars(), var=var)
+      CALL obj%matrixEqParser(ii, jj)%Initiate( &
+        funcStr=funcStr(ii, jj)%chars(), var=var)
     END DO
   END DO
 

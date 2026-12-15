@@ -21,6 +21,7 @@ USE Display_Method, ONLY: ToString
 USE TomlUtility, ONLY: GetValue
 USE TomlUtility, ONLY: GetValue_
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -73,12 +74,12 @@ END PROCEDURE obj_ImportFromToml1
 MODULE PROCEDURE obj_ImportFromToml2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
-LOGICAL(LGT) :: isok
 #endif
 
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, stat
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -99,6 +100,10 @@ CALL AssertError1( &
   tomlName//"] table in config.")
 #endif
 
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) CALL Display(toml_serialize(node), "toml config = ")
+
 CALL obj%ImportFromToml(table=node)
 
 NULLIFY (node)
@@ -109,48 +114,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END]')
 #endif
 END PROCEDURE obj_ImportFromToml2
-
-!----------------------------------------------------------------------------
-!                                                         GetDefaultNumArgs
-!----------------------------------------------------------------------------
-
-FUNCTION GetDefaultNumArgs(argType) RESULT(ans)
-  INTEGER(I4B), INTENT(IN) :: argType
-  INTEGER(I4B) :: ans
-
-  SELECT CASE (argType)
-  CASE (varopt%Constant)
-    ans = funcopt%constFuncArgs
-  CASE (varopt%Space)
-    ans = funcopt%spaceFuncArgs
-  CASE (varopt%Time)
-    ans = funcopt%timeFuncArgs
-  CASE (varopt%SpaceTime)
-    ans = funcopt%spaceTimeFuncArgs
-  CASE DEFAULT
-    ans = -1
-  END SELECT
-END FUNCTION GetDefaultNumArgs
-
-!----------------------------------------------------------------------------
-!                                                     GetDefaultNumReturns
-!----------------------------------------------------------------------------
-
-FUNCTION GetDefaultNumReturns(returnType) RESULT(ans)
-  INTEGER(I4B), INTENT(IN) :: returnType
-  INTEGER(I4B) :: ans
-
-  SELECT CASE (returnType)
-  CASE (varopt%Scalar)
-    ans = funcopt%scalarFuncNumReturns
-  CASE (varopt%Vector)
-    ans = funcopt%vectorFuncNumReturns
-  CASE (varopt%Matrix)
-    ans = funcopt%matrixFuncNumReturns
-  CASE DEFAULT
-    ans = -1
-  END SELECT
-END FUNCTION GetDefaultNumReturns
 
 !----------------------------------------------------------------------------
 !                                                          ReadNameFromToml
@@ -676,14 +639,16 @@ SUBROUTINE ReadMatrixValueFromToml(obj, table)
   CALL GetValue(table=table, key="value", VALUE=areal, &
                 origin=origin, stat=stat, isFound=isok)
 
+  IF (isok) THEN
+
 #ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, &
-      'returnType is Matrix and argType is Constant. Therefore, value &
-      &should be present. Cannot find/read "value" in the config file. &
-      &value is needed when returnType is Matrix.')
+    isok = ALLOCATED(areal)
+    CALL AssertError1(isok, myName, &
+                      "areal is not allocated after reading value from toml.")
 #endif
 
-  CALL obj%SetMatrixConstantVal(val=areal)
+    CALL obj%SetMatrixConstantVal(val=areal)
+  END IF
 
   IF (ALLOCATED(areal)) DEALLOCATE (areal)
 
@@ -853,7 +818,7 @@ SUBROUTINE ImportMatrixFuncStrFromToml(funcStr, table)
 
   ! Internal variables
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "ImportVectorFuncStrFromToml()"
+  CHARACTER(*), PARAMETER :: myName = "ImportMatrixFuncStrFromToml()"
 #endif
 
   INTEGER(I4B) :: origin, stat
@@ -870,13 +835,9 @@ SUBROUTINE ImportMatrixFuncStrFromToml(funcStr, table)
                     'Reading expression from toml ...')
 #endif
 
-#ifdef DEBUG_VER
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[WIP ERROR] :: This routine is under development')
-#endif
-! TODO: Implement GetValue in toml utility.
-  ! CALL GetValue(table=table, key=key, VALUE=funcStr, stat=stat, &
-  !               origin=origin, isFound=isok)
+  ! Each inner toml array is one row of funcStr
+  CALL GetValue(table=table, key=key, VALUE=funcStr, stat=stat, &
+                origin=origin, isFound=isok)
 
 #ifdef DEBUG_VER
   CALL AssertError1(isok, myName, &
@@ -908,7 +869,7 @@ SUBROUTINE ReadScalarEquationParserFromToml(obj, table)
   CHARACTER(*), PARAMETER :: myName = "ReadScalarEquationParserFromToml()"
 #endif
 
-  LOGICAL(LGT) :: isok
+  LOGICAL(LGT) :: isok, isEquationParser
   INTEGER(I4B) :: stat, origin, tsize
   CHARACTER(funcopt%maxVarLen), ALLOCATABLE :: vars(:)
   CHARACTER(funcopt%maxlen) :: funcStr
@@ -936,14 +897,17 @@ SUBROUTINE ReadScalarEquationParserFromToml(obj, table)
 
   ! Read equationParser
   CALL GetValue( &
-    table=table, key="equationParser", VALUE=obj%isEquationParser, &
+    table=table, key="equationParser", VALUE=isEquationParser, &
     default_value=math%no, isFound=isok, stat=stat, origin=origin)
 
+  ! equationParser = false is the same as a missing key
+  isok = isok .AND. isEquationParser
   IF (.NOT. isok) THEN
 
 #ifdef DEBUG_VER
     CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                      'equationParser not found, so nothing to do here')
+                      'equationParser not found or false, '// &
+                      'so nothing to do here')
 #endif
 
 #ifdef DEBUG_VER
@@ -1005,7 +969,7 @@ SUBROUTINE ReadVectorEquationParserFromToml(obj, table)
   CHARACTER(*), PARAMETER :: myName = "ReadVectorEquationParserFromToml()"
 #endif
 
-  LOGICAL(LGT) :: isok
+  LOGICAL(LGT) :: isok, isEquationParser
   INTEGER(I4B) :: stat, origin, tsize
   CHARACTER(funcopt%maxVarLen), ALLOCATABLE :: vars(:)
   TYPE(String), ALLOCATABLE :: funcStr(:)
@@ -1033,14 +997,17 @@ SUBROUTINE ReadVectorEquationParserFromToml(obj, table)
 
   ! Read equationParser
   CALL GetValue( &
-    table=table, key="equationParser", VALUE=obj%isEquationParser, &
+    table=table, key="equationParser", VALUE=isEquationParser, &
     default_value=math%no, isFound=isok, stat=stat, origin=origin)
 
+  ! equationParser = false is the same as a missing key
+  isok = isok .AND. isEquationParser
   IF (.NOT. isok) THEN
 
 #ifdef DEBUG_VER
     CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                      'equationParser not found, so nothing to do here')
+                      'equationParser not found or false, '// &
+                      'so nothing to do here')
 #endif
 
 #ifdef DEBUG_VER
@@ -1102,7 +1069,7 @@ SUBROUTINE ReadMatrixEquationParserFromToml(obj, table)
   CHARACTER(*), PARAMETER :: myName = "ReadMatrixEquationParserFromToml()"
 #endif
 
-  LOGICAL(LGT) :: isok
+  LOGICAL(LGT) :: isok, isEquationParser
   INTEGER(I4B) :: stat, origin, tsize
   CHARACTER(funcopt%maxVarLen), ALLOCATABLE :: vars(:)
   TYPE(String), ALLOCATABLE :: funcStr(:, :)
@@ -1130,14 +1097,17 @@ SUBROUTINE ReadMatrixEquationParserFromToml(obj, table)
 
   ! Read equationParser
   CALL GetValue( &
-    table=table, key="equationParser", VALUE=obj%isEquationParser, &
+    table=table, key="equationParser", VALUE=isEquationParser, &
     default_value=math%no, isFound=isok, stat=stat, origin=origin)
 
+  ! equationParser = false is the same as a missing key
+  isok = isok .AND. isEquationParser
   IF (.NOT. isok) THEN
 
 #ifdef DEBUG_VER
     CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                      'equationParser not found, so nothing to do here')
+                      'equationParser not found or false, '// &
+                      'so nothing to do here')
 #endif
 
 #ifdef DEBUG_VER
@@ -1174,7 +1144,7 @@ SUBROUTINE ReadMatrixEquationParserFromToml(obj, table)
   ! if equationParser is true then read expression
 #ifdef DEBUG_VER
   CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                    'Calling ImportScalarFuncStrFromToml() ...')
+                    'Calling ImportMatrixFuncStrFromToml() ...')
 #endif
 
   CALL ImportMatrixFuncStrFromToml(funcStr=funcStr, table=table)

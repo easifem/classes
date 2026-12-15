@@ -18,8 +18,8 @@
 SUBMODULE(UserFunction_Class) GetMatrixValueMethods
 USE BaseType, ONLY: varopt => TypeFEVariableOpt
 USE GlobalData, ONLY: CHAR_LF
-USE Display_Method, ONLY: ToString
 USE ReallocateUtility, ONLY: Reallocate
+#ifdef USE_LUA
 USE LuaInterface, ONLY: lual_newstate
 USE LuaInterface, ONLY: lual_openlibs
 USE LuaInterface, ONLY: lual_dofile
@@ -31,8 +31,8 @@ USE LuaInterface, ONLY: lua_pcall
 USE LuaInterface, ONLY: lua_ok
 USE LuaInterface, ONLY: lua_tonumber
 USE LuaInterface, ONLY: lua_pop
-USE LuaInterface, ONLY: lua_close
 USE LuaInterface, ONLY: lua_number
+#endif
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -132,7 +132,7 @@ MODULE PROCEDURE obj_GetMatrixValue_1
     DO jj = 1, ncol
       DO ii = 1, nrow
         val(ii, jj) = &
-          obj%matrixEqParser(ii, jj)%ptr%Evaluate(val=args(1:obj%numArgs))
+          obj%matrixEqParser(ii, jj)%Evaluate(val=args(1:obj%numArgs))
       END DO
     END DO
 
@@ -331,7 +331,6 @@ SUBROUTINE CheckError_EquationParserEngine(obj)
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "CheckError_EquationParserEngine()"
   LOGICAL(LGT) :: isok
-  INTEGER(I4B) :: ii, jj
 #endif
 
 #ifdef DEBUG_VER
@@ -340,14 +339,8 @@ SUBROUTINE CheckError_EquationParserEngine(obj)
 #endif
 
 #ifdef DEBUG_VER
-  DO jj = 1, obj%returnShape(2)
-    DO ii = 1, obj%returnShape(1)
-      isok = ASSOCIATED(obj%matrixEqParser(ii, jj)%ptr)
-      CALL AssertError1(isok, myName, &
-                        "matrixEqParser(" // ToString(ii) // "," // &
-                        ToString(jj) // ") is not ASSOCIATED.")
-    END DO
-  END DO
+  isok = ALLOCATED(obj%matrixEqParser)
+  CALL AssertError1(isok, myName, "matrixEqParser is not ALLOCATED.")
 #endif
 
 #ifdef DEBUG_VER
@@ -376,8 +369,7 @@ SUBROUTINE GetValue_LuaEngine(obj, val, nrow, ncol, args)
   TYPE(C_PTR) :: l
   INTEGER(I4B) :: rc, iarg
   LOGICAL(LGT) :: isok
-  REAL(DFP) :: dummyvec(funcopt%matrixFuncNumReturns * &
-                        funcopt%matrixFuncNumReturns)
+  REAL(DFP) :: dummyvec(funcopt%maxMatrixValue * funcopt%maxMatrixValue)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -437,6 +429,9 @@ SUBROUTINE GetValue_LuaEngine(obj, val, nrow, ncol, args)
   REAL(DFP), INTENT(INOUT) :: val(:, :)
   INTEGER(I4B), INTENT(OUT) :: nrow, ncol
   REAL(DFP), INTENT(IN), OPTIONAL :: args(:)
+
+  nrow = 0
+  ncol = 0
 END SUBROUTINE GetValue_LuaEngine
 
 #endif

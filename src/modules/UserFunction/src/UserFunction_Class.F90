@@ -52,7 +52,6 @@ USE BaseType, ONLY: InterfaceMatrixSubroutine
 USE BaseType, ONLY: funcopt => TypeUserFunctionOpt
 USE BaseType, ONLY: math => TypeMathOpt
 USE EquationParser_Class, ONLY: EquationParser_
-USE EquationParser_Class, ONLY: EquationParserPointer_
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP, I4B, LGT
 USE HDF5File_Class, ONLY: HDF5File_
@@ -104,29 +103,31 @@ PUBLIC :: UserFunctionDisplay
 !
 ! - Callback pointers refer to procedures that the caller supplies.
 ! - `scalarEqParser` holds one expression.
-! - `vectorEqParser` and `matrixEqParser` hold pointers to one expression
-!   per component.
-! - Lua uses a script path and a function name.
+! - `vectorEqParser` and `matrixEqParser` hold one expression per
+!   component. The object owns them, and an assignment copies them.
+! - Lua uses a script path and a function name. Each object opens its own
+!   Lua state.
 !
-! The flags `isExternalFunc`, `isLuaScript` and `isEquationParser` record
-! the configuration. `engineID` alone controls the evaluation.
+! The flags `isExternalFunc` and `isLuaScript` record the configuration.
+! `engineID` alone controls the evaluation.
 !
 ! `Initiate` resets old data and stores the metadata. It does not select
 ! a backend, so call a matching setter before you evaluate. A matrix
-! function needs `returnShape` and a matching `numReturns`. Vector and
-! matrix sizes must fit the capacities of `TypeUserFunctionOpt`.
+! function needs `returnShape` and a matching `numReturns`.
+!
+! `TypeUserFunctionOpt` holds the size limits. A vector has at most
+! `maxVectorValue` components. A matrix has at most `maxMatrixValue` rows
+! and columns.
 !
 ! Finalization calls `DEALLOCATE`.
 !
-! @note
-! The cleanup routines do not free the targets of the pointer components.
-! See [[UserFunctionPointer_]] and [[obj_Deallocate]].
-! @endnote
-!
 ! Changes:
 !   - 2026-10-24: Describe storage, backend selection and evaluation.
+!   - 2026-12-15: Store the component parsers as allocatable arrays.
+!   - 2026-12-15: Size the constant storage with the maximum limits.
+!   - 2026-12-15: Add `Copy` and a defined assignment.
 !
-! See also: [[obj_Initiate]], [[obj_Deallocate]]
+! See also: [[obj_Initiate]], [[obj_Copy]], [[obj_Deallocate]]
 
 TYPE :: UserFunction_
   PRIVATE
@@ -142,9 +143,6 @@ TYPE :: UserFunction_
   !! True while `luaState` is open.
   !! The first Lua evaluation opens it.
   !! Closing the state sets it back to false.
-  LOGICAL(LGT) :: isEquationParser = math%no
-  !! True when the function uses an equation parser.
-  !! The setters select the backend through `engineID`.
   CHARACTER(funcopt%maxlen) :: luaScript = ""
   !! lua script file name
   CHARACTER(funcopt%maxlen) :: luaFunctionName = ""
@@ -164,19 +162,17 @@ TYPE :: UserFunction_
   !! Used when `returnType` is matrix.
   REAL(DFP) :: scalarValue = math%zero
   !! Scalar constant value
-  REAL(DFP) :: vectorValue(funcopt%vectorFuncNumReturns) = math%zero
+  REAL(DFP) :: vectorValue(funcopt%maxVectorValue) = math%zero
   !! Vector constant value
-  REAL(DFP) :: matrixValue(funcopt%matrixFuncNumReturns, &
-                           funcopt%matrixFuncNumReturns) = math%zero
+  REAL(DFP) :: matrixValue(funcopt%maxMatrixValue, &
+                           funcopt%maxMatrixValue) = math%zero
   !! Matrix constant value
   TYPE(EquationParser_) :: scalarEqParser
   !! Equation parser for scalar function
-  TYPE(EquationParserPointer_) :: &
-    vectorEqParser(funcopt%vectorFuncNumReturns)
-  !! Equation parser for vector function
-  TYPE(EquationParserPointer_) :: &
-    matrixEqParser(funcopt%matrixFuncNumReturns, funcopt%matrixFuncNumReturns)
-  !! equation parser for matrix function
+  TYPE(EquationParser_), ALLOCATABLE :: vectorEqParser(:)
+  !! Equation parsers for vector function, one per component
+  TYPE(EquationParser_), ALLOCATABLE :: matrixEqParser(:, :)
+  !! Equation parsers for matrix function, one per entry
   TYPE(C_PTR) :: luaState = C_NULL_PTR
   !! Lua state kept open across a batch.
   !! Its stack keeps the scalar function.
@@ -198,6 +194,10 @@ CONTAINS
   !! Invoke object cleanup on finalization
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Initiate the user function from the arguments
+  PROCEDURE, PUBLIC, PASS(obj) :: Copy => obj_Copy
+  !! Copy another user function, without its open Lua state
+  GENERIC, PUBLIC :: ASSIGNMENT(=) => Copy
+  !! Assignment calls Copy
 
   ! @SetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: SetScalarFunctionPointer => &
@@ -423,6 +423,62 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                       GetDefaultNumArgs@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Get the default number of arguments of an argument kind
+!
+! Returns the count that `TypeUserFunctionOpt` stores for `argType`. The
+! kind `SolutionDependent` has no default and gives -1.
+!
+! The function is private to the module. `Initiate` and `ImportFromToml`
+! use it.
+!
+! Returns:
+!   ans : INTEGER(I4B) - default number of arguments, or -1
+!
+! See also: [[GetDefaultNumReturns]], [[obj_Initiate]]
+
+INTERFACE
+  MODULE PURE FUNCTION GetDefaultNumArgs(argType) RESULT(ans)
+    INTEGER(I4B), INTENT(IN) :: argType
+    !! `TypeFEVariableOpt` argument code
+    INTEGER(I4B) :: ans
+    !! Default number of arguments, or -1 if there is none
+  END FUNCTION GetDefaultNumArgs
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                    GetDefaultNumReturns@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Get the default number of return values of a return type
+!
+! Returns the count that `TypeUserFunctionOpt` stores for `returnType`. An
+! unknown code gives -1.
+!
+! The function is private to the module. `Initiate` and `ImportFromToml`
+! use it.
+!
+! Returns:
+!   ans : INTEGER(I4B) - default number of return values, or -1
+!
+! See also: [[GetDefaultNumArgs]], [[obj_Initiate]]
+
+INTERFACE
+  MODULE PURE FUNCTION GetDefaultNumReturns(returnType) RESULT(ans)
+    INTEGER(I4B), INTENT(IN) :: returnType
+    !! `TypeFEVariableOpt` return code
+    INTEGER(I4B) :: ans
+    !! Default number of return values, or -1 if there is none
+  END FUNCTION GetDefaultNumReturns
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                              Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
@@ -438,20 +494,23 @@ END INTERFACE
 ! 2. It resets the flags, the names, the counts, the shape and the
 !    constant values.
 ! 3. It nullifies the callback pointers.
-! 4. It deallocates the scalar parser and each associated component
-!    parser.
+! 4. It clears the scalar parser and frees the component parsers.
+! 5. It drops the evaluation backend.
 !
 ! @note
-! The routine does not reset `engineID` and `isEquationParser`. Select a
-! backend again before you reuse the object.
+! Initiate the object and select a backend before you reuse it.
 ! @endnote
 !
-! The routine does not deallocate or nullify the targets of the
-! component parser pointers.
+! Changes:
+!   - 2026-12-15: Free the component parsers and reset the backend.
 !
 ! Examples
 !
 ! - [test 1](|classes|UserFunction/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|UserFunction/examples/Deallocate_test_2.F90)
+!   copies keep their own parsers
+! - [test 3](|classes|UserFunction/examples/Deallocate_test_3.F90)
+!   the backend is dropped
 !
 ! See also: [[obj_Initiate]], [[obj_Deallocate_Vector]]
 
@@ -546,6 +605,60 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                    Copy@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Copy a user function into another one
+!
+! Copies `obj2` into `obj`. The assignment `obj = obj2` calls this
+! routine.
+!
+! The routine does these steps:
+!
+! 1. It closes the Lua state of `obj` if one is open.
+! 2. It copies the names, the counts, the shape, the constant values and
+!    the backend.
+! 3. It copies the equation parsers.
+! 4. It points the callbacks of `obj` to the procedures of `obj2`.
+!
+! The copy does not share the Lua state of `obj2`. It opens its own state
+! at the first Lua evaluation. You can clear `obj` and `obj2` in any
+! order.
+!
+! The routine is elemental, so you can also assign arrays of user
+! functions.
+!
+! @note
+! An assignment does not allocate an array on the left side. Allocate it
+! with the right size first.
+! @endnote
+!
+! @warning
+! `ALLOCATE` with `SOURCE=` does not call this routine. Do not use it to
+! copy a user function that has an open Lua state.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|UserFunction/examples/Scalar/Copy_test_1.F90)
+!   with a Lua script
+! - [test 2](|classes|UserFunction/examples/Deallocate_test_2.F90)
+!   with equation parsers
+!
+! See also: [[obj_Initiate]], [[obj_Deallocate]]
+
+INTERFACE
+  MODULE IMPURE ELEMENTAL SUBROUTINE obj_Copy(obj, obj2)
+    CLASS(UserFunction_), INTENT(INOUT) :: obj
+    !! User function to overwrite
+    CLASS(UserFunction_), INTENT(IN) :: obj2
+    !! User function to copy
+  END SUBROUTINE obj_Copy
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                                Initiate@ConstructorMethods
 !----------------------------------------------------------------------------
 
@@ -567,8 +680,11 @@ END INTERFACE
 !
 ! A scalar function needs `numReturns` equal to 1. A matrix function
 ! needs `returnShape`, and `numReturns` must equal the product of its two
-! entries. Vector lengths and matrix extents must fit the fixed storage
-! capacities.
+! entries.
+!
+! `TypeUserFunctionOpt` limits the sizes. For a vector, `numReturns` must
+! not exceed `maxVectorValue`. For a matrix, each entry of `returnShape`
+! must not exceed `maxMatrixValue`.
 !
 ! @note
 ! For `SolutionDependent`, pass `numArgs`. It has no default count.
@@ -984,19 +1100,24 @@ END INTERFACE
 !
 ! The kind `SolutionDependent` is not supported.
 !
-! @warning
-! A matrix function of `SpaceTime` copies `obj%numArgs` coordinates over
-! the whole argument tuple. This overwrites the time entry. Do not rely
-! on it. Use [[obj_GetMatrixValue_2]] with explicit tuples instead.
-! @endwarning
+! @note
+! For `SpaceTime`, the argument tuple holds the rows of `xij` first. The
+! time fills every entry after them. `obj%numArgs` must be at least
+! `SIZE(xij, 1) + 1`.
+! @endnote
 !
 ! You can call this routine as `Get`.
+!
+! Changes:
+!   - 2026-12-15: Keep the time argument of a matrix `SpaceTime` function.
 !
 ! Examples
 !
 ! - [test 1](|classes|UserFunction/examples/Scalar/GetFEVariable_test_1.F90)
 ! - [test 3](|classes|UserFunction/examples/GetFEVariable_test_3.F90)
 ! - [test 4](|classes|UserFunction/examples/GetFEVariable_test_4.F90)
+! - [test 5](|classes|UserFunction/examples/GetFEVariable_test_5.F90)
+!   matrix function of `SpaceTime`
 !
 ! See also: [[obj_GetFEVariable_]], [[obj_GetScalarValue_2]]
 
@@ -1035,15 +1156,23 @@ END INTERFACE
 ! The routine can still allocate temporary arrays inside.
 !
 ! Pass `xij` for `Space` and `SpaceTime`. Pass `times` for `Time` and
-! `SpaceTime`. A matrix function of `SpaceTime` has the coordinate
-! overwrite problem described in [[obj_GetFEVariable]].
+! `SpaceTime`.
 !
 ! You can call this routine as `Get_`.
+!
+! Changes:
+!   - 2026-12-15: Keep the time argument of a matrix `SpaceTime` function.
+!   - 2026-12-15: Accept a scalar `SpaceTime` function with more than four
+!     arguments.
 !
 ! Examples
 !
 ! - [test 2](|classes|UserFunction/examples/Scalar/GetFEVariable_test_2.F90)
 ! - [test 4](|classes|UserFunction/examples/GetFEVariable_test_4.F90)
+! - [test 5](|classes|UserFunction/examples/GetFEVariable_test_5.F90)
+!   matrix function of `SpaceTime`
+! - [test 6](|classes|UserFunction/examples/GetFEVariable_test_6.F90)
+!   scalar function of `SpaceTime` with five arguments
 !
 ! See also: [[obj_GetFEVariable]]
 
@@ -1443,14 +1572,18 @@ END INTERFACE
 ! 1. `luaScript` with `luaFunctionName` selects a Lua script.
 ! 2. A value of the right rank selects a constant.
 ! 3. `equationParser = true` with `vars` and an expression selects one
-!    expression per component.
+!    expression per component. A false value has the same effect as a
+!    missing key.
 !
 ! A later step can replace the engine chosen by an earlier one. Give
 ! one backend. A vector expression is an array. A matrix expression
-! is a matrix that matches `returnShape`.
+! is an array of rows that matches `returnShape`, for example
+! `expression = [["x", "2*x"], ["3*x", "4*x"]]`.
 !
 ! Changes:
 !   - 2026-10-24: Document table schema and backend selection.
+!   - 2026-12-15: Ignore the expression when `equationParser` is false.
+!   - 2026-12-15: Read matrix expressions. A matrix needs no `value`.
 !
 ! See also: [[obj_ImportFromToml2]], [[obj_Initiate]]
 
@@ -1482,6 +1615,9 @@ END INTERFACE UserFunctionImportFromToml
 !
 ! Give the file either as `filename` or as `afile`.
 !
+! Changes:
+!   - 2026-12-15: Print the table if `printToml` is true.
+!
 ! Examples
 !
 ! - [test 1](|classes|UserFunction/examples/Scalar/ImportFromToml_test_1.F90)
@@ -1493,6 +1629,10 @@ END INTERFACE UserFunctionImportFromToml
 ! - [test 3](|classes|UserFunction/examples/Vector/ImportFromToml_test_3.F90)
 ! - [test 4](|classes|UserFunction/examples/Vector/ImportFromToml_test_4.F90)
 ! - [test 5](|classes|UserFunction/examples/ImportFromToml_test_5.F90)
+! - [test 6](|classes|UserFunction/examples/ImportFromToml_test_6.F90)
+!   with `equationParser = false`
+! - [test 7](|classes|UserFunction/examples/ImportFromToml_test_7.F90)
+!   with a matrix of expressions
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -1508,7 +1648,7 @@ INTERFACE
     CHARACTER(*), INTENT(IN), OPTIONAL :: filename
     !! Path of the TOML file, an alternative to `afile`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: printToml
-    !! Not used; it has no effect
+    !! If true, print the table before the import. The default is false.
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -1740,10 +1880,12 @@ END INTERFACE
 ! The routine copies the first `numReturns` entries of `val`.
 !
 ! Initiate `obj` with a vector return type first. `numReturns` must not
-! exceed the fixed vector capacity.
+! exceed `TypeUserFunctionOpt%maxVectorValue`.
 !
 ! Examples
 !
+! - [test 1](|classes|UserFunction/examples/SetVectorConstantVal_test_1.F90)
+!   more than three components
 ! - [test 2](|classes|UserFunction/examples/Vector/Initiate_test_2.F90)
 ! - [test 1](|classes|UserFunction/examples/Vector/Get_test_1.F90)
 ! - [test 2](|classes|UserFunction/examples/Vector/Get_test_2.F90)
@@ -1820,7 +1962,7 @@ END INTERFACE
 ! At evaluation, `args(i)` is the value of `var(i)` in every expression.
 !
 ! @note
-! `numReturns` must fit the fixed capacity of the parser array.
+! `numReturns` must not exceed `TypeUserFunctionOpt%maxVectorValue`.
 ! @endnote
 !
 ! Examples
@@ -1858,8 +2000,8 @@ END INTERFACE
 ! Initiate `obj` with a matrix return type and a `returnShape` first.
 !
 ! @note
-! Each extent of `returnShape` must fit the fixed capacity of the
-! matrix storage.
+! Each entry of `returnShape` must not exceed
+! `TypeUserFunctionOpt%maxMatrixValue`.
 ! @endnote
 !
 ! Examples
@@ -1933,11 +2075,6 @@ END INTERFACE
 ! The routine parses every expression in the `returnShape` block.
 ! It replaces any parser that `obj` already holds.
 ! At evaluation, `args(i)` is the value of `var(i)` in every expression.
-!
-! @note
-! Each extent of `returnShape` must fit the fixed capacity of the
-! parser array.
-! @endnote
 !
 ! Examples
 !

@@ -22,13 +22,11 @@ USE LuaInterface, ONLY: lual_openlibs
 USE LuaInterface, ONLY: lual_dofile
 USE LuaInterface, ONLY: lua_getglobal
 USE LuaInterface, ONLY: lua_isfunction
-USE LuaInterface, ONLY: lua_close
 USE LuaInterface, ONLY: lua_pushnumber
 USE LuaInterface, ONLY: lua_pcall
 USE LuaInterface, ONLY: lua_ok
 USE LuaInterface, ONLY: lua_tonumber
 USE LuaInterface, ONLY: lua_pop
-USE LuaInterface, ONLY: lua_close
 USE LuaInterface, ONLY: lua_number
 USE LuaInterface, ONLY: lua_pushvalue
 IMPLICIT NONE
@@ -195,7 +193,7 @@ CONTAINS
 
 MODULE PROCEDURE GetScalarValue_Lua1
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "GetValue_Lua()"
+  CHARACTER(*), PARAMETER :: myName = "GetScalarValue_Lua1()"
 #endif
 
 #ifdef DEBUG_VER
