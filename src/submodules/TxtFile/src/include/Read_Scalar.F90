@@ -52,4 +52,4 @@ IF (ioerr .GT. 0) THEN
 END IF
 #endif
 
-iostat = ioerr
+IF (PRESENT(iostat)) iostat = ioerr

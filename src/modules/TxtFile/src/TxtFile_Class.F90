@@ -759,6 +759,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
+! - [test 5](|classes|TxtFile/examples/Read_test_5.F90)
+!   without `iostat`
 !
 ! See also: [[txt_Read_Int32]], [[txt_Read_Line]]
 
@@ -770,7 +772,7 @@ INTERFACE
     !! the text file object
     LOGICAL(LGT), INTENT(INOUT) :: val
     !! the value from the file
-    INTEGER(I4B), INTENT(OUT) :: iostat
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
@@ -820,7 +822,7 @@ INTERFACE
     !! the text file object
     INTEGER(INT8), INTENT(INOUT) :: val
     !! the value from the file
-    INTEGER(I4B), INTENT(OUT) :: iostat
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
@@ -870,7 +872,7 @@ INTERFACE
     !! the text file object
     INTEGER(INT16), INTENT(INOUT) :: val
     !! the value from the file
-    INTEGER(I4B), INTENT(OUT) :: iostat
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
@@ -909,6 +911,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
+! - [test 5](|classes|TxtFile/examples/Read_test_5.F90)
+!   without `iostat`
 !
 ! See also: [[txt_Read_Int8]], [[txt_Read_Int16]], [[txt_Read_Line]]
 
@@ -920,7 +924,7 @@ INTERFACE
     !! the text file object
     INTEGER(INT32), INTENT(INOUT) :: val
     !! the value from the file
-    INTEGER(I4B), INTENT(OUT) :: iostat
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
@@ -970,7 +974,7 @@ INTERFACE
     !! the text file object
     INTEGER(INT64), INTENT(INOUT) :: val
     !! the value from the file
-    INTEGER(I4B), INTENT(OUT) :: iostat
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
@@ -1059,6 +1063,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
+! - [test 5](|classes|TxtFile/examples/Read_test_5.F90)
+!   without `iostat`
 !
 ! See also: [[txt_Read_Real32]], [[txt_Read_Line]]
 
