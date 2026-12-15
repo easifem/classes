@@ -925,11 +925,21 @@ END INTERFACE
 ! `NumberOfComponents`, `Name` and `format`. The `format` attribute comes
 ! from the data format of the file.
 !
+! If `isTuples` is true, the tag also has the attribute `NumberOfTuples`,
+! as the arrays of `FieldData` need. In this case the routine omits
+! `NumberOfComponents` for data with one component, because VTK assumes
+! one component by default.
+!
 ! If `isOffset` is true, the routine writes a self-closing tag with an
 ! extra `offset` attribute. The value is the current offset of the
 ! appended data. Otherwise it writes the tag with `content` inside.
 !
-! The array writers `WriteDataArray` call this routine.
+! The array writers `WriteDataArray` call this routine. They compute the
+! number of tuples from the size of the data.
+!
+! Changes:
+!   - 2026-12-15: adds `numberOfTuples`; `NumberOfTuples` had the number
+!     of components as its value
 !
 ! Examples
 !
@@ -940,7 +950,8 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE VTKFile_WriteDataArrayTag(obj, dataType, name, &
                                               numberOfComponents, content, &
-                                              isTuples, isOffset)
+                                              isTuples, isOffset, &
+                                              numberOfTuples)
     CLASS(VTKFile_), INTENT(INOUT) :: obj
     !! The VTK file object
     TYPE(String), INTENT(IN) :: dataType
@@ -952,11 +963,14 @@ INTERFACE
     TYPE(String), INTENT(IN), OPTIONAL :: content
     !! Text inside the tag. Not used if `isOffset` is true.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isOffset
     !! If true, write a self-closing tag with the `offset` attribute.
     !! Default is false.
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfTuples
+    !! Number of tuples of the data. Default is 1. Not used if
+    !! `isTuples` is false.
   END SUBROUTINE VTKFile_WriteDataArrayTag
 END INTERFACE
 
@@ -992,8 +1006,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: x(1:)
     !! The values to write
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is 1.
   END SUBROUTINE VTKFile_WriteDataArray_Rank1_Real32
@@ -1025,6 +1039,8 @@ END INTERFACE
 !   with `VTK_BINARY`
 ! - [test 3](|classes|VTKFile/examples/WriteDataArray_test_3.F90)
 !   with `VTK_APPENDED`
+! - [test 6](|classes|VTKFile/examples/WriteDataArray_test_6.F90)
+!   with `isTuples`
 !
 ! See also: [[VTKFile_WriteDataArrayTag]],
 ! [[VTKFile_WriteDataArray_Rank1_Real32]]
@@ -1040,8 +1056,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: x(1:)
     !! The values to write
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is 1.
   END SUBROUTINE VTKFile_WriteDataArray_Rank1_Real64
@@ -1079,8 +1095,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: x(1:)
     !! The values to write
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is 1.
   END SUBROUTINE VTKFile_WriteDataArray_Rank1_Int8
@@ -1118,8 +1134,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: x(1:)
     !! The values to write
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is 1.
   END SUBROUTINE VTKFile_WriteDataArray_Rank1_Int16
@@ -1166,8 +1182,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: x(1:)
     !! The values to write
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is 1.
   END SUBROUTINE VTKFile_WriteDataArray_Rank1_Int32
@@ -1209,8 +1225,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: x(1:)
     !! The values to write
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is 1.
   END SUBROUTINE VTKFile_WriteDataArray_Rank1_Int64
@@ -1250,8 +1266,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: x(1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank2_Real32
@@ -1281,6 +1297,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|VTKFile/examples/WriteDataArray_test_1.F90)
 !   with `VTK_ASCII`
+! - [test 6](|classes|VTKFile/examples/WriteDataArray_test_6.F90)
+!   with `isTuples`
 !
 ! See also: [[VTKFile_WriteDataArrayTag]],
 ! [[VTKFile_WriteDataArray_Rank2_Real32]]
@@ -1296,8 +1314,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: x(1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank2_Real64
@@ -1337,8 +1355,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank2_Int8
@@ -1378,8 +1396,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank2_Int16
@@ -1419,8 +1437,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank2_Int32
@@ -1464,8 +1482,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank2_Int64
@@ -1505,8 +1523,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: x(1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank3_Real32
@@ -1546,8 +1564,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: x(1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank3_Real64
@@ -1587,8 +1605,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank3_Int8
@@ -1628,8 +1646,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank3_Int16
@@ -1669,8 +1687,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank3_Int32
@@ -1710,8 +1728,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank3_Int64
@@ -1751,8 +1769,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank4_Real32
@@ -1792,8 +1810,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank4_Real64
@@ -1833,8 +1851,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank4_Int8
@@ -1874,8 +1892,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank4_Int16
@@ -1915,8 +1933,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank4_Int32
@@ -1956,8 +1974,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank4_Int64
@@ -2002,8 +2020,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: z(1:)
     !! The third component of each tuple, `SIZE(z) = SIZE(x)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank1_Real32
 END INTERFACE
 
@@ -2033,6 +2051,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|VTKFile/examples/WriteDataArray_test_1.F90)
 !   with `VTK_ASCII`
+! - [test 6](|classes|VTKFile/examples/WriteDataArray_test_6.F90)
+!   with `isTuples`
 !
 ! See also: [[VTKFile_WriteDataArrayTag]],
 ! [[VTKFile_WriteDataArray_XYZ_Rank1_Real32]]
@@ -2051,8 +2071,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: z(1:)
     !! The third component of each tuple, `SIZE(z) = SIZE(x)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank1_Real64
 END INTERFACE
 
@@ -2095,8 +2115,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: z(1:)
     !! The third component of each tuple, `SIZE(z) = SIZE(x)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank1_Int8
 END INTERFACE
 
@@ -2139,8 +2159,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: z(1:)
     !! The third component of each tuple, `SIZE(z) = SIZE(x)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank1_Int16
 END INTERFACE
 
@@ -2183,8 +2203,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: z(1:)
     !! The third component of each tuple, `SIZE(z) = SIZE(x)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank1_Int32
 END INTERFACE
 
@@ -2231,8 +2251,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: z(1:)
     !! The third component of each tuple, `SIZE(z) = SIZE(x)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank1_Int64
 END INTERFACE
 
@@ -2277,8 +2297,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: z(1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank2_Real32
 END INTERFACE
 
@@ -2323,8 +2343,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: z(1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank2_Real64
 END INTERFACE
 
@@ -2369,8 +2389,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: z(1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank2_Int8
 END INTERFACE
 
@@ -2415,8 +2435,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: z(1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank2_Int16
 END INTERFACE
 
@@ -2461,8 +2481,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: z(1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank2_Int32
 END INTERFACE
 
@@ -2507,8 +2527,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: z(1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank2_Int64
 END INTERFACE
 
@@ -2553,8 +2573,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: z(1:, 1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank3_Real32
 END INTERFACE
 
@@ -2599,8 +2619,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: z(1:, 1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank3_Real64
 END INTERFACE
 
@@ -2645,8 +2665,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: z(1:, 1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank3_Int8
 END INTERFACE
 
@@ -2691,8 +2711,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: z(1:, 1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank3_Int16
 END INTERFACE
 
@@ -2737,8 +2757,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: z(1:, 1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank3_Int32
 END INTERFACE
 
@@ -2783,8 +2803,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: z(1:, 1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank3_Int64
 END INTERFACE
 

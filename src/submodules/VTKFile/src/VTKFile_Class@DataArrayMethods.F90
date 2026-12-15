@@ -77,33 +77,48 @@ MODULE PROCEDURE VTKFile_WriteDataArrayTag
 CHARACTER(*), PARAMETER :: myName = "VTKFile_WriteDataArrayTag()"
 #endif
 
-LOGICAL(LGT) :: abool
-TYPE(String) :: names(5), values(5), astr
-INTEGER(I4B) :: n
+LOGICAL(LGT) :: abool, isTuples0
+TYPE(String) :: names(6), values(6), astr
+INTEGER(I4B) :: n, tNumberOfTuples
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-names(1) = 'type'
-values(1) = dataType
-names(2) = 'NumberOfComponents'
-values(2) = str(numberOfComponents, .TRUE.)
-names(3) = 'Name'
-values(3) = name
-names(4) = 'format'
-values(4) = TRIM(dataFormatName(obj%dataFormat))
+n = 1
+names(n) = 'type'
+values(n) = dataType
 
-abool = INPUT(default=.FALSE., option=isTuples)
-IF (abool) names(2) = 'NumberOfTuples'
+isTuples0 = INPUT(default=.FALSE., option=isTuples)
+IF (isTuples0) THEN
+  tNumberOfTuples = INPUT(default=1_I4B, option=numberOfTuples)
+  n = n + 1
+  names(n) = 'NumberOfTuples'
+  values(n) = str(tNumberOfTuples, .TRUE.)
+END IF
 
-n = 4
+! VTK takes one component if NumberOfComponents is absent
+abool = (.NOT. isTuples0) .OR. (numberOfComponents .NE. 1)
+IF (abool) THEN
+  n = n + 1
+  names(n) = 'NumberOfComponents'
+  values(n) = str(numberOfComponents, .TRUE.)
+END IF
+
+n = n + 1
+names(n) = 'Name'
+values(n) = name
+
+n = n + 1
+names(n) = 'format'
+values(n) = TRIM(dataFormatName(obj%dataFormat))
+
 abool = INPUT(Default=.FALSE., option=isOffset)
 IF (abool) THEN
-  n = 5
-  names(5) = "offset"
-  values(5) = str(obj%offset, .TRUE.)
+  n = n + 1
+  names(n) = "offset"
+  values(n) = str(obj%offset, .TRUE.)
   astr = 'DataArray'
   CALL obj%WriteSelfClosingTag( &
     name=astr, attrNames=names(1:n), attrValues=values(1:n))
