@@ -294,6 +294,7 @@ END INTERFACE
 ! `GetProbe` returns it.
 !
 ! If echo is on, the routine writes the line to the echo unit.
+! It skips the echo until you set an echo unit.
 ! See [[InputFile_:SetEchoStat]] and [[InputFile_:SetEchoUnit]].
 !
 ! If the file is not open or has reached its end, `line` is empty.
@@ -304,6 +305,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: a read error no longer causes an endless loop
+!   - 2026-12-15: skips the echo if there is no echo unit
 !
 ! Examples
 !
@@ -333,11 +335,17 @@ END INTERFACE
 ! If `bool` is `.TRUE.`, `ReadLine` writes each line it reads to the
 ! echo unit. If `bool` is `.FALSE.`, it does not.
 !
-! Set the echo unit first with `SetEchoUnit`.
+! Set the echo unit with `SetEchoUnit`.
+! `ReadLine` echoes nothing until you set it.
+!
+! Changes:
+!   - 2026-12-15: echo without an echo unit does nothing
 !
 ! Examples
 !
 ! - [test 1](|classes|InputFile/examples/SetEchoStat_test_1.F90)
+! - [test 2](|classes|InputFile/examples/SetEchoStat_test_2.F90)
+!   switches the echo on without an echo unit
 !
 ! See also: [[InputFile_:GetEchoStat]], [[InputFile_:SetEchoUnit]]
 
@@ -389,13 +397,22 @@ END INTERFACE
 !
 ! Sets the unit to which `ReadLine` writes lines when echo is on.
 !
-! The unit number must be greater than zero.
-! It must not be `stdout` or `stderr`. Otherwise the routine raises an
-! error and leaves the echo unit unchanged.
+! The routine accepts two kinds of unit numbers:
+!
+! - a number greater than zero, except `stdin`, `stdout` and `stderr`,
+! - a negative number from `OPEN(NEWUNIT=...)`, while the unit is open.
+!
+! For any other number, the routine raises an error and leaves the echo
+! unit unchanged.
+!
+! Changes:
+!   - 2026-12-15: accepts open `NEWUNIT` units and refuses `stdin`
 !
 ! Examples
 !
 ! - [test 1](|classes|InputFile/examples/SetEchoUnit_test_1.F90)
+! - [test 2](|classes|InputFile/examples/SetEchoUnit_test_2.F90)
+!   echoes to a `NEWUNIT` unit
 !
 ! See also: [[InputFile_:GetEchoUnit]], [[InputFile_:SetEchoStat]]
 
@@ -404,7 +421,7 @@ INTERFACE
     CLASS(InputFile_), INTENT(INOUT) :: obj
     !! input file object
     INTEGER(I4B), INTENT(IN) :: unitno
-    !! echo unit number, greater than 0, not `stdout` or `stderr`
+    !! echo unit number, not `stdin`, `stdout` or `stderr`
   END SUBROUTINE inp_setEchoUnit
 END INTERFACE
 

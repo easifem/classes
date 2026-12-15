@@ -108,7 +108,8 @@ IF (obj%isOpen() .AND. .NOT. obj%isEOF()) THEN
       !Done reading line. Append last buffer to line.
       line = line//TRIM(buffer)
       obj%lastprobe = obj%probe
-      IF (obj%echostat) THEN
+      !echounit is -1 until an echo unit is set: nothing to echo to
+      IF (obj%echostat .AND. obj%echounit /= -1) THEN
         WRITE (UNIT=obj%echounit, FMT='(a)', IOSTAT=eioerr) TRIM(line%chars())
         IF (eioerr /= 0) THEN
           WRITE (sioerr, '(i4)') eioerr; sioerr = ADJUSTL(sioerr)
@@ -165,7 +166,16 @@ END PROCEDURE inp_getEchoStat
 
 MODULE PROCEDURE inp_setEchoUnit
 CHARACTER(LEN=*), PARAMETER :: myName = 'SETECHOUNIT_INP_FILE'
-  IF( (0 .LT. unitno) .AND. (unitno .NE. stdout) .AND. (unitno .NE. stderr)) THEN
+LOGICAL(LGT) :: isok
+
+isok = (unitno .GT. 0) .AND. (unitno .NE. stdin) &
+       .AND. (unitno .NE. stdout) .AND. (unitno .NE. stderr)
+
+!OPEN(NEWUNIT=...) gives negative units, never -1. They are valid only
+!while they are open.
+IF (unitno .LT. -1) INQUIRE (UNIT=unitno, OPENED=isok)
+
+IF (isok) THEN
   obj%echounit = unitno
 ELSE
   CALL e%raiseError('Incorrect input to '//modName//'::'// &
