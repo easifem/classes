@@ -256,10 +256,10 @@ END FUNCTION GetNSDFromID
 ! - `"1D"` gives 1.
 ! - `"2D"`, `"AX"` and `"PL"` give 2.
 ! - Any other prefix gives 3.
+! - An empty name or a name with one character also gives 3.
 !
-! @note
-! `name` must have at least two characters.
-! @endnote
+! Changes:
+!   - 2026-12-15: Accepts names shorter than two characters
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of spatial dimensions, 1, 2 or 3
@@ -267,17 +267,19 @@ END FUNCTION GetNSDFromID
 ! Examples
 !
 ! - [test 1](|classes|CoordOpt/examples/GetNSDFromName_test_1.F90)
+! - [test 2](|classes|CoordOpt/examples/GetNSDFromName_test_2.F90)
 !
 ! See also: [[GetNSDFromID]]
 
 FUNCTION GetNSDFromName(name) RESULT(ans)
   CHARACTER(*), INTENT(IN) :: name
-  !! name of the coordinate system, at least 2 characters
+  !! name of the coordinate system, any case and any length
   INTEGER(I4B) :: ans
   !! number of spatial dimensions
   CHARACTER(2) :: astr
 
-  astr = Uppercase(name(1:2))
+  ! The assignment cuts or pads the name to two characters
+  astr = Uppercase(name)
 
   SELECT CASE (astr)
 
