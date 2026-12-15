@@ -5918,10 +5918,17 @@ END INTERFACE
 ! - The file is not open with read access.
 ! - The dataset cannot be opened.
 ! - The rank of the dataset is not 1.
+! - The dataset has more characters than `LEN(vals)`. The routine then
+!   leaves `vals` unchanged.
+!
+! Changes:
+!   - 2026-12-15: Checks the length of `vals` in debug mode
 !
 ! Examples
 !
 ! - [test 6](|classes|HDF5File/examples/Write_test_6.F90)
+! - [test 4](|classes|HDF5File/examples/Read_test_4.F90)
+!   reads into variables of equal, longer and shorter length
 !
 ! See also: [[obj_Write_c1]], [[obj_Read_st0_helper]]
 

@@ -856,6 +856,16 @@ MODULE PROCEDURE obj_Read_c1
   path = dsetname
 ! Allocate surrogate data
   CALL preRead(obj, path%Chars(), rank, dset_id, dspace_id, dims, error)
+
+#ifdef DEBUG_VER
+  ! A short vals would be written out of bounds, so the read is skipped
+  IF (error >= 0) THEN
+    IF (dims(1) .GT. LEN(vals)) error = -1
+    CALL AssertError3(INT(dims(1), I4B), LEN(vals), myName, &
+                      'a=size of dataset, b=LEN(vals)')
+  END IF
+#endif
+
   IF (error >= 0) THEN
     ALLOCATE(valsc(dims(1)))
     ! Read the dataset
