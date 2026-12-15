@@ -121,9 +121,7 @@ MODULE PROCEDURE xmlFile_Import
   !!
   CALL obj%root%Deallocate()
   CALL obj%ParseXMLDeclaration()
-  SELECT TYPE(obj); TYPE IS( XMLFile_ )
-    CALL obj%BuildCache( nchars=nchars, fileCache=cachedFile )
-  END SELECT
+  CALL obj%BuildCache(nchars=nchars, fileCache=cachedFile)
   !!
   !! Count the number of markup characters "<" and ">" and lines
   !!
@@ -361,7 +359,8 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
               !Re-open file if it was not opened with the matching encoding
               INQUIRE(UNIT=obj%unitNo,ENCODING=curEncoding)
               IF(fencoding .NE. curEncoding) THEN
-                CALL obj%close()
+                ! Not obj%Close: subclasses write their end tags there
+                CALL xmlFile_Close(obj)
                 CALL obj%open()
               END IF
             ELSE IF(anames(i) .EQ. 'standalone') THEN
@@ -445,7 +444,8 @@ MODULE PROCEDURE xmlFile_BuildCache
         i=i+j
       END IF
     ENDDO
-    CALL obj%close()
+    ! Not obj%Close: subclasses override it to write their end tags
+    CALL xmlFile_Close(obj)
   ELSE
     nchars=-1
   END IF

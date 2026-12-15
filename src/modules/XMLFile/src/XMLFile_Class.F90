@@ -389,9 +389,16 @@ END INTERFACE
 ! routine reads the file given to `Initiate`.
 ! @endnote
 !
+! Classes that extend `XMLFile_` can call this routine too. It closes the
+! file without calling their own `Close`, so it writes no end tags.
+!
+! Changes:
+!   - 2026-12-15: works for the classes that extend `XMLFile_`
+!
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/Import_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/Import_test_2.F90)
 !
 ! See also: [[xmlFile_Export]], [[xmlFile_Initiate]]
 
