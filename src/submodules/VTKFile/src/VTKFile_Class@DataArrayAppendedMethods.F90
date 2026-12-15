@@ -30,6 +30,7 @@ CHARACTER(LEN=*), PARAMETER :: myName = "VTKFile_WriteDataArray_Appended"
 TYPE(String) :: name, names(1), values(1)
 INTEGER(I4B) :: iostat, nByte, dataarray_dim
 CHARACTER(LEN=2) :: dataarray_type
+CHARACTER(256) :: iomsg
 REAL(REAL64), ALLOCATABLE :: dataarray_R8P(:)
 REAL(REAL32), ALLOCATABLE :: dataarray_R4P(:)
 INTEGER(INT64), ALLOCATABLE :: dataarray_I8P(:)
@@ -52,7 +53,11 @@ IF (obj%DataFormat .EQ. VTK_APPENDED) THEN
     CALL reopen_file(isStream=.TRUE.)
     WRITE (unit=obj%unitNo) '_'
   ELSE
-    WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, ADVANCE="NO") '_'
+    WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, iomsg=iomsg, &
+           ADVANCE="NO") '_'
+#ifdef DEBUG_VER
+    CALL check_iostat('writing the start of the appended data')
+#endif
   END IF
 
   !> rewind
@@ -68,13 +73,33 @@ IF (obj%DataFormat .EQ. VTK_APPENDED) THEN
     WRITE (unit=obj%unitNo) CHAR_LF
     CALL reopen_file(isStream=.FALSE.)
   ELSE
-    WRITE (unit=obj%unitNo, iostat=iostat) CHAR_LF
+    ! End the record that ADVANCE="NO" kept open
+    WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, iomsg=iomsg) ''
+#ifdef DEBUG_VER
+    CALL check_iostat('writing the end of the appended data')
+#endif
   END IF
 
   CALL obj%WriteEndTag(name=name)
 END IF
   !!
 CONTAINS
+  !!
+#ifdef DEBUG_VER
+SUBROUTINE check_iostat(action)
+    !!
+    !! Raise an error if the last input or output statement failed.
+    !!
+  CHARACTER(*), INTENT(IN) :: action
+    !! what the statement was doing
+    !!
+  IF (iostat .NE. 0) &
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[INTERNAL ERROR] :: Error while '//action// &
+                      ', iostat = '//TRIM(str(iostat, .TRUE.))// &
+                      ' error msg :: '//TRIM(iomsg))
+END SUBROUTINE check_iostat
+#endif
   !!
 SUBROUTINE reopen_file(isStream)
     !!
@@ -120,34 +145,39 @@ SUBROUTINE read_dataarray_from_scratch
   CASE ('R8')
     IF (ALLOCATED(dataarray_R8P)) DEALLOCATE (dataarray_R8P)
     ALLOCATE (dataarray_R8P(1:dataarray_dim))
-    READ (unit=obj%scratch, iostat=iostat) dataarray_R8P
+    READ (unit=obj%scratch, iostat=iostat, iomsg=iomsg) dataarray_R8P
   CASE ('R4')
     IF (ALLOCATED(dataarray_R4P)) DEALLOCATE (dataarray_R4P)
     ALLOCATE (dataarray_R4P(1:dataarray_dim))
-    READ (unit=obj%scratch, iostat=iostat) dataarray_R4P
+    READ (unit=obj%scratch, iostat=iostat, iomsg=iomsg) dataarray_R4P
   CASE ('I8')
     IF (ALLOCATED(dataarray_I8P)) DEALLOCATE (dataarray_I8P)
     ALLOCATE (dataarray_I8P(1:dataarray_dim))
-    READ (unit=obj%scratch, iostat=iostat) dataarray_I8P
+    READ (unit=obj%scratch, iostat=iostat, iomsg=iomsg) dataarray_I8P
   CASE ('I4')
     IF (ALLOCATED(dataarray_I4P)) DEALLOCATE (dataarray_I4P)
     ALLOCATE (dataarray_I4P(1:dataarray_dim))
-    READ (unit=obj%scratch, iostat=iostat) dataarray_I4P
+    READ (unit=obj%scratch, iostat=iostat, iomsg=iomsg) dataarray_I4P
   CASE ('I2')
     IF (ALLOCATED(dataarray_I2P)) DEALLOCATE (dataarray_I2P)
     ALLOCATE (dataarray_I2P(1:dataarray_dim))
-    READ (unit=obj%scratch, iostat=iostat) dataarray_I2P
+    READ (unit=obj%scratch, iostat=iostat, iomsg=iomsg) dataarray_I2P
   CASE ('I1')
     IF (ALLOCATED(dataarray_I1P)) DEALLOCATE (dataarray_I1P)
     ALLOCATE (dataarray_I1P(1:dataarray_dim))
-    READ (unit=obj%scratch, iostat=iostat) dataarray_I1P
+    READ (unit=obj%scratch, iostat=iostat, iomsg=iomsg) dataarray_I1P
   CASE DEFAULT
     iostat = 1
     CALL e%raiseError(modName//'::'//myName//" - "// &
     & ' - Bad dataarray_type = '//dataarray_type// &
       & ' bytes = '//TRIM(str(nByte, .TRUE.))// &
       & ' dataarray dimension = '//TRIM(str(dataarray_dim, .TRUE.)))
+    RETURN
   END SELECT
+    !!
+#ifdef DEBUG_VER
+  CALL check_iostat('reading a data array from the scratch file')
+#endif
     !!
 END SUBROUTINE read_dataarray_from_scratch
   !!
@@ -177,23 +207,22 @@ SUBROUTINE write_dataarray_on_xml
     SELECT CASE (dataarray_type)
     CASE ('R8')
       content = encodeVTKDataArray(x=dataarray_R8P, fmt="BINARY")
-      WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, ADVANCE="NO") content
     CASE ('R4')
       content = encodeVTKDataArray(x=dataarray_R4P, fmt="BINARY")
-      WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, ADVANCE="NO") content
     CASE ('I8')
       content = encodeVTKDataArray(x=dataarray_I8P, fmt="BINARY")
-      WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, ADVANCE="NO") content
     CASE ('I4')
       content = encodeVTKDataArray(x=dataarray_I4P, fmt="BINARY")
-      WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, ADVANCE="NO") content
     CASE ('I2')
       content = encodeVTKDataArray(x=dataarray_I2P, fmt="BINARY")
-      WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, ADVANCE="NO") content
     CASE ('I1')
       content = encodeVTKDataArray(x=dataarray_I1P, fmt="BINARY")
-      WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, ADVANCE="NO") content
     END SELECT
+    WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, iomsg=iomsg, &
+           ADVANCE="NO") content
+#ifdef DEBUG_VER
+    CALL check_iostat('writing a data array')
+#endif
   END IF
 END SUBROUTINE write_dataarray_on_xml
   !!

@@ -2844,6 +2844,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: the `raw` encoding writes bytes and not ASCII text
+!   - 2026-12-15: the end tag starts on a new line after base64 data
 !
 ! Examples
 !
@@ -2851,6 +2852,8 @@ END INTERFACE
 !   with the default `VTK_BINARY_APPENDED`
 ! - [test 4](|classes|VTKFile/examples/WriteDataArray_test_4.F90)
 !   with `VTK_RAW_APPENDED`
+! - [test 7](|classes|VTKFile/examples/WriteDataArray_test_7.F90)
+!   checks the lines of the base64 data and of the end tag
 !
 ! See also: [[VTKFile_WriteDataArrayTag]]
 
