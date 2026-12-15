@@ -742,6 +742,7 @@ END INTERFACE
 ! It also stops at a blank line.
 ! It also stops at a line that does not start with `docString`.
 ! A blank line is consumed. The other line is left unread.
+! `lineLoc` and `numLineRead` do not count the line left unread.
 ! `isFound` is `.TRUE.` when at least one doc line is read.
 !
 ! Examples

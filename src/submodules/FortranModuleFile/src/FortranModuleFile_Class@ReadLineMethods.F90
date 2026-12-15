@@ -167,10 +167,13 @@ DO
   fixstr = fmtline%chars()
   fmtline = TRIM(ADJUSTL(fixstr))
 
-  ! EXIT if line is not a doc comment and readSingleLine is true
+  ! Exit if the line is not a doc comment
+  ! The line is put back, so it is not counted
   isok = fmtline%start_with(prefix=docString)
   IF (.NOT. isok) THEN
     CALL obj%BACKSPACE()
+    lineLoc = lineLoc - 1
+    numLineRead = numLineRead - 1
     EXIT
   END IF
 
