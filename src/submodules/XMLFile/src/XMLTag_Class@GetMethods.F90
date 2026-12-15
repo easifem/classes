@@ -28,6 +28,7 @@ MODULE PROCEDURE getTagName
   CHARACTER( LEN = * ), PARAMETER :: myName="getTagName"
   CHARACTER( LEN=3 ) :: xml
   INTEGER( I4B ) :: nchar,istp,inamechar,i,charval,istt
+  INTEGER(I4B) :: nend
   !> main program
   tagname=''
   nchar=SIZE(chars)
@@ -35,6 +36,9 @@ MODULE PROCEDURE getTagName
     istt=2
     IF(chars(2) .EQ. CHAR_FSLASH) istt=3
       !! This is an endtag
+    ! The name ends before ">", or before "/>" in an empty element
+    nend=nchar-1
+    IF(istt .EQ. 2 .AND. chars(nend) .EQ. CHAR_FSLASH) nend=nend-1
     inamechar=IACHAR(chars(istt))
     IF(inamechar .EQ. 58 .OR. inamechar .EQ. 95 .OR. &
         (64 < inamechar .AND. inamechar < 91) .OR. &
@@ -49,11 +53,11 @@ MODULE PROCEDURE getTagName
             & ' Names cannot start with XML')
           ierr=-4
           istp=-1
-          nchar=1 !Skip executing the loop
+          nend=0 !Skip executing the loop
         ENDIF
       ENDIF
       istp=0
-      DO i=istt,nchar-1
+      DO i=istt,nend
         IF(ANY(chars(i) .EQ. [CHAR_LF,CHAR_CR,CHAR_SPACE,CHAR_TAB] )) THEN
           istp=i-1
           EXIT
@@ -69,7 +73,7 @@ MODULE PROCEDURE getTagName
           EXIT
         ENDIF
       END DO
-      IF(istp .EQ. 0) istp=nchar-1
+      IF(istp .EQ. 0) istp=nend
       IF(istp .GT. 0) THEN
         CALL ConvertCharArrayToStr(chars=chars(istt:istp), strobj=tagname)
         ierr=0

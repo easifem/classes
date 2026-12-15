@@ -320,7 +320,8 @@ END INTERFACE
 !
 ! This routine reads the name from a start tag, an end tag or an empty
 ! element tag. The text `chars` must begin with `<` and end with `>`.
-! The name stops at the first blank, tab or line ending.
+! The name stops at the first blank, tab or line ending. Otherwise it
+! stops at the closing `>` or `/>`.
 !
 ! A name must start with a letter, `_` or `:`. It may hold letters,
 ! digits and some punctuation. The routine raises an error if the text
@@ -335,6 +336,13 @@ END INTERFACE
 ! but the routine then overwrites it with -3. A name that starts with
 ! `xml` therefore returns `ierr = -3`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: accepts an empty element without a blank: `<a/>`
+!
+! Examples
+!
+! - [test 3](|classes|XMLFile/examples/Import_test_3.F90), through `Import`
 !
 ! See also: [[ConvertCharArrayToStr]]
 
