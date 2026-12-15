@@ -252,7 +252,8 @@ END INTERFACE
 ! 1. If the table has `startTime`, `endTime` and `totalTimeSteps`,
 !    `dt` is `(endTime - startTime) / totalTimeSteps`.
 ! 2. If the table has `startTime`, `endTime` and `dt`, `totalTimeSteps`
-!    is `(endTime - startTime) / dt`, rounded up.
+!    is `(endTime - startTime) / dt`, rounded up. A relative tolerance
+!    of `1.0E-10` stops round-off from adding a step.
 ! 3. If the table has `startTime`, `totalTimeSteps` and `dt`, `endTime`
 !    is `startTime + dt * totalTimeSteps`.
 !
@@ -260,6 +261,9 @@ END INTERFACE
 ! Put at most three of `startTime`, `endTime`, `totalTimeSteps` and
 ! `dt` in the table. In debug builds, all four raise an error.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Round-off no longer adds a step to `totalTimeSteps`
 !
 ! Examples
 !

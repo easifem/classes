@@ -52,8 +52,10 @@ MODULE PROCEDURE obj_ImportFromToml1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 #endif
+REAL(DFP), PARAMETER :: stepTol = 1.0E-10_DFP
 INTEGER(I4B) :: origin, stat
 LOGICAL(LGT) :: isFound, isTotalTimeSteps, isStartTime, isEndTime, isDt
+REAL(DFP) :: numSteps
 TYPE(String) :: astr
 
 #ifdef DEBUG_VER
@@ -142,7 +144,9 @@ IF (isStartTime .AND. isEndTime .AND. isTotalTimeSteps) THEN
 END IF
 
 IF (isStartTime .AND. isEndTime .AND. isDt) THEN
-  obj%totalTimeSteps = CEILING((obj%endTime - obj%startTime) / obj%dt)
+  ! The tolerance stops round-off in the quotient from adding a step
+  numSteps = (obj%endTime - obj%startTime) / obj%dt
+  obj%totalTimeSteps = CEILING(numSteps - stepTol * numSteps)
 
 #ifdef DEBUG_VER
   CALL AssertError1(.NOT. isTotalTimeSteps, myName, &
