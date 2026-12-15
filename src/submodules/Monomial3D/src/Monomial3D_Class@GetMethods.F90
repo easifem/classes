@@ -112,12 +112,15 @@ MODULE PROCEDURE func_GetDisplayString
   IF( obj%n1 .NE. 0_I4B ) THEN
     ans = varname(1)%chars() // "^" // TRIM(STR( obj%n1 ))
   END IF
-  IF( obj%n2 .NE. 0_I4B ) THEN
-    ans = ans // " " // varname(2)%chars() // "^" // TRIM(STR( obj%n2 ))
+  IF (obj%n2 .NE. 0_I4B) THEN
+    IF (ans%LEN() .GT. 0) ans = ans // " "
+    ans = ans // varname(2)%chars() // "^" // TRIM(STR(obj%n2))
   END IF
-  IF( obj%n3 .NE. 0_I4B ) THEN
-    ans = ans // " " // varname(3)%chars() // "^" // TRIM(STR( obj%n3 ))
+  IF (obj%n3 .NE. 0_I4B) THEN
+    IF (ans%LEN() .GT. 0) ans = ans // " "
+    ans = ans // varname(3)%chars() // "^" // TRIM(STR(obj%n3))
   END IF
+  IF (ans%LEN() .EQ. 0) ans = "1"
 END PROCEDURE func_GetDisplayString
 
 !----------------------------------------------------------------------------

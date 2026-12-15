@@ -548,9 +548,9 @@ END INTERFACE
 ! summary: Returns a short readable string of the monomial.
 !
 ! The string lists each variable name with its power, separated by
-! spaces. For `x**2 * y**0 * z**1`, it is `x^2 z^1`.
+! one space. For `x**2 * y**0 * z**1`, it is `x^2 z^1`.
 ! Variables with power zero do not appear.
-! If all powers are zero, the string is empty.
+! If all powers are zero, the string is `1`.
 !
 ! Returns:
 !   ans : String - the display string
@@ -558,6 +558,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Monomial3D/examples/GetDisplayString_test_1.F90)
+! - [test 2](|classes|Monomial3D/examples/GetDisplayString_test_2.F90)
 !
 ! See also: [[func_GetStringForUID]], [[func_Display]]
 
