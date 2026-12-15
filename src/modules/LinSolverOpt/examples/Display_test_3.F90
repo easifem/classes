@@ -37,7 +37,7 @@ CALL obj%Display("LinSolverOpt", unitno=unitno)
 BLOCK
   CALL OK(GetText("p_name:") .EQ. ToString(TypePrecondOpt%ilu), "p_name")
   CALL OK(GetText("bicgstab_ell:") .EQ. "7", "bicgstab_ell")
-  CALL OK(GetText("initx_zeros:") .EQ. "F", "initx_zeros")
+  CALL OK(GetText("initx_zeros:") .EQ. "FALSE", "initx_zeros")
   CALL OK(GetText("sor_omega:") .NE. "", "sor_omega")
 END BLOCK
 
@@ -60,8 +60,8 @@ BLOCK
   CALL OK(GetText("hybrid_ell:") .EQ. "15", "hybrid_ell")
   CALL OK(GetText("hybrid_restart:") .EQ. "16", "hybrid_restart")
   CALL OK(GetText("is_m:") .EQ. "17", "is_m")
-  CALL OK(GetText("saamg_unsym:") .EQ. "T", "saamg_unsym")
-  CALL OK(GetText("adds:") .EQ. "F", "adds")
+  CALL OK(GetText("saamg_unsym:") .EQ. "TRUE", "saamg_unsym")
+  CALL OK(GetText("adds:") .EQ. "FALSE", "adds")
   CALL OK(GetText("adds_iter:") .EQ. "18", "adds_iter")
 END BLOCK
 
