@@ -616,6 +616,7 @@ MODULE PROCEDURE ExportIntVector
   CHARACTER(*), PARAMETER :: myName = "ExportIntVector()"
 #endif
   TYPE(String) :: dsetname
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -623,11 +624,15 @@ MODULE PROCEDURE ExportIntVector
 #endif
 
 !> tDimension
-  dsetname = TRIM(group) // "/tDimension"
+  dsetname = TRIM(group) // "/IntR0/tDimension"
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%tDimension)
-!> Val
-  dsetname = TRIM(group) // "/Val"
-  CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%Val)
+
+!> val, only the active part
+  isok = ALLOCATED(obj%val)
+  IF (isok) THEN
+    dsetname = TRIM(group) // "/IntR1/val"
+    CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%val(1:obj%tsize))
+  END IF
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -644,6 +649,7 @@ MODULE PROCEDURE ImportIntVector
   CHARACTER(*), PARAMETER :: myName = "ImportIntVector()"
 #endif
   TYPE(String) :: dsetname
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -651,12 +657,21 @@ MODULE PROCEDURE ImportIntVector
 #endif
 
 !> tDimension
-  dsetname = TRIM(group) // "/tDimension"
+  dsetname = TRIM(group) // "/IntR0/tDimension"
   CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%tDimension)
 
-!> Val
-  dsetname = TRIM(group) // "/Val"
-  CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%Val)
+!> val; the dataset is missing if the exported val was not allocated
+  IF (ALLOCATED(obj%val)) DEALLOCATE(obj%val)
+  obj%tsize = math%zero_i
+
+  dsetname = TRIM(group) // "/IntR1/val"
+  isok = hdf5%PathExists(dsetname%chars())
+  IF (isok) THEN
+    CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%val)
+    obj%tsize = SIZE(obj%val)
+  END IF
+
+  obj%capacity = obj%tsize
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

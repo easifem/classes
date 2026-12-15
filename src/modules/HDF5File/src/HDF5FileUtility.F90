@@ -572,13 +572,15 @@ END INTERFACE
 !
 ! Writes the vector `obj` into two datasets:
 !
-! - `group/tDimension`
-! - `group/Val`
+! - `group/IntR0/tDimension`
+! - `group/IntR1/val`, only if `obj%val` is allocated
 !
-! @note
-! The routine writes the whole of `obj%val`, also the entries after
-! `obj%tsize`. It does not write `tsize` and `capacity`.
-! @endnote
+! The routine writes the active part `obj%val(1:obj%tsize)`.
+! It does not write the entries after `obj%tsize`.
+!
+! Changes:
+!   - 2026-12-15: Writes only the active part of `val`. The datasets
+!     were `group/tDimension` and `group/Val` before.
 !
 ! Examples
 !
@@ -605,12 +607,20 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Read an `IntVector_` object from the group `group`
 !
-! Reads the datasets `group/tDimension` and `group/Val` into `obj`.
-! Both datasets must exist.
+! Reads the datasets that [[ExportIntVector]] wrote below `group` into
+! `obj`. The dataset `group/IntR0/tDimension` must exist.
+!
+! The routine sets `tsize` and `capacity` of `obj` to the size of the
+! dataset `group/IntR1/val`. If this dataset is missing, `obj%val` is not
+! allocated on return. Then `tsize` and `capacity` are 0.
 !
 ! @note
-! The routine does not set `tsize` and `capacity` of `obj`.
+! The routine cannot read files with the older datasets
+! `group/tDimension` and `group/Val`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Sets `tsize` and `capacity`. Reads the new datasets.
 !
 ! Examples
 !
