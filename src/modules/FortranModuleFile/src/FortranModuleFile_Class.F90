@@ -667,17 +667,22 @@ END INTERFACE
 ! date: 2026-02-02
 ! summary: Read the use statements of the module
 !
-! Reads forward from the current line and collects each `USE` statement.
-! The statements are stored in `obj%moduleUsed`.
+! Reads forward from the current line and collects the module name of
+! each `USE` statement. The names are stored in `obj%moduleUsed`,
+! separated by line feed characters. Each module is listed once.
+! Comment lines and preprocessor lines that start with `#` are skipped.
 !
-! The reading stops at the first source line that starts with a
-! declaration or attribute keyword.
-! These keywords are `IMPLICIT`, `PRIVATE`, `PUBLIC`, `TYPE`, `CLASS`,
-! `INTEGER`, `REAL` and `LOGICAL`.
+! The reading stops in one of three cases.
+!
+! 1. It stops at an `IMPLICIT` statement, which is consumed.
+! 2. It stops at any other statement. That statement and the comments
+!    before it are left unread, and `lineLoc` does not count them.
+! 3. It stops at the end of the file.
 !
 ! Examples
 !
 ! - [test 1](|classes|FortranModuleFile/examples/ReadUseStatements_test_1.F90)
+! - [test 2](|classes|FortranModuleFile/examples/ReadUseStatements_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadUseStatements(obj, lineLoc, numLineRead)
