@@ -257,19 +257,24 @@ END INTERFACE
 ! 3. If the table has `startTime`, `totalTimeSteps` and `dt`, `endTime`
 !    is `startTime + dt * totalTimeSteps`.
 !
+! If the table has all four values, the method keeps them as given.
+!
 ! @note
-! Put at most three of `startTime`, `endTime`, `totalTimeSteps` and
-! `dt` in the table. In debug builds, all four raise an error.
+! If you give all four values, `endTime - startTime` must be equal to
+! `dt * totalTimeSteps`. Debug builds raise an error if the relative
+! difference is larger than `1.0E-6`.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-15: Round-off no longer adds a step to `totalTimeSteps`
+!   - 2026-12-15: The table can hold all four time values
 !
 ! Examples
 !
 ! - [test 1](|classes|TimeOpt/examples/ImportFromToml_test_1.F90)
 ! - [test 3](|classes|TimeOpt/examples/ImportFromToml_test_3.F90)
 ! - [test 4](|classes|TimeOpt/examples/ImportFromToml_test_4.F90)
+! - [test 5](|classes|TimeOpt/examples/ImportFromToml_test_5.F90)
 !
 ! See also: [[TimeOpt_:ImportFromToml2]]
 
@@ -298,6 +303,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 2](|classes|TimeOpt/examples/ImportFromToml_test_2.F90)
+! - [test 5](|classes|TimeOpt/examples/ImportFromToml_test_5.F90)
 !
 ! See also: [[TimeOpt_:ImportFromToml1]]
 

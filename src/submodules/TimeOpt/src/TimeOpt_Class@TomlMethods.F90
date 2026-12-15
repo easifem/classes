@@ -51,6 +51,9 @@ CONTAINS
 MODULE PROCEDURE obj_ImportFromToml1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
+REAL(DFP), PARAMETER :: rangeTol = 1.0E-6_DFP
+LOGICAL(LGT) :: isok
+REAL(DFP) :: timeRange
 #endif
 REAL(DFP), PARAMETER :: stepTol = 1.0E-10_DFP
 INTEGER(I4B) :: origin, stat
@@ -133,36 +136,29 @@ CALL GetValue(table=table, key="endTime", &
               default_value=TypeTimeOpt%endTime, &
               origin=origin, stat=stat, isFound=isEndTime)
 
-IF (isStartTime .AND. isEndTime .AND. isTotalTimeSteps) THEN
-  obj%dt = (obj%endTime - obj%startTime) / obj%totalTimeSteps
+IF (isStartTime .AND. isEndTime .AND. isTotalTimeSteps .AND. isDt) THEN
+  ! All four values are given, nothing to compute
 
 #ifdef DEBUG_VER
-  CALL AssertError1(.NOT. isDt, myName, &
-               "startTime, endTime, totalTimeSteps are given, &
-                & no need for dt")
+  timeRange = obj%endTime - obj%startTime
+  isok = ABS(timeRange - obj%dt * obj%totalTimeSteps) &
+         .LE. rangeTol * ABS(timeRange)
+  CALL AssertError1(isok, myName, &
+                    'startTime, endTime, totalTimeSteps and dt do not '// &
+                    'agree: endTime - startTime is not equal to '// &
+                    'dt * totalTimeSteps. Remove one of them.')
 #endif
-END IF
 
-IF (isStartTime .AND. isEndTime .AND. isDt) THEN
+ELSE IF (isStartTime .AND. isEndTime .AND. isTotalTimeSteps) THEN
+  obj%dt = (obj%endTime - obj%startTime) / obj%totalTimeSteps
+
+ELSE IF (isStartTime .AND. isEndTime .AND. isDt) THEN
   ! The tolerance stops round-off in the quotient from adding a step
   numSteps = (obj%endTime - obj%startTime) / obj%dt
   obj%totalTimeSteps = CEILING(numSteps - stepTol * numSteps)
 
-#ifdef DEBUG_VER
-  CALL AssertError1(.NOT. isTotalTimeSteps, myName, &
-               "startTime, endTime, dt are given, &
-                & no need for totalTimeSteps")
-#endif
-END IF
-
-IF (isStartTime .AND. isTotalTimeSteps .AND. isDt) THEN
+ELSE IF (isStartTime .AND. isTotalTimeSteps .AND. isDt) THEN
   obj%endTime = obj%startTime + obj%dt * obj%totalTimeSteps
-
-#ifdef DEBUG_VER
-  CALL AssertError1(.NOT. isEndTime, myName, &
-               "startTime, dt, totalTimeSteps are given, &
-                & no need for endTime")
-#endif
 END IF
 
 #ifdef DEBUG_VER
