@@ -338,6 +338,11 @@ INTEGER(I4B) :: unitNo
 INTEGER(I4B) :: n
 INTEGER(I4B) :: jj
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "ent_WriteNodeBlock()"
+LOGICAL(LGT) :: isok
+#endif
+
 unitNo = afile%getUnitNo()
 astr = tostring(obj%xidim)//" "// &
        tostring(obj%uid)//" "//"0 "
@@ -349,6 +354,19 @@ ELSE
   astr = astr//"0 "
   n = 0
 END IF
+
+#ifdef DEBUG_VER
+IF (n .GT. 0) THEN
+  isok = ALLOCATED(obj%NodeCoord)
+  IF (isok) isok = SIZE(obj%NodeCoord, 1) .EQ. 3 .AND. &
+                   SIZE(obj%NodeCoord, 2) .GE. n
+  IF (.NOT. isok) THEN
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[INTERNAL ERROR] :: NodeCoord should have 3 rows'// &
+                      ' and one column per node')
+  END IF
+END IF
+#endif
 
 WRITE (unitNo, "(A)") astr%chars()
 
@@ -378,9 +396,25 @@ INTEGER(I4B) :: n
 INTEGER(I4B) :: jj
 INTEGER(I4B) :: ii
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "ent_WriteElementBlock()"
+LOGICAL(LGT) :: isok
+#endif
+
 IF (ALLOCATED(obj%ElemNumber)) THEN
   n = SIZE(obj%elemNumber)
   IF (n .GT. 0) THEN
+
+#ifdef DEBUG_VER
+    isok = ALLOCATED(obj%Connectivity)
+    IF (isok) isok = SIZE(obj%Connectivity, 2) .GE. n
+    IF (.NOT. isok) THEN
+      CALL e%RaiseError(modName//'::'//myName//' - '// &
+                        '[INTERNAL ERROR] :: Connectivity should have'// &
+                        ' one column per element')
+    END IF
+#endif
+
     unitNo = afile%getUnitNo()
     astr = tostring(obj%xidim)//" "// &
            tostring(obj%uid)//" "// &

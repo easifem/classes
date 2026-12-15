@@ -339,21 +339,24 @@ END INTERFACE
 ! header line and nothing else.
 !
 ! @note
-! `dim` is not used. The routine takes the dimension from `obj%xidim`.
+! If the entity has nodes, `obj%nodeCoord` must have 3 rows and one
+! column per node. Release builds do not check this.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Removed the unused argument `dim`
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/WriteNodeBlock_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/WriteNodeBlock_test_2.F90)
 
 INTERFACE
-  MODULE SUBROUTINE ent_WriteNodeBlock(obj, afile, dim)
+  MODULE SUBROUTINE ent_WriteNodeBlock(obj, afile)
     CLASS(mshEntity_), INTENT(INOUT) :: obj
     !! the entity to write
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the output file, opened for writing
-    INTEGER(I4B), INTENT(IN) :: dim
-    !! not used
   END SUBROUTINE ent_WriteNodeBlock
 END INTERFACE
 
@@ -376,21 +379,24 @@ END INTERFACE
 ! empty.
 !
 ! @note
-! `dim` is not used. The routine takes the dimension from `obj%xidim`.
+! If the entity has elements, `obj%connectivity` must have one column
+! per element. Release builds do not check this.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Removed the unused argument `dim`
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/WriteElementBlock_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/WriteElementBlock_test_2.F90)
 
 INTERFACE
-  MODULE SUBROUTINE ent_WriteElementBlock(obj, afile, dim)
+  MODULE SUBROUTINE ent_WriteElementBlock(obj, afile)
     CLASS(mshEntity_), INTENT(INOUT) :: obj
     !! the entity to write
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the output file, opened for writing
-    INTEGER(I4B), INTENT(IN) :: dim
-    !! not used
   END SUBROUTINE ent_WriteElementBlock
 END INTERFACE
 

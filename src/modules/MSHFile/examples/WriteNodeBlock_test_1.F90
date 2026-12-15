@@ -36,8 +36,8 @@ CALL obj%SetNodeCoord(RESHAPE([0.5_DFP, 1.0_DFP, 1.5_DFP, &
 CALL outfile%Initiate(filename=outname, status="REPLACE", &
                       action="WRITE")
 CALL outfile%OPEN()
-CALL obj%WriteNodeBlock(afile=outfile, dim=0)
-CALL empty%WriteNodeBlock(afile=outfile, dim=0)
+CALL obj%WriteNodeBlock(afile=outfile)
+CALL empty%WriteNodeBlock(afile=outfile)
 CALL outfile%DEALLOCATE()
 
 CALL infile%Initiate(filename=outname, status="OLD", action="READ")
@@ -53,10 +53,10 @@ END BLOCK
 BLOCK
   INTEGER(I4B) :: header(4)
 
-  ! header(1) comes from the entity, not from the dim argument
+  ! a new entity has dimension 0 and tag 0
   aline = lines(1)%chars()
   READ (aline, *) header
-  CALL OK(ALL(header(2:4) .EQ. [0, 0, 2]), "WriteNodeBlock: header")
+  CALL OK(ALL(header .EQ. [0, 0, 0, 2]), "WriteNodeBlock: header")
 END BLOCK
 
 ! Test 3: node numbers

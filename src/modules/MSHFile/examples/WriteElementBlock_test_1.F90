@@ -36,8 +36,8 @@ CALL obj%SetConnectivity(RESHAPE([1, 2, 2, 3], [2, 2]))
 CALL outfile%Initiate(filename=outname, status="REPLACE", &
                       action="WRITE")
 CALL outfile%OPEN()
-CALL empty%WriteElementBlock(afile=outfile, dim=1)
-CALL obj%WriteElementBlock(afile=outfile, dim=1)
+CALL empty%WriteElementBlock(afile=outfile)
+CALL obj%WriteElementBlock(afile=outfile)
 CALL outfile%DEALLOCATE()
 
 CALL infile%Initiate(filename=outname, status="OLD", action="READ")
@@ -53,10 +53,10 @@ END BLOCK
 BLOCK
   INTEGER(I4B) :: header(4)
 
-  ! header(1) comes from the entity, not from the dim argument
+  ! a new entity has dimension 0 and tag 0
   aline = lines(1)%chars()
   READ (aline, *) header
-  CALL OK(ALL(header(2:4) .EQ. [0, 1, 2]), &
+  CALL OK(ALL(header .EQ. [0, 0, 1, 2]), &
           "WriteElementBlock: header")
 END BLOCK
 
