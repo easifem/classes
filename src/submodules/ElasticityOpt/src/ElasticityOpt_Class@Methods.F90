@@ -33,34 +33,30 @@ MODULE PROCEDURE obj_ToNumber
 CHARACTER(*), PARAMETER :: myName = "obj_ToNumber()"
 #endif
 
-CHARACTER(2) :: name0
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-name0 = UpperCase(name(1:2))
-ans = 0
+SELECT CASE (UpperCase(name))
 
-SELECT CASE (name0)
+CASE ("ISO", "ISOTROPIC")
+  ans = obj%isotropic
 
-CASE ("IS")
-  ans = obj%Isotropic
+CASE ("ANISO", "ANISOTROPIC")
+  ans = obj%anisotropic
 
-CASE ("AN")
-  ans = obj%Anisotropic
+CASE ("ORTHO", "ORTHOTROPIC")
+  ans = obj%orthotropic
 
-CASE ("OR")
-  ans = obj%Orthotropic
+CASE ("TRANS", "TRANSISOTROPIC", "TRANSVERSELYISOTROPIC")
+  ans = obj%transIsotropic
 
-CASE ("TR")
-  ans = obj%TransIsotropic
-
-#ifdef DEBUG_VER
 CASE DEFAULT
+  ans = 0
+#ifdef DEBUG_VER
   CALL AssertError1(.FALSE., myName, &
-                    "No case found for name = "//name)
+                    "No case found for name = '"//name//"'")
 #endif
 END SELECT
 
