@@ -73,7 +73,7 @@ TYPE :: mshFormat_
   INTEGER(I4B) :: majorVersion = 4_I4B
   !! integer part of `version`; set by `READ`
   INTEGER(I4B) :: minorVersion = 1_I4B
-  !! first decimal digit of `version`; set by `READ`
+  !! integer after the dot of the version; set by `READ`
   INTEGER(I4B) :: fileType = 0
   !! file type, 0 for ASCII and 1 for binary
   INTEGER(I4B) :: dataSize = 0
@@ -353,6 +353,9 @@ END INTERFACE
 ! 1. It moves to the `$MeshFormat` tag in `mshFile`.
 ! 2. It reads the version, the file type and the data size.
 ! 3. It stores them, with the major and minor version and the format line.
+!
+! The minor version is the integer after the dot of the version.
+! It is 1 for `4.1` and 0 if the version has no dot.
 !
 ! If the tag is missing, `error` is not zero and `obj` keeps its old values.
 ! The routine also raises an error through the exception handler.

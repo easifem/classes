@@ -86,25 +86,29 @@ END PROCEDURE fmt_getMeshFormat
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE fmt_Read
-INTEGER(I4B) :: unitNo
+INTEGER(I4B) :: unitNo, idot
+CHARACTER(32) :: version
 CHARACTER(*), PARAMETER :: myName = "fmt_Read"
 
 CALL obj%GotoTag(mshFile, error)
 IF (error .EQ. 0) THEN
   unitNo = mshFile%getUnitNo()
-  READ (unitNo, *) obj%version, obj%fileType, obj%dataSize
+
+  ! Read the version as text: the minor version is the integer after the
+  ! dot, and a real number cannot hold 4.1 exactly
+  READ (unitNo, *) version, obj%fileType, obj%dataSize
+  READ (version, *) obj%version
   obj%majorVersion = INT(obj%version)
-  obj%minorVersion = INT(10 * (obj%version - obj%majorVersion))
 
-  obj%meshFormat = tostring(obj%version) &
-    & //" "// &
-    & TRIM(INT2STR(obj%fileType))//" " &
-    & //TRIM(INT2STR(obj%dataSize))
+  obj%minorVersion = 0
+  idot = INDEX(version, ".")
+  IF (idot .GT. 0 .AND. idot .LT. LEN_TRIM(version)) THEN
+    READ (version(idot + 1:), *) obj%minorVersion
+  END IF
 
-  ! obj%meshFormat = TRIM(str(obj%majorVersion, .TRUE.))//"."  &
-  !   & //TRIM(str(obj%minorVersion, .TRUE.))//" "// &
-  !   & TRIM(INT2STR(obj%fileType))//" " &
-  !   & //TRIM(INT2STR(obj%dataSize))
+  obj%meshFormat = TRIM(version)//" "// &
+                   TRIM(INT2STR(obj%fileType))//" "// &
+                   TRIM(INT2STR(obj%dataSize))
 
   IF (obj%fileType .EQ. 1) THEN
     obj%isASCII = .FALSE.
