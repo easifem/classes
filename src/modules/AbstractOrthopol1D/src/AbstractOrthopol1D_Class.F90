@@ -749,27 +749,27 @@ END INTERFACE
 ! This function returns the values of the polynomials of order 0 to `n`
 ! at `x`, where `n` is the order of `obj`.
 ! It builds them with the three-term recurrence.
-! It reads `coeff` and `scale`, not the values stored in `obj`.
-! It uses rows `0` to `n-1` of both arrays.
+! The recurrence uses the coefficients and scales stored in `obj`.
+! For order -1 the result has size 0.
+!
+! Changes:
+!   - 2026-12-15: Removed `coeff` and `scale`; the stored values are used
+!   - 2026-12-15: Order -1 returns an empty array
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/BasisEval_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/BasisEval_test_2.F90)
+!   with scaled polynomials and with orders 0 and -1
 !
 ! See also: [[Orthopol_BasisEvalVector]]
 
 INTERFACE
-  MODULE PURE FUNCTION Orthopol_BasisEvalScalar(obj, x, &
-    & coeff, scale) RESULT(ans)
+  MODULE PURE FUNCTION Orthopol_BasisEvalScalar(obj, x) RESULT(ans)
     CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
     !! orthogonal polynomial; its order `n` sets the size of `ans`
     REAL(DFP), INTENT(IN) :: x
     !! point at which to evaluate
-    REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients, rows `0:n-1`, column 1 is alpha
-    !! and column 2 is beta
-    REAL(DFP), INTENT(IN) :: SCALE(0:, 1:)
-    !! scaling coefficients, rows `0:n-1`
     REAL(DFP) :: ans(obj%n + 1)
     !! values of the polynomials of order 0 to `n` at `x`
   END FUNCTION Orthopol_BasisEvalScalar
@@ -791,8 +791,12 @@ END INTERFACE
 ! Column `j` holds the polynomial of order `j-1`.
 !
 ! It builds the values with the three-term recurrence.
-! It reads `coeff` and `scale`, not the values stored in `obj`.
-! It uses rows `0` to `n-1` of both arrays.
+! The recurrence uses the coefficients and scales stored in `obj`.
+! For order -1 the result has no columns.
+!
+! Changes:
+!   - 2026-12-15: Removed `coeff` and `scale`; the stored values are used
+!   - 2026-12-15: Order -1 returns an empty array
 !
 ! Formula:
 !   $$ ans(i,j) = P_{j-1}(x(i)) $$
@@ -800,20 +804,17 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/BasisEval_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/BasisEval_test_2.F90)
+!   with scaled polynomials and with orders 0 and -1
 !
 ! See also: [[Orthopol_BasisEvalScalar]]
 
 INTERFACE
-  MODULE PURE FUNCTION Orthopol_BasisEvalVector(obj, x, &
-    & coeff, scale) RESULT(ans)
+  MODULE PURE FUNCTION Orthopol_BasisEvalVector(obj, x) RESULT(ans)
     CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
+    !! orthogonal polynomial; its order is `n`
     REAL(DFP), INTENT(IN) :: x(:)
     !! points at which to evaluate
-    REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients, rows `0:n-1`, column 1 is alpha
-    !! and column 2 is beta
-    REAL(DFP), INTENT(IN) :: SCALE(0:, 1:)
-    !! scaling coefficients, rows `0:n-1`
     REAL(DFP) :: ans(SIZE(x), obj%n + 1)
     !! `ans(i, :)` holds the polynomials of order 0 to `n` at `x(i)`.
     !! `ans(:, j)` holds the polynomial of order `j-1` at all points.
@@ -833,6 +834,7 @@ END INTERFACE
 ! It differentiates the three-term recurrence.
 ! It reads `coeff` and `scale`, not the values stored in `obj`.
 ! It uses rows `0` to `n-1` of both arrays.
+! For order -1 the result has size 0.
 !
 ! Changes:
 !   - 2026-12-15: Implemented the function, it returned undefined values
@@ -883,6 +885,7 @@ END INTERFACE
 ! It differentiates the three-term recurrence.
 ! It reads `coeff` and `scale`, not the values stored in `obj`.
 ! It uses rows `0` to `n-1` of both arrays.
+! For order -1 the result has no columns.
 !
 ! Changes:
 !   - 2026-12-15: Implemented the function, it returned undefined values
@@ -1032,7 +1035,7 @@ END INTERFACE
 !
 ! This abstract interface defines `GetCoeffScale`.
 ! Each child type implements it and fills `coeff` and `scale`.
-! The arrays suit the `BasisEval` methods.
+! The arrays suit `Initiate` and the `BasisEvalGradient` methods.
 ! The optional flags `isMonic` and `isOrthonormal` select the
 ! normalization of the polynomials.
 

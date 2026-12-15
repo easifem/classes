@@ -110,20 +110,11 @@ END SUBROUTINE EvalRecurrence
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_BasisEvalScalar
-  REAL( DFP ) :: Jn_1, Jn_2
-  INTEGER( I4B ) :: ii
-  !!
-  Jn_1 = obj%P0(x)
-  Jn_2 = obj%Pm1(x)
-  ans( 1 ) = Jn_1
-  !!
-  DO ii = 2, obj%n+1
-    ans( ii ) = (x-coeff(ii-2,1))*scale(ii-2,1)*Jn_1 &
-      & - coeff(ii-2,2)*scale(ii-2,2)*Jn_2
-    Jn_1 = ans( ii )
-    Jn_2 = ans( ii-1 )
-  END DO
-  !!
+  REAL(DFP) :: xx(1), vals(1, obj%n + 1)
+
+  xx(1) = x
+  CALL BasisEvalRecurrence(obj=obj, x=xx, ans=vals)
+  ans = vals(1, :)
 END PROCEDURE Orthopol_BasisEvalScalar
 
 !----------------------------------------------------------------------------
@@ -131,21 +122,47 @@ END PROCEDURE Orthopol_BasisEvalScalar
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_BasisEvalVector
-  REAL( DFP ), DIMENSION( SIZE( x ) ) :: Jn_1, Jn_2
-  INTEGER( I4B ) :: ii
-  !!
-  Jn_1 = obj%P0(x)
-  Jn_2 = obj%Pm1(x)
-  ans( :, 1 ) = Jn_1
-  !!
-  DO ii = 2, obj%n+1
-    ans( :, ii ) = (x-coeff(ii-2,1))*scale(ii-2,1)*Jn_1 &
-      & - coeff(ii-2,2)*scale(ii-2,2)*Jn_2
-    Jn_1 = ans( :, ii )
-    Jn_2 = ans( :, ii-1 )
-  END DO
-  !!
+  CALL BasisEvalRecurrence(obj=obj, x=x, ans=ans)
 END PROCEDURE Orthopol_BasisEvalVector
+
+!----------------------------------------------------------------------------
+!                                                       BasisEvalRecurrence
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Values of the polynomials of order 0 to n
+!
+! The recursion goes down the Jn_1 chain to order 0. On the way back each
+! polynomial fills its own column with its own coefficients.
+! For a negative order there is no column, so nothing is written.
+
+RECURSIVE PURE SUBROUTINE BasisEvalRecurrence(obj, x, ans)
+  CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
+  !! orthogonal polynomial of order n
+  REAL(DFP), INTENT(IN) :: x(:)
+  !! points at which to evaluate
+  REAL(DFP), INTENT(INOUT) :: ans(:, 0:)
+  !! column k holds the polynomial of order k, columns 0 to n are written
+
+  SELECT CASE (obj%n)
+  CASE (:-1_I4B)
+    RETURN
+
+  CASE (0_I4B)
+    ans(:, 0) = obj%P0(x)
+
+  CASE (1_I4B)
+    CALL BasisEvalRecurrence(obj=obj%Jn_1, x=x, ans=ans)
+    ans(:, 1) = (x - obj%an_1) * obj%sn_1 * ans(:, 0) &
+                - obj%bn_1 * obj%sn_2 * obj%Pm1(x)
+
+  CASE DEFAULT
+    CALL BasisEvalRecurrence(obj=obj%Jn_1, x=x, ans=ans)
+    ans(:, obj%n) = (x - obj%an_1) * obj%sn_1 * ans(:, obj%n - 1) &
+                    - obj%bn_1 * obj%sn_2 * ans(:, obj%n - 2)
+  END SELECT
+END SUBROUTINE BasisEvalRecurrence
 
 !----------------------------------------------------------------------------
 !                                                                 Eval
@@ -257,6 +274,9 @@ MODULE PROCEDURE Orthopol_BasisEvalGradientScalar
 
   ALLOCATE (ans(obj%n + 1))
 
+  ! Order -1 has no basis polynomial, so the result has size 0
+  IF (obj%n .LT. 0_I4B) RETURN
+
   Jn_1 = obj%P0(x)
   Jn_2 = obj%Pm1(x)
   dJn_1 = obj%dP0(x)
@@ -287,6 +307,9 @@ MODULE PROCEDURE Orthopol_BasisEvalGradientVector
   INTEGER(I4B) :: ii
 
   ALLOCATE (ans(SIZE(x), obj%n + 1))
+
+  ! Order -1 has no basis polynomial, so the result has no columns
+  IF (obj%n .LT. 0_I4B) RETURN
 
   Jn_1 = obj%P0(x)
   Jn_2 = obj%Pm1(x)
