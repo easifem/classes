@@ -46,7 +46,8 @@ IF (PRESENT(recl)) CALL e%raiseDebug(modName//'::'//myName// &
 !Initialize the input file
 CALL FortranFileInitiate(obj=obj, unit=unit, filename=filename, &
   &  status='OLD', access='SEQUENTIAL', form='FORMATTED', &
-  & position='REWIND', action='READ')
+  & position='REWIND', action='READ', comment=comment, &
+  & separator=separator, delimiter=delimiter)
 END PROCEDURE inp_initiate
 
 !----------------------------------------------------------------------------

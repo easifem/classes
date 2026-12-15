@@ -142,15 +142,23 @@ PUBLIC :: InputFilePointer_
 ! The routine always uses `status="OLD"`, `access="SEQUENTIAL"`,
 ! `form="FORMATTED"`, `action="READ"` and `position="REWIND"`.
 !
+! The object stores `comment`, `separator` and `delimiter`.
+! If one is absent, the object keeps the value it has.
+! `ReadLine` does not use them.
+!
 ! @note
 ! The routine accepts `status`, `access`, `form`, `position`, `action`,
-! `pad`, `recl`, `comment`, `separator` and `delimiter` for
-! compatibility. It ignores them.
+! `pad` and `recl` for compatibility. It ignores them.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: stores `comment`, `separator` and `delimiter`
 !
 ! Examples
 !
 ! - [test 1](|classes|InputFile/examples/Initiate_test_1.F90)
+! - [test 2](|classes|InputFile/examples/Initiate_test_2.F90)
+!   sets the comment, separator and delimiter
 !
 ! See also: [[InputFile_:Clear]]
 
@@ -178,11 +186,11 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: recl
     !! ignored
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: comment
-    !! ignored
+    !! comment character
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! ignored
+    !! separator character
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: delimiter
-    !! ignored
+    !! line delimiter
   END SUBROUTINE inp_initiate
 END INTERFACE
 
