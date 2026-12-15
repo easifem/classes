@@ -449,11 +449,17 @@ END INTERFACE
 ! @warning
 ! With `storeHistory` true, `residualHistory` must exist.
 ! `iterationNumber` must be within its bounds.
+! Debug builds raise an error if not, and do not store the history.
 ! @endwarning
+!
+! Changes:
+!   - 2026-12-15: Debug builds check the history array and its bounds
 !
 ! Examples
 !
 ! - [test 1](|classes|IterationData/examples/SetResidualError_test_1.F90)
+! - [test 2](|classes|IterationData/examples/SetResidualError_test_2.F90)
+!   with an iteration number out of bounds
 
 INTERFACE
   MODULE SUBROUTINE obj_SetResidualError(obj, VALUE)
@@ -506,11 +512,17 @@ END INTERFACE
 ! @warning
 ! With `storeHistory` true, `solutionHistory` must exist.
 ! `iterationNumber` must be within its bounds.
+! Debug builds raise an error if not, and do not store the history.
 ! @endwarning
+!
+! Changes:
+!   - 2026-12-15: Debug builds check the history array and its bounds
 !
 ! Examples
 !
 ! - [test 1](|classes|IterationData/examples/SetSolutionError_test_1.F90)
+! - [test 2](|classes|IterationData/examples/SetSolutionError_test_2.F90)
+!   with an iteration number out of bounds
 
 INTERFACE
   MODULE SUBROUTINE obj_SetSolutionError(obj, VALUE)

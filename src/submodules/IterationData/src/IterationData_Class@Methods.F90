@@ -391,6 +391,7 @@ END PROCEDURE obj_SetResidualError0
 MODULE PROCEDURE obj_SetResidualError
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetResidualError()"
+LOGICAL(LGT) :: isok
 #endif
 
 #ifdef DEBUG_VER
@@ -399,6 +400,22 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 obj%residualError = VALUE
+
+#ifdef DEBUG_VER
+IF (obj%storeHistory) THEN
+  isok = IsInHistory(obj%residualHistory, obj%iterationNumber)
+  CALL AssertError1(isok, myName, &
+                    "residualHistory is not allocated, or "// &
+                    "iterationNumber is out of its bounds")
+
+  IF (.NOT. isok) THEN
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+    RETURN
+  END IF
+END IF
+#endif
+
 IF (obj%storeHistory) obj%residualHistory(obj%iterationNumber) = VALUE
 
 #ifdef DEBUG_VER
@@ -436,6 +453,7 @@ END PROCEDURE obj_SetSolutionError0
 MODULE PROCEDURE obj_SetSolutionError
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetSolutionError()"
+LOGICAL(LGT) :: isok
 #endif
 
 #ifdef DEBUG_VER
@@ -444,6 +462,22 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 obj%SolutionError = VALUE
+
+#ifdef DEBUG_VER
+IF (obj%storeHistory) THEN
+  isok = IsInHistory(obj%solutionHistory, obj%iterationNumber)
+  CALL AssertError1(isok, myName, &
+                    "solutionHistory is not allocated, or "// &
+                    "iterationNumber is out of its bounds")
+
+  IF (.NOT. isok) THEN
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+    RETURN
+  END IF
+END IF
+#endif
+
 IF (obj%storeHistory) obj%solutionHistory(obj%iterationNumber) = VALUE
 
 #ifdef DEBUG_VER
@@ -473,6 +507,25 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_SetIterationNumber
+
+!----------------------------------------------------------------------------
+!                                                                IsInHistory
+!----------------------------------------------------------------------------
+
+#ifdef DEBUG_VER
+! True if history is allocated and has an entry for iterationNumber
+PURE FUNCTION IsInHistory(history, iterationNumber) RESULT(ans)
+  REAL(DFP), ALLOCATABLE, INTENT(IN) :: history(:)
+  INTEGER(I4B), INTENT(IN) :: iterationNumber
+  LOGICAL(LGT) :: ans
+
+  ans = ALLOCATED(history)
+  IF (.NOT. ans) RETURN
+
+  ans = iterationNumber .GE. LBOUND(history, 1) .AND. &
+        iterationNumber .LE. UBOUND(history, 1)
+END FUNCTION IsInHistory
+#endif
 
 !----------------------------------------------------------------------------
 !                                                              Include Error
