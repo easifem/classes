@@ -176,7 +176,7 @@ SUBROUTINE Scalar_Space_GetVariable(obj, fevar, xij)
 
   ! internal variable
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "Scalar_Constant_GetVariable()"
+  CHARACTER(*), PARAMETER :: myName = "Scalar_Space_GetVariable()"
 #endif
   REAL(DFP), ALLOCATABLE :: val(:)
   LOGICAL(LGT) :: isxij

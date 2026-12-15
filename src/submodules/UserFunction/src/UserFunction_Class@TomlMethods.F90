@@ -21,6 +21,7 @@ USE Display_Method, ONLY: ToString
 USE TomlUtility, ONLY: GetValue
 USE TomlUtility, ONLY: GetValue_
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -73,12 +74,12 @@ END PROCEDURE obj_ImportFromToml1
 MODULE PROCEDURE obj_ImportFromToml2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
-LOGICAL(LGT) :: isok
 #endif
 
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, stat
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -99,6 +100,10 @@ CALL AssertError1( &
   tomlName//"] table in config.")
 #endif
 
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) CALL Display(toml_serialize(node), "toml config = ")
+
 CALL obj%ImportFromToml(table=node)
 
 NULLIFY (node)
@@ -109,48 +114,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END]')
 #endif
 END PROCEDURE obj_ImportFromToml2
-
-!----------------------------------------------------------------------------
-!                                                         GetDefaultNumArgs
-!----------------------------------------------------------------------------
-
-FUNCTION GetDefaultNumArgs(argType) RESULT(ans)
-  INTEGER(I4B), INTENT(IN) :: argType
-  INTEGER(I4B) :: ans
-
-  SELECT CASE (argType)
-  CASE (varopt%Constant)
-    ans = funcopt%constFuncArgs
-  CASE (varopt%Space)
-    ans = funcopt%spaceFuncArgs
-  CASE (varopt%Time)
-    ans = funcopt%timeFuncArgs
-  CASE (varopt%SpaceTime)
-    ans = funcopt%spaceTimeFuncArgs
-  CASE DEFAULT
-    ans = -1
-  END SELECT
-END FUNCTION GetDefaultNumArgs
-
-!----------------------------------------------------------------------------
-!                                                     GetDefaultNumReturns
-!----------------------------------------------------------------------------
-
-FUNCTION GetDefaultNumReturns(returnType) RESULT(ans)
-  INTEGER(I4B), INTENT(IN) :: returnType
-  INTEGER(I4B) :: ans
-
-  SELECT CASE (returnType)
-  CASE (varopt%Scalar)
-    ans = funcopt%scalarFuncNumReturns
-  CASE (varopt%Vector)
-    ans = funcopt%vectorFuncNumReturns
-  CASE (varopt%Matrix)
-    ans = funcopt%matrixFuncNumReturns
-  CASE DEFAULT
-    ans = -1
-  END SELECT
-END FUNCTION GetDefaultNumReturns
 
 !----------------------------------------------------------------------------
 !                                                          ReadNameFromToml

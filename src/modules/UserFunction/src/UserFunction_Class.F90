@@ -423,6 +423,62 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                       GetDefaultNumArgs@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Get the default number of arguments of an argument kind
+!
+! Returns the count that `TypeUserFunctionOpt` stores for `argType`. The
+! kind `SolutionDependent` has no default and gives -1.
+!
+! The function is private to the module. `Initiate` and `ImportFromToml`
+! use it.
+!
+! Returns:
+!   ans : INTEGER(I4B) - default number of arguments, or -1
+!
+! See also: [[GetDefaultNumReturns]], [[obj_Initiate]]
+
+INTERFACE
+  MODULE PURE FUNCTION GetDefaultNumArgs(argType) RESULT(ans)
+    INTEGER(I4B), INTENT(IN) :: argType
+    !! `TypeFEVariableOpt` argument code
+    INTEGER(I4B) :: ans
+    !! Default number of arguments, or -1 if there is none
+  END FUNCTION GetDefaultNumArgs
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                    GetDefaultNumReturns@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Get the default number of return values of a return type
+!
+! Returns the count that `TypeUserFunctionOpt` stores for `returnType`. An
+! unknown code gives -1.
+!
+! The function is private to the module. `Initiate` and `ImportFromToml`
+! use it.
+!
+! Returns:
+!   ans : INTEGER(I4B) - default number of return values, or -1
+!
+! See also: [[GetDefaultNumArgs]], [[obj_Initiate]]
+
+INTERFACE
+  MODULE PURE FUNCTION GetDefaultNumReturns(returnType) RESULT(ans)
+    INTEGER(I4B), INTENT(IN) :: returnType
+    !! `TypeFEVariableOpt` return code
+    INTEGER(I4B) :: ans
+    !! Default number of return values, or -1 if there is none
+  END FUNCTION GetDefaultNumReturns
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                              Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
@@ -1559,6 +1615,9 @@ END INTERFACE UserFunctionImportFromToml
 !
 ! Give the file either as `filename` or as `afile`.
 !
+! Changes:
+!   - 2026-12-15: Print the table if `printToml` is true.
+!
 ! Examples
 !
 ! - [test 1](|classes|UserFunction/examples/Scalar/ImportFromToml_test_1.F90)
@@ -1589,7 +1648,7 @@ INTERFACE
     CHARACTER(*), INTENT(IN), OPTIONAL :: filename
     !! Path of the TOML file, an alternative to `afile`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: printToml
-    !! Not used; it has no effect
+    !! If true, print the table before the import. The default is false.
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

@@ -17,21 +17,7 @@
 
 SUBMODULE(UserFunction_Class) GetVectorValueMethods
 USE BaseType, ONLY: varopt => TypeFEVariableOpt
-USE GlobalData, ONLY: CHAR_LF
 USE ReallocateUtility, ONLY: Reallocate
-USE LuaInterface, ONLY: lual_newstate
-USE LuaInterface, ONLY: lual_openlibs
-USE LuaInterface, ONLY: lual_dofile
-USE LuaInterface, ONLY: lua_getglobal
-USE LuaInterface, ONLY: lua_isfunction
-USE LuaInterface, ONLY: lua_close
-USE LuaInterface, ONLY: lua_pushnumber
-USE LuaInterface, ONLY: lua_pcall
-USE LuaInterface, ONLY: lua_ok
-USE LuaInterface, ONLY: lua_tonumber
-USE LuaInterface, ONLY: lua_pop
-USE LuaInterface, ONLY: lua_close
-USE LuaInterface, ONLY: lua_number
 IMPLICIT NONE
 
 #ifdef DEBUG_VER

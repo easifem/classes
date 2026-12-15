@@ -179,7 +179,7 @@ SUBROUTINE Scalar_Space_GetVariable(obj, fevar, xij)
 
   ! internal variable
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "Scalar_Constant_GetVariable()"
+  CHARACTER(*), PARAMETER :: myName = "Scalar_Space_GetVariable()"
   LOGICAL(LGT) :: isxij
 #endif
 
@@ -426,9 +426,12 @@ SUBROUTINE Vector_Time_GetVariable(obj, fevar, timeVec)
   REAL(DFP), OPTIONAL, INTENT(IN) :: timeVec(:)
 
   ! internal variable
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "Vector_Time_GetVariable()"
-  REAL(DFP), ALLOCATABLE :: val(:, :), r1(:)
   LOGICAL(LGT) :: istimevec
+#endif
+
+  REAL(DFP), ALLOCATABLE :: val(:, :), r1(:)
   INTEGER(I4B) :: nrow, ncol, jj
 
 #ifdef DEBUG_VER

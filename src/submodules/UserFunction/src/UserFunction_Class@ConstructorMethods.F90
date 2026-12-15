@@ -86,10 +86,7 @@ END PROCEDURE UserFunctionGetArgType
 !                                                         GetDefaultNumArgs
 !----------------------------------------------------------------------------
 
-FUNCTION GetDefaultNumArgs(argType) RESULT(ans)
-  INTEGER(I4B), INTENT(IN) :: argType
-  INTEGER(I4B) :: ans
-
+MODULE PROCEDURE GetDefaultNumArgs
   SELECT CASE (argType)
   CASE (varopt%Constant)
     ans = funcopt%constFuncArgs
@@ -102,17 +99,13 @@ FUNCTION GetDefaultNumArgs(argType) RESULT(ans)
   CASE DEFAULT
     ans = -1
   END SELECT
-
-END FUNCTION GetDefaultNumArgs
+END PROCEDURE GetDefaultNumArgs
 
 !----------------------------------------------------------------------------
 !                                                     GetDefaultNumReturns
 !----------------------------------------------------------------------------
 
-FUNCTION GetDefaultNumReturns(returnType) RESULT(ans)
-  INTEGER(I4B), INTENT(IN) :: returnType
-  INTEGER(I4B) :: ans
-
+MODULE PROCEDURE GetDefaultNumReturns
   SELECT CASE (returnType)
   CASE (varopt%Scalar)
     ans = funcopt%scalarFuncNumReturns
@@ -123,7 +116,7 @@ FUNCTION GetDefaultNumReturns(returnType) RESULT(ans)
   CASE DEFAULT
     ans = -1
   END SELECT
-END FUNCTION GetDefaultNumReturns
+END PROCEDURE GetDefaultNumReturns
 
 !----------------------------------------------------------------------------
 !                                                             Deallocate

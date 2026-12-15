@@ -19,6 +19,7 @@ SUBMODULE(UserFunction_Class) GetMatrixValueMethods
 USE BaseType, ONLY: varopt => TypeFEVariableOpt
 USE GlobalData, ONLY: CHAR_LF
 USE ReallocateUtility, ONLY: Reallocate
+#ifdef USE_LUA
 USE LuaInterface, ONLY: lual_newstate
 USE LuaInterface, ONLY: lual_openlibs
 USE LuaInterface, ONLY: lual_dofile
@@ -30,8 +31,8 @@ USE LuaInterface, ONLY: lua_pcall
 USE LuaInterface, ONLY: lua_ok
 USE LuaInterface, ONLY: lua_tonumber
 USE LuaInterface, ONLY: lua_pop
-USE LuaInterface, ONLY: lua_close
 USE LuaInterface, ONLY: lua_number
+#endif
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -428,6 +429,9 @@ SUBROUTINE GetValue_LuaEngine(obj, val, nrow, ncol, args)
   REAL(DFP), INTENT(INOUT) :: val(:, :)
   INTEGER(I4B), INTENT(OUT) :: nrow, ncol
   REAL(DFP), INTENT(IN), OPTIONAL :: args(:)
+
+  nrow = 0
+  ncol = 0
 END SUBROUTINE GetValue_LuaEngine
 
 #endif

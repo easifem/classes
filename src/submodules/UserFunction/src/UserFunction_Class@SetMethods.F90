@@ -342,7 +342,7 @@ END PROCEDURE obj_SetScalarEquationParser
 
 MODULE PROCEDURE obj_SetVectorEquationParser
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_GetVectorEquationParser()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetVectorEquationParser()"
 #endif
 
   INTEGER(I4B) :: ii
