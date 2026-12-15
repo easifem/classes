@@ -1127,11 +1127,11 @@ END INTERFACE
 !
 ! If `obj%isSelfClosing` is true, the default text is the self-closing
 ! tag, and the content is not included. If the tag has no name, the
-! default text is empty.
+! default text is empty. With `onlyContent` and a blank content, the text
+! is empty too.
 !
-! @note
-! With `onlyContent` and an empty content, `ans` is not allocated.
-! @endnote
+! Changes:
+!   - 2026-12-15: returns an empty text for `onlyContent` without content
 !
 ! Returns:
 !   ans : CHARACTER(LEN=:), ALLOCATABLE - the text of the tag
@@ -1139,6 +1139,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/Stringify_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/Stringify_test_2.F90)
 !
 ! See also: [[xmlTag_Write]], [[xmlTag_StartTag]], [[xmlTag_EndTag]],
 ! [[xmlTag_SelfClosingTag]]

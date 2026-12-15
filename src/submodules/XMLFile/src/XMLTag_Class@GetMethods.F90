@@ -410,7 +410,8 @@ MODULE PROCEDURE xmlTag_Stringify
   onlyStart0 = INPUT( option=onlyStart, default=.FALSE.)
   onlyContent0 = INPUT( option=onlyContent, default=.FALSE.)
   onlyEnd0 = INPUT( option=onlyEnd, default=.FALSE.)
-  !>
+  !> ans must be allocated in every branch
+  ans = ''
   IF( onlyStart0 ) THEN
     ans = obj%StartTag(isIndented=isIndented)
   ELSE IF( onlyContent0 ) THEN
@@ -424,7 +425,6 @@ MODULE PROCEDURE xmlTag_Stringify
   ELSE IF( onlyEnd0 ) THEN
     ans = obj%EndTag(isIndented=isIndented)
   ELSE
-    ans = ''
     IF( LEN_TRIM( obj%name ) .NE. 0 ) THEN
       IF( obj%isSelfClosing ) then
         ans = obj%SelfClosingTag( isIndented=isIndented )
