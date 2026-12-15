@@ -141,6 +141,7 @@ PUBLIC :: DEALLOCATE
 !
 ! This routine searches the file for the line `$Nodes`.
 ! The file is then positioned on the line after it.
+! Blanks before the tag and a carriage return after it have no effect.
 ! If the search fails, it raises an error and sets `error` to a
 ! negative value.
 !
@@ -155,9 +156,14 @@ PUBLIC :: DEALLOCATE
 ! - -1 means the file is not open or has no read access.
 ! - -2 means it did not find the tag.
 !
+! Changes:
+!   - 2026-12-15: Accepts leading blanks and CRLF line ends
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshNodes_GotoTag_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/el_GotoTag_test_2.F90)
+!   with leading blanks and CRLF line ends
 
 INTERFACE
   MODULE SUBROUTINE n_GotoTag(obj, mshFile, error)

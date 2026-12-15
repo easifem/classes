@@ -261,7 +261,8 @@ END INTERFACE DEALLOCATE
 !
 ! Rewinds `mshFile` and reads it line by line until it finds the line
 ! `$Entities`. The next read then returns the first line of the entity
-! data.
+! data. Blanks before the tag and a carriage return after it have no
+! effect.
 !
 ! The file must be open and readable. Otherwise the routine raises an
 ! error and returns `error = -1`.
@@ -269,10 +270,15 @@ END INTERFACE DEALLOCATE
 ! The routine reads the file at most once. If it reaches the end of the
 ! file or a read fails, it raises an error and returns `error = -2`.
 !
+! Changes:
+!   - 2026-12-15: Accepts leading blanks and CRLF line ends
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshEntityGotoTag_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/mshEntityGotoTag_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/el_GotoTag_test_2.F90)
+!   with leading blanks and CRLF line ends
 
 INTERFACE
   MODULE SUBROUTINE ent_GotoTag(obj, mshFile, error)

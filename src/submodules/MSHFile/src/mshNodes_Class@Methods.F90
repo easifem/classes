@@ -47,7 +47,7 @@ END PROCEDURE n_Deallocate
 
 MODULE PROCEDURE n_GotoTag
 ! Define internal variables
-INTEGER(I4B) :: IOSTAT, Reopen, unitNo
+INTEGER(I4B) :: IOSTAT, Reopen, unitNo, icr
 CHARACTER(100) :: Dummy
 CHARACTER(*), PARAMETER :: myName = "n_GotoTag"
 LOGICAL(LGT) :: isNotOpen, isNotRead
@@ -89,12 +89,17 @@ DO
     Reopen = Reopen + 1
   END IF
 
+  ! Remove the carriage return of a file with CRLF line ends
+  icr = 0
+  IF (IOSTAT .EQ. 0) icr = INDEX(Dummy, ACHAR(13))
+  IF (icr .GT. 0) Dummy(icr:) = " "
+
   IF (IOSTAT .GT. 0 .OR. Reopen .GT. 1) THEN
     CALL e%raiseError(modName//'::'//myName//' - '// &
     & '[INTERNAL ERROR] :: Could not find $Nodes !')
     error = -2
     EXIT
-  ELSE IF (TRIM(Dummy) .EQ. '$Nodes') THEN
+  ELSE IF (TRIM(ADJUSTL(Dummy)) .EQ. '$Nodes') THEN
     EXIT
   END IF
 END DO

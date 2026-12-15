@@ -158,6 +158,7 @@ PUBLIC :: DEALLOCATE
 !
 ! This routine searches `mshFile` for the line `$Elements`.
 ! Afterwards the next read on the file returns the line that follows it.
+! Blanks before the tag and a carriage return after it have no effect.
 !
 ! The search starts at the top of the file on non-Darwin systems.
 ! On Darwin, it starts at the current position. When it reaches the end,
@@ -167,9 +168,14 @@ PUBLIC :: DEALLOCATE
 ! If the line is not found, `error` returns `-2`.
 ! Otherwise `error` returns `0`.
 !
+! Changes:
+!   - 2026-12-15: Accepts leading blanks and CRLF line ends
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/el_GotoTag_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/el_GotoTag_test_2.F90)
+!   with leading blanks and CRLF line ends
 !
 ! See also: [[mshElements_:READ]]
 
