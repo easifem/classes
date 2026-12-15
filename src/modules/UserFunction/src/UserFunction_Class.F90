@@ -52,7 +52,6 @@ USE BaseType, ONLY: InterfaceMatrixSubroutine
 USE BaseType, ONLY: funcopt => TypeUserFunctionOpt
 USE BaseType, ONLY: math => TypeMathOpt
 USE EquationParser_Class, ONLY: EquationParser_
-USE EquationParser_Class, ONLY: EquationParserPointer_
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP, I4B, LGT
 USE HDF5File_Class, ONLY: HDF5File_
@@ -104,8 +103,8 @@ PUBLIC :: UserFunctionDisplay
 !
 ! - Callback pointers refer to procedures that the caller supplies.
 ! - `scalarEqParser` holds one expression.
-! - `vectorEqParser` and `matrixEqParser` hold pointers to one expression
-!   per component.
+! - `vectorEqParser` and `matrixEqParser` hold one expression per
+!   component. The object owns them, and an assignment copies them.
 ! - Lua uses a script path and a function name.
 !
 ! The flags `isExternalFunc`, `isLuaScript` and `isEquationParser` record
@@ -118,13 +117,9 @@ PUBLIC :: UserFunctionDisplay
 !
 ! Finalization calls `DEALLOCATE`.
 !
-! @note
-! The cleanup routines do not free the targets of the pointer components.
-! See [[UserFunctionPointer_]] and [[obj_Deallocate]].
-! @endnote
-!
 ! Changes:
 !   - 2026-10-24: Describe storage, backend selection and evaluation.
+!   - 2026-12-15: Store the component parsers as allocatable arrays.
 !
 ! See also: [[obj_Initiate]], [[obj_Deallocate]]
 
@@ -171,12 +166,10 @@ TYPE :: UserFunction_
   !! Matrix constant value
   TYPE(EquationParser_) :: scalarEqParser
   !! Equation parser for scalar function
-  TYPE(EquationParserPointer_) :: &
-    vectorEqParser(funcopt%vectorFuncNumReturns)
-  !! Equation parser for vector function
-  TYPE(EquationParserPointer_) :: &
-    matrixEqParser(funcopt%matrixFuncNumReturns, funcopt%matrixFuncNumReturns)
-  !! equation parser for matrix function
+  TYPE(EquationParser_), ALLOCATABLE :: vectorEqParser(:)
+  !! Equation parsers for vector function, one per component
+  TYPE(EquationParser_), ALLOCATABLE :: matrixEqParser(:, :)
+  !! Equation parsers for matrix function, one per entry
   TYPE(C_PTR) :: luaState = C_NULL_PTR
   !! Lua state kept open across a batch.
   !! Its stack keeps the scalar function.
@@ -438,20 +431,21 @@ END INTERFACE
 ! 2. It resets the flags, the names, the counts, the shape and the
 !    constant values.
 ! 3. It nullifies the callback pointers.
-! 4. It deallocates the scalar parser and each associated component
-!    parser.
+! 4. It clears the scalar parser and frees the component parsers.
 !
 ! @note
 ! The routine does not reset `engineID` and `isEquationParser`. Select a
 ! backend again before you reuse the object.
 ! @endnote
 !
-! The routine does not deallocate or nullify the targets of the
-! component parser pointers.
+! Changes:
+!   - 2026-12-15: Free the component parsers.
 !
 ! Examples
 !
 ! - [test 1](|classes|UserFunction/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|UserFunction/examples/Deallocate_test_2.F90)
+!   copies keep their own parsers
 !
 ! See also: [[obj_Initiate]], [[obj_Deallocate_Vector]]
 
@@ -1829,7 +1823,7 @@ END INTERFACE
 ! At evaluation, `args(i)` is the value of `var(i)` in every expression.
 !
 ! @note
-! `numReturns` must fit the fixed capacity of the parser array.
+! `numReturns` must not exceed `TypeUserFunctionOpt%vectorFuncNumReturns`.
 ! @endnote
 !
 ! Examples
@@ -1942,11 +1936,6 @@ END INTERFACE
 ! The routine parses every expression in the `returnShape` block.
 ! It replaces any parser that `obj` already holds.
 ! At evaluation, `args(i)` is the value of `var(i)` in every expression.
-!
-! @note
-! Each extent of `returnShape` must fit the fixed capacity of the
-! parser array.
-! @endnote
 !
 ! Examples
 !

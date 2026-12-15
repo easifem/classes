@@ -23,7 +23,6 @@ USE ReallocateUtility, ONLY: Reallocate
 #ifdef USE_LUA
 USE LuaInterface, ONLY: lua_close
 #endif
-USE EquationParser_Class, ONLY: EquationParser_Pointer
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -360,12 +359,13 @@ MODULE PROCEDURE obj_SetVectorEquationParser
                     "a=size(funcStr), b=obj%vectorFuncNumReturns")
 #endif
 
-  DO ii = 1, obj%numReturns
-    isok = ASSOCIATED(obj%vectorEqParser(ii)%ptr)
-    IF (isok) CALL obj%vectorEqParser(ii)%ptr%DEALLOCATE()
+  isok = ALLOCATED(obj%vectorEqParser)
+  IF (isok) DEALLOCATE (obj%vectorEqParser)
+  ALLOCATE (obj%vectorEqParser(obj%numReturns))
 
-    obj%vectorEqParser(ii)%ptr => &
-      EquationParser_Pointer(funcStr=funcStr(ii)%chars(), var=var)
+  DO ii = 1, obj%numReturns
+    CALL obj%vectorEqParser(ii)%Initiate(funcStr=funcStr(ii)%chars(), &
+                                         var=var)
   END DO
 
   obj%engineID = funcopt%equationParserEngine
@@ -409,13 +409,14 @@ MODULE PROCEDURE obj_SetMatrixEquationParser
                     "a=obj%returnShape(2), b=Cols in funcStr")
 #endif
 
+  isok = ALLOCATED(obj%matrixEqParser)
+  IF (isok) DEALLOCATE (obj%matrixEqParser)
+  ALLOCATE (obj%matrixEqParser(obj%returnShape(1), obj%returnShape(2)))
+
   DO jj = 1, obj%returnShape(2)
     DO ii = 1, obj%returnShape(1)
-      isok = ASSOCIATED(obj%matrixEqParser(ii, jj)%ptr)
-      IF (isok) CALL obj%matrixEqParser(ii, jj)%ptr%DEALLOCATE()
-
-      obj%matrixEqParser(ii, jj)%ptr => &
-        EquationParser_Pointer(funcStr=funcStr(ii, jj)%Chars(), var=var)
+      CALL obj%matrixEqParser(ii, jj)%Initiate( &
+        funcStr=funcStr(ii, jj)%chars(), var=var)
     END DO
   END DO
 

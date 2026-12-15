@@ -134,7 +134,6 @@ MODULE PROCEDURE obj_Deallocate
   CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
 #endif
 
-  INTEGER(I4B) :: ii, jj
   LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -167,21 +166,11 @@ MODULE PROCEDURE obj_Deallocate
   obj%matrixFunction => NULL()
   CALL obj%scalarEqParser%DEALLOCATE()
 
-  DO ii = 1, funcopt%vectorFuncNumReturns
-    isok = ASSOCIATED(obj%vectorEqParser(ii)%ptr)
-    IF (isok) THEN
-      CALL obj%vectorEqParser(ii)%ptr%DEALLOCATE()
-    END IF
-  END DO
+  isok = ALLOCATED(obj%vectorEqParser)
+  IF (isok) DEALLOCATE (obj%vectorEqParser)
 
-  DO jj = 1, funcopt%matrixFuncNumReturns
-    DO ii = 1, funcopt%matrixFuncNumReturns
-      isok = ASSOCIATED(obj%matrixEqParser(ii, jj)%ptr)
-      IF (isok) THEN
-        CALL obj%matrixEqParser(ii, jj)%ptr%DEALLOCATE()
-      END IF
-    END DO
-  END DO
+  isok = ALLOCATED(obj%matrixEqParser)
+  IF (isok) DEALLOCATE (obj%matrixEqParser)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

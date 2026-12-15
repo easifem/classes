@@ -119,37 +119,29 @@ MODULE PROCEDURE obj_Display
       CALL obj%scalarEqParser%Display("scalarEqParser: ", unitNo=unitNo)
 
     CASE (varopt%vector)
-      DO ii = 1, obj%numReturns
-        bool1 = ASSOCIATED(obj%vectorEqParser(ii)%ptr)
-        CALL Display(bool1, &
-                     "obj%vectorEqParser(" // ToString(ii) // ")%ptr: ", &
-                     unitNo=unitNo)
+      bool1 = ALLOCATED(obj%vectorEqParser)
+      CALL Display(bool1, "vectorEqParser ALLOCATED: ", unitNo=unitNo)
 
-        IF (bool1) THEN
-          CALL obj%vectorEqParser(ii)%ptr%Display("obj%vectorEqParser(" // &
-                                                  ToString(ii) // ")%ptr: ", &
-                                                  unitNo=unitNo)
-        END IF
-      END DO
+      IF (bool1) THEN
+        DO ii = 1, obj%numReturns
+          CALL obj%vectorEqParser(ii)%Display( &
+            "vectorEqParser(" // ToString(ii) // "): ", unitNo=unitNo)
+        END DO
+      END IF
 
     CASE (varopt%matrix)
+      bool1 = ALLOCATED(obj%matrixEqParser)
+      CALL Display(bool1, "matrixEqParser ALLOCATED: ", unitNo=unitNo)
 
-      DO jj = 1, obj%returnShape(2)
-        DO ii = 1, obj%returnShape(1)
-          bool1 = ASSOCIATED(obj%matrixEqParser(ii, jj)%ptr)
-          CALL Display(bool1, &
-                       "obj%matrixEqParser(" // ToString(ii) // "," // &
-                       ToString(jj) // ")%ptr ASSOCIATED: ", unitNo=unitNo)
-
-          IF (bool1) THEN
-            CALL obj%matrixEqParser(ii, &
-                                    jj)%ptr%Display("obj%matrixEqParser(" // &
-                                                    ToString(ii) // "," // &
-                                                    ToString(jj) // &
-                                                    ")%ptr: ", unitNo=unitNo)
-          END IF
+      IF (bool1) THEN
+        DO jj = 1, obj%returnShape(2)
+          DO ii = 1, obj%returnShape(1)
+            CALL obj%matrixEqParser(ii, jj)%Display( &
+              "matrixEqParser(" // ToString(ii) // "," // &
+              ToString(jj) // "): ", unitNo=unitNo)
+          END DO
         END DO
-      END DO
+      END IF
 
     CASE DEFAULT
       CALL Display("Unknown returnType", unitNo=unitNo)

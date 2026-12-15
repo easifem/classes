@@ -18,7 +18,6 @@
 SUBMODULE(UserFunction_Class) GetMatrixValueMethods
 USE BaseType, ONLY: varopt => TypeFEVariableOpt
 USE GlobalData, ONLY: CHAR_LF
-USE Display_Method, ONLY: ToString
 USE ReallocateUtility, ONLY: Reallocate
 USE LuaInterface, ONLY: lual_newstate
 USE LuaInterface, ONLY: lual_openlibs
@@ -132,7 +131,7 @@ MODULE PROCEDURE obj_GetMatrixValue_1
     DO jj = 1, ncol
       DO ii = 1, nrow
         val(ii, jj) = &
-          obj%matrixEqParser(ii, jj)%ptr%Evaluate(val=args(1:obj%numArgs))
+          obj%matrixEqParser(ii, jj)%Evaluate(val=args(1:obj%numArgs))
       END DO
     END DO
 
@@ -331,7 +330,6 @@ SUBROUTINE CheckError_EquationParserEngine(obj)
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "CheckError_EquationParserEngine()"
   LOGICAL(LGT) :: isok
-  INTEGER(I4B) :: ii, jj
 #endif
 
 #ifdef DEBUG_VER
@@ -340,14 +338,8 @@ SUBROUTINE CheckError_EquationParserEngine(obj)
 #endif
 
 #ifdef DEBUG_VER
-  DO jj = 1, obj%returnShape(2)
-    DO ii = 1, obj%returnShape(1)
-      isok = ASSOCIATED(obj%matrixEqParser(ii, jj)%ptr)
-      CALL AssertError1(isok, myName, &
-                        "matrixEqParser(" // ToString(ii) // "," // &
-                        ToString(jj) // ") is not ASSOCIATED.")
-    END DO
-  END DO
+  isok = ALLOCATED(obj%matrixEqParser)
+  CALL AssertError1(isok, myName, "matrixEqParser is not ALLOCATED.")
 #endif
 
 #ifdef DEBUG_VER
