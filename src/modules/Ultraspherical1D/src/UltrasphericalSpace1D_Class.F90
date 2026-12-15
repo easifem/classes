@@ -152,9 +152,9 @@ CONTAINS
   !! Inverse orthogonal transform
   PROCEDURE, PRIVATE, PASS(obj) :: InvTransform2 => Orthopol_InvTransform2
   !! Inverse orthogonal transform
-  PROCEDURE, PRIVATE, PASS(obj) :: GradientCoeff => Orthopol_GradientCoeff
+  PROCEDURE, PUBLIC, PASS(obj) :: GradientCoeff => Orthopol_GradientCoeff
   !! Coefficient of Gradient
-  PROCEDURE, PRIVATE, PASS(obj) :: DMatrix => Orthopol_DMatrix
+  PROCEDURE, PUBLIC, PASS(obj) :: DMatrix => Orthopol_DMatrix
   !! Differentiation matrix
 END TYPE UltrasphericalSpace1D_
 

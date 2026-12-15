@@ -38,16 +38,30 @@ PRIVATE
 ! This type is the base of spaces spanned by 1D orthogonal polynomials.
 ! It stores the domain of the polynomials.
 ! The default domain is `[-1, 1]`.
-! Child types add the polynomial family and implement the deferred
-! behaviour.
+!
+! A child type adds the polynomial family.
+! It must implement the deferred methods: the recurrence and leading
+! coefficients, the norms, the zeros and the quadrature rules.
+! This type provides the methods for evaluation, transform and
+! differentiation.
+! They need only `GetRecurrenceCoeff2` and `GetQuadrature`.
+! A child can override them with faster versions.
 !
 ! The domain is private.
 ! Use `SetParam` to change it and `Display` to print it.
+!
+! Changes:
+!   - 2026-12-15: The methods of the polynomial family are deferred
+!   - 2026-12-15: The methods for evaluation, transform and
+!     differentiation work, they were empty before
+!   - 2026-12-15: `GradientCoeff` and `DMatrix` are public
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/SetParam_test_1.F90)
 !   sets, resets and displays the domain
+! - [test 2](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
+!   defines a child type and uses the methods of this type
 !
 ! See also: [[AbstractOrthopolSpace1DPointer_]]
 
@@ -70,39 +84,35 @@ CONTAINS
   !!
   !!
   !!
-  PROCEDURE, PUBLIC, PASS(obj) :: GetRecurrenceCoeff => &
-    & Orthopol_GetRecurrenceCoeff
+  PROCEDURE(Orthopol_GetRecurrenceCoeff), DEFERRED, PUBLIC, PASS(obj) :: &
+    & GetRecurrenceCoeff
   !! returns the recurrence coefficients for monic polynomials
-  PROCEDURE, PUBLIC, PASS(obj) :: GetRecurrenceCoeff2 => &
-    & Orthopol_GetRecurrenceCoeff2
+  PROCEDURE(Orthopol_GetRecurrenceCoeff2), DEFERRED, PUBLIC, PASS(obj) :: &
+    & GetRecurrenceCoeff2
   !! returns the recurrence coefficients for general case
   !! $P_{n+1}=(a_{n}x+b_{n}) P_{n}-c_{n}P_{n-1}$
-  PROCEDURE, PUBLIC, PASS(obj) :: GetAlpha => &
-    & Orthopol_GetAlpha
+  PROCEDURE(Orthopol_GetAlpha), DEFERRED, PUBLIC, PASS(obj) :: GetAlpha
   !! Returns $\alpha_{n}$ for monic case
-  PROCEDURE, PUBLIC, PASS(obj) :: GetBeta => &
-    & Orthopol_GetBeta
+  PROCEDURE(Orthopol_GetBeta), DEFERRED, PUBLIC, PASS(obj) :: GetBeta
   !! Returns $\beta_{n}$ for monic case
-  PROCEDURE, PUBLIC, PASS(obj) :: GetLeadingCoeff => &
-    & Orthopol_GetLeadingCoeff
+  PROCEDURE(Orthopol_GetLeadingCoeff), DEFERRED, PUBLIC, PASS(obj) :: &
+    & GetLeadingCoeff
   !! Returns the leading coefficient
-  PROCEDURE, PUBLIC, PASS(obj) :: GetLeadingCoeffRatio => &
-    & Orthopol_GetLeadingCoeffRatio
+  PROCEDURE(Orthopol_GetLeadingCoeffRatio), DEFERRED, PUBLIC, PASS(obj) :: &
+    & GetLeadingCoeffRatio
   !! Ratio of leading coefficient (n+1)/n
-  PROCEDURE, PUBLIC, PASS(obj) :: GetNormSqr => &
-    & Orthopol_GetNormSqr
+  PROCEDURE(Orthopol_GetNormSqr), DEFERRED, PUBLIC, PASS(obj) :: GetNormSqr
   !! Returns the square of norm
-  PROCEDURE, PUBLIC, PASS(obj) :: GetNormSqr2 => &
-    & Orthopol_GetNormSqr2
+  PROCEDURE(Orthopol_GetNormSqr2), DEFERRED, PUBLIC, PASS(obj) :: &
+    & GetNormSqr2
   !! Returns the square of norm from order 0 to n
-  PROCEDURE, PUBLIC, PASS(obj) :: GetNormSqrRatio => &
-    & Orthopol_GetNormSqrRatio
+  PROCEDURE(Orthopol_GetNormSqrRatio), DEFERRED, PUBLIC, PASS(obj) :: &
+    & GetNormSqrRatio
   !! Returns the ratio of square of norm
-  PROCEDURE, PUBLIC, PASS(obj) :: GetZeros => &
-    & Orthopol_GetZeros
-  !! Zeros of Jacobi orthogonal polynomials
-  PROCEDURE, PUBLIC, PASS(obj) :: GetQuadrature => &
-    & Orthopol_GetQuadrature
+  PROCEDURE(Orthopol_GetZeros), DEFERRED, PUBLIC, PASS(obj) :: GetZeros
+  !! Zeros of the orthogonal polynomial
+  PROCEDURE(Orthopol_GetQuadrature), DEFERRED, PUBLIC, PASS(obj) :: &
+    & GetQuadrature
   !! Quadrature points
   PROCEDURE, PRIVATE, PASS(obj) :: EvalAll1 => &
     & Orthopol_EvalAll1
@@ -170,9 +180,9 @@ CONTAINS
   !! Inverse orthogonal transform
   GENERIC, PUBLIC :: InvTransform => InvTransform1, InvTransform2
   !!
-  PROCEDURE, PRIVATE, PASS(obj) :: GradientCoeff => Orthopol_GradientCoeff
+  PROCEDURE, PUBLIC, PASS(obj) :: GradientCoeff => Orthopol_GradientCoeff
   !! Coefficient of Gradient
-  PROCEDURE, PRIVATE, PASS(obj) :: DMatrix => Orthopol_DMatrix
+  PROCEDURE, PUBLIC, PASS(obj) :: DMatrix => Orthopol_DMatrix
   !! Differentiation matrix
 END TYPE AbstractOrthopolSpace1D_
 
@@ -298,14 +308,13 @@ PUBLIC :: AbstractOrthopolSpace1DDisplay
 ! This function returns the coefficients `alpha` and `beta` of the
 ! three-term recurrence of monic polynomials, for orders 0 to `n-1`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The method is deferred. Each child type implements it.
 !
 ! See also: [[Orthopol_GetRecurrenceCoeff2]]
 
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_GetRecurrenceCoeff(obj, n) RESULT(ans)
+ABSTRACT INTERFACE
+  PURE FUNCTION Orthopol_GetRecurrenceCoeff(obj, n) RESULT(ans)
+    IMPORT AbstractOrthopolSpace1D_, DFP, I4B
     CLASS(AbstractOrthopolSpace1D_), INTENT(IN) :: obj
     !! orthogonal polynomial space
     INTEGER(I4B), INTENT(IN) :: n
@@ -326,17 +335,18 @@ END INTERFACE
 ! This function returns the coefficients `a`, `b` and `c` of the
 ! three-term recurrence of standard polynomials, for orders 0 to `n-1`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The method is deferred. Each child type implements it.
+! The evaluation methods of this type start from $P_0 = 1$ and use these
+! coefficients. They do not use $c_0$.
 !
 ! Formula:
 !   $$ P_{k+1}(x) = (a_k x + b_k) P_k(x) - c_k P_{k-1}(x) $$
 !
 ! See also: [[Orthopol_GetRecurrenceCoeff]]
 
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_GetRecurrenceCoeff2(obj, n) RESULT(ans)
+ABSTRACT INTERFACE
+  PURE FUNCTION Orthopol_GetRecurrenceCoeff2(obj, n) RESULT(ans)
+    IMPORT AbstractOrthopolSpace1D_, DFP, I4B
     CLASS(AbstractOrthopolSpace1D_), INTENT(IN) :: obj
     !! orthogonal polynomial space
     INTEGER(I4B), INTENT(IN) :: n
@@ -357,14 +367,13 @@ END INTERFACE
 ! This function returns the coefficient `alpha` of the three-term
 ! recurrence of monic polynomials for order `n`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The method is deferred. Each child type implements it.
 !
 ! See also: [[Orthopol_GetBeta]], [[Orthopol_GetRecurrenceCoeff]]
 
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_GetAlpha(obj, n) RESULT(ans)
+ABSTRACT INTERFACE
+  PURE FUNCTION Orthopol_GetAlpha(obj, n) RESULT(ans)
+    IMPORT AbstractOrthopolSpace1D_, DFP, I4B
     CLASS(AbstractOrthopolSpace1D_), INTENT(IN) :: obj
     !! orthogonal polynomial space
     INTEGER(I4B), INTENT(IN) :: n
@@ -385,14 +394,13 @@ END INTERFACE
 ! This function returns the coefficient `beta` of the three-term
 ! recurrence of monic polynomials for order `n`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The method is deferred. Each child type implements it.
 !
 ! See also: [[Orthopol_GetAlpha]], [[Orthopol_GetRecurrenceCoeff]]
 
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_GetBeta(obj, n) RESULT(ans)
+ABSTRACT INTERFACE
+  PURE FUNCTION Orthopol_GetBeta(obj, n) RESULT(ans)
+    IMPORT AbstractOrthopolSpace1D_, DFP, I4B
     CLASS(AbstractOrthopolSpace1D_), INTENT(IN) :: obj
     !! orthogonal polynomial space
     INTEGER(I4B), INTENT(IN) :: n
@@ -413,14 +421,13 @@ END INTERFACE
 ! This function returns the coefficient of the highest power of `x` in
 ! the orthogonal polynomial of order `n`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The method is deferred. Each child type implements it.
 !
 ! See also: [[Orthopol_GetLeadingCoeffRatio]]
 
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_GetLeadingCoeff(obj, n) RESULT(ans)
+ABSTRACT INTERFACE
+  PURE FUNCTION Orthopol_GetLeadingCoeff(obj, n) RESULT(ans)
+    IMPORT AbstractOrthopolSpace1D_, DFP, I4B
     CLASS(AbstractOrthopolSpace1D_), INTENT(IN) :: obj
     !! orthogonal polynomial space
     INTEGER(I4B), INTENT(IN) :: n
@@ -441,14 +448,13 @@ END INTERFACE
 ! This function returns the leading coefficient of the polynomial of
 ! order `n+1` divided by that of order `n`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The method is deferred. Each child type implements it.
 !
 ! See also: [[Orthopol_GetLeadingCoeff]]
 
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_GetLeadingCoeffRatio(obj, n) RESULT(ans)
+ABSTRACT INTERFACE
+  PURE FUNCTION Orthopol_GetLeadingCoeffRatio(obj, n) RESULT(ans)
+    IMPORT AbstractOrthopolSpace1D_, DFP, I4B
     CLASS(AbstractOrthopolSpace1D_), INTENT(IN) :: obj
     !! orthogonal polynomial space
     INTEGER(I4B), INTENT(IN) :: n
@@ -469,14 +475,13 @@ END INTERFACE
 ! This function returns the squared norm of the orthogonal polynomial
 ! of order `n`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The method is deferred. Each child type implements it.
 !
 ! See also: [[Orthopol_GetNormSqr2]], [[Orthopol_GetNormSqrRatio]]
 
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_GetNormSqr(obj, n) RESULT(ans)
+ABSTRACT INTERFACE
+  PURE FUNCTION Orthopol_GetNormSqr(obj, n) RESULT(ans)
+    IMPORT AbstractOrthopolSpace1D_, DFP, I4B
     CLASS(AbstractOrthopolSpace1D_), INTENT(IN) :: obj
     !! orthogonal polynomial space
     INTEGER(I4B), INTENT(IN) :: n
@@ -497,14 +502,13 @@ END INTERFACE
 ! This function returns the squared norms of the orthogonal
 ! polynomials of orders 0 to `n`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The method is deferred. Each child type implements it.
 !
 ! See also: [[Orthopol_GetNormSqr]]
 
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_GetNormSqr2(obj, n) RESULT(ans)
+ABSTRACT INTERFACE
+  PURE FUNCTION Orthopol_GetNormSqr2(obj, n) RESULT(ans)
+    IMPORT AbstractOrthopolSpace1D_, DFP, I4B
     CLASS(AbstractOrthopolSpace1D_), INTENT(IN) :: obj
     !! orthogonal polynomial space
     INTEGER(I4B), INTENT(IN) :: n
@@ -525,14 +529,13 @@ END INTERFACE
 ! This function returns the squared norm of the polynomial of order
 ! `n+1` divided by that of order `n`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The method is deferred. Each child type implements it.
 !
 ! See also: [[Orthopol_GetNormSqr]]
 
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_GetNormSqrRatio(obj, n) RESULT(ans)
+ABSTRACT INTERFACE
+  PURE FUNCTION Orthopol_GetNormSqrRatio(obj, n) RESULT(ans)
+    IMPORT AbstractOrthopolSpace1D_, DFP, I4B
     CLASS(AbstractOrthopolSpace1D_), INTENT(IN) :: obj
     !! orthogonal polynomial space
     INTEGER(I4B), INTENT(IN) :: n
@@ -552,12 +555,11 @@ END INTERFACE
 !
 ! This function returns `n` zeros of the orthogonal polynomial.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The method is deferred. Each child type implements it.
 
-INTERFACE
-  MODULE FUNCTION Orthopol_GetZeros(obj, n) RESULT(ans)
+ABSTRACT INTERFACE
+  FUNCTION Orthopol_GetZeros(obj, n) RESULT(ans)
+    IMPORT AbstractOrthopolSpace1D_, DFP, I4B
     CLASS(AbstractOrthopolSpace1D_), INTENT(IN) :: obj
     !! orthogonal polynomial space
     INTEGER(I4B), INTENT(IN) :: n
@@ -578,12 +580,11 @@ END INTERFACE
 ! This function returns `n` quadrature points and their weights.
 ! The argument `quadType` selects the rule.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The method is deferred. Each child type implements it.
 
-INTERFACE
-  MODULE FUNCTION Orthopol_GetQuadrature(obj, n, quadType) RESULT(ans)
+ABSTRACT INTERFACE
+  FUNCTION Orthopol_GetQuadrature(obj, n, quadType) RESULT(ans)
+    IMPORT AbstractOrthopolSpace1D_, DFP, I4B
     CLASS(AbstractOrthopolSpace1D_), INTENT(IN) :: obj
     !! orthogonal polynomial space
     INTEGER(I4B), INTENT(IN) :: n
@@ -607,9 +608,11 @@ END INTERFACE
 ! This function evaluates the orthogonal polynomials of orders 0 to `n`
 ! at the point `x`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! It uses the recurrence of [[Orthopol_GetRecurrenceCoeff2]].
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_EvalAll1(obj, n, x) RESULT(ans)
@@ -635,9 +638,11 @@ END INTERFACE
 ! This function evaluates the orthogonal polynomials of orders 0 to `n`
 ! at every point in `x`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! It uses the recurrence of [[Orthopol_GetRecurrenceCoeff2]].
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_EvalAll2(obj, n, x) RESULT(ans)
@@ -663,9 +668,11 @@ END INTERFACE
 ! This function evaluates the orthogonal polynomial of order `n`
 ! at the point `x`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! It uses the recurrence of [[Orthopol_GetRecurrenceCoeff2]].
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_Eval1(obj, n, x) RESULT(ans)
@@ -691,9 +698,11 @@ END INTERFACE
 ! This function evaluates the orthogonal polynomial of order `n`
 ! at every point in `x`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! It uses the recurrence of [[Orthopol_GetRecurrenceCoeff2]].
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_Eval2(obj, n, x) RESULT(ans)
@@ -720,9 +729,9 @@ END INTERFACE
 ! at the point `x`. Entry `coeff(k)` multiplies the polynomial of
 ! order `k`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_EvalSum1(obj, n, x, coeff) RESULT(ans)
@@ -751,9 +760,9 @@ END INTERFACE
 ! at every point in `x`. Entry `coeff(k)` multiplies the polynomial of
 ! order `k`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_EvalSum2(obj, n, x, coeff) RESULT(ans)
@@ -781,9 +790,11 @@ END INTERFACE
 ! This function evaluates the first derivatives of the orthogonal
 ! polynomials of orders 0 to `n` at the point `x`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! It differentiates the recurrence of [[Orthopol_GetRecurrenceCoeff2]].
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_GradientEvalAll1(obj, n, x) RESULT(ans)
@@ -809,9 +820,11 @@ END INTERFACE
 ! This function evaluates the first derivatives of the orthogonal
 ! polynomials of orders 0 to `n` at every point in `x`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! It differentiates the recurrence of [[Orthopol_GetRecurrenceCoeff2]].
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_GradientEvalAll2(obj, n, x) RESULT(ans)
@@ -837,9 +850,11 @@ END INTERFACE
 ! This function evaluates the first derivative of the orthogonal
 ! polynomial of order `n` at the point `x`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! It differentiates the recurrence of [[Orthopol_GetRecurrenceCoeff2]].
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_GradientEval1(obj, n, x) RESULT(ans)
@@ -865,9 +880,11 @@ END INTERFACE
 ! This function evaluates the first derivative of the orthogonal
 ! polynomial of order `n` at every point in `x`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! It differentiates the recurrence of [[Orthopol_GetRecurrenceCoeff2]].
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_GradientEval2(obj, n, x) RESULT(ans)
@@ -894,9 +911,9 @@ END INTERFACE
 ! polynomials of orders 0 to `n` at the point `x`. Entry `coeff(k)`
 ! multiplies the polynomial of order `k`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_GradientEvalSum1(obj, n, x, coeff) RESULT(ans)
@@ -925,9 +942,9 @@ END INTERFACE
 ! polynomials of orders 0 to `n` at every point in `x`. Entry `coeff(k)`
 ! multiplies the polynomial of order `k`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 !
 ! See also: [[Orthopol_GradientEvalSum1]]
 
@@ -958,9 +975,11 @@ END INTERFACE
 ! polynomials of orders 0 to `n` at the point `x`. Entry `coeff(j)`
 ! multiplies the polynomial of order `j`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! For `k = 0` it returns the value of the series.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 !
 ! See also: [[Orthopol_GradientEvalSum1]]
 
@@ -994,9 +1013,11 @@ END INTERFACE
 ! polynomials of orders 0 to `n` at every point in `x`. Entry `coeff(j)`
 ! multiplies the polynomial of order `j`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! For `k = 0` it returns the values of the series.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 !
 ! See also: [[Orthopol_GradientEvalSum1]]
 
@@ -1030,9 +1051,17 @@ END INTERFACE
 ! points `x` into modal values. The modal values are the coefficients
 ! of the polynomial expansion of orders 0 to `n`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The norm in the formula uses the same quadrature rule.
+! The result is therefore right for every rule, and the implementation
+! in this type does not use `quadType`.
+!
+! Formula:
+!   $$ ans(j) = \frac{\sum_i w_i P_j(x_i) f(x_i)}
+!   {\sum_i w_i P_j(x_i)^2} $$
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 !
 ! See also: [[Orthopol_Transform2]], [[Orthopol_InvTransform1]]
 
@@ -1069,9 +1098,12 @@ END INTERFACE
 ! on the interval from `x1` to `x2`. It returns the modal values, that
 ! is, the coefficients of the polynomial expansion of orders 0 to `n`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! It takes `n + 1` quadrature points from `GetQuadrature` and maps them
+! from `[-1, 1]` to the interval.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 !
 ! See also: [[Orthopol_Transform1]], [[Orthopol_InvTransform1]]
 
@@ -1108,9 +1140,9 @@ END INTERFACE
 ! polynomials of orders 0 to `n`, weighted by the modal values `coeff`,
 ! at the point `x`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 !
 ! See also: [[Orthopol_Transform1]], [[Orthopol_InvTransform2]]
 
@@ -1142,9 +1174,9 @@ END INTERFACE
 ! polynomials of orders 0 to `n`, weighted by the modal values `coeff`,
 ! at every point in `x`.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 !
 ! See also: [[Orthopol_Transform1]], [[Orthopol_InvTransform1]]
 
@@ -1176,9 +1208,11 @@ END INTERFACE
 ! It returns the expansion coefficients of the derivative of that
 ! function in the same polynomial basis.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The last entry, `ans(n)`, is zero.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 !
 ! See also: [[Orthopol_Transform1]], [[Orthopol_DMatrix]]
 
@@ -1208,9 +1242,17 @@ END INTERFACE
 ! `D` maps nodal values at the quadrature points `x` to the values of
 ! the derivative at the same points.
 !
-! @warning
-! The implementation in this type is empty. It does not set `ans`.
-! @endwarning
+! The implementation in this type works for any distinct points.
+! It does not use `quadType`.
+!
+! Formula:
+!   $$ D_{ij} = \frac{p_i}{p_j (x_i - x_j)}, \quad
+!   D_{ii} = -\sum_{j \ne i} D_{ij}, \quad
+!   p_i = \prod_{j \ne i} (x_i - x_j) $$
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/OrthopolSpace1D_test_1.F90)
 !
 ! See also: [[Orthopol_GradientCoeff]]
 
