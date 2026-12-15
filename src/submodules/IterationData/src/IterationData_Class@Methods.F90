@@ -20,7 +20,7 @@ USE Display_Method, ONLY: Display
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "obj_Initiate()"
+CHARACTER(*), PARAMETER :: modName = "IterationData_Class@Methods.F90"
 #endif
 
 CONTAINS
@@ -145,6 +145,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL Display(msg, unitNo=unitNo)
 
+CALL Display(obj%name%Chars(), 'name: ', unitNo=unitNo)
 CALL Display(obj%isInit, 'isInit: ', unitNo=unitNo)
 CALL Display(obj%converged, 'converged: ', unitNo=unitNo)
 CALL Display(obj%storeHistory, 'storeHistory: ', unitNo=unitNo)

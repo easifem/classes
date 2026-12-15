@@ -22,8 +22,11 @@ USE ConvergenceOptUtility, ONLY: ConvergenceType_ToChar
 USE ConvergenceOptUtility, ONLY: ConvergenceType_ToInt
 USE ConvergenceOptUtility, ONLY: NormType_ToChar
 USE ConvergenceOptUtility, ONLY: NormType_ToInt
-USE ReallocateUtility, ONLY: Reallocate
+USE Display_Method, ONLY: Display
+USE GlobalData, ONLY: CHAR_LF
+USE GlobalData, ONLY: stdout
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
@@ -155,6 +158,13 @@ CALL AssertError1(isok, myName, &
 #endif
 
 CALL obj%ImportFromToml(table=node)
+
+isok = math%no
+IF (PRESENT(printToml)) isok = printToml
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF, &
+               unitNo=stdout)
+END IF
 
 node => NULL()
 DEALLOCATE (table)

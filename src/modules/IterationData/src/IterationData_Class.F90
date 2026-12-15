@@ -16,12 +16,14 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE IterationData_Class
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE GlobalData, ONLY: NormL2
 USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: TypeConvergenceOpt
-USE String_Class, ONLY: String
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE GlobalData, ONLY: NormL2
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
@@ -61,7 +63,7 @@ TYPE :: IterationData_
   !! convergence status; `IsConverged` does not read it
   LOGICAL(LGT) :: storeHistory = math%no
   !! if true, the error of each iteration goes to the history arrays
-  INTEGER(I4B) :: maxIter = 100_DFP
+  INTEGER(I4B) :: maxIter = 100_I4B
   !! maximum number of iterations allowed
   INTEGER(I4B) :: iterationNumber = math%zero_i
   !! current iteration number
@@ -282,12 +284,15 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: `obj` is `INTENT(IN)`
+!   - 2026-12-15: Also prints `name`
 !
 ! Examples
 !
 ! - [test 1](|classes|IterationData/examples/Display_test_1.F90)
 ! - [test 2](|classes|IterationData/examples/Display_test_2.F90)
 !   with a read-only object
+! - [test 3](|classes|IterationData/examples/Display_test_3.F90)
+!   writes to a file
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
@@ -657,11 +662,17 @@ END INTERFACE
 ! from it.
 ! Pass the file as `afile` or as `filename`.
 ! The keys are the same as in [[IterationData_:ImportFromToml1]].
+! If `printToml` is true, it also prints the table on the screen.
+!
+! Changes:
+!   - 2026-12-15: `printToml` prints the table; before, it had no effect
 !
 ! Examples
 !
 ! - [test 2](|classes|IterationData/examples/ImportFromToml_test_2.F90)
 !   reads `iterationdata_example.toml`
+! - [test 4](|classes|IterationData/examples/ImportFromToml_test_4.F90)
+!   prints the table
 !
 ! See also: [[IterationData_:ImportFromToml1]]
 
@@ -677,7 +688,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used by this routine
+    !! if true, print the table on `stdout`; default `.FALSE.`
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
