@@ -484,13 +484,20 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Resets a [[mshFormat_]] object to its default state.
 !
-! Sets every component of `obj` to the value of a new object.
+! Sets every component of [[mshFormat_]] to the value of a new object.
 ! The version, the file type and the data size go back to their
 ! defaults. Call it to reuse `obj` for another file.
+!
+! `obj` can also be of a type that extends [[mshFormat_]].
+! The routine keeps the components that the extended type adds.
+!
+! Changes:
+!   - 2026-12-15: Also resets an object of an extended type
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/Deallocate_mshFormat_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/Deallocate_mshFormat_test_2.F90)
 !
 ! See also: [[mshFormat_:READ]]
 

@@ -281,10 +281,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START]')
 #endif
 
-SELECT TYPE (obj)
-TYPE IS (mshFormat_)
-  obj = TypemshFormat
-END SELECT
+! Reset each component, so that it also works for an extended type
+obj%version = TypemshFormat%version
+obj%majorVersion = TypemshFormat%majorVersion
+obj%minorVersion = TypemshFormat%minorVersion
+obj%fileType = TypemshFormat%fileType
+obj%dataSize = TypemshFormat%dataSize
+obj%meshFormat = TypemshFormat%meshFormat
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
