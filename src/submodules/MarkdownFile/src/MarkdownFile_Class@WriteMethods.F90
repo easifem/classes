@@ -119,6 +119,61 @@ PURE FUNCTION IsSeparator(line, sep) RESULT(ans)
 END FUNCTION IsSeparator
 
 !----------------------------------------------------------------------------
+!                                                                GetFileSize
+!----------------------------------------------------------------------------
+
+! Returns the size of the open file, with all the lines written so far.
+! The result is -1 when the size is not known.
+FUNCTION GetFileSize(obj) RESULT(ans)
+  CLASS(MarkdownFile_), INTENT(IN) :: obj
+  !! markdown file
+  INTEGER(INT64) :: ans
+  !! size in file storage units
+
+  INTEGER(I4B) :: unitNo, iostat
+  CHARACTER(fileopt%maxStrLen) :: iomsg
+
+  ans = -1
+  unitNo = obj%GetUnitNo()
+  FLUSH (UNIT=unitNo, IOSTAT=iostat, IOMSG=iomsg)
+  IF (iostat .NE. 0) RETURN
+  INQUIRE (UNIT=unitNo, SIZE=ans)
+END FUNCTION GetFileSize
+
+!----------------------------------------------------------------------------
+!                                                           WriteBlankBefore
+!----------------------------------------------------------------------------
+
+! Writes the empty line before an element. It writes nothing when the file
+! still ends with the empty line of the previous element.
+SUBROUTINE WriteBlankBefore(obj)
+  CLASS(MarkdownFile_), INTENT(INOUT) :: obj
+  !! markdown file
+
+  INTEGER(INT64) :: fileSize
+  LOGICAL(LGT) :: isok
+
+  fileSize = GetFileSize(obj)
+  isok = fileSize .GT. 0 .AND. fileSize .EQ. obj%blankSize
+  IF (isok) RETURN
+
+  CALL obj%WriteBlank()
+END SUBROUTINE WriteBlankBefore
+
+!----------------------------------------------------------------------------
+!                                                            WriteBlankAfter
+!----------------------------------------------------------------------------
+
+! Writes the empty line after an element and records where it ends
+SUBROUTINE WriteBlankAfter(obj)
+  CLASS(MarkdownFile_), INTENT(INOUT) :: obj
+  !! markdown file
+
+  CALL obj%WriteBlank()
+  obj%blankSize = GetFileSize(obj)
+END SUBROUTINE WriteBlankAfter
+
+!----------------------------------------------------------------------------
 !                                                                     WriteH1
 !----------------------------------------------------------------------------
 
@@ -138,9 +193,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 aline = fileopt%hash//fileopt%space//val
 
-CALL obj%WRITE(val=fileopt%space, iostat=iostat, iomsg=iomsg)
+CALL WriteBlankBefore(obj)
 CALL obj%WRITE(val=aline, iostat=iostat, iomsg=iomsg)
-CALL obj%WRITE(val=fileopt%space, iostat=iostat, iomsg=iomsg)
+CALL WriteBlankAfter(obj)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -168,9 +223,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 aline = fileopt%hash//fileopt%hash//fileopt%space//val
 
-CALL obj%WRITE(val=fileopt%space, iostat=iostat, iomsg=iomsg)
+CALL WriteBlankBefore(obj)
 CALL obj%WRITE(val=aline, iostat=iostat, iomsg=iomsg)
-CALL obj%WRITE(val=fileopt%space, iostat=iostat, iomsg=iomsg)
+CALL WriteBlankAfter(obj)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -195,8 +250,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%WRITE(val=fileopt%space, iostat=iostat, iomsg=iomsg)
-CALL obj%WRITE(val="```"//lang)
+CALL WriteBlankBefore(obj)
+CALL obj%WRITE(val="```"//lang, iostat=iostat, iomsg=iomsg)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -221,8 +276,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[End] ')
 #endif
 
-CALL obj%WRITE(val="```")
-CALL obj%WRITE(val=fileopt%space, iostat=iostat, iomsg=iomsg)
+CALL obj%WRITE(val="```", iostat=iostat, iomsg=iomsg)
+CALL WriteBlankAfter(obj)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
