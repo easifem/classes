@@ -21,7 +21,7 @@ USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "HDF5File_Method.F90"
+CHARACTER(*), PARAMETER :: modName = "HDF5FileUtility@Methods.F90"
 #endif
 
 CONTAINS
@@ -364,6 +364,32 @@ MODULE PROCEDURE ImportDOF
 END PROCEDURE ImportDOF
 
 !----------------------------------------------------------------------------
+!                                                             GetImportPath
+!----------------------------------------------------------------------------
+
+! Returns group/tag/name if it exists in the file, else group/name, the
+! path in files written before 2026-12-15
+
+FUNCTION GetImportPath(hdf5, group, tag, name) RESULT(ans)
+  TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+  !! HDF5 file object
+  CHARACTER(*), INTENT(IN) :: group
+  !! path of the group that holds the data
+  CHARACTER(*), INTENT(IN) :: tag
+  !! type and rank of the data, for example IntR0
+  CHARACTER(*), INTENT(IN) :: name
+  !! name of the dataset or of the group
+  CHARACTER(:), ALLOCATABLE :: ans
+  !! path of the data in the file
+
+  LOGICAL(LGT) :: isok
+
+  ans = TRIM(group) // "/" // tag // "/" // name
+  isok = hdf5%PathExists(ans)
+  IF (.NOT. isok) ans = TRIM(group) // "/" // name
+END FUNCTION GetImportPath
+
+!----------------------------------------------------------------------------
 !                                                         ExportCSRSparsity
 !----------------------------------------------------------------------------
 
@@ -379,44 +405,47 @@ MODULE PROCEDURE ExportCSRSparsity
     '[START] ')
 #endif
 
-  dsetname = TRIM(group) // "/nnz"
+  dsetname = TRIM(group) // "/IntR0/nnz"
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%nnz)
 
-  dsetname = TRIM(group) // "/ncol"
+  dsetname = TRIM(group) // "/IntR0/ncol"
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%ncol)
 
-  dsetname = TRIM(group) // "/nrow"
+  dsetname = TRIM(group) // "/IntR0/nrow"
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%nrow)
 
-  dsetname = TRIM(group) // "/isSorted"
+  dsetname = TRIM(group) // "/BoolR0/isSorted"
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%isSorted)
 
-  dsetname = TRIM(group) // "/isInitiated"
+  dsetname = TRIM(group) // "/BoolR0/isInitiated"
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%isInitiated)
 
-  dsetname = TRIM(group) // "/isSparsityLock"
+  dsetname = TRIM(group) // "/BoolR0/isSparsityLock"
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%isSparsityLock)
 
   ! idiag can be allocated but not filled; isDiagStored tells if it is
   isok = obj%isDiagStored .AND. ALLOCATED(obj%idiag)
-  dsetname = TRIM(group) // "/isDiagStored"
+  dsetname = TRIM(group) // "/BoolR0/isDiagStored"
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=isok)
 
   IF (isok) THEN
-    dsetname = TRIM(group) // "/idiag"
+    dsetname = TRIM(group) // "/IntR1/idiag"
     CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%idiag)
   END IF
 
-  CALL ExportDOF(obj=obj%idof, hdf5=hdf5, group=TRIM(group) // "/idof")
-  CALL ExportDOF(obj=obj%jdof, hdf5=hdf5, group=TRIM(group) // "/jdof")
+  dsetname = TRIM(group) // "/DofR0/idof"
+  CALL ExportDOF(obj=obj%idof, hdf5=hdf5, group=dsetname%chars())
+
+  dsetname = TRIM(group) // "/DofR0/jdof"
+  CALL ExportDOF(obj=obj%jdof, hdf5=hdf5, group=dsetname%chars())
 
   IF (ALLOCATED(obj%IA)) THEN
-    dsetname = TRIM(group) // "/IA"
+    dsetname = TRIM(group) // "/IntR1/IA"
     CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%IA)
   END IF
 
   IF (ALLOCATED(obj%JA)) THEN
-    dsetname = TRIM(group) // "/JA"
+    dsetname = TRIM(group) // "/IntR1/JA"
     CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%JA)
   END IF
 
@@ -442,55 +471,58 @@ MODULE PROCEDURE ImportCSRSparsity
     '[START] ')
 #endif
 
-!> nnzz
-  dsetname = TRIM(group) // "/nnz"
+!> nnz
+  dsetname = GetImportPath(hdf5, group, "IntR0", "nnz")
   CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%nnz)
 
 !> ncol
-  dsetname = TRIM(group) // "/ncol"
+  dsetname = GetImportPath(hdf5, group, "IntR0", "ncol")
   CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%ncol)
 
 !> nrow
-  dsetname = TRIM(group) // "/nrow"
+  dsetname = GetImportPath(hdf5, group, "IntR0", "nrow")
   CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%nrow)
 
 !> isSorted
-  dsetname = TRIM(group) // "/isSorted"
+  dsetname = GetImportPath(hdf5, group, "BoolR0", "isSorted")
   CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%isSorted)
 
 !> isInitiated
-  dsetname = TRIM(group) // "/isInitiated"
+  dsetname = GetImportPath(hdf5, group, "BoolR0", "isInitiated")
   CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%isInitiated)
 
 !> isSparsityLock
-  dsetname = TRIM(group) // "/isSparsityLock"
+  dsetname = GetImportPath(hdf5, group, "BoolR0", "isSparsityLock")
   CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%isSparsityLock)
 
 !> isDiagStored and idiag; older files do not have them
   obj%isDiagStored = math%no
-  dsetname = TRIM(group) // "/isDiagStored"
+  dsetname = GetImportPath(hdf5, group, "BoolR0", "isDiagStored")
   isok = hdf5%PathExists(dsetname%chars())
   IF (isok) THEN
     CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%isDiagStored)
   END IF
 
   IF (obj%isDiagStored) THEN
-    dsetname = TRIM(group) // "/idiag"
+    dsetname = GetImportPath(hdf5, group, "IntR1", "idiag")
     CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%idiag)
   END IF
 
 !> dof
-  CALL ImportDOF(obj=obj%idof, hdf5=hdf5, group=TRIM(group) // "/idof")
-  CALL ImportDOF(obj=obj%jdof, hdf5=hdf5, group=TRIM(group) // "/jdof")
+  dsetname = GetImportPath(hdf5, group, "DofR0", "idof")
+  CALL ImportDOF(obj=obj%idof, hdf5=hdf5, group=dsetname%chars())
+
+  dsetname = GetImportPath(hdf5, group, "DofR0", "jdof")
+  CALL ImportDOF(obj=obj%jdof, hdf5=hdf5, group=dsetname%chars())
 
 !> IA
-  dsetname = TRIM(group) // "/IA"
+  dsetname = GetImportPath(hdf5, group, "IntR1", "IA")
   IF (hdf5%PathExists(dsetname%chars())) THEN
     CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%IA)
   END IF
 
 !> JA
-  dsetname = TRIM(group) // "/JA"
+  dsetname = GetImportPath(hdf5, group, "IntR1", "JA")
   IF (hdf5%PathExists(dsetname%chars())) THEN
     CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%JA)
   END IF
@@ -516,21 +548,22 @@ MODULE PROCEDURE ExportCSRMatrix
     '[START] ')
 #endif
 
-  dsetname = TRIM(group) // "/csrOwnership"
+  dsetname = TRIM(group) // "/BoolR0/csrOwnership"
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%csrOwnership)
 
-  dsetname = TRIM(group) // "/tDimension"
+  dsetname = TRIM(group) // "/IntR0/tDimension"
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%tDimension)
 
-  dsetname = TRIM(group) // "/matrixProp"
+  dsetname = TRIM(group) // "/StringR0/matrixProp"
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=String(obj%matrixProp))
 
   IF (ALLOCATED(obj%A)) THEN
-    dsetname = TRIM(group) // "/A"
+    dsetname = TRIM(group) // "/RealR1/A"
     CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%A)
   END IF
 
-  CALL ExportCSRSparsity(obj=obj%csr, hdf5=hdf5, group=TRIM(group) // "/csr")
+  dsetname = TRIM(group) // "/CSRSparsityR0/csr"
+  CALL ExportCSRSparsity(obj=obj%csr, hdf5=hdf5, group=dsetname%chars())
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -554,24 +587,24 @@ MODULE PROCEDURE ImportCSRMatrix
 #endif
 
 !> csrOwnership
-  dsetname = TRIM(group) // "/csrOwnership"
+  dsetname = GetImportPath(hdf5, group, "BoolR0", "csrOwnership")
   CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%csrOwnership)
 
 !> tDimension
-  dsetname = TRIM(group) // "/tDimension"
+  dsetname = GetImportPath(hdf5, group, "IntR0", "tDimension")
   CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%tDimension)
 
 !> matrixProp
-  dsetname = TRIM(group) // "/matrixProp"
+  dsetname = GetImportPath(hdf5, group, "StringR0", "matrixProp")
   CALL hdf5%READ(dsetname=dsetname%chars(), vals=strval)
   obj%matrixProp = strval%chars()
 
-  dsetname = TRIM(group) // "/A"
+  dsetname = GetImportPath(hdf5, group, "RealR1", "A")
   IF (hdf5%PathExists(dsetname%chars())) THEN
     CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%A)
   END IF
 
-  dsetname = TRIM(group) // "/csr"
+  dsetname = GetImportPath(hdf5, group, "CSRSparsityR0", "csr")
   IF (hdf5%PathExists(dsetname%chars())) THEN
     CALL ImportCSRSparsity(obj=obj%csr, hdf5=hdf5, group=dsetname%chars())
   END IF
@@ -716,7 +749,7 @@ END PROCEDURE ImportIntVector
 
 MODULE PROCEDURE HDF5WriteCharVector
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "HD5WriteCharVector()"
+  CHARACTER(*), PARAMETER :: myName = "HDF5WriteCharVector()"
 #endif
   TYPE(String) :: dsetname
   INTEGER(I4B) :: tsize, ii
@@ -756,7 +789,7 @@ END PROCEDURE HDF5WriteCharVector
 
 MODULE PROCEDURE HDF5WriteCharMatrix
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "HD5WriteCharMatrix()"
+  CHARACTER(*), PARAMETER :: myName = "HDF5WriteCharMatrix()"
 #endif
   TYPE(String) :: dsetname
   INTEGER(I4B) :: nrow, ncol, ii, jj

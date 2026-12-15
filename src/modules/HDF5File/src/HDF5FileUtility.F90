@@ -381,12 +381,15 @@ END INTERFACE
 ! Writes the sparsity pattern `obj` into datasets below `group`.
 ! The routine writes these datasets:
 !
-! - `nnz`, `ncol`, `nrow`
-! - `isSorted`, `isInitiated`, `isSparsityLock`, `isDiagStored`
-! - `idiag`, only if `obj%isDiagStored` is `.TRUE.`
-! - the groups `idof` and `jdof`, written with [[ExportDOF]]
-! - `IA`, only if `obj%IA` is allocated
-! - `JA`, only if `obj%JA` is allocated
+! - `nnz`, `ncol` and `nrow` in `group/IntR0`
+! - `isSorted`, `isInitiated`, `isSparsityLock` and `isDiagStored` in
+!   `group/BoolR0`
+! - `group/IntR1/idiag`, only if `obj%isDiagStored` is `.TRUE.`
+! - `group/IntR1/IA`, only if `obj%IA` is allocated
+! - `group/IntR1/JA`, only if `obj%JA` is allocated
+!
+! It writes `idof` and `jdof` with [[ExportDOF]] to the groups
+! `group/DofR0/idof` and `group/DofR0/jdof`.
 !
 ! @note
 ! The routine does not write `row`, which holds the pattern while it is
@@ -395,6 +398,8 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: Writes `isDiagStored` and `idiag`
+!   - 2026-12-15: Writes the data below `IntR0`, `IntR1`, `BoolR0` and
+!     `DofR0`. They were directly below `group` before.
 !
 ! Examples
 !
@@ -433,13 +438,21 @@ END INTERFACE
 ! `idiag`. Otherwise it sets `obj%isDiagStored` to `.FALSE.` and leaves
 ! `obj%idiag` unchanged.
 !
+! @note
+! The routine can read older files, which have all data directly below
+! `group`, for example `group/nnz`.
+! @endnote
+!
 ! Changes:
 !   - 2026-12-15: Reads `isDiagStored` and `idiag`
+!   - 2026-12-15: Reads the new layout and the older one
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/ExportCSRSparsity_test_1.F90)
 !   exports a sparsity pattern and imports it again
+! - [test 1](|classes|HDF5File/examples/ImportCSRMatrix_test_1.F90)
+!   reads the pattern of a matrix from a file with the older layout
 !
 ! See also: [[ExportCSRSparsity]], [[ImportCSRMatrix]]
 
@@ -465,9 +478,18 @@ END INTERFACE
 ! Writes the matrix `obj` into datasets below `group`.
 ! The routine writes these datasets:
 !
-! - `csrOwnership`, `tDimension`, `matrixProp`
-! - `A`, only if `obj%A` is allocated
-! - the group `csr`, written with [[ExportCSRSparsity]]
+! - `group/BoolR0/csrOwnership`
+! - `group/IntR0/tDimension`
+! - `group/StringR0/matrixProp`
+! - `group/RealR1/A`, only if `obj%A` is allocated
+!
+! It writes the sparsity pattern with [[ExportCSRSparsity]] to the group
+! `group/CSRSparsityR0/csr`.
+!
+! Changes:
+!   - 2026-12-15: Writes the data below `BoolR0`, `IntR0`, `StringR0`,
+!     `RealR1` and `CSRSparsityR0`. They were directly below `group`
+!     before.
 !
 ! Examples
 !
@@ -502,10 +524,20 @@ END INTERFACE
 ! the routine leaves the matching component of `obj` unchanged.
 ! The routine reads `csr` with [[ImportCSRSparsity]].
 !
+! @note
+! The routine can read older files, which have all data directly below
+! `group`, for example `group/A`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: Reads the new layout and the older one
+!
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/ExportCSRMatrix_test_1.F90)
 !   exports a matrix and imports it again
+! - [test 1](|classes|HDF5File/examples/ImportCSRMatrix_test_1.F90)
+!   reads a file with the older layout
 !
 ! See also: [[ExportCSRMatrix]], [[ImportCSRSparsity]]
 

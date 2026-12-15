@@ -72,10 +72,21 @@ PROGRAM main
 
   ! Test 4: without stored diagonal, import resets the flag
   BLOCK
-    CALL OK(.NOT. obj%PathExists("/nodiag/idiag"), &
+    CALL OK(.NOT. obj%PathExists("/nodiag/IntR1/idiag"), &
             "ExportCSRSparsity: no idiag")
     CALL ImportCSRSparsity(obj=csr2, hdf5=obj, group="/nodiag")
     CALL OK(.NOT. csr2%isDiagStored, "ImportCSRSparsity: isDiagStored")
+  END BLOCK
+
+  ! Test 5: the data layout in the file
+  BLOCK
+    LOGICAL :: found(5)
+    found(1) = obj%PathExists("/csr/IntR0/nnz")
+    found(2) = obj%PathExists("/csr/BoolR0/isSorted")
+    found(3) = obj%PathExists("/csr/IntR1/IA")
+    found(4) = obj%PathExists("/csr/IntR1/idiag")
+    found(5) = obj%PathExists("/csr/DofR0/idof")
+    CALL OK(ALL(found), "ExportCSRSparsity: layout")
   END BLOCK
 
   CALL obj%DEALLOCATE()

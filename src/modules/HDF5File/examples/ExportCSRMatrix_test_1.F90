@@ -3,8 +3,8 @@
 ! summary: Export and import a CSRMatrix_
 !
 ! ExportCSRMatrix writes csrOwnership, tDimension, matrixProp, the values
-! A and the sparsity pattern in group/csr. ImportCSRMatrix reads them
-! back.
+! A and the sparsity pattern in group/CSRSparsityR0/csr. ImportCSRMatrix
+! reads them back.
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt
@@ -65,6 +65,16 @@ PROGRAM main
             "ImportCSRMatrix: csr sizes")
     CALL OK(ALL(mat2%csr%IA .EQ. mat%csr%IA) .AND. &
             ALL(mat2%csr%JA .EQ. mat%csr%JA), "ImportCSRMatrix: IA and JA")
+  END BLOCK
+
+  ! Test 4: the data layout in the file
+  BLOCK
+    CALL OK(obj%PathExists("/mat/BoolR0/csrOwnership") .AND. &
+            obj%PathExists("/mat/IntR0/tDimension") .AND. &
+            obj%PathExists("/mat/StringR0/matrixProp") .AND. &
+            obj%PathExists("/mat/RealR1/A") .AND. &
+            obj%PathExists("/mat/CSRSparsityR0/csr"), &
+            "ExportCSRMatrix: layout")
   END BLOCK
 
   CALL obj%DEALLOCATE()
