@@ -30,14 +30,13 @@
 ! wrapper `InputFilePointer_`.
 
 MODULE InputFile_Class
-USE GlobalData, ONLY: DFP, I4B, LGT, stdout, stderr, stdin
-USE String_Class, ONLY: String
 USE ExceptionHandler_Class, ONLY: e
-USE FortranFile_Class
+USE FortranFile_Class, ONLY: FortranFile_
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE String_Class, ONLY: String
 IMPLICIT NONE
 PRIVATE
-CHARACTER(LEN=*), PARAMETER :: modName = 'InputFile_Class'
-INTEGER(I4B), PARAMETER :: maxStrLen = 256
 
 !----------------------------------------------------------------------------
 !                                                                 InputFile_
@@ -74,27 +73,27 @@ TYPE, EXTENDS(FortranFile_) :: InputFile_
     !! First character of the line read before the last one
 CONTAINS
   PRIVATE
-  PROCEDURE, PUBLIC, PASS(obj) :: initiate => inp_initiate
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
     !! Opens the file for reading
-  PROCEDURE, PUBLIC, PASS(obj) :: rewind => inp_rewind
+  PROCEDURE, PUBLIC, PASS(obj) :: REWIND => obj_Rewind
     !! Moves the file back to its first line
-  PROCEDURE, PUBLIC, PASS(obj) :: backspace => inp_backspace
+  PROCEDURE, PUBLIC, PASS(obj) :: BACKSPACE => obj_Backspace
     !! Moves the file back by one line
-  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => inp_clear
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
     !! Closes the file and resets the object
-  PROCEDURE, PUBLIC, PASS(obj) :: clear => inp_clear
+  PROCEDURE, PUBLIC, PASS(obj) :: Clear => obj_Deallocate
     !! Same as `Deallocate`
-  PROCEDURE, PUBLIC, PASS(obj) :: readline => inp_readline
+  PROCEDURE, PUBLIC, PASS(obj) :: ReadLine => obj_ReadLine
     !! Reads the next line into a string
-  PROCEDURE, PUBLIC, PASS(obj) :: setEchoStat => inp_setEchoStat
+  PROCEDURE, PUBLIC, PASS(obj) :: SetEchoStat => obj_SetEchoStat
     !! Switches the echo on or off
-  PROCEDURE, PUBLIC, PASS(obj) :: getEchoStat => inp_getEchoStat
+  PROCEDURE, PUBLIC, PASS(obj) :: GetEchoStat => obj_GetEchoStat
     !! Returns the echo status
-  PROCEDURE, PUBLIC, PASS(obj) :: setEchoUnit => inp_setEchoUnit
+  PROCEDURE, PUBLIC, PASS(obj) :: SetEchoUnit => obj_SetEchoUnit
     !! Sets the unit that receives the echoed lines
-  PROCEDURE, PUBLIC, PASS(obj) :: getEchoUnit => inp_getEchoUnit
+  PROCEDURE, PUBLIC, PASS(obj) :: GetEchoUnit => obj_GetEchoUnit
     !! Returns the unit that receives the echoed lines
-  PROCEDURE, PUBLIC, PASS(obj) :: getProbe => inp_getProbe
+  PROCEDURE, PUBLIC, PASS(obj) :: GetProbe => obj_GetProbe
     !! Returns the first character of the line read last
 END TYPE InputFile_
 
@@ -124,9 +123,9 @@ TYPE(InputFile_), PUBLIC, PARAMETER :: TypeInputFile = InputFile_()
 ! Use it to build arrays of pointers to input files.
 
 TYPE :: InputFilePointer_
-  CLASS(InputFile_), POINTER :: Ptr => NULL()
+  CLASS(InputFile_), POINTER :: ptr => NULL()
     !! pointer to an input file; null by default
-END TYPE
+END TYPE InputFilePointer_
 
 PUBLIC :: InputFilePointer_
 
@@ -165,8 +164,9 @@ PUBLIC :: InputFilePointer_
 ! See also: [[InputFile_:Clear]]
 
 INTERFACE
-  MODULE SUBROUTINE inp_initiate(obj, filename, unit, status, access, form, &
-    & position, action, pad, recl, comment, separator, delimiter)
+  MODULE SUBROUTINE obj_Initiate( &
+    obj, filename, unit, status, access, form, position, action, pad, &
+    recl, comment, separator, delimiter)
     CLASS(InputFile_), INTENT(INOUT) :: obj
     !! input file object
     CHARACTER(LEN=*), INTENT(IN) :: filename
@@ -193,7 +193,7 @@ INTERFACE
     !! separator character
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: delimiter
     !! line delimiter
-  END SUBROUTINE inp_initiate
+  END SUBROUTINE obj_Initiate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -215,10 +215,10 @@ END INTERFACE
 ! See also: [[InputFile_:Backspace]], [[InputFile_:GetProbe]]
 
 INTERFACE
-  MODULE SUBROUTINE inp_rewind(Obj)
+  MODULE SUBROUTINE obj_Rewind(obj)
     CLASS(InputFile_), INTENT(INOUT) :: obj
     !! input file object
-  END SUBROUTINE inp_rewind
+  END SUBROUTINE obj_Rewind
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -250,14 +250,14 @@ END INTERFACE
 ! See also: [[InputFile_:Rewind]], [[InputFile_:ReadLine]]
 
 INTERFACE
-  MODULE SUBROUTINE inp_backspace(obj)
+  MODULE SUBROUTINE obj_Backspace(obj)
     CLASS(InputFile_), INTENT(INOUT) :: obj
     !! input file object
-  END SUBROUTINE inp_backspace
+  END SUBROUTINE obj_Backspace
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                                   Clear
+!                                                                Deallocate
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -268,7 +268,7 @@ END INTERFACE
 ! The routine switches the echo off, sets the echo unit to `-1` and
 ! clears the stored probe characters.
 !
-! If `Delete` is `.TRUE.`, the routine deletes the file when it closes it.
+! If `delete` is `.TRUE.`, the routine deletes the file when it closes it.
 ! The default is `.FALSE.`.
 !
 ! `Deallocate` and `Clear` are two names of this routine.
@@ -285,12 +285,12 @@ END INTERFACE
 ! See also: [[InputFile_:Initiate]]
 
 INTERFACE
-  MODULE SUBROUTINE inp_clear(obj, Delete)
+  MODULE SUBROUTINE obj_Deallocate(obj, delete)
     CLASS(InputFile_), INTENT(INOUT) :: obj
     !! input file object
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: Delete
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: delete
     !! if `.TRUE.`, delete the file on close; default `.FALSE.`
-  END SUBROUTINE inp_clear
+  END SUBROUTINE obj_Deallocate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -314,12 +314,16 @@ END INTERFACE
 ! If the file is not open or has reached its end, `line` is empty.
 ! At the end of the file, the routine sets the end-of-file status.
 !
-! If the read fails, the routine raises an error and stops reading.
+! If the read fails, the routine stops reading.
 ! Then `line` is empty and `GetProbe` returns a blank.
+!
+! In debug builds, the routine raises an error if the read or the echo
+! fails. Release builds raise no error.
 !
 ! Changes:
 !   - 2026-12-15: a read error no longer causes an endless loop
 !   - 2026-12-15: skips the echo if there is no echo unit
+!   - 2026-12-15: raises no error in release builds
 !
 ! Examples
 !
@@ -332,12 +336,12 @@ END INTERFACE
 ! See also: [[InputFile_:GetProbe]], [[InputFile_:Backspace]]
 
 INTERFACE
-  MODULE SUBROUTINE inp_readLine(obj, line)
+  MODULE SUBROUTINE obj_ReadLine(obj, line)
     CLASS(InputFile_), INTENT(INOUT) :: obj
     !! input file object
     TYPE(String), INTENT(OUT) :: line
     !! the line read
-  END SUBROUTINE inp_readLine
+  END SUBROUTINE obj_ReadLine
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -366,12 +370,12 @@ END INTERFACE
 ! See also: [[InputFile_:GetEchoStat]], [[InputFile_:SetEchoUnit]]
 
 INTERFACE
-  MODULE SUBROUTINE inp_setEchoStat(obj, bool)
+  MODULE SUBROUTINE obj_SetEchoStat(obj, bool)
     CLASS(InputFile_), INTENT(INOUT) :: obj
     !! input file object
     LOGICAL(LGT), INTENT(IN) :: bool
     !! `.TRUE.` switches the echo on
-  END SUBROUTINE inp_setEchoStat
+  END SUBROUTINE obj_SetEchoStat
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -395,12 +399,12 @@ END INTERFACE
 ! See also: [[InputFile_:SetEchoStat]]
 
 INTERFACE
-  MODULE PURE FUNCTION inp_getEchoStat(obj) RESULT(ans)
+  MODULE PURE FUNCTION obj_GetEchoStat(obj) RESULT(ans)
     CLASS(InputFile_), INTENT(IN) :: obj
     !! input file object
     LOGICAL(LGT) :: ans
     !! echo status
-  END FUNCTION inp_getEchoStat
+  END FUNCTION obj_GetEchoStat
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -418,11 +422,13 @@ END INTERFACE
 ! - a number greater than zero, except `stdin`, `stdout` and `stderr`,
 ! - a negative number from `OPEN(NEWUNIT=...)`, while the unit is open.
 !
-! For any other number, the routine raises an error and leaves the echo
-! unit unchanged.
+! In debug builds, the routine raises an error for any other number and
+! leaves the echo unit unchanged.
+! Release builds do not check the number.
 !
 ! Changes:
 !   - 2026-12-15: accepts open `NEWUNIT` units and refuses `stdin`
+!   - 2026-12-15: does not check the number in release builds
 !
 ! Examples
 !
@@ -433,12 +439,12 @@ END INTERFACE
 ! See also: [[InputFile_:GetEchoUnit]], [[InputFile_:SetEchoStat]]
 
 INTERFACE
-  MODULE SUBROUTINE inp_setEchoUnit(obj, unitno)
+  MODULE SUBROUTINE obj_SetEchoUnit(obj, unitno)
     CLASS(InputFile_), INTENT(INOUT) :: obj
     !! input file object
     INTEGER(I4B), INTENT(IN) :: unitno
     !! echo unit number, not `stdin`, `stdout` or `stderr`
-  END SUBROUTINE inp_setEchoUnit
+  END SUBROUTINE obj_SetEchoUnit
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -462,12 +468,12 @@ END INTERFACE
 ! See also: [[InputFile_:SetEchoUnit]]
 
 INTERFACE
-  MODULE PURE FUNCTION inp_getEchoUnit(obj) RESULT(ans)
+  MODULE PURE FUNCTION obj_GetEchoUnit(obj) RESULT(ans)
     CLASS(InputFile_), INTENT(IN) :: obj
     !! input file object
     INTEGER(I4B) :: ans
     !! echo unit number
-  END FUNCTION inp_getEchoUnit
+  END FUNCTION obj_GetEchoUnit
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -494,12 +500,12 @@ END INTERFACE
 ! See also: [[InputFile_:ReadLine]]
 
 INTERFACE
-  MODULE PURE FUNCTION inp_getProbe(obj) RESULT(ans)
+  MODULE PURE FUNCTION obj_GetProbe(obj) RESULT(ans)
     CLASS(InputFile_), INTENT(IN) :: obj
     !! input file object
     CHARACTER(LEN=1) :: ans
     !! first character of the last line read
-  END FUNCTION inp_getProbe
+  END FUNCTION obj_GetProbe
 END INTERFACE
 
 !----------------------------------------------------------------------------
