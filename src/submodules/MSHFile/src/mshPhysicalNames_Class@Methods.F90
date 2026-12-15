@@ -18,6 +18,11 @@
 SUBMODULE(mshPhysicalNames_Class) Methods
 USE BaseMethod
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "mshPhysicalNames_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -50,26 +55,29 @@ MODULE PROCEDURE pn_GotoTag
 ! Define internal variables
 INTEGER(I4B) :: IOSTAT, Reopen, unitNo
 CHARACTER(100) :: Dummy
-CHARACTER(*), PARAMETER :: myName = "pn_GotoTag"
 LOGICAL(LGT) :: isNotOpen, isNotRead
 
-! Find $PhysicalNames
-
 #ifdef DEBUG_VER
-CALL e%raiseInformation(modName//'::'//myName//' - '// &
-  & '[START] GotoTag()')
+CHARACTER(*), PARAMETER :: myName = "pn_GotoTag()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
 #endif
 
 isNotOpen = .NOT. mshFile%isOpen()
 isNotRead = .NOT. mshFile%isRead()
 
 IF (isNotOpen .OR. isNotRead) THEN
-
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & '[INTERNAL ERROR] :: mshFile is either not opened or does not have read access!')
   error = -1
-  RETURN
 
+#ifdef DEBUG_VER
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: mshFile is either not opened '// &
+                    'or does not have read access!')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END]')
+#endif
+
+  RETURN
 END IF
 
 Reopen = 0
@@ -102,8 +110,8 @@ DO
 END DO
 
 #ifdef DEBUG_VER
-CALL e%raiseInformation(modName//'::'//myName//' - '// &
-  & '[END] GotoTag()')
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
 #endif
 END PROCEDURE pn_GotoTag
 
@@ -115,11 +123,11 @@ MODULE PROCEDURE pn_Read
 ! Define internal variables
 INTEGER(I4B) :: IOSTAT, tp, k, unitNo
 CHARACTER(maxStrLen) :: dummystr
-CHARACTER(*), PARAMETER :: myName = "pn_Read"
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName //'::'//myName// ' - '// &
-  & '[START] Read()')
+CHARACTER(*), PARAMETER :: myName = "pn_Read()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
 #endif
 
 ! Go to $PhysicalNames
@@ -152,8 +160,8 @@ ELSE
 END IF
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName //'::'//myName// ' - '// &
-  & '[END] Read()')
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
 #endif
 END PROCEDURE pn_Read
 
@@ -165,7 +173,12 @@ MODULE PROCEDURE pn_Write
 INTEGER(I4B) :: k, tp, iostat
 INTEGER(I4B) :: unitNo
 CHARACTER(1024) :: iomsg
-CHARACTER(*), PARAMETER :: myName = "fmt_Write"
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "pn_Write()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
 
 IF (obj%isInitiated) THEN
 
@@ -180,18 +193,26 @@ IF (obj%isInitiated) THEN
 
   WRITE (unitNo, "( A )", iomsg=iomsg, iostat=iostat) &
    & "$PhysicalNames"
+
+#ifdef DEBUG_VER
   IF (iostat .NE. 0) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Error occured in writing format msg = '//TRIM(iomsg))
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      'Error in writing $PhysicalNames, msg = '// &
+                      TRIM(iomsg))
   END IF
+#endif
 
   WRITE (unitNo, "( A )", iomsg=iomsg, iostat=iostat) &
   & tostring(tp)
 
+#ifdef DEBUG_VER
   IF (iostat .NE. 0) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Error occured in writing format msg = '//TRIM(iomsg))
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      'Error in writing the number of groups, msg = '// &
+                      TRIM(iomsg))
   END IF
+#endif
+
   DO k = 1, tp
     WRITE (unitNo, "( A )", iomsg=iomsg, iostat=iostat) &
       & TRIM(str(obj%NSD(k), .TRUE.)) &
@@ -199,21 +220,34 @@ IF (obj%isInitiated) THEN
       & //TRIM(str(obj%Tag(k), .TRUE.)) &
       & //' "' &
       & //TRIM(obj%PhysicalName(k))//'"'
+
+#ifdef DEBUG_VER
+    IF (iostat .NE. 0) THEN
+      CALL e%RaiseError(modName//'::'//myName//' - '// &
+                        'Error in writing group '//tostring(k)// &
+                        ', msg = '//TRIM(iomsg))
+    END IF
+#endif
+
   END DO
 
-  IF (iostat .NE. 0) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Error occured in writing format msg = '//TRIM(iomsg))
-  END IF
   WRITE (unitNo, "( A )", iomsg=iomsg, iostat=iostat) &
     & "$EndPhysicalNames"
 
+#ifdef DEBUG_VER
   IF (iostat .NE. 0) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Error occured in writing format msg = '//TRIM(iomsg))
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      'Error in writing $EndPhysicalNames, msg = '// &
+                      TRIM(iomsg))
   END IF
+#endif
+
 END IF
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE pn_Write
 
 !----------------------------------------------------------------------------

@@ -27,7 +27,6 @@ USE TxtFile_Class
 USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
 PRIVATE
-CHARACTER(*), PARAMETER :: modName = "mshPhysicalNames_Class"
 INTEGER(I4B), PARAMETER :: maxStrLen = 1024
 
 !----------------------------------------------------------------------------
@@ -197,9 +196,15 @@ PUBLIC :: DEALLOCATE
 ! On `macOS` it starts at the current position. At the end of the file
 ! it closes and opens the file again, and goes on from the top.
 !
+! If the file is not open for reading, debug builds also raise an error
+! through the exception handler.
+!
 ! @note
 ! The file must be open with read access.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Release builds return `error` and raise no error
 !
 ! Examples
 !
@@ -272,15 +277,24 @@ END INTERFACE
 !
 ! The file must be open for writing. The routine does not check this.
 !
+! If writing a line fails, debug builds raise an error through the
+! exception handler. Release builds do not check this.
+!
+! Changes:
+!   - 2026-12-15: The intent of `obj` is `IN`, it was `INOUT`
+!   - 2026-12-15: Debug builds check every line of the section
+!   - 2026-12-15: Release builds raise no error if a write fails
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/Write_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/Write_test_2.F90)
 !
 ! See also: [[mshPhysicalNames_:Read]]
 
 INTERFACE
   MODULE SUBROUTINE pn_Write(obj, afile)
-    CLASS(mshPhysicalNames_), INTENT(INOUT) :: obj
+    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
     !! the physical names
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the mesh file to write to
