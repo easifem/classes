@@ -155,6 +155,15 @@ SUBROUTINE ImportVarNamesFromToml(varNames, table)
   ALLOCATE (varNames(tsize))
 
   DO ii = 1, tsize
+
+#ifdef DEBUG_VER
+    isok = strs(ii)%LEN_TRIM() <= LEN(varNames)
+    CALL AssertError1(isok, myName, &
+                      'Variable name is too long: '//strs(ii)%Chars()// &
+                      ', the limit is '//ToString(LEN(varNames))// &
+                      ' characters')
+#endif
+
     varNames(ii) = strs(ii)%Chars()
     strs(ii) = ""
   END DO
@@ -201,6 +210,14 @@ SUBROUTINE ImportFuncStrFromToml(funcStr, table)
 #ifdef DEBUG_VER
   CALL AssertError1(isok, myName, &
                     "Cannot find key "//key//" in the toml table")
+#endif
+
+#ifdef DEBUG_VER
+  isok = strs%LEN_TRIM() <= LEN(funcStr)
+  CALL AssertError1(isok, myName, &
+                    'Function string is too long: it has '// &
+                    ToString(strs%LEN_TRIM())// &
+                    ' characters, the limit is '//ToString(LEN(funcStr)))
 #endif
 
   funcStr = strs%Chars()

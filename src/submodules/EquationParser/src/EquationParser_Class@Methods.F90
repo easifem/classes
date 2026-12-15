@@ -138,6 +138,8 @@ END PROCEDURE obj_Deallocate
 MODULE PROCEDURE obj_Initiate
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
+INTEGER(I4B) :: ii
+LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: tsize
@@ -149,12 +151,31 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL obj%DEALLOCATE()
 
+#ifdef DEBUG_VER
+isok = LEN_TRIM(funcStr) <= LEN(obj%funcString)
+CALL AssertError1(isok, myName, &
+                  'Function string is too long: it has '// &
+                  ToString(LEN_TRIM(funcStr))// &
+                  ' characters, the limit is '// &
+                  ToString(LEN(obj%funcString)))
+#endif
+
 obj%funcString = funcStr
 obj%funcStringOrig = funcStr
 
 tsize = SIZE(Var)
 
 ALLOCATE (obj%variableNames(tsize))
+
+#ifdef DEBUG_VER
+DO ii = 1, tsize
+  isok = LEN_TRIM(var(ii)) <= LEN(obj%variableNames)
+  CALL AssertError1(isok, myName, &
+                    'Variable name is too long: '//TRIM(var(ii))// &
+                    ', the limit is '//ToString(LEN(obj%variableNames))// &
+                    ' characters')
+END DO
+#endif
 
 obj%variableNames(1:tsize) = var(1:tsize)
 

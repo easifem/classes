@@ -255,17 +255,24 @@ END INTERFACE
 !
 ! @warning
 ! A name has at most `TypeUserFunctionOpt%maxVarLen` characters.
+! The function string has at most `TypeUserFunctionOpt%maxlen`
+! characters. Trailing blanks do not count.
+!
+! A debug build (`DEBUG_VER`) raises an error for longer input. A
+! release build cuts it without a message.
 ! @endwarning
 !
 ! Changes:
 !   - 2026-12-15: Chains of powers group from right to left
 !   - 2026-12-15: A sign may follow an operator without brackets
 !   - 2026-12-15: A variable name may start with a function name
+!   - 2026-12-15: Input that is too long raises an error in debug builds
 !
 ! Examples
 !
 ! - [test 1](|classes|EquationParser/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|EquationParser/examples/Initiate_test_2.F90)
+! - [test 3](|classes|EquationParser/examples/Initiate_test_3.F90)
 !
 ! See also: [[EquationParser_:Parse]], [[EquationParser_:Evaluate]]
 
@@ -650,6 +657,8 @@ END INTERFACE
 !
 ! @note
 ! In debug builds, a missing `vars` or `expression` key raises an error.
+! A name or an expression that is too long also raises an error.
+! [[EquationParser_:Initiate]] gives the limits.
 ! @endnote
 !
 ! @warning
@@ -658,9 +667,13 @@ END INTERFACE
 ! never set, so the routine may read it as true. The tests use one name.
 ! @endwarning
 !
+! Changes:
+!   - 2026-12-15: Input that is too long raises an error in debug builds
+!
 ! Examples
 !
 ! - [test 1](|classes|EquationParser/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|EquationParser/examples/ImportFromToml_test_3.F90)
 !
 ! See also: [[EquationParser_:Initiate]]
 
