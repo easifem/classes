@@ -101,31 +101,25 @@ SELECT CASE (obj%DataStructureType)
 CASE (VTK_RectilinearGrid, VTK_StructuredGrid, VTK_ImageData)
   attrNames(1) = "WholeExtent"
   attrValues(1) = &
-    & '"'// &
     & str(obj%WholeExtent(1), .TRUE.)//CHAR_SPACE// &
     & str(obj%WholeExtent(2), .TRUE.)//CHAR_SPACE// &
     & str(obj%WholeExtent(3), .TRUE.)//CHAR_SPACE// &
     & str(obj%WholeExtent(4), .TRUE.)//CHAR_SPACE// &
     & str(obj%WholeExtent(5), .TRUE.)//CHAR_SPACE// &
-    & str(obj%WholeExtent(6), .TRUE.)// &
-    & '"'
+    & str(obj%WholeExtent(6), .TRUE.)
   tattr = 1
 
   IF (obj%DataStructureType .EQ. VTK_ImageData) THEN
     attrNames(2) = "Origin"
     attrNames(3) = "Spacing"
     attrValues(2) = &
-    & '"'// &
     & str(obj%Origin(1), .TRUE.)//CHAR_SPACE// &
     & str(obj%Origin(2), .TRUE.)//CHAR_SPACE// &
-    & str(obj%Origin(3), .TRUE.)//CHAR_SPACE// &
-    & '"'
+    & str(obj%Origin(3), .TRUE.)//CHAR_SPACE
     attrValues(3) = &
-    & '"'// &
     & str(obj%SPACING(1), .TRUE.)//CHAR_SPACE// &
     & str(obj%SPACING(2), .TRUE.)//CHAR_SPACE// &
-    & str(obj%SPACING(3), .TRUE.)//CHAR_SPACE// &
-    & '"'
+    & str(obj%SPACING(3), .TRUE.)//CHAR_SPACE
     tattr = 3
   END IF
 
@@ -133,24 +127,22 @@ CASE (VTK_RectilinearGrid, VTK_StructuredGrid, VTK_ImageData)
 CASE (PARALLEL_VTK_RectilinearGrid, PARALLEL_VTK_StructuredGrid)
   attrNames(1) = "WholeExtent"
   attrValues(1) = &
-    & '"'// &
     & str(obj%WholeExtent(1), .TRUE.)//CHAR_SPACE// &
     & str(obj%WholeExtent(2), .TRUE.)//CHAR_SPACE// &
     & str(obj%WholeExtent(3), .TRUE.)//CHAR_SPACE// &
     & str(obj%WholeExtent(4), .TRUE.)//CHAR_SPACE// &
     & str(obj%WholeExtent(5), .TRUE.)//CHAR_SPACE// &
-    & str(obj%WholeExtent(6), .TRUE.)// &
-    & '"'
+    & str(obj%WholeExtent(6), .TRUE.)
   tattr = 1
 
   attrNames(2) = "GhostLevel"
-  attrValues(2) = '"#"'
+  attrValues(2) = '#'
   tattr = 2
 
 ! Parallel unstructured
 CASE (PARALLEL_VTK_UnstructuredGrid)
   attrNames(1) = "GhostLevel"
-  attrValues(1) = '"#"'
+  attrValues(1) = '#'
   tattr = 1
 END SELECT
 
@@ -183,17 +175,17 @@ CASE (PARALLEL_VTK_RectilinearGrid)
   CALL obj%WriteSelfClosingTag( &
     & name=String('PDataArray'), &
     & attrNames=[String('type')], &
-    & attrValues=[String('"'//TRIM(meshDataFormat)//'"')])
+    & attrValues=[String(TRIM(meshDataFormat))])
 
   CALL obj%WriteSelfClosingTag( &
     & name=String('PDataArray'), &
     & attrNames=[String('type')], &
-    & attrValues=[String('"'//TRIM(meshDataFormat)//'"')])
+    & attrValues=[String(TRIM(meshDataFormat))])
 
   CALL obj%WriteSelfClosingTag( &
     & name=String('PDataArray'), &
     & attrNames=[String('type')], &
-    & attrValues=[String('"'//TRIM(meshDataFormat)//'"')])
+    & attrValues=[String(TRIM(meshDataFormat))])
 
   CALL obj%WriteEndTag(name=String('PCoordinates'))
 
@@ -212,8 +204,8 @@ CASE (PARALLEL_VTK_StructuredGrid, PARALLEL_VTK_UnstructuredGrid)
     & name=String('PDataArray'), &
     & attrNames=[String('type'), String('NumberOfComponents'), &
     & String('Name')], &
-    & attrValues=[String('"'//TRIM(meshDataFormat)//'"'), &
-    & String('"3"'), String('"Points"')])
+    & attrValues=[String(TRIM(meshDataFormat)), &
+    & String('3'), String('Points')])
   CALL obj%WriteEndTag(name=String('PPoints'))
 END SELECT
 

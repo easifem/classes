@@ -62,7 +62,7 @@ TYPE, EXTENDS(AbstractFile_) :: XMLFile_
   REAL(DFP) :: version = 1.0_DFP
     !! The XML version
   CHARACTER(32) :: encoding = 'UTF-8'
-    !! The XML file encoding
+    !! The encoding name in the XML declaration: `UTF-8` or `US-ASCII`
   TYPE(String) :: style_sheet
     !! Link to the XSL style sheet; written by `Export` when not empty
   LOGICAL(LGT) :: standalone = .FALSE.
@@ -164,15 +164,23 @@ END INTERFACE
 ! If `delete` is `.TRUE.`, it deletes the file from the disk instead.
 ! After the call, the object is no longer initiated.
 !
+! If the object is not initiated, the routine resets the settings too.
+! In this case it does not touch any file.
+!
 ! @warning
 ! Any value of `delete` other than `.TRUE.` keeps the file.
 ! With `delete` set to `.TRUE.`, you lose the file.
 ! @endwarning
 !
+! Changes:
+!   - 2026-12-15: resets `standalone` and `style_sheet` too
+!   - 2026-12-15: resets an object that is not initiated
+!
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/Deallocate_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/Deallocate_test_2.F90)
+! - [test 3](|classes|XMLFile/examples/Deallocate_test_3.F90)
 !
 ! See also: [[xmlFile_Close]], [[xmlFile_Delete]]
 
@@ -218,8 +226,8 @@ END INTERFACE
 ! Call `Initiate` first. The routine raises an error if you did not,
 ! or if the file is already open.
 !
-! The routine opens a sequential, formatted file. The access follows
-! the mode given to `Initiate`.
+! The routine opens a sequential, formatted file with `UTF-8` encoding.
+! The access follows the mode given to `Initiate`.
 !
 ! 1. If the file is not new, it must exist.
 ! 2. If the file is new and may be overwritten, the routine creates it
@@ -341,25 +349,26 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Prints the state and the content of the XML file object.
 !
-! If the object is not initiated, the routine prints that fact alone.
+! The first line holds `msg` and tells whether the object is initiated.
+! If it is not, the routine prints nothing else.
 ! Otherwise it prints the file name, the path, the access flags, the
 ! XML settings and the tag tree below `root`.
 !
-! @note
-! The argument `msg` is not printed at present.
-! @endnote
+! Changes:
+!   - 2026-12-15: prints `msg` at the start of the first line
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/Display_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/Display_test_2.F90)
+! - [test 3](|classes|XMLFile/examples/Display_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_Display(obj, msg, unitNo)
     CLASS(XMLFile_), INTENT(IN) :: obj
     !! the XML file object
     CHARACTER(*), INTENT(IN) :: msg
-    !! message; not used at present
+    !! text printed at the start of the first line
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
     !! unit number to print to; default is the screen
   END SUBROUTINE xmlFile_Display
@@ -380,18 +389,40 @@ END INTERFACE
 ! 2. If the file is not open, it opens it.
 ! 3. It reads the XML declaration.
 ! 4. It parses the tags and builds the tree under `root`.
+! 5. It closes the file.
+!
+! If the object is already initiated, the routine reads the file given to
+! `Initiate`. In this case `filename` is not needed. If it is present, it
+! must be the same text as the name given to `Initiate`.
 !
 ! The routine raises an error if the file has no read access, or if the
 ! numbers of `<` and `>` characters differ.
 !
-! @note
-! If the object is already initiated, `filename` is not used. The
-! routine reads the file given to `Initiate`.
-! @endnote
+! In a debug build the routine also raises an error in these cases. It
+! then reads nothing and changes no file.
+!
+! - The object is not initiated and `filename` is absent.
+! - The object is initiated with another file name.
+! - The object has the mode `"NEW"` and the file is not open. Opening it
+!   would empty the file.
+!
+! Classes that extend `XMLFile_` can call this routine too. It closes the
+! file without calling their own `Close`, so it writes no end tags.
+!
+! Changes:
+!   - 2026-12-15: works for the classes that extend `XMLFile_`
+!   - 2026-12-15: `filename` is optional, and a debug build checks it
+!   - 2026-12-15: removes blanks and line endings around the content
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/Import_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/Import_test_2.F90)
+! - [test 3](|classes|XMLFile/examples/Import_test_3.F90)
+! - [test 4](|classes|XMLFile/examples/Import_test_4.F90)
+! - [test 5](|classes|XMLFile/examples/Import_test_5.F90)
+! - [test 6](|classes|XMLFile/examples/Import_test_6.F90)
+!   with an exported file
 !
 ! See also: [[xmlFile_Export]], [[xmlFile_Initiate]]
 
@@ -399,8 +430,8 @@ INTERFACE
   MODULE SUBROUTINE xmlFile_Import(obj, filename)
     CLASS(xmlFile_), INTENT(INOUT) :: obj
     !! the XML file object
-    CHARACTER(*), INTENT(IN) :: filename
-    !! full name of the file; read when `obj` is not initiated
+    CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! full name of the file; required when `obj` is not initiated
   END SUBROUTINE xmlFile_Import
 END INTERFACE
 
@@ -432,14 +463,20 @@ END INTERFACE
 ! - An attribute is unknown, or the number of attributes is wrong.
 !
 ! @note
-! The file must be open. Suppose the encoding in the declaration differs
-! from the encoding of the open file. Then the routine closes the file
-! and opens it again.
+! The file must be open, and it stays open. [[xmlFile_Open]] reads every
+! file as `UTF-8`. This also works for `US-ASCII`, which is a subset of
+! `UTF-8`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: accepts `US-ASCII` files and never reopens the file
+!   - 2026-12-15: reads a first tag of any length correctly
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/ParseXMLDeclaration_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/ParseXMLDeclaration_test_2.F90)
+! - [test 3](|classes|XMLFile/examples/ParseXMLDeclaration_test_3.F90)
 !
 ! See also: [[xmlFile_Import]], [[xmlFile_Export]]
 

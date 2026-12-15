@@ -20,7 +20,7 @@ CALL e%SetQuietMode(math%yes)
 CALL obj%SetName(String("Piece"))
 CALL obj%SetAttributes( &
   names=[String("NumberOfPoints"), String("NumberOfCells")], &
-  values=[String('"4"'), String('"1"')])
+  values=[String("4"), String("1")])
 
 ! Test 1: both attributes are stored in order
 BLOCK

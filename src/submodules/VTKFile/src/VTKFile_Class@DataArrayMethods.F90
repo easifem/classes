@@ -86,13 +86,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 names(1) = 'type'
-values(1) = '"'//dataType//'"'
+values(1) = dataType
 names(2) = 'NumberOfComponents'
-values(2) = '"'//str(numberOfComponents, .TRUE.)//'"'
+values(2) = str(numberOfComponents, .TRUE.)
 names(3) = 'Name'
-values(3) = '"'//name//'"'
+values(3) = name
 names(4) = 'format'
-values(4) = '"'//TRIM(dataFormatName(obj%dataFormat))//'"'
+values(4) = TRIM(dataFormatName(obj%dataFormat))
 
 abool = INPUT(default=.FALSE., option=isTuples)
 IF (abool) names(2) = 'NumberOfTuples'
@@ -102,7 +102,7 @@ abool = INPUT(Default=.FALSE., option=isOffset)
 IF (abool) THEN
   n = 5
   names(5) = "offset"
-  values(5) = '"'//str(obj%offset, .TRUE.)//'"'
+  values(5) = str(obj%offset, .TRUE.)
   astr = 'DataArray'
   CALL obj%WriteSelfClosingTag( &
     name=astr, attrNames=names(1:n), attrValues=values(1:n))

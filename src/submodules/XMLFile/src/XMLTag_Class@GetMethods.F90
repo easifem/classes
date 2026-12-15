@@ -28,6 +28,7 @@ MODULE PROCEDURE getTagName
   CHARACTER( LEN = * ), PARAMETER :: myName="getTagName"
   CHARACTER( LEN=3 ) :: xml
   INTEGER( I4B ) :: nchar,istp,inamechar,i,charval,istt
+  INTEGER(I4B) :: nend
   !> main program
   tagname=''
   nchar=SIZE(chars)
@@ -35,6 +36,9 @@ MODULE PROCEDURE getTagName
     istt=2
     IF(chars(2) .EQ. CHAR_FSLASH) istt=3
       !! This is an endtag
+    ! The name ends before ">", or before "/>" in an empty element
+    nend=nchar-1
+    IF(istt .EQ. 2 .AND. chars(nend) .EQ. CHAR_FSLASH) nend=nend-1
     inamechar=IACHAR(chars(istt))
     IF(inamechar .EQ. 58 .OR. inamechar .EQ. 95 .OR. &
         (64 < inamechar .AND. inamechar < 91) .OR. &
@@ -48,19 +52,19 @@ MODULE PROCEDURE getTagName
           CALL e%raiseError(modName//'::'//myName// " - "// &
             & ' Names cannot start with XML')
           ierr=-4
-          istp=-1
-          nchar=1 !Skip executing the loop
-        ENDIF
+          RETURN
+        END IF
       ENDIF
       istp=0
-      DO i=istt,nchar-1
+      DO i=istt,nend
         IF(ANY(chars(i) .EQ. [CHAR_LF,CHAR_CR,CHAR_SPACE,CHAR_TAB] )) THEN
           istp=i-1
           EXIT
         ENDIF
         charval=IACHAR(chars(i))
-        !Check that the character is valid in a name
-        IF(.NOT.(charval .EQ. 45 .OR. charval .EQ. 96 .OR. &
+        !Check that the character is valid in a name:
+        !"-" (45), "." (46), "_" (95), letters, digits and ":" (58)
+        IF(.NOT.(charval .EQ. 45 .OR. charval .EQ. 46 .OR. &
           & charval .EQ. 95 .OR. &
           & (64 .LT. charval .AND. charval .LT. 91) .OR. &
           & (96 .LT. charval .AND. charval .LT. 123) .OR. &
@@ -69,7 +73,7 @@ MODULE PROCEDURE getTagName
           EXIT
         ENDIF
       END DO
-      IF(istp .EQ. 0) istp=nchar-1
+      IF(istp .EQ. 0) istp=nend
       IF(istp .GT. 0) THEN
         CALL ConvertCharArrayToStr(chars=chars(istt:istp), strobj=tagname)
         ierr=0
@@ -111,9 +115,11 @@ MODULE PROCEDURE parseTagAttributes
   CHARACTER( LEN = * ), PARAMETER :: myName="parseTagAttributes"
   CHARACTER( LEN=1 ) :: quote
   CHARACTER( LEN=LEN(chars) ) :: startTag
-  INTEGER( I4B ) :: ic,i,nchars,namestt,valstt,valstp,bs_i
-  INTEGER( I4B ), ALLOCATABLE :: anchorLoc(:)
-  LOGICAL( LGT ) :: word_encountered
+  CHARACTER(LEN=*), PARAMETER :: blanks = &
+    CHAR_SPACE//CHAR_TAB//CHAR_LF//CHAR_CR
+  INTEGER(I4B) :: ic,i,nchars,ieq,namestt,namestp,valstt,valstp
+  INTEGER(I4B), ALLOCATABLE :: loc(:,:)
+    !! first and last position of each name (rows 1, 2) and value (3, 4)
   !Initialize return arguments
   ierr=0
   tAttributes=0
@@ -127,84 +133,60 @@ MODULE PROCEDURE parseTagAttributes
   IF(startTag(1:1) .EQ. '<' .AND. startTag(nchars:nchars) .EQ. '>') THEN
     !Make sure this is not an end tag or comment
     IF(startTag(1:2) .NE. '<!') THEN
-      !Count the number of attributes (count the number of '=' characters)
-      DO ic=2,nchars
-        IF(startTag(ic:ic) .EQ. '=') THEN
-          tAttributes=tAttributes+1
-          !Check to make sure occurrence of '=' is not in '.EQ.'
-          IF(startTag(ic-1:ic-1) .EQ. '=') THEN
-            ierr=-2
-            tAttributes=0
-            EXIT
-          ENDIF
-        ENDIF
-      ENDDO
-      IF(ierr .NE. -2) THEN
-        !Allocate the return arguments
+      !Scan the tag once, one attribute per step. Each step starts after
+      !the closing quote of the previous value, so a '=' inside a value is
+      !never taken as a new attribute. The last character is '>', so the
+      !positions after a '=' or a quote stay inside the tag.
+      ALLOCATE(loc(4,nchars))
+      ic=2
+      scanTag: DO
+        ieq=INDEX(startTag(ic:nchars),'=')
+        IF(ieq .EQ. 0) EXIT scanTag
+        ieq=ieq+ic-1
+        IF(startTag(ieq+1:ieq+1) .EQ. '=') THEN
+          ierr=-2
+          EXIT scanTag
+        END IF
+
+        !The name is the last word before '='. A blank must precede it, and
+        !that blank must come after the previous value.
+        namestp=VERIFY(startTag(1:ieq-1),blanks,.TRUE.)
+        namestt=SCAN(startTag(1:namestp),blanks,.TRUE.)+1
+        IF(namestt .LE. ic) THEN
+          ierr=-3
+          EXIT scanTag
+        END IF
+
+        !The value is between two equal quotes; blanks may precede it
+        valstt=VERIFY(startTag(ieq+1:nchars),blanks)+ieq
+        quote=startTag(valstt:valstt)
+        IF(quote .NE. '"' .AND. quote .NE. "'") THEN
+          ierr=-4
+          EXIT scanTag
+        END IF
+        valstp=INDEX(startTag(valstt+1:nchars),quote)
+        IF(valstp .EQ. 0) THEN
+          ierr=-4
+          EXIT scanTag
+        END IF
+        valstp=valstp+valstt
+
+        tAttributes=tAttributes+1
+        loc(:,tAttributes)=[namestt,namestp,valstt+1,valstp-1]
+        ic=valstp+1
+      END DO scanTag
+
+      IF(ierr .NE. 0) THEN
+        tAttributes=0
+      ELSE
         ALLOCATE(attrNames(tAttributes))
         ALLOCATE(attrValues(tAttributes))
-        ALLOCATE(anchorLoc(tAttributes))
-        !Get the locations of the '=' characters.
-        tAttributes=0
-
-        DO ic=2,nchars
-          IF(startTag(ic:ic) .EQ. '=') THEN
-            tAttributes=tAttributes+1
-            anchorLoc(tAttributes)=ic
-          ENDIF
-        ENDDO
-      ENDIF
-      !Get the names (names precede the '=' character with possible whitespace preceeding '=')
-      !attribute names cannot contain whitespace, must be unique and preceded
-      !by whitespace
-      DO i=1,tAttributes
-        ! March backwards from anchorLoc(i) through char array if whitespace preceeds the '='
-        IF(startTag(anchorLoc(i)-1:anchorLoc(i)-1) .EQ. ' ') THEN
-          ! march through word string backwards until whitespace is encountered
-          word_encountered=.FALSE.
-          DO bs_i=anchorLoc(i)-2,1,-1
-            IF(startTag(bs_i:bs_i) /= ' ' .AND. .NOT. word_encountered) word_encountered=.TRUE.
-            IF(startTag(bs_i:bs_i) .EQ. ' ' .AND. word_encountered) THEN
-              namestt=bs_i
-              EXIT
-            ENDIF
-            IF(bs_i.EQ.1) ierr=-3
-          ENDDO
-        ELSE
-          ! CHAR(9) .EQ. TAB, CHAR(10) .EQ. Newline, CHAR(13) .EQ. Carriage return
-          ! SCAN(...,TRUE) returns rightmost position
-          namestt=SCAN(startTag(1:anchorLoc(i)),' '//CHAR(9)//CHAR(10)//CHAR(13),.TRUE.)
-        ENDIF
-        IF(0 < namestt .AND. namestt < anchorLoc(i)) THEN
-          attrNames(i)=startTag(namestt+1:anchorLoc(i)-1)
-        ELSE
-          ierr=-3
-        ENDIF
-      ENDDO
-
-      !Get the values
-      DO i=1,tAttributes
-        valstt=anchorLoc(i)+1
-        ! In case of whitespace following '='
-        IF(startTag(valstt:valstt).EQ.' ') THEN
-          ! march forward until quote is encountered
-          DO bs_i=anchorLoc(i)+1,nchars
-            IF(startTag(bs_i:bs_i) .EQ. '"') THEN
-              valstt=bs_i
-              EXIT
-            ENDIF
-            IF(bs_i.EQ.nchars) ierr=-4
-          ENDDO
-        ENDIF
-        quote=startTag(valstt:valstt)
-        valstp=INDEX(startTag(valstt+1:nchars),quote)+valstt
-        IF(valstt < valstp) THEN
-          attrValues(i)=startTag(valstt+1:valstp-1)
-        ELSE
-          ierr=-4
-        ENDIF
-      ENDDO
-    ENDIF
+        DO i=1,tAttributes
+          attrNames(i)=startTag(loc(1,i):loc(2,i))
+          attrValues(i)=startTag(loc(3,i):loc(4,i))
+        END DO
+      END IF
+    END IF
   ELSE
     ierr=-1
   ENDIF
@@ -352,8 +334,8 @@ MODULE PROCEDURE xmlTag_StartTag
   INTEGER( I4B ) :: ii
   ans = '<' // TRIM( obj%name )
   DO ii = 1, obj%tAttributes
-    ans = ans // CHAR_SPACE // TRIM( obj%attrNames( ii ) ) // "=" // &
-      & TRIM( obj%attrValues( ii ) )
+    ans = ans//CHAR_SPACE//TRIM(obj%attrNames(ii))//'="'// &
+      & obj%attrValues(ii)%chars()//'"'
   END DO
   ans = ans // '>'
   IF( PRESENT(isIndented) ) THEN
@@ -381,8 +363,8 @@ MODULE PROCEDURE xmlTag_SelfClosingTag
   INTEGER( I4B ) :: ii
   ans = '<' // TRIM( obj%name )
   DO ii = 1, obj%tAttributes
-    ans = ans // CHAR_SPACE // TRIM( obj%attrNames( ii ) ) // "=" // &
-      & TRIM( obj%attrValues( ii ) )
+    ans = ans//CHAR_SPACE//TRIM(obj%attrNames(ii))//'="'// &
+      & obj%attrValues(ii)%chars()//'"'
   END DO
   ans = ans//'/>'
   if (present(isIndented)) then
@@ -405,7 +387,8 @@ MODULE PROCEDURE xmlTag_Stringify
   onlyStart0 = INPUT( option=onlyStart, default=.FALSE.)
   onlyContent0 = INPUT( option=onlyContent, default=.FALSE.)
   onlyEnd0 = INPUT( option=onlyEnd, default=.FALSE.)
-  !>
+  !> ans must be allocated in every branch
+  ans = ''
   IF( onlyStart0 ) THEN
     ans = obj%StartTag(isIndented=isIndented)
   ELSE IF( onlyContent0 ) THEN
@@ -419,7 +402,6 @@ MODULE PROCEDURE xmlTag_Stringify
   ELSE IF( onlyEnd0 ) THEN
     ans = obj%EndTag(isIndented=isIndented)
   ELSE
-    ans = ''
     IF( LEN_TRIM( obj%name ) .NE. 0 ) THEN
       IF( obj%isSelfClosing ) then
         ans = obj%SelfClosingTag( isIndented=isIndented )

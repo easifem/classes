@@ -58,8 +58,8 @@ INTEGER(I4B), PUBLIC :: DECLARATION_TAG = 6
 ! the number of attributes.
 !
 ! @note
-! `parent` and `children` are pointers. The tag does not own the
-! memory they point to, except when `Initiate` allocates the children.
+! `parent` and `children` are pointers. The tag owns its children and
+! frees them in `Deallocate`. It does not own its parent.
 ! @endnote
 !
 ! Examples
@@ -156,22 +156,30 @@ PUBLIC :: XMLTagPointer_
 ! 1. If the tag has children, the routine calls itself for each child.
 !    It sets the `parent` of each child to this tag.
 ! 2. If the tag has no children, the text between the start tag and the
-!    end tag becomes the `content`.
+!    end tag becomes the `content`. The routine removes the blanks, tabs
+!    and line endings around the text. It keeps those inside the text.
 !
 ! The routine raises an error in three cases.
 !
 ! - The tag kinds do not fit.
-! - The start and end names differ.
+! - The start and end names differ, or one of them is not valid.
 ! - The routine cannot read the attributes.
+!
+! Changes:
+!   - 2026-12-15: removed the unused argument `lines`
+!   - 2026-12-15: removes blanks and line endings around the content
 !
 ! Examples
 !
 ! - [test 2](|classes|XMLFile/examples/Initiate_test_2.F90)
+! - [test 3](|classes|XMLFile/examples/Initiate_test_3.F90)
+! - [test 4](|classes|XMLFile/examples/Initiate_test_4.F90)
+!   with blanks around the content
 !
 ! See also: [[xmlTag_set]], [[xmlTag_Deallocate]]
 
 INTERFACE
-  MODULE RECURSIVE SUBROUTINE xmlTag_Initiate(obj, cachedFile, iTag, lines, &
+  MODULE RECURSIVE SUBROUTINE xmlTag_Initiate(obj, cachedFile, iTag, &
     & tagStart, tagEnd)
     CLASS(XMLTag_), TARGET, INTENT(INOUT) :: obj
     !! the tag to build
@@ -181,9 +189,6 @@ INTERFACE
     !! position and kind of each tag in `cachedFile`. For tag `k`,
     !! `iTag(1, k)` is the start, `iTag(2, k)` is the end and
     !! `iTag(3, k)` is the kind, such as `START_TAG` or `END_TAG`
-    INTEGER(I4B), INTENT(IN) :: lines(:)
-    !! the positions of the line endings in `cachedFile`; not used at
-    !! present
     INTEGER(I4B), INTENT(IN) :: tagStart
     !! index in `iTag` of the first tag of this element
     INTEGER(I4B), INTENT(IN) :: tagEnd
@@ -203,18 +208,18 @@ END INTERFACE
 ! Arguments that are absent leave the tag as it is.
 !
 ! 1. `name` sets the tag name.
-! 2. `attrName` and `attrValue` add one attribute. Give both.
-! 3. `attrNames` and `attrValues` add several attributes. Give both.
+! 2. `attrName` and `attrValue` set one attribute. Give both.
+! 3. `attrNames` and `attrValues` set several attributes. Give both.
 ! 4. `parent` sets the parent tag.
-! 5. `children` replaces the child tags. The routine frees the old
-!    children first.
+! 5. `children` replaces the child tags. The tag stores a copy of them,
+!    and the routine frees the old children.
 ! 6. `indent` sets the indent.
 ! 7. `isSelfClosing` sets the self-closing flag.
 ! 8. `content` sets the text content.
 !
 ! @note
-! The routine stores attribute values as given. Include the quotes in
-! the value, for example `String('"4"')`.
+! Give attribute values without quotes, for example `String("4")`. The
+! routines that write a tag add the quotes.
 ! @endnote
 !
 ! @note
@@ -241,15 +246,16 @@ INTERFACE
     TYPE(String), OPTIONAL, INTENT(IN) :: attrName
     !! the name of one attribute; use with `attrValue`
     TYPE(String), OPTIONAL, INTENT(IN) :: attrValue
-    !! the value of one attribute, with its quotes; use with `attrName`
+    !! the value of one attribute, without quotes; use with `attrName`
     TYPE(String), OPTIONAL, INTENT(IN) :: attrNames(:)
     !! the names of several attributes; use with `attrValues`
     TYPE(String), OPTIONAL, INTENT(IN) :: attrValues(:)
-    !! the values of several attributes, `SIZE(attrValues) = SIZE(attrNames)`
+    !! the values of several attributes, without quotes,
+    !! `SIZE(attrValues) = SIZE(attrNames)`
     TYPE(XMLTag_), OPTIONAL, TARGET, INTENT(INOUT) :: parent
     !! the parent tag
-    TYPE(XMLTag_), OPTIONAL, TARGET, INTENT(INOUT) :: children(:)
-    !! the child tags; the tag points to them and does not copy them
+    TYPE(XMLTag_), OPTIONAL, INTENT(IN) :: children(:)
+    !! the child tags; the tag stores a copy of them
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: indent
     !! the indent of the tag
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isSelfClosing
@@ -272,11 +278,10 @@ END INTERFACE
 ! It calls itself for each child tag, then frees the children.
 ! It sets the number of attributes to zero and nullifies `parent`.
 !
-! @warning
-! The routine deallocates the `children` array. Do not use it on a tag
-! whose `children` point to an array you own, for example one set by
-! [[xmlTag_set]]. Nullify those pointers first.
-! @endwarning
+! @note
+! The tag owns its children. An array given to [[xmlTag_setChildren]] or
+! [[xmlTag_set]] is not freed, because the tag holds a copy of it.
+! @endnote
 !
 ! Examples
 !
@@ -321,21 +326,28 @@ END INTERFACE
 !
 ! This routine reads the name from a start tag, an end tag or an empty
 ! element tag. The text `chars` must begin with `<` and end with `>`.
-! The name stops at the first blank, tab or line ending.
+! The name stops at the first blank, tab or line ending. Otherwise it
+! stops at the closing `>` or `/>`.
 !
 ! A name must start with a letter, `_` or `:`. It may hold letters,
-! digits and some punctuation. The routine raises an error if the text
-! is not a tag or the name is not valid. It then returns an empty
-! `tagname` and a negative `ierr`.
+! digits, `-`, `.`, `_` and `:`. It must not start with `xml`, in upper
+! or lower case. The routine raises an error if the text is not a tag or
+! the name is not valid. It then returns an empty `tagname` and a
+! negative `ierr`.
 !
 ! This routine comes from the Futility library, file `FileType_XML.F90`:
 ! https://github.com/CASL/Futility/blob/master/src/FileType_XML.F90
 !
-! @note
-! The check for names that start with `xml` sets `ierr` to -4 at first,
-! but the routine then overwrites it with -3. A name that starts with
-! `xml` therefore returns `ierr = -3`.
-! @endnote
+! Changes:
+!   - 2026-12-15: accepts an empty element without a blank: `<a/>`
+!   - 2026-12-15: accepts `.` in a name and rejects a backtick
+!   - 2026-12-15: returns -4 for a name that starts with `xml`
+!
+! Examples
+!
+! - [test 3](|classes|XMLFile/examples/Import_test_3.F90), through `Import`
+! - [test 5](|classes|XMLFile/examples/Import_test_5.F90), through `Import`
+! - [test 3](|classes|XMLFile/examples/Initiate_test_3.F90), `Initiate`
 !
 ! See also: [[ConvertCharArrayToStr]]
 
@@ -351,7 +363,7 @@ INTERFACE
     !! -1: `chars` is not a tag.
     !! -2: illegal first character of the name.
     !! -3: illegal character in the name.
-    !! -4: the name starts with "xml"; not returned at present.
+    !! -4: the name starts with "xml".
   END SUBROUTINE getTagName
 END INTERFACE
 
@@ -393,16 +405,25 @@ PUBLIC :: ConvertCharArrayToStr
 !
 ! This routine reads the attributes from the text of one start tag or
 ! empty element tag. The text must begin with `<` and end with `>`.
-! It counts the attributes by counting the `=` signs.
+! A value must be in single or double quotes. It may contain `=` and
+! the other kind of quote.
 !
 ! The routine allocates `attrNames` and `attrValues`. It stores the
 ! values without their quotes. The text may have blanks around `=`.
 !
-! If an error occurs, `ierr` is not zero. Then do not use the results.
+! If an error occurs, `ierr` is not zero. Then `tAttributes` is zero,
+! and the routine does not allocate `attrNames` and `attrValues`.
+!
+! Changes:
+!
+!   - 2026-12-15: accepts `=` inside a value
+!   - 2026-12-15: accepts a blank between `=` and a single quote
+!   - 2026-12-15: returns no attributes if an error occurs
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/ParseTagAttributes_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/ParseTagAttributes_test_2.F90)
 !
 ! See also: [[getTagName]]
 
@@ -421,7 +442,7 @@ INTERFACE
     !! error code
     !!  0: no error.
     !! -1: `chars` does not start with `<` and end with `>`.
-    !! -2: the text holds `==`.
+    !! -2: the text holds `==` outside a value.
     !! -3: bad attribute name.
     !! -4: bad attribute value.
   END SUBROUTINE parseTagAttributes
@@ -722,7 +743,7 @@ INTERFACE
     TYPE(String), INTENT(IN) :: name
     !! the attribute name to look for
     TYPE(String), INTENT(INOUT) :: value
-    !! the attribute value, with its quotes as stored
+    !! the attribute value as stored, without quotes
   END SUBROUTINE xmlTag_getAttributeValue
 END INTERFACE
 
@@ -817,21 +838,25 @@ END INTERFACE
 ! date: 2021-09-08
 ! summary: Sets the child tags of a tag.
 !
-! 1. If `obj` already has children, the routine frees them.
-! 2. If `children` is not empty, `obj%children` points at it.
-! 3. Each child gets `obj` as its parent.
+! 1. The routine copies `children`, with all the tags below them.
+! 2. If `obj` already has children, the routine frees them.
+! 3. The copies become the children of `obj`.
+! 4. Each copy gets `obj` as its parent.
 !
-! The routine does not copy `children`. If `children` is empty, `obj`
-! has no children afterwards, because step 1 has already freed them.
+! If `children` is empty, `obj` has no children afterwards.
 !
-! @warning
-! Step 1 deallocates the old `children` array. Do not call this routine
-! on a tag whose `children` point to an array you own.
-! @endwarning
+! @note
+! `obj` owns the copies, and `Deallocate` frees them. You still own
+! `children`. A later change to `children` does not change `obj`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: copies `children` instead of pointing to them
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/SetChildren_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/SetChildren_test_2.F90)
 !
 ! See also: [[xmlTag_hasChildren]], [[xmlTag_setParent]]
 
@@ -839,9 +864,8 @@ INTERFACE
   MODULE SUBROUTINE xmlTag_setChildren(obj, children)
     CLASS(XMLTag_), TARGET, INTENT(INOUT) :: obj
     !! the tag whose children to set
-    TYPE(XMLTag_), TARGET, INTENT(INOUT) :: children(:)
-    !! the child tags; `obj` points to them
-    !! and does not copy them
+    TYPE(XMLTag_), INTENT(IN) :: children(:)
+    !! the child tags; `obj` stores a copy of them
   END SUBROUTINE xmlTag_setChildren
 END INTERFACE
 
@@ -851,19 +875,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-09-08
-! summary: Adds one attribute, a name and a value, to a tag.
+! summary: Sets one attribute, a name and a value, of a tag.
 !
-! The routine appends the pair to the attributes of `obj`. It stores
-! `value` as given, so include the quotes in it.
+! If the tag has an attribute with this `name`, the routine changes its
+! value. Otherwise it appends the pair to the attributes of `obj`. Give
+! `value` without quotes. The routines that write a tag add them.
 !
-! @note
-! If an attribute with this `name` exists, the routine changes its value
-! and also appends the pair again. The tag then holds the name twice.
-! @endnote
+! Changes:
+!   - 2026-12-15: an existing name is no longer added a second time
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/SetAttribute_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/SetAttribute_test_2.F90)
 !
 ! See also: [[xmlTag_setAttributes]], [[xmlTag_getAttributeValue]]
 
@@ -874,7 +898,7 @@ INTERFACE
     TYPE(String), INTENT(IN) :: name
     !! the attribute name
     TYPE(String), INTENT(IN) :: value
-    !! the attribute value, with its quotes
+    !! the attribute value, without quotes
   END SUBROUTINE xmlTag_setAttribute
 END INTERFACE
 
@@ -884,10 +908,11 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-09-08
-! summary: Adds several attributes, names and values, to a tag.
+! summary: Sets several attributes, names and values, of a tag.
 !
-! The routine calls `setAttribute` once for each name, in order.
-! It stores each value as given, so include the quotes in it.
+! The routine calls `setAttribute` once for each name, in order. A name
+! that the tag already has gets the new value.
+! Give each value without quotes. The routines that write a tag add them.
 !
 ! @note
 ! `values` must have at least as many entries as `names`.
@@ -906,7 +931,7 @@ INTERFACE
     TYPE(String), INTENT(IN) :: names(:)
     !! the attribute names
     TYPE(String), INTENT(IN) :: values(:)
-    !! the attribute values, with their quotes; `values(i)` belongs to
+    !! the attribute values, without quotes; `values(i)` belongs to
     !! `names(i)`
   END SUBROUTINE xmlTag_setAttributes
 END INTERFACE
@@ -917,22 +942,16 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-09-08
-! summary: Prints a tag and its children as XML text.
+! summary: Prints a message, then a tag and its children as XML text.
 !
 ! The routine writes to the unit `unitNo`, or to the screen if `unitNo`
 ! is absent. It writes nothing if the tag has no name.
 !
-! The output depends on the tag.
+! The first line is `msg`. The tag follows on the next lines, in the
+! layout of [[xmlTag_export]] without indent.
 !
-! 1. A tag with children gets a start tag, its children and an end tag.
-! 2. A tag with content gets a start tag, the content and an end tag.
-! 3. Any other tag gets one empty element tag, such as `<a x="1"/>`.
-!
-! Each attribute value is written between double quotes.
-!
-! @note
-! The routine does not print `msg`.
-! @endnote
+! Changes:
+!   - 2026-12-15: prints `msg` on the first line
 !
 ! Examples
 !
@@ -946,7 +965,7 @@ INTERFACE
     CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag to print
     CHARACTER(LEN=*), INTENT(IN) :: msg
-    !! a message; the routine ignores it
+    !! the message to print on the first line
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
     !! the unit to write to; default is the standard output
   END SUBROUTINE xmlTag_Display
@@ -1004,8 +1023,11 @@ END INTERFACE
 ! date: 2021-09-13
 ! summary: Returns the start tag of a tag as text.
 !
-! The text has the form `<name a="1" b="2">`. It lists each attribute
-! with its stored value, so the value keeps its quotes.
+! The text has the form `<name a="1" b="2">`. The routine puts each
+! stored attribute value in double quotes.
+!
+! Changes:
+!   - 2026-12-15: adds the quotes; values are stored without them
 !
 ! Returns:
 !   ans : CHARACTER(LEN=:), ALLOCATABLE - the start tag
@@ -1013,6 +1035,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/StartTag_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/StartTag_test_2.F90)
 !
 ! See also: [[xmlTag_EndTag]], [[xmlTag_SelfClosingTag]]
 
@@ -1067,8 +1090,11 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Returns the self-closing tag of a tag as text.
 !
-! The text has the form `<name a="1" b="2"/>`. It lists each attribute
-! with its stored value, so the value keeps its quotes.
+! The text has the form `<name a="1" b="2"/>`. The routine puts each
+! stored attribute value in double quotes.
+!
+! Changes:
+!   - 2026-12-15: adds the quotes; values are stored without them
 !
 ! Returns:
 !   ans : CHARACTER(LEN=:), ALLOCATABLE - the self-closing tag
@@ -1076,6 +1102,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/StartTag_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/StartTag_test_2.F90)
 !
 ! See also: [[xmlTag_StartTag]], [[xmlTag_EndTag]]
 
@@ -1105,11 +1132,11 @@ END INTERFACE
 !
 ! If `obj%isSelfClosing` is true, the default text is the self-closing
 ! tag, and the content is not included. If the tag has no name, the
-! default text is empty.
+! default text is empty. With `onlyContent` and a blank content, the text
+! is empty too.
 !
-! @note
-! With `onlyContent` and an empty content, `ans` is not allocated.
-! @endnote
+! Changes:
+!   - 2026-12-15: returns an empty text for `onlyContent` without content
 !
 ! Returns:
 !   ans : CHARACTER(LEN=:), ALLOCATABLE - the text of the tag
@@ -1117,6 +1144,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/Stringify_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/Stringify_test_2.F90)
 !
 ! See also: [[xmlTag_Write]], [[xmlTag_StartTag]], [[xmlTag_EndTag]],
 ! [[xmlTag_SelfClosingTag]]

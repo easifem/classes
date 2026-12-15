@@ -56,16 +56,16 @@ CASE (PARALLEL_VTK_RECTILINEARGRID, PARALLEL_VTK_STRUCTUREDGRID)
 
   n = 2
   names(1) = 'Extent'
-  values(1) = '"'//str(n=extent0(1))//CHAR_SPACE &
+  values(1) = str(n=extent0(1))//CHAR_SPACE &
               //str(n=extent0(2))//CHAR_SPACE &
               //str(n=extent0(3))//CHAR_SPACE &
               //str(n=extent0(4))//CHAR_SPACE &
               //str(n=extent0(5))//CHAR_SPACE &
-              //str(n=extent0(6))//'"'
+              //str(n=extent0(6))
 
   names(2) = 'Source'
 
-  values(2) = '"'//TRIM(ADJUSTL(srcFileName))//'"'
+  values(2) = TRIM(ADJUSTL(srcFileName))
 
 CASE (PARALLEL_VTK_UnstructuredGrid, PARALLEL_VTK_PolyData)
 
@@ -78,19 +78,18 @@ CASE (PARALLEL_VTK_UnstructuredGrid, PARALLEL_VTK_PolyData)
 
   n = 1
   names(1) = 'Source'
-  values(1) = '"'//TRIM(ADJUSTL(srcFileName))//'"'
+  values(1) = TRIM(ADJUSTL(srcFileName))
 
 CASE (VTK_RectilinearGrid, VTK_StructuredGrid, VTK_ImageData)
 
   n = 1
   names(1) = 'Extent'
-  values(1) = '"' &
-              //str(n=extent0(1))//CHAR_SPACE &
+  values(1) = str(n=extent0(1))//CHAR_SPACE &
               //str(n=extent0(2))//CHAR_SPACE &
               //str(n=extent0(3))//CHAR_SPACE &
               //str(n=extent0(4))//CHAR_SPACE &
               //str(n=extent0(5))//CHAR_SPACE &
-              //str(n=extent0(6))//'"'
+              //str(n=extent0(6))
 
 #ifdef DEBUG_VER
 CASE DEFAULT
@@ -125,8 +124,8 @@ CASE (VTK_UnstructuredGrid)
   n = 2
   names(1) = 'NumberOfPoints'
   names(2) = 'NumberOfCells'
-  values(1) = '"'//str(nPoints)//'"'
-  values(2) = '"'//str(nCells)//'"'
+  values(1) = str(nPoints)
+  values(2) = str(nCells)
 CASE DEFAULT
   CALL e%raiseError(modName//'::'//myName//" - "// &
                     ' - Unknown DataStructureType')
@@ -152,11 +151,11 @@ CASE (VTK_PolyData)
   names(3) = 'NumberOfLines'
   names(4) = 'NumberOfStrips'
   names(5) = 'NumberOfPolys'
-  values(1) = '"'//str(nPoints)//'"'
-  values(2) = '"'//str(nVerts)//'"'
-  values(3) = '"'//str(nLines)//'"'
-  values(4) = '"'//str(nStrips)//'"'
-  values(5) = '"'//str(nPolys)//'"'
+  values(1) = str(nPoints)
+  values(2) = str(nVerts)
+  values(3) = str(nLines)
+  values(4) = str(nStrips)
+  values(5) = str(nPolys)
 CASE DEFAULT
   CALL e%raiseError(modName//'::'//myName//" - "// &
                     ' - Unknown DataStructureType')

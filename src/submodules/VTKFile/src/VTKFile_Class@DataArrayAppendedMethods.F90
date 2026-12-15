@@ -42,7 +42,7 @@ INTEGER(INT8), ALLOCATABLE :: dataarray_I1P(:)
 IF (obj%DataFormat .EQ. VTK_APPENDED) THEN
   name = "AppendedData"
   names(1) = "encoding"
-  values(1) = '"'//TRIM(obj%encoding4Appended%chars())//'"'
+  values(1) = TRIM(obj%encoding4Appended%chars())
   CALL obj%WriteStartTag(name=name, attrNames=names, attrValues=values)
   WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, ADVANCE="NO") '_'
   !> rewind

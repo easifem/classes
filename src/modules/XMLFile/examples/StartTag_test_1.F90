@@ -2,10 +2,10 @@
 ! date: 2026-12-13
 ! summary: Make the start, end and self-closing tags of an XMLTag
 !
-! StartTag returns <name attr=value ...>, EndTag returns </name> and
-! SelfClosingTag returns <name attr=value .../>. The values are written
-! as stored, so they must carry their own quotes. With isIndented the
-! tag is preceded by indent blanks.
+! StartTag returns <name attr="value" ...>, EndTag returns </name> and
+! SelfClosingTag returns <name attr="value" .../>. The values are stored
+! without quotes, and the routines add them. With isIndented the tag is
+! preceded by indent blanks.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -20,7 +20,7 @@ TYPE(XMLTag_) :: obj
 CALL e%SetQuietMode(math%yes)
 
 CALL obj%Set(name=String("Piece"), attrName=String("n"), &
-             attrValue=String('"4"'), indent=2)
+             attrValue=String("4"), indent=2)
 
 ! Test 1: StartTag
 BLOCK

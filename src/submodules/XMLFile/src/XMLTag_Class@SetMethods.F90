@@ -58,24 +58,73 @@ END PROCEDURE xmlTag_setContent
 
 MODULE PROCEDURE xmlTag_setChildren
   INTEGER( I4B ) :: i, nChildren
+  TYPE(XMLTag_), POINTER :: newChildren(:)
+  !>
+  NULLIFY(newChildren)
+  nChildren=SIZE(children)
+  ! Copy before freeing: children can be the present children of obj
+  IF(nChildren > 0) THEN
+    ALLOCATE(newChildren(nChildren))
+    DO i=1,nChildren
+      CALL CopyTag(from=children(i), to=newChildren(i))
+    END DO
+  END IF
   !if thisXMLE already has children, clear and deallocate them first
   IF(obj%hasChildren()) THEN
     DO i=SIZE(obj%children),1,-1
       CALL obj%children(i)%Deallocate()
-    ENDDO
+    END DO
     DEALLOCATE(obj%children)
-  ENDIF
-  !>
-  IF( SIZE(children) > 0 ) THEN
-    nChildren=SIZE(children)
-    obj%children => children
-    SELECT TYPE(obj); TYPE IS( xmlTag_ )
-      DO i=1,nChildren
-        obj%children(i)%parent => obj
-      END DO
-    END SELECT
   END IF
+  !>
+  obj%children => newChildren
+  SELECT TYPE(obj); TYPE IS( xmlTag_ )
+    DO i=1,nChildren
+      obj%children(i)%parent => obj
+    END DO
+  END SELECT
 END PROCEDURE xmlTag_setChildren
+
+!----------------------------------------------------------------------------
+!                                                                    CopyTag
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Copies a tag and all the tags below it.
+!
+! The copy owns its children. The parent of `to` is not set.
+
+RECURSIVE SUBROUTINE CopyTag(from, to)
+  TYPE(XMLTag_), INTENT(IN) :: from
+  !! the tag to copy
+  TYPE(XMLTag_), TARGET, INTENT(INOUT) :: to
+  !! the copy; it must be a new tag
+  INTEGER(I4B) :: i
+
+  to%name = from%name
+  to%content = from%content
+  to%indent = from%indent
+  to%isSelfClosing = from%isSelfClosing
+
+  to%tAttributes = from%tAttributes
+  IF (from%tAttributes > 0) THEN
+    ALLOCATE (to%attrNames(from%tAttributes))
+    ALLOCATE (to%attrValues(from%tAttributes))
+    DO i = 1, from%tAttributes
+      to%attrNames(i) = from%attrNames(i)
+      to%attrValues(i) = from%attrValues(i)
+    END DO
+  END IF
+
+  IF (ASSOCIATED(from%children)) THEN
+    ALLOCATE (to%children(SIZE(from%children)))
+    DO i = 1, SIZE(from%children)
+      CALL CopyTag(from=from%children(i), to=to%children(i))
+      to%children(i)%parent => to
+    END DO
+  END IF
+END SUBROUTINE CopyTag
 
 !----------------------------------------------------------------------------
 !                                                            setAttribute
@@ -88,7 +137,7 @@ MODULE PROCEDURE xmlTag_setAttribute
   DO i=1,obj%tAttributes
     IF(name == obj%attrNames(i)) THEN
       obj%attrValues(i)=value
-      EXIT
+      RETURN
     ENDIF
   ENDDO
   !If not currently an attribute add it

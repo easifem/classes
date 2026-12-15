@@ -698,7 +698,7 @@ INTERFACE
     !! Names of the attributes
     TYPE(String), INTENT(IN), OPTIONAL :: attrValues(:)
     !! Values of the attributes, in the order of `attrNames`.
-    !! Write each value with its quotes, for example `"Float32"`.
+    !! Give each value without quotes; the routine adds them.
   END SUBROUTINE VTKFile_WriteStartTag
 END INTERFACE
 
@@ -756,7 +756,7 @@ INTERFACE
     !! Names of the attributes
     TYPE(String), INTENT(IN), OPTIONAL :: attrValues(:)
     !! Values of the attributes, in the order of `attrNames`.
-    !! Write each value with its quotes, for example `"Float32"`.
+    !! Give each value without quotes; the routine adds them.
   END SUBROUTINE VTKFile_WriteSelfClosingTag
 END INTERFACE
 
@@ -788,7 +788,7 @@ INTERFACE
     !! Names of the attributes
     TYPE(String), INTENT(IN), OPTIONAL :: attrValues(:)
     !! Values of the attributes, in the order of `attrNames`.
-    !! Write each value with its quotes, for example `"Float32"`.
+    !! Give each value without quotes; the routine adds them.
     TYPE(String), INTENT(IN), OPTIONAL :: content
     !! Text between the start tag and the end tag
   END SUBROUTINE VTKFile_WriteTag

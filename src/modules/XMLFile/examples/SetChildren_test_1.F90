@@ -2,10 +2,9 @@
 ! date: 2026-12-13
 ! summary: Set and get the children of an XMLTag
 !
-! SetChildren points the children of a tag to an array of tags and
-! sets the parent of each child. It does not copy the array. Deallocate
-! later frees the children with DEALLOCATE, so pass a whole array that
-! was allocated through a pointer, as below.
+! SetChildren stores a copy of an array of tags as the children of a tag
+! and sets the parent of each child. Deallocate frees the copy. The
+! caller still owns the array and frees it.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -49,8 +48,9 @@ BLOCK
   CALL OK(parent%name == "root", "SetChildren: parent is the tag")
 END BLOCK
 
-! obj owns the children now: Deallocate frees them
-NULLIFY (ptr, parent, kids)
+! obj owns its copy of kids: Deallocate frees it
+NULLIFY (ptr, parent)
+DEALLOCATE (kids)
 CALL obj%DEALLOCATE()
 CALL OK(.NOT. obj%HasChildren(), "Deallocate: no children")
 

@@ -27,7 +27,6 @@ CONTAINS
 MODULE PROCEDURE xmlFile_Initiate
 CHARACTER(*), PARAMETER :: myName = 'xmlFile_Initiate'
 TYPE(String) :: fpath, fname, fext, mode_in, file_
-CHARACTER(1024) :: tempchars
 LOGICAL(LGT) :: exists
 !
 ! check
@@ -48,17 +47,6 @@ ELSE
 END IF
 fext = file_%extension()
 fname = file_%basename(extension=fext%chars(), sep=CHAR_SLASH)
-
-#ifdef _OLD_VERSION_
-
-CALL getPath(chars=filename, path=tempchars)
-fpath = TRIM(tempchars)
-CALL getFileNameExt(chars=filename, ext=tempchars)
-fext = TRIM(tempchars)
-CALL getFileName(chars=filename, fname=tempchars)
-fname = TRIM(tempchars)
-
-#endif
 
 CALL obj%setFilePath(fpath)
 CALL obj%setFileName(fname)
@@ -138,16 +126,18 @@ IF (obj%isInitiated) THEN
   ELSE
     CALL obj%CLOSE()
   END IF
-  !>
-  obj%isInitiated = .FALSE.
-  obj%newstat = .FALSE.
-  obj%fullname = ''
-  obj%unitno = -1
-  obj%overwriteStat = .FALSE.
-  obj%version = 1.0
-  obj%encoding = 'UTF-8'
-  CALL AbstractFileDeallocate(obj)
 END IF
+! The flags can be set before Initiate, so always reset the components
+obj%isInitiated = .FALSE.
+obj%newstat = .FALSE.
+obj%fullname = ''
+obj%unitno = -1
+obj%overwriteStat = .FALSE.
+obj%version = 1.0_DFP
+obj%encoding = 'UTF-8'
+obj%standalone = .FALSE.
+obj%style_sheet = ''
+CALL AbstractFileDeallocate(obj)
 END PROCEDURE xmlFile_Deallocate
 
 !----------------------------------------------------------------------------
@@ -222,10 +212,12 @@ ELSE IF (.NOT. obj%isRead() .AND. obj%isWrite()) THEN
 ELSE IF (obj%isRead() .AND. obj%isWrite()) THEN
   actionvar = 'READWRITE'
 END IF
+! obj%encoding is the name in the XML declaration. It can be US-ASCII,
+! which ENCODING= does not accept. ASCII is a subset of UTF-8.
 OPEN ( &
   & NEWUNIT=obj%unitNo, FILE=TRIM(obj%fullname%chars()), &
   & STATUS=statusvar, ACCESS=accessvar, &
-  & FORM=formvar, ACTION=actionvar, ENCODING=obj%encoding, &
+  & FORM=formvar, ACTION=actionvar, ENCODING='UTF-8', &
   & IOSTAT=ierr)
 !
 IF (ierr == 0) THEN

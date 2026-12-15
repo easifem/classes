@@ -4,8 +4,8 @@
 !
 ! Set calls SetName, SetAttribute, SetAttributes, SetParent,
 ! SetChildren and SetContent for the arguments that are present. It
-! also sets the indent and the self-closing flag. Attribute values for
-! StartTag and Stringify must carry their own quotes.
+! also sets the indent and the self-closing flag. Attribute values are
+! stored without quotes.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -21,7 +21,7 @@ CALL e%SetQuietMode(math%yes)
 BLOCK
   TYPE(XMLTag_) :: obj
   CALL obj%Set(name=String("Piece"), attrName=String("n"), &
-               attrValue=String('"4"'), indent=2, isSelfClosing=math%yes)
+               attrValue=String("4"), indent=2, isSelfClosing=math%yes)
   CALL OK(obj%name == "Piece", "Set: name")
   CALL OK(obj%Stringify(isIndented=math%yes) .EQ. '  <Piece n="4"/>', &
           "Set: indent, attribute and self-closing flag")
@@ -32,7 +32,7 @@ BLOCK
   TYPE(XMLTag_) :: obj
   CALL obj%Set(name=String("a"), &
                attrNames=[String("x"), String("y")], &
-               attrValues=[String('"1"'), String('"2"')], &
+               attrValues=[String("1"), String("2")], &
                content=String("hi"))
   CALL OK(obj%Stringify() .EQ. '<a x="1" y="2">hi</a>', &
           "Set: attribute list and content")

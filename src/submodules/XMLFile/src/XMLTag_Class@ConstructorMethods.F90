@@ -25,7 +25,9 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_Initiate
-INTEGER(I4B) :: tChild, ichild, ierr
+CHARACTER(LEN=*), PARAMETER :: blanks = &
+  CHAR_SPACE//CHAR_TAB//CHAR_LF//CHAR_CR
+INTEGER(I4B) :: tChild, ichild, ierr, ierrEnd, contentStart, contentEnd
 INTEGER(I4B), ALLOCATABLE :: childTags(:, :)
 TYPE(String) :: startTagName, endTagName, tmpStr
 CHARACTER(LEN=*), PARAMETER :: myName = "xmlTag_Initiate"
@@ -66,8 +68,9 @@ ELSEIF (iTag(3, tagStart) .EQ. START_TAG) THEN
         & ierr=ierr, tagname=startTagName)
       CALL getTagName( &
         & chars=cachedFile(iTag(1, tagEnd):iTag(2, tagEnd)), &
-        ierr=ierr, tagname=endTagName)
-      IF (startTagName .EQ. endTagName .AND. ierr .EQ. 0) THEN
+        ierr=ierrEnd, tagname=endTagName)
+      IF (ierr .EQ. 0 .AND. ierrEnd .EQ. 0 .AND. &
+          startTagName .EQ. endTagName) THEN
         !Store the name
         obj%name = startTagName
         !Process attributes
@@ -92,22 +95,34 @@ ELSEIF (iTag(3, tagStart) .EQ. START_TAG) THEN
           DO iChild = 1, tChild
             !Find the tag begin and end for the child
             CALL obj%children(ichild)%Initiate(cachedFile=cachedFile, &
-              & iTag=iTag, lines=lines, tagStart=childTags(1, iChild), &
+              & iTag=iTag, tagStart=childTags(1, iChild), &
               & tagEnd=childTags(2, iChild))
             SELECT TYPE (xmle => obj)
             TYPE IS (XMLTag_); obj%children(ichild)%parent => xmle
             END SELECT
           END DO
         ELSE
-          !Store Content
+          !Store Content, without the blanks around it
+          contentStart = iTag(2, tagStart) + 1
+          contentEnd = iTag(1, tagEnd) - 1
+          skipLeading: DO WHILE (contentStart .LE. contentEnd)
+            IF (INDEX(blanks, cachedFile(contentStart)) .EQ. 0) THEN
+              EXIT skipLeading
+            END IF
+            contentStart = contentStart + 1
+          END DO skipLeading
+          skipTrailing: DO WHILE (contentEnd .GE. contentStart)
+            IF (INDEX(blanks, cachedFile(contentEnd)) .EQ. 0) THEN
+              EXIT skipTrailing
+            END IF
+            contentEnd = contentEnd - 1
+          END DO skipTrailing
           CALL ConvertCharArrayToStr( &
-            & chars=cachedFile(iTag(2, tagStart) + 1:iTag(1, tagEnd) - 1), &
-            & strobj=obj%content)
-          obj%content = TRIM(obj%content%chars())
+            chars=cachedFile(contentStart:contentEnd), strobj=obj%content)
         END IF
       ELSE
         CALL e%raiseError(modName//'::'//myName//" - "// &
-          & 'Some error has occured')
+          & 'The start tag and the end tag have different or bad names')
       END IF
     ELSE
       CALL e%raiseError(modName//'::'//myName//" - "// &

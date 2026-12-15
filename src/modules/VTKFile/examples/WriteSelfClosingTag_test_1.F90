@@ -3,7 +3,7 @@
 ! summary: Write a self-closing tag with WriteSelfClosingTag
 !
 ! WriteSelfClosingTag writes a tag of the form <name ... /> on its
-! own line. Attribute values must include their quotes.
+! own line. It adds the quotes around the attribute values.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -28,7 +28,7 @@ CALL obj%InitiateVTKFile(filename=filename, mode="NEW", &
 CALL obj%WriteSelfClosingTag(name=String("Empty"))
 CALL obj%WriteSelfClosingTag(name=String("Item"), &
                              attrNames=[String("id")], &
-                             attrValues=[String('"7"')])
+                             attrValues=[String("7")])
 CALL obj%CLOSE()
 
 ! Test 1: self-closing tag without attributes

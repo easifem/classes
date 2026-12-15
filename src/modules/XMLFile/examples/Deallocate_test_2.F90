@@ -19,7 +19,7 @@ TYPE(XMLTag_), POINTER :: kids(:)
 CALL e%SetQuietMode(math%yes)
 
 CALL obj%Set(name=String("a"), content=String("hi"), &
-             attrName=String("x"), attrValue=String('"1"'))
+             attrName=String("x"), attrValue=String("1"))
 CALL obj%SetParent(root)
 ALLOCATE (kids(2))
 CALL kids(1)%SetName(String("b"))
@@ -27,7 +27,7 @@ CALL kids(2)%SetName(String("c"))
 CALL obj%SetChildren(kids)
 
 CALL obj%DEALLOCATE()
-NULLIFY (kids)
+DEALLOCATE (kids)
 
 ! Test 1: name, content and attributes are cleared
 BLOCK

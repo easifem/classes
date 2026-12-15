@@ -57,9 +57,9 @@ END PROCEDURE xmlFile_Export
 
 MODULE PROCEDURE xmlFile_Display
   IF( obj%isInitiated ) THEN
-    CALL Display( "XMLFile is Initiated", unitNo=unitNo )
+    CALL Display(TRIM(msg)//" XMLFile is Initiated", unitNo=unitNo)
   ELSE
-    CALL Display( "XMLFile is not Initiated", unitNo=unitNo )
+    CALL Display(TRIM(msg)//" XMLFile is not Initiated", unitNo=unitNo)
     RETURN
   END IF
   !>
@@ -93,10 +93,34 @@ END PROCEDURE xmlFile_Display
 MODULE PROCEDURE xmlFile_Import
   CHARACTER( LEN=* ), PARAMETER :: myName='xmlFile_Import'
   CHARACTER( LEN=1 ), ALLOCATABLE :: cachedFile( : )
-  INTEGER( I4B ) :: nchars,nopen,nclose,nTags,ic,i,nlines
+  INTEGER(I4B) :: nchars, nopen, nclose, nTags, ic, i
   INTEGER( I4B ) :: rootTagEnd,rootTagBegin
-  INTEGER( I4B ), ALLOCATABLE :: itag(:,:),lines(:)
+  INTEGER(I4B), ALLOCATABLE :: itag(:, :)
   TYPE( String ) :: tagStr
+  !!
+#ifdef DEBUG_VER
+  !! Each check returns, so that a wrong call does not touch any file
+  IF (.NOT. obj%isInitiated .AND. .NOT. PRESENT(filename)) THEN
+    CALL e%raiseError(modName//'::'//myName//" - "// &
+      & 'filename is required when the xmlFile is not initiated!')
+    RETURN
+  END IF
+  !!
+  IF (obj%isInitiated .AND. PRESENT(filename)) THEN
+    IF (obj%fullname%chars() .NE. TRIM(filename)) THEN
+      CALL e%raiseError(modName//'::'//myName//" - "// &
+        & 'xmlFile is already initiated with '//obj%fullname%chars()// &
+        & ', it cannot import '//TRIM(filename))
+      RETURN
+    END IF
+  END IF
+  !!
+  IF (obj%newstat .AND. .NOT. obj%isOpen()) THEN
+    CALL e%raiseError(modName//'::'//myName//" - "// &
+      & 'xmlFile has mode NEW, opening it would empty the file!')
+    RETURN
+  END IF
+#endif
   !!
   !! Initialize and open the file if needed
   !!
@@ -121,17 +145,15 @@ MODULE PROCEDURE xmlFile_Import
   !!
   CALL obj%root%Deallocate()
   CALL obj%ParseXMLDeclaration()
-  SELECT TYPE(obj); TYPE IS( XMLFile_ )
-    CALL obj%BuildCache( nchars=nchars, fileCache=cachedFile )
-  END SELECT
+  CALL obj%BuildCache(nchars=nchars, fileCache=cachedFile)
   !!
-  !! Count the number of markup characters "<" and ">" and lines
+  !! Count the number of markup characters "<" and ">"
   !!
-  nopen=0; nclose=0; nlines=0
+  nopen = 0
+  nclose = 0
   DO ic=1,nchars
     IF( cachedFile(ic) .EQ. '<' ) nopen=nopen+1
     IF( cachedFile(ic) .EQ. '>' ) nclose=nclose+1
-    IF( cachedFile(ic) .EQ. CHAR_LF ) nlines=nlines+1
   END DO
   !!
   !! check
@@ -141,12 +163,12 @@ MODULE PROCEDURE xmlFile_Import
       & 'mismatched markup characters!')
   END IF
   !!
-  !! Store the locations of all the markup characters "<" and ">" lines
+  !! Store the locations of all the markup characters "<" and ">"
   !!
   nTags=nopen
   ALLOCATE(itag(3,nTags))
-  ALLOCATE(lines(nlines))
-  nopen=0; nclose=0; nlines=0
+  nopen = 0
+  nclose = 0
   DO ic=1,nchars
     IF(cachedFile(ic) .EQ. '<') THEN
       nopen=nopen+1
@@ -155,10 +177,6 @@ MODULE PROCEDURE xmlFile_Import
     IF(cachedFile(ic) .EQ. '>') THEN
       nclose=nclose+1
       itag(2,nopen)=ic
-    END IF
-    IF(cachedFile(ic) .EQ. CHAR_LF) THEN
-      nlines=nlines+1
-      lines(nlines)=ic
     END IF
   END DO
   !!
@@ -241,7 +259,7 @@ MODULE PROCEDURE xmlFile_Import
   !! Process the elements
   !!
   CALL obj%root%Initiate( cachedFile=cachedFile, &
-    & itag=itag, lines=lines, tagStart=rootTagBegin, &
+    & itag=itag, tagStart=rootTagBegin, &
     & tagEnd=rootTagEnd )
 END PROCEDURE xmlFile_Import
 
@@ -253,15 +271,13 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
   CHARACTER( LEN = * ), PARAMETER :: myName='xmlFile_parseXMLDeclaration'
   INTEGER( I4B ), PARAMETER :: maxbuf=512
   CHARACTER( LEN=1 ) :: tmpChar
-  CHARACTER( LEN=7 ) :: fencoding,curEncoding
   CHARACTER( LEN=maxbuf ) :: ioBuffer
   LOGICAL( LGT ) :: lread
   INTEGER( I4B ) :: i,ierr,ibuf,nattr
   REAL( DFP ) :: version
-  TYPE( String ) :: tagStr,firstTag,fname
+  TYPE(String) :: tagStr,firstTag
   TYPE( String ), ALLOCATABLE :: anames(:), avalues(:)
   !> main program
-  fencoding='DEFAULT'
   !Rewind the file
   REWIND(obj%unitNo)
   !Get the first tag.
@@ -281,13 +297,15 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
       ioBuffer(1:1)=tmpChar
       !Stream to closing marker
       DO WHILE(ierr .NE. IOSTAT_END .AND. tmpChar .NE. '>')
+        !Empty a full buffer only when another character follows, so
+        !that the last character of the tag is always in ioBuffer
+        IF(ibuf .EQ. maxbuf) THEN
+          tagStr=tagStr//ioBuffer
+          ibuf=0
+        END IF
         ibuf=ibuf+1
         READ(obj%unitNo,'(a1)',ADVANCE='NO',IOSTAT=ierr) tmpChar
         ioBuffer(ibuf:ibuf)=tmpChar
-        IF(ibuf .EQ. maxbuf) THEN
-          tagStr=tagStr//ioBuffer
-          ibuf=1
-        END IF
       END DO
       !Insure that the last character of the ioBuffer is '>'
       IF(ioBuffer(ibuf:ibuf) .EQ. '>') THEN
@@ -349,7 +367,6 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
               !check if this module can process the encoding
               IF(avalues(i) .EQ. 'UTF-8' .OR. avalues(i) .EQ. 'utf-8') THEN
                 obj%encoding='UTF-8'
-                fencoding='UTF-8'
               ELSE IF(avalues(i) .EQ. 'US-ASCII' &
                 & .OR. avalues(i) .EQ. 'us-ascii') THEN
                 obj%encoding='US-ASCII'
@@ -357,12 +374,6 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
                 CALL e%raiseError(modName//'::'//myName//" - "// &
                   & ' - File encoding "'//avalues(i)%TRIM()//'" is not &
                   & supported!')
-              END IF
-              !Re-open file if it was not opened with the matching encoding
-              INQUIRE(UNIT=obj%unitNo,ENCODING=curEncoding)
-              IF(fencoding .NE. curEncoding) THEN
-                CALL obj%close()
-                CALL obj%open()
               END IF
             ELSE IF(anames(i) .EQ. 'standalone') THEN
               IF(avalues(i) .EQ. 'yes') THEN
@@ -445,7 +456,8 @@ MODULE PROCEDURE xmlFile_BuildCache
         i=i+j
       END IF
     ENDDO
-    CALL obj%close()
+    ! Not obj%Close: subclasses override it to write their end tags
+    CALL xmlFile_Close(obj)
   ELSE
     nchars=-1
   END IF
