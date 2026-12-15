@@ -129,6 +129,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 CALL xmlFile_Deallocate(obj, delete)
+
+! With delete, the file is not closed by VTKFile_Close, so the scratch file
+! is still open. Do not close it earlier: VTKFile_Close reads it.
+CALL obj%CloseScratchFile()
+
 obj%isStructured = .FALSE.
 obj%dataStructureType = 0
 obj%dataStructureName = ''
@@ -241,15 +246,38 @@ END PROCEDURE VTKFile_OpenScratchFile
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_CloseScratchFile
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "VTKFile_CloseScratchFile()"
+#endif
+
 INTEGER(I4B) :: iostat
-CHARACTER(*), PARAMETER :: myName = "VTKFile_CloseScratchFile"
-!
-IF (obj%dataFormat .EQ. VTK_APPENDED) THEN
-  CLOSE (unit=obj%scratch, iostat=iostat)
-  IF (iostat .NE. 0) &
-    & CALL e%RaiseError(modName//'::'//myName//" - "// &
-    & ' - Some error has occured while closing scratch file')
+CHARACTER(256) :: iomsg
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! scratch is 0 when the scratch file is not open
+isok = (obj%dataFormat .EQ. VTK_APPENDED) .AND. (obj%scratch .NE. 0)
+
+IF (isok) THEN
+  iomsg = ''
+  CLOSE (unit=obj%scratch, iostat=iostat, iomsg=iomsg)
+  obj%scratch = 0
+
+#ifdef DEBUG_VER
+  isok = iostat .EQ. 0
+  CALL AssertError1(isok, myName, &
+                    'Error while closing the scratch file: '//TRIM(iomsg))
+#endif
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_CloseScratchFile
 
 !----------------------------------------------------------------------------

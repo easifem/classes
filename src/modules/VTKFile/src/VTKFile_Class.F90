@@ -133,7 +133,8 @@ TYPE, EXTENDS(XMLFile_) :: VTKFile_
   TYPE(String) :: encoding4Appended
   !! The encoding of the appended data, "raw" or "base64"
   INTEGER(I4B) :: scratch = 0
-  !! The unit number of the scratch file for the appended data
+  !! The unit number of the scratch file for the appended data.
+  !! It is 0 when the scratch file is not open.
 CONTAINS
   PRIVATE
 
@@ -459,11 +460,16 @@ END INTERFACE
 ! summary: Resets the VTK file object and closes its file.
 !
 ! Releases the XML file and resets all VTK settings to their defaults.
+! It also closes the scratch file of the appended data.
 ! After this call, you can initiate the object again.
+!
+! Changes:
+!   - 2026-12-15: closes the scratch file when `delete` is true
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/Deallocate_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE VTKFile_Deallocate(obj, delete)
@@ -577,8 +583,12 @@ END INTERFACE
 !
 ! Closing deletes the scratch file.
 !
-! This routine does nothing if the data format is not `VTK_APPENDED`.
-! It raises an error if the close fails.
+! This routine does nothing if the data format is not `VTK_APPENDED` or
+! if the scratch file is not open.
+! Debug builds raise an error if the close fails.
+!
+! Changes:
+!   - 2026-12-15: does nothing if the scratch file is not open
 
 INTERFACE
   MODULE SUBROUTINE VTKFile_CloseScratchFile(obj)
