@@ -42,9 +42,9 @@ INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_TIME = Time
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_SPACETIME = SpaceTime
 !! Id of a field that depends on space and time
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_CONSTANT_SPACE = Time
-!! Id of a field that is constant in space; it equals `FIELD_TYPE_TIME`
+!! Id of a field that is constant in space; alias of `FIELD_TYPE_TIME`
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_CONSTANT_TIME = Space
-!! Id of a field that is constant in time; it equals `FIELD_TYPE_SPACE`
+!! Id of a field that is constant in time; alias of `FIELD_TYPE_SPACE`
 
 !----------------------------------------------------------------------------
 !                                                                  FieldOpt_
@@ -69,17 +69,23 @@ INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_CONSTANT_TIME = Space
 ! 4. Ids of the storage format and of the conversion between formats.
 !
 ! @note
-! `constantSpace` has the id of `time`, and `constantTime` has the id
-! of `space`. The ids of the two pairs are equal.
+! `constantSpace` is an alias of `time`. A field that is constant in
+! space can still vary in time. In the same way, `constantTime` is an
+! alias of `space`. The aliases have no names of their own, so
+! `ToString` returns `"TIME"` and `"SPACE"` for them.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Removed the unused components `constantSpace_char` and
+!     `constantTime_char`
 
 TYPE :: FieldOpt_
   INTEGER(I4B) :: normal = FIELD_TYPE_NORMAL
   !! Id of a normal field, which has one value for each node
   INTEGER(I4B) :: constantSpace = fevaropt%time
-  !! Id of a field that is constant in space
+  !! Id of a field that is constant in space; alias of `time`
   INTEGER(I4B) :: constantTime = fevaropt%space
-  !! Id of a field that is constant in time
+  !! Id of a field that is constant in time; alias of `space`
   INTEGER(I4B) :: constant = fevaropt%constant
   !! Id of a constant field
   INTEGER(I4B) :: space = fevaropt%space
@@ -112,10 +118,6 @@ TYPE :: FieldOpt_
   !! Name of `time`
   CHARACTER(9) :: spaceTime_char = "SPACETIME"
   !! Name of `spaceTime`
-  CHARACTER(13) :: constantSpace_char = "CONSTANTSPACE"
-  !! Name of `constantSpace`
-  CHARACTER(12) :: constantTime_char = "CONSTANTTIME"
-  !! Name of `constantTime`
   CHARACTER(5) :: default_nodalValueType_char = "SPACE"
   !! Default name of the nodal value type
   INTEGER(I4B) :: storageFormatDOF = DOF_FMT
@@ -164,8 +166,12 @@ CONTAINS
 !
 ! @note
 ! Any other `id` raises an error.
-! The ids of `constantSpace` and `constantTime` are not accepted.
-! They equal the ids of `time` and `space`.
+! @endnote
+!
+! @note
+! `FIELD_TYPE_CONSTANT_SPACE` is an alias of `FIELD_TYPE_TIME`, so its
+! name is `"TIME"`. `FIELD_TYPE_CONSTANT_TIME` is an alias of
+! `FIELD_TYPE_SPACE`, so its name is `"SPACE"`.
 ! @endnote
 !
 ! Examples
@@ -230,6 +236,12 @@ END FUNCTION obj_ToString
 !
 ! @note
 ! Any other `name` raises an error.
+! @endnote
+!
+! @note
+! `"CONSTANTSPACE"` is an alias of `"TIME"`, and `"CONSTANTTIME"` is an
+! alias of `"SPACE"`. Each alias gives the same id as the other name.
+! `ToString` does not return the alias names.
 ! @endnote
 !
 ! Examples
