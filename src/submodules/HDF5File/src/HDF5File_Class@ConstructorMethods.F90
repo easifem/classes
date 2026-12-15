@@ -944,6 +944,7 @@ INTEGER(I4B) :: i, nslash, ierr
 INTEGER(I4B), ALLOCATABLE :: slashloc(:)
 TYPE(String) :: path2, tmppath
 INTEGER(HID_T) :: group_id
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -965,6 +966,12 @@ CALL AssertError1(obj%IsWrite(), myName, &
 ierr = 0
 ! Convert the path to use slashes
 path2 = TRIM(path)
+
+! The loop below takes the first slash as the root group, so a path
+! without a leading slash gets one
+isok = INDEX(path, "/") .EQ. 1
+IF (.NOT. isok) path2 = "/"//TRIM(path)
+
 CALL path2%strfind("/", slashloc)
 nslash = SIZE(slashloc)
 

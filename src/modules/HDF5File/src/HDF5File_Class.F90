@@ -927,15 +927,24 @@ END INTERFACE
 ! Creates the group `path` and every missing parent group of it.
 ! Groups that exist already are not changed.
 !
+! The path starts at the root group. The leading slash is optional, so
+! `a/b` and `/a/b` name the same group.
+!
 ! In DEBUG mode, an error is raised in these cases:
 !
 ! - the object is not initiated;
 ! - the file is not open;
 ! - the file does not have write access.
 !
+! Changes:
+!   - 2026-12-15: Creates the first group of a path without a leading
+!     slash
+!
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/Mkalldir_test_1.F90)
+! - [test 2](|classes|HDF5File/examples/Mkalldir_test_2.F90)
+!   with paths without a leading slash
 !
 ! See also: [[obj_Mkdir]]
 
