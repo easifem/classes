@@ -250,7 +250,11 @@ END INTERFACE FortranFileInitiate
 ! Closes the file if it is open, then resets all components of `obj`.
 ! After this call, you can call `Initiate` on `obj` again.
 !
-! If `delete` is true, the method deletes the file instead of closing it.
+! If `delete` is true, the method also deletes the file.
+! The file can be open or closed.
+!
+! Changes:
+!   - 2026-12-15: `delete` also works for a file that is not open
 !
 ! See also: [[FortranFile_:Initiate]], [[FortranFile_:Close]],
 ! [[FortranFile_:Delete]]
@@ -363,11 +367,12 @@ END INTERFACE
 ! date: 2022-07-19
 ! summary: Closes the fortran file and deletes it from the disk
 !
-! It does nothing if `obj` is not initiated or the file is not open.
+! It also deletes a file that is not open.
+! It does nothing if `obj` is not initiated or the file does not exist.
+! It also does nothing for a closed scratch file.
 !
-! @note
-! The file must be open. A closed file stays on the disk.
-! @endnote
+! Changes:
+!   - 2026-12-15: Deletes a file that is not open
 !
 ! Examples
 !

@@ -630,8 +630,10 @@ MODULE PROCEDURE obj_Delete
 CHARACTER(*), PARAMETER :: myName = 'obj_Delete()'
 #endif
 
-INTEGER(I4B) :: ioerr
-LOGICAL(LGT) :: isok
+CHARACTER(fileopt%maxStrLen) :: iomsg
+INTEGER(I4B) :: ioerr, unitno
+LOGICAL(LGT) :: isok, isopen
+TYPE(String) :: path, filename, ext
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -646,15 +648,44 @@ IF (.NOT. obj%initstat) THEN
   RETURN
 END IF
 
-isok = obj%IsOpen()
+isopen = obj%IsOpen()
+unitno = obj%unitno
+
+! Only CLOSE can delete a file, so connect a closed file to a unit first.
+! A closed scratch file is already gone. The file with its name, if any,
+! is another file.
+isok = (.NOT. isopen) .AND. (.NOT. obj%scratchstat)
 IF (isok) THEN
-  CLOSE (UNIT=obj%unitno, STATUS=fileopt%delete, IOSTAT=ioerr)
+  path = obj%GetFilePath()
+  filename = obj%GetFileName()
+  ext = obj%GetFileExt()
+
+  INQUIRE (FILE=path%chars()//filename%chars()//ext%chars(), EXIST=isok)
+
+  IF (isok) THEN
+    OPEN (NEWUNIT=unitno, STATUS=fileopt%old, ACTION=fileopt%READ, &
+          FILE=path%chars()//filename%chars()//ext%chars(), &
+          IOSTAT=ioerr, IOMSG=iomsg)
+
+    isopen = ioerr .EQ. 0
+
+#ifdef DEBUG_VER
+    CALL AssertError1(isopen, myName, &
+                      'Error opening the file to delete "'// &
+                      path%chars()//filename%chars()//ext%chars()// &
+                      '" IOSTAT='//ToString(ioerr)//' IOMSG='//TRIM(iomsg))
+#endif
+  END IF
+END IF
+
+IF (isopen) THEN
+  CLOSE (UNIT=unitno, STATUS=fileopt%delete, IOSTAT=ioerr, IOMSG=iomsg)
 
 #ifdef DEBUG_VER
   isok = ioerr .EQ. 0
   CALL AssertError1(isok, myName, &
-                    "Error deleting file (unit="//ToString(obj%unitno)// &
-                    ") iostat="//ToString(ioerr))
+                    "Error deleting file (unit="//ToString(unitno)// &
+                    ") iostat="//ToString(ioerr)//" iomsg="//TRIM(iomsg))
 #endif
 
   CALL obj%SetOpenStat(math%no)

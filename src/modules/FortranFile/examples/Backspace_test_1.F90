@@ -12,7 +12,7 @@
 ! - FortranFileBackspace does the same as the method,
 ! - Backspace on a file that is not open does nothing.
 !
-! At the end the file is opened again and deleted.
+! At the end the file is deleted.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -61,8 +61,6 @@ BLOCK
   CALL OK(.NOT. afile%IsOpen(), "closed: still closed")
 END BLOCK
 
-! Delete Backspace_test_1.txt. Delete removes only an open file,
-! so open it again first.
-CALL afile%OPEN()
+! Delete Backspace_test_1.txt
 CALL afile%DEALLOCATE(delete=math%yes)
 END PROGRAM main
