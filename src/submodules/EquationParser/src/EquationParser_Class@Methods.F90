@@ -18,11 +18,15 @@
 
 SUBMODULE(EquationParser_Class) Methods
 USE BaseType, ONLY: math => TypeMathOpt
-USE GlobalData, ONLY: CHAR_LF
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: CHAR_LF
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "EquationParser_Class"
+#endif
 
 INTEGER(I4B), PARAMETER :: cImmed = 1, &
                            cNeg = 2, &
@@ -138,6 +142,8 @@ END PROCEDURE obj_Deallocate
 MODULE PROCEDURE obj_Initiate
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
+INTEGER(I4B) :: ii
+LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: tsize
@@ -149,12 +155,31 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL obj%DEALLOCATE()
 
+#ifdef DEBUG_VER
+isok = LEN_TRIM(funcStr) <= LEN(obj%funcString)
+CALL AssertError1(isok, myName, &
+                  'Function string is too long: it has '// &
+                  ToString(LEN_TRIM(funcStr))// &
+                  ' characters, the limit is '// &
+                  ToString(LEN(obj%funcString)))
+#endif
+
 obj%funcString = funcStr
 obj%funcStringOrig = funcStr
 
 tsize = SIZE(Var)
 
 ALLOCATE (obj%variableNames(tsize))
+
+#ifdef DEBUG_VER
+DO ii = 1, tsize
+  isok = LEN_TRIM(var(ii)) <= LEN(obj%variableNames)
+  CALL AssertError1(isok, myName, &
+                    'Variable name is too long: '//TRIM(var(ii))// &
+                    ', the limit is '//ToString(LEN(obj%variableNames))// &
+                    ' characters')
+END DO
+#endif
 
 obj%variableNames(1:tsize) = var(1:tsize)
 
@@ -167,12 +192,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_Initiate
 
 !----------------------------------------------------------------------------
-!                                                                 Constructor
+!                                                              EquationParser
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE Constructor1
+MODULE PROCEDURE obj_Constructor1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "Constructor1()"
+CHARACTER(*), PARAMETER :: myName = "obj_Constructor1()"
 #endif
 
 #ifdef DEBUG_VER
@@ -186,15 +211,15 @@ CALL ans%Initiate(funcStr=funcStr, var=var)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE Constructor1
+END PROCEDURE obj_Constructor1
 
 !----------------------------------------------------------------------------
 !                                                      EquationParser_Pointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE Constructor_1
+MODULE PROCEDURE obj_Constructor2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "Constructor_1()"
+CHARACTER(*), PARAMETER :: myName = "obj_Constructor2()"
 #endif
 
 #ifdef DEBUG_VER
@@ -209,7 +234,7 @@ CALL ans%Initiate(funcStr=funcStr, var=var)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE Constructor_1
+END PROCEDURE obj_Constructor2
 
 !----------------------------------------------------------------------------
 !                                                                 Display
@@ -319,12 +344,14 @@ LOGICAL(LGT) :: isok
 
 INTEGER(I4B) :: IP, DP, SP
 ! Instruction, data, and Stack pointer
-INTEGER(I4B) :: evalErrType
-LOGICAL(LGT) :: iszero
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 DP = 1
 SP = 0
-evalErrType = 0
 
 DO IP = 1, obj%byteCodeSize
 
@@ -347,13 +374,12 @@ DO IP = 1, obj%byteCodeSize
 
   CASE (cDiv)
 
-    iszero = obj%stack(SP) == math%zero
+#ifdef DEBUG_VER
+    isok = obj%stack(SP) /= math%zero
+    CALL AssertError1(isok, myName, &
+                      'Division by zero')
+#endif
 
-    IF (iszero) THEN
-      evalErrType = 1
-      ans = math%zero
-      EXIT
-    END IF
     obj%stack(SP - 1) = obj%stack(SP - 1) / obj%stack(SP); SP = SP - 1
 
   CASE (cPow)
@@ -367,29 +393,32 @@ DO IP = 1, obj%byteCodeSize
 
   CASE (cLog10)
 
-    IF (obj%stack(SP) <= math%zero) THEN
-      evalErrType = 3
-      ans = math%zero
-      EXIT
-    END IF
+#ifdef DEBUG_VER
+    isok = obj%stack(SP) > math%zero
+    CALL AssertError1(isok, myName, &
+                      'Argument of LOG10 is zero or negative')
+#endif
+
     obj%stack(SP) = LOG10(obj%stack(SP))
 
   CASE (cLog)
 
-    IF (obj%stack(SP) <= math%zero) THEN
-      evalErrType = 3
-      ans = math%zero
-      EXIT
-    END IF
+#ifdef DEBUG_VER
+    isok = obj%stack(SP) > math%zero
+    CALL AssertError1(isok, myName, &
+                      'Argument of LOG is zero or negative')
+#endif
+
     obj%stack(SP) = LOG(obj%stack(SP))
 
   CASE (cSqrt)
 
-    IF (obj%stack(SP) < math%zero) THEN
-      evalErrType = 3
-      ans = math%zero
-      EXIT
-    END IF
+#ifdef DEBUG_VER
+    isok = obj%stack(SP) >= math%zero
+    CALL AssertError1(isok, myName, &
+                      'Argument of SQRT is negative')
+#endif
+
     obj%stack(SP) = SQRT(obj%stack(SP))
 
   CASE (cSinh); obj%stack(SP) = SINH(obj%stack(SP))
@@ -406,21 +435,22 @@ DO IP = 1, obj%byteCodeSize
 
   CASE (cAsin)
 
-    IF ((obj%stack(SP) < math%minus_one) .OR. &
-        (obj%stack(SP) > math%one)) THEN
-      evalErrType = 4
-      ans = math%zero
-      EXIT
-    END IF
+#ifdef DEBUG_VER
+    isok = ABS(obj%stack(SP)) <= math%one
+    CALL AssertError1(isok, myName, &
+                      'Argument of ASIN is outside [-1, 1]')
+#endif
+
     obj%stack(SP) = ASIN(obj%stack(SP))
 
   CASE (cAcos)
-    IF ((obj%stack(SP) < math%minus_one) .OR. &
-        (obj%stack(SP) > math%one)) THEN
-      evalErrType = 4
-      ans = math%zero
-      EXIT
-    END IF
+
+#ifdef DEBUG_VER
+    isok = ABS(obj%stack(SP)) <= math%one
+    CALL AssertError1(isok, myName, &
+                      'Argument of ACOS is outside [-1, 1]')
+#endif
+
     obj%stack(SP) = ACOS(obj%stack(SP))
 
   CASE (cAtan); obj%stack(SP) = ATAN(obj%stack(SP))
@@ -432,12 +462,6 @@ DO IP = 1, obj%byteCodeSize
   END SELECT
 
 END DO
-
-#ifdef DEBUG_VER
-isok = evalErrType == 0
-CALL AssertError1(isok, myName, &
-                  EvalErrMsg(evalErrType))
-#endif
 
 ans = obj%Stack(1)
 
@@ -452,11 +476,14 @@ END PROCEDURE obj_Evaluate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_CheckSyntax
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_CheckSyntax()"
+#endif
+
 INTEGER(I4B) :: n, parCount, j, ib, in, lFunc
 CHARACTER(LEN=1) :: c
 REAL(DFP) :: r
-LOGICAL :: err, isok
+LOGICAL(LGT) :: err, isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -507,29 +534,9 @@ step: DO
   n = MathFunctionIndex(obj%funcString(j:))
   IF (n > 0) THEN
     ! Check for math function
-    ! j = j + LEN_TRIM(funcs(n))
+    ! MathFunctionIndex ensures that '(' follows the function name
     j = j + LEN_FUNCS(n)
-
-#ifdef DEBUG_VER
-    err = j > lFunc
-    CALL AssertError1( &
-      .NOT. err, myName, &
-      'Error in syntax of function string: &
-      &Missing function argument after "'//funcs(n)//'" '//CHAR_LF// &
-      obj%funcStringOrig)
-#endif
-
     c = obj%funcString(j:j)
-
-#ifdef DEBUG_VER
-    err = c /= '('
-    CALL AssertError1( &
-      .NOT. err, myName, &
-      'Error in syntax of function string: &
-      &Missing opening parenthesis after "'//funcs(n)//'" '//CHAR_LF// &
-      obj%funcStringOrig)
-#endif
-
   END IF
 
   isok = c == '('
@@ -615,7 +622,8 @@ step: DO
 #endif
 
 #ifdef DEBUG_VER
-    err = ANY(obj%funcString(j + 1:j + 1) == Ops)
+    ! A sign may follow an operator; the next pass of the loop checks it
+    err = ANY(obj%funcString(j + 1:j + 1) == OPS(cMul:cPow))
     CALL AssertError1( &
       .NOT. err, myName, &
       'Error in syntax of function string: Multiple operators'//CHAR_LF// &
@@ -785,7 +793,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_CompileSubstr()"
 
 CHARACTER(LEN=*), PARAMETER :: calpha = 'abcdefghijklmnopqrstuvwxyz'// &
                                'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-INTEGER(I4B) :: n, b2, j, k, io
+INTEGER(I4B) :: n, b2, j, k, io, jstart, jend, jstep
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -879,7 +887,7 @@ IF (isok) THEN
       IF (isok) THEN
         ! Case 5: obj%funcString(b:e) = '-fcn(...)'
         ! WRITE(*,*)'5. obj%funcString(b:e) = "-fcn(...)"'
-        CALL obj%CompileSubstr(b2 + 1, l - 1); 
+        CALL obj%CompileSubstr(b2 + 1, l - 1)
         CALL obj%AddCompiledByte(n)
         CALL obj%AddCompiledByte(cNeg)
 
@@ -898,7 +906,22 @@ END IF
 ! exclude expr. in ()
 DO io = cAdd, cPow ! Increasing priority +-*/^
   k = 0
-  DO j = l, b, -1
+
+  ! The substring is split at the first match of the scan.
+  ! + - * / group from left to right: take the rightmost operator.
+  ! ^ groups from right to left: take the leftmost operator.
+  isok = io == cPow
+  IF (isok) THEN
+    jstart = b
+    jend = l
+    jstep = 1
+  ELSE
+    jstart = l
+    jend = b
+    jstep = -1
+  END IF
+
+  DO j = jstart, jend, jstep
 
     IF (obj%funcString(j:j) == ')') THEN
       k = k + 1
@@ -970,30 +993,6 @@ END PROCEDURE obj_CompileSubstr
 !
 !----------------------------------------------------------------------------
 
-! Return error message
-FUNCTION EvalErrMsg(EvalErrType) RESULT(msg)
-  INTEGER, INTENT(in) :: EvalErrType
-  CHARACTER(LEN=*), DIMENSION(4), PARAMETER :: &
-    m = ['Division by zero                ', &
-         'Argument of SQRT negative       ', &
-         'Argument of LOG negative        ', &
-         'Argument of ASIN or ACOS illegal']
-  CHARACTER(32) :: msg
-
-  LOGICAL(LGT) :: isok
-
-  isok = (EvalErrType < 1) .OR. (EvalErrType > SIZE(m))
-  IF (isok) THEN
-    msg = ''
-  ELSE
-    msg = m(EvalErrType)
-  END IF
-END FUNCTION EvalErrMsg
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
 ! Return operator index
 FUNCTION OperatorIndex(c) RESULT(n)
   CHARACTER(LEN=1), INTENT(in) :: c
@@ -1016,23 +1015,32 @@ END FUNCTION OperatorIndex
 
 FUNCTION MathFunctionIndex(str) RESULT(n)
   ! Return index of math function beginnig at 1st position of string str
+  ! The name must be followed by '(', otherwise it is the start of a
+  ! variable name, such as cost or expo, and n is 0.
   CHARACTER(LEN=*), INTENT(in) :: str
 
   INTEGER(I4B) :: n, j, k
+  LOGICAL(LGT) :: isok
   CHARACTER(tFuncs) :: fun
 
   n = 0
 
-  DO j = cAbs, cAtan ! Check all math functions
-    k = MIN(LEN_FUNCS(j), LEN(str))
+  ! Check all math functions
+  funcLoop: DO j = cAbs, cAtan
+    k = LEN_FUNCS(j)
+
+    isok = LEN(str) > k
+    IF (isok) isok = str(k + 1:k + 1) == '('
+    IF (.NOT. isok) CYCLE funcLoop
+
     CALL LowCase(str(1:k), fun)
     IF (fun == funcs(j)) THEN
       ! Compare lower case letters
       n = j
       ! Found a matching function
-      EXIT
+      EXIT funcLoop
     END IF
-  END DO
+  END DO funcLoop
 END FUNCTION MathFunctionIndex
 
 !----------------------------------------------------------------------------
@@ -1048,10 +1056,10 @@ FUNCTION VariableIndex(str, Var, ibegin, inext) RESULT(n)
   ! Array with variable names
   INTEGER(I4B) :: n
   ! Index of variable
-  INTEGER, OPTIONAL, INTENT(out) :: ibegin, inext
+  INTEGER(I4B), OPTIONAL, INTENT(out) :: ibegin, inext
   ! Start position of variable name
   ! Position of character after name
-  INTEGER :: j, ib, in, lstr
+  INTEGER(I4B) :: j, ib, in, lstr
 
   n = 0
   lstr = LEN_TRIM(str)
@@ -1081,7 +1089,7 @@ END FUNCTION VariableIndex
 SUBROUTINE RemoveSpaces(str)
   CHARACTER(LEN=*), INTENT(inout) :: str
 
-  INTEGER :: k, lstr
+  INTEGER(I4B) :: k, lstr
 
   lstr = LEN_TRIM(str)
 
@@ -1108,7 +1116,7 @@ SUBROUTINE Replace(ca, cb, str)
   ! LEN(ca) must be LEN(cb)
   CHARACTER(LEN=*), INTENT(INOUT) :: str
 
-  INTEGER :: j, lca
+  INTEGER(I4B) :: j, lca
 
   lca = LEN(ca)
 
@@ -1129,8 +1137,8 @@ FUNCTION CompletelyEnclosed(F, b, l) RESULT(res)
   INTEGER(I4B), INTENT(in) :: b, l
   ! First and last pos. of substring
 
-  LOGICAL :: res
-  INTEGER :: j, k
+  LOGICAL(LGT) :: res
+  INTEGER(I4B) :: j, k
 
   res = .FALSE.
 
@@ -1157,13 +1165,16 @@ END FUNCTION CompletelyEnclosed
 ! (that is corrected in v1.1)
 ! - operator character F(j:j) is first character of string (j=1)
 FUNCTION IsBinaryOp(j, F) RESULT(res)
-  INTEGER, INTENT(in) :: j ! Position of Operator
-  CHARACTER(LEN=*), INTENT(in) :: F ! String
-  LOGICAL :: res ! Result
+  INTEGER(I4B), INTENT(in) :: j
+  ! Position of Operator
+  CHARACTER(LEN=*), INTENT(in) :: F
+  ! String
+  LOGICAL(LGT) :: res
+  ! Result
 
   ! internal variables
-  INTEGER :: k
-  LOGICAL :: Dflag, Pflag
+  INTEGER(I4B) :: k
+  LOGICAL(LGT) :: Dflag, Pflag
 
   res = .TRUE.
 
@@ -1205,21 +1216,34 @@ END FUNCTION IsBinaryOp
 ! Get real number from string - Format:
 ! [blanks][+|-][nnn][.nnn][e|E|d|D[+|-]nnn]
 FUNCTION RealNum(str, ibegin, inext, error) RESULT(res)
-  CHARACTER(LEN=*), INTENT(IN) :: str ! String
-  REAL(DFP) :: res ! Real number
-  INTEGER, OPTIONAL, INTENT(OUT) :: ibegin, & ! Start position of real number
-                                    inext ! 1st character after real number
-  LOGICAL, OPTIONAL, INTENT(OUT) :: error ! Error flag
+  CHARACTER(LEN=*), INTENT(IN) :: str
+  ! String
+  REAL(DFP) :: res
+  ! Real number
+  INTEGER(I4B), OPTIONAL, INTENT(OUT) :: ibegin
+  ! Start position of real number
+  INTEGER(I4B), OPTIONAL, INTENT(OUT) :: inext
+  ! 1st character after real number
+  LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: error
+  ! Error flag
 
-  INTEGER :: ib, in, istat
-  LOGICAL :: Bflag, & ! .T. at begin of number in str
-             InMan, & ! .T. in mantissa of number
-             Pflag, & ! .T. after 1st '.' encountered
-             Eflag, & ! .T. at exponent identifier 'eEdD'
-             InExp, & ! .T. in exponent of number
-             DInMan, & ! .T. if at least 1 digit in mant.
-             DInExp, & ! .T. if at least 1 digit in exp.
-             err ! Local error flag
+  INTEGER(I4B) :: ib, in, istat
+  LOGICAL(LGT) :: Bflag
+  ! .T. at begin of number in str
+  LOGICAL(LGT) :: InMan
+  ! .T. in mantissa of number
+  LOGICAL(LGT) :: Pflag
+  ! .T. after 1st '.' encountered
+  LOGICAL(LGT) :: Eflag
+  ! .T. at exponent identifier 'eEdD'
+  LOGICAL(LGT) :: InExp
+  ! .T. in exponent of number
+  LOGICAL(LGT) :: DInMan
+  ! .T. if at least 1 digit in mant.
+  LOGICAL(LGT) :: DInExp
+  ! .T. if at least 1 digit in exp.
+  LOGICAL(LGT) :: err
+  ! Local error flag
 
   Bflag = .TRUE.; InMan = .FALSE.; Pflag = .FALSE.; Eflag = .FALSE.
   InExp = .FALSE.
@@ -1285,10 +1309,9 @@ END FUNCTION RealNum
 
 ! Transform upper case letters in str1 into lower case letters, result is str2
 SUBROUTINE LowCase(str1, str2)
-  IMPLICIT NONE
   CHARACTER(LEN=*), INTENT(in) :: str1
   CHARACTER(LEN=*), INTENT(out) :: str2
-  INTEGER :: j, k
+  INTEGER(I4B) :: j, k
   CHARACTER(LEN=*), PARAMETER :: lc = 'abcdefghijklmnopqrstuvwxyz'
   CHARACTER(LEN=*), PARAMETER :: uc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 

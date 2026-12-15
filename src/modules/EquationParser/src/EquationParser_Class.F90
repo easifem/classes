@@ -64,18 +64,17 @@
 ! and sharing the code under open source license.
 
 MODULE EquationParser_Class
-USE GlobalData, ONLY: DFP, I4B, LGT
 USE BaseType, ONLY: TypeUserFunctionOpt
 USE ExceptionHandler_Class, ONLY: e
-USE TxtFile_Class, ONLY: TxtFile_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE tomlf, ONLY: toml_table
+USE TxtFile_Class, ONLY: TxtFile_
 
 IMPLICIT NONE
 
 PRIVATE
-
-!! We need modName in checking syntax error even in non debug mode
-CHARACTER(*), PARAMETER :: modName = "EquationParser"
 
 PUBLIC :: EquationParser
 PUBLIC :: EquationParser_Pointer
@@ -245,20 +244,34 @@ END INTERFACE
 ! Names are case sensitive; function names such as `sin` are not.
 ! @endnote
 !
-! @warning
-! The parser has these limits.
+! A chain of powers groups from right to left, as in Fortran:
+! `2^3^2` is `2^(3^2)`, which is 512.
 !
-! - A sign right after an operator needs brackets: write `x^(-1)`,
-!   not `x^-1`.
-! - A chain of powers runs from left to right: `2^3^2` is 64.
-! - A variable name must not start with a function name, such as
-!   `cost` or `expo`.
-! - A name has at most `TypeUserFunctionOpt%maxVarLen` characters.
+! One sign may follow an operator: `x^-1` is the same as `x^(-1)`.
+!
+! The parser reads a name as a function when `(` follows it. So a
+! variable name may start with a function name, such as `cost`.
+!
+! @warning
+! A name has at most `TypeUserFunctionOpt%maxVarLen` characters.
+! The function string has at most `TypeUserFunctionOpt%maxlen`
+! characters. Trailing blanks do not count.
+!
+! A debug build (`DEBUG_VER`) raises an error for longer input. A
+! release build cuts it without a message.
 ! @endwarning
+!
+! Changes:
+!   - 2026-12-15: Chains of powers group from right to left
+!   - 2026-12-15: A sign may follow an operator without brackets
+!   - 2026-12-15: A variable name may start with a function name
+!   - 2026-12-15: Input that is too long raises an error in debug builds
 !
 ! Examples
 !
 ! - [test 1](|classes|EquationParser/examples/Initiate_test_1.F90)
+! - [test 2](|classes|EquationParser/examples/Initiate_test_2.F90)
+! - [test 3](|classes|EquationParser/examples/Initiate_test_3.F90)
 !
 ! See also: [[EquationParser_:Parse]], [[EquationParser_:Evaluate]]
 
@@ -274,7 +287,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                             Constructor@ConstrtuctorMethods
+!                                                      EquationParser@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -291,22 +304,22 @@ END INTERFACE
 ! See also: [[EquationParser_:Initiate]]
 
 INTERFACE
-  MODULE FUNCTION Constructor1(funcStr, var) RESULT(ans)
+  MODULE FUNCTION obj_Constructor1(funcStr, var) RESULT(ans)
     CHARACTER(LEN=*), INTENT(IN) :: funcStr
     !! function string, for example `"x**2 + y"`
     CHARACTER(LEN=*), DIMENSION(:), INTENT(IN) :: var
     !! names of the variables used in `funcStr`
     TYPE(EquationParser_) :: ans
     !! equation parser object
-  END FUNCTION Constructor1
+  END FUNCTION obj_Constructor1
 END INTERFACE
 
 INTERFACE EquationParser
-  PROCEDURE Constructor1
+  PROCEDURE obj_Constructor1
 END INTERFACE EquationParser
 
 !----------------------------------------------------------------------------
-!                                             Constructor@ConstrtuctorMethods
+!                                              EquationParser_Pointer@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -326,18 +339,18 @@ END INTERFACE EquationParser
 ! See also: [[EquationParser_:Initiate]]
 
 INTERFACE
-  MODULE FUNCTION Constructor_1(funcStr, var) RESULT(ans)
+  MODULE FUNCTION obj_Constructor2(funcStr, var) RESULT(ans)
     CHARACTER(LEN=*), INTENT(IN) :: funcStr
     !! function string, for example `"x**2 + y"`
     CHARACTER(LEN=*), DIMENSION(:), INTENT(IN) :: var
     !! names of the variables used in `funcStr`
     TYPE(EquationParser_), POINTER :: ans
     !! pointer to the new equation parser object
-  END FUNCTION Constructor_1
+  END FUNCTION obj_Constructor2
 END INTERFACE
 
 INTERFACE EquationParser_Pointer
-  PROCEDURE Constructor_1
+  PROCEDURE obj_Constructor2
 END INTERFACE EquationParser_Pointer
 
 !----------------------------------------------------------------------------
@@ -389,7 +402,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_Parse(obj)
-    CLASS(EquationParser_) :: obj
+    CLASS(EquationParser_), INTENT(INOUT) :: obj
     !! equation parser object, with function string and variable names
   END SUBROUTINE obj_Parse
 END INTERFACE
@@ -407,17 +420,28 @@ END INTERFACE
 ! [[EquationParser_:Initiate]].
 !
 ! @note
-! Math errors raise an error in a debug build (`DEBUG_VER`) only.
-! These are division by zero, a negative argument of `log` or `sqrt`,
-! and an argument outside [-1, 1] for `asin` or `acos`.
-! A release build does not check them, and the result is then wrong.
+! These math errors raise an error in a debug build (`DEBUG_VER`):
+!
+! - division by zero,
+! - a negative argument of `sqrt`,
+! - a zero or negative argument of `log` or `log10`,
+! - an argument outside [-1, 1] for `asin` or `acos`.
+!
+! A release build does not check them. The result is then the IEEE
+! value: infinity or NaN.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Math errors give the IEEE value in a release build
 !
 ! Examples
 !
 ! - [test 1](|classes|EquationParser/examples/Evaluate_test_1.F90)
 ! - [test 2](|classes|EquationParser/examples/Evaluate_test_2.F90)
 ! - [test 3](|classes|EquationParser/examples/Evaluate_test_3.F90)
+! - [test 4](|classes|EquationParser/examples/Evaluate_test_4.F90)
+! - [test 5](|classes|EquationParser/examples/Evaluate_test_5.F90)
+! - [test 6](|classes|EquationParser/examples/Evaluate_test_6.F90)
 !
 ! See also: [[EquationParser_:Initiate]]
 
@@ -444,11 +468,13 @@ END INTERFACE
 ! syntax is wrong. It checks for:
 !
 ! - a missing operand or operator,
-! - two operators in a row,
+! - two operators in a row, except one sign after an operator,
 ! - mismatched or empty parentheses,
-! - a function name without its opening parenthesis,
 ! - a wrong number format,
 ! - a name that is not in the list of variable names.
+!
+! A function name without its opening parenthesis counts as a variable
+! name.
 !
 ! If the syntax is correct, the routine returns without a message.
 !
@@ -456,6 +482,10 @@ END INTERFACE
 ! The checks run only in a debug build (`DEBUG_VER`). A release build
 ! does not report syntax errors.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Accepts one sign after an operator, as in `x^-1`
+!   - 2026-12-15: Accepts variable names that start with a function name
 !
 ! See also: [[EquationParser_:Parse]]
 
@@ -513,7 +543,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_AddCompiledByte(obj, b)
-    CLASS(EquationParser_) :: obj
+    CLASS(EquationParser_), INTENT(INOUT) :: obj
     !! equation parser object
     INTEGER(I4B), INTENT(IN) :: b
     !! value of the byte to add
@@ -549,9 +579,9 @@ INTERFACE
   MODULE FUNCTION obj_MathItemIndex(obj, b, l) RESULT(ans)
     CLASS(EquationParser_), INTENT(INOUT) :: obj
     !! equation parser object
-    INTEGER, INTENT(IN) :: b
+    INTEGER(I4B), INTENT(IN) :: b
     !! first position of the item in the function string
-    INTEGER, INTENT(IN) :: l
+    INTEGER(I4B), INTENT(IN) :: l
     !! last position of the item in the function string
     INTEGER(I4B) :: ans
     !! bytecode value of the item, 0 if the item is unknown
@@ -578,8 +608,8 @@ END INTERFACE
 !    after the compiled part.
 ! 5. Otherwise it looks for a binary operator outside brackets.
 !    It tries `+`, `-`, `*`, `/` and `^`, in this order.
-!    It takes the last match, compiles the left and right parts,
-!    then adds the operator.
+!    It takes the last match, or the first match for `^`.
+!    It compiles the left and right parts, then adds the operator.
 ! 6. If nothing matches, the part is a number or a variable. The routine
 !    adds its index and a negation if the part starts with `-`.
 !
@@ -588,16 +618,19 @@ END INTERFACE
 !
 ! This is an internal helper of the compiler.
 !
+! Changes:
+!   - 2026-12-15: Chains of powers group from right to left
+!
 ! See also: [[EquationParser_:Compile]],
 ! [[EquationParser_:AddCompiledByte]]
 
 INTERFACE
   MODULE RECURSIVE SUBROUTINE obj_CompileSubstr(obj, b, l)
-    CLASS(EquationParser_) :: obj
+    CLASS(EquationParser_), INTENT(INOUT) :: obj
     !! equation parser object
-    INTEGER, INTENT(IN) :: b
+    INTEGER(I4B), INTENT(IN) :: b
     !! first position of the part in the function string
-    INTEGER, INTENT(IN) :: l
+    INTEGER(I4B), INTENT(IN) :: l
     !! last position of the part in the function string
   END SUBROUTINE obj_CompileSubstr
 END INTERFACE
@@ -623,17 +656,17 @@ END INTERFACE
 !
 ! @note
 ! In debug builds, a missing `vars` or `expression` key raises an error.
+! A name or an expression that is too long also raises an error.
+! [[EquationParser_:Initiate]] gives the limits.
 ! @endnote
 !
-! @warning
-! An array of more than one name in `vars` may keep only the first
-! name. The `isScalar` flag that `GetValue` of `TomlUtility` returns is
-! never set, so the routine may read it as true. The tests use one name.
-! @endwarning
+! Changes:
+!   - 2026-12-15: Input that is too long raises an error in debug builds
 !
 ! Examples
 !
 ! - [test 1](|classes|EquationParser/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|EquationParser/examples/ImportFromToml_test_3.F90)
 !
 ! See also: [[EquationParser_:Initiate]]
 
@@ -680,6 +713,9 @@ END INTERFACE
 ! In debug builds, a missing table raises an error.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: Removed the unused argument `printToml`
+!
 ! Examples
 !
 ! - [test 2](|classes|EquationParser/examples/ImportFromToml_test_2.F90)
@@ -687,8 +723,7 @@ END INTERFACE
 ! See also: [[EquationParser_:ImportFromToml1]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml2( &
-    obj, tomlName, afile, filename, printToml)
+  MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename)
     CLASS(EquationParser_), INTENT(INOUT) :: obj
     !! equation parser object
     CHARACTER(*), INTENT(IN) :: tomlName
@@ -697,8 +732,6 @@ INTERFACE
     !! TOML file object
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the TOML file, used when `afile` is absent
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used by this routine
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

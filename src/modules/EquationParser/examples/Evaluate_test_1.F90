@@ -4,9 +4,9 @@
 !
 ! The parser knows the operators +, -, *, / and ^. It reads ** as ^.
 ! The priority is the usual one: ^ first, then * and /, then + and -.
-! A chain of - or / is evaluated from left to right. A sign after an
-! operator needs parentheses, as in x^(-1) or 2*(-y). All checks use
-! x = 2 and y = 3.
+! A chain of - or / is evaluated from left to right. A signed operand
+! may be in parentheses, as in x^(-1) or 2*(-y). All checks use x = 2
+! and y = 3.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
