@@ -1,0 +1,22 @@
+# Input of ImportFromToml_test_7.F90
+
+[matrixParser]
+returnType = "Matrix"
+argType = "Space"
+numArgs = 1
+numReturns = 4
+returnShape = [2, 2]
+equationParser = true
+vars = ["x"]
+# each inner array is one row
+expression = [["x", "2*x"], ["3*x", "4*x"]]
+
+[matrixParserRectangular]
+returnType = "Matrix"
+argType = "Space"
+numArgs = 2
+numReturns = 6
+returnShape = [2, 3]
+equationParser = true
+vars = ["x", "y"]
+expression = [["x", "y", "x+y"], ["x-y", "x*y", "1"]]

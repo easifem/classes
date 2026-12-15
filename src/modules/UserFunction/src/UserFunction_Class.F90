@@ -1457,11 +1457,13 @@ END INTERFACE
 !
 ! A later step can replace the engine chosen by an earlier one. Give
 ! one backend. A vector expression is an array. A matrix expression
-! is a matrix that matches `returnShape`.
+! is an array of rows that matches `returnShape`, for example
+! `expression = [["x", "2*x"], ["3*x", "4*x"]]`.
 !
 ! Changes:
 !   - 2026-10-24: Document table schema and backend selection.
 !   - 2026-12-15: Ignore the expression when `equationParser` is false.
+!   - 2026-12-15: Read matrix expressions. A matrix needs no `value`.
 !
 ! See also: [[obj_ImportFromToml2]], [[obj_Initiate]]
 
@@ -1506,6 +1508,8 @@ END INTERFACE UserFunctionImportFromToml
 ! - [test 5](|classes|UserFunction/examples/ImportFromToml_test_5.F90)
 ! - [test 6](|classes|UserFunction/examples/ImportFromToml_test_6.F90)
 !   with `equationParser = false`
+! - [test 7](|classes|UserFunction/examples/ImportFromToml_test_7.F90)
+!   with a matrix of expressions
 !
 ! See also: [[obj_ImportFromToml1]]
 

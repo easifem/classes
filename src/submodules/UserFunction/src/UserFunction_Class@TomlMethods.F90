@@ -676,14 +676,16 @@ SUBROUTINE ReadMatrixValueFromToml(obj, table)
   CALL GetValue(table=table, key="value", VALUE=areal, &
                 origin=origin, stat=stat, isFound=isok)
 
+  IF (isok) THEN
+
 #ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, &
-      'returnType is Matrix and argType is Constant. Therefore, value &
-      &should be present. Cannot find/read "value" in the config file. &
-      &value is needed when returnType is Matrix.')
+    isok = ALLOCATED(areal)
+    CALL AssertError1(isok, myName, &
+                      "areal is not allocated after reading value from toml.")
 #endif
 
-  CALL obj%SetMatrixConstantVal(val=areal)
+    CALL obj%SetMatrixConstantVal(val=areal)
+  END IF
 
   IF (ALLOCATED(areal)) DEALLOCATE (areal)
 
@@ -853,7 +855,7 @@ SUBROUTINE ImportMatrixFuncStrFromToml(funcStr, table)
 
   ! Internal variables
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "ImportVectorFuncStrFromToml()"
+  CHARACTER(*), PARAMETER :: myName = "ImportMatrixFuncStrFromToml()"
 #endif
 
   INTEGER(I4B) :: origin, stat
@@ -870,13 +872,9 @@ SUBROUTINE ImportMatrixFuncStrFromToml(funcStr, table)
                     'Reading expression from toml ...')
 #endif
 
-#ifdef DEBUG_VER
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[WIP ERROR] :: This routine is under development')
-#endif
-! TODO: Implement GetValue in toml utility.
-  ! CALL GetValue(table=table, key=key, VALUE=funcStr, stat=stat, &
-  !               origin=origin, isFound=isok)
+  ! Each inner toml array is one row of funcStr
+  CALL GetValue(table=table, key=key, VALUE=funcStr, stat=stat, &
+                origin=origin, isFound=isok)
 
 #ifdef DEBUG_VER
   CALL AssertError1(isok, myName, &
@@ -1183,7 +1181,7 @@ SUBROUTINE ReadMatrixEquationParserFromToml(obj, table)
   ! if equationParser is true then read expression
 #ifdef DEBUG_VER
   CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                    'Calling ImportScalarFuncStrFromToml() ...')
+                    'Calling ImportMatrixFuncStrFromToml() ...')
 #endif
 
   CALL ImportMatrixFuncStrFromToml(funcStr=funcStr, table=table)
