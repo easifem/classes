@@ -67,6 +67,8 @@ END PROCEDURE inp_rewind
 MODULE PROCEDURE inp_backspace
 CALL FortranFileBackspace(obj)
 obj%probe = obj%lastprobe
+!The probe of the line before this one is not known
+obj%lastprobe = ''
 END PROCEDURE inp_backspace
 
 !----------------------------------------------------------------------------
@@ -90,17 +92,17 @@ END PROCEDURE inp_clear
 
 MODULE PROCEDURE inp_readLine
 CHARACTER(LEN=*), PARAMETER :: myName = 'inp_readLine'
-CHARACTER(LEN=maxStrLen) :: buffer
+CHARACTER(LEN=maxStrLen) :: buffer, iomsg
 CHARACTER(LEN=4) :: sioerr, sunit
-INTEGER(I4B) :: buffer_size, eioerr, ioerr
+INTEGER(I4B) :: eioerr, ioerr
 
 ioerr = 0
 IF (obj%isOpen() .AND. .NOT. obj%isEOF()) THEN
   !End of line, end of file and a read error all end the loop
   DO WHILE (ioerr == 0)
     !Repeatedly read chunks of current input file line into buffer
-    READ (UNIT=obj%getUnitNo(), FMT='(a)', SIZE=buffer_size, ADVANCE='NO', &
-      & IOSTAT=ioerr) buffer
+    READ (UNIT=obj%getUnitNo(), FMT='(a)', ADVANCE='NO', &
+      & IOSTAT=ioerr, IOMSG=iomsg) buffer
     IF (ioerr == IOSTAT_END) THEN
       !End of file
       CALL obj%setEOFstat(.TRUE.)
@@ -119,6 +121,7 @@ IF (obj%isOpen() .AND. .NOT. obj%isEOF()) THEN
             & TRIM(sioerr)//')!')
         END IF
       END IF
+      !An earlier chunk of the line may end with blanks, so trim it all
       line = TRIM(line)
     ELSE IF (ioerr /= 0) THEN
       !Error reading line from input file. Discard the partial line.
@@ -127,7 +130,7 @@ IF (obj%isOpen() .AND. .NOT. obj%isEOF()) THEN
       sioerr = ADJUSTL(sioerr)
       CALL e%raiseError(modName//'::'//myName//" - "// &
         & ' - Error reading one line from input file (IOSTAT='// &
-        & TRIM(sioerr)//')!')
+        & TRIM(sioerr)//' IOMSG='//TRIM(iomsg)//')!')
     ELSE
       !Still reading current line. Append buffer to line
       line = line//buffer
@@ -135,13 +138,9 @@ IF (obj%isOpen() .AND. .NOT. obj%isEOF()) THEN
   END DO
 END IF
 
+!An empty line gives a blank probe, because the assignment pads buffer
 buffer = line%chars()
-IF (LEN(buffer) > 0) THEN
-  obj%probe = buffer(1:1)
-ELSE
-  obj%probe = ''
-  line = ' '
-END IF
+obj%probe = buffer(1:1)
 END PROCEDURE inp_readLine
 
 !----------------------------------------------------------------------------

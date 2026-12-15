@@ -235,12 +235,17 @@ END INTERFACE
 !
 ! @note
 ! The object keeps a single earlier probe character.
-! Two calls in a row do not restore older ones.
+! After two calls in a row, `GetProbe` returns a blank.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: a second call in a row clears the probe
 !
 ! Examples
 !
 ! - [test 1](|classes|InputFile/examples/Backspace_test_1.F90)
+! - [test 2](|classes|InputFile/examples/Backspace_test_2.F90)
+!   moves back by two lines
 !
 ! See also: [[InputFile_:Rewind]], [[InputFile_:ReadLine]]
 
@@ -321,6 +326,8 @@ END INTERFACE
 ! - [test 1](|classes|InputFile/examples/ReadLine_test_1.F90)
 ! - [test 2](|classes|InputFile/examples/ReadLine_test_2.F90)
 !   handles a read error
+! - [test 3](|classes|InputFile/examples/ReadLine_test_3.F90)
+!   reads long lines that end with blanks
 !
 ! See also: [[InputFile_:GetProbe]], [[InputFile_:Backspace]]
 
