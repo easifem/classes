@@ -121,7 +121,7 @@ SUBROUTINE Help_SetCntrLevels(obj)
   INTEGER(I4B) :: ilevel
 
   IF (obj%opts%splotOpts%discreteLevel) THEN
-    CALL obj%pltfile%WRITE('set cntrparam levels discrete ', &
+    CALL obj%pltfile%WRITE('set cntrparam levels discrete', &
                            advance="NO")
     DO ilevel = 1, SIZE(obj%opts%splotOpts%levels) - 1
       CALL obj%pltfile%WRITE(tostring(obj%opts%splotOpts%levels(ilevel)) &

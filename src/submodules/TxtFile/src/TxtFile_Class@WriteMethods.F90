@@ -163,8 +163,8 @@ IF (obj%isOpen() .AND. obj%isWrite()) THEN
       & FMT='(A)', &
       & ADVANCE="NO", &
       & IOSTAT=ioerr, &
-      & IOMSG=iomsg) val%chars()//TRIM(obj%separator)
-      !!
+      & IOMSG=iomsg) val%chars()//obj%separator
+      !! no TRIM here, the default separator is a space
   END IF
     !!
   IF (PRESENT(iostat)) iostat = ioerr

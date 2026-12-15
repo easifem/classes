@@ -1954,7 +1954,12 @@ END INTERFACE
 !
 ! If `advance` is `"YES"` or absent, the routine ends the line after
 ! `val`. Any other value of `advance` leaves the line open. The routine
-! then writes the separator of the file after `val`.
+! then writes the separator of the file after `val`. The default
+! separator is a space.
+!
+! Changes:
+!
+! - 2026-12-15: a space separator is also written after `val`
 !
 ! This routine is also available through the generic name
 ! `TxtFileWrite` and the binding `WriteLine`.
@@ -2143,6 +2148,8 @@ END INTERFACE TxtFileWrite
 !   with vectors, vector objects and arrays of vector objects
 ! - [test 3](|classes|TxtFile/examples/Write_test_3.F90)
 !   with matrices, written by rows and by columns
+! - [test 4](|classes|TxtFile/examples/Write_test_4.F90)
+!   with several scalars on one line
 !
 ! See also: [[txt_Write_Line]]
 
