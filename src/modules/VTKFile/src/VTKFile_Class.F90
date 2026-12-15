@@ -656,6 +656,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-15: writes 0 for `GhostLevel`
 !   - 2026-12-15: supports parallel image data and parallel poly data
+!   - 2026-12-15: writes `WholeExtent` without padding blanks
 !
 ! Examples
 !
@@ -947,10 +948,12 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-15: adds `numberOfTuples`; `NumberOfTuples` had the number
 !     of components as its value
+!   - 2026-12-15: writes the numbers without padding blanks
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WriteDataArrayTag_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/WriteDataArrayTag_test_2.F90)
 !
 ! See also: [[VTKFile_WriteDataArray_Rank1_Real64]]
 
@@ -3595,11 +3598,13 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: supports parallel image data
+!   - 2026-12-15: writes the numbers without padding blanks
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WritePiece_test_1.F90)
 ! - [test 2](|classes|VTKFile/examples/WritePiece_test_2.F90)
+! - [test 3](|classes|VTKFile/examples/WritePiece_test_3.F90)
 !
 ! See also: [[VTKFile_WritePiece_4]]
 
@@ -3627,9 +3632,13 @@ END INTERFACE
 ! The data structure type of `obj` must be `VTK_UnstructuredGrid`.
 ! For any other type the routine raises an error.
 !
+! Changes:
+!   - 2026-12-15: writes the numbers without padding blanks
+!
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WritePiece_test_1.F90)
+! - [test 3](|classes|VTKFile/examples/WritePiece_test_3.F90)
 !
 ! See also: [[VTKFile_WritePiece_4]]
 
@@ -3657,9 +3666,13 @@ END INTERFACE
 ! The data structure type of `obj` must be `VTK_PolyData`.
 ! For any other type the routine raises an error.
 !
+! Changes:
+!   - 2026-12-15: writes the numbers without padding blanks
+!
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WritePiece_test_1.F90)
+! - [test 3](|classes|VTKFile/examples/WritePiece_test_3.F90)
 !
 ! See also: [[VTKFile_WritePiece_4]]
 

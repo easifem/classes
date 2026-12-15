@@ -100,13 +100,7 @@ SELECT CASE (obj%DataStructureType)
 ! Structured
 CASE (VTK_RectilinearGrid, VTK_StructuredGrid, VTK_ImageData)
   attrNames(1) = "WholeExtent"
-  attrValues(1) = &
-    & str(obj%WholeExtent(1), .TRUE.)//CHAR_SPACE// &
-    & str(obj%WholeExtent(2), .TRUE.)//CHAR_SPACE// &
-    & str(obj%WholeExtent(3), .TRUE.)//CHAR_SPACE// &
-    & str(obj%WholeExtent(4), .TRUE.)//CHAR_SPACE// &
-    & str(obj%WholeExtent(5), .TRUE.)//CHAR_SPACE// &
-    & str(obj%WholeExtent(6), .TRUE.)
+  attrValues(1) = str(n=obj%WholeExtent, separator=CHAR_SPACE)
   tattr = 1
 
   IF (obj%DataStructureType .EQ. VTK_ImageData) THEN
@@ -121,13 +115,7 @@ CASE (VTK_RectilinearGrid, VTK_StructuredGrid, VTK_ImageData)
 CASE (PARALLEL_VTK_RectilinearGrid, PARALLEL_VTK_StructuredGrid, &
       PARALLEL_VTK_ImageData)
   attrNames(1) = "WholeExtent"
-  attrValues(1) = &
-    & str(obj%WholeExtent(1), .TRUE.)//CHAR_SPACE// &
-    & str(obj%WholeExtent(2), .TRUE.)//CHAR_SPACE// &
-    & str(obj%WholeExtent(3), .TRUE.)//CHAR_SPACE// &
-    & str(obj%WholeExtent(4), .TRUE.)//CHAR_SPACE// &
-    & str(obj%WholeExtent(5), .TRUE.)//CHAR_SPACE// &
-    & str(obj%WholeExtent(6), .TRUE.)
+  attrValues(1) = str(n=obj%WholeExtent, separator=CHAR_SPACE)
   tattr = 1
 
   ! The class writes no ghost cells

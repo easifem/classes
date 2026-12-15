@@ -95,7 +95,7 @@ IF (isTuples0) THEN
   tNumberOfTuples = INPUT(default=1_I4B, option=numberOfTuples)
   n = n + 1
   names(n) = 'NumberOfTuples'
-  values(n) = str(tNumberOfTuples, .TRUE.)
+  values(n) = TRIM(str(tNumberOfTuples, .TRUE.))
 END IF
 
 ! VTK takes one component if NumberOfComponents is absent
@@ -103,7 +103,7 @@ abool = (.NOT. isTuples0) .OR. (numberOfComponents .NE. 1)
 IF (abool) THEN
   n = n + 1
   names(n) = 'NumberOfComponents'
-  values(n) = str(numberOfComponents, .TRUE.)
+  values(n) = TRIM(str(numberOfComponents, .TRUE.))
 END IF
 
 n = n + 1
@@ -118,7 +118,7 @@ abool = INPUT(Default=.FALSE., option=isOffset)
 IF (abool) THEN
   n = n + 1
   names(n) = "offset"
-  values(n) = str(obj%offset, .TRUE.)
+  values(n) = TRIM(str(obj%offset, .TRUE.))
   astr = 'DataArray'
   CALL obj%WriteSelfClosingTag( &
     name=astr, attrNames=names(1:n), attrValues=values(1:n))
