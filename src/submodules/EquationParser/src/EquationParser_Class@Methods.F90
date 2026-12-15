@@ -615,7 +615,8 @@ step: DO
 #endif
 
 #ifdef DEBUG_VER
-    err = ANY(obj%funcString(j + 1:j + 1) == Ops)
+    ! A sign may follow an operator; the next pass of the loop checks it
+    err = ANY(obj%funcString(j + 1:j + 1) == OPS(cMul:cPow))
     CALL AssertError1( &
       .NOT. err, myName, &
       'Error in syntax of function string: Multiple operators'//CHAR_LF// &

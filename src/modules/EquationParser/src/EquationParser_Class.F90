@@ -248,11 +248,11 @@ END INTERFACE
 ! A chain of powers groups from right to left, as in Fortran:
 ! `2^3^2` is `2^(3^2)`, which is 512.
 !
+! One sign may follow an operator: `x^-1` is the same as `x^(-1)`.
+!
 ! @warning
 ! The parser has these limits.
 !
-! - A sign right after an operator needs brackets: write `x^(-1)`,
-!   not `x^-1`.
 ! - A variable name must not start with a function name, such as
 !   `cost` or `expo`.
 ! - A name has at most `TypeUserFunctionOpt%maxVarLen` characters.
@@ -260,6 +260,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: Chains of powers group from right to left
+!   - 2026-12-15: A sign may follow an operator without brackets
 !
 ! Examples
 !
@@ -424,6 +425,7 @@ END INTERFACE
 ! - [test 2](|classes|EquationParser/examples/Evaluate_test_2.F90)
 ! - [test 3](|classes|EquationParser/examples/Evaluate_test_3.F90)
 ! - [test 4](|classes|EquationParser/examples/Evaluate_test_4.F90)
+! - [test 5](|classes|EquationParser/examples/Evaluate_test_5.F90)
 !
 ! See also: [[EquationParser_:Initiate]]
 
@@ -450,7 +452,7 @@ END INTERFACE
 ! syntax is wrong. It checks for:
 !
 ! - a missing operand or operator,
-! - two operators in a row,
+! - two operators in a row, except one sign after an operator,
 ! - mismatched or empty parentheses,
 ! - a function name without its opening parenthesis,
 ! - a wrong number format,
@@ -462,6 +464,9 @@ END INTERFACE
 ! The checks run only in a debug build (`DEBUG_VER`). A release build
 ! does not report syntax errors.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Accepts one sign after an operator, as in `x^-1`
 !
 ! See also: [[EquationParser_:Parse]]
 
