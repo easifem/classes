@@ -121,9 +121,9 @@ TYPE, EXTENDS(XMLFile_) :: VTKFile_
   INTEGER(I4B) :: wholeExtent(6) = 0
   !! The whole extent `[x1, x2, y1, y2, z1, z2]`.
   !! Structured data sets need it.
-  INTEGER(I4B) :: origin(3) = 0
+  REAL(DFP) :: origin(3) = 0.0_DFP
   !! The origin `x0, y0, z0`. Image data needs it.
-  INTEGER(I4B) :: SPACING(3) = 1
+  REAL(DFP) :: SPACING(3) = 1.0_DFP
   !! The grid spacing `dx, dy, dz`. Image data needs it.
   INTEGER(I4B) :: indent = 0
   !! The current indentation of the XML output, in spaces
@@ -409,11 +409,13 @@ END TYPE VTKFilePointer_
 !
 ! Changes:
 !   - 2026-12-15: removed the argument `isVolatile`, which never worked
+!   - 2026-12-15: `SPACING` and `Origin` are real, they were integers
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/InitiateVTKFile_test_1.F90)
 ! - [test 2](|classes|VTKFile/examples/InitiateVTKFile_test_2.F90)
+! - [test 3](|classes|VTKFile/examples/InitiateVTKFile_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE InitiateVTKFile(obj, filename, mode, dataFormat, &
@@ -439,10 +441,10 @@ INTERFACE
     CHARACTER(*), INTENT(IN), OPTIONAL :: meshdataFormat
     !! Type of the mesh data, "Float32" or "Float64".
     !! Needed for the parallel types other than image data.
-    INTEGER(I4B), INTENT(IN), OPTIONAL :: SPACING(:)
+    REAL(DFP), INTENT(IN), OPTIONAL :: SPACING(:)
     !! Grid spacing [dx, dy, dz]. Used for image data.
     !! Default is 1 in each direction.
-    INTEGER(I4B), INTENT(IN), OPTIONAL :: Origin(:)
+    REAL(DFP), INTENT(IN), OPTIONAL :: Origin(:)
     !! Grid origin [x0, y0, z0]. Used for image data.
     !! Default is 0 in each direction.
   END SUBROUTINE InitiateVTKFile

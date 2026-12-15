@@ -50,8 +50,8 @@ obj%dataStructureType = Input(option=dataStructureType, &
 
 obj%dataStructureName = TRIM(dataStructureName(obj%dataStructureType))
 obj%WholeExtent = 0
-obj%origin = 0
-obj%spacing = 1
+obj%origin = 0.0_DFP
+obj%spacing = 1.0_DFP
 
 isok = PRESENT(WholeExtent)
 IF (isok) obj%WholeExtent(1:SIZE(WholeExtent)) = WholeExtent(:)
@@ -139,8 +139,8 @@ obj%offset = 0
 obj%encoding4Appended = ""
 obj%scratch = 0
 obj%offset = 0
-obj%origin = 0
-obj%spacing = 1
+obj%origin = 0.0_DFP
+obj%spacing = 1.0_DFP
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -9,6 +9,7 @@
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE Test_Method, ONLY: OK
 USE VTKFile_Class, ONLY: PARALLEL_VTK_IMAGEDATA
@@ -33,7 +34,8 @@ BLOCK
                            dataFormat=VTK_ASCII, &
                            dataStructureType=PARALLEL_VTK_IMAGEDATA, &
                            WholeExtent=[0, 4, 0, 3, 0, 2], &
-                           Origin=[1, 2, 3], SPACING=[4, 5, 6])
+                           Origin=[1.0_DFP, 2.0_DFP, 3.0_DFP], &
+                           SPACING=[4.0_DFP, 5.0_DFP, 6.0_DFP])
   CALL obj%CLOSE()
 
   aline = GetLine(file1, "<PImageData ")
@@ -100,7 +102,8 @@ FUNCTION GetLine(fname, key) RESULT(ans)
   CLOSE (unitNo)
 END FUNCTION GetLine
 
-! True if the attribute is in aline and holds the integers in vals.
+! True if the attribute is in aline and holds the numbers in vals.
+! Reading the text as reals works for integer attributes too.
 FUNCTION HasAttr(aline, name, vals) RESULT(ans)
   CHARACTER(*), INTENT(IN) :: aline
   !! a line with a tag
@@ -111,7 +114,8 @@ FUNCTION HasAttr(aline, name, vals) RESULT(ans)
   LOGICAL :: ans
   !! result of the check
   CHARACTER(256) :: iomsg
-  INTEGER(I4B) :: i1, i2, iostat, found(SIZE(vals))
+  INTEGER(I4B) :: i1, i2, iostat
+  REAL(DFP) :: found(SIZE(vals))
 
   ans = .FALSE.
   i1 = INDEX(aline, " "//name//'="')
@@ -121,7 +125,7 @@ FUNCTION HasAttr(aline, name, vals) RESULT(ans)
   IF (i2 .LE. 1) RETURN
   READ (aline(i1:i1 + i2 - 2), *, IOSTAT=iostat, IOMSG=iomsg) found
   IF (iostat .NE. 0) RETURN
-  ans = ALL(found .EQ. vals)
+  ans = ALL(ABS(found - REAL(vals, DFP)) .LT. 1.0E-12_DFP)
 END FUNCTION HasAttr
 
 END PROGRAM main

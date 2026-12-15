@@ -112,14 +112,8 @@ CASE (VTK_RectilinearGrid, VTK_StructuredGrid, VTK_ImageData)
   IF (obj%DataStructureType .EQ. VTK_ImageData) THEN
     attrNames(2) = "Origin"
     attrNames(3) = "Spacing"
-    attrValues(2) = &
-    & str(obj%Origin(1), .TRUE.)//CHAR_SPACE// &
-    & str(obj%Origin(2), .TRUE.)//CHAR_SPACE// &
-    & str(obj%Origin(3), .TRUE.)//CHAR_SPACE
-    attrValues(3) = &
-    & str(obj%SPACING(1), .TRUE.)//CHAR_SPACE// &
-    & str(obj%SPACING(2), .TRUE.)//CHAR_SPACE// &
-    & str(obj%SPACING(3), .TRUE.)//CHAR_SPACE
+    attrValues(2) = real3_to_chars(obj%Origin)
+    attrValues(3) = real3_to_chars(obj%SPACING)
     tattr = 3
   END IF
 
@@ -144,14 +138,8 @@ CASE (PARALLEL_VTK_RectilinearGrid, PARALLEL_VTK_StructuredGrid, &
   IF (obj%DataStructureType .EQ. PARALLEL_VTK_ImageData) THEN
     attrNames(3) = "Origin"
     attrNames(4) = "Spacing"
-    attrValues(3) = &
-      str(obj%Origin(1), .TRUE.)//CHAR_SPACE// &
-      str(obj%Origin(2), .TRUE.)//CHAR_SPACE// &
-      str(obj%Origin(3), .TRUE.)
-    attrValues(4) = &
-      str(obj%SPACING(1), .TRUE.)//CHAR_SPACE// &
-      str(obj%SPACING(2), .TRUE.)//CHAR_SPACE// &
-      str(obj%SPACING(3), .TRUE.)
+    attrValues(3) = real3_to_chars(obj%Origin)
+    attrValues(4) = real3_to_chars(obj%SPACING)
     tattr = 4
   END IF
 
@@ -231,6 +219,20 @@ END SELECT
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[END] ')
 #endif
+
+CONTAINS
+
+! Three reals as text, separated by one blank
+FUNCTION real3_to_chars(x) RESULT(ans)
+  REAL(DFP), INTENT(IN) :: x(3)
+  !! values to convert
+  CHARACTER(:), ALLOCATABLE :: ans
+  !! text without leading or trailing blanks
+
+  ans = TRIM(ADJUSTL(str(x(1), .TRUE.)))//CHAR_SPACE// &
+        TRIM(ADJUSTL(str(x(2), .TRUE.)))//CHAR_SPACE// &
+        TRIM(ADJUSTL(str(x(3), .TRUE.)))
+END FUNCTION real3_to_chars
 
 END PROCEDURE VTKFile_WriteDataStructureTag
 
