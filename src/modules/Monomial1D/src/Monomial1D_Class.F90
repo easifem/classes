@@ -251,6 +251,10 @@ END INTERFACE
 ! summary: Evaluates the monomial at a scalar point
 !
 ! Returns `x**n`, where `n` is the degree of the monomial.
+! The function is elemental, so `x` can be an array.
+!
+! Changes:
+!   - 2026-12-15: The function is elemental, it was recursive and pure
 !
 ! Examples
 !
@@ -259,7 +263,7 @@ END INTERFACE
 ! See also: [[Monomial1D_:EvalVector]]
 
 INTERFACE
-  MODULE RECURSIVE PURE FUNCTION func_evalscalar(obj, x) RESULT(ans)
+  MODULE ELEMENTAL FUNCTION func_evalscalar(obj, x) RESULT(ans)
     CLASS(Monomial1D_), INTENT(IN) :: obj
     !! the monomial
     REAL(DFP), INTENT(IN) :: x
@@ -306,6 +310,10 @@ END INTERFACE
 !
 ! Returns the derivative $df/dx$ of the monomial at the point `x`.
 ! If the degree is zero or negative, the result is 0.
+! The function is elemental, so `x` can be an array.
+!
+! Changes:
+!   - 2026-12-15: The function is elemental, it was recursive and pure
 !
 ! Formula:
 !   $$ \frac{d}{dx} x^n = n x^{n-1} $$
@@ -317,7 +325,7 @@ END INTERFACE
 ! See also: [[Monomial1D_:EvalScalar]], [[Monomial1D_:Grad]]
 
 INTERFACE
-  MODULE RECURSIVE PURE FUNCTION func_EvalGradient(obj, x) RESULT(ans)
+  MODULE ELEMENTAL FUNCTION func_EvalGradient(obj, x) RESULT(ans)
     CLASS(Monomial1D_), INTENT(IN) :: obj
     !! the monomial
     REAL(DFP), INTENT(IN) :: x

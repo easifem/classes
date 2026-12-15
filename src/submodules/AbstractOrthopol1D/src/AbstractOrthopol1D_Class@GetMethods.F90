@@ -57,34 +57,47 @@ END PROCEDURE Orthopol_GetOrder
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_EvalScalar
-  REAL( DFP ) :: Jn_1, Jn_2
-  !!
-  SELECT CASE( obj%n )
-  CASE( -1_I4B )
-    ans = obj%Pm1( x=x )
-    !!
-  CASE( 0_I4B )
-    ans = obj%P0( x=x )
-    !!
-  CASE DEFAULT
-    !!
-    IF( ASSOCIATED( obj%Jn_1 ) ) THEN
-      Jn_1 = obj%Jn_1%Eval( x )
-    ELSE
-      Jn_1 = 0.0_DFP
-    END IF
-    !!
-    IF( ASSOCIATED( obj%Jn_2 ) ) THEN
-      Jn_2 = obj%Jn_2%Eval( x )
-    ELSE
-      Jn_2 = 0.0_DFP
-    END IF
-    !!
-    ans = (x-obj%an_1)*obj%sn_1*Jn_1 - obj%bn_1*obj%sn_2*Jn_2
-    !!
-  END SELECT
-  !!
+  ans = EvalRecurrence(obj=obj, x=x)
 END PROCEDURE Orthopol_EvalScalar
+
+!----------------------------------------------------------------------------
+!                                                            EvalRecurrence
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Value of the polynomial from the three-term recurrence
+!
+! Orthopol_EvalScalar is elemental, so the recursion over the links
+! Jn_1 and Jn_2 is done here.
+
+RECURSIVE PURE FUNCTION EvalRecurrence(obj, x) RESULT(ans)
+  CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
+  !! orthogonal polynomial
+  REAL(DFP), INTENT(IN) :: x
+  !! point at which to evaluate
+  REAL(DFP) :: ans
+  !! value of the polynomial at x
+
+  REAL(DFP) :: Jn_1, Jn_2
+
+  SELECT CASE (obj%n)
+  CASE (-1_I4B)
+    ans = obj%Pm1(x=x)
+
+  CASE (0_I4B)
+    ans = obj%P0(x=x)
+
+  CASE DEFAULT
+    Jn_1 = 0.0_DFP
+    IF (ASSOCIATED(obj%Jn_1)) Jn_1 = EvalRecurrence(obj=obj%Jn_1, x=x)
+
+    Jn_2 = 0.0_DFP
+    IF (ASSOCIATED(obj%Jn_2)) Jn_2 = EvalRecurrence(obj=obj%Jn_2, x=x)
+
+    ans = (x - obj%an_1) * obj%sn_1 * Jn_1 - obj%bn_1 * obj%sn_2 * Jn_2
+  END SELECT
+END FUNCTION EvalRecurrence
 
 !----------------------------------------------------------------------------
 !                                                                BasisEval
@@ -165,36 +178,55 @@ END PROCEDURE Orthopol_dPm1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_EvalGradientScalar
-  REAL( DFP ) :: GJn_1, GJn_2, Jn_1
-  !!
-  SELECT CASE( obj%n )
-  CASE( -1_I4B )
-    ans = obj%dPm1(x=x)
-  CASE( 0_I4B )
-    ans = obj%dP0(x=x)
-  CASE DEFAULT
-    !!
-    IF( ASSOCIATED( obj%Jn_1 ) ) THEN
-      GJn_1 = obj%Jn_1%EvalGradient( x )
-      Jn_1 = obj%Jn_1%Eval( x )
-    ELSE
-      GJn_1 = 0.0_DFP
-      Jn_1 = 0.0_DFP
-    END IF
-    !!
-    IF( ASSOCIATED( obj%Jn_2 ) ) THEN
-      GJn_2 = obj%Jn_2%EvalGradient( x )
-    ELSE
-      GJn_2 = 0.0_DFP
-    END IF
-    !!
-    ans = (x-obj%an_1) * obj%sn_1 * GJn_1 &
-      & - obj%bn_1 * obj%sn_2 * GJn_2 &
-      & + obj%sn_1 * Jn_1
-    !!
-  END SELECT
-  !!
+  ans = EvalGradientRecurrence(obj=obj, x=x)
 END PROCEDURE Orthopol_EvalGradientScalar
+
+!----------------------------------------------------------------------------
+!                                                    EvalGradientRecurrence
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Derivative of the polynomial from the three-term recurrence
+!
+! Orthopol_EvalGradientScalar is elemental, so the recursion over the
+! links Jn_1 and Jn_2 is done here.
+
+RECURSIVE PURE FUNCTION EvalGradientRecurrence(obj, x) RESULT(ans)
+  CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
+  !! orthogonal polynomial
+  REAL(DFP), INTENT(IN) :: x
+  !! point at which to evaluate
+  REAL(DFP) :: ans
+  !! derivative of the polynomial at x
+
+  REAL(DFP) :: GJn_1, GJn_2, Jn_1
+
+  SELECT CASE (obj%n)
+  CASE (-1_I4B)
+    ans = obj%dPm1(x=x)
+
+  CASE (0_I4B)
+    ans = obj%dP0(x=x)
+
+  CASE DEFAULT
+    GJn_1 = 0.0_DFP
+    Jn_1 = 0.0_DFP
+    IF (ASSOCIATED(obj%Jn_1)) THEN
+      GJn_1 = EvalGradientRecurrence(obj=obj%Jn_1, x=x)
+      Jn_1 = EvalRecurrence(obj=obj%Jn_1, x=x)
+    END IF
+
+    GJn_2 = 0.0_DFP
+    IF (ASSOCIATED(obj%Jn_2)) THEN
+      GJn_2 = EvalGradientRecurrence(obj=obj%Jn_2, x=x)
+    END IF
+
+    ans = (x - obj%an_1) * obj%sn_1 * GJn_1 &
+          - obj%bn_1 * obj%sn_2 * GJn_2 &
+          + obj%sn_1 * Jn_1
+  END SELECT
+END FUNCTION EvalGradientRecurrence
 
 !----------------------------------------------------------------------------
 !                                                          BasisEvalGradient

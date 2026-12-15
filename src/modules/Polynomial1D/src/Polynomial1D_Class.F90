@@ -392,6 +392,10 @@ END INTERFACE
 ! summary: Evaluates the polynomial at one point
 !
 ! Returns the value `p(x)` of the polynomial at the point `x`.
+! The function is elemental, so `x` can be an array.
+!
+! Changes:
+!   - 2026-12-15: The function is elemental, it was recursive and pure
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the polynomial at `x`
@@ -406,7 +410,7 @@ END INTERFACE
 ! See also: [[func_EvalVector]], [[func_EvalGradient]]
 
 INTERFACE
-  MODULE RECURSIVE PURE FUNCTION func_evalscalar(obj, x) RESULT(ans)
+  MODULE ELEMENTAL FUNCTION func_evalscalar(obj, x) RESULT(ans)
     CLASS(Polynomial1D_), INTENT(IN) :: obj
     !! the polynomial
     REAL(DFP), INTENT(IN) :: x
@@ -456,6 +460,10 @@ END INTERFACE
 !
 ! Returns the value of the derivative `dp/dx` at the point `x`.
 ! It returns 0 if the polynomial has no terms.
+! The function is elemental, so `x` can be an array.
+!
+! Changes:
+!   - 2026-12-15: The function is elemental, it was recursive and pure
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the derivative at `x`
@@ -467,7 +475,7 @@ END INTERFACE
 ! See also: [[func_Grad]], [[func_evalscalar]]
 
 INTERFACE
-  MODULE RECURSIVE PURE FUNCTION func_EvalGradient(obj, x) RESULT(ans)
+  MODULE ELEMENTAL FUNCTION func_EvalGradient(obj, x) RESULT(ans)
     CLASS(Polynomial1D_), INTENT(IN) :: obj
     !! the polynomial
     REAL(DFP), INTENT(IN) :: x

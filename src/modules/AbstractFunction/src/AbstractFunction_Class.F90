@@ -101,6 +101,7 @@ PUBLIC :: AbstractFunctionPointer_
 ! `EvalScalar` returns the value at a point.
 ! `EvalGradient` returns the derivative at a point.
 ! The generic name `Eval` calls `EvalScalar`.
+! Both functions are elemental, so they also accept an array of points.
 !
 ! The component `varname` holds the name of the variable.
 
@@ -158,14 +159,21 @@ PUBLIC :: AbstractFunctionPointer1D_
 ! summary: Interface of the scalar evaluation of a one-variable function
 !
 ! This is the interface that a child of [[AbstractFunction1D_]] follows
-! to evaluate the function at one point.
-! The function returns the value of the function at `x`.
+! to evaluate the function at the point `x`.
+! The function is elemental, so `x` can be an array.
+!
+! Changes:
+!   - 2026-12-15: The function is elemental, it was recursive and pure
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the function at `x`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/EvalScalar_test_1.F90)
 
 ABSTRACT INTERFACE
-  RECURSIVE PURE FUNCTION func_evalscalar1(obj, x) RESULT(ans)
+  ELEMENTAL FUNCTION func_evalscalar1(obj, x) RESULT(ans)
     IMPORT AbstractFunction1D_, DFP
     CLASS(AbstractFunction1D_), INTENT(IN) :: obj
     !! the function object
@@ -185,13 +193,21 @@ END INTERFACE
 ! summary: Interface of the gradient of a one-variable function
 !
 ! This is the interface that a child of [[AbstractFunction1D_]] follows
-! to evaluate the derivative of the function at one point.
+! to evaluate the derivative of the function at the point `x`.
+! The function is elemental, so `x` can be an array.
+!
+! Changes:
+!   - 2026-12-15: The function is elemental, it was recursive and pure
 !
 ! Returns:
 !   ans : REAL(DFP) - derivative of the function at `x`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/EvalScalar_test_1.F90)
 
 ABSTRACT INTERFACE
-  RECURSIVE PURE FUNCTION func_EvalGradient1(obj, x) RESULT(ans)
+  ELEMENTAL FUNCTION func_EvalGradient1(obj, x) RESULT(ans)
     IMPORT AbstractFunction1D_, DFP
     CLASS(AbstractFunction1D_), INTENT(IN) :: obj
     !! the function object
@@ -516,6 +532,8 @@ END INTERFACE
 ! This is the interface that a child of [[AbstractFunctionND_]] follows
 ! to evaluate the function at one point.
 ! The point is an array with one entry per variable.
+! For this reason the function is pure and not elemental.
+! Call it once for each point.
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the function at `x`

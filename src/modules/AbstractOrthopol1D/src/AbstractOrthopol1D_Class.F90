@@ -532,6 +532,11 @@ END INTERFACE
 ! The recurrence uses the polynomials in `Jn_1` and `Jn_2`.
 ! It takes the value 0 for a link that is not associated.
 !
+! The function is elemental, so `x` can be an array.
+!
+! Changes:
+!   - 2026-12-15: The function is elemental, it was recursive and pure
+!
 ! Formula:
 !   $$ P_n(x) = (x - \alpha_{n-1}) s_{n-1} P_{n-1}(x)
 !   - \beta_{n-1} s_{n-2} P_{n-2}(x) $$
@@ -543,7 +548,7 @@ END INTERFACE
 ! See also: [[Orthopol_EvalGradientScalar]]
 
 INTERFACE
-  MODULE RECURSIVE PURE FUNCTION Orthopol_EvalScalar(obj, x) RESULT(ans)
+  MODULE ELEMENTAL FUNCTION Orthopol_EvalScalar(obj, x) RESULT(ans)
     CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
     !! orthogonal polynomial
     REAL(DFP), INTENT(IN) :: x
@@ -682,6 +687,11 @@ END INTERFACE
 ! The recurrence uses the polynomials in `Jn_1` and `Jn_2`.
 ! It takes the value 0 for a link that is not associated.
 !
+! The function is elemental, so `x` can be an array.
+!
+! Changes:
+!   - 2026-12-15: The function is elemental, it was recursive and pure
+!
 ! Formula:
 !   $$ P_n'(x) = (x - \alpha_{n-1}) s_{n-1} P_{n-1}'(x)
 !   - \beta_{n-1} s_{n-2} P_{n-2}'(x) + s_{n-1} P_{n-1}(x) $$
@@ -693,7 +703,7 @@ END INTERFACE
 ! See also: [[Orthopol_EvalScalar]]
 
 INTERFACE
-  MODULE RECURSIVE PURE FUNCTION Orthopol_EvalGradientScalar(obj, x) &
+  MODULE ELEMENTAL FUNCTION Orthopol_EvalGradientScalar(obj, x) &
     & RESULT(ans)
     CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
     !! orthogonal polynomial

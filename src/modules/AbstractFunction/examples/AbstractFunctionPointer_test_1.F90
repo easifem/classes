@@ -51,14 +51,14 @@ END TYPE SumND_
 
 CONTAINS
 
-RECURSIVE PURE FUNCTION sq_EvalScalar(obj, x) RESULT(ans)
+ELEMENTAL FUNCTION sq_EvalScalar(obj, x) RESULT(ans)
   CLASS(Square1D_), INTENT(IN) :: obj
   REAL(DFP), INTENT(IN) :: x
   REAL(DFP) :: ans
   ans = x * x
 END FUNCTION sq_EvalScalar
 
-RECURSIVE PURE FUNCTION sq_EvalGradient(obj, x) RESULT(ans)
+ELEMENTAL FUNCTION sq_EvalGradient(obj, x) RESULT(ans)
   CLASS(Square1D_), INTENT(IN) :: obj
   REAL(DFP), INTENT(IN) :: x
   REAL(DFP) :: ans
