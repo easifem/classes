@@ -39,6 +39,7 @@ END PROCEDURE Orthopol_Deallocate
 MODULE PROCEDURE Orthopol_Deallocate1
   !!
   CALL AbstractBasis1DDeallocate( obj )
+  obj%isInit = .FALSE.
   obj%n = 0
   obj%an_1 = 0.0_DFP
   obj%bn_1 = 0.0_DFP
@@ -123,6 +124,7 @@ MODULE PROCEDURE Orthopol_Initiate1
     !!
   END IF
   !!
+  obj%isInit = .TRUE.
 END PROCEDURE Orthopol_Initiate1
 
 !----------------------------------------------------------------------------
@@ -152,9 +154,7 @@ END PROCEDURE Orthopol_Initiate2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_isInitiated
-  ans = .FALSE.
-  IF( ASSOCIATED( obj%Jn_1 ) ) ans = .TRUE.
-  IF( ASSOCIATED( obj%Jn_2 ) ) ans = .TRUE.
+  ans = obj%isInit
 END PROCEDURE Orthopol_isInitiated
 
 !----------------------------------------------------------------------------

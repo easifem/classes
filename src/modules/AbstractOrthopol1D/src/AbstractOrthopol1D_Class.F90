@@ -52,6 +52,8 @@ PRIVATE
 
 TYPE, ABSTRACT, EXTENDS(AbstractBasis1D_) :: AbstractOrthopol1D_
   PRIVATE
+  LOGICAL(LGT) :: isInit = .FALSE.
+    !! true after `Initiate`, false after `DEALLOCATE`
   INTEGER(I4B) :: n = 0
     !! order of orthogonal polynomial
   REAL(DFP) :: an_1 = 0.0_DFP
@@ -269,19 +271,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2022-07-31
-! summary: Check whether the polynomial holds a built chain
+! summary: Check whether the polynomial is initiated
 !
-! This function returns `.TRUE.` if `Jn_1` or `Jn_2` of `obj` points
-! to a polynomial.
-! Otherwise it returns `.FALSE.`.
+! This function returns `.TRUE.` after `Initiate`, for every order.
+! It returns `.FALSE.` for a new object and after `DEALLOCATE`.
+! All polynomials in the chain of an initiated object are initiated
+! too.
 !
-! @note
-! A polynomial of order 0 has no `Jn_1` and no `Jn_2`.
-! For it, this function returns `.FALSE.`.
-! @endnote
+! Changes:
+!   - 2026-12-15: Returns `.TRUE.` also for order 0
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - `.TRUE.` if `obj` holds a built chain
+!   ans : LOGICAL(LGT) - `.TRUE.` if `obj` is initiated
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/isInitiated_test_1.F90)
 !
 ! See also: [[Orthopol_Initiate]], [[Orthopol_Deallocate]]
 
@@ -290,7 +295,7 @@ INTERFACE
     CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
     !! orthogonal polynomial to check
     LOGICAL(LGT) :: ans
-    !! `.TRUE.` if `Jn_1` or `Jn_2` points to a polynomial
+    !! `.TRUE.` if `obj` is initiated
   END FUNCTION Orthopol_isInitiated
 END INTERFACE
 
