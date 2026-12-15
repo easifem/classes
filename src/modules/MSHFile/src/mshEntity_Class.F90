@@ -259,20 +259,20 @@ END INTERFACE DEALLOCATE
 ! date: 2021-06-10
 ! summary: Moves the file position to the `$Entities` section of a msh file
 !
-! Reads `mshFile` line by line until it finds the line `$Entities`.
-! The next read then returns the first line of the entity data.
+! Rewinds `mshFile` and reads it line by line until it finds the line
+! `$Entities`. The next read then returns the first line of the entity
+! data.
 !
-! The file must be open and readable. Otherwise the routine returns
-! `error = -1`. If the tag is not found, it returns `error = -2`.
+! The file must be open and readable. Otherwise the routine raises an
+! error and returns `error = -1`.
 !
-! @note
-! On most systems the routine rewinds the file first. On `macOS` it
-! closes and reopens the file when it reaches the end of the file.
-! @endnote
+! The routine reads the file at most once. If it reaches the end of the
+! file or a read fails, it raises an error and returns `error = -2`.
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshEntityGotoTag_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/mshEntityGotoTag_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE ent_GotoTag(obj, mshFile, error)

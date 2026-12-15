@@ -59,7 +59,7 @@ END PROCEDURE ent_Deallocate
 
 MODULE PROCEDURE ent_GotoTag
 ! Define internal variables
-INTEGER(I4B) :: IOSTAT, Reopen, unitNo
+INTEGER(I4B) :: IOSTAT, unitNo
 CHARACTER(100) :: Dummy, IOMSG
 CHARACTER(*), PARAMETER :: myName = "ent_GotoTag"
 LOGICAL(LGT) :: isNotOpen, isNotRead, isNotInit
@@ -81,43 +81,31 @@ IF (isNotOpen .OR. isNotRead .OR. isNotInit) THEN
   RETURN
 END IF
 
-Reopen = 0; error = 0
+error = 0
+unitNo = mshFile%getUnitNo()
 
-#ifndef Darwin_SYSTEM
+! Read the file once from the start: the first end of file means that
+! the tag is missing
 CALL mshFile%REWIND()
-#endif
 
-DO
-
-  unitNo = mshFile%getUnitNo(); Dummy = ""
+readLoop: DO
+  Dummy = ""
+  IOMSG = ""
   READ (unitNo, "(A)", IOSTAT=IOSTAT, IOMSG=IOMSG) Dummy
 
-  IF (IS_IOSTAT_END(IOSTAT)) THEN
-    CALL mshFile%setEOFStat(.TRUE.)
+  IF (IS_IOSTAT_END(IOSTAT)) CALL mshFile%setEOFStat(.TRUE.)
 
-#ifdef Darwin_SYSTEM
-    CALL mshFile%CLOSE()
-    CALL mshFile%OPEN()
-#endif
-
-    Reopen = Reopen + 1
-  END IF
-
-  IF (IOSTAT .GT. 0 .AND. Reopen .GT. 1) THEN
-
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-           '[INTERNAL ERROR] :: Could not find $Entities !'//' :: Reopen='// &
-                      TOSTRING(Reopen)//' :: IOSTAT='//TOSTRING(IOSTAT) &
-                      //" :: IOMSG="//TRIM(IOMSG))
+  IF (IOSTAT .NE. 0) THEN
     error = -2
-    EXIT
-
-  ELSE IF (TRIM(Dummy) .EQ. '$Entities') THEN
-
-    EXIT
-
+    CALL e%raiseError(modName//'::'//myName//' - '// &
+                      '[INTERNAL ERROR] :: Could not find $Entities !'// &
+                      ' :: IOSTAT='//TOSTRING(IOSTAT)// &
+                      ' :: IOMSG='//TRIM(IOMSG))
+    EXIT readLoop
   END IF
-END DO
+
+  IF (TRIM(Dummy) .EQ. '$Entities') EXIT readLoop
+END DO readLoop
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
