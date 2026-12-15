@@ -343,6 +343,9 @@ END INTERFACE
 ! The file must be open with read permission. Otherwise the routine
 ! raises an error and returns.
 !
+! The routine supports major version 4 of the format. A version 2 file
+! has no `$Entities` section, so the routine raises an error.
+!
 ! @note
 ! The routine assigns `error` when it reaches the end. It leaves
 ! `error` untouched when the file is not open or has no read access.

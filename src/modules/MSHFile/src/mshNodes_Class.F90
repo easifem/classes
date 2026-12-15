@@ -186,12 +186,13 @@ END INTERFACE
 !
 ! This routine does the following.
 !
-! 1. It moves to the `$Nodes` line with [[mshNodes_:GotoTag]].
-! 2. For major version 3 or higher, it reads four values. They are the
+! 1. It resets `obj` with [[mshNodes_:DEALLOCATE]].
+! 2. It moves to the `$Nodes` line with [[mshNodes_:GotoTag]].
+! 3. For major version 3 or higher, it reads four values. They are the
 !    number of entity blocks, the number of nodes, and the smallest and
 !    largest node tags. It also sets `isSparse`.
-! 3. For lower major versions, it reads the number of nodes. The
-!    other values keep what they held before the call.
+! 4. For lower major versions, it reads the number of nodes. The
+!    other counts and tags are 0, and `isSparse` is `.FALSE.`.
 !
 ! The routine reads the header line and nothing else.
 ! It does not read the node coordinates.
@@ -202,10 +203,15 @@ END INTERFACE
 ! end of the file and stop the program.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: Resets `obj` before it reads the header
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshNodes_Read_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/mshNodes_Read_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/mshNodes_Read_test_3.F90)
+!   with a version 2 file after a version 4 file
 !
 ! See also: [[mshNodes_:GotoTag]]
 
