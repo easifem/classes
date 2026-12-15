@@ -24,25 +24,43 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WritePoints_1
-  CHARACTER( LEN = * ), PARAMETER :: myName="VTKFile_WritePoints_1"
-  SELECT CASE( obj%DataStructureType )
-  !> Rectilinear Grid
-  CASE( VTK_RectilinearGrid )
-    CALL obj%WriteStartTag(name=String('Coordinates'))
-    CALL obj%WriteDataArray(name=String('X'), x=x)
-    CALL obj%WriteDataArray(name=String('Y'), x=y)
-    CALL obj%WriteDataArray(name=String('Z'), x=z)
-    CALL obj%WriteEndTag(name=String('Coordinates'))
-  !> Structured Grid
-  CASE( VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData )
-    CALL obj%WriteStartTag(name=String('Points'))
-    CALL obj%WriteDataArray(name=String('Points'), x=x, y=y, z=z)
-    CALL obj%WriteEndTag(name=String('Points'))
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "VTKFile_WritePoints_1()"
+#endif
 
-  CASE DEFAULT
-    CALL e%raiseError(modName//'::'//myName//" - "// &
-      & ' - Unknown DataStructureType')
-  END SELECT
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+SELECT CASE (obj%DataStructureType)
+
+! Rectilinear Grid
+CASE (VTK_RectilinearGrid)
+  CALL obj%WriteStartTag(name=String('Coordinates'))
+  CALL obj%WriteDataArray(name=String('X'), x=x)
+  CALL obj%WriteDataArray(name=String('Y'), x=y)
+  CALL obj%WriteDataArray(name=String('Z'), x=z)
+  CALL obj%WriteEndTag(name=String('Coordinates'))
+
+! Structured Grid, Unstructured Grid, PolyData
+CASE (VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData)
+  CALL obj%WriteStartTag(name=String('Points'))
+  CALL obj%WriteDataArray(name=String('Points'), x=x, y=y, z=z)
+  CALL obj%WriteEndTag(name=String('Points'))
+
+#ifdef DEBUG_VER
+CASE DEFAULT
+  CALL AssertError1(.FALSE., myName, &
+                    'No case found for DataStructureType '// &
+                    TRIM(obj%DataStructureName))
+#endif
+END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WritePoints_1
 
 !----------------------------------------------------------------------------
@@ -50,25 +68,43 @@ END PROCEDURE VTKFile_WritePoints_1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WritePoints_2
-  CHARACTER( LEN = * ), PARAMETER :: myName="VTKFile_WritePoints_1"
-  SELECT CASE( obj%DataStructureType )
-  !> Rectilinear Grid
-  CASE( VTK_RectilinearGrid )
-    CALL obj%WriteStartTag(name=String('Coordinates'))
-    CALL obj%WriteDataArray(name=String('X'), x=x)
-    CALL obj%WriteDataArray(name=String('Y'), x=y)
-    CALL obj%WriteDataArray(name=String('Z'), x=z)
-    CALL obj%WriteEndTag(name=String('Coordinates'))
-  !> Structured Grid
-  CASE( VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData )
-    CALL obj%WriteStartTag(name=String('Points'))
-    CALL obj%WriteDataArray(name=String('Points'), x=x, y=y, z=z)
-    CALL obj%WriteEndTag(name=String('Points'))
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "VTKFile_WritePoints_2()"
+#endif
 
-  CASE DEFAULT
-    CALL e%raiseError(modName//'::'//myName//" - "// &
-      & ' - Unknown DataStructureType')
-  END SELECT
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+SELECT CASE (obj%DataStructureType)
+
+! Rectilinear Grid
+CASE (VTK_RectilinearGrid)
+  CALL obj%WriteStartTag(name=String('Coordinates'))
+  CALL obj%WriteDataArray(name=String('X'), x=x)
+  CALL obj%WriteDataArray(name=String('Y'), x=y)
+  CALL obj%WriteDataArray(name=String('Z'), x=z)
+  CALL obj%WriteEndTag(name=String('Coordinates'))
+
+! Structured Grid, Unstructured Grid, PolyData
+CASE (VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData)
+  CALL obj%WriteStartTag(name=String('Points'))
+  CALL obj%WriteDataArray(name=String('Points'), x=x, y=y, z=z)
+  CALL obj%WriteEndTag(name=String('Points'))
+
+#ifdef DEBUG_VER
+CASE DEFAULT
+  CALL AssertError1(.FALSE., myName, &
+                    'No case found for DataStructureType '// &
+                    TRIM(obj%DataStructureName))
+#endif
+END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WritePoints_2
 
 !----------------------------------------------------------------------------
@@ -76,23 +112,41 @@ END PROCEDURE VTKFile_WritePoints_2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WritePoints_3
-  CHARACTER( LEN = * ), PARAMETER :: myName="VTKFile_WritePoints_3"
-  !> main program
-  SELECT CASE( obj%DataStructureType )
-  CASE( VTK_RectilinearGrid )
-    CALL obj%WriteStartTag(name=String('Coordinates'))
-    CALL obj%WriteDataArray(name=String('X'), x=x( 1, : ) )
-    CALL obj%WriteDataArray(name=String('Y'), x=x( 2, : ) )
-    CALL obj%WriteDataArray(name=String('Z'), x=x( 3, : ) )
-    CALL obj%WriteEndTag(name=String('Coordinates'))
-  CASE( VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData )
-    CALL obj%WriteStartTag(name=String('Points'))
-    CALL obj%WriteDataArray(name=String('Points'), x=x)
-    CALL obj%WriteEndTag(name=String('Points'))
-  CASE DEFAULT
-    CALL e%raiseError(modName//'::'//myName//" - "// &
-      & ' - Unknown DataStructureType')
-  END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "VTKFile_WritePoints_3()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+SELECT CASE (obj%DataStructureType)
+
+CASE (VTK_RectilinearGrid)
+  CALL obj%WriteStartTag(name=String('Coordinates'))
+  CALL obj%WriteDataArray(name=String('X'), x=x(1, :))
+  CALL obj%WriteDataArray(name=String('Y'), x=x(2, :))
+  CALL obj%WriteDataArray(name=String('Z'), x=x(3, :))
+  CALL obj%WriteEndTag(name=String('Coordinates'))
+
+CASE (VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData)
+  CALL obj%WriteStartTag(name=String('Points'))
+  CALL obj%WriteDataArray(name=String('Points'), x=x)
+  CALL obj%WriteEndTag(name=String('Points'))
+
+#ifdef DEBUG_VER
+CASE DEFAULT
+  CALL AssertError1(.FALSE., myName, &
+                    'No case found for DataStructureType '// &
+                    TRIM(obj%DataStructureName))
+#endif
+END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WritePoints_3
 
 !----------------------------------------------------------------------------
@@ -100,23 +154,41 @@ END PROCEDURE VTKFile_WritePoints_3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WritePoints_4
-  CHARACTER( LEN = * ), PARAMETER :: myName="VTKFile_WritePoints_4"
-  !> main program
-  SELECT CASE( obj%DataStructureType )
-  CASE( VTK_RectilinearGrid )
-    CALL obj%WriteStartTag(name=String('Coordinates'))
-    CALL obj%WriteDataArray(name=String('X'), x=x( 1, : ) )
-    CALL obj%WriteDataArray(name=String('Y'), x=x( 2, : ) )
-    CALL obj%WriteDataArray(name=String('Z'), x=x( 3, : ) )
-    CALL obj%WriteEndTag(name=String('Coordinates'))
-  CASE( VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData )
-    CALL obj%WriteStartTag(name=String('Points'))
-    CALL obj%WriteDataArray(name=String('Points'), x=x)
-    CALL obj%WriteEndTag(name=String('Points'))
-  CASE DEFAULT
-    CALL e%raiseError(modName//'::'//myName//" - "// &
-      & ' - Unknown DataStructureType')
-  END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "VTKFile_WritePoints_4()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+SELECT CASE (obj%DataStructureType)
+
+CASE (VTK_RectilinearGrid)
+  CALL obj%WriteStartTag(name=String('Coordinates'))
+  CALL obj%WriteDataArray(name=String('X'), x=x(1, :))
+  CALL obj%WriteDataArray(name=String('Y'), x=x(2, :))
+  CALL obj%WriteDataArray(name=String('Z'), x=x(3, :))
+  CALL obj%WriteEndTag(name=String('Coordinates'))
+
+CASE (VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData)
+  CALL obj%WriteStartTag(name=String('Points'))
+  CALL obj%WriteDataArray(name=String('Points'), x=x)
+  CALL obj%WriteEndTag(name=String('Points'))
+
+#ifdef DEBUG_VER
+CASE DEFAULT
+  CALL AssertError1(.FALSE., myName, &
+                    'No case found for DataStructureType '// &
+                    TRIM(obj%DataStructureName))
+#endif
+END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WritePoints_4
 
 !----------------------------------------------------------------------------
@@ -124,17 +196,34 @@ END PROCEDURE VTKFile_WritePoints_4
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WritePoints_5
-  CHARACTER( LEN = * ), PARAMETER :: myName="VTKFile_WritePoints_5"
-  !> main program
-  SELECT CASE( obj%DataStructureType )
-  CASE( VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData )
-    CALL obj%WriteStartTag(name=String('Points'))
-    CALL obj%WriteDataArray(name=String('Points'), x=x, y=y, z=z)
-    CALL obj%WriteEndTag(name=String('Points'))
-  CASE DEFAULT
-    CALL e%raiseError(modName//'::'//myName//" - "// &
-      & ' - Unknown DataStructureType')
-  END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "VTKFile_WritePoints_5()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+SELECT CASE (obj%DataStructureType)
+
+CASE (VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData)
+  CALL obj%WriteStartTag(name=String('Points'))
+  CALL obj%WriteDataArray(name=String('Points'), x=x, y=y, z=z)
+  CALL obj%WriteEndTag(name=String('Points'))
+
+#ifdef DEBUG_VER
+CASE DEFAULT
+  CALL AssertError1(.FALSE., myName, &
+                    'No case found for DataStructureType '// &
+                    TRIM(obj%DataStructureName))
+#endif
+END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WritePoints_5
 
 !----------------------------------------------------------------------------
@@ -142,57 +231,40 @@ END PROCEDURE VTKFile_WritePoints_5
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WritePoints_6
-  CHARACTER( LEN = * ), PARAMETER :: myName="VTKFile_WritePoints_6"
-  !> main program
-  SELECT CASE( obj%DataStructureType )
-  CASE( VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData )
-    CALL obj%WriteStartTag(name=String('Points'))
-    CALL obj%WriteDataArray(name=String('Points'), x=x, y=y, z=z)
-    CALL obj%WriteEndTag(name=String('Points'))
-  CASE DEFAULT
-    CALL e%raiseError(modName//'::'//myName//" - "// &
-      & ' - Unknown DataStructureType')
-  END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "VTKFile_WritePoints_6()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+SELECT CASE (obj%DataStructureType)
+
+CASE (VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData)
+  CALL obj%WriteStartTag(name=String('Points'))
+  CALL obj%WriteDataArray(name=String('Points'), x=x, y=y, z=z)
+  CALL obj%WriteEndTag(name=String('Points'))
+
+#ifdef DEBUG_VER
+CASE DEFAULT
+  CALL AssertError1(.FALSE., myName, &
+                    'No case found for DataStructureType '// &
+                    TRIM(obj%DataStructureName))
+#endif
+END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WritePoints_6
 
 !----------------------------------------------------------------------------
-!                                                                WritePoints
+!                                                              Include error
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE VTKFile_WritePoints_7
-  CHARACTER( LEN = * ), PARAMETER :: myName="VTKFile_WritePoints_7"
-  !> main program
-  SELECT CASE( obj%DataStructureType )
-  CASE( VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData )
-    CALL obj%WriteStartTag(name=String('Points'))
-    CALL obj%WriteDataArray(name=String('Points'), x=x )
-    CALL obj%WriteEndTag(name=String('Points'))
-  CASE DEFAULT
-    CALL e%raiseError(modName//'::'//myName//" - "// &
-      & ' - Unknown DataStructureType')
-  END SELECT
-END PROCEDURE VTKFile_WritePoints_7
-
-!----------------------------------------------------------------------------
-!                                                                WritePoints
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE VTKFile_WritePoints_8
-  CHARACTER( LEN = * ), PARAMETER :: myName="VTKFile_WritePoints_8"
-  !> main program
-  SELECT CASE( obj%DataStructureType )
-  CASE( VTK_StructuredGrid, VTK_UnstructuredGrid, VTK_PolyData )
-    CALL obj%WriteStartTag(name=String('Points'))
-    CALL obj%WriteDataArray(name=String('Points'), x=x )
-    CALL obj%WriteEndTag(name=String('Points'))
-  CASE DEFAULT
-    CALL e%raiseError(modName//'::'//myName//" - "// &
-      & ' - Unknown DataStructureType')
-  END SELECT
-END PROCEDURE VTKFile_WritePoints_8
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
+#include "../../include/errors.F90"
 
 END SUBMODULE PointsMethods

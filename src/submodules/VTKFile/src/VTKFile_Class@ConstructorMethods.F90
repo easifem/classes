@@ -50,8 +50,8 @@ obj%dataStructureType = Input(option=dataStructureType, &
 
 obj%dataStructureName = TRIM(dataStructureName(obj%dataStructureType))
 obj%WholeExtent = 0
-obj%origin = 0
-obj%spacing = 1
+obj%origin = 0.0_DFP
+obj%spacing = 1.0_DFP
 
 isok = PRESENT(WholeExtent)
 IF (isok) obj%WholeExtent(1:SIZE(WholeExtent)) = WholeExtent(:)
@@ -61,10 +61,6 @@ IF (isok) obj%origin(1:SIZE(origin)) = origin(:)
 
 isok = PRESENT(spacing)
 IF (isok) obj%SPACING(1:SIZE(spacing)) = SPACING(:)
-
-isok = PRESENT(isVolatile)
-obj%isVolatile = .FALSE.
-IF (isok) obj%isVolatile = isVolatile
 
 SELECT CASE (obj%dataStructureType)
 
@@ -104,13 +100,9 @@ ELSE IF (obj%dataFormat .EQ. VTK_BINARY_APPENDED) THEN
   obj%offset = 0
 END IF
 
-IF (obj%isVolatile) THEN
-  obj%volatileBuffer = ''
-ELSE
-  CALL obj%Initiate(filename=filename, &
-                    mode=Input(option=mode, default="NEW"))
-  CALL obj%OPEN()
-END IF
+CALL obj%Initiate(filename=filename, &
+                  mode=Input(option=mode, default="NEW"))
+CALL obj%OPEN()
 
 CALL obj%WriteRootTag()
 CALL obj%WritedataStructureTag(meshdataFormat=meshdataFormat)
@@ -137,6 +129,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 CALL xmlFile_Deallocate(obj, delete)
+
+! With delete, the file is not closed by VTKFile_Close, so the scratch file
+! is still open. Do not close it earlier: VTKFile_Close reads it.
+CALL obj%CloseScratchFile()
+
 obj%isStructured = .FALSE.
 obj%dataStructureType = 0
 obj%dataStructureName = ''
@@ -147,10 +144,8 @@ obj%offset = 0
 obj%encoding4Appended = ""
 obj%scratch = 0
 obj%offset = 0
-obj%isVolatile = .FALSE.
-obj%VolatileBuffer = ''
-obj%origin = 0
-obj%spacing = 1
+obj%origin = 0.0_DFP
+obj%spacing = 1.0_DFP
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -191,7 +186,7 @@ IF (isok) THEN
   CALL obj%WritedataArray()
   astr = 'VTKFile'
   CALL obj%WriteEndTag(name=astr)
-  IF (.NOT. obj%isVolatile) CALL xmlFile_Close(obj)
+  CALL xmlFile_Close(obj)
   CALL obj%CloseScratchFile()
   astr = ''
 END IF
@@ -251,15 +246,38 @@ END PROCEDURE VTKFile_OpenScratchFile
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_CloseScratchFile
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "VTKFile_CloseScratchFile()"
+#endif
+
 INTEGER(I4B) :: iostat
-CHARACTER(*), PARAMETER :: myName = "VTKFile_CloseScratchFile"
-!
-IF (obj%dataFormat .EQ. VTK_APPENDED) THEN
-  CLOSE (unit=obj%scratch, iostat=iostat)
-  IF (iostat .NE. 0) &
-    & CALL e%RaiseError(modName//'::'//myName//" - "// &
-    & ' - Some error has occured while closing scratch file')
+CHARACTER(256) :: iomsg
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! scratch is 0 when the scratch file is not open
+isok = (obj%dataFormat .EQ. VTK_APPENDED) .AND. (obj%scratch .NE. 0)
+
+IF (isok) THEN
+  iomsg = ''
+  CLOSE (unit=obj%scratch, iostat=iostat, iomsg=iomsg)
+  obj%scratch = 0
+
+#ifdef DEBUG_VER
+  isok = iostat .EQ. 0
+  CALL AssertError1(isok, myName, &
+                    'Error while closing the scratch file: '//TRIM(iomsg))
+#endif
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_CloseScratchFile
 
 !----------------------------------------------------------------------------

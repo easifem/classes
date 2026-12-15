@@ -24,9 +24,11 @@ CASE (VTK_APPENDED)
   isOffset = .TRUE.
 END SELECT
 
+! noc is 0 when the first extent of x is 0
 CALL obj%WriteDataArrayTag( &
   dataType=dataType, numberOfComponents=noc, name=name, &
-  isTuples=isTuples, isOffset=isOffset, content=content)
+  isTuples=isTuples, isOffset=isOffset, content=content, &
+  numberOfTuples=SIZE(x) / MAX(noc, 1_I4B))
 
 IF (isOffset) THEN
   CALL obj%WriteToScratch(x)

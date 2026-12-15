@@ -15,21 +15,20 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-SELECT CASE (fmt(1:1))
-CASE ("A", "a")
-  DO j = 1, jj
-    DO i = 1, ii
-      ans = ans//str(n=x(i, j)) &
-            //' '//str(n=y(i, j)) &
-            //' '//str(n=z(i, j))
-    END DO
-  END DO
-  !>
-CASE ("B", "b")
-  CALL PACK_DATA( &
-    a1=[INT(nbyte, I4B)], &
-    a2=[((x(i, j), y(i, j), z(i, j), i=1, ii), j=1, jj)], &
-    packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-END SELECT
+! The body of the rank-2 x, y, z EncodeVTKDataArray routines
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = EncodeVTKDataArray( &
+      x=[((x(ii, jj), y(ii, jj), z(ii, jj), &
+           ii=1, SIZE(x, 1)), jj=1, SIZE(x, 2))], &
+      fmt=fmt)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 

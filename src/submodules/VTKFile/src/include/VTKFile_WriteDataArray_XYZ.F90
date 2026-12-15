@@ -26,7 +26,8 @@ END SELECT
 !!
 CALL obj%WriteDataArrayTag( &
   dataType=dataType, numberOfComponents=noc, name=name, &
-  isTuples=isTuples, isOffset=isOffset, content=content)
+  isTuples=isTuples, isOffset=isOffset, content=content, &
+  numberOfTuples=SIZE(x))
 !!
 IF (isOffset) THEN
   CALL obj%WriteToScratch(x=x, y=y, z=z)

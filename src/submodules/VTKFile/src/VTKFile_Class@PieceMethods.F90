@@ -45,23 +45,19 @@ extent0(1:tsize) = extent(:)
 
 SELECT CASE (obj%DataStructureType)
 
-CASE (PARALLEL_VTK_RECTILINEARGRID, PARALLEL_VTK_STRUCTUREDGRID)
+CASE (PARALLEL_VTK_RECTILINEARGRID, PARALLEL_VTK_STRUCTUREDGRID, &
+      PARALLEL_VTK_IMAGEDATA)
 
 #ifdef DEBUG_VER
   isok = PRESENT(srcFileName)
   CALL AssertError1(isok, myName, &
      'Source file name should be present for Parallel &
-     &RectilinearGrid/StructuredGrid')
+     &RectilinearGrid/StructuredGrid/ImageData')
 #endif
 
   n = 2
   names(1) = 'Extent'
-  values(1) = str(n=extent0(1))//CHAR_SPACE &
-              //str(n=extent0(2))//CHAR_SPACE &
-              //str(n=extent0(3))//CHAR_SPACE &
-              //str(n=extent0(4))//CHAR_SPACE &
-              //str(n=extent0(5))//CHAR_SPACE &
-              //str(n=extent0(6))
+  values(1) = str(n=extent0, separator=CHAR_SPACE)
 
   names(2) = 'Source'
 
@@ -84,12 +80,7 @@ CASE (VTK_RectilinearGrid, VTK_StructuredGrid, VTK_ImageData)
 
   n = 1
   names(1) = 'Extent'
-  values(1) = str(n=extent0(1))//CHAR_SPACE &
-              //str(n=extent0(2))//CHAR_SPACE &
-              //str(n=extent0(3))//CHAR_SPACE &
-              //str(n=extent0(4))//CHAR_SPACE &
-              //str(n=extent0(5))//CHAR_SPACE &
-              //str(n=extent0(6))
+  values(1) = str(n=extent0, separator=CHAR_SPACE)
 
 #ifdef DEBUG_VER
 CASE DEFAULT
@@ -115,23 +106,41 @@ END PROCEDURE VTKFile_WritePiece_1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WritePiece_2
-CHARACTER(LEN=*), PARAMETER :: myName = "VTKFile_WritePiece_2"
+#ifdef DEBUG_VER
+CHARACTER(LEN=*), PARAMETER :: myName = "VTKFile_WritePiece_2()"
+#endif
+
 TYPE(String) :: names(2), values(2)
 INTEGER(I4B) :: n
-!> main
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 SELECT CASE (obj%DataStructureType)
 CASE (VTK_UnstructuredGrid)
   n = 2
   names(1) = 'NumberOfPoints'
   names(2) = 'NumberOfCells'
-  values(1) = str(nPoints)
-  values(2) = str(nCells)
+  values(1) = TRIM(str(nPoints))
+  values(2) = TRIM(str(nCells))
+
+#ifdef DEBUG_VER
 CASE DEFAULT
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-                    ' - Unknown DataStructureType')
+  CALL AssertError1(.FALSE., myName, &
+                    'No case found for DataStructureType '// &
+                    TRIM(obj%DataStructureName))
+#endif
 END SELECT
+
 CALL obj%WriteStartTag(name=String('Piece'), attrNames=names(1:n), &
                        attrValues=values(1:n))
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WritePiece_2
 
 !----------------------------------------------------------------------------
@@ -139,10 +148,18 @@ END PROCEDURE VTKFile_WritePiece_2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WritePiece_3
-CHARACTER(LEN=*), PARAMETER :: myName = "VTKFile_WritePiece_3"
+#ifdef DEBUG_VER
+CHARACTER(LEN=*), PARAMETER :: myName = "VTKFile_WritePiece_3()"
+#endif
+
 TYPE(String) :: names(5), values(5)
 INTEGER(I4B) :: n
-!> main
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 SELECT CASE (obj%DataStructureType)
 CASE (VTK_PolyData)
   n = 5
@@ -151,18 +168,27 @@ CASE (VTK_PolyData)
   names(3) = 'NumberOfLines'
   names(4) = 'NumberOfStrips'
   names(5) = 'NumberOfPolys'
-  values(1) = str(nPoints)
-  values(2) = str(nVerts)
-  values(3) = str(nLines)
-  values(4) = str(nStrips)
-  values(5) = str(nPolys)
+  values(1) = TRIM(str(nPoints))
+  values(2) = TRIM(str(nVerts))
+  values(3) = TRIM(str(nLines))
+  values(4) = TRIM(str(nStrips))
+  values(5) = TRIM(str(nPolys))
+
+#ifdef DEBUG_VER
 CASE DEFAULT
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-                    ' - Unknown DataStructureType')
+  CALL AssertError1(.FALSE., myName, &
+                    'No case found for DataStructureType '// &
+                    TRIM(obj%DataStructureName))
+#endif
 END SELECT
 
 CALL obj%WriteStartTag(name=String('Piece'), attrNames=names(1:n), &
                        attrValues=values(1:n))
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WritePiece_3
 
 !----------------------------------------------------------------------------
@@ -170,7 +196,21 @@ END PROCEDURE VTKFile_WritePiece_3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WritePiece_4
+#ifdef DEBUG_VER
+CHARACTER(LEN=*), PARAMETER :: myName = "VTKFile_WritePiece_4()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%WriteEndTag(name=String('Piece'))
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WritePiece_4
 
 !----------------------------------------------------------------------------

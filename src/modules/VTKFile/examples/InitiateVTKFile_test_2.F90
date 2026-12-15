@@ -9,6 +9,7 @@
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE Test_Method, ONLY: OK
 USE VTKFile_Class, ONLY: VTKFile_
@@ -49,14 +50,18 @@ END BLOCK
 
 ! Test 2: ImageData writes WholeExtent, Origin and Spacing
 BLOCK
-  INTEGER(I4B) :: n, ext(6), origin(3), spacing(3)
+  INTEGER(I4B) :: n, ext(6)
+  REAL(DFP) :: origin(3), spacing(3)
+  REAL(DFP), PARAMETER :: origin0(3) = [1.0_DFP, 2.0_DFP, 3.0_DFP]
+  REAL(DFP), PARAMETER :: spacing0(3) = [2.0_DFP, 2.0_DFP, 1.0_DFP]
+  REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
   CHARACTER(4096) :: aline
 
   CALL obj%InitiateVTKFile(filename=file2, mode="NEW", &
                            dataFormat=VTK_ASCII, &
                            dataStructureType=VTK_IMAGEDATA, &
                            WholeExtent=[0, 4, 0, 4, 0, 0], &
-                           origin=[1, 2, 3], spacing=[2, 2, 1])
+                           origin=origin0, spacing=spacing0)
   CALL obj%CLOSE()
 
   n = FindLine(file2, '<ImageData ')
@@ -71,8 +76,9 @@ BLOCK
   READ (aval, *) spacing
   CALL OK(ALL(ext .EQ. [0, 4, 0, 4, 0, 0]), &
           "InitiateVTKFile: WholeExtent of ImageData")
-  CALL OK(ALL(origin .EQ. [1, 2, 3]), "InitiateVTKFile: Origin")
-  CALL OK(ALL(spacing .EQ. [2, 2, 1]), "InitiateVTKFile: Spacing")
+  CALL OK(ALL(ABS(origin - origin0) .LT. tol), "InitiateVTKFile: Origin")
+  CALL OK(ALL(ABS(spacing - spacing0) .LT. tol), &
+          "InitiateVTKFile: Spacing")
 
   CALL obj%DEALLOCATE(delete=math%yes)
 END BLOCK

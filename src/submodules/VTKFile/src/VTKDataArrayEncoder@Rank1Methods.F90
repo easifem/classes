@@ -16,167 +16,126 @@
 !
 
 SUBMODULE(VTKDataArrayEncoder) Rank1Methods
-USE befor64, ONLY: B64_ENCODE, PACK_DATA
+USE befor64, ONLY: B64_ENCODE
+USE befor64, ONLY: PACK_DATA
+USE penf, ONLY: DI1P
+USE penf, ONLY: DI2P
+USE penf, ONLY: DI4P
+USE penf, ONLY: DI8P
+USE penf, ONLY: DR4P
+USE penf, ONLY: DR8P
 USE penf, ONLY: str
+USE StringUtility, ONLY: UpperCase
 
 IMPLICIT NONE
 CONTAINS
 
 !----------------------------------------------------------------------------
-!
-!---------------------------------------------------------------------------
+!                                                        EncodeVTKDataArray
+!----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank1_Real32
-INTEGER(I4B) :: ii, nn, a1(1)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank1_Real32()"
+#endif
+INTEGER(I4B) :: ii, nn, n
+INTEGER(INT64) :: pos
+INTEGER(INT32) :: header(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
-CHARACTER(1) :: acase
+CHARACTER(DR4P) :: aval
+CHARACTER(:), ALLOCATABLE :: buffer
 
-acase(1:1) = fmt(1:1)
-ans = ''
-nn = SIZE(x)
-
-SELECT CASE (acase)
-CASE ("A", "a")
-  DO ii = 1, nn
-    ans = ans//str(n=x(ii))
-  END DO
-
-CASE ("B", "b")
-  a1(1) = INT(nn * BYReal32, I4B)
-  CALL PACK_DATA(a1=a1, a2=x, packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-END SELECT
+#include "./include/ENCODE_RANK1.F90"
 END PROCEDURE encode_rank1_Real32
 
 !----------------------------------------------------------------------------
-!
-!---------------------------------------------------------------------------
+!                                                        EncodeVTKDataArray
+!----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank1_Real64
-INTEGER(I4B) :: ii, nn, a1(1)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank1_Real64()"
+#endif
+INTEGER(I4B) :: ii, nn, n
+INTEGER(INT64) :: pos
+INTEGER(INT32) :: header(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
-CHARACTER(1) :: acase
+CHARACTER(DR8P) :: aval
+CHARACTER(:), ALLOCATABLE :: buffer
 
-acase(1:1) = fmt(1:1)
-ans = ''
-nn = SIZE(x)
-
-SELECT CASE (acase)
-CASE ("A", "a")
-  DO ii = 1, nn
-    ans = ans//str(n=x(ii))
-  END DO
-
-CASE ("B", "b")
-  a1(1) = INT(nn * BYReal64, I4B)
-  CALL PACK_DATA(a1=a1, a2=x, packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-END SELECT
+#include "./include/ENCODE_RANK1.F90"
 END PROCEDURE encode_rank1_Real64
 
 !----------------------------------------------------------------------------
-!
-!---------------------------------------------------------------------------
+!                                                        EncodeVTKDataArray
+!----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank1_Int8
-INTEGER(I4B) :: ii, nn, a1(1)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank1_Int8()"
+#endif
+INTEGER(I4B) :: ii, nn, n
+INTEGER(INT64) :: pos
+INTEGER(INT32) :: header(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
-CHARACTER(1) :: acase
+CHARACTER(DI1P) :: aval
+CHARACTER(:), ALLOCATABLE :: buffer
 
-acase(1:1) = fmt(1:1)
-ans = ''
-nn = SIZE(x)
-
-SELECT CASE (acase)
-CASE ("A", "a")
-  DO ii = 1, nn
-    ans = ans//str(n=x(ii))
-  END DO
-
-CASE ("B", "b")
-  a1(1) = INT(nn * BYInt8, I4B)
-  CALL PACK_DATA(a1=a1, a2=x, packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-END SELECT
+#include "./include/ENCODE_RANK1.F90"
 END PROCEDURE encode_rank1_Int8
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank1_Int16
-INTEGER(I4B) :: ii, nn, a1(1)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank1_Int16()"
+#endif
+INTEGER(I4B) :: ii, nn, n
+INTEGER(INT64) :: pos
+INTEGER(INT32) :: header(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
-CHARACTER(1) :: acase
+CHARACTER(DI2P) :: aval
+CHARACTER(:), ALLOCATABLE :: buffer
 
-acase(1:1) = fmt(1:1)
-ans = ''
-nn = SIZE(x)
-
-SELECT CASE (acase)
-CASE ("A", "a")
-  DO ii = 1, nn
-    ans = ans//str(n=x(ii))
-  END DO
-
-CASE ("B", "b")
-  a1(1) = INT(nn * BYInt16, I4B)
-  CALL PACK_DATA(a1=a1, a2=x, packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-END SELECT
+#include "./include/ENCODE_RANK1.F90"
 END PROCEDURE encode_rank1_Int16
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank1_Int32
-INTEGER(I4B) :: ii, nn, a1(1)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank1_Int32()"
+#endif
+INTEGER(I4B) :: ii, nn, n
+INTEGER(INT64) :: pos
+INTEGER(INT32) :: header(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
-CHARACTER(1) :: acase
+CHARACTER(DI4P) :: aval
+CHARACTER(:), ALLOCATABLE :: buffer
 
-acase(1:1) = fmt(1:1)
-ans = ''
-nn = SIZE(x)
-
-SELECT CASE (acase)
-CASE ("A", "a")
-  DO ii = 1, nn
-    ans = ans//str(n=x(ii))
-  END DO
-
-CASE ("B", "b")
-  a1(1) = INT(nn * BYInt32, I4B)
-  CALL PACK_DATA(a1=a1, a2=x, packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-END SELECT
+#include "./include/ENCODE_RANK1.F90"
 END PROCEDURE encode_rank1_Int32
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank1_Int64
-INTEGER(I4B) :: ii, nn, a1(1)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank1_Int64()"
+#endif
+INTEGER(I4B) :: ii, nn, n
+INTEGER(INT64) :: pos
+INTEGER(INT32) :: header(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
-CHARACTER(1) :: acase
+CHARACTER(DI8P) :: aval
+CHARACTER(:), ALLOCATABLE :: buffer
 
-acase(1:1) = fmt(1:1)
-ans = ''
-nn = SIZE(x)
-
-SELECT CASE (acase)
-CASE ("A", "a")
-  DO ii = 1, nn
-    ans = ans//str(n=x(ii))
-  END DO
-
-CASE ("B", "b")
-  a1(1) = INT(nn * BYInt64, I4B)
-  CALL PACK_DATA(a1=a1, a2=x, packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-END SELECT
+#include "./include/ENCODE_RANK1.F90"
 END PROCEDURE encode_rank1_Int64
 
 END SUBMODULE Rank1Methods
-

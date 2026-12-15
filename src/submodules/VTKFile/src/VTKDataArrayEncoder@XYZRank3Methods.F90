@@ -16,82 +16,85 @@
 !
 
 SUBMODULE(VTKDataArrayEncoder) XYZRank3Methods
-USE befor64, ONLY: B64_ENCODE, PACK_DATA
-USE penf, ONLY: str
 IMPLICIT NONE
 CONTAINS
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_xyz_rank3_Real32
-INTEGER(I4B) :: i, j, k, ii, jj, kk, nbyte
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-ans = ''; ii = SIZE(x, 1); jj = SIZE(x, 2); kk = SIZE(x, 3)
-nbyte = (SIZE(x) + SIZE(y) + SIZE(z)) * BYReal32
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_xyz_rank3_Real32()"
+#endif
+INTEGER(I4B) :: ii, jj, kk
+
 #include "./include/ENCODE_XYZ_RANK3.F90"
 END PROCEDURE encode_xyz_rank3_Real32
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_xyz_rank3_Real64
-INTEGER(I4B) :: i, j, k, ii, jj, kk, nbyte
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-ans = ''; ii = SIZE(x, 1); jj = SIZE(x, 2); kk = SIZE(x, 3)
-nbyte = (SIZE(x) + SIZE(y) + SIZE(z)) * BYReal64
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_xyz_rank3_Real64()"
+#endif
+INTEGER(I4B) :: ii, jj, kk
+
 #include "./include/ENCODE_XYZ_RANK3.F90"
 END PROCEDURE encode_xyz_rank3_Real64
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_xyz_rank3_Int64
-INTEGER(I4B) :: i, j, k, ii, jj, kk, nbyte
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-ans = ''; ii = SIZE(x, 1); jj = SIZE(x, 2); kk = SIZE(x, 3)
-nbyte = (SIZE(x) + SIZE(y) + SIZE(z)) * BYInt64
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_xyz_rank3_Int64()"
+#endif
+INTEGER(I4B) :: ii, jj, kk
+
 #include "./include/ENCODE_XYZ_RANK3.F90"
 END PROCEDURE encode_xyz_rank3_Int64
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_xyz_rank3_Int32
-INTEGER(I4B) :: i, j, k, ii, jj, kk, nbyte
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-ans = ''; ii = SIZE(x, 1); jj = SIZE(x, 2); kk = SIZE(x, 3)
-nbyte = (SIZE(x) + SIZE(y) + SIZE(z)) * BYInt32
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_xyz_rank3_Int32()"
+#endif
+INTEGER(I4B) :: ii, jj, kk
+
 #include "./include/ENCODE_XYZ_RANK3.F90"
 END PROCEDURE encode_xyz_rank3_Int32
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_xyz_rank3_Int16
-INTEGER(I4B) :: i, j, k, ii, jj, kk, nbyte
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-ans = ''; ii = SIZE(x, 1); jj = SIZE(x, 2); kk = SIZE(x, 3)
-nbyte = (SIZE(x) + SIZE(y) + SIZE(z)) * BYInt16
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_xyz_rank3_Int16()"
+#endif
+INTEGER(I4B) :: ii, jj, kk
+
 #include "./include/ENCODE_XYZ_RANK3.F90"
 END PROCEDURE encode_xyz_rank3_Int16
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_xyz_rank3_Int8
-INTEGER(I4B) :: i, j, k, ii, jj, kk, nbyte
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-ans = ''; ii = SIZE(x, 1); jj = SIZE(x, 2); kk = SIZE(x, 3)
-nbyte = (SIZE(x) + SIZE(y) + SIZE(z)) * BYInt8
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_xyz_rank3_Int8()"
+#endif
+INTEGER(I4B) :: ii, jj, kk
+
 #include "./include/ENCODE_XYZ_RANK3.F90"
 END PROCEDURE encode_xyz_rank3_Int8
 
 END SUBMODULE XYZRank3Methods
-

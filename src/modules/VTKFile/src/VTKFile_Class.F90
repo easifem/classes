@@ -121,9 +121,9 @@ TYPE, EXTENDS(XMLFile_) :: VTKFile_
   INTEGER(I4B) :: wholeExtent(6) = 0
   !! The whole extent `[x1, x2, y1, y2, z1, z2]`.
   !! Structured data sets need it.
-  INTEGER(I4B) :: origin(3) = 0
+  REAL(DFP) :: origin(3) = 0.0_DFP
   !! The origin `x0, y0, z0`. Image data needs it.
-  INTEGER(I4B) :: SPACING(3) = 1
+  REAL(DFP) :: SPACING(3) = 1.0_DFP
   !! The grid spacing `dx, dy, dz`. Image data needs it.
   INTEGER(I4B) :: indent = 0
   !! The current indentation of the XML output, in spaces
@@ -133,11 +133,8 @@ TYPE, EXTENDS(XMLFile_) :: VTKFile_
   TYPE(String) :: encoding4Appended
   !! The encoding of the appended data, "raw" or "base64"
   INTEGER(I4B) :: scratch = 0
-  !! The unit number of the scratch file for the appended data
-  LOGICAL(LGT) :: isVolatile = .FALSE.
-  !! If true, the output goes to `volatileBuffer` and not to a file
-  TYPE(String) :: volatileBuffer
-  !! The output text of a volatile file
+  !! The unit number of the scratch file for the appended data.
+  !! It is 0 when the scratch file is not open.
 CONTAINS
   PRIVATE
 
@@ -390,7 +387,7 @@ END TYPE VTKFilePointer_
 ! The routine does the following.
 !
 ! 1. Stores the data format and the data structure type.
-! 2. Initiates and opens the XML file, unless `isVolatile` is true.
+! 2. Initiates and opens the XML file.
 ! 3. Writes the root tag and the data structure tag.
 ! 4. Opens the scratch file for the appended data formats.
 !
@@ -411,19 +408,23 @@ END TYPE VTKFilePointer_
 ! error when it is missing.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: removed the argument `isVolatile`, which never worked
+!   - 2026-12-15: `SPACING` and `Origin` are real, they were integers
+!
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/InitiateVTKFile_test_1.F90)
 ! - [test 2](|classes|VTKFile/examples/InitiateVTKFile_test_2.F90)
+! - [test 3](|classes|VTKFile/examples/InitiateVTKFile_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE InitiateVTKFile(obj, filename, mode, dataFormat, &
                                     dataStructureType, WholeExtent, &
-                                    isVolatile, meshdataFormat, SPACING, &
-                                    Origin)
+                                    meshdataFormat, SPACING, Origin)
     CLASS(VTKFile_), INTENT(INOUT) :: obj
     CHARACTER(*), INTENT(IN) :: filename
-    !! Name of the file. It is not used when `isVolatile` is true.
+    !! Name of the file
     CHARACTER(*), INTENT(IN), OPTIONAL :: mode
     !! File mode: "READ", "WRITE", "OVERWRITE" or "NEW".
     !! Default is "NEW".
@@ -438,18 +439,14 @@ INTERFACE
     INTEGER(I4B), INTENT(IN), OPTIONAL :: WholeExtent(:)
     !! Extent [x1, x2, y1, y2, z1, z2].
     !! Needed for structured data sets.
-    LOGICAL(LGT), INTENT(IN), OPTIONAL :: isVolatile
-    !! If true, the XML text stays in a buffer and the routine opens no
-    !! file.
-    !! Default is false.
     CHARACTER(*), INTENT(IN), OPTIONAL :: meshdataFormat
     !! Type of the mesh data, "Float32" or "Float64".
-    !! Needed for the parallel data set types.
-    INTEGER(I4B), INTENT(IN), OPTIONAL :: SPACING(:)
-    !! Grid spacing [dx, dy, dz]. Used for `VTK_ImageData`.
+    !! Needed for the parallel types other than image data.
+    REAL(DFP), INTENT(IN), OPTIONAL :: SPACING(:)
+    !! Grid spacing [dx, dy, dz]. Used for image data.
     !! Default is 1 in each direction.
-    INTEGER(I4B), INTENT(IN), OPTIONAL :: Origin(:)
-    !! Grid origin [x0, y0, z0]. Used for `VTK_ImageData`.
+    REAL(DFP), INTENT(IN), OPTIONAL :: Origin(:)
+    !! Grid origin [x0, y0, z0]. Used for image data.
     !! Default is 0 in each direction.
   END SUBROUTINE InitiateVTKFile
 END INTERFACE
@@ -463,11 +460,16 @@ END INTERFACE
 ! summary: Resets the VTK file object and closes its file.
 !
 ! Releases the XML file and resets all VTK settings to their defaults.
+! It also closes the scratch file of the appended data.
 ! After this call, you can initiate the object again.
+!
+! Changes:
+!   - 2026-12-15: closes the scratch file when `delete` is true
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/Deallocate_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE VTKFile_Deallocate(obj, delete)
@@ -534,7 +536,7 @@ END INTERFACE
 ! 1. Writes the end tag of the data structure.
 ! 2. Writes the appended data, if any.
 ! 3. Writes the end tag of `VTKFile`.
-! 4. Closes the file, unless `isVolatile` is true.
+! 4. Closes the file.
 ! 5. Closes the scratch file.
 !
 ! If the file is not open, the routine does nothing.
@@ -581,8 +583,12 @@ END INTERFACE
 !
 ! Closing deletes the scratch file.
 !
-! This routine does nothing if the data format is not `VTK_APPENDED`.
-! It raises an error if the close fails.
+! This routine does nothing if the data format is not `VTK_APPENDED` or
+! if the scratch file is not open.
+! Debug builds raise an error if the close fails.
+!
+! Changes:
+!   - 2026-12-15: does nothing if the scratch file is not open
 
 INTERFACE
   MODULE SUBROUTINE VTKFile_CloseScratchFile(obj)
@@ -613,8 +619,14 @@ END INTERFACE
 ! <VTKFile type="UnstructuredGrid" version="1.0" byte_order="LittleEndian">
 ! ```
 !
-! The routine raises an error if the object is not initiated, not open,
-! or not writable.
+! @note
+! Debug builds raise an error if the object is not initiated, not open,
+! or not writable. They also raise an error if the write fails.
+! Release builds do not check this.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: checks for errors only in debug builds
 !
 ! Examples
 !
@@ -642,22 +654,33 @@ END INTERFACE
 !
 ! - `WholeExtent` for image data, rectilinear and structured grids.
 ! - `Origin` and `Spacing` for image data.
-! - `GhostLevel` for the parallel rectilinear, structured and
-!   unstructured grids.
+! - `GhostLevel` for all parallel types. Its value is 0, because the
+!   class writes no ghost cells.
 !
-! The parallel grids also get their `PCoordinates` or `PPoints` child
-! tags. These need `meshdataFormat`.
+! The parallel types also get a child tag for the points. It is
+! `PCoordinates` for rectilinear grids. It is `PPoints` for structured
+! grids, unstructured grids and poly data. Both need `meshdataFormat`.
+! Image data has no such tag.
 !
 ! `InitiateVTKFile` calls this routine. You seldom need to call it.
 !
 ! @note
-! The routine raises an error and returns if `meshdataFormat` is missing
-! for a parallel rectilinear, structured or unstructured grid.
+! Parallel types other than image data need `meshdataFormat`.
+! Debug builds raise an error if it is missing. Release builds do not
+! check this.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: checks `meshdataFormat` only in debug builds
+!   - 2026-12-15: writes 0 for `GhostLevel`
+!   - 2026-12-15: supports parallel image data and parallel poly data
+!   - 2026-12-15: writes `WholeExtent` without padding blanks
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WriteDataStructureTag_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/WriteDataStructureTag_test_2.F90)
+! - [test 3](|classes|VTKFile/examples/WriteDataStructureTag_test_3.F90)
 !
 ! See also: [[InitiateVTKFile]]
 
@@ -667,7 +690,7 @@ INTERFACE
     !! The VTK file object
     CHARACTER(*), INTENT(IN), OPTIONAL :: meshdataFormat
     !! Type of the mesh data, "Float32" or "Float64".
-    !! Needed for the parallel data structure types.
+    !! Needed for the parallel types other than image data.
   END SUBROUTINE VTKFile_WriteDataStructureTag
 END INTERFACE
 
@@ -685,6 +708,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WriteStartTag_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/WriteStartTag_test_2.F90)
+!   checks the indent
 !
 ! See also: [[VTKFile_WriteEndTag]]
 
@@ -710,12 +735,17 @@ END INTERFACE
 ! date: 2021-09-13
 ! summary: Writes the end tag of an XML element.
 !
-! Writes the end tag at the current indent.
-! Call it after the matching `WriteStartTag`.
+! Decreases the indent by 2. Then it writes the end tag, which lines up
+! with its start tag. Call it after the matching `WriteStartTag`.
+!
+! Changes:
+!   - 2026-12-15: decreases the indent
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WriteStartTag_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/WriteStartTag_test_2.F90)
+!   checks the indent
 !
 ! See also: [[VTKFile_WriteStartTag]]
 
@@ -890,9 +920,13 @@ END INTERFACE
 ! for each location.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: adds the prefix for parallel image data and poly data
+!
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WriteDataArrayLocationTag_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/WriteDataArrayLocationTag_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE VTKFile_WriteDataArrayLocationTag(obj, location, action)
@@ -917,22 +951,35 @@ END INTERFACE
 ! `NumberOfComponents`, `Name` and `format`. The `format` attribute comes
 ! from the data format of the file.
 !
+! If `isTuples` is true, the tag also has the attribute `NumberOfTuples`,
+! as the arrays of `FieldData` need. In this case the routine omits
+! `NumberOfComponents` for data with one component, because VTK assumes
+! one component by default.
+!
 ! If `isOffset` is true, the routine writes a self-closing tag with an
 ! extra `offset` attribute. The value is the current offset of the
 ! appended data. Otherwise it writes the tag with `content` inside.
 !
-! The array writers `WriteDataArray` call this routine.
+! The array writers `WriteDataArray` call this routine. They compute the
+! number of tuples from the size of the data.
+!
+! Changes:
+!   - 2026-12-15: adds `numberOfTuples`; `NumberOfTuples` had the number
+!     of components as its value
+!   - 2026-12-15: writes the numbers without padding blanks
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WriteDataArrayTag_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/WriteDataArrayTag_test_2.F90)
 !
 ! See also: [[VTKFile_WriteDataArray_Rank1_Real64]]
 
 INTERFACE
   MODULE SUBROUTINE VTKFile_WriteDataArrayTag(obj, dataType, name, &
                                               numberOfComponents, content, &
-                                              isTuples, isOffset)
+                                              isTuples, isOffset, &
+                                              numberOfTuples)
     CLASS(VTKFile_), INTENT(INOUT) :: obj
     !! The VTK file object
     TYPE(String), INTENT(IN) :: dataType
@@ -944,11 +991,14 @@ INTERFACE
     TYPE(String), INTENT(IN), OPTIONAL :: content
     !! Text inside the tag. Not used if `isOffset` is true.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isOffset
     !! If true, write a self-closing tag with the `offset` attribute.
     !! Default is false.
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfTuples
+    !! Number of tuples of the data. Default is 1. Not used if
+    !! `isTuples` is false.
   END SUBROUTINE VTKFile_WriteDataArrayTag
 END INTERFACE
 
@@ -984,8 +1034,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: x(1:)
     !! The values to write
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is 1.
   END SUBROUTINE VTKFile_WriteDataArray_Rank1_Real32
@@ -1017,6 +1067,8 @@ END INTERFACE
 !   with `VTK_BINARY`
 ! - [test 3](|classes|VTKFile/examples/WriteDataArray_test_3.F90)
 !   with `VTK_APPENDED`
+! - [test 6](|classes|VTKFile/examples/WriteDataArray_test_6.F90)
+!   with `isTuples`
 !
 ! See also: [[VTKFile_WriteDataArrayTag]],
 ! [[VTKFile_WriteDataArray_Rank1_Real32]]
@@ -1032,8 +1084,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: x(1:)
     !! The values to write
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is 1.
   END SUBROUTINE VTKFile_WriteDataArray_Rank1_Real64
@@ -1071,8 +1123,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: x(1:)
     !! The values to write
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is 1.
   END SUBROUTINE VTKFile_WriteDataArray_Rank1_Int8
@@ -1110,8 +1162,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: x(1:)
     !! The values to write
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is 1.
   END SUBROUTINE VTKFile_WriteDataArray_Rank1_Int16
@@ -1158,8 +1210,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: x(1:)
     !! The values to write
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is 1.
   END SUBROUTINE VTKFile_WriteDataArray_Rank1_Int32
@@ -1183,6 +1235,10 @@ END INTERFACE
 !   to the scratch file and `Close` writes them later. Files created with
 !   `VTK_BINARY_APPENDED` use this format.
 !
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/WriteDataArray_test_5.F90)
+!
 ! See also: [[VTKFile_WriteDataArrayTag]],
 ! [[VTKFile_WriteDataArray_Rank1_Real64]]
 
@@ -1197,8 +1253,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: x(1:)
     !! The values to write
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is 1.
   END SUBROUTINE VTKFile_WriteDataArray_Rank1_Int64
@@ -1238,8 +1294,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: x(1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank2_Real32
@@ -1269,6 +1325,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|VTKFile/examples/WriteDataArray_test_1.F90)
 !   with `VTK_ASCII`
+! - [test 6](|classes|VTKFile/examples/WriteDataArray_test_6.F90)
+!   with `isTuples`
 !
 ! See also: [[VTKFile_WriteDataArrayTag]],
 ! [[VTKFile_WriteDataArray_Rank2_Real32]]
@@ -1284,8 +1342,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: x(1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank2_Real64
@@ -1325,8 +1383,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank2_Int8
@@ -1366,8 +1424,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank2_Int16
@@ -1407,8 +1465,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank2_Int32
@@ -1434,6 +1492,10 @@ END INTERFACE
 !   to the scratch file and `Close` writes them later. Files created with
 !   `VTK_BINARY_APPENDED` use this format.
 !
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/WriteDataArray_test_5.F90)
+!
 ! See also: [[VTKFile_WriteDataArrayTag]],
 ! [[VTKFile_WriteDataArray_Rank2_Real64]]
 
@@ -1448,8 +1510,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank2_Int64
@@ -1489,8 +1551,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: x(1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank3_Real32
@@ -1530,8 +1592,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: x(1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank3_Real64
@@ -1571,8 +1633,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank3_Int8
@@ -1612,8 +1674,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank3_Int16
@@ -1653,8 +1715,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank3_Int32
@@ -1694,8 +1756,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank3_Int64
@@ -1735,8 +1797,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank4_Real32
@@ -1776,8 +1838,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank4_Real64
@@ -1817,8 +1879,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank4_Int8
@@ -1858,8 +1920,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank4_Int16
@@ -1899,8 +1961,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank4_Int32
@@ -1940,8 +2002,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! The values to write. The first index runs over components.
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: numberOfComponents
     !! Number of components in the data. Default is `SIZE(x, 1)`.
   END SUBROUTINE VTKFile_WriteDataArray_Rank4_Int64
@@ -1986,8 +2048,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: z(1:)
     !! The third component of each tuple, `SIZE(z) = SIZE(x)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank1_Real32
 END INTERFACE
 
@@ -2017,6 +2079,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|VTKFile/examples/WriteDataArray_test_1.F90)
 !   with `VTK_ASCII`
+! - [test 6](|classes|VTKFile/examples/WriteDataArray_test_6.F90)
+!   with `isTuples`
 !
 ! See also: [[VTKFile_WriteDataArrayTag]],
 ! [[VTKFile_WriteDataArray_XYZ_Rank1_Real32]]
@@ -2035,8 +2099,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: z(1:)
     !! The third component of each tuple, `SIZE(z) = SIZE(x)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank1_Real64
 END INTERFACE
 
@@ -2079,8 +2143,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: z(1:)
     !! The third component of each tuple, `SIZE(z) = SIZE(x)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank1_Int8
 END INTERFACE
 
@@ -2123,8 +2187,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: z(1:)
     !! The third component of each tuple, `SIZE(z) = SIZE(x)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank1_Int16
 END INTERFACE
 
@@ -2167,8 +2231,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: z(1:)
     !! The third component of each tuple, `SIZE(z) = SIZE(x)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank1_Int32
 END INTERFACE
 
@@ -2194,6 +2258,10 @@ END INTERFACE
 !   to the scratch file and `Close` writes them later. Files created with
 !   `VTK_BINARY_APPENDED` use this format.
 !
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/WriteDataArray_test_5.F90)
+!
 ! See also: [[VTKFile_WriteDataArrayTag]],
 ! [[VTKFile_WriteDataArray_XYZ_Rank1_Real64]]
 
@@ -2211,8 +2279,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: z(1:)
     !! The third component of each tuple, `SIZE(z) = SIZE(x)`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank1_Int64
 END INTERFACE
 
@@ -2257,8 +2325,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: z(1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank2_Real32
 END INTERFACE
 
@@ -2303,8 +2371,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: z(1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank2_Real64
 END INTERFACE
 
@@ -2349,8 +2417,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: z(1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank2_Int8
 END INTERFACE
 
@@ -2395,8 +2463,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: z(1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank2_Int16
 END INTERFACE
 
@@ -2441,8 +2509,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: z(1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank2_Int32
 END INTERFACE
 
@@ -2487,8 +2555,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: z(1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank2_Int64
 END INTERFACE
 
@@ -2533,8 +2601,8 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: z(1:, 1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank3_Real32
 END INTERFACE
 
@@ -2579,8 +2647,8 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: z(1:, 1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank3_Real64
 END INTERFACE
 
@@ -2625,8 +2693,8 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: z(1:, 1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank3_Int8
 END INTERFACE
 
@@ -2671,8 +2739,8 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: z(1:, 1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank3_Int16
 END INTERFACE
 
@@ -2717,8 +2785,8 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: z(1:, 1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank3_Int32
 END INTERFACE
 
@@ -2763,8 +2831,8 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: z(1:, 1:, 1:)
     !! The third component of each tuple, same shape as `x`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTuples
-    !! If true, the tag has the attribute `NumberOfTuples` instead of
-    !! `NumberOfComponents`. Default is false.
+    !! If true, the tag has the attribute `NumberOfTuples`. It omits
+    !! `NumberOfComponents` if that number is 1. Default is false.
   END SUBROUTINE VTKFile_WriteDataArray_XYZ_Rank3_Int64
 END INTERFACE
 
@@ -2782,17 +2850,31 @@ END INTERFACE
 ! 1. Writes the start tag, with the attribute `encoding` set to the
 !    encoding of the appended data.
 ! 2. Copies each data array from the scratch file into the element,
-!    after a leading underscore. The `raw` encoding gives ASCII text.
-!    Any other encoding gives base64 text.
+!    after a leading underscore. Each array has a 4-byte header with the
+!    size of the data in bytes. The `raw` encoding gives the bytes of
+!    the header and of the values. Any other encoding gives base64 text.
 ! 3. Writes the end tag.
 !
 ! The `WriteDataArray` routines fill the scratch file earlier. `Close`
 ! calls this routine, so you seldom need to call it yourself.
 !
+! @note
+! For the `raw` encoding, the routine closes the file and opens it again
+! with stream access. The unit number `unitNo` changes.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: the `raw` encoding writes bytes and not ASCII text
+!   - 2026-12-15: the end tag starts on a new line after base64 data
+!
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/WriteDataArray_test_3.F90)
 !   with the default `VTK_BINARY_APPENDED`
+! - [test 4](|classes|VTKFile/examples/WriteDataArray_test_4.F90)
+!   with `VTK_RAW_APPENDED`
+! - [test 7](|classes|VTKFile/examples/WriteDataArray_test_7.F90)
+!   checks the lines of the base64 data and of the end tag
 !
 ! See also: [[VTKFile_WriteDataArrayTag]]
 
@@ -2818,10 +2900,12 @@ END INTERFACE
 ! `AppendedData` element.
 !
 ! @note
-! `x` must be `REAL64`, `REAL32`, `INT32`, `INT16` or `INT8`.
-! With the `USE_Int64` option, `INT64` also works.
+! `x` must be `REAL64`, `REAL32`, `INT64`, `INT32`, `INT16` or `INT8`.
 ! The routine skips any other type.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: writes `INT64` data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteDataArray_Appended]]
 
@@ -2847,10 +2931,12 @@ END INTERFACE
 ! of values. The values follow in column-major order.
 !
 ! @note
-! `x` must be `REAL64`, `REAL32`, `INT32`, `INT16` or `INT8`.
-! With the `USE_Int64` option, `INT64` also works.
+! `x` must be `REAL64`, `REAL32`, `INT64`, `INT32`, `INT16` or `INT8`.
 ! The routine skips any other type.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: writes `INT64` data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteToScratch1]]
 
@@ -2876,10 +2962,12 @@ END INTERFACE
 ! of values. The values follow in column-major order.
 !
 ! @note
-! `x` must be `REAL64`, `REAL32`, `INT32`, `INT16` or `INT8`.
-! With the `USE_Int64` option, `INT64` also works.
+! `x` must be `REAL64`, `REAL32`, `INT64`, `INT32`, `INT16` or `INT8`.
 ! The routine skips any other type.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: writes `INT64` data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteToScratch1]]
 
@@ -2905,10 +2993,12 @@ END INTERFACE
 ! of values. The values follow in column-major order.
 !
 ! @note
-! `x` must be `REAL64`, `REAL32`, `INT32`, `INT16` or `INT8`.
-! With the `USE_Int64` option, `INT64` also works.
+! `x` must be `REAL64`, `REAL32`, `INT64`, `INT32`, `INT16` or `INT8`.
 ! The routine skips any other type.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: writes `INT64` data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteToScratch1]]
 
@@ -2990,10 +3080,8 @@ END INTERFACE
 ! for `i` from 1 to `SIZE(x)`.
 ! The vectors `x`, `y` and `z` must have the same size.
 !
-! @note
-! The routine writes data with the `USE_Int64` option.
-! Without it, the routine writes nothing.
-! @endnote
+! Changes:
+!   - 2026-12-15: writes the data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteToScratch1]]
 
@@ -3163,10 +3251,8 @@ END INTERFACE
 ! The index `i` runs fastest.
 ! The arrays `x`, `y` and `z` must have the same shape.
 !
-! @note
-! The routine writes data with the `USE_Int64` option.
-! Without it, the routine writes nothing.
-! @endnote
+! Changes:
+!   - 2026-12-15: writes the data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteToScratch1]]
 
@@ -3339,10 +3425,8 @@ END INTERFACE
 ! The index `i` runs fastest, then `j`, then `k`.
 ! The arrays `x`, `y` and `z` must have the same shape.
 !
-! @note
-! The routine writes data with the `USE_Int64` option.
-! Without it, the routine writes nothing.
-! @endnote
+! Changes:
+!   - 2026-12-15: writes the data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteToScratch1]]
 
@@ -3518,23 +3602,27 @@ END INTERFACE
 ! The tag holds the attribute `Extent`.
 ! Entries of `extent` that you do not give stay zero.
 !
-! The routine also handles the parallel forms of rectilinear and
-! structured grids. Their tag holds `Extent` and the attribute `Source`.
+! The routine also handles the parallel forms of these types.
+! Their tag holds `Extent` and the attribute `Source`.
 ! `Source` is the name of the file that stores the piece.
 !
 ! For parallel unstructured grids and parallel poly data, the tag holds
 ! `Source` and no `Extent`.
-! Parallel image data is not supported. In debug builds the routine
-! raises an error for it.
 !
 ! @note
 ! The parallel data structure types need `srcFileName`.
 ! Debug builds check this. Release builds do not.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: supports parallel image data
+!   - 2026-12-15: writes the numbers without padding blanks
+!
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WritePiece_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/WritePiece_test_2.F90)
+! - [test 3](|classes|VTKFile/examples/WritePiece_test_3.F90)
 !
 ! See also: [[VTKFile_WritePiece_4]]
 
@@ -3560,11 +3648,17 @@ END INTERFACE
 !
 ! The tag holds the attributes `NumberOfPoints` and `NumberOfCells`.
 ! The data structure type of `obj` must be `VTK_UnstructuredGrid`.
-! For any other type the routine raises an error.
+! Debug builds raise an error for any other type. Release builds do not
+! check this.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
+!   - 2026-12-15: writes the numbers without padding blanks
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WritePiece_test_1.F90)
+! - [test 3](|classes|VTKFile/examples/WritePiece_test_3.F90)
 !
 ! See also: [[VTKFile_WritePiece_4]]
 
@@ -3590,11 +3684,17 @@ END INTERFACE
 ! The tag holds the attributes `NumberOfPoints`, `NumberOfVerts`,
 ! `NumberOfLines`, `NumberOfStrips` and `NumberOfPolys`.
 ! The data structure type of `obj` must be `VTK_PolyData`.
-! For any other type the routine raises an error.
+! Debug builds raise an error for any other type. Release builds do not
+! check this.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
+!   - 2026-12-15: writes the numbers without padding blanks
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WritePiece_test_1.F90)
+! - [test 3](|classes|VTKFile/examples/WritePiece_test_3.F90)
 !
 ! See also: [[VTKFile_WritePiece_4]]
 
@@ -3655,7 +3755,11 @@ END INTERFACE
 ! `Points` element.
 ! It holds one data array named `Points` with three components per point.
 !
-! For any other data structure type the routine raises an error.
+! For any other data structure type it writes nothing.
+! Debug builds raise an error in this case.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !
 ! Examples
 !
@@ -3691,7 +3795,11 @@ END INTERFACE
 ! `Points` element.
 ! It holds one data array named `Points` with three components per point.
 !
-! For any other data structure type the routine raises an error.
+! For any other data structure type it writes nothing.
+! Debug builds raise an error in this case.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !
 ! Examples
 !
@@ -3728,7 +3836,11 @@ END INTERFACE
 ! `Points` element.
 ! It holds one data array named `Points` with three components per point.
 !
-! For any other data structure type the routine raises an error.
+! For any other data structure type it writes nothing.
+! Debug builds raise an error in this case.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !
 ! Examples
 !
@@ -3761,7 +3873,11 @@ END INTERFACE
 ! `Points` element.
 ! It holds one data array named `Points` with three components per point.
 !
-! For any other data structure type the routine raises an error.
+! For any other data structure type it writes nothing.
+! Debug builds raise an error in this case.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !
 ! See also: [[VTKFile_WritePoints_3]]
 
@@ -3787,8 +3903,11 @@ END INTERFACE
 ! The arrays `x`, `y` and `z` hold the coordinates on a 3D grid of points.
 ! The data structure type of `obj` must be `VTK_StructuredGrid`,
 ! `VTK_UnstructuredGrid` or `VTK_PolyData`.
-! For any other type, including `VTK_RectilinearGrid`, the routine raises
-! an error.
+! For any other type, including `VTK_RectilinearGrid`, it writes nothing.
+! Debug builds raise an error in this case.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !
 ! See also: [[VTKFile_WritePoints_6]]
 
@@ -3818,8 +3937,11 @@ END INTERFACE
 ! The arrays `x`, `y` and `z` hold the coordinates on a 3D grid of points.
 ! The data structure type of `obj` must be `VTK_StructuredGrid`,
 ! `VTK_UnstructuredGrid` or `VTK_PolyData`.
-! For any other type, including `VTK_RectilinearGrid`, the routine raises
-! an error.
+! For any other type, including `VTK_RectilinearGrid`, it writes nothing.
+! Debug builds raise an error in this case.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !
 ! See also: [[VTKFile_WritePoints_5]]
 
@@ -3834,68 +3956,6 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: z(:, :, :)
     !! The z coordinates, same shape as `x`
   END SUBROUTINE VTKFile_WritePoints_6
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                WritePoints@PointsMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-09-15
-! summary: Writes point coordinates given as one rank 4 `REAL64` array.
-!
-! Writes a `Points` element with one data array named `Points`.
-! The first index of `x` runs over the three coordinates.
-! The data structure type of `obj` must be `VTK_StructuredGrid`,
-! `VTK_UnstructuredGrid` or `VTK_PolyData`.
-! For any other type the routine raises an error.
-!
-! @note
-! This routine is not bound to `VTKFile_` and not part of the generic
-! `WritePoints`. The module does not make it public, so code outside
-! the module cannot call it.
-! @endnote
-!
-! See also: [[VTKFile_WritePoints_8]]
-
-INTERFACE
-  MODULE SUBROUTINE VTKFile_WritePoints_7(obj, x)
-    CLASS(VTKFile_), INTENT(INOUT) :: obj
-    !! The VTK file object
-    REAL(REAL64), INTENT(IN) :: x(:, :, :, :)
-    !! The coordinates, `x(3, ni, nj, nk)`
-  END SUBROUTINE VTKFile_WritePoints_7
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                WritePoints@PointsMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-09-15
-! summary: Writes point coordinates given as one rank 4 `REAL32` array.
-!
-! Writes a `Points` element with one data array named `Points`.
-! The first index of `x` runs over the three coordinates.
-! The data structure type of `obj` must be `VTK_StructuredGrid`,
-! `VTK_UnstructuredGrid` or `VTK_PolyData`.
-! For any other type the routine raises an error.
-!
-! @note
-! This routine is not bound to `VTKFile_` and not part of the generic
-! `WritePoints`. The module does not make it public, so code outside
-! the module cannot call it.
-! @endnote
-!
-! See also: [[VTKFile_WritePoints_7]]
-
-INTERFACE
-  MODULE SUBROUTINE VTKFile_WritePoints_8(obj, x)
-    CLASS(VTKFile_), INTENT(INOUT) :: obj
-    !! The VTK file object
-    REAL(REAL32), INTENT(IN) :: x(:, :, :, :)
-    !! The coordinates, `x(3, ni, nj, nk)`
-  END SUBROUTINE VTKFile_WritePoints_8
 END INTERFACE
 
 !----------------------------------------------------------------------------
