@@ -147,8 +147,7 @@ SUBROUTINE GetMetaDataFromCSV(afile, version, nrow, ncol)
 #endif
 
 ! read line 2, and process it
-  CALL afile%ReadLine(val=astr, iostat=iostat, iomsg=iomsg, &
-                      ignoreComment=math%no, ignoreBlank=math%no)
+  CALL afile%ReadLine(val=astr, iostat=iostat, iomsg=iomsg)
 
 #ifdef DEBUG_VER
   dashes(1:1) = astr%slice(1, 1)

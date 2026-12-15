@@ -39,7 +39,7 @@ IF (PRESENT(pad)) CALL e%RaiseDebug(modName//'::'//myName// &
                   ' - Optional input "PAD" is being ignored. Value is "YES".')
 
 IF (PRESENT(position)) CALL e%RaiseDebug(modName//'::'//myName// &
-          ' - Optional input "POSITION" is being ignored. Value is "REWIND".')
+            ' - Optional input "POSITION" is being ignored. Value is "ASIS".')
 
 IF (PRESENT(recl)) CALL e%RaiseDebug(modName//'::'//myName// &
            ' - Optional input "RECL" is being ignored. File is "SEQUENTIAL".')

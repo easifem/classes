@@ -623,13 +623,10 @@ END INTERFACE
 ! If the read fails, the routine stops and returns a positive `iostat`.
 ! In debug mode it also raises an error.
 !
-! @note
-! The routine ignores `ignoreComment`, `ignoreBlank`, `commentSymbol`
-! and `separator`. They match the other read routines.
-! @endnote
-!
 ! Changes:
 !
+! - 2026-12-15: removed the unused arguments `ignoreComment`,
+!   `ignoreBlank`, `commentSymbol` and `separator`
 ! - 2026-12-15: a read error ends the routine, it no longer loops forever
 !
 ! Examples
@@ -641,9 +638,7 @@ END INTERFACE
 ! See also: [[txt_Read_Lines]], [[txt_SetEchoStat]]
 
 INTERFACE
-  MODULE SUBROUTINE txt_Read_Line(obj, val, iostat, iomsg, &
-                                  ignoreComment, ignoreBlank, &
-                                  commentSymbol, separator)
+  MODULE SUBROUTINE txt_Read_Line(obj, val, iostat, iomsg)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     TYPE(String), INTENT(OUT) :: val
@@ -652,14 +647,6 @@ INTERFACE
     !! I/O status code of the last read, positive if the read failed
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! not used
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! not used
-    CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! not used
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
   END SUBROUTINE txt_Read_Line
 END INTERFACE
 
@@ -681,9 +668,9 @@ END INTERFACE
 ! If a read fails, the routine stops and returns a positive `iostat`.
 ! In debug mode it also raises an error.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
+! Changes:
+!
+! - 2026-12-15: removed the unused argument `separator`
 !
 ! Examples
 !
@@ -695,7 +682,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE txt_Read_Lines(obj, val, iostat, iomsg, &
                                    ignoreComment, ignoreBlank, &
-                                   commentSymbol, separator)
+                                   commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     TYPE(String), ALLOCATABLE, INTENT(INOUT) :: val(:)
@@ -710,8 +697,6 @@ INTERFACE
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
   END SUBROUTINE txt_Read_Lines
 END INTERFACE
 
@@ -727,10 +712,10 @@ END INTERFACE
 ! It returns the line as it is, including comment and blank lines.
 ! The routine cuts a line longer than `LEN(val)`.
 !
-! @note
-! The routine ignores `ignoreComment`, `ignoreBlank`, `commentSymbol`
-! and `separator`.
-! @endnote
+! Changes:
+!
+! - 2026-12-15: removed the unused arguments `ignoreComment`,
+!   `ignoreBlank`, `commentSymbol` and `separator`
 !
 ! Examples
 !
@@ -739,9 +724,7 @@ END INTERFACE
 ! See also: [[txt_Read_Line]]
 
 INTERFACE
-  MODULE SUBROUTINE txt_Read_Char(obj, val, iostat, iomsg, &
-                                  ignoreComment, ignoreBlank, &
-                                  commentSymbol, separator)
+  MODULE SUBROUTINE txt_Read_Char(obj, val, iostat, iomsg)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     CHARACTER(*), INTENT(OUT) :: val
@@ -750,14 +733,6 @@ INTERFACE
     !! I/O status code of the last read
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! not used
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! not used
-    CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! not used
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
   END SUBROUTINE txt_Read_Char
 END INTERFACE
 
@@ -778,12 +753,9 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
-!
 ! Changes:
 !
+! - 2026-12-15: removed the unused argument `separator`
 ! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
@@ -797,7 +769,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE txt_Read_boolean(obj, val, iostat, iomsg, &
                                      ignoreComment, ignoreBlank, &
-                                     commentSymbol, separator)
+                                     commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     LOGICAL(LGT), INTENT(INOUT) :: val
@@ -812,8 +784,6 @@ INTERFACE
     !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
   END SUBROUTINE txt_Read_boolean
 END INTERFACE
 
@@ -834,12 +804,9 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
-!
 ! Changes:
 !
+! - 2026-12-15: removed the unused argument `separator`
 ! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
@@ -851,7 +818,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE txt_Read_Int8(obj, val, iostat, iomsg, &
                                   ignoreComment, ignoreBlank, &
-                                  commentSymbol, separator)
+                                  commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     INTEGER(INT8), INTENT(INOUT) :: val
@@ -866,8 +833,6 @@ INTERFACE
     !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
   END SUBROUTINE txt_Read_Int8
 END INTERFACE
 
@@ -888,12 +853,9 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
-!
 ! Changes:
 !
+! - 2026-12-15: removed the unused argument `separator`
 ! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
@@ -905,7 +867,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE txt_Read_Int16(obj, val, iostat, iomsg, &
                                    ignoreComment, ignoreBlank, &
-                                   commentSymbol, separator)
+                                   commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     INTEGER(INT16), INTENT(INOUT) :: val
@@ -920,8 +882,6 @@ INTERFACE
     !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
   END SUBROUTINE txt_Read_Int16
 END INTERFACE
 
@@ -942,12 +902,9 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
-!
 ! Changes:
 !
+! - 2026-12-15: removed the unused argument `separator`
 ! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
@@ -963,7 +920,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE txt_Read_Int32(obj, val, iostat, iomsg, &
                                    ignoreComment, ignoreBlank, &
-                                   commentSymbol, separator)
+                                   commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     INTEGER(INT32), INTENT(INOUT) :: val
@@ -978,8 +935,6 @@ INTERFACE
     !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
   END SUBROUTINE txt_Read_Int32
 END INTERFACE
 
@@ -1000,12 +955,9 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
-!
 ! Changes:
 !
+! - 2026-12-15: removed the unused argument `separator`
 ! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
@@ -1017,7 +969,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE txt_Read_Int64(obj, val, iostat, iomsg, &
                                    ignoreComment, ignoreBlank, &
-                                   commentSymbol, separator)
+                                   commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     INTEGER(INT64), INTENT(INOUT) :: val
@@ -1032,8 +984,6 @@ INTERFACE
     !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
   END SUBROUTINE txt_Read_Int64
 END INTERFACE
 
@@ -1054,12 +1004,9 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
-!
 ! Changes:
 !
+! - 2026-12-15: removed the unused argument `separator`
 ! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
@@ -1071,7 +1018,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE txt_Read_Real32(obj, val, iostat, iomsg, &
                                     ignoreComment, ignoreBlank, &
-                                    commentSymbol, separator)
+                                    commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     REAL(REAL32), INTENT(INOUT) :: val
@@ -1086,8 +1033,6 @@ INTERFACE
     !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
   END SUBROUTINE txt_Read_Real32
 END INTERFACE
 
@@ -1108,12 +1053,9 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
-!
 ! Changes:
 !
+! - 2026-12-15: removed the unused argument `separator`
 ! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
@@ -1127,7 +1069,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE txt_Read_Real64(obj, val, iostat, iomsg, &
                                     ignoreComment, ignoreBlank, &
-                                    commentSymbol, separator)
+                                    commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     REAL(REAL64), INTENT(INOUT) :: val
@@ -1142,8 +1084,6 @@ INTERFACE
     !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
   END SUBROUTINE txt_Read_Real64
 END INTERFACE
 
@@ -2260,8 +2200,8 @@ END INTERFACE TxtFileWrite
 ! `txt_Write_IntVector` and `txt_Write_RealVector` pass `orient` on
 ! to the array routine. They write nothing if `val` is not initiated.
 !
-! `txt_Write_vec_IntVector` and `txt_Write_vec_RealVector` ignore
-! `orient`. They write element `val(i)` as row `i`.
+! `txt_Write_vec_IntVector` and `txt_Write_vec_RealVector` have no
+! `orient` argument. They write element `val(i)` as row `i`.
 !
 ! The routines for `IntVector_` write the first `tsize` values. They
 ! do not write the unused part of the storage.
@@ -2288,12 +2228,10 @@ END INTERFACE TxtFileWrite
 ! error.
 ! @endnote
 !
-! @note
-! The scalar routines ignore `orient`.
-! @endnote
-!
 ! Changes:
 !
+! - 2026-12-15: removed the unused argument `orient` from the routines
+!   for scalars and for arrays of vector objects
 ! - 2026-12-15: the routines for `IntVector_` skip the unused storage
 !
 ! Examples
@@ -2312,8 +2250,7 @@ END INTERFACE TxtFileWrite
 ! See also: [[txt_Write_Line]]
 
 INTERFACE TxtFileWrite
-  MODULE SUBROUTINE txt_Write_Int8(obj, val, iostat, iomsg, &
-                                   advance, orient)
+  MODULE SUBROUTINE txt_Write_Int8(obj, val, iostat, iomsg, advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     INTEGER(INT8), INTENT(IN) :: val
@@ -2324,12 +2261,9 @@ INTERFACE TxtFileWrite
     !! the I/O status code as text
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used for a scalar
   END SUBROUTINE txt_Write_Int8
 
-  MODULE SUBROUTINE txt_Write_Int16(obj, val, iostat, iomsg, &
-                                    advance, orient)
+  MODULE SUBROUTINE txt_Write_Int16(obj, val, iostat, iomsg, advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     INTEGER(INT16), INTENT(IN) :: val
@@ -2340,12 +2274,9 @@ INTERFACE TxtFileWrite
     !! the I/O status code as text
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used for a scalar
   END SUBROUTINE txt_Write_Int16
 
-  MODULE SUBROUTINE txt_Write_Int32(obj, val, iostat, iomsg, &
-                                    advance, orient)
+  MODULE SUBROUTINE txt_Write_Int32(obj, val, iostat, iomsg, advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     INTEGER(INT32), INTENT(IN) :: val
@@ -2356,12 +2287,9 @@ INTERFACE TxtFileWrite
     !! the I/O status code as text
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used for a scalar
   END SUBROUTINE txt_Write_Int32
 
-  MODULE SUBROUTINE txt_Write_Int64(obj, val, iostat, iomsg, &
-                                    advance, orient)
+  MODULE SUBROUTINE txt_Write_Int64(obj, val, iostat, iomsg, advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     INTEGER(INT64), INTENT(IN) :: val
@@ -2372,8 +2300,6 @@ INTERFACE TxtFileWrite
     !! the I/O status code as text
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used for a scalar
   END SUBROUTINE txt_Write_Int64
 
   MODULE SUBROUTINE txt_Write_IntVector(obj, val, iostat, iomsg, &
@@ -2393,8 +2319,7 @@ INTERFACE TxtFileWrite
     !! value for each line. Default is `"COL"`.
   END SUBROUTINE txt_Write_IntVector
 
-  MODULE SUBROUTINE txt_Write_Real32(obj, val, iostat, iomsg, &
-                                     advance, orient)
+  MODULE SUBROUTINE txt_Write_Real32(obj, val, iostat, iomsg, advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     REAL(REAL32), INTENT(IN) :: val
@@ -2405,12 +2330,9 @@ INTERFACE TxtFileWrite
     !! the I/O status code as text
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used for a scalar
   END SUBROUTINE txt_Write_Real32
 
-  MODULE SUBROUTINE txt_Write_Real64(obj, val, iostat, iomsg, &
-                                     advance, orient)
+  MODULE SUBROUTINE txt_Write_Real64(obj, val, iostat, iomsg, advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     REAL(REAL64), INTENT(IN) :: val
@@ -2421,8 +2343,6 @@ INTERFACE TxtFileWrite
     !! the I/O status code as text
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used for a scalar
   END SUBROUTINE txt_Write_Real64
 
   MODULE SUBROUTINE txt_Write_RealVector(obj, val, iostat, iomsg, &
@@ -2545,7 +2465,7 @@ INTERFACE TxtFileWrite
   END SUBROUTINE txt_Write_vec_Real64
 
   MODULE SUBROUTINE txt_Write_vec_IntVector(obj, val, iostat, iomsg, &
-                                            advance, orient)
+                                            advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     TYPE(IntVector_), INTENT(IN) :: val(:)
@@ -2556,12 +2476,10 @@ INTERFACE TxtFileWrite
     !! the I/O status code as text
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used; each element goes to its own row
   END SUBROUTINE txt_Write_vec_IntVector
 
   MODULE SUBROUTINE txt_Write_vec_RealVector(obj, val, iostat, iomsg, &
-                                             advance, orient)
+                                             advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     TYPE(RealVector_), INTENT(IN) :: val(:)
@@ -2572,8 +2490,6 @@ INTERFACE TxtFileWrite
     !! the I/O status code as text
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used; each element goes to its own row
   END SUBROUTINE txt_Write_vec_RealVector
 
   MODULE SUBROUTINE txt_Write_mat_Int8(obj, val, iostat, iomsg, &
