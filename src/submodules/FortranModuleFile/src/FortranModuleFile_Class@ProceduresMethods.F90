@@ -397,6 +397,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_ReadArgInProcedure()"
 
 TYPE(String) :: aline
 INTEGER(I4B) :: numLineRead0
+LOGICAL(LGT) :: hasDoc
 CHARACTER(*), PARAMETER :: docString = "!!"
 
 #ifdef DEBUG_VER
@@ -425,9 +426,10 @@ END IF
 CALL val%SetName(aline)
 
 ! Now we will read the docstring for the Arg
+! The doc is optional, so it does not change isFound
 CALL obj%ReadDocCommentLine( &
   aline=aline, lineLoc=lineLoc, numLineRead=numLineRead0, &
-  isFound=isFound, docString=docString)
+  isFound=hasDoc, docString=docString)
 
 numLineRead = numLineRead + numLineRead0
 

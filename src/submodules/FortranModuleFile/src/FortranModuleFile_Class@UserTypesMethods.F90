@@ -463,6 +463,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_ReadFieldInUserType()"
 CHARACTER(*), PARAMETER :: docString = "!!"
 TYPE(String) :: aline
 INTEGER(I4B) :: numLineRead0
+LOGICAL(LGT) :: hasDoc
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -486,9 +487,10 @@ END IF
 CALL val%SetName(aline)
 
 ! Now we will read the docstring for the field
+! The doc is optional, so it does not change isFound
 CALL obj%ReadDocCommentLine( &
   aline=aline, lineLoc=lineLoc, numLineRead=numLineRead0, &
-  isFound=isFound, docString=docString)
+  isFound=hasDoc, docString=docString)
 
 numLineRead = numLineRead + numLineRead0
 

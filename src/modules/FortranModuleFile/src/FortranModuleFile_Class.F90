@@ -1145,11 +1145,12 @@ END INTERFACE
 !    them as the documentation of `val`.
 !
 ! If no statement is found, `val` is not changed.
+! A field without a `!!` comment gets an empty documentation.
 !
-! @note
-! `isFound` comes from step 3. It is `.FALSE.` when the field has no
-! `!!` comment, even though `val` holds its name.
-! @endnote
+! Changes:
+!
+! - 2026-12-15: `isFound` is `.TRUE.` also for a field without a `!!`
+!   comment (issue #778).
 !
 ! Examples
 !
@@ -1169,7 +1170,7 @@ INTERFACE
     INTEGER(I4B), INTENT(OUT) :: numLineRead
     !! number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-    !! `.TRUE.` when the field has a `!!` comment
+    !! `.TRUE.` when a field is read
   END SUBROUTINE obj_ReadFieldInUserType
 END INTERFACE
 
@@ -1314,11 +1315,12 @@ END INTERFACE
 !    them as the documentation of `val`.
 !
 ! If no statement is found, `val` is not changed.
+! An argument without a `!!` comment gets an empty documentation.
 !
-! @note
-! `isFound` comes from the second step. It is `.FALSE.` when the
-! argument has no `!!` comment, even though `val` holds its name.
-! @endnote
+! Changes:
+!
+! - 2026-12-15: `isFound` is `.TRUE.` also for an argument without a
+!   `!!` comment (issue #778).
 !
 ! Examples
 !
@@ -1338,7 +1340,7 @@ INTERFACE
     INTEGER(I4B), INTENT(OUT) :: numLineRead
     !! number of lines read
     LOGICAL(LGT), INTENT(OUT) :: isFound
-    !! `.TRUE.` when the argument has a `!!` comment
+    !! `.TRUE.` when an argument is read
   END SUBROUTINE obj_ReadArgInProcedure
 END INTERFACE
 
