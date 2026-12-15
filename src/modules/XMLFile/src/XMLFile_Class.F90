@@ -412,6 +412,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-15: works for the classes that extend `XMLFile_`
 !   - 2026-12-15: `filename` is optional, and a debug build checks it
+!   - 2026-12-15: removes blanks and line endings around the content
 !
 ! Examples
 !
@@ -420,6 +421,8 @@ END INTERFACE
 ! - [test 3](|classes|XMLFile/examples/Import_test_3.F90)
 ! - [test 4](|classes|XMLFile/examples/Import_test_4.F90)
 ! - [test 5](|classes|XMLFile/examples/Import_test_5.F90)
+! - [test 6](|classes|XMLFile/examples/Import_test_6.F90)
+!   with an exported file
 !
 ! See also: [[xmlFile_Export]], [[xmlFile_Initiate]]
 

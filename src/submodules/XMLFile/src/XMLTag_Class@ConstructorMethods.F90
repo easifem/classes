@@ -25,7 +25,9 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_Initiate
-INTEGER(I4B) :: tChild, ichild, ierr, ierrEnd
+CHARACTER(LEN=*), PARAMETER :: blanks = &
+  CHAR_SPACE//CHAR_TAB//CHAR_LF//CHAR_CR
+INTEGER(I4B) :: tChild, ichild, ierr, ierrEnd, contentStart, contentEnd
 INTEGER(I4B), ALLOCATABLE :: childTags(:, :)
 TYPE(String) :: startTagName, endTagName, tmpStr
 CHARACTER(LEN=*), PARAMETER :: myName = "xmlTag_Initiate"
@@ -100,11 +102,23 @@ ELSEIF (iTag(3, tagStart) .EQ. START_TAG) THEN
             END SELECT
           END DO
         ELSE
-          !Store Content
+          !Store Content, without the blanks around it
+          contentStart = iTag(2, tagStart) + 1
+          contentEnd = iTag(1, tagEnd) - 1
+          skipLeading: DO WHILE (contentStart .LE. contentEnd)
+            IF (INDEX(blanks, cachedFile(contentStart)) .EQ. 0) THEN
+              EXIT skipLeading
+            END IF
+            contentStart = contentStart + 1
+          END DO skipLeading
+          skipTrailing: DO WHILE (contentEnd .GE. contentStart)
+            IF (INDEX(blanks, cachedFile(contentEnd)) .EQ. 0) THEN
+              EXIT skipTrailing
+            END IF
+            contentEnd = contentEnd - 1
+          END DO skipTrailing
           CALL ConvertCharArrayToStr( &
-            & chars=cachedFile(iTag(2, tagStart) + 1:iTag(1, tagEnd) - 1), &
-            & strobj=obj%content)
-          obj%content = TRIM(obj%content%chars())
+            chars=cachedFile(contentStart:contentEnd), strobj=obj%content)
         END IF
       ELSE
         CALL e%raiseError(modName//'::'//myName//" - "// &

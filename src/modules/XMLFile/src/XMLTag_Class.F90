@@ -156,7 +156,8 @@ PUBLIC :: XMLTagPointer_
 ! 1. If the tag has children, the routine calls itself for each child.
 !    It sets the `parent` of each child to this tag.
 ! 2. If the tag has no children, the text between the start tag and the
-!    end tag becomes the `content`.
+!    end tag becomes the `content`. The routine removes the blanks, tabs
+!    and line endings around the text. It keeps those inside the text.
 !
 ! The routine raises an error in three cases.
 !
@@ -166,11 +167,14 @@ PUBLIC :: XMLTagPointer_
 !
 ! Changes:
 !   - 2026-12-15: removed the unused argument `lines`
+!   - 2026-12-15: removes blanks and line endings around the content
 !
 ! Examples
 !
 ! - [test 2](|classes|XMLFile/examples/Initiate_test_2.F90)
 ! - [test 3](|classes|XMLFile/examples/Initiate_test_3.F90)
+! - [test 4](|classes|XMLFile/examples/Initiate_test_4.F90)
+!   with blanks around the content
 !
 ! See also: [[xmlTag_set]], [[xmlTag_Deallocate]]
 
