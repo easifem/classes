@@ -368,8 +368,7 @@ SUBROUTINE GetValue_LuaEngine(obj, val, nrow, ncol, args)
   TYPE(C_PTR) :: l
   INTEGER(I4B) :: rc, iarg
   LOGICAL(LGT) :: isok
-  REAL(DFP) :: dummyvec(funcopt%matrixFuncNumReturns * &
-                        funcopt%matrixFuncNumReturns)
+  REAL(DFP) :: dummyvec(funcopt%maxMatrixValue * funcopt%maxMatrixValue)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

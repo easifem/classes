@@ -246,6 +246,9 @@ MODULE PROCEDURE obj_SetVectorConstantVal
   tsize = SIZE(val)
   CALL AssertError3(obj%numReturns, tsize, myName, &
                     'a = obj%numReturns and b=size(val)')
+
+  CALL AssertError3(obj%numReturns, funcopt%maxVectorValue, myName, &
+                    'a=obj%numReturns, b=funcopt%maxVectorValue')
 #endif
 
   obj%vectorValue(1:obj%numReturns) = val(1:obj%numReturns)
@@ -291,6 +294,12 @@ MODULE PROCEDURE obj_SetMatrixConstantVal
 
   CALL AssertError3(obj%returnShape(2), myshape(2), myName, &
                     'shape mismatch: a=obj%returnShape(2) and b=cols of val')
+
+  CALL AssertError3(obj%returnShape(1), funcopt%maxMatrixValue, myName, &
+                    'a=obj%returnShape(1), b=funcopt%maxMatrixValue')
+
+  CALL AssertError3(obj%returnShape(2), funcopt%maxMatrixValue, myName, &
+                    'a=obj%returnShape(2), b=funcopt%maxMatrixValue')
 #endif
 
   obj%matrixValue(1:obj%returnShape(1), 1:obj%returnShape(2)) = &
@@ -355,8 +364,8 @@ MODULE PROCEDURE obj_SetVectorEquationParser
 #endif
 
 #ifdef DEBUG_VER
-  CALL AssertError3(tfuncStrs, funcopt%vectorFuncNumReturns, myName, &
-                    "a=size(funcStr), b=obj%vectorFuncNumReturns")
+  CALL AssertError3(tfuncStrs, funcopt%maxVectorValue, myName, &
+                    "a=size(funcStr), b=funcopt%maxVectorValue")
 #endif
 
   isok = ALLOCATED(obj%vectorEqParser)

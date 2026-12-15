@@ -112,14 +112,18 @@ PUBLIC :: UserFunctionDisplay
 !
 ! `Initiate` resets old data and stores the metadata. It does not select
 ! a backend, so call a matching setter before you evaluate. A matrix
-! function needs `returnShape` and a matching `numReturns`. Vector and
-! matrix sizes must fit the capacities of `TypeUserFunctionOpt`.
+! function needs `returnShape` and a matching `numReturns`.
+!
+! `TypeUserFunctionOpt` holds the size limits. A vector has at most
+! `maxVectorValue` components. A matrix has at most `maxMatrixValue` rows
+! and columns.
 !
 ! Finalization calls `DEALLOCATE`.
 !
 ! Changes:
 !   - 2026-10-24: Describe storage, backend selection and evaluation.
 !   - 2026-12-15: Store the component parsers as allocatable arrays.
+!   - 2026-12-15: Size the constant storage with the maximum limits.
 !
 ! See also: [[obj_Initiate]], [[obj_Deallocate]]
 
@@ -156,10 +160,10 @@ TYPE :: UserFunction_
   !! Used when `returnType` is matrix.
   REAL(DFP) :: scalarValue = math%zero
   !! Scalar constant value
-  REAL(DFP) :: vectorValue(funcopt%vectorFuncNumReturns) = math%zero
+  REAL(DFP) :: vectorValue(funcopt%maxVectorValue) = math%zero
   !! Vector constant value
-  REAL(DFP) :: matrixValue(funcopt%matrixFuncNumReturns, &
-                           funcopt%matrixFuncNumReturns) = math%zero
+  REAL(DFP) :: matrixValue(funcopt%maxMatrixValue, &
+                           funcopt%maxMatrixValue) = math%zero
   !! Matrix constant value
   TYPE(EquationParser_) :: scalarEqParser
   !! Equation parser for scalar function
@@ -560,8 +564,11 @@ END INTERFACE
 !
 ! A scalar function needs `numReturns` equal to 1. A matrix function
 ! needs `returnShape`, and `numReturns` must equal the product of its two
-! entries. Vector lengths and matrix extents must fit the fixed storage
-! capacities.
+! entries.
+!
+! `TypeUserFunctionOpt` limits the sizes. For a vector, `numReturns` must
+! not exceed `maxVectorValue`. For a matrix, each entry of `returnShape`
+! must not exceed `maxMatrixValue`.
 !
 ! @note
 ! For `SolutionDependent`, pass `numArgs`. It has no default count.
@@ -1742,10 +1749,12 @@ END INTERFACE
 ! The routine copies the first `numReturns` entries of `val`.
 !
 ! Initiate `obj` with a vector return type first. `numReturns` must not
-! exceed the fixed vector capacity.
+! exceed `TypeUserFunctionOpt%maxVectorValue`.
 !
 ! Examples
 !
+! - [test 1](|classes|UserFunction/examples/SetVectorConstantVal_test_1.F90)
+!   more than three components
 ! - [test 2](|classes|UserFunction/examples/Vector/Initiate_test_2.F90)
 ! - [test 1](|classes|UserFunction/examples/Vector/Get_test_1.F90)
 ! - [test 2](|classes|UserFunction/examples/Vector/Get_test_2.F90)
@@ -1822,7 +1831,7 @@ END INTERFACE
 ! At evaluation, `args(i)` is the value of `var(i)` in every expression.
 !
 ! @note
-! `numReturns` must not exceed `TypeUserFunctionOpt%vectorFuncNumReturns`.
+! `numReturns` must not exceed `TypeUserFunctionOpt%maxVectorValue`.
 ! @endnote
 !
 ! Examples
@@ -1860,8 +1869,8 @@ END INTERFACE
 ! Initiate `obj` with a matrix return type and a `returnShape` first.
 !
 ! @note
-! Each extent of `returnShape` must fit the fixed capacity of the
-! matrix storage.
+! Each entry of `returnShape` must not exceed
+! `TypeUserFunctionOpt%maxMatrixValue`.
 ! @endnote
 !
 ! Examples

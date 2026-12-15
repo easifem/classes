@@ -240,6 +240,20 @@ MODULE PROCEDURE obj_Initiate
     tsize = returnShape(1) * returnShape(2)
     CALL AssertError2(tsize, obj%numReturns, myName, &
                       'a=returnShaoe(1)*returnShape(2), b=obj%numReturns')
+
+    CALL AssertError3(returnShape(1), funcopt%maxMatrixValue, myName, &
+                      'a=returnShape(1), b=funcopt%maxMatrixValue')
+
+    CALL AssertError3(returnShape(2), funcopt%maxMatrixValue, myName, &
+                      'a=returnShape(2), b=funcopt%maxMatrixValue')
+  END IF
+#endif
+
+#ifdef DEBUG_VER
+  isok = obj%returnType == varopt%vector
+  IF (isok) THEN
+    CALL AssertError3(obj%numReturns, funcopt%maxVectorValue, myName, &
+                      'a=obj%numReturns, b=funcopt%maxVectorValue')
   END IF
 #endif
 
