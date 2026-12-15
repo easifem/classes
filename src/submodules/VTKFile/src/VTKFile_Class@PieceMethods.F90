@@ -45,13 +45,14 @@ extent0(1:tsize) = extent(:)
 
 SELECT CASE (obj%DataStructureType)
 
-CASE (PARALLEL_VTK_RECTILINEARGRID, PARALLEL_VTK_STRUCTUREDGRID)
+CASE (PARALLEL_VTK_RECTILINEARGRID, PARALLEL_VTK_STRUCTUREDGRID, &
+      PARALLEL_VTK_IMAGEDATA)
 
 #ifdef DEBUG_VER
   isok = PRESENT(srcFileName)
   CALL AssertError1(isok, myName, &
      'Source file name should be present for Parallel &
-     &RectilinearGrid/StructuredGrid')
+     &RectilinearGrid/StructuredGrid/ImageData')
 #endif
 
   n = 2

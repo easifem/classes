@@ -438,12 +438,12 @@ INTERFACE
     !! Needed for structured data sets.
     CHARACTER(*), INTENT(IN), OPTIONAL :: meshdataFormat
     !! Type of the mesh data, "Float32" or "Float64".
-    !! Needed for the parallel data set types.
+    !! Needed for the parallel types other than image data.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: SPACING(:)
-    !! Grid spacing [dx, dy, dz]. Used for `VTK_ImageData`.
+    !! Grid spacing [dx, dy, dz]. Used for image data.
     !! Default is 1 in each direction.
     INTEGER(I4B), INTENT(IN), OPTIONAL :: Origin(:)
-    !! Grid origin [x0, y0, z0]. Used for `VTK_ImageData`.
+    !! Grid origin [x0, y0, z0]. Used for image data.
     !! Default is 0 in each direction.
   END SUBROUTINE InitiateVTKFile
 END INTERFACE
@@ -636,27 +636,30 @@ END INTERFACE
 !
 ! - `WholeExtent` for image data, rectilinear and structured grids.
 ! - `Origin` and `Spacing` for image data.
-! - `GhostLevel` for the parallel rectilinear, structured and
-!   unstructured grids. Its value is 0, because the class writes no ghost
-!   cells.
+! - `GhostLevel` for all parallel types. Its value is 0, because the
+!   class writes no ghost cells.
 !
-! The parallel grids also get their `PCoordinates` or `PPoints` child
-! tags. These need `meshdataFormat`.
+! The parallel types also get a child tag for the points. It is
+! `PCoordinates` for rectilinear grids. It is `PPoints` for structured
+! grids, unstructured grids and poly data. Both need `meshdataFormat`.
+! Image data has no such tag.
 !
 ! `InitiateVTKFile` calls this routine. You seldom need to call it.
 !
 ! @note
 ! The routine raises an error and returns if `meshdataFormat` is missing
-! for a parallel rectilinear, structured or unstructured grid.
+! for a parallel type other than image data.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-15: writes 0 for `GhostLevel`
+!   - 2026-12-15: supports parallel image data and parallel poly data
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WriteDataStructureTag_test_1.F90)
 ! - [test 2](|classes|VTKFile/examples/WriteDataStructureTag_test_2.F90)
+! - [test 3](|classes|VTKFile/examples/WriteDataStructureTag_test_3.F90)
 !
 ! See also: [[InitiateVTKFile]]
 
@@ -666,7 +669,7 @@ INTERFACE
     !! The VTK file object
     CHARACTER(*), INTENT(IN), OPTIONAL :: meshdataFormat
     !! Type of the mesh data, "Float32" or "Float64".
-    !! Needed for the parallel data structure types.
+    !! Needed for the parallel types other than image data.
   END SUBROUTINE VTKFile_WriteDataStructureTag
 END INTERFACE
 
@@ -889,9 +892,13 @@ END INTERFACE
 ! for each location.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: adds the prefix for parallel image data and poly data
+!
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WriteDataArrayLocationTag_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/WriteDataArrayLocationTag_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE VTKFile_WriteDataArrayLocationTag(obj, location, action)
@@ -3542,23 +3549,25 @@ END INTERFACE
 ! The tag holds the attribute `Extent`.
 ! Entries of `extent` that you do not give stay zero.
 !
-! The routine also handles the parallel forms of rectilinear and
-! structured grids. Their tag holds `Extent` and the attribute `Source`.
+! The routine also handles the parallel forms of these types.
+! Their tag holds `Extent` and the attribute `Source`.
 ! `Source` is the name of the file that stores the piece.
 !
 ! For parallel unstructured grids and parallel poly data, the tag holds
 ! `Source` and no `Extent`.
-! Parallel image data is not supported. In debug builds the routine
-! raises an error for it.
 !
 ! @note
 ! The parallel data structure types need `srcFileName`.
 ! Debug builds check this. Release builds do not.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: supports parallel image data
+!
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WritePiece_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/WritePiece_test_2.F90)
 !
 ! See also: [[VTKFile_WritePiece_4]]
 

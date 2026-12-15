@@ -124,7 +124,8 @@ CASE (VTK_RectilinearGrid, VTK_StructuredGrid, VTK_ImageData)
   END IF
 
 ! Parallel Structured
-CASE (PARALLEL_VTK_RectilinearGrid, PARALLEL_VTK_StructuredGrid)
+CASE (PARALLEL_VTK_RectilinearGrid, PARALLEL_VTK_StructuredGrid, &
+      PARALLEL_VTK_ImageData)
   attrNames(1) = "WholeExtent"
   attrValues(1) = &
     & str(obj%WholeExtent(1), .TRUE.)//CHAR_SPACE// &
@@ -140,8 +141,22 @@ CASE (PARALLEL_VTK_RectilinearGrid, PARALLEL_VTK_StructuredGrid)
   attrValues(2) = "0"
   tattr = 2
 
+  IF (obj%DataStructureType .EQ. PARALLEL_VTK_ImageData) THEN
+    attrNames(3) = "Origin"
+    attrNames(4) = "Spacing"
+    attrValues(3) = &
+      str(obj%Origin(1), .TRUE.)//CHAR_SPACE// &
+      str(obj%Origin(2), .TRUE.)//CHAR_SPACE// &
+      str(obj%Origin(3), .TRUE.)
+    attrValues(4) = &
+      str(obj%SPACING(1), .TRUE.)//CHAR_SPACE// &
+      str(obj%SPACING(2), .TRUE.)//CHAR_SPACE// &
+      str(obj%SPACING(3), .TRUE.)
+    tattr = 4
+  END IF
+
 ! Parallel unstructured
-CASE (PARALLEL_VTK_UnstructuredGrid)
+CASE (PARALLEL_VTK_UnstructuredGrid, PARALLEL_VTK_PolyData)
   ! The class writes no ghost cells
   attrNames(1) = "GhostLevel"
   attrValues(1) = "0"
@@ -191,13 +206,14 @@ CASE (PARALLEL_VTK_RectilinearGrid)
 
   CALL obj%WriteEndTag(name=String('PCoordinates'))
 
-! PARALLEL StructuredGrid, PARALLEL UnstructuredGrid
-CASE (PARALLEL_VTK_StructuredGrid, PARALLEL_VTK_UnstructuredGrid)
+! PARALLEL StructuredGrid, PARALLEL UnstructuredGrid, PARALLEL PolyData
+CASE (PARALLEL_VTK_StructuredGrid, PARALLEL_VTK_UnstructuredGrid, &
+      PARALLEL_VTK_PolyData)
 
   IF (.NOT. PRESENT(meshDataFormat)) THEN
     CALL e%raiseError(modName//'::'//myName//" - "// &
       & '[INTERNAL ERROR] :: meshDataFormat should be present '//  &
-      & 'for PARALLEL_VTK_RECTILINEAR')
+      & 'for '//TRIM(obj%DataStructureName))
     RETURN
   END IF
 

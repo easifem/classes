@@ -50,7 +50,8 @@ END SELECT
 
 SELECT CASE (obj%DataStructureType)
 CASE (PARALLEL_VTK_RectilinearGrid, PARALLEL_VTK_StructuredGrid, &
-      PARALLEL_VTK_UnstructuredGrid)
+      PARALLEL_VTK_UnstructuredGrid, PARALLEL_VTK_ImageData, &
+      PARALLEL_VTK_PolyData)
   location0 = 'P'//location0
 END SELECT
 
