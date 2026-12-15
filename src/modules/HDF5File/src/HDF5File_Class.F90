@@ -3240,10 +3240,13 @@ END INTERFACE
 ! access.
 ! An error is also raised if the dataset cannot be opened or its rank
 ! is not `RANK`.
+! For `RANK = 0` the dataset must have one entry, of any rank.
+! Otherwise an error is raised and `ERROR` is negative.
 ! @endnote
 !
 ! Changes:
 !   - 2026-10-26: error keeps the first failure; ids not opened are -1
+!   - 2026-12-15: `RANK = 0` checks the number of entries in DEBUG mode
 !
 ! See also: [[postRead]]
 
@@ -3413,11 +3416,17 @@ END INTERFACE
 ! In DEBUG mode an error is raised if the file is not open with read
 ! access.
 ! An error is also raised if the dataset cannot be opened.
+! The dataset must have one entry, otherwise an error is raised.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Checks the number of entries in DEBUG mode
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/Write_test_1.F90)
+! - [test 3](|classes|HDF5File/examples/Read_test_3.F90)
+!   reads datasets with one entry and with several entries
 !
 ! See also: [[obj_Read_d1]], [[obj_Write_d0]]
 
@@ -4050,7 +4059,11 @@ END INTERFACE
 ! In DEBUG mode an error is raised if the file is not open with read
 ! access.
 ! An error is also raised if the dataset cannot be opened.
+! The dataset must have one entry, otherwise an error is raised.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Checks the number of entries in DEBUG mode
 !
 ! Examples
 !
@@ -4663,12 +4676,17 @@ END INTERFACE
 ! In DEBUG mode an error is raised if the file is not open with read
 ! access.
 ! An error is also raised if the dataset cannot be opened.
-! The rank of the dataset is not checked.
+! The dataset must have one entry, otherwise an error is raised.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Checks the number of entries in DEBUG mode
 !
 ! Examples
 !
 ! - [test 3](|classes|HDF5File/examples/Write_test_3.F90)
+! - [test 3](|classes|HDF5File/examples/Read_test_3.F90)
+!   reads datasets with one entry and with several entries
 !
 ! See also: [[obj_Read_n1]], [[obj_Write_n0]]
 
@@ -5318,8 +5336,11 @@ END INTERFACE
 ! In DEBUG mode an error is raised if the file is not open with read
 ! access.
 ! An error is also raised if the dataset cannot be opened.
-! The rank of the dataset is not checked.
+! The dataset must have one entry, otherwise an error is raised.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Checks the number of entries in DEBUG mode
 !
 ! See also: [[obj_Read_st0_helper]]
 
@@ -5918,8 +5939,10 @@ END INTERFACE
 !
 ! - The file is not open with read access.
 ! - The dataset cannot be opened.
+! - The dataset does not have exactly one entry.
 !
-! The rank of the dataset is not checked.
+! Changes:
+!   - 2026-12-15: Checks the number of entries in DEBUG mode
 !
 ! Examples
 !

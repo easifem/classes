@@ -78,6 +78,7 @@ USE HDF5, ONLY: H5SCREATE_F
 USE HDF5, ONLY: H5SCREATE_SIMPLE_F
 USE HDF5, ONLY: H5SGET_SIMPLE_EXTENT_DIMS_F
 USE HDF5, ONLY: H5SGET_SIMPLE_EXTENT_NDIMS_F
+USE HDF5, ONLY: H5SGET_SIMPLE_EXTENT_NPOINTS_F
 USE HDF5, ONLY: H5T_ENUM_F
 USE HDF5, ONLY: H5T_FLOAT_F
 USE HDF5, ONLY: H5T_INTEGER_F
@@ -1817,6 +1818,7 @@ END PROCEDURE postWrite
 MODULE PROCEDURE preRead
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = 'preRead()'
+INTEGER(HSIZE_T) :: npoints
 #endif
 INTEGER(I4B) :: ndims, ierr
 INTEGER(HSIZE_T) :: maxdims(RANK)
@@ -1869,6 +1871,22 @@ IF (ERROR .EQ. 0) THEN
                     'Failed to obtain the dataspace.')
 #endif
 END IF
+
+#ifdef DEBUG_VER
+! A scalar is read from a dataset with one entry, whatever its rank. With
+! more entries the read would write past the scalar, so it is skipped.
+IF (RANK .EQ. 0 .AND. ERROR .EQ. 0) THEN
+  npoints = 0
+  CALL H5SGET_SIMPLE_EXTENT_NPOINTS_F(dspace_id, npoints, ierr)
+  IF (ierr .LT. 0 .OR. npoints .NE. 1) ERROR = -1
+
+  CALL AssertError1(ierr .GE. 0, myName, &
+                    'Failed to retrieve number of dataspace entries.')
+
+  CALL AssertError1(npoints .EQ. 1, myName, &
+                    'dataset is not a scalar: '//path)
+END IF
+#endif
 
 ! Make sure the rank is right
 IF (RANK > 0 .AND. ERROR .EQ. 0) THEN
