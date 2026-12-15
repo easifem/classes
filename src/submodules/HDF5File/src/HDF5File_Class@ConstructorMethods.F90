@@ -55,6 +55,7 @@ USE HDF5, ONLY: H5LCREATE_HARD_F
 USE HDF5, ONLY: H5LEXISTS_F
 USE HDF5, ONLY: H5LGET_NAME_BY_IDX_F
 USE HDF5, ONLY: H5OCLOSE_F
+USE HDF5, ONLY: H5OEXISTS_BY_NAME_F
 USE HDF5, ONLY: H5OOPEN_F
 USE HDF5, ONLY: H5OPEN_F
 USE HDF5, ONLY: H5P_DATASET_CREATE_F
@@ -1094,16 +1095,24 @@ ans = math%no
 IF (obj%isinit .AND. obj%IsOpen()) THEN
   ans = obj%PathExists(path)
 
+  ! The last link can exist and point to nothing (a dangling soft link).
+  ! Opening it would print an HDF5 error, so check the object first
+  IF (ans) THEN
+    CALL H5OEXISTS_BY_NAME_F(obj%file_id, path, ans, ierr)
+    IF (ierr .NE. 0) ans = math%no
+  END IF
+
   IF (ans) THEN
     !Need to get the object ID from the path...
     CALL H5OOPEN_F(obj%file_id, path, obj_id, ierr)
-    IF (ierr == -1) THEN
-      ans = math%no
-    ELSE
-      CALL h5iget_type_f(obj_id, TYPE, ierr)
-      ans = (TYPE .EQ. H5I_GROUP_F)
-    END IF
-    ! Close the object
+    ans = ierr .EQ. 0
+  END IF
+
+  ! obj_id is valid only if the object was opened
+  IF (ans) THEN
+    CALL h5iget_type_f(obj_id, TYPE, ierr)
+    ans = (TYPE .EQ. H5I_GROUP_F)
+
     CALL H5OCLOSE_F(obj_id, ierr)
 
 #ifdef DEBUG_VER

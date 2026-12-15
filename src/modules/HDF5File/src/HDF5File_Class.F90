@@ -1008,12 +1008,20 @@ END INTERFACE
 ! also returns false if the object is not initiated or the file is not
 ! open.
 !
+! The function follows soft links. It returns false for a link whose
+! target does not exist.
+!
+! Changes:
+!   - 2026-12-15: a link without a target gives false, not an error
+!
 ! Returns:
 !   ans : LOGICAL(LGT) - true if path is a group
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/IsGroup_test_1.F90)
+! - [test 2](|classes|HDF5File/examples/IsGroup_test_2.F90)
+!   with soft links
 !
 ! See also: [[obj_PathExists]]
 
