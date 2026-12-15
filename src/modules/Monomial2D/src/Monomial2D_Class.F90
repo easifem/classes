@@ -508,11 +508,17 @@ END INTERFACE
 ! Returns the variables with their powers, joined by a space.
 ! For powers 2 and 1 of `x` and `y`, the string is `x^2 y^1`.
 ! The string omits a variable with power 0.
-! If both powers are 0, the string is empty.
+! If both powers are 0, the string is `1`.
+! The string never starts with a space.
+!
+! Changes:
+!
+! - 2026-12-15: the constant gives `1`, and `y^2` has no leading space
 !
 ! Examples
 !
 ! - [test 1](|classes|Monomial2D/examples/GetDisplayString_test_1.F90)
+! - [test 2](|classes|Monomial2D/examples/GetDisplayString_test_2.F90)
 !
 ! See also: [[func_GetStringForUID]], [[func_Display]]
 

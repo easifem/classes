@@ -122,13 +122,15 @@ MODULE PROCEDURE func_GetDisplayString
       IF( SOFTEQ(obj%coeff( ii ), 0.0_DFP, tol) ) THEN
         CYCLE
       ELSEIF( obj%coeff( ii ) .GT. 0.0_DFP ) THEN
-        ans = TRIM( ans ) // "+" // &
-          & TOSTRING(obj%coeff(ii)) // &
-          & TRIM( obj%x(ii)%GetDisplayString() )
+        ans = TRIM(ans)//"+"//TOSTRING(obj%coeff(ii))
       ELSE
-        ans = TRIM( ans ) // &
-          & TOSTRING(obj%coeff(ii)) // &
-          & TRIM( obj%x(ii)%GetDisplayString() )
+        ans = TRIM(ans)//TOSTRING(obj%coeff(ii))
+      END IF
+
+      ! The monomial string of a constant is "1": do not append it to
+      ! the digits of the coefficient
+      IF (ANY(obj%degree(ii, :) .NE. 0_I4B)) THEN
+        ans = TRIM(ans)//TRIM(obj%x(ii)%GetDisplayString())
       END IF
     END DO
     !!

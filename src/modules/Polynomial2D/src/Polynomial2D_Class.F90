@@ -726,7 +726,7 @@ END INTERFACE
 !
 ! Returns the terms joined into one string. Each term is its
 ! coefficient followed by its monomial. A positive coefficient gets a
-! leading `+`.
+! leading `+`. A constant term shows its coefficient.
 !
 ! The function skips terms whose coefficient is within `1.0E-10` of
 ! zero. If the polynomial has no terms, the string is empty.

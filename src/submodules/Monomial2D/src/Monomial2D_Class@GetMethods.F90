@@ -67,17 +67,21 @@ END PROCEDURE func_GetStringForUID
 MODULE PROCEDURE func_GetDisplayString
   TYPE(String) :: varname(2)
   varname = obj%GetVarname()
+
+  IF (obj%n1 .EQ. 0_I4B .AND. obj%n2 .EQ. 0_I4B) THEN
+    ans = "1"
+    RETURN
+  END IF
+
   ans = ""
-  IF( obj%n1 .NE. 0_I4B ) THEN
-    ans = varname(1)%chars() // "^" // TRIM(STR( obj%n1 ))
+  IF (obj%n1 .NE. 0_I4B) THEN
+    ans = varname(1)%chars()//"^"//TRIM(STR(obj%n1))
   END IF
-  IF( obj%n2 .NE. 0_I4B ) THEN
-    ans = ans // " " // varname(2)%chars() // "^" // TRIM(STR( obj%n2 ))
+
+  IF (obj%n2 .NE. 0_I4B) THEN
+    IF (obj%n1 .NE. 0_I4B) ans = ans//" "
+    ans = ans//varname(2)%chars()//"^"//TRIM(STR(obj%n2))
   END IF
-  ! ans = &
-  !   & varname(1)%chars() // "^" // TRIM(STR( obj%n1 )) // &
-  !   & "*" // &
-  !   & varname(2)%chars() // "^" // TRIM(STR( obj%n2 ))
 END PROCEDURE func_GetDisplayString
 
 !----------------------------------------------------------------------------
