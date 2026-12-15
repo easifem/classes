@@ -366,6 +366,7 @@ MODULE PROCEDURE ExportCSRSparsity
   CHARACTER(*), PARAMETER :: myName = "ExportCSRSparsity()"
 #endif
   TYPE(String) :: dsetname
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -389,6 +390,16 @@ MODULE PROCEDURE ExportCSRSparsity
 
   dsetname = TRIM(group) // "/isSparsityLock"
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%isSparsityLock)
+
+  ! idiag can be allocated but not filled; isDiagStored tells if it is
+  isok = obj%isDiagStored .AND. ALLOCATED(obj%idiag)
+  dsetname = TRIM(group) // "/isDiagStored"
+  CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=isok)
+
+  IF (isok) THEN
+    dsetname = TRIM(group) // "/idiag"
+    CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%idiag)
+  END IF
 
   CALL ExportDOF(obj=obj%idof, hdf5=hdf5, group=TRIM(group) // "/idof")
   CALL ExportDOF(obj=obj%jdof, hdf5=hdf5, group=TRIM(group) // "/jdof")
@@ -418,6 +429,7 @@ MODULE PROCEDURE ImportCSRSparsity
   CHARACTER(*), PARAMETER :: myName = "ImportCSRSparsity()"
 #endif
   TYPE(String) :: dsetname
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -447,6 +459,19 @@ MODULE PROCEDURE ImportCSRSparsity
 !> isSparsityLock
   dsetname = TRIM(group) // "/isSparsityLock"
   CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%isSparsityLock)
+
+!> isDiagStored and idiag; older files do not have them
+  obj%isDiagStored = math%no
+  dsetname = TRIM(group) // "/isDiagStored"
+  isok = hdf5%PathExists(dsetname%chars())
+  IF (isok) THEN
+    CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%isDiagStored)
+  END IF
+
+  IF (obj%isDiagStored) THEN
+    dsetname = TRIM(group) // "/idiag"
+    CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%idiag)
+  END IF
 
 !> dof
   CALL ImportDOF(obj=obj%idof, hdf5=hdf5, group=TRIM(group) // "/idof")

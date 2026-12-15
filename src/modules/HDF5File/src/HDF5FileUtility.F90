@@ -372,14 +372,19 @@ END INTERFACE
 ! The routine writes these datasets:
 !
 ! - `nnz`, `ncol`, `nrow`
-! - `isSorted`, `isInitiated`, `isSparsityLock`
+! - `isSorted`, `isInitiated`, `isSparsityLock`, `isDiagStored`
+! - `idiag`, only if `obj%isDiagStored` is `.TRUE.`
 ! - the groups `idof` and `jdof`, written with [[ExportDOF]]
 ! - `IA`, only if `obj%IA` is allocated
 ! - `JA`, only if `obj%JA` is allocated
 !
 ! @note
-! The routine does not write `isDiagStored` and `idiag`.
+! The routine does not write `row`, which holds the pattern while it is
+! being built. Export the pattern after it is locked.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Writes `isDiagStored` and `idiag`
 !
 ! Examples
 !
@@ -408,14 +413,18 @@ END INTERFACE
 !
 ! Reads the datasets that [[ExportCSRSparsity]] wrote below `group`
 ! into `obj`. The scalar datasets and the groups `idof` and `jdof`
-! must exist.
+! must exist. The dataset `isDiagStored` can be missing, as in older
+! files.
 !
 ! The datasets `IA` and `JA` are optional. If one is missing, the
 ! routine leaves the matching component of `obj` unchanged.
 !
-! @note
-! The routine does not read `isDiagStored` and `idiag`.
-! @endnote
+! If `isDiagStored` is `.TRUE.` in the file, the routine also reads
+! `idiag`. Otherwise it sets `obj%isDiagStored` to `.FALSE.` and leaves
+! `obj%idiag` unchanged.
+!
+! Changes:
+!   - 2026-12-15: Reads `isDiagStored` and `idiag`
 !
 ! Examples
 !
