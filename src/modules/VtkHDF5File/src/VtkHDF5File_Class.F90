@@ -162,6 +162,31 @@ TYPE :: VtkReadCache_
 END TYPE VtkReadCache_
 
 !----------------------------------------------------------------------------
+!                                                             VtkOutputOpt_
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Output options of a VTKHDF file read from toml
+!
+! The method [[VtkHDF5File_:ImportFromToml]] sets the options.
+! [[VtkHDF5File_:InitiateVTKHDF5]] uses them for its absent arguments.
+! Closing the file does not change them.
+
+TYPE :: VtkOutputOpt_
+  TYPE(String) :: filename
+  !! path of the file, empty if not imported
+  LOGICAL(LGT) :: isTransient = .FALSE.
+  !! write time steps
+  INTEGER(I4B) :: frequency = 1
+  !! write every frequency steps
+  LOGICAL(LGT) :: hasZlib = .FALSE.
+  !! true if the toml table has the key `zlib`
+  INTEGER(I4B) :: zlib = -1
+  !! gzip compression level. It has a meaning when `hasZlib` is true.
+END TYPE VtkOutputOpt_
+
+!----------------------------------------------------------------------------
 !                                                               VtkHDF5File_
 !----------------------------------------------------------------------------
 
@@ -205,8 +230,8 @@ END TYPE VtkReadCache_
 ! To write a time dependent simulation, follow these steps.
 !
 ! 1. Call `ImportFromToml` to read the output options.
-! 2. If `IsActive` is true, call `InitiateVTKHDF5` with `isTransient`
-!    true. Then call `WriteUnstructuredGrid`.
+! 2. If `IsActive` is true, call `InitiateVTKHDF5` with mode `"NEW"`. It
+!    uses the imported options. Then call `WriteUnstructuredGrid`.
 ! 3. In each time step, call `BeginTimeStep`. If `IsOutputStep` is
 !    true, call `WritePointData`, `WriteCellData` or `WriteFieldData`.
 !    Then call `EndTimeStep`.
@@ -220,6 +245,8 @@ TYPE, EXTENDS(HDF5File_) :: VtkHDF5File_
   PRIVATE
   LOGICAL(LGT) :: isRequested = math%no
   !! true if the user requested output (`ImportFromToml`)
+  TYPE(VtkOutputOpt_) :: opt
+  !! options from `ImportFromToml`, used by `InitiateVTKHDF5`
   LOGICAL(LGT) :: isTransient = math%no
   !! write time steps (Steps group)
   LOGICAL(LGT) :: isMeshWritten = math%no
@@ -345,15 +372,23 @@ END TYPE VtkHDF5FilePointer_
 ! [[HDF5File_:Initiate]]. The argument `zlibOpt` replaces
 ! `chunkPolicy%deflateLevel`.
 !
-! By default, `isTransient` is `.FALSE.` and `frequency` is 1.
+! If you called [[obj_ImportFromToml]] before, the absent arguments
+! `filename`, `isTransient` and `frequency` take the imported values.
+! The routine uses the imported `zlib` if `zlibOpt` and `chunkPolicy` are
+! both absent. A present argument always replaces the imported value.
+!
+! Without imported options, you must give `filename`. The default of
+! `isTransient` is then `.FALSE.`, and the default of `frequency` is 1.
 !
 ! @note
-! The debug version checks `vtkType`, the mode, and the `Type`
-! attribute and groups of a file opened for reading. Other builds skip
-! these checks.
+! The debug version checks `filename`, `vtkType`, the mode, and the
+! `Type` attribute and groups of a file opened for reading. Other builds
+! skip these checks.
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-15: `filename` is optional; absent arguments take the
+!     options of `ImportFromToml`
 !   - 2026-10-26: only modes NEW and READ; vtkType is checked by
 !     CheckVtkTypeSupport; zlibOpt is passed to HDF5File_%Initiate
 !
@@ -361,8 +396,8 @@ END TYPE VtkHDF5FilePointer_
 !
 ! - [test 1](|classes|VtkHDF5File/examples/InitiateVTKHDF5_test_1.F90)
 !
-! See also: [[obj_Deallocate]], [[obj_WriteUnstructuredGrid]],
-! [[obj_BeginTimeStep]]
+! See also: [[obj_ImportFromToml]], [[obj_Deallocate]],
+! [[obj_WriteUnstructuredGrid]], [[obj_BeginTimeStep]]
 
 INTERFACE
   MODULE SUBROUTINE obj_InitiateVTKHDF5(obj, filename, mode, vtkType, &
@@ -371,8 +406,9 @@ INTERFACE
                                         isTransient, frequency)
     CLASS(VtkHDF5File_), INTENT(INOUT) :: obj
     !! VTKHDF file
-    CHARACTER(LEN=*), INTENT(IN) :: filename
+    CHARACTER(LEN=*), INTENT(IN), OPTIONAL :: filename
     !! path of the file on the file system
+    !! default is the value from `ImportFromToml`
     CHARACTER(LEN=*), INTENT(IN) :: mode
     !! access mode: `"NEW"` or `"READ"`
     !! `"NEW"` creates the file and truncates an existing one
@@ -392,30 +428,24 @@ INTERFACE
     INTEGER(INT64), INTENT(IN), OPTIONAL :: compactBytes
     !! datasets with less data use the compact layout; default 4096
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isTransient
-    !! write time steps; default .FALSE.
+    !! write time steps
+    !! default is the value from `ImportFromToml`, else `.FALSE.`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: frequency
-    !! write every frequency steps; default 1
+    !! write every frequency steps
+    !! default is the value from `ImportFromToml`, else 1
   END SUBROUTINE obj_InitiateVTKHDF5
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                       ImportFromToml@ConstructorMethods
+!                                              ImportFromToml@TomlMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu and Vikas Sharma
 ! date: 2026-10-24
 ! summary: Import VTKHDF output options from toml
 !
-! Intended to read the VTKHDF output options from a toml table.
-! The options would come from the subtable `vtkhdf` of `table`, for
-! example `kernel.vtkhdf`.
-!
-! @warning
-! The routine is under development. It reads nothing and changes
-! nothing. In the debug version it raises a "WIP" error.
-! @endwarning
-!
-! The planned options are listed below.
+! Reads the VTKHDF output options from the subtable `vtkhdf` of `table`,
+! for example `kernel.vtkhdf`.
 !
 !```toml
 ![kernel.vtkhdf]
@@ -426,12 +456,30 @@ END INTERFACE
 !zlib = -1
 !```
 !
-! The routine will not open the file. Call [[obj_InitiateVTKHDF5]]
-! for that.
+! All keys are optional.
+!
+! - `isActive` requests output, see [[obj_IsActive]]. The default is true.
+! - `filename` is the path of the file. The default is
+!   `"./result.vtkhdf"`.
+! - `isTransient` tells whether to write time steps. The default is true.
+! - `frequency` is the number of steps from one output to the next. The
+!   default is 1. The routine replaces a smaller value by 1.
+! - `zlib` is the gzip compression level, 0 to 9. The value -1 means no
+!   compression. The default is the level of `HDF5ChunkPolicy_`.
+!
+! If `table` has no subtable `vtkhdf`, the routine does not request
+! output. Each call replaces all the options of an earlier call.
+!
+! The routine does not open the file. Call [[obj_InitiateVTKHDF5]]
+! for that. It uses the options for its absent arguments.
+!
+! Changes:
+!   - 2026-12-15: the routine reads the options
 !
 ! Examples
 !
 ! - [test 1](|classes|VtkHDF5File/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|VtkHDF5File/examples/ImportFromToml_test_2.F90)
 !
 ! See also: [[obj_InitiateVTKHDF5]], [[obj_IsActive]]
 
@@ -440,7 +488,7 @@ INTERFACE
     CLASS(VtkHDF5File_), INTENT(INOUT) :: obj
     !! VTKHDF file
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! parent toml table
+    !! parent toml table, which holds the subtable `vtkhdf`
   END SUBROUTINE obj_ImportFromToml
 END INTERFACE
 
@@ -452,9 +500,12 @@ END INTERFACE
 ! date: 2026-10-24
 ! summary: Close the file and deallocate the data
 !
-! Closes the file and resets the object to its initial state.
+! Closes the file and resets the state of the file.
 ! It clears the step counter, the grid sizes, the list of data arrays,
 ! `isTransient`, `frequency` and the VTK type.
+!
+! The routine keeps the options from [[obj_ImportFromToml]]. The next call
+! of [[obj_InitiateVTKHDF5]] can use them again.
 !
 ! If `Delete` is true, the file is also removed from the file system.
 !
@@ -518,12 +569,11 @@ END INTERFACE
 !
 ! Tells whether the user requested VTKHDF output.
 ! The flag is `.FALSE.` for a new object.
-! Only [[obj_ImportFromToml]] is meant to set it.
+! Only [[obj_ImportFromToml]] sets it, from the key `isActive`.
+! Opening or closing the file does not change it.
 !
-! @note
-! `ImportFromToml` is under development and does not set the flag yet.
-! Until it does, `IsActive` returns `.FALSE.`.
-! @endnote
+! Changes:
+!   - 2026-12-15: `ImportFromToml` sets the flag
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - output is requested
@@ -531,6 +581,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|VtkHDF5File/examples/IsActive_test_1.F90)
+! - [test 2](|classes|VtkHDF5File/examples/ImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml]]
 

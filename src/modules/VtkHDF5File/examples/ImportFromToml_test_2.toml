@@ -1,0 +1,18 @@
+# options read by VtkHDF5File_%ImportFromToml
+[kernel.vtkhdf]
+isActive = true
+filename = "./ImportFromToml_test_2.vtkhdf"
+isTransient = true
+frequency = 2
+zlib = -1
+
+# output is not requested
+[inactive.vtkhdf]
+isActive = false
+
+# no key: all options have default values
+[default.vtkhdf]
+
+# no subtable vtkhdf
+[none]
+name = "none"
