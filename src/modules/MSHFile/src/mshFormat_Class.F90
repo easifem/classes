@@ -37,13 +37,12 @@
 ! - `8` is the data size in bytes.
 
 MODULE mshFormat_Class
-USE BaseType
-USE GlobalData
-USE TxtFile_Class
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 PRIVATE
-CHARACTER(*), PARAMETER :: modName = "mshFormat_Class"
 
 !----------------------------------------------------------------------------
 !                                                                 mshFormat_
@@ -365,11 +364,15 @@ END INTERFACE
 ! It is 1 for `4.1` and 0 if the version has no dot.
 !
 ! If the tag is missing, `error` is not zero and `obj` keeps its old values.
-! The routine also raises an error through the exception handler.
+! In debug builds, `GotoTag` also raises an error through the exception
+! handler.
 !
 ! @note
 ! `mshFile` must be open with read access.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Raises no second error after `GotoTag` fails
 !
 ! Examples
 !
@@ -402,7 +405,8 @@ END INTERFACE
 ! 2. the mesh format line, for example `4.1 0 8`
 ! 3. `$EndMeshFormat`
 !
-! If a write fails, it raises an error through the exception handler.
+! If a write fails, debug builds raise an error through the exception
+! handler. Release builds do not check this.
 !
 ! @note
 ! `afile` must be open with write access.
@@ -410,6 +414,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: The intent of `obj` is `IN`, it was `INOUT`
+!   - 2026-12-15: Release builds raise no error if a write fails
 !
 ! Examples
 !
@@ -446,11 +451,12 @@ END INTERFACE
 ! - `-1`: the file is not open, or it has no read access.
 ! - `-2`: the tag was not found, or a read failed.
 !
-! In each failure, the routine also raises an error through the
+! In each failure, debug builds also raise an error through the
 ! exception handler.
 !
 ! Changes:
 !   - 2026-12-15: Accepts leading blanks and CRLF line ends
+!   - 2026-12-15: Release builds return `error` and raise no error
 !
 ! Examples
 !

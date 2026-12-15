@@ -16,8 +16,16 @@
 !
 
 SUBMODULE(mshFormat_Class) Methods
-USE BaseMethod
+USE GlobalData, ONLY: LGT
+USE GlobalData, ONLY: stdout
+USE InputUtility, ONLY: Input
+USE MiscUtility, ONLY: Int2Str
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "mshFormat_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -26,11 +34,23 @@ CONTAINS
 
 MODULE PROCEDURE fmt_display
 INTEGER(I4B) :: I
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "fmt_Display()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
+
 I = Input(Option=unitNo, Default=stdout)
 IF (LEN_TRIM(Msg) .NE. 0) THEN
   WRITE (I, "(A)") TRIM(Msg)
 END IF
 WRITE (I, "(A)") TRIM(obj%meshFormat)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE fmt_display
 
 !----------------------------------------------------------------------------
@@ -88,8 +108,14 @@ END PROCEDURE fmt_getMeshFormat
 MODULE PROCEDURE fmt_Read
 INTEGER(I4B) :: unitNo, idot
 CHARACTER(32) :: version
-CHARACTER(*), PARAMETER :: myName = "fmt_Read"
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "fmt_Read()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
+
+! GotoTag raises the error if the tag is missing
 CALL obj%GotoTag(mshFile, error)
 IF (error .EQ. 0) THEN
   unitNo = mshFile%getUnitNo()
@@ -107,13 +133,14 @@ IF (error .EQ. 0) THEN
   END IF
 
   obj%meshFormat = TRIM(version)//" "// &
-                   TRIM(INT2STR(obj%fileType))//" "// &
-                   TRIM(INT2STR(obj%dataSize))
-
-ELSE
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & '[INTERNAL ERROR] :: Could not read mesh format from mshFile !')
+                   TRIM(Int2Str(obj%fileType))//" "// &
+                   TRIM(Int2Str(obj%dataSize))
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE fmt_Read
 
 !----------------------------------------------------------------------------
@@ -125,31 +152,44 @@ MODULE PROCEDURE fmt_Write
 INTEGER(I4B) :: unitNo
 INTEGER(I4B) :: iostat
 CHARACTER(1024) :: iomsg
-CHARACTER(*), PARAMETER :: myName = "fmt_Write"
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "fmt_Write()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
 
 unitNo = afile%getUnitNo()
 
 WRITE (unitNo, "( A )", iomsg=iomsg, iostat=iostat) "$MeshFormat"
 
+#ifdef DEBUG_VER
 IF (iostat .NE. 0) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-  & 'Error occured in writing format msg = '//TRIM(iomsg))
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    'Error occured in writing format msg = '//TRIM(iomsg))
 END IF
+#endif
 
 WRITE (unitNo, "( A )", iomsg=iomsg, iostat=iostat) TRIM(obj%meshFormat)
 
+#ifdef DEBUG_VER
 IF (iostat .NE. 0) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-  & 'Error occured in writing format msg = '//TRIM(iomsg))
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    'Error occured in writing format msg = '//TRIM(iomsg))
 END IF
+#endif
 
 WRITE (unitNo, "( A )", iomsg=iomsg, iostat=iostat) "$EndMeshFormat"
 
+#ifdef DEBUG_VER
 IF (iostat .NE. 0) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-  & 'Error occured in writing format msg = '//TRIM(iomsg))
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    'Error occured in writing format msg = '//TRIM(iomsg))
 END IF
 
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE fmt_Write
 
 !----------------------------------------------------------------------------
@@ -160,24 +200,25 @@ MODULE PROCEDURE fmt_GotoTag
 ! Define internal variables
 INTEGER(I4B) :: IOSTAT, Reopen, unitNo, icr
 CHARACTER(100) :: Dummy
-CHARACTER(*), PARAMETER :: myName = "fmt_GotoTag"
 LOGICAL(LGT) :: isNotOpen, isNotRead
-! Find $meshFormat
 
 #ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "fmt_GotoTag()"
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[START] GotoTag()')
+                        '[START]')
 #endif
 
 isNotOpen = .NOT. mshFile%isOpen()
 isNotRead = .NOT. mshFile%isRead()
 
 IF (isNotOpen .OR. isNotRead) THEN
-
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & '[INTERNAL ERROR] :: mshFile is either not opened or '//  &
-    & 'does not have read access!')
   error = -1
+
+#ifdef DEBUG_VER
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: mshFile is either not opened '// &
+                    'or does not have read access!')
+#endif
 
 ELSE
 
@@ -208,9 +249,13 @@ ELSE
     IF (icr .GT. 0) Dummy(icr:) = " "
 
     IF (IOSTAT .GT. 0 .OR. Reopen .GT. 1) THEN
-      CALL e%RaiseError(modName//'::'//myName//' - '// &
-        & '[INTERNAL ERROR] :: Could not find $MeshFormat!')
       error = -2
+
+#ifdef DEBUG_VER
+      CALL e%RaiseError(modName//'::'//myName//' - '// &
+                        '[INTERNAL ERROR] :: Could not find $MeshFormat!')
+#endif
+
       EXIT
     ELSE IF (TRIM(ADJUSTL(Dummy)) .EQ. '$MeshFormat') THEN
       EXIT
@@ -220,7 +265,7 @@ END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END] GotoTag()')
+                        '[END]')
 #endif
 
 END PROCEDURE fmt_GotoTag
@@ -230,10 +275,21 @@ END PROCEDURE fmt_GotoTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE fmt_Finalize
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "fmt_Finalize()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
+
 SELECT TYPE (obj)
 TYPE IS (mshFormat_)
   obj = TypemshFormat
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE fmt_Finalize
 
 END SUBMODULE Methods
