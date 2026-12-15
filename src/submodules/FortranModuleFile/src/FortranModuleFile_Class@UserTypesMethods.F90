@@ -92,10 +92,10 @@ DO itype = 1, tsize
     CALL atype%SetMethodPointer(indx=ifield, val=afield)
   END DO
 
-  ! Read END INTERFACE
-  CALL obj%ReadFortranLine( &
-    aline=aline, numLineRead=numLineRead0, lineLoc=lineLoc, isFound=isok, &
-    readSingleLine=math%no)
+  ! Read END TYPE
+  CALL ReadUserTypeStatement( &
+    obj=obj, aline=aline, lineLoc=lineLoc, numLineRead=numLineRead0, &
+    isFound=isok)
   numLineRead = numLineRead + numLineRead0
   ! check error
   IF (.NOT. isok) EXIT
@@ -121,29 +121,22 @@ MODULE PROCEDURE obj_GetTotalFieldsInUserType
 CHARACTER(*), PARAMETER :: myName = "obj_GetTotalFieldsInUserType()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
-INTEGER(I4B), PARAMETER :: tkeys = 7, texitkeys = 2
-TYPE(String) :: aline, keywords(tkeys), exitkeywords(texitkeys)
+INTEGER(I4B), PARAMETER :: texitkeys = 2
+TYPE(String) :: aline, exitkeywords(texitkeys)
 INTEGER(I4B) :: numLineRead, ikey, lineLoc, numLineRead0, &
                 iline
-LOGICAL(LGT) :: isFound, keyfound, exitkeyfound
+LOGICAL(LGT) :: isFound, isskip, exitkeyfound
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-keywords(1) = "TYPE("
-keywords(2) = "CLASS("
-keywords(3) = "INTEGER"
-keywords(4) = "REAL"
-keywords(5) = "LOGICAL"
-keywords(6) = "CHARACTER("
-keywords(7) = "PROCEDURE("
-
 exitkeywords(1) = "CONTAINS"
 exitkeywords(2) = "END TYPE"
 
+! lineLoc is local, it only counts the lines read here
+lineLoc = 0
 numLineRead = 0
 
 ans = 0
@@ -160,23 +153,16 @@ loop1: DO
   ! it means that there is fortran source code found
   IF (.NOT. isFound) EXIT loop1
 
-  ! Check the keywords
-  loop2: DO ikey = 1, tkeys
-    keyfound = aline%start_with(prefix=keywords(ikey)%chars())
-    IF (keyfound) THEN
-      ans = ans + 1
-      EXIT loop2
-    END IF
-
-  END DO loop2
-
-  IF (keyfound) CYCLE loop1
-
   ! Check exit keywords
-  loop3: DO ikey = 1, texitkeys
+  loop2: DO ikey = 1, texitkeys
     exitkeyfound = aline%start_with(prefix=exitkeywords(ikey)%chars())
     IF (exitkeyfound) EXIT loop1
-  END DO loop3
+  END DO loop2
+
+  ! Every other statement is a component, ReadFieldInUserType uses the
+  ! same test
+  isskip = IsNotUserTypeEntry(aline)
+  IF (.NOT. isskip) ans = ans + 1
 
 END DO loop1
 
@@ -201,7 +187,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetTotalMethodsInUserType()"
 #endif
 
 CHARACTER(*), PARAMETER :: commentString = "!"
-INTEGER(I4B), PARAMETER :: tkeys = 2, texitkeys = 1
+INTEGER(I4B), PARAMETER :: tkeys = 3, texitkeys = 1
 TYPE(String) :: aline, keywords(tkeys), exitkeywords(texitkeys)
 INTEGER(I4B) :: numLineRead, ikey, lineLoc, numLineRead0, &
                 iline
@@ -212,8 +198,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! These are all the statements that declare a binding
 keywords(1) = "PROCEDURE"
 keywords(2) = "GENERIC"
+keywords(3) = "FINAL"
 
 exitkeywords(1) = "END TYPE"
 
@@ -338,38 +326,17 @@ CHARACTER(*), PARAMETER :: myName = "obj_ReadFieldInUserType()"
 #endif
 
 CHARACTER(*), PARAMETER :: docString = "!!"
-INTEGER(I4B), PARAMETER :: tskips = 3
 TYPE(String) :: aline
-INTEGER(I4B) :: numLineRead0, ikey
-LOGICAL(LGT) :: isskip
-TYPE(String) :: skipKeywords(tskips)
+INTEGER(I4B) :: numLineRead0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-skipKeywords(1) = "PUBLIC"
-skipKeywords(2) = "PRIVATE"
-skipKeywords(3) = "CONTAINS"
-
-numLineRead = 0
-
-loop1: DO
-  CALL obj%ReadFortranLine( &
-    aline=aline, lineLoc=lineLoc, numLineRead=numLineRead0, &
-    isFound=isFound, readSingleLine=math%no)
-  numLineRead = numLineRead + numLineRead0
-
-  IF (.NOT. isFound) EXIT loop1
-
-  loop2: DO ikey = 1, tskips
-    isskip = aline%start_with(skipKeywords(ikey)%Chars())
-    IF (isskip) EXIT loop2
-  END DO loop2
-
-  IF (.NOT. isskip) EXIT loop1
-END DO loop1
+CALL ReadUserTypeStatement( &
+  obj=obj, aline=aline, lineLoc=lineLoc, numLineRead=numLineRead, &
+  isFound=isFound)
 
 ! exit if not found, if isFound is false, with above option,
 ! it means that there is fortran source code found
@@ -398,6 +365,93 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 END PROCEDURE obj_ReadFieldInUserType
+
+!----------------------------------------------------------------------------
+!                                                         IsNotUserTypeEntry
+!----------------------------------------------------------------------------
+
+! Returns .TRUE. if a line inside a user type declares neither a
+! component nor a binding. The counting and the reading methods share
+! this test, so they agree on what an entry is.
+FUNCTION IsNotUserTypeEntry(aline) RESULT(ans)
+  TYPE(String), INTENT(IN) :: aline
+  !! Fortran statement inside a user type, without leading spaces
+  LOGICAL(LGT) :: ans
+  !! .TRUE. if the line is not an entry
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "IsNotUserTypeEntry()"
+#endif
+  ! The last keyword is the start of a preprocessor line
+  CHARACTER(*), PARAMETER :: skipKeywords(5) = [CHARACTER(8) :: &
+    "PUBLIC", "PRIVATE", "CONTAINS", "SEQUENCE", "#"]
+  INTEGER(I4B) :: ikey
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  ans = math%no
+  keyLoop: DO ikey = 1, SIZE(skipKeywords)
+    ans = aline%start_with(prefix=TRIM(skipKeywords(ikey)))
+    IF (ans) EXIT keyLoop
+  END DO keyLoop
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END FUNCTION IsNotUserTypeEntry
+
+!----------------------------------------------------------------------------
+!                                                      ReadUserTypeStatement
+!----------------------------------------------------------------------------
+
+! Reads the next component, binding or END TYPE statement of a user type.
+! It skips the lines that are not an entry.
+SUBROUTINE ReadUserTypeStatement(obj, aline, lineLoc, numLineRead, isFound)
+  CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+  !! Fortran module file
+  TYPE(String), INTENT(OUT) :: aline
+  !! the statement read
+  INTEGER(I4B), INTENT(INOUT) :: lineLoc
+  !! number of the current line; it grows as lines are read
+  INTEGER(I4B), INTENT(OUT) :: numLineRead
+  !! number of lines read
+  LOGICAL(LGT), INTENT(OUT) :: isFound
+  !! .TRUE. when a statement is read
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ReadUserTypeStatement()"
+#endif
+  INTEGER(I4B) :: numLineRead0
+  LOGICAL(LGT) :: isskip
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  numLineRead = 0
+
+  readLoop: DO
+    CALL obj%ReadFortranLine( &
+      aline=aline, lineLoc=lineLoc, numLineRead=numLineRead0, &
+      isFound=isFound, readSingleLine=math%no)
+    numLineRead = numLineRead + numLineRead0
+
+    IF (.NOT. isFound) EXIT readLoop
+
+    isskip = IsNotUserTypeEntry(aline)
+    IF (.NOT. isskip) EXIT readLoop
+  END DO readLoop
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ReadUserTypeStatement
 
 !----------------------------------------------------------------------------
 !                                                         ReadUserTypePredoc

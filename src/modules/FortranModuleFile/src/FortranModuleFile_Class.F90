@@ -856,6 +856,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|FortranModuleFile/examples/ReadUserTypes_test_1.F90)
+! - [test 2](|classes|FortranModuleFile/examples/ReadUserTypes_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadUserTypes(obj, lineLoc, numLineRead)
@@ -910,9 +911,9 @@ END INTERFACE
 ! summary: Get the total number of fields in a user type
 !
 ! Counts the fields of the user type that starts at the current line.
-! It reads forward and counts each source line that starts with
-! `TYPE(`, `CLASS(`, `INTEGER`, `REAL`, `LOGICAL`, `CHARACTER(` or
-! `PROCEDURE(`. Comment lines are skipped.
+! It reads forward and counts each statement that declares a component.
+! It skips comment lines, preprocessor lines that start with `#`, and
+! the statements `PUBLIC`, `PRIVATE` and `SEQUENCE`.
 !
 ! The count stops at `CONTAINS` or `END TYPE`.
 ! Afterwards the file is moved back to where it was before the call.
@@ -923,6 +924,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|FortranModuleFile/examples/GetTotalFieldsInUserType_test_1.F90)
+! - [test 2](|classes|FortranModuleFile/examples/GetTotalFieldsInUserType_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalFieldsInUserType(obj) RESULT(ans)
@@ -943,7 +945,7 @@ END INTERFACE
 !
 ! Counts the methods of the user type that starts at the current line.
 ! It reads forward and counts each source line that starts with
-! `PROCEDURE` or `GENERIC`. Comment lines are skipped.
+! `PROCEDURE`, `GENERIC` or `FINAL`. Comment lines are skipped.
 !
 ! The count stops at `END TYPE`.
 ! Afterwards the file is moved back to where it was before the call.
@@ -976,7 +978,8 @@ END INTERFACE
 !
 ! Reads one field declaration of a user type.
 !
-! 1. It skips lines that start with `PUBLIC`, `PRIVATE` or `CONTAINS`.
+! 1. It skips lines that start with `PUBLIC`, `PRIVATE`, `CONTAINS`,
+!    `SEQUENCE` or `#`.
 ! 2. It reads the next Fortran statement and stores it as the name
 !    of `val`.
 ! 3. It reads the `!!` comment lines after the statement and stores
