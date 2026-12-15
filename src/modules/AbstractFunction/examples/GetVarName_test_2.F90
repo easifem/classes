@@ -1,6 +1,6 @@
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-13
-! summary: Testing GetVarName of AbstractFunction2D_ (func_GetVarname2)
+! summary: Testing GetVarName of AbstractFunction2D_ (func_GetVarName2)
 !
 ! AbstractFunction2D_ is abstract. The helper module below defines
 ! Product2D_, a concrete child with f(x, y) = x * y.

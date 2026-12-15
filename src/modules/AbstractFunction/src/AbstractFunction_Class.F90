@@ -33,12 +33,15 @@
 !
 ! Each type has a pointer wrapper, for example
 ! `AbstractFunctionPointer1D_`. It holds one pointer `ptr` to a function.
-! The definitions mark the wrappers ABSTRACT, so at present you cannot
-! declare a variable of them.
+! Use an array of wrappers to store pointers to several functions.
+!
+! Changes:
+!   - 2026-12-15: The pointer wrappers are no longer `ABSTRACT`
 
 MODULE AbstractFunction_Class
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 USE String_Class, ONLY: String
-USE GlobalData
 IMPLICIT NONE
 PRIVATE
 
@@ -56,7 +59,7 @@ PRIVATE
 
 TYPE, ABSTRACT :: AbstractFunction_
 CONTAINS
-  PROCEDURE, PUBLIC, PASS(Obj) :: DEALLOCATE => func_Deallocate
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_Deallocate
   !! Clears the object, see [[func_Deallocate]]
 END TYPE AbstractFunction_
 
@@ -71,10 +74,16 @@ PUBLIC :: AbstractFunction_
 ! summary: Pointer wrapper for [[AbstractFunction_]]
 !
 ! This type holds one pointer to an [[AbstractFunction_]].
-! Note: the definition marks this type ABSTRACT, so at present you
-! cannot declare a variable of it.
+! The pointer is null until you associate it with a function.
+!
+! Changes:
+!   - 2026-12-15: The type is no longer `ABSTRACT`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/AbstractFunctionPointer_test_1.F90)
 
-TYPE, ABSTRACT :: AbstractFunctionPointer_
+TYPE :: AbstractFunctionPointer_
   CLASS(AbstractFunction_), POINTER :: ptr => NULL()
   !! pointer to the function, null by default
 END TYPE AbstractFunctionPointer_
@@ -93,6 +102,7 @@ PUBLIC :: AbstractFunctionPointer_
 ! `EvalScalar` returns the value at a point.
 ! `EvalGradient` returns the derivative at a point.
 ! The generic name `Eval` calls `EvalScalar`.
+! Both functions are elemental, so they also accept an array of points.
 !
 ! The component `varname` holds the name of the variable.
 
@@ -101,14 +111,14 @@ TYPE, ABSTRACT, EXTENDS(AbstractFunction_) :: AbstractFunction1D_
   !! name of the variable
 CONTAINS
   PRIVATE
-  PROCEDURE(func_EvalScalar1), DEFERRED, PUBLIC, PASS(Obj) :: EvalScalar
+  PROCEDURE(func_EvalScalar1), DEFERRED, PUBLIC, PASS(obj) :: EvalScalar
   !! Value of the function at a point, see `func_evalscalar1`
-  GENERIC, PUBLIC :: Eval => EvalScalar !!, EvalVector
+  GENERIC, PUBLIC :: Eval => EvalScalar
   !! Generic name of `EvalScalar`
-  PROCEDURE(func_EvalGradient1), DEFERRED, PUBLIC, PASS(Obj) :: &
+  PROCEDURE(func_EvalGradient1), DEFERRED, PUBLIC, PASS(obj) :: &
     & EvalGradient
   !! Derivative of the function at a point, see `func_EvalGradient1`
-  PROCEDURE, PUBLIC, PASS(Obj) :: DEALLOCATE => func_Deallocate1
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_Deallocate1
   !! Clears `varname`, see [[func_Deallocate1]]
   PROCEDURE, PUBLIC, PASS(obj) :: GetVarName => func_GetVarName1
   !! Returns `varname`, see [[func_GetVarName1]]
@@ -125,10 +135,16 @@ PUBLIC :: AbstractFunction1D_
 ! summary: Pointer wrapper for [[AbstractFunction1D_]]
 !
 ! This type holds one pointer to an [[AbstractFunction1D_]].
-! Note: the definition marks this type ABSTRACT, so at present you
-! cannot declare a variable of it.
+! The pointer is null until you associate it with a function.
+!
+! Changes:
+!   - 2026-12-15: The type is no longer `ABSTRACT`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/AbstractFunctionPointer_test_1.F90)
 
-TYPE, ABSTRACT :: AbstractFunctionPointer1D_
+TYPE :: AbstractFunctionPointer1D_
   CLASS(AbstractFunction1D_), POINTER :: ptr => NULL()
   !! pointer to the function, null by default
 END TYPE AbstractFunctionPointer1D_
@@ -144,14 +160,21 @@ PUBLIC :: AbstractFunctionPointer1D_
 ! summary: Interface of the scalar evaluation of a one-variable function
 !
 ! This is the interface that a child of [[AbstractFunction1D_]] follows
-! to evaluate the function at one point.
-! The function returns the value of the function at `x`.
+! to evaluate the function at the point `x`.
+! The function is elemental, so `x` can be an array.
+!
+! Changes:
+!   - 2026-12-15: The function is elemental, it was recursive and pure
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the function at `x`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/EvalScalar_test_1.F90)
 
 ABSTRACT INTERFACE
-  RECURSIVE PURE FUNCTION func_evalscalar1(obj, x) RESULT(ans)
+  ELEMENTAL FUNCTION func_evalscalar1(obj, x) RESULT(ans)
     IMPORT AbstractFunction1D_, DFP
     CLASS(AbstractFunction1D_), INTENT(IN) :: obj
     !! the function object
@@ -163,33 +186,6 @@ ABSTRACT INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                                      Eval
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-14
-! summary: Interface of the vector evaluation of a one-variable function
-!
-! This is the interface that a child of [[AbstractFunction1D_]] follows
-! to evaluate the function at several points.
-! The function returns one value for each entry of `x`.
-!
-! Returns:
-!   ans : REAL(DFP) - values of the function, `SIZE(ans) = SIZE(x)`
-
-ABSTRACT INTERFACE
-  RECURSIVE PURE FUNCTION func_evalvector1(obj, x) RESULT(ans)
-    IMPORT AbstractFunction1D_, DFP
-    CLASS(AbstractFunction1D_), INTENT(IN) :: obj
-    !! the function object
-    REAL(DFP), INTENT(IN) :: x(:)
-    !! the evaluation points
-    REAL(DFP) :: ans(SIZE(x))
-    !! value of the function at each point, same size as `x`
-  END FUNCTION func_evalvector1
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                              EvalGradient
 !----------------------------------------------------------------------------
 
@@ -198,13 +194,21 @@ END INTERFACE
 ! summary: Interface of the gradient of a one-variable function
 !
 ! This is the interface that a child of [[AbstractFunction1D_]] follows
-! to evaluate the derivative of the function at one point.
+! to evaluate the derivative of the function at the point `x`.
+! The function is elemental, so `x` can be an array.
+!
+! Changes:
+!   - 2026-12-15: The function is elemental, it was recursive and pure
 !
 ! Returns:
 !   ans : REAL(DFP) - derivative of the function at `x`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/EvalScalar_test_1.F90)
 
 ABSTRACT INTERFACE
-  RECURSIVE PURE FUNCTION func_EvalGradient1(obj, x) RESULT(ans)
+  ELEMENTAL FUNCTION func_EvalGradient1(obj, x) RESULT(ans)
     IMPORT AbstractFunction1D_, DFP
     CLASS(AbstractFunction1D_), INTENT(IN) :: obj
     !! the function object
@@ -269,12 +273,12 @@ PUBLIC :: AbstractFunction1DDeallocate
 ! See also: [[func_Deallocate1]]
 
 INTERFACE
-  MODULE PURE FUNCTION func_GetVarname1(obj) RESULT(ans)
+  MODULE PURE FUNCTION func_GetVarName1(obj) RESULT(ans)
     CLASS(AbstractFunction1D_), INTENT(IN) :: obj
     !! one-variable function
     TYPE(String) :: ans
     !! name of the variable
-  END FUNCTION func_GetVarname1
+  END FUNCTION func_GetVarName1
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -297,14 +301,14 @@ TYPE, ABSTRACT, EXTENDS(AbstractFunction_) :: AbstractFunction2D_
   !! names of the two variables
 CONTAINS
   PRIVATE
-  PROCEDURE(func_Eval2), DEFERRED, PUBLIC, PASS(Obj) :: EvalScalar
+  PROCEDURE(func_Eval2), DEFERRED, PUBLIC, PASS(obj) :: EvalScalar
   !! Value of the function at a point, see `func_Eval2`
-  GENERIC, PUBLIC :: Eval => EvalScalar !!, EvalVector
+  GENERIC, PUBLIC :: Eval => EvalScalar
   !! Generic name of `EvalScalar`
-  PROCEDURE(func_EvalGradient2), DEFERRED, PUBLIC, PASS(Obj) :: &
+  PROCEDURE(func_EvalGradient2), DEFERRED, PUBLIC, PASS(obj) :: &
     & EvalGradient
   !! Partial derivative of the function, see `func_EvalGradient2`
-  PROCEDURE, PUBLIC, PASS(Obj) :: DEALLOCATE => func_Deallocate2
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_Deallocate2
   !! Clears `varname`, see [[func_Deallocate2]]
   PROCEDURE, PUBLIC, PASS(obj) :: GetVarName => func_GetVarName2
   !! Returns `varname`
@@ -321,10 +325,16 @@ PUBLIC :: AbstractFunction2D_
 ! summary: Pointer wrapper for [[AbstractFunction2D_]]
 !
 ! This type holds one pointer to an [[AbstractFunction2D_]].
-! Note: the definition marks this type ABSTRACT, so at present you
-! cannot declare a variable of it.
+! The pointer is null until you associate it with a function.
+!
+! Changes:
+!   - 2026-12-15: The type is no longer `ABSTRACT`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/AbstractFunctionPointer_test_1.F90)
 
-TYPE, ABSTRACT :: AbstractFunctionPointer2D_
+TYPE :: AbstractFunctionPointer2D_
   CLASS(AbstractFunction2D_), POINTER :: ptr => NULL()
   !! pointer to the function, null by default
 END TYPE AbstractFunctionPointer2D_
@@ -351,14 +361,14 @@ TYPE, ABSTRACT, EXTENDS(AbstractFunction_) :: AbstractFunction3D_
   !! names of the three variables
 CONTAINS
   PRIVATE
-  PROCEDURE(func_Eval3), DEFERRED, PUBLIC, PASS(Obj) :: EvalScalar
+  PROCEDURE(func_Eval3), DEFERRED, PUBLIC, PASS(obj) :: EvalScalar
   !! Value of the function at a point, see `func_Eval3`
   GENERIC, PUBLIC :: Eval => EvalScalar
   !! Generic name of `EvalScalar`
-  PROCEDURE(func_EvalGradient3), DEFERRED, PUBLIC, PASS(Obj) :: &
+  PROCEDURE(func_EvalGradient3), DEFERRED, PUBLIC, PASS(obj) :: &
     & EvalGradient
   !! Partial derivative of the function, see `func_EvalGradient3`
-  PROCEDURE, PUBLIC, PASS(Obj) :: DEALLOCATE => func_Deallocate3
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_Deallocate3
   !! Clears `varname`, see [[func_Deallocate3]]
   PROCEDURE, PUBLIC, PASS(obj) :: GetVarName => func_GetVarName3
   !! Returns `varname`
@@ -375,10 +385,16 @@ PUBLIC :: AbstractFunction3D_
 ! summary: Pointer wrapper for [[AbstractFunction3D_]]
 !
 ! This type holds one pointer to an [[AbstractFunction3D_]].
-! Note: the definition marks this type ABSTRACT, so at present you
-! cannot declare a variable of it.
+! The pointer is null until you associate it with a function.
+!
+! Changes:
+!   - 2026-12-15: The type is no longer `ABSTRACT`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/AbstractFunctionPointer_test_1.F90)
 
-TYPE, ABSTRACT :: AbstractFunctionPointer3D_
+TYPE :: AbstractFunctionPointer3D_
   CLASS(AbstractFunction3D_), POINTER :: ptr => NULL()
   !! pointer to the function, null by default
 END TYPE AbstractFunctionPointer3D_
@@ -406,12 +422,12 @@ TYPE, ABSTRACT, EXTENDS(AbstractFunction_) :: AbstractFunctionND_
   !! names of the variables, one per variable
 CONTAINS
   PRIVATE
-  PROCEDURE(func_EvalN), DEFERRED, PUBLIC, PASS(Obj) :: Eval
+  PROCEDURE(func_EvalN), DEFERRED, PUBLIC, PASS(obj) :: Eval
   !! Value of the function at a point, see `func_EvalN`
-  PROCEDURE(func_EvalGradientN), DEFERRED, PUBLIC, PASS(Obj) :: &
+  PROCEDURE(func_EvalGradientN), DEFERRED, PUBLIC, PASS(obj) :: &
     & EvalGradient
   !! Partial derivative of the function, see `func_EvalGradientN`
-  PROCEDURE, PUBLIC, PASS(Obj) :: DEALLOCATE => func_DeallocateN
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_DeallocateN
   !! Frees `varname`, see [[func_DeallocateN]]
   PROCEDURE, PUBLIC, PASS(obj) :: GetVarName => func_GetVarNameN
   !! Returns `varname`
@@ -428,10 +444,16 @@ PUBLIC :: AbstractFunctionND_
 ! summary: Pointer wrapper for [[AbstractFunctionND_]]
 !
 ! This type holds one pointer to an [[AbstractFunctionND_]].
-! Note: the definition marks this type ABSTRACT, so at present you
-! cannot declare a variable of it.
+! The pointer is null until you associate it with a function.
+!
+! Changes:
+!   - 2026-12-15: The type is no longer `ABSTRACT`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/AbstractFunctionPointer_test_1.F90)
 
-TYPE, ABSTRACT :: AbstractFunctionPointerND_
+TYPE :: AbstractFunctionPointerND_
   CLASS(AbstractFunctionND_), POINTER :: ptr => NULL()
   !! pointer to the function, null by default
 END TYPE AbstractFunctionPointerND_
@@ -511,6 +533,8 @@ END INTERFACE
 ! This is the interface that a child of [[AbstractFunctionND_]] follows
 ! to evaluate the function at one point.
 ! The point is an array with one entry per variable.
+! For this reason the function is pure and not elemental.
+! Call it once for each point.
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the function at `x`
@@ -776,12 +800,12 @@ PUBLIC :: AbstractFunctionNDDeallocate
 ! See also: [[func_Deallocate2]]
 
 INTERFACE
-  MODULE PURE FUNCTION func_GetVarname2(obj) RESULT(ans)
+  MODULE PURE FUNCTION func_GetVarName2(obj) RESULT(ans)
     CLASS(AbstractFunction2D_), INTENT(IN) :: obj
     !! two-variable function
     TYPE(String) :: ans(2)
     !! names of the two variables
-  END FUNCTION func_GetVarname2
+  END FUNCTION func_GetVarName2
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -806,12 +830,12 @@ END INTERFACE
 ! See also: [[func_Deallocate3]]
 
 INTERFACE
-  MODULE PURE FUNCTION func_GetVarname3(obj) RESULT(ans)
+  MODULE PURE FUNCTION func_GetVarName3(obj) RESULT(ans)
     CLASS(AbstractFunction3D_), INTENT(IN) :: obj
     !! three-variable function
     TYPE(String) :: ans(3)
     !! names of the three variables
-  END FUNCTION func_GetVarname3
+  END FUNCTION func_GetVarName3
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -836,12 +860,12 @@ END INTERFACE
 ! See also: [[func_DeallocateN]]
 
 INTERFACE
-  MODULE PURE FUNCTION func_GetVarnameN(obj) RESULT(ans)
+  MODULE PURE FUNCTION func_GetVarNameN(obj) RESULT(ans)
     CLASS(AbstractFunctionND_), INTENT(IN) :: obj
     !! N-variable function
     TYPE(String), ALLOCATABLE :: ans(:)
     !! names of the variables
-  END FUNCTION func_GetVarnameN
+  END FUNCTION func_GetVarNameN
 END INTERFACE
 
 !----------------------------------------------------------------------------

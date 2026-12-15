@@ -1,6 +1,6 @@
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-13
-! summary: Testing GetVarName of AbstractFunction1D_ (func_GetVarname1)
+! summary: Testing GetVarName of AbstractFunction1D_ (func_GetVarName1)
 !
 ! AbstractFunction1D_ is abstract. The helper module below defines
 ! Square1D_, a concrete child with f(x) = x**2.
@@ -21,14 +21,14 @@ END TYPE Square1D_
 
 CONTAINS
 
-RECURSIVE PURE FUNCTION sq_EvalScalar(obj, x) RESULT(ans)
+ELEMENTAL FUNCTION sq_EvalScalar(obj, x) RESULT(ans)
   CLASS(Square1D_), INTENT(IN) :: obj
   REAL(DFP), INTENT(IN) :: x
   REAL(DFP) :: ans
   ans = x * x
 END FUNCTION sq_EvalScalar
 
-RECURSIVE PURE FUNCTION sq_EvalGradient(obj, x) RESULT(ans)
+ELEMENTAL FUNCTION sq_EvalGradient(obj, x) RESULT(ans)
   CLASS(Square1D_), INTENT(IN) :: obj
   REAL(DFP), INTENT(IN) :: x
   REAL(DFP) :: ans

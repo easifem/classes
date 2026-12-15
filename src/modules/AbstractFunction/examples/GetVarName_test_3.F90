@@ -1,6 +1,6 @@
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-13
-! summary: Testing GetVarName of AbstractFunction3D_ (func_GetVarname3)
+! summary: Testing GetVarName of AbstractFunction3D_ (func_GetVarName3)
 !
 ! AbstractFunction3D_ is abstract. The helper module below defines
 ! Sum3D_, a concrete child with f(x, y, z) = x + y + z.
