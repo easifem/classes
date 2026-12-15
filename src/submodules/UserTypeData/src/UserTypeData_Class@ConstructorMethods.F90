@@ -111,8 +111,9 @@ CHARACTER(*), PARAMETER :: abstractStr = "ABSTRACT"
 CHARACTER(*), PARAMETER :: typeStr = "TYPE"
 CHARACTER(*), PARAMETER :: extendsStr = "EXTENDS"
 CHARACTER(*), PARAMETER :: sep = "::"
-TYPE(String) :: threeParts(4)
-INTEGER(I4B) :: indx
+CHARACTER(:), ALLOCATABLE :: line, uline, attr, token
+TYPE(String) :: astr
+INTEGER(I4B) :: isep, istart, iend, icomma
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -121,27 +122,55 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 obj%code = aline
+CALL obj%SetHeaderLine(aline)
 
-indx = aline%INDEX(typeStr)
+! line is aline without blanks around it; uline is its upper case
+! copy, so both have the same length
+line = TRIM(ADJUSTL(aline%chars()))
+astr = aline%upper()
+uline = TRIM(ADJUSTL(astr%chars()))
+
 #ifdef DEBUG_VER
-isok = indx .NE. math%zero_i
+isok = INDEX(uline, typeStr) .EQ. 1
 CALL AssertError1(isok, myName, &
                   "TYPE not found in the user type header line")
 #endif
 
-indx = aline%INDEX(extendsStr)
-obj%isChild = indx .NE. math%zero_i
+! attr is the upper case attribute part, astr is the name
+isep = INDEX(uline, sep)
+isok = isep .NE. math%zero_i
+IF (isok) THEN
+  attr = uline(1:isep - 1)
+  astr = line(isep + LEN(sep):)
+ELSE
+  attr = typeStr
+  astr = line(LEN(typeStr) + 1:)
+END IF
 
-indx = aline%INDEX(abstractStr)
-obj%isAbstract = indx .NE. math%zero_i
+CALL obj%SetName(astr)
 
-threeParts(1:3) = aline%partition(sep=sep)
+! Check each comma separated attribute for the keywords
+obj%isChild = .FALSE.
+obj%isAbstract = .FALSE.
+istart = 1
+attrLoop: DO
+  icomma = INDEX(attr(istart:), ",")
+  isok = icomma .EQ. math%zero_i
+  IF (isok) THEN
+    iend = LEN(attr)
+  ELSE
+    iend = istart + icomma - 2
+  END IF
 
-CALL obj%SetName(threeParts(3))
+  token = TRIM(ADJUSTL(attr(istart:iend)))
+  IF (INDEX(token, extendsStr) .EQ. 1) obj%isChild = .TRUE.
+  IF (token .EQ. abstractStr) obj%isAbstract = .TRUE.
 
-DO indx = 1, 4
-  threeParts(indx) = ""
-END DO
+  IF (isok) EXIT attrLoop
+  istart = iend + 2
+END DO attrLoop
+
+astr = ""
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -156,11 +185,11 @@ END PROCEDURE obj_ParseLine1
 MODULE PROCEDURE obj_ParseLine2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ParseLine2()"
-#endif
-
 CHARACTER(*), PARAMETER :: endtypeStr = "END TYPE"
+CHARACTER(*), PARAMETER :: endtypeStr2 = "ENDTYPE"
 TYPE(String) :: templine
 LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -169,13 +198,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 obj%code = obj%code//fileopt%lf//aline
 
-templine = aline%ADJUSTL()
-templine = templine%TRIM()
-isok = templine%start_with(prefix=endtypeStr)
-
 #ifdef DEBUG_VER
+templine = aline%upper()
+templine = templine%ADJUSTL()
+isok = templine%start_with(prefix=endtypeStr) .OR. &
+       templine%start_with(prefix=endtypeStr2)
 CALL AssertError1(isok, myName, &
-                  "line does start with END TYPE")
+                  "line does not start with END TYPE")
+templine = ""
 #endif
 
 #ifdef DEBUG_VER

@@ -78,6 +78,8 @@ CALL AssertError1(isok, myName, &
 tsize = SIZE(obj%fields)
 CALL AssertError3(indx, tsize, myName, &
                   "a=indx, b=size of fields,")
+CALL AssertError3(1, indx, myName, &
+                  "a=1, b=indx, indx must be at least 1,")
 #endif
 
 #ifdef DEBUG_VER
@@ -120,6 +122,8 @@ CALL AssertError1(isok, myName, &
 tsize = SIZE(obj%methods)
 CALL AssertError3(indx, tsize, myName, &
                   "a=indx, b=size of methods,")
+CALL AssertError3(1, indx, myName, &
+                  "a=1, b=indx, indx must be at least 1,")
 #endif
 
 #ifdef DEBUG_VER

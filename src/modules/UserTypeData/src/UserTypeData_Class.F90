@@ -188,17 +188,25 @@ END TYPE UserTypeDataPointer_
 ! summary: Display the content of UserTypeData_
 !
 ! Prints `msg`, the name, `isChild` and `isAbstract` of `obj`.
+! Then it prints the header line, the code, and the frontmatter and
+! content of the markdown data.
 ! It then reports whether `fields` and `methods` exist.
 ! For each existing array, it prints the size and the state of every
 ! pointer. It also prints each entry that a pointer targets.
 !
+! Changes:
+!
+! - 2026-12-14: `obj` is `INTENT(IN)`; prints the header line, the
+!   code and the markdown data (issue #767).
+!
 ! Examples
 !
 ! - [test 1](|classes|UserTypeData/examples/Display_test_1.F90)
+! - [test 2](|classes|UserTypeData/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(UserTypeData_), INTENT(INOUT) :: obj
+    CLASS(UserTypeData_), INTENT(IN) :: obj
     !! user defined data type
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the content
@@ -225,6 +233,11 @@ END INTERFACE
 !    Fortran code block with the header line, each entry that has a
 !    target and the closing `END TYPE` line.
 ! 4. If `methods` exists, write a "Methods" section in the same way.
+! 5. Close the file.
+!
+! Changes:
+!
+! - 2026-12-14: closes the file before it returns (issue #766).
 !
 ! Examples
 !
@@ -273,6 +286,7 @@ END INTERFACE
 !
 ! Sets `obj%headerLine` to `val`.
 ! It removes the leading and trailing spaces of `val` first.
+! [[UserTypeData_:ParseLine1]] calls this routine.
 !
 ! Examples
 !
@@ -376,7 +390,7 @@ INTERFACE
   MODULE SUBROUTINE UserTypeEntry_SetName(obj, val)
     CLASS(UserTypeEntry_), INTENT(INOUT) :: obj
     !! user type entry
-    TYPE(String), TARGET, INTENT(IN) :: val
+    TYPE(String), INTENT(IN) :: val
     !! name of the entry
   END SUBROUTINE UserTypeEntry_SetName
 END INTERFACE
@@ -400,7 +414,7 @@ INTERFACE
   MODULE SUBROUTINE UserTypeEntry_SetDoc(obj, val)
     CLASS(UserTypeEntry_), INTENT(INOUT) :: obj
     !! user type entry
-    TYPE(String), TARGET, INTENT(IN) :: val
+    TYPE(String), INTENT(IN) :: val
     !! documentation text of the entry
   END SUBROUTINE UserTypeEntry_SetDoc
 END INTERFACE
@@ -578,9 +592,22 @@ END INTERFACE
 ! Reads the first line of a user type and fills `obj` from it.
 !
 ! 1. Copy `aline` to `obj%code`.
-! 2. Set `obj%isChild` to true if the line contains `EXTENDS`.
-! 3. Set `obj%isAbstract` to true if the line contains `ABSTRACT`.
-! 4. Set the name from the text after `::`.
+! 2. Set the header line from `aline` with
+!    [[UserTypeData_:SetHeaderLine]].
+! 3. Set the name from the text after `::`. If the line has no `::`,
+!    the name is the text after `TYPE`.
+! 4. Set `obj%isChild` to true if an attribute starts with `EXTENDS`.
+! 5. Set `obj%isAbstract` to true if an attribute is `ABSTRACT`.
+!
+! The attributes are the comma separated words before `::`.
+! The keywords can be in any case. A keyword inside a name, such as
+! `ABSTRACT` in `ABSTRACTOR_`, is not counted.
+!
+! Changes:
+!
+! - 2026-12-14: sets the header line (issue #764).
+! - 2026-12-14: keywords in any case, searched only in the
+!   attributes; header without `::` (issue #765).
 !
 ! The line can have any of these forms.
 !
@@ -589,15 +616,21 @@ END INTERFACE
 ! TYPE, EXTENDS(ParentClass_) :: ChildClass_
 ! TYPE, ABSTRACT :: Class_
 ! TYPE, ABSTRACT, EXTENDS(AbstractField_) :: AbstractNodeField_
+! type, extends(ParentClass_) :: ChildClass_
+! TYPE Plain_
 ! ```
 !
-! In debug builds, the routine raises an error if `aline` has no `TYPE`.
+! In debug builds, the routine raises an error if `aline` does not
+! start with `TYPE`, in any case.
 !
 ! Examples
 !
 ! - [test 1](|classes|UserTypeData/examples/ParseLine1_test_1.F90)
+! - [test 2](|classes|UserTypeData/examples/ParseLine1_test_2.F90)
+! - [test 3](|classes|UserTypeData/examples/ParseLine1_test_3.F90)
 !
-! See also: [[UserTypeData_:ParseLine2]], [[UserTypeData_:SetName]]
+! See also: [[UserTypeData_:ParseLine2]], [[UserTypeData_:SetName]],
+! [[UserTypeData_:SetHeaderLine]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ParseLine1(obj, aline)
@@ -624,7 +657,13 @@ END INTERFACE
 ! ```
 !
 ! In debug builds, the routine raises an error if `aline` does not
-! start with `END TYPE` after the leading spaces.
+! start with `END TYPE` or `ENDTYPE`, in any case, after the leading
+! spaces.
+!
+! Changes:
+!
+! - 2026-12-14: the debug check ignores case and accepts `ENDTYPE`
+!   (issue #767).
 !
 ! Examples
 !
