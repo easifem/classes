@@ -6299,6 +6299,12 @@ END INTERFACE
 !
 ! The same rules hold for the character, integer and real attributes.
 !
+! The routine stores the value as a fixed-length string with the padding
+! `H5T_STR_NULLPAD`, like the string datasets.
+!
+! Changes:
+!   - 2026-12-15: the padding is `H5T_STR_NULLPAD`, not blanks
+!
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/WriteAttribute_test_1.F90)
@@ -6306,6 +6312,8 @@ END INTERFACE
 !   writes a longer value over a shorter one
 ! - [test 3](|classes|HDF5File/examples/WriteAttribute_test_3.F90)
 !   with a shorter value, another type and an empty `String`
+! - [test 6](|classes|HDF5File/examples/WriteAttribute_test_6.F90)
+!   checks the padding in the file
 !
 ! See also: [[obj_ReadAttribute_st0]]
 
