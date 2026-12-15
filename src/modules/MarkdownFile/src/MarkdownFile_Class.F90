@@ -76,20 +76,27 @@ END TYPE MarkdownFile_
 ! date: 2026-02-09
 ! summary: Writes the frontmatter block to a Markdown file
 !
-! Writes the frontmatter `val` to the file.
-! If `val` is empty, the method writes nothing.
+! Writes the frontmatter `val` to the file, between two `---` lines.
+! If `val` is empty or blank, the method writes nothing.
 !
-! If `val` starts with `---`, the method writes it as it is.
-! Otherwise the method writes `---`, then `val`, then `---`.
+! The first and the last line of `val` can be `---` separators.
+! The method does not repeat them, and it adds the missing ones.
+! It ignores blanks and empty lines around these separators.
+! It also drops blanks and empty lines at the end of `val`.
 !
 ! @note
-! When `val` starts with `---`, the method does not add a closing
-! `---`. The text in `val` must contain it.
+! `val` must not hold the text of the page. Write that text with the
+! other methods.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Always writes both the opening and the closing `---`
 !
 ! Examples
 !
 ! - [test 1](|classes|MarkdownFile/examples/WriteFrontmatter_test_1.F90)
+! - [test 2](|classes|MarkdownFile/examples/WriteFrontmatter_test_2.F90)
+!   with missing separators and blanks around them
 !
 ! See also: [[MarkdownFile_:WriteH1]]
 

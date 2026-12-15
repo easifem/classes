@@ -8,7 +8,7 @@
 ! The tests check that:
 !
 ! - a frontmatter without `---` is put between two `---` lines,
-! - a frontmatter that starts with `---` is written as it is,
+! - a frontmatter with both `---` lines is written as it is,
 ! - an empty frontmatter writes nothing.
 
 PROGRAM main
@@ -44,7 +44,7 @@ BLOCK
   CALL OK(lines(3) .EQ. "---", "no separator: closing line")
 END BLOCK
 
-! Test 2: frontmatter that starts with --- is written as it is
+! Test 2: frontmatter with both --- lines is written as it is
 BLOCK
   CALL md%Initiate(filename=filename, status="REPLACE", action="WRITE")
   CALL md%OPEN()

@@ -16,7 +16,15 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 SUBMODULE(MarkdownFile_Class) WriteMethods
+USE GlobalData, ONLY: CHAR_CR
+USE GlobalData, ONLY: CHAR_LF
+USE GlobalData, ONLY: CHAR_SPACE
+USE GlobalData, ONLY: CHAR_TAB
+
 IMPLICIT NONE
+
+CHARACTER(*), PARAMETER :: whitespace = &
+                           CHAR_SPACE//CHAR_TAB//CHAR_CR//CHAR_LF
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = "MarkdownFile_Class@WriteMethods.F90"
@@ -33,8 +41,9 @@ MODULE PROCEDURE obj_WriteFrontmatter
 CHARACTER(*), PARAMETER :: myName = "obj_WriteFrontmatter()"
 #endif
 
-INTEGER(I4B) :: iostat, linelen
+INTEGER(I4B) :: iostat, textStart, textEnd, lineStart, lineEnd
 CHARACTER(fileopt%maxStrLen) :: iomsg
+CHARACTER(:), ALLOCATABLE :: text
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -42,8 +51,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-linelen = val%LEN_TRIM()
-isok = linelen .EQ. 0
+text = val%Chars()
+textEnd = VERIFY(text, whitespace, BACK=.TRUE.)
+isok = textEnd .EQ. 0
 
 IF (isok) THEN
 
@@ -55,21 +65,58 @@ IF (isok) THEN
   RETURN
 END IF
 
-isok = val%start_with(obj%frontmatterSep)
+! Skip the opening separator, when the first nonblank line is one.
+! Otherwise keep the leading blanks: they are the indentation of the text.
+textStart = 1
+lineStart = VERIFY(text, whitespace)
+lineEnd = lineStart + INDEX(text(lineStart:textEnd), CHAR_LF) - 2
+IF (lineEnd .LT. lineStart) lineEnd = textEnd
+isok = IsSeparator(text(lineStart:lineEnd), obj%frontmatterSep)
+IF (isok) textStart = lineEnd + 2
 
+! Skip the closing separator, when the last nonblank line is one
+lineStart = textStart &
+            + INDEX(text(textStart:textEnd), CHAR_LF, BACK=.TRUE.)
+isok = IsSeparator(text(lineStart:textEnd), obj%frontmatterSep)
+IF (isok) textEnd = lineStart - 2
+
+CALL obj%WRITE(val=obj%frontmatterSep, iostat=iostat, iomsg=iomsg)
+
+isok = textStart .LE. textEnd
 IF (isok) THEN
-  CALL obj%WRITE(val=val, iostat=iostat, iomsg=iomsg)
-ELSE
-  CALL obj%WRITE(val=obj%frontmatterSep, iostat=iostat, iomsg=iomsg)
-  CALL obj%WRITE(val=val, iostat=iostat, iomsg=iomsg)
-  CALL obj%WRITE(val=obj%frontmatterSep, iostat=iostat, iomsg=iomsg)
+  CALL obj%WRITE(val=text(textStart:textEnd), iostat=iostat, iomsg=iomsg)
 END IF
+
+CALL obj%WRITE(val=obj%frontmatterSep, iostat=iostat, iomsg=iomsg)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_WriteFrontmatter
+
+!----------------------------------------------------------------------------
+!                                                                IsSeparator
+!----------------------------------------------------------------------------
+
+! Returns true if line holds only sep, with or without blanks around it
+PURE FUNCTION IsSeparator(line, sep) RESULT(ans)
+  CHARACTER(*), INTENT(IN) :: line
+  !! one line of text
+  CHARACTER(*), INTENT(IN) :: sep
+  !! separator
+  LOGICAL(LGT) :: ans
+  !! true if the line is a separator
+
+  INTEGER(I4B) :: first, last
+
+  first = VERIFY(line, whitespace)
+  ans = first .GT. 0
+  IF (.NOT. ans) RETURN
+
+  last = VERIFY(line, whitespace, BACK=.TRUE.)
+  ans = line(first:last) .EQ. sep
+END FUNCTION IsSeparator
 
 !----------------------------------------------------------------------------
 !                                                                     WriteH1
