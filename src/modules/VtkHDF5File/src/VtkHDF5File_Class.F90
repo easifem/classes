@@ -979,8 +979,12 @@ END INTERFACE
 ! The routine writes `vals` as one tuple with `SIZE(vals)` components.
 ! The routine appends the data to `/VTKHDF/FieldData/<name>`.
 !
-! The number of components may change from step to step.
-! The routine saves it in `Steps/FieldDataSizes/<name>`.
+! The first call for a `name` fixes the number of components. All later
+! calls for this `name` must use the same `SIZE(vals)`. To write data of
+! another size, use another `name`.
+!
+! In a transient file, [[obj_EndTimeStep]] saves the number of components
+! and tuples in `Steps/FieldDataSizes/<name>`.
 !
 ! In a transient file, call it between [[obj_BeginTimeStep]] and
 ! [[obj_EndTimeStep]]. A step that `frequency` skips writes nothing.
@@ -990,13 +994,18 @@ END INTERFACE
 ! 1. The file is not opened with mode `NEW`.
 ! 2. You did not write a grid. See [[obj_WriteUnstructuredGrid]].
 ! 3. The file is transient and no step is open.
+! 4. `SIZE(vals)` differs from the first call for `name`. The routine
+!    then writes nothing, and the array keeps its latest data.
 !
 ! Changes:
+!   - 2026-12-15: the first call fixes the number of components; debug
+!     check of `SIZE(vals)`
 !   - 2026-10-27: checks moved to DEBUG mode
 !
 ! Examples
 !
 ! - [test 1](|classes|VtkHDF5File/examples/WriteFieldData_test_1.F90)
+! - [test 2](|classes|VtkHDF5File/examples/WriteFieldData_test_2.F90)
 !
 ! See also: [[obj_WritePointData2]]
 
@@ -1007,7 +1016,8 @@ INTERFACE
     CHARACTER(*), INTENT(IN) :: name
     !! name of data array
     REAL(DFP), INTENT(IN) :: vals(:)
-    !! values
+    !! values of the components
+    !! `SIZE(vals)` is the same in all calls for `name`
   END SUBROUTINE obj_WriteFieldData
 END INTERFACE
 

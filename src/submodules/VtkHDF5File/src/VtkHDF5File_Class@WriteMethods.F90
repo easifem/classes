@@ -497,6 +497,7 @@ END PROCEDURE obj_WriteCellData2
 MODULE PROCEDURE obj_WriteFieldData
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_WriteFieldData()"
+INTEGER(I4B) :: indx
 #endif
 INTEGER(I4B) :: offset, ncomp
 
@@ -531,6 +532,22 @@ IF (obj%isTransient .AND. obj%isSkipped) THEN
   RETURN
 END IF
 
+#ifdef DEBUG_VER
+! The first call fixes the number of components of the dataset. Do not
+! write or register data of another size.
+indx = FindArray(obj, _LOC_FIELD_, NAME)
+IF (indx .GT. 0) THEN
+  IF (obj%arrays(indx)%ncomp .NE. ncomp) THEN
+    CALL AssertError2(ncomp, obj%arrays(indx)%ncomp, myName, &
+                      "SIZE(vals) and number of components in the "// &
+                      "first call for field data "//NAME)
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+    RETURN
+  END IF
+END IF
+#endif
+
 ! vals is one tuple with ncomp components
 CALL obj%Append(_ROOT_//"FieldData/"//NAME, &
                 RESHAPE(vals, [ncomp, 1]), offset)
@@ -551,7 +568,7 @@ MODULE PROCEDURE obj_RegisterArray
 CHARACTER(*), PARAMETER :: myName = "obj_RegisterArray()"
 #endif
 INTEGER(I4B), PARAMETER :: minCapacity = 8
-INTEGER(I4B) :: ii, indx, n
+INTEGER(I4B) :: indx, n
 TYPE(VtkDataArray_), ALLOCATABLE :: temp(:)
 
 #ifdef DEBUG_VER
@@ -559,14 +576,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-indx = 0
-loop1: DO ii = 1, obj%nArrays
-  IF (obj%arrays(ii)%loc .EQ. loc .AND. &
-      obj%arrays(ii)%name == NAME) THEN
-    indx = ii
-    EXIT loop1
-  END IF
-END DO loop1
+indx = FindArray(obj, loc, NAME)
 
 IF (indx .EQ. 0) THEN
   n = obj%nArrays
@@ -596,6 +606,36 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_RegisterArray
+
+!----------------------------------------------------------------------------
+!                                                                 FindArray
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Index of a data array in obj%arrays, 0 if it is not registered
+
+FUNCTION FindArray(obj, loc, name) RESULT(ans)
+  CLASS(VtkHDF5File_), INTENT(IN) :: obj
+  !! VTKHDF file
+  INTEGER(I4B), INTENT(IN) :: loc
+  !! location of the array
+  CHARACTER(*), INTENT(IN) :: name
+  !! name of data array
+  INTEGER(I4B) :: ans
+  !! index in `obj%arrays`, 0 if not found
+
+  INTEGER(I4B) :: ii
+
+  ans = 0
+  DO ii = 1, obj%nArrays
+    IF (obj%arrays(ii)%loc .EQ. loc .AND. &
+        obj%arrays(ii)%name == name) THEN
+      ans = ii
+      RETURN
+    END IF
+  END DO
+END FUNCTION FindArray
 
 !----------------------------------------------------------------------------
 !                                                                 DataGroup
