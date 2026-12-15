@@ -30,16 +30,17 @@
 ! It also creates markdown documentation from them.
 
 MODULE FortranModuleFile_Class
-USE TxtFile_Class, ONLY: TxtFile_
-USE String_Class, ONLY: String
-USE GlobalData, ONLY: I4B, DFP, LGT
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE MarkdownData_Class, ONLY: MarkdownData_
-USE UserTypeData_Class, ONLY: UserTypeData_
-USE UserTypeData_Class, ONLY: UserTypeDataPointer_
-USE UserTypeData_Class, ONLY: UserTypeEntry_
 USE ProcedureData_Class, ONLY: ProcedureData_
 USE ProcedureData_Class, ONLY: ProcedureDataPointer_
 USE ProcedureData_Class, ONLY: ProcedureEntry_
+USE String_Class, ONLY: String
+USE TxtFile_Class, ONLY: TxtFile_
+USE UserTypeData_Class, ONLY: UserTypeData_
+USE UserTypeData_Class, ONLY: UserTypeDataPointer_
+USE UserTypeData_Class, ONLY: UserTypeEntry_
 IMPLICIT NONE
 
 PRIVATE
@@ -349,19 +350,29 @@ END INTERFACE
 ! date: 2026-02-02
 ! summary: Read the module name from the source file
 !
-! Searches the source for a line that starts with `MODULE`.
+! Searches the source for the `MODULE` statement.
 ! It stores the word after `MODULE` in `obj%moduleName`.
 !
-! If no such line exists, `isFound` is `.FALSE.` and `obj%moduleName`
-! is unchanged.
+! The statement has one word after `MODULE`. A comment can follow it.
+! The search skips statements with more words, such as
+! `MODULE SUBROUTINE`, `MODULE FUNCTION` and `MODULE PROCEDURE`.
+!
+! If no `MODULE` statement exists, `isFound` is `.FALSE.` and
+! `obj%moduleName` is unchanged.
 !
 ! @note
 ! The search keyword is case sensitive. Write it as `MODULE`.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-15: skips module procedures; drops a comment after the name
+!   (issue #783).
+!
 ! Examples
 !
 ! - [test 1](|classes|FortranModuleFile/examples/ReadModuleName_test_1.F90)
+! - [test 2](|classes|FortranModuleFile/examples/ReadModuleName_test_2.F90)
 !
 ! See also: [[FortranModuleFile_:ReadModuleDir]]
 
@@ -952,9 +963,15 @@ END INTERFACE
 ! After that it prints every user type and every procedure that is
 ! stored in `obj`.
 !
+! Changes:
+!
+! - 2026-12-15: `unitNo` is `INTENT(IN)`, so it can be a constant
+!   (issue #783).
+!
 ! Examples
 !
 ! - [test 1](|classes|FortranModuleFile/examples/Display_test_1.F90)
+! - [test 2](|classes|FortranModuleFile/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
@@ -962,7 +979,7 @@ INTERFACE
     !! Fortran module file
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the content
-    INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: unitNo
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
     !! unit number, default is standard output
   END SUBROUTINE obj_Display
 END INTERFACE

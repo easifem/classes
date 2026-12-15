@@ -16,15 +16,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(FortranModuleFile_Class) ProcedureMethods
-USE ExceptionHandler_Class, ONLY: e
-USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: fileopt => TypeFileOpt
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
-USE GlobalData, ONLY: CHAR_LF
-USE GlobalData, ONLY: CHAR_SPACE
-USE InputUtility, ONLY: Input
-USE MarkdownFile_Class, ONLY: MarkdownFile_
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
 
 IMPLICIT NONE
 
@@ -316,7 +310,6 @@ MODULE PROCEDURE obj_GetTotalArgsInProcedure
 CHARACTER(*), PARAMETER :: myName = "obj_GetTotalArgsInProcedure()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
 INTEGER(I4B), PARAMETER :: tkeys = 7, texitkeys = 2
 TYPE(String) :: aline, keywords(tkeys), exitkeywords(texitkeys)
 INTEGER(I4B) :: numLineRead, ikey, lineLoc, numLineRead0, &
@@ -339,6 +332,8 @@ keywords(7) = "PROCEDURE("
 exitkeywords(1) = "END SUBROUTINE"
 exitkeywords(2) = "END FUNCTION"
 
+! lineLoc is local, it only counts the lines read here
+lineLoc = 0
 numLineRead = 0
 
 ans = 0

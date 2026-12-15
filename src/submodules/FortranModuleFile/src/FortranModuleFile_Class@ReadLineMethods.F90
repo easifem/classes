@@ -16,13 +16,10 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(FortranModuleFile_Class) ReadLineMethods
-USE ExceptionHandler_Class, ONLY: e
-USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: fileopt => TypeFileOpt
-USE Display_Method, ONLY: Display
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: CHAR_LF
-USE GlobalData, ONLY: CHAR_SPACE
-USE InputUtility, ONLY: Input
 
 IMPLICIT NONE
 
@@ -134,7 +131,6 @@ MODULE PROCEDURE obj_ReadDocCommentLine
 CHARACTER(*), PARAMETER :: myName = "obj_ReadDocCommentLine()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!", linebreak = "&"
 INTEGER(I4B) :: iostat
 CHARACTER(1024) :: fixstr
 LOGICAL(LGT) :: isok, firstComment

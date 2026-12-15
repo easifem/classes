@@ -16,10 +16,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(FortranModuleFile_Class) SearchMethods
-USE ExceptionHandler_Class, ONLY: e
-USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: fileopt => TypeFileOpt
-USE Display_Method, ONLY: Display
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
 USE InputUtility, ONLY: Input
 
 IMPLICIT NONE
@@ -214,7 +213,6 @@ MODULE PROCEDURE obj_SearchKeywordInSourceAtStart
 CHARACTER(*), PARAMETER :: myName = "SearchKeywordInSourceAtStart()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
 INTEGER(I4B) :: numLineRead0
 LOGICAL(LGT) :: isok, readSingleLine0
 
@@ -259,7 +257,6 @@ MODULE PROCEDURE obj_SearchUserTypes
 CHARACTER(*), PARAMETER :: myName = "obj_SearchUserTypes()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
 TYPE(String) :: keywords(3)
 INTEGER(I4B) :: ikey, tkeys, numLineRead0
 LOGICAL(LGT) :: isok

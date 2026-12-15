@@ -16,15 +16,8 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(FortranModuleFile_Class) UserTypesMethods
-USE ExceptionHandler_Class, ONLY: e
 USE BaseType, ONLY: math => TypeMathOpt
-USE BaseType, ONLY: fileopt => TypeFileOpt
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
-USE GlobalData, ONLY: CHAR_LF
-USE GlobalData, ONLY: CHAR_SPACE
-USE InputUtility, ONLY: Input
-USE MarkdownFile_Class, ONLY: MarkdownFile_
+USE ExceptionHandler_Class, ONLY: e
 
 IMPLICIT NONE
 
@@ -321,7 +314,6 @@ MODULE PROCEDURE obj_GetTotalMethodsInUserType
 CHARACTER(*), PARAMETER :: myName = "obj_GetTotalMethodsInUserType()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
 INTEGER(I4B), PARAMETER :: tkeys = 3, texitkeys = 1
 TYPE(String) :: aline, keywords(tkeys), exitkeywords(texitkeys)
 INTEGER(I4B) :: numLineRead, ikey, lineLoc, numLineRead0, &
@@ -340,6 +332,8 @@ keywords(3) = "FINAL"
 
 exitkeywords(1) = "END TYPE"
 
+! lineLoc is local, it only counts the lines read here
+lineLoc = 0
 numLineRead = 0
 
 ans = 0
