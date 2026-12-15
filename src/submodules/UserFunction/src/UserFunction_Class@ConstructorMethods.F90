@@ -152,6 +152,7 @@ MODULE PROCEDURE obj_Deallocate
   obj%isLuaScript = math%no
   obj%luaScript = ""
   obj%luaFunctionName = ""
+  obj%engineID = math%zero_i
   obj%returnType = math%zero_i
   obj%returnShape = math%zero_i
   obj%argType = math%zero_i

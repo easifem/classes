@@ -107,8 +107,8 @@ PUBLIC :: UserFunctionDisplay
 !   component. The object owns them, and an assignment copies them.
 ! - Lua uses a script path and a function name.
 !
-! The flags `isExternalFunc`, `isLuaScript` and `isEquationParser` record
-! the configuration. `engineID` alone controls the evaluation.
+! The flags `isExternalFunc` and `isLuaScript` record the configuration.
+! `engineID` alone controls the evaluation.
 !
 ! `Initiate` resets old data and stores the metadata. It does not select
 ! a backend, so call a matching setter before you evaluate. A matrix
@@ -137,9 +137,6 @@ TYPE :: UserFunction_
   !! True while `luaState` is open.
   !! The first Lua evaluation opens it.
   !! Closing the state sets it back to false.
-  LOGICAL(LGT) :: isEquationParser = math%no
-  !! True when the function uses an equation parser.
-  !! The setters select the backend through `engineID`.
   CHARACTER(funcopt%maxlen) :: luaScript = ""
   !! lua script file name
   CHARACTER(funcopt%maxlen) :: luaFunctionName = ""
@@ -432,20 +429,22 @@ END INTERFACE
 !    constant values.
 ! 3. It nullifies the callback pointers.
 ! 4. It clears the scalar parser and frees the component parsers.
+! 5. It drops the evaluation backend.
 !
 ! @note
-! The routine does not reset `engineID` and `isEquationParser`. Select a
-! backend again before you reuse the object.
+! Initiate the object and select a backend before you reuse it.
 ! @endnote
 !
 ! Changes:
-!   - 2026-12-15: Free the component parsers.
+!   - 2026-12-15: Free the component parsers and reset the backend.
 !
 ! Examples
 !
 ! - [test 1](|classes|UserFunction/examples/Deallocate_test_1.F90)
 ! - [test 2](|classes|UserFunction/examples/Deallocate_test_2.F90)
 !   copies keep their own parsers
+! - [test 3](|classes|UserFunction/examples/Deallocate_test_3.F90)
+!   the backend is dropped
 !
 ! See also: [[obj_Initiate]], [[obj_Deallocate_Vector]]
 

@@ -908,7 +908,7 @@ SUBROUTINE ReadScalarEquationParserFromToml(obj, table)
   CHARACTER(*), PARAMETER :: myName = "ReadScalarEquationParserFromToml()"
 #endif
 
-  LOGICAL(LGT) :: isok
+  LOGICAL(LGT) :: isok, isEquationParser
   INTEGER(I4B) :: stat, origin, tsize
   CHARACTER(funcopt%maxVarLen), ALLOCATABLE :: vars(:)
   CHARACTER(funcopt%maxlen) :: funcStr
@@ -936,7 +936,7 @@ SUBROUTINE ReadScalarEquationParserFromToml(obj, table)
 
   ! Read equationParser
   CALL GetValue( &
-    table=table, key="equationParser", VALUE=obj%isEquationParser, &
+    table=table, key="equationParser", VALUE=isEquationParser, &
     default_value=math%no, isFound=isok, stat=stat, origin=origin)
 
   IF (.NOT. isok) THEN
@@ -1005,7 +1005,7 @@ SUBROUTINE ReadVectorEquationParserFromToml(obj, table)
   CHARACTER(*), PARAMETER :: myName = "ReadVectorEquationParserFromToml()"
 #endif
 
-  LOGICAL(LGT) :: isok
+  LOGICAL(LGT) :: isok, isEquationParser
   INTEGER(I4B) :: stat, origin, tsize
   CHARACTER(funcopt%maxVarLen), ALLOCATABLE :: vars(:)
   TYPE(String), ALLOCATABLE :: funcStr(:)
@@ -1033,7 +1033,7 @@ SUBROUTINE ReadVectorEquationParserFromToml(obj, table)
 
   ! Read equationParser
   CALL GetValue( &
-    table=table, key="equationParser", VALUE=obj%isEquationParser, &
+    table=table, key="equationParser", VALUE=isEquationParser, &
     default_value=math%no, isFound=isok, stat=stat, origin=origin)
 
   IF (.NOT. isok) THEN
@@ -1102,7 +1102,7 @@ SUBROUTINE ReadMatrixEquationParserFromToml(obj, table)
   CHARACTER(*), PARAMETER :: myName = "ReadMatrixEquationParserFromToml()"
 #endif
 
-  LOGICAL(LGT) :: isok
+  LOGICAL(LGT) :: isok, isEquationParser
   INTEGER(I4B) :: stat, origin, tsize
   CHARACTER(funcopt%maxVarLen), ALLOCATABLE :: vars(:)
   TYPE(String), ALLOCATABLE :: funcStr(:, :)
@@ -1130,7 +1130,7 @@ SUBROUTINE ReadMatrixEquationParserFromToml(obj, table)
 
   ! Read equationParser
   CALL GetValue( &
-    table=table, key="equationParser", VALUE=obj%isEquationParser, &
+    table=table, key="equationParser", VALUE=isEquationParser, &
     default_value=math%no, isFound=isok, stat=stat, origin=origin)
 
   IF (.NOT. isok) THEN
