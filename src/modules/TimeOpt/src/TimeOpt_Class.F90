@@ -16,12 +16,14 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE TimeOpt_Class
-USE GlobalData, ONLY: I4B, DFP, LGT
-USE String_Class, ONLY: String
-USE TxtFile_Class, ONLY: TxtFile_
-USE tomlf, ONLY: toml_table
-USE ExceptionHandler_Class, ONLY: e
 USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE String_Class, ONLY: String
+USE tomlf, ONLY: toml_table
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 PRIVATE
@@ -252,20 +254,29 @@ END INTERFACE
 ! 1. If the table has `startTime`, `endTime` and `totalTimeSteps`,
 !    `dt` is `(endTime - startTime) / totalTimeSteps`.
 ! 2. If the table has `startTime`, `endTime` and `dt`, `totalTimeSteps`
-!    is `(endTime - startTime) / dt`, rounded up.
+!    is `(endTime - startTime) / dt`, rounded up. A relative tolerance
+!    of `1.0E-10` stops round-off from adding a step.
 ! 3. If the table has `startTime`, `totalTimeSteps` and `dt`, `endTime`
 !    is `startTime + dt * totalTimeSteps`.
 !
+! If the table has all four values, the method keeps them as given.
+!
 ! @note
-! Put at most three of `startTime`, `endTime`, `totalTimeSteps` and
-! `dt` in the table. In debug builds, all four raise an error.
+! If you give all four values, `endTime - startTime` must be equal to
+! `dt * totalTimeSteps`. Debug builds raise an error if the relative
+! difference is larger than `1.0E-6`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Round-off no longer adds a step to `totalTimeSteps`
+!   - 2026-12-15: The table can hold all four time values
 !
 ! Examples
 !
 ! - [test 1](|classes|TimeOpt/examples/ImportFromToml_test_1.F90)
 ! - [test 3](|classes|TimeOpt/examples/ImportFromToml_test_3.F90)
 ! - [test 4](|classes|TimeOpt/examples/ImportFromToml_test_4.F90)
+! - [test 5](|classes|TimeOpt/examples/ImportFromToml_test_5.F90)
 !
 ! See also: [[TimeOpt_:ImportFromToml2]]
 
@@ -288,12 +299,19 @@ END INTERFACE
 !
 ! Reads the time options from the table `tomlName` of a toml file.
 ! Pass the file by `afile` or by `filename`.
-! The method ignores the argument `printToml`.
+! If `printToml` is `.TRUE.`, the method prints the table before it
+! reads the options. The output goes to the current unit of `Display`,
+! which is the screen by default.
 ! The keys and the rules are the same as in [[TimeOpt_:ImportFromToml1]].
+!
+! Changes:
+!   - 2026-12-15: `printToml` prints the table
 !
 ! Examples
 !
 ! - [test 2](|classes|TimeOpt/examples/ImportFromToml_test_2.F90)
+! - [test 5](|classes|TimeOpt/examples/ImportFromToml_test_5.F90)
+! - [test 6](|classes|TimeOpt/examples/ImportFromToml_test_6.F90)
 !
 ! See also: [[TimeOpt_:ImportFromToml1]]
 
@@ -309,7 +327,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used by this method
+    !! if `.TRUE.`, print the toml table; default is `.FALSE.`
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -598,18 +616,22 @@ END INTERFACE
 ! Reading the options with `ImportFromToml` initiates the object.
 ! `Deallocate` resets it to the not initiated state.
 !
+! Changes:
+!   - 2026-12-15: `obj` is `INTENT(IN)`
+!
 ! Returns:
 !   ans : LOGICAL(LGT) - the value of `obj%isInit`
 !
 ! Examples
 !
 ! - [test 1](|classes|TimeOpt/examples/IsInitiated_test_1.F90)
+! - [test 2](|classes|TimeOpt/examples/IsInitiated_test_2.F90)
 !
 ! See also: [[TimeOpt_:Deallocate]]
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
-    CLASS(TimeOpt_), INTENT(INOUT) :: obj
+    CLASS(TimeOpt_), INTENT(IN) :: obj
     !! time option object
     LOGICAL(LGT) :: ans
     !! `.TRUE.` if `ImportFromToml` initiated `obj`

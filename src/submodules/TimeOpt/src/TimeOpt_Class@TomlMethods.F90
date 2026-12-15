@@ -17,8 +17,11 @@
 !
 
 SUBMODULE(TimeOpt_Class) TomlMethods
-USE TomlUtility, ONLY: GetValue
+USE Display_Method, ONLY: Display
+USE GlobalData, ONLY: CHAR_LF
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -51,9 +54,14 @@ CONTAINS
 MODULE PROCEDURE obj_ImportFromToml1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
+REAL(DFP), PARAMETER :: rangeTol = 1.0E-6_DFP
+LOGICAL(LGT) :: isok
+REAL(DFP) :: timeRange
 #endif
+REAL(DFP), PARAMETER :: stepTol = 1.0E-10_DFP
 INTEGER(I4B) :: origin, stat
 LOGICAL(LGT) :: isFound, isTotalTimeSteps, isStartTime, isEndTime, isDt
+REAL(DFP) :: numSteps
 TYPE(String) :: astr
 
 #ifdef DEBUG_VER
@@ -131,34 +139,29 @@ CALL GetValue(table=table, key="endTime", &
               default_value=TypeTimeOpt%endTime, &
               origin=origin, stat=stat, isFound=isEndTime)
 
-IF (isStartTime .AND. isEndTime .AND. isTotalTimeSteps) THEN
+IF (isStartTime .AND. isEndTime .AND. isTotalTimeSteps .AND. isDt) THEN
+  ! All four values are given, nothing to compute
+
+#ifdef DEBUG_VER
+  timeRange = obj%endTime - obj%startTime
+  isok = ABS(timeRange - obj%dt * obj%totalTimeSteps) &
+         .LE. rangeTol * ABS(timeRange)
+  CALL AssertError1(isok, myName, &
+                    'startTime, endTime, totalTimeSteps and dt do not '// &
+                    'agree: endTime - startTime is not equal to '// &
+                    'dt * totalTimeSteps. Remove one of them.')
+#endif
+
+ELSE IF (isStartTime .AND. isEndTime .AND. isTotalTimeSteps) THEN
   obj%dt = (obj%endTime - obj%startTime) / obj%totalTimeSteps
 
-#ifdef DEBUG_VER
-  CALL AssertError1(.NOT. isDt, myName, &
-               "startTime, endTime, totalTimeSteps are given, &
-                & no need for dt")
-#endif
-END IF
+ELSE IF (isStartTime .AND. isEndTime .AND. isDt) THEN
+  ! The tolerance stops round-off in the quotient from adding a step
+  numSteps = (obj%endTime - obj%startTime) / obj%dt
+  obj%totalTimeSteps = CEILING(numSteps - stepTol * numSteps)
 
-IF (isStartTime .AND. isEndTime .AND. isDt) THEN
-  obj%totalTimeSteps = CEILING((obj%endTime - obj%startTime) / obj%dt)
-
-#ifdef DEBUG_VER
-  CALL AssertError1(.NOT. isTotalTimeSteps, myName, &
-               "startTime, endTime, dt are given, &
-                & no need for totalTimeSteps")
-#endif
-END IF
-
-IF (isStartTime .AND. isTotalTimeSteps .AND. isDt) THEN
+ELSE IF (isStartTime .AND. isTotalTimeSteps .AND. isDt) THEN
   obj%endTime = obj%startTime + obj%dt * obj%totalTimeSteps
-
-#ifdef DEBUG_VER
-  CALL AssertError1(.NOT. isEndTime, myName, &
-               "startTime, dt, totalTimeSteps are given, &
-                & no need for endTime")
-#endif
 END IF
 
 #ifdef DEBUG_VER
@@ -198,6 +201,12 @@ CALL AssertError1(isok, myName, &
                   'the toml file :: cannot find ['// &
                   tomlName//"] table in config.")
 #endif
+
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
 
 CALL obj%ImportFromToml(table=node)
 

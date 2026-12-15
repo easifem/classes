@@ -17,9 +17,7 @@
 !
 
 SUBMODULE(TimeOpt_Class) Methods
-USE GlobalData, ONLY: stdout, CHAR_LF
 USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
 USE StringUtility, ONLY: Uppercase
 IMPLICIT NONE
 
@@ -318,7 +316,7 @@ ans = obj%StartTime
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[Start] ')
+                        '[END] ')
 #endif
 END PROCEDURE obj_GetStartTime
 
