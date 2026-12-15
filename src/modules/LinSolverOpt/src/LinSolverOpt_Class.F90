@@ -876,26 +876,25 @@ END INTERFACE
 ! date: 2025-11-18
 ! summary: Displays the linear solver options
 !
-! Prints `msg`, then the main options of `obj`, one per line.
+! Prints `msg`, then every option of `obj`, one per line.
 ! Without `msg`, it prints the options alone.
-! These are the engine, solver, preconditioner option, iteration limit,
-! convergence settings, problem sizes, scaling and tolerances.
+! Each line starts with the name of the component, such as `maxIter`
+! or `ilu_fill`. Solvers, preconditioners and similar choices appear as
+! integer codes.
 !
 ! If `obj` is not initiated, it prints `isInitiated` and stops.
 !
-! @note
-! The preconditioner parameters (`p_ilu_*`, `p_hybrid_*` and so on) are
-! not printed.
-! @endnote
-!
 ! Changes:
 !   - 2026-12-15: You can leave out `msg`
+!   - 2026-12-15: Prints every option, with the preconditioner parameters
 !
 ! Examples
 !
 ! - [test 1](|classes|LinSolverOpt/examples/Display_test_1.F90)
 ! - [test 2](|classes|LinSolverOpt/examples/Display_test_2.F90)
 !   call without `msg`
+! - [test 3](|classes|LinSolverOpt/examples/Display_test_3.F90)
+!   all printed options
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
