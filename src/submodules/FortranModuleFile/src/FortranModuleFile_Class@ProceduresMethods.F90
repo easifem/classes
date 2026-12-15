@@ -16,15 +16,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(FortranModuleFile_Class) ProcedureMethods
-USE ExceptionHandler_Class, ONLY: e
-USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: fileopt => TypeFileOpt
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
-USE GlobalData, ONLY: CHAR_LF
-USE GlobalData, ONLY: CHAR_SPACE
-USE InputUtility, ONLY: Input
-USE MarkdownFile_Class, ONLY: MarkdownFile_
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
 
 IMPLICIT NONE
 
@@ -41,7 +35,8 @@ CHARACTER(*), PARAMETER :: myName = "obj_ReadProcedures()"
 
 TYPE(ProcedureData_), POINTER :: atype => NULL()
 TYPE(ProcedureEntry_), POINTER :: afield => NULL()
-INTEGER(I4B) :: tsize, itype, caseType, numLineRead0, tfields, ifield
+INTEGER(I4B) :: tsize, itype, caseType, numLineRead0, tfields, ifield, &
+                tread
 TYPE(String) :: aline
 LOGICAL(LGT) :: isok
 
@@ -50,11 +45,16 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+CALL obj_DeallocateProcedures(obj)
+
 tsize = obj%GetTotalProcedures(lineLoc=lineLoc)
 
 numLineRead = 0
 
 ALLOCATE (obj%procs(tsize))
+
+! number of procedures read in full
+tread = 0
 
 DO itype = 1, tsize
 
@@ -68,7 +68,9 @@ DO itype = 1, tsize
   ! check error
   IF (.NOT. isok) EXIT
 
+  ! obj owns the new procedure from here, also if the loop exits early
   ALLOCATE (atype)
+  obj%procs(itype)%ptr => atype
 
   ! send the first line to ProcedureData for parsing
   CALL atype%ParseLine1(aline)
@@ -128,9 +130,14 @@ DO itype = 1, tsize
   ! send the line to procedure for parsing
   CALL atype%ParseLine4(aline)
 
-  obj%procs(itype)%ptr => atype
+  tread = itype
 
 END DO
+
+! The count covers the whole file, but the search starts at lineLoc and
+! can stop early, so keep only the procedures read in full
+isok = tread .EQ. tsize
+IF (.NOT. isok) CALL TrimProcedures(obj=obj, tsize=tread)
 
 atype => NULL()
 afield => NULL()
@@ -142,6 +149,110 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_ReadProcedures
 
 !----------------------------------------------------------------------------
+!                                                       DeallocateProcedures
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_DeallocateProcedures
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_DeallocateProcedures()"
+#endif
+
+INTEGER(I4B) :: ii
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+isok = ALLOCATED(obj%procs)
+IF (isok) THEN
+  DO ii = 1, SIZE(obj%procs)
+    CALL FreeProcedure(obj=obj, indx=ii)
+  END DO
+  DEALLOCATE (obj%procs)
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_DeallocateProcedures
+
+!----------------------------------------------------------------------------
+!                                                              FreeProcedure
+!----------------------------------------------------------------------------
+
+! Frees one procedure with its arguments
+SUBROUTINE FreeProcedure(obj, indx)
+  CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+  !! Fortran module file
+  INTEGER(I4B), INTENT(IN) :: indx
+  !! index in obj%procs
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "FreeProcedure()"
+#endif
+  LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  isok = ASSOCIATED(obj%procs(indx)%ptr)
+  IF (isok) THEN
+    ! ReadProcedures allocates the arguments, so they are freed here
+    CALL obj%procs(indx)%ptr%DEALLOCATE(isOwner=math%yes)
+    DEALLOCATE (obj%procs(indx)%ptr)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE FreeProcedure
+
+!----------------------------------------------------------------------------
+!                                                             TrimProcedures
+!----------------------------------------------------------------------------
+
+! Keeps the first tsize procedures and frees the others
+SUBROUTINE TrimProcedures(obj, tsize)
+  CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+  !! Fortran module file
+  INTEGER(I4B), INTENT(IN) :: tsize
+  !! number of procedures to keep
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "TrimProcedures()"
+#endif
+  TYPE(ProcedureDataPointer_), ALLOCATABLE :: procs(:)
+  INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  DO ii = tsize + 1, SIZE(obj%procs)
+    CALL FreeProcedure(obj=obj, indx=ii)
+  END DO
+
+  ALLOCATE (procs(tsize))
+  DO ii = 1, tsize
+    procs(ii)%ptr => obj%procs(ii)%ptr
+  END DO
+
+  CALL MOVE_ALLOC(from=procs, to=obj%procs)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE TrimProcedures
+
+!----------------------------------------------------------------------------
 !                                                          GetTotalProcedures
 !----------------------------------------------------------------------------
 
@@ -150,10 +261,8 @@ MODULE PROCEDURE obj_GetTotalProcedures
 CHARACTER(*), PARAMETER :: myName = "obj_GetTotalProcedures()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
-INTEGER(I4B), PARAMETER :: tkeys = 2
-TYPE(String) :: aline, keywords(tkeys)
-INTEGER(I4B) :: iostat, ikey, iline, lineLoc0, numLineRead0
+TYPE(String) :: aline
+INTEGER(I4B) :: iostat, iline, lineLoc0, numLineRead0, caseType
 CHARACTER(fileopt%fortranLineLen) :: fixstr
 LOGICAL(LGT) :: isok
 
@@ -162,37 +271,28 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-keywords(1) = "INTERFACE"
-keywords(2) = "ABSTRACT INTERFACE"
-
 CALL obj%REWIND()
 lineLoc0 = 0
 
 ans = 0
 
-DO
-  CALL obj%ReadFortranLine(aline=aline, lineLoc=lineLoc0, &
-                           numLineRead=numLineRead0, isfound=isok, &
-                           readSingleLine=math%no)
+! ReadProcedures finds the blocks with the same method, so the count
+! and the blocks read agree
+countLoop: DO
+  CALL obj%SearchProcedures( &
+    aline=aline, lineLoc=lineLoc0, numLineRead=numLineRead0, isFound=isok, &
+    caseType=caseType)
 
-  ! Exit if there is any error in the above call
-  IF (.NOT. isok) EXIT
+  ! Exit if there are no more interface blocks
+  IF (.NOT. isok) EXIT countLoop
 
-  DO ikey = 1, tkeys
-    isok = aline%start_with(prefix=keywords(ikey)%chars())
-    IF (isok) ans = ans + 1
-  END DO
-
-END DO
+  ans = ans + 1
+END DO countLoop
 
 CALL obj%REWIND()
 DO iline = 1, lineLoc
   CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=fixstr)
   !! check the error here
-END DO
-
-DO ikey = 1, tkeys
-  keywords(ikey) = ""
 END DO
 
 #ifdef DEBUG_VER
@@ -210,7 +310,6 @@ MODULE PROCEDURE obj_GetTotalArgsInProcedure
 CHARACTER(*), PARAMETER :: myName = "obj_GetTotalArgsInProcedure()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
 INTEGER(I4B), PARAMETER :: tkeys = 7, texitkeys = 2
 TYPE(String) :: aline, keywords(tkeys), exitkeywords(texitkeys)
 INTEGER(I4B) :: numLineRead, ikey, lineLoc, numLineRead0, &
@@ -233,6 +332,8 @@ keywords(7) = "PROCEDURE("
 exitkeywords(1) = "END SUBROUTINE"
 exitkeywords(2) = "END FUNCTION"
 
+! lineLoc is local, it only counts the lines read here
+lineLoc = 0
 numLineRead = 0
 
 ans = 0
@@ -291,6 +392,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_ReadArgInProcedure()"
 
 TYPE(String) :: aline
 INTEGER(I4B) :: numLineRead0
+LOGICAL(LGT) :: hasDoc
 CHARACTER(*), PARAMETER :: docString = "!!"
 
 #ifdef DEBUG_VER
@@ -319,9 +421,10 @@ END IF
 CALL val%SetName(aline)
 
 ! Now we will read the docstring for the Arg
+! The doc is optional, so it does not change isFound
 CALL obj%ReadDocCommentLine( &
   aline=aline, lineLoc=lineLoc, numLineRead=numLineRead0, &
-  isFound=isFound, docString=docString)
+  isFound=hasDoc, docString=docString)
 
 numLineRead = numLineRead + numLineRead0
 
@@ -370,6 +473,11 @@ SUBROUTINE ProcedureDataSetMd(obj, val, lineLoc)
 
   CALL obj%SkipBlankLinesBack( &
     aline=aline, lineLoc=lineLoc0, numLineRead=numLineRead0)
+
+  ! The file is before the line that is not blank. This line can be the
+  ! docblock, so go over it to include it in the backward search
+  CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=fixstr)
+  lineLoc0 = lineLoc0 + 1
 
   CALL obj%SearchKeywordInCommentAtStartBack( &
     aline=aline, keyword=predocmark_alt, lineLoc=lineLoc0, &

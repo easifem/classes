@@ -16,15 +16,8 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(FortranModuleFile_Class) UserTypesMethods
-USE ExceptionHandler_Class, ONLY: e
 USE BaseType, ONLY: math => TypeMathOpt
-USE BaseType, ONLY: fileopt => TypeFileOpt
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
-USE GlobalData, ONLY: CHAR_LF
-USE GlobalData, ONLY: CHAR_SPACE
-USE InputUtility, ONLY: Input
-USE MarkdownFile_Class, ONLY: MarkdownFile_
+USE ExceptionHandler_Class, ONLY: e
 
 IMPLICIT NONE
 
@@ -40,8 +33,9 @@ CHARACTER(*), PARAMETER :: myName = "obj_ReadUserTypes()"
 #endif
 
 TYPE(UserTypeData_), POINTER :: atype => NULL()
-TYPE(UserTypeEntry_), POINTER :: afield => NULL()
-INTEGER(I4B) :: tsize, itype, caseType, numLineRead0, tfields, ifield
+TYPE(UserTypeEntry_), POINTER :: entries(:) => NULL()
+INTEGER(I4B) :: tsize, itype, caseType, numLineRead0, tfields, ifield, &
+                tread
 TYPE(String) :: aline
 LOGICAL(LGT) :: isok
 
@@ -52,8 +46,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 numLineRead = 0
 
+CALL obj_DeallocateUserTypes(obj)
+
 tsize = obj%GetTotalUserTypes(lineLoc=lineLoc)
 ALLOCATE (obj%userTypes(tsize))
+ALLOCATE (obj%userTypeEntries(tsize))
+
+! number of user types read in full
+tread = 0
 
 DO itype = 1, tsize
   CALL obj%SearchUserTypes( &
@@ -63,7 +63,9 @@ DO itype = 1, tsize
 
   IF (.NOT. isok) EXIT
 
+  ! obj owns the new user type from here, also if the loop exits early
   ALLOCATE (atype)
+  obj%userTypes(itype)%ptr => atype
 
   CALL atype%ParseLine1(aline)
   CALL UserTypeDataSetMd(obj=obj, val=atype, lineLoc=lineLoc)
@@ -71,46 +73,172 @@ DO itype = 1, tsize
   !! make fields
   tfields = obj%GetTotalFieldsInUserType()
   CALL atype%AllocateFields(tfields)
+  ALLOCATE (entries(tfields))
+  obj%userTypeEntries(itype)%fields => entries
   DO ifield = 1, tfields
-    ALLOCATE (afield)
     CALL obj%ReadFieldInUserType( &
-      val=afield, lineLoc=lineLoc, numLineRead=numLineRead0, isFound=isok)
+      val=entries(ifield), lineLoc=lineLoc, numLineRead=numLineRead0, &
+      isFound=isok)
     numLineRead = numLineRead + numLineRead0
 
-    CALL atype%SetFieldPointer(indx=ifield, val=afield)
+    CALL atype%SetFieldPointer(indx=ifield, val=entries(ifield))
   END DO
 
   !! make methods
   tfields = obj%GetTotalMethodsInUserType()
   CALL atype%AllocateMethods(tfields)
+  ALLOCATE (entries(tfields))
+  obj%userTypeEntries(itype)%methods => entries
   DO ifield = 1, tfields
-    ALLOCATE (afield)
     CALL obj%ReadFieldInUserType( &
-      val=afield, lineLoc=lineLoc, numLineRead=numLineRead0, isFound=isok)
+      val=entries(ifield), lineLoc=lineLoc, numLineRead=numLineRead0, &
+      isFound=isok)
     numLineRead = numLineRead + numLineRead0
 
-    CALL atype%SetMethodPointer(indx=ifield, val=afield)
+    CALL atype%SetMethodPointer(indx=ifield, val=entries(ifield))
   END DO
 
-  ! Read END INTERFACE
-  CALL obj%ReadFortranLine( &
-    aline=aline, numLineRead=numLineRead0, lineLoc=lineLoc, isFound=isok, &
-    readSingleLine=math%no)
+  ! Read END TYPE
+  CALL ReadUserTypeStatement( &
+    obj=obj, aline=aline, lineLoc=lineLoc, numLineRead=numLineRead0, &
+    isFound=isok)
   numLineRead = numLineRead + numLineRead0
   ! check error
   IF (.NOT. isok) EXIT
   ! send the line to procedure for parsing
   CALL atype%ParseLine2(aline)
 
-  obj%userTypes(itype)%ptr => atype
+  tread = itype
 
 END DO
+
+! The count covers the whole file, but the search starts at lineLoc and
+! can stop early, so keep only the user types read in full
+isok = tread .EQ. tsize
+IF (.NOT. isok) CALL TrimUserTypes(obj=obj, tsize=tread)
+
+atype => NULL()
+entries => NULL()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_ReadUserTypes
+
+!----------------------------------------------------------------------------
+!                                                        DeallocateUserTypes
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_DeallocateUserTypes
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_DeallocateUserTypes()"
+#endif
+
+INTEGER(I4B) :: ii
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! userTypes and userTypeEntries are always allocated together
+isok = ALLOCATED(obj%userTypeEntries)
+IF (isok) THEN
+  DO ii = 1, SIZE(obj%userTypeEntries)
+    CALL FreeUserType(obj=obj, indx=ii)
+  END DO
+  DEALLOCATE (obj%userTypeEntries)
+END IF
+
+isok = ALLOCATED(obj%userTypes)
+IF (isok) DEALLOCATE (obj%userTypes)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_DeallocateUserTypes
+
+!----------------------------------------------------------------------------
+!                                                               FreeUserType
+!----------------------------------------------------------------------------
+
+! Frees one user type with its fields and methods
+SUBROUTINE FreeUserType(obj, indx)
+  CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+  !! Fortran module file
+  INTEGER(I4B), INTENT(IN) :: indx
+  !! index in obj%userTypes
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "FreeUserType()"
+#endif
+  LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  isok = ASSOCIATED(obj%userTypes(indx)%ptr)
+  IF (isok) DEALLOCATE (obj%userTypes(indx)%ptr)
+
+  isok = ASSOCIATED(obj%userTypeEntries(indx)%fields)
+  IF (isok) DEALLOCATE (obj%userTypeEntries(indx)%fields)
+
+  isok = ASSOCIATED(obj%userTypeEntries(indx)%methods)
+  IF (isok) DEALLOCATE (obj%userTypeEntries(indx)%methods)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE FreeUserType
+
+!----------------------------------------------------------------------------
+!                                                              TrimUserTypes
+!----------------------------------------------------------------------------
+
+! Keeps the first tsize user types and frees the others
+SUBROUTINE TrimUserTypes(obj, tsize)
+  CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+  !! Fortran module file
+  INTEGER(I4B), INTENT(IN) :: tsize
+  !! number of user types to keep
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "TrimUserTypes()"
+#endif
+  TYPE(UserTypeDataPointer_), ALLOCATABLE :: userTypes(:)
+  TYPE(UserTypeEntryList_), ALLOCATABLE :: userTypeEntries(:)
+  INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  DO ii = tsize + 1, SIZE(obj%userTypes)
+    CALL FreeUserType(obj=obj, indx=ii)
+  END DO
+
+  ALLOCATE (userTypes(tsize), userTypeEntries(tsize))
+  DO ii = 1, tsize
+    userTypes(ii)%ptr => obj%userTypes(ii)%ptr
+    userTypeEntries(ii)%fields => obj%userTypeEntries(ii)%fields
+    userTypeEntries(ii)%methods => obj%userTypeEntries(ii)%methods
+  END DO
+
+  CALL MOVE_ALLOC(from=userTypes, to=obj%userTypes)
+  CALL MOVE_ALLOC(from=userTypeEntries, to=obj%userTypeEntries)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE TrimUserTypes
 
 !----------------------------------------------------------------------------
 !                                                    GetTotalFieldsInUserType
@@ -121,29 +249,22 @@ MODULE PROCEDURE obj_GetTotalFieldsInUserType
 CHARACTER(*), PARAMETER :: myName = "obj_GetTotalFieldsInUserType()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
-INTEGER(I4B), PARAMETER :: tkeys = 7, texitkeys = 2
-TYPE(String) :: aline, keywords(tkeys), exitkeywords(texitkeys)
+INTEGER(I4B), PARAMETER :: texitkeys = 2
+TYPE(String) :: aline, exitkeywords(texitkeys)
 INTEGER(I4B) :: numLineRead, ikey, lineLoc, numLineRead0, &
                 iline
-LOGICAL(LGT) :: isFound, keyfound, exitkeyfound
+LOGICAL(LGT) :: isFound, isskip, exitkeyfound
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-keywords(1) = "TYPE("
-keywords(2) = "CLASS("
-keywords(3) = "INTEGER"
-keywords(4) = "REAL"
-keywords(5) = "LOGICAL"
-keywords(6) = "CHARACTER("
-keywords(7) = "PROCEDURE("
-
 exitkeywords(1) = "CONTAINS"
 exitkeywords(2) = "END TYPE"
 
+! lineLoc is local, it only counts the lines read here
+lineLoc = 0
 numLineRead = 0
 
 ans = 0
@@ -160,23 +281,16 @@ loop1: DO
   ! it means that there is fortran source code found
   IF (.NOT. isFound) EXIT loop1
 
-  ! Check the keywords
-  loop2: DO ikey = 1, tkeys
-    keyfound = aline%start_with(prefix=keywords(ikey)%chars())
-    IF (keyfound) THEN
-      ans = ans + 1
-      EXIT loop2
-    END IF
-
-  END DO loop2
-
-  IF (keyfound) CYCLE loop1
-
   ! Check exit keywords
-  loop3: DO ikey = 1, texitkeys
+  loop2: DO ikey = 1, texitkeys
     exitkeyfound = aline%start_with(prefix=exitkeywords(ikey)%chars())
     IF (exitkeyfound) EXIT loop1
-  END DO loop3
+  END DO loop2
+
+  ! Every other statement is a component, ReadFieldInUserType uses the
+  ! same test
+  isskip = IsNotUserTypeEntry(aline)
+  IF (.NOT. isskip) ans = ans + 1
 
 END DO loop1
 
@@ -200,8 +314,7 @@ MODULE PROCEDURE obj_GetTotalMethodsInUserType
 CHARACTER(*), PARAMETER :: myName = "obj_GetTotalMethodsInUserType()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
-INTEGER(I4B), PARAMETER :: tkeys = 2, texitkeys = 1
+INTEGER(I4B), PARAMETER :: tkeys = 3, texitkeys = 1
 TYPE(String) :: aline, keywords(tkeys), exitkeywords(texitkeys)
 INTEGER(I4B) :: numLineRead, ikey, lineLoc, numLineRead0, &
                 iline
@@ -212,11 +325,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! These are all the statements that declare a binding
 keywords(1) = "PROCEDURE"
 keywords(2) = "GENERIC"
+keywords(3) = "FINAL"
 
 exitkeywords(1) = "END TYPE"
 
+! lineLoc is local, it only counts the lines read here
+lineLoc = 0
 numLineRead = 0
 
 ans = 0
@@ -338,38 +455,18 @@ CHARACTER(*), PARAMETER :: myName = "obj_ReadFieldInUserType()"
 #endif
 
 CHARACTER(*), PARAMETER :: docString = "!!"
-INTEGER(I4B), PARAMETER :: tskips = 3
 TYPE(String) :: aline
-INTEGER(I4B) :: numLineRead0, ikey
-LOGICAL(LGT) :: isskip
-TYPE(String) :: skipKeywords(tskips)
+INTEGER(I4B) :: numLineRead0
+LOGICAL(LGT) :: hasDoc
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-skipKeywords(1) = "PUBLIC"
-skipKeywords(2) = "PRIVATE"
-skipKeywords(3) = "CONTAINS"
-
-numLineRead = 0
-
-loop1: DO
-  CALL obj%ReadFortranLine( &
-    aline=aline, lineLoc=lineLoc, numLineRead=numLineRead0, &
-    isFound=isFound, readSingleLine=math%no)
-  numLineRead = numLineRead + numLineRead0
-
-  IF (.NOT. isFound) EXIT loop1
-
-  loop2: DO ikey = 1, tskips
-    isskip = aline%start_with(skipKeywords(ikey)%Chars())
-    IF (isskip) EXIT loop2
-  END DO loop2
-
-  IF (.NOT. isskip) EXIT loop1
-END DO loop1
+CALL ReadUserTypeStatement( &
+  obj=obj, aline=aline, lineLoc=lineLoc, numLineRead=numLineRead, &
+  isFound=isFound)
 
 ! exit if not found, if isFound is false, with above option,
 ! it means that there is fortran source code found
@@ -384,9 +481,10 @@ END IF
 CALL val%SetName(aline)
 
 ! Now we will read the docstring for the field
+! The doc is optional, so it does not change isFound
 CALL obj%ReadDocCommentLine( &
   aline=aline, lineLoc=lineLoc, numLineRead=numLineRead0, &
-  isFound=isFound, docString=docString)
+  isFound=hasDoc, docString=docString)
 
 numLineRead = numLineRead + numLineRead0
 
@@ -398,6 +496,93 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 END PROCEDURE obj_ReadFieldInUserType
+
+!----------------------------------------------------------------------------
+!                                                         IsNotUserTypeEntry
+!----------------------------------------------------------------------------
+
+! Returns .TRUE. if a line inside a user type declares neither a
+! component nor a binding. The counting and the reading methods share
+! this test, so they agree on what an entry is.
+FUNCTION IsNotUserTypeEntry(aline) RESULT(ans)
+  TYPE(String), INTENT(IN) :: aline
+  !! Fortran statement inside a user type, without leading spaces
+  LOGICAL(LGT) :: ans
+  !! .TRUE. if the line is not an entry
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "IsNotUserTypeEntry()"
+#endif
+  ! The last keyword is the start of a preprocessor line
+  CHARACTER(*), PARAMETER :: skipKeywords(5) = [CHARACTER(8) :: &
+    "PUBLIC", "PRIVATE", "CONTAINS", "SEQUENCE", "#"]
+  INTEGER(I4B) :: ikey
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  ans = math%no
+  keyLoop: DO ikey = 1, SIZE(skipKeywords)
+    ans = aline%start_with(prefix=TRIM(skipKeywords(ikey)))
+    IF (ans) EXIT keyLoop
+  END DO keyLoop
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END FUNCTION IsNotUserTypeEntry
+
+!----------------------------------------------------------------------------
+!                                                      ReadUserTypeStatement
+!----------------------------------------------------------------------------
+
+! Reads the next component, binding or END TYPE statement of a user type.
+! It skips the lines that are not an entry.
+SUBROUTINE ReadUserTypeStatement(obj, aline, lineLoc, numLineRead, isFound)
+  CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+  !! Fortran module file
+  TYPE(String), INTENT(OUT) :: aline
+  !! the statement read
+  INTEGER(I4B), INTENT(INOUT) :: lineLoc
+  !! number of the current line; it grows as lines are read
+  INTEGER(I4B), INTENT(OUT) :: numLineRead
+  !! number of lines read
+  LOGICAL(LGT), INTENT(OUT) :: isFound
+  !! .TRUE. when a statement is read
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ReadUserTypeStatement()"
+#endif
+  INTEGER(I4B) :: numLineRead0
+  LOGICAL(LGT) :: isskip
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  numLineRead = 0
+
+  readLoop: DO
+    CALL obj%ReadFortranLine( &
+      aline=aline, lineLoc=lineLoc, numLineRead=numLineRead0, &
+      isFound=isFound, readSingleLine=math%no)
+    numLineRead = numLineRead + numLineRead0
+
+    IF (.NOT. isFound) EXIT readLoop
+
+    isskip = IsNotUserTypeEntry(aline)
+    IF (.NOT. isskip) EXIT readLoop
+  END DO readLoop
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ReadUserTypeStatement
 
 !----------------------------------------------------------------------------
 !                                                         ReadUserTypePredoc
@@ -435,6 +620,11 @@ SUBROUTINE UserTypeDataSetMd(obj, val, lineLoc)
 
   CALL obj%SkipBlankLinesBack( &
     aline=aline, lineLoc=lineLoc0, numLineRead=numLineRead0)
+
+  ! The file is before the line that is not blank. This line can be the
+  ! docblock, so go over it to include it in the backward search
+  CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=fixstr)
+  lineLoc0 = lineLoc0 + 1
 
   CALL obj%SearchKeywordInCommentAtStartBack( &
     aline=aline, keyword=predocmark_alt, lineLoc=lineLoc0, &

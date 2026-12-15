@@ -16,9 +16,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(FortranModuleFile_Class) IOMethods
-USE ExceptionHandler_Class, ONLY: e
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
+USE ExceptionHandler_Class, ONLY: e
 
 IMPLICIT NONE
 
@@ -56,10 +56,10 @@ IF (isok) THEN
     isok = ASSOCIATED(obj%userTypes(ii)%ptr)
     CALL Display(isok, "userTypes("//ToString(ii)//")%ptr ASSOCIATED: ", &
                  unitNo=unitNo)
-    IF (isok) &
+    IF (isok) THEN
       CALL obj%userTypes(ii)%ptr%Display( &
-      msg="userTypes("//ToString(ii)//")%ptr ASSOCIATED: ", &
-      unitNo=unitNo)
+        msg="userTypes("//ToString(ii)//")%ptr: ", unitNo=unitNo)
+    END IF
 
   END DO
 END IF
@@ -73,10 +73,10 @@ IF (isok) THEN
     isok = ASSOCIATED(obj%procs(ii)%ptr)
     CALL Display(isok, "procs("//ToString(ii)//")%ptr ASSOCIATED: ", &
                  unitNo=unitNo)
-    IF (isok) &
+    IF (isok) THEN
       CALL obj%procs(ii)%ptr%Display( &
-      msg="procs("//ToString(ii)//")%ptr ASSOCIATED: ", &
-      unitNo=unitNo)
+        msg="procs("//ToString(ii)//")%ptr: ", unitNo=unitNo)
+    END IF
 
   END DO
 END IF

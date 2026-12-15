@@ -16,13 +16,10 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(FortranModuleFile_Class) ReadMarkdownDataMethods
-USE ExceptionHandler_Class, ONLY: e
-USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: fileopt => TypeFileOpt
-USE Display_Method, ONLY: Display
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: CHAR_LF
-USE GlobalData, ONLY: CHAR_SPACE
-USE InputUtility, ONLY: Input
 
 IMPLICIT NONE
 
@@ -68,58 +65,76 @@ IF (.NOT. isok) THEN
 END IF
 
 ! the following code is executed when predocmark_alt is found
-! read the front matter
-DO
+! aline is the line of predocmark_alt, the text after the mark
+! is the first line of the front matter
+frontmatter = ""
+linelen = aline%LEN_TRIM()
+isok = linelen .GT. LEN(predocmark_alt)
+IF (isok) THEN
+  frontmatter = TRIM(ADJUSTL(aline%slice(LEN(predocmark_alt) + 1, &
+                                         linelen)))//CHAR_LF
+END IF
+
+! read the rest of the front matter
+frontmatterLoop: DO
   CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=fixstr)
   lineLoc = lineLoc + 1
   numLineRead = numLineRead + 1
 
   ! Exit if end of file is reached
   isok = obj%isEOF()
-  IF (isok) EXIT
+  IF (isok) EXIT frontmatterLoop
 
   ! exit if line is not a comment
+  ! The line is put back, so it is not counted. The content loop
+  ! reads it again and stops there
   isok = aline%start_with(prefix=commentString)
-  IF (.NOT. isok) EXIT
+  IF (.NOT. isok) THEN
+    CALL obj%BACKSPACE()
+    lineLoc = lineLoc - 1
+    numLineRead = numLineRead - 1
+    EXIT frontmatterLoop
+  END IF
 
-  ! exit if we get an empty comment or a blank line
-  isok = aline%LEN_TRIM() .GT. math%one_i
-  IF (.NOT. isok) EXIT
+  ! exit if we get an empty comment
+  linelen = aline%LEN_TRIM()
+  isok = linelen .GT. math%one_i
+  IF (.NOT. isok) EXIT frontmatterLoop
 
   ! TODO: before we append the aline to frontmatter, we should
   !       senetize it, because yaml is indent based lang
   !       here we are just reading from third col, because
   !       the first column contains !, second contains a space
   ! append data to frontmatter after removing the comment
-  linelen = aline%LEN_TRIM()
-  fixstr(1:linelen - 2) = aline%slice(3, linelen)
-  linelen = linelen - 1
-  fixstr(linelen:linelen) = CHAR_LF
-  frontmatter = frontmatter//TRIM(fixstr(1:linelen))
-END DO
+  frontmatter = frontmatter//aline%slice(3, linelen)//CHAR_LF
+END DO frontmatterLoop
 
 ! read the content
 content = ""
-DO
+contentLoop: DO
   CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=fixstr)
   lineLoc = lineLoc + 1
   numLineRead = numLineRead + 1
 
   ! Exit if end of file is reached
   isok = obj%isEOF()
-  IF (isok) EXIT
+  IF (isok) EXIT contentLoop
 
   ! exit if line is not a comment
+  ! The line is put back, so it is not counted
   isok = aline%start_with(prefix=commentString)
-  IF (.NOT. isok) EXIT
+  IF (.NOT. isok) THEN
+    CALL obj%BACKSPACE()
+    lineLoc = lineLoc - 1
+    numLineRead = numLineRead - 1
+    EXIT contentLoop
+  END IF
 
   ! append data to content after removing the comment
   ! here we are not sentizing the docs
   linelen = aline%LEN_TRIM()
-  fixstr(1:linelen - 1) = aline%slice(2, linelen)
-  fixstr(linelen:linelen) = CHAR_LF
-  content = content//TRIM(fixstr(1:linelen))
-END DO
+  content = content//aline%slice(2, linelen)//CHAR_LF
+END DO contentLoop
 
 CALL md%Initiate(frontmatter=frontmatter, content=content)
 

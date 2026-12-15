@@ -17,11 +17,7 @@
 
 SUBMODULE(FortranModuleFile_Class) ReadModuleFileMethods
 USE ExceptionHandler_Class, ONLY: e
-USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: Display
-USE GlobalData, ONLY: CHAR_LF
 USE GlobalData, ONLY: CHAR_SPACE
-USE InputUtility, ONLY: Input
 
 IMPLICIT NONE
 
@@ -56,6 +52,9 @@ CALL AssertError1(isok, myName, &
                   "file does not have read access")
 #endif
 
+! Remove the data of an earlier read and start at the first line
+CALL obj_DeallocateData(obj)
+CALL obj%REWIND()
 lineLoc = 0
 
 CALL obj%ReadMarkdownData( &
@@ -77,11 +76,6 @@ CALL obj%ReadUserTypes(lineLoc=lineLoc, numLineRead=numLineRead)
 CALL obj%ReadProcedures(lineLoc=lineLoc, numLineRead=numLineRead)
 
 #ifdef DEBUG_VER
-CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                  '[WIP] :: This routine is under development')
-#endif
-
-#ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
@@ -97,8 +91,10 @@ CHARACTER(*), PARAMETER :: myName = "obj_ReadModuleName()"
 #endif
 
 CHARACTER(*), PARAMETER :: commentString = "!"
-CHARACTER(*), PARAMETER :: keyword = "MODULE"
+CHARACTER(*), PARAMETER :: keyword = "MODULE "
 
+INTEGER(I4B) :: numLineRead0
+LOGICAL(LGT) :: isok
 TYPE(String) :: aline, threeParts(3)
 
 #ifdef DEBUG_VER
@@ -108,23 +104,30 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 numLineRead = 0
 
-CALL obj%SearchKeywordInSourceAtStart( &
-  aline=aline, keyword=keyword, lineLoc=lineLoc, &
-  numLineRead=numLineRead, isFound=isFound)
+searchLoop: DO
+  CALL obj%SearchKeywordInSourceAtStart( &
+    aline=aline, keyword=keyword, lineLoc=lineLoc, &
+    numLineRead=numLineRead0, isFound=isFound)
+  numLineRead = numLineRead + numLineRead0
 
-! The following code is executed when the line starts with the keyword
-IF (isFound) THEN
-  ! split the line to get the keyword and the value of keyword
+  IF (.NOT. isFound) EXIT searchLoop
+
+  ! Remove the keyword, then split the rest into the first word and
+  ! the text after it
   threeParts = aline%Partition(sep=CHAR_SPACE)
+  aline = TRIM(ADJUSTL(threeParts(3)%chars()))
+  threeParts = aline%Partition(sep=CHAR_SPACE)
+  aline = TRIM(ADJUSTL(threeParts(3)%chars()))
 
-#ifdef DEBUG_VER
-  isFound = threeParts(3)%LEN_TRIM() .NE. math%zero_i
-  CALL AssertError1(isFound, myName, &
-                    "MODULE keyword found but module name not found")
-#endif
-
-  obj%moduleName = threeParts(3)%TRIM()
-END IF
+  ! The MODULE statement has only the name after the keyword. Statements
+  ! such as MODULE SUBROUTINE and MODULE PROCEDURE have more words
+  isok = aline%LEN_TRIM() .EQ. 0 .OR. &
+         aline%start_with(prefix=commentString)
+  IF (isok) THEN
+    obj%moduleName = threeParts(1)%chars()
+    EXIT searchLoop
+  END IF
+END DO searchLoop
 
 threeParts(1) = ""
 threeParts(2) = ""
