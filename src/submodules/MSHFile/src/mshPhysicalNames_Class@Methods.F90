@@ -279,15 +279,15 @@ IF (obj%isInitiated) THEN
       & NumElem | NumNodes |"
     WRITE (I, "(A)") "| :---   | :---: | :---:        | :---:          | &
       & :---: | ---: |"
-    ! Write entries one by one
+    ! Write entries one by one; Str pads its result with blanks
     DO j = 1, tSize
       Str2 = Str1%Join([ &
         & String("| "//TRIM(Str(j, .TRUE.))), &
-        & String(Str(obj%NSD(j), .TRUE.)), &
-        & String(Str(obj%Tag(j), .TRUE.)), &
+        & String(TRIM(Str(obj%NSD(j), .TRUE.))), &
+        & String(TRIM(Str(obj%Tag(j), .TRUE.))), &
         & TRIM(obj%PhysicalName(j)), &
-        & String(Str(obj%numElements(j), .TRUE.)), &
-        & String(Str(obj%numNodes(j), .TRUE.))], " | ")
+        & String(TRIM(Str(obj%numElements(j), .TRUE.))), &
+        & String(TRIM(Str(obj%numNodes(j), .TRUE.)))], " | ")
       WRITE (I, "(A)") TRIM(Str2)//" | "
     END DO
     !
