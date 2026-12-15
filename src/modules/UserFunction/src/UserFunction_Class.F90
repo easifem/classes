@@ -1106,6 +1106,8 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: Keep the time argument of a matrix `SpaceTime` function.
+!   - 2026-12-15: Accept a scalar `SpaceTime` function with more than four
+!     arguments.
 !
 ! Examples
 !
@@ -1113,6 +1115,8 @@ END INTERFACE
 ! - [test 4](|classes|UserFunction/examples/GetFEVariable_test_4.F90)
 ! - [test 5](|classes|UserFunction/examples/GetFEVariable_test_5.F90)
 !   matrix function of `SpaceTime`
+! - [test 6](|classes|UserFunction/examples/GetFEVariable_test_6.F90)
+!   scalar function of `SpaceTime` with five arguments
 !
 ! See also: [[obj_GetFEVariable]]
 

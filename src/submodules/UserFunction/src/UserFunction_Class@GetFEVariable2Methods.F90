@@ -66,6 +66,10 @@ CASE (varopt%Constant)
   CASE (varopt%Matrix)
     CALL Matrix_Constant_GetVariable(obj=obj, fevar=fevar)
   CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "no case found for obj%returnType(1)")
+#endif
   END SELECT
 
 CASE (varopt%Space)
@@ -78,6 +82,10 @@ CASE (varopt%Space)
   CASE (varopt%Matrix)
     CALL Matrix_Space_GetVariable(obj=obj, fevar=fevar, xij=xij)
   CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "no case found for obj%returnType(2)")
+#endif
   END SELECT
 
 CASE (varopt%Time)
@@ -90,6 +98,10 @@ CASE (varopt%Time)
   CASE (varopt%Matrix)
     CALL Matrix_Time_GetVariable(obj=obj, fevar=fevar, timeVec=times)
   CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "no case found for obj%returnType(3)")
+#endif
   END SELECT
 
 CASE (varopt%SpaceTime)
@@ -105,9 +117,17 @@ CASE (varopt%SpaceTime)
     CALL Matrix_SpaceTime_GetVariable(obj=obj, fevar=fevar, xij=xij, &
                                       timeVec=times)
   CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      "no case found for obj%returnType(4)")
+#endif
   END SELECT
 
 CASE DEFAULT
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "no case found for obj%argType")
+#endif
 END SELECT
 
 #ifdef DEBUG_VER
@@ -262,8 +282,7 @@ SUBROUTINE Scalar_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
   LOGICAL(LGT) :: isok, isxij, istimevec
 #endif
 
-  REAL(DFP), ALLOCATABLE :: val(:, :)
-  REAL(DFP) :: args(4)
+  REAL(DFP), ALLOCATABLE :: val(:, :), args(:)
   INTEGER(I4B) :: ii, tspace, ttime, jj, nsd
 
 #ifdef DEBUG_VER
@@ -288,6 +307,7 @@ SUBROUTINE Scalar_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
 #endif
 
   CALL Reallocate(val, tspace, ttime)
+  CALL Reallocate(args, obj%numArgs)
 
   DO jj = 1, ttime
     args = timeVec(jj)
@@ -303,6 +323,7 @@ SUBROUTINE Scalar_SpaceTime_GetVariable(obj, fevar, xij, timeVec)
                      addContribution=math%no)
 
   IF (ALLOCATED(val)) DEALLOCATE (val)
+  IF (ALLOCATED(args)) DEALLOCATE (args)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
