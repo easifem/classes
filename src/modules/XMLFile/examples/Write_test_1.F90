@@ -21,7 +21,7 @@ INTEGER(I4B) :: unitNo
 CALL e%SetQuietMode(math%yes)
 
 CALL obj%Set(name=String("a"), attrName=String("x"), &
-             attrValue=String('"1"'), content=String("hi"))
+             attrValue=String("1"), content=String("hi"))
 OPEN (NEWUNIT=unitNo, STATUS="SCRATCH", FORM="FORMATTED", &
       ACTION="READWRITE")
 

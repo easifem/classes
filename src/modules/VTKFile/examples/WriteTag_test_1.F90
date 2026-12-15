@@ -26,7 +26,7 @@ CALL obj%InitiateVTKFile(filename=filename, mode="NEW", &
                          dataStructureType=VTK_UNSTRUCTUREDGRID)
 
 CALL obj%WriteTag(name=String("Note"), attrNames=[String("lang")], &
-                  attrValues=[String('"en"')], &
+                  attrValues=[String("en")], &
                   content=String("hello world"))
 CALL obj%CLOSE()
 

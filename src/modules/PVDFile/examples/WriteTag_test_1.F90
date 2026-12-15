@@ -22,7 +22,7 @@ CALL e%SetQuietMode(math%yes)
 CALL obj%InitiatePVDFile(filename=filename, mode="NEW")
 
 CALL obj%WriteTag(name=String("Note"), attrNames=[String("lang")], &
-                  attrValues=[String('"en"')], &
+                  attrValues=[String("en")], &
                   content=String("hello world"))
 CALL obj%CLOSE()
 

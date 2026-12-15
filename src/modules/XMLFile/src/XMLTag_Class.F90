@@ -213,8 +213,8 @@ END INTERFACE
 ! 8. `content` sets the text content.
 !
 ! @note
-! The routine stores attribute values as given. Include the quotes in
-! the value, for example `String('"4"')`.
+! Give attribute values without quotes, for example `String("4")`. The
+! routines that write a tag add the quotes.
 ! @endnote
 !
 ! @note
@@ -241,11 +241,12 @@ INTERFACE
     TYPE(String), OPTIONAL, INTENT(IN) :: attrName
     !! the name of one attribute; use with `attrValue`
     TYPE(String), OPTIONAL, INTENT(IN) :: attrValue
-    !! the value of one attribute, with its quotes; use with `attrName`
+    !! the value of one attribute, without quotes; use with `attrName`
     TYPE(String), OPTIONAL, INTENT(IN) :: attrNames(:)
     !! the names of several attributes; use with `attrValues`
     TYPE(String), OPTIONAL, INTENT(IN) :: attrValues(:)
-    !! the values of several attributes, `SIZE(attrValues) = SIZE(attrNames)`
+    !! the values of several attributes, without quotes,
+    !! `SIZE(attrValues) = SIZE(attrNames)`
     TYPE(XMLTag_), OPTIONAL, TARGET, INTENT(INOUT) :: parent
     !! the parent tag
     TYPE(XMLTag_), OPTIONAL, INTENT(IN) :: children(:)
@@ -731,7 +732,7 @@ INTERFACE
     TYPE(String), INTENT(IN) :: name
     !! the attribute name to look for
     TYPE(String), INTENT(INOUT) :: value
-    !! the attribute value, with its quotes as stored
+    !! the attribute value as stored, without quotes
   END SUBROUTINE xmlTag_getAttributeValue
 END INTERFACE
 
@@ -866,8 +867,8 @@ END INTERFACE
 ! summary: Sets one attribute, a name and a value, of a tag.
 !
 ! If the tag has an attribute with this `name`, the routine changes its
-! value. Otherwise it appends the pair to the attributes of `obj`. It
-! stores `value` as given, so include the quotes in it.
+! value. Otherwise it appends the pair to the attributes of `obj`. Give
+! `value` without quotes. The routines that write a tag add them.
 !
 ! Changes:
 !   - 2026-12-15: an existing name is no longer added a second time
@@ -886,7 +887,7 @@ INTERFACE
     TYPE(String), INTENT(IN) :: name
     !! the attribute name
     TYPE(String), INTENT(IN) :: value
-    !! the attribute value, with its quotes
+    !! the attribute value, without quotes
   END SUBROUTINE xmlTag_setAttribute
 END INTERFACE
 
@@ -900,7 +901,7 @@ END INTERFACE
 !
 ! The routine calls `setAttribute` once for each name, in order. A name
 ! that the tag already has gets the new value.
-! It stores each value as given, so include the quotes in it.
+! Give each value without quotes. The routines that write a tag add them.
 !
 ! @note
 ! `values` must have at least as many entries as `names`.
@@ -919,7 +920,7 @@ INTERFACE
     TYPE(String), INTENT(IN) :: names(:)
     !! the attribute names
     TYPE(String), INTENT(IN) :: values(:)
-    !! the attribute values, with their quotes; `values(i)` belongs to
+    !! the attribute values, without quotes; `values(i)` belongs to
     !! `names(i)`
   END SUBROUTINE xmlTag_setAttributes
 END INTERFACE
@@ -1017,8 +1018,11 @@ END INTERFACE
 ! date: 2021-09-13
 ! summary: Returns the start tag of a tag as text.
 !
-! The text has the form `<name a="1" b="2">`. It lists each attribute
-! with its stored value, so the value keeps its quotes.
+! The text has the form `<name a="1" b="2">`. The routine puts each
+! stored attribute value in double quotes.
+!
+! Changes:
+!   - 2026-12-15: adds the quotes; values are stored without them
 !
 ! Returns:
 !   ans : CHARACTER(LEN=:), ALLOCATABLE - the start tag
@@ -1026,6 +1030,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/StartTag_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/StartTag_test_2.F90)
 !
 ! See also: [[xmlTag_EndTag]], [[xmlTag_SelfClosingTag]]
 
@@ -1080,8 +1085,11 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Returns the self-closing tag of a tag as text.
 !
-! The text has the form `<name a="1" b="2"/>`. It lists each attribute
-! with its stored value, so the value keeps its quotes.
+! The text has the form `<name a="1" b="2"/>`. The routine puts each
+! stored attribute value in double quotes.
+!
+! Changes:
+!   - 2026-12-15: adds the quotes; values are stored without them
 !
 ! Returns:
 !   ans : CHARACTER(LEN=:), ALLOCATABLE - the self-closing tag
@@ -1089,6 +1097,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/StartTag_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/StartTag_test_2.F90)
 !
 ! See also: [[xmlTag_StartTag]], [[xmlTag_EndTag]]
 

@@ -3,8 +3,8 @@
 ! summary: Write start and end tags with WriteStartTag and WriteEndTag
 !
 ! WriteStartTag writes a start tag, with or without attributes, on
-! its own line. WriteEndTag writes the matching end tag. Attribute
-! values must include their quotes.
+! its own line. WriteEndTag writes the matching end tag. WriteStartTag
+! adds the quotes around the attribute values.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -25,7 +25,7 @@ CALL obj%InitiatePVDFile(filename=filename, mode="NEW")
 CALL obj%WriteStartTag(name=String("Outer"))
 CALL obj%WriteStartTag(name=String("Inner"), &
                        attrNames=[String("a"), String("b")], &
-                       attrValues=[String('"1"'), String('"x"')])
+                       attrValues=[String("1"), String("x")])
 CALL obj%WriteEndTag(name=String("Inner"))
 CALL obj%WriteEndTag(name=String("Outer"))
 CALL obj%CLOSE()

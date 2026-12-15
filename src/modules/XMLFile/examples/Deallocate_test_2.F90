@@ -19,7 +19,7 @@ TYPE(XMLTag_), POINTER :: kids(:)
 CALL e%SetQuietMode(math%yes)
 
 CALL obj%Set(name=String("a"), content=String("hi"), &
-             attrName=String("x"), attrValue=String('"1"'))
+             attrName=String("x"), attrValue=String("1"))
 CALL obj%SetParent(root)
 ALLOCATE (kids(2))
 CALL kids(1)%SetName(String("b"))

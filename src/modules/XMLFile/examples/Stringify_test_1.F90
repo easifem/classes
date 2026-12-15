@@ -21,7 +21,7 @@ CHARACTER(1), PARAMETER :: lf = NEW_LINE("a")
 CALL e%SetQuietMode(math%yes)
 
 CALL obj%Set(name=String("a"), attrName=String("x"), &
-             attrValue=String('"1"'), content=String("hi"))
+             attrValue=String("1"), content=String("hi"))
 
 ! Test 1: the whole element
 BLOCK

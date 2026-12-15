@@ -121,10 +121,10 @@ group0 = input(option=group, default="")
 !     & '[TODO] searching is not implemented yet')
 ! END IF
 
-attrValues(1) = '"'//tostring(part0)//'"'
-attrValues(2) = '"'//String(group0)//'"'
-attrValues(3) = '"'//tostring(currentTime)//'"'
-attrValues(4) = '"'//String(filename)//'"'
+attrValues(1) = tostring(part0)
+attrValues(2) = group0
+attrValues(3) = tostring(currentTime)
+attrValues(4) = filename
 
 CALL obj%WriteSelfClosingTag(name=String("DataSet"), attrNames=obj%attrNames,  &
 & attrValues=attrValues)

@@ -357,8 +357,8 @@ MODULE PROCEDURE xmlTag_StartTag
   INTEGER( I4B ) :: ii
   ans = '<' // TRIM( obj%name )
   DO ii = 1, obj%tAttributes
-    ans = ans // CHAR_SPACE // TRIM( obj%attrNames( ii ) ) // "=" // &
-      & TRIM( obj%attrValues( ii ) )
+    ans = ans//CHAR_SPACE//TRIM(obj%attrNames(ii))//'="'// &
+      & obj%attrValues(ii)%chars()//'"'
   END DO
   ans = ans // '>'
   IF( PRESENT(isIndented) ) THEN
@@ -386,8 +386,8 @@ MODULE PROCEDURE xmlTag_SelfClosingTag
   INTEGER( I4B ) :: ii
   ans = '<' // TRIM( obj%name )
   DO ii = 1, obj%tAttributes
-    ans = ans // CHAR_SPACE // TRIM( obj%attrNames( ii ) ) // "=" // &
-      & TRIM( obj%attrValues( ii ) )
+    ans = ans//CHAR_SPACE//TRIM(obj%attrNames(ii))//'="'// &
+      & obj%attrValues(ii)%chars()//'"'
   END DO
   ans = ans//'/>'
   if (present(isIndented)) then

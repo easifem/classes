@@ -348,8 +348,8 @@ END INTERFACE
 ! increases the indent level by 2.
 !
 ! @note
-! The routine writes the attribute values as given. Include the
-! quotation marks in each value, for example `"1"`.
+! Give each attribute value without quotes, for example `String("1")`.
+! The routine adds the quotes.
 ! @endnote
 !
 ! @note
@@ -417,8 +417,7 @@ END INTERFACE
 ! indent level. It does not change the indent level.
 !
 ! @note
-! The routine writes the attribute values as given. Include the
-! quotation marks in each value.
+! Give each attribute value without quotes. The routine adds the quotes.
 ! @endnote
 !
 ! Examples
@@ -453,8 +452,7 @@ END INTERFACE
 ! the end tag. It uses the current indent level and does not change it.
 !
 ! @note
-! The routine writes the attribute values as given. Include the
-! quotation marks in each value.
+! Give each attribute value without quotes. The routine adds the quotes.
 ! @endnote
 !
 ! Examples
