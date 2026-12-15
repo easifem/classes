@@ -16,15 +16,15 @@
 !
 
 MODULE PVDFile_Class
-USE Globaldata
-USE BaseType
-USE String_Class, ONLY: String
-USE XMLFile_Class
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE String_Class, ONLY: String
+USE XMLFile_Class, ONLY: XMLFile_
 IMPLICIT NONE
 PRIVATE
 
-CHARACTER(*), PARAMETER :: modName = "PVDFile_Class"
 PUBLIC :: PVDFile_
 PUBLIC :: PVDFilePointer_
 
@@ -68,7 +68,6 @@ TYPE, EXTENDS(XMLFile_) :: PVDFile_
   TYPE(String), DIMENSION(4) :: attrNames
     !! Attribute names of the `DataSet` tag: `part`, `group`,
     !! `timestep` and `file`. `InitiatePVDFile` sets them.
-  ! LOGICAL(LGT) :: search = .FALSE.
 CONTAINS
   PRIVATE
 
@@ -129,16 +128,12 @@ END TYPE PVDFilePointer_
 ! After this, call `WriteDataSetTag` to add one entry per time step.
 ! Call `Close` to write the end tags and close the file.
 !
-! If the object is already initiated, the routine raises an error and
-! returns. Call `Deallocate` first in that case.
-!
-! @note
-! The routine writes a little-endian header.
-! On a big-endian machine, it raises an error.
-! @endnote
+! If the object is already initiated, call `Deallocate` first. Otherwise
+! the routine raises an error in debug builds.
 !
 ! Changes:
 !   - 2026-12-15: Removed the unused argument `dataFormat`
+!   - 2026-12-15: Release builds do not check if `obj` is initiated
 !
 ! Examples
 !
@@ -259,7 +254,14 @@ END INTERFACE
 ! routine for you.
 !
 ! Initiate and open the file for writing before you call this routine.
-! Otherwise it raises an error. It supports little-endian output.
+! Otherwise it raises an error in debug builds.
+!
+! The attribute `byte_order` of `VTKFile` is `LittleEndian` or
+! `BigEndian`. The routine takes it from `endian` of the module `PENF`.
+!
+! Changes:
+!   - 2026-12-15: Added `BigEndian`
+!   - 2026-12-15: Release builds do not check for errors
 !
 ! Examples
 !
@@ -287,7 +289,10 @@ END INTERFACE
 ! The routine adds the quotation marks around the values.
 !
 ! Initiate and open the file for writing before you call this routine.
-! Otherwise it raises an error.
+! Otherwise it raises an error in debug builds.
+!
+! Changes:
+!   - 2026-12-15: Release builds do not check for errors
 !
 ! Examples
 !
