@@ -16,10 +16,16 @@
 !
 
 MODULE VTKDataArrayEncoder
-USE GlobalData
 #ifdef DEBUG_VER
 USE ExceptionHandler_Class, ONLY: e
 #endif
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: INT16
+USE GlobalData, ONLY: INT32
+USE GlobalData, ONLY: INT64
+USE GlobalData, ONLY: INT8
+USE GlobalData, ONLY: REAL32
+USE GlobalData, ONLY: REAL64
 
 IMPLICIT NONE
 PRIVATE
@@ -54,6 +60,7 @@ CHARACTER(*), PARAMETER :: modName = "VTKDataArrayEncoder"
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -63,6 +70,7 @@ CHARACTER(*), PARAMETER :: modName = "VTKDataArrayEncoder"
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -105,6 +113,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -114,6 +123,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -155,6 +165,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -164,6 +175,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -205,6 +217,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -214,6 +227,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -255,6 +269,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -264,6 +279,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -305,6 +321,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -314,6 +331,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -358,6 +376,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -368,6 +387,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -412,6 +432,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -422,6 +443,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -464,6 +486,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -474,6 +497,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -516,6 +540,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -526,6 +551,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -568,6 +594,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -578,6 +605,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -620,6 +648,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -630,6 +659,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -675,6 +705,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -686,6 +717,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -731,6 +763,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -742,6 +775,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -785,6 +819,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -796,6 +831,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -839,6 +875,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -850,6 +887,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -893,6 +931,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -904,6 +943,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -947,6 +987,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -958,6 +999,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1004,6 +1046,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -1015,6 +1058,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1061,6 +1105,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -1072,6 +1117,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1116,6 +1162,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -1127,6 +1174,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1171,6 +1219,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -1182,6 +1231,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1226,6 +1276,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -1237,6 +1288,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1281,6 +1333,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !   - 2026-12-15: returns an empty ASCII text when `x` has size zero
 !
 ! Returns:
@@ -1292,6 +1345,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 ! - [test 8](|classes|VTKFile/examples/EncodeVTKDataArray_test_8.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1341,6 +1395,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1349,6 +1404,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1402,6 +1458,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1410,6 +1467,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1461,6 +1519,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1469,6 +1528,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1520,6 +1580,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1528,6 +1589,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1579,6 +1641,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1587,6 +1650,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1638,6 +1702,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1646,6 +1711,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1700,6 +1766,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1709,6 +1776,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1763,6 +1831,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1772,6 +1841,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1825,6 +1895,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1834,6 +1905,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1887,6 +1959,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1896,6 +1969,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1949,6 +2023,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1958,6 +2033,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2011,6 +2087,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -2020,6 +2097,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2076,6 +2154,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -2085,6 +2164,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2141,6 +2221,7 @@ END INTERFACE EncodeVTKDataArray
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -2150,6 +2231,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2205,6 +2287,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -2214,6 +2297,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2269,6 +2353,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -2278,6 +2363,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2333,6 +2419,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -2342,6 +2429,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2397,6 +2485,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: reads `fmt` by the same rule as the other ranks
+!   - 2026-12-15: writes ASCII values without padding
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -2406,6 +2495,7 @@ END INTERFACE EncodeVTKDataArray
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 ! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
+! - [test 9](|classes|VTKFile/examples/EncodeVTKDataArray_test_9.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 

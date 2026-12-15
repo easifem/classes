@@ -16,185 +16,79 @@
 !
 
 SUBMODULE(VTKDataArrayEncoder) Rank3Methods
-USE befor64, ONLY: B64_ENCODE, PACK_DATA
-USE penf, ONLY: str
-USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 CONTAINS
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank3_Real32
-INTEGER(I4B) :: ii, jj, kk, nn, mm, ll
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-!> main
-ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2); ll = SIZE(x, 3)
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO kk = 1, ll
-    DO jj = 1, nn
-      DO ii = 1, mm
-        ans = ans//str(n=x(ii, jj, kk))//' '
-      END DO
-    END DO
-  END DO
-  !>
-CASE ("BINARY")
-  nn = nn * mm * ll
-  CALL PACK_DATA( &
-    & a1=[INT(nn * BYReal32, INT32)], &
-    & a2=RESHAPE(x, [nn]), packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./include/ENCODE_CASE_DEFAULT.F90"
-END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank3_Real32()"
+#endif
+
+#include "./include/ENCODE_RANKN.F90"
 END PROCEDURE encode_rank3_Real32
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank3_Real64
-INTEGER(I4B) :: ii, jj, kk, nn, mm, ll
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-!> main
-ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2); ll = SIZE(x, 3)
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO kk = 1, ll
-    DO jj = 1, nn
-      DO ii = 1, mm
-        ans = ans//str(n=x(ii, jj, kk))//' '
-      END DO
-    END DO
-  END DO
-  !>
-CASE ("BINARY")
-  nn = nn * mm * ll
-  CALL PACK_DATA( &
-    & a1=[INT(nn * BYReal64, INT32)], &
-    & a2=RESHAPE(x, [nn]), packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./include/ENCODE_CASE_DEFAULT.F90"
-END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank3_Real64()"
+#endif
+
+#include "./include/ENCODE_RANKN.F90"
 END PROCEDURE encode_rank3_Real64
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank3_Int64
-INTEGER(I4B) :: ii, jj, kk, nn, mm, ll
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-!> main
-ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2); ll = SIZE(x, 3)
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO kk = 1, ll
-    DO jj = 1, nn
-      DO ii = 1, mm
-        ans = ans//str(n=x(ii, jj, kk))//' '
-      END DO
-    END DO
-  END DO
-  !>
-CASE ("BINARY")
-  nn = nn * mm * ll
-  CALL PACK_DATA( &
-    & a1=[INT(nn * BYInt64, INT32)], &
-    & a2=RESHAPE(x, [nn]), packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./include/ENCODE_CASE_DEFAULT.F90"
-END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank3_Int64()"
+#endif
+
+#include "./include/ENCODE_RANKN.F90"
 END PROCEDURE encode_rank3_Int64
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank3_Int32
-INTEGER(I4B) :: ii, jj, kk, nn, mm, ll
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-!> main
-ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2); ll = SIZE(x, 3)
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO kk = 1, ll
-    DO jj = 1, nn
-      DO ii = 1, mm
-        ans = ans//str(n=x(ii, jj, kk))//' '
-      END DO
-    END DO
-  END DO
-  !>
-CASE ("BINARY")
-  nn = nn * mm * ll
-  CALL PACK_DATA( &
-    & a1=[INT(nn * BYInt32, INT32)], &
-    & a2=RESHAPE(x, [nn]), packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./include/ENCODE_CASE_DEFAULT.F90"
-END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank3_Int32()"
+#endif
+
+#include "./include/ENCODE_RANKN.F90"
 END PROCEDURE encode_rank3_Int32
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank3_Int16
-INTEGER(I4B) :: ii, jj, kk, nn, mm, ll
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-!> main
-ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2); ll = SIZE(x, 3)
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO kk = 1, ll
-    DO jj = 1, nn
-      DO ii = 1, mm
-        ans = ans//str(n=x(ii, jj, kk))//' '
-      END DO
-    END DO
-  END DO
-  !>
-CASE ("BINARY")
-  nn = nn * mm * ll
-  CALL PACK_DATA( &
-    & a1=[INT(nn * BYInt16, INT32)], &
-    & a2=RESHAPE(x, [nn]), packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./include/ENCODE_CASE_DEFAULT.F90"
-END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank3_Int16()"
+#endif
+
+#include "./include/ENCODE_RANKN.F90"
 END PROCEDURE encode_rank3_Int16
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank3_Int8
-INTEGER(I4B) :: ii, jj, kk, nn, mm, ll
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-!> main
-ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2); ll = SIZE(x, 3)
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO kk = 1, ll
-    DO jj = 1, nn
-      DO ii = 1, mm
-        ans = ans//str(n=x(ii, jj, kk))//' '
-      END DO
-    END DO
-  END DO
-  !>
-CASE ("BINARY")
-  nn = nn * mm * ll
-  CALL PACK_DATA( &
-    & a1=[INT(nn * BYInt8, INT32)], &
-    & a2=RESHAPE(x, [nn]), packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./include/ENCODE_CASE_DEFAULT.F90"
-END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank3_Int8()"
+#endif
+
+#include "./include/ENCODE_RANKN.F90"
 END PROCEDURE encode_rank3_Int8
 
 END SUBMODULE Rank3Methods
-

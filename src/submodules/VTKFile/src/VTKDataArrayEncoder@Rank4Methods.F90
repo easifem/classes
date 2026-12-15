@@ -16,203 +16,79 @@
 !
 
 SUBMODULE(VTKDataArrayEncoder) Rank4Methods
-USE befor64, ONLY: B64_ENCODE, PACK_DATA
-USE penf, ONLY: str
-USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 CONTAINS
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank4_Real32
-INTEGER(I4B) :: i, j, k, l, ii, jj, kk, ll
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-!> main
-ans = ''; ii = SIZE(x, 1); jj = SIZE(x, 2); 
-kk = SIZE(x, 3); ll = SIZE(x, 4)
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO l = 1, ll
-    DO k = 1, kk
-      DO j = 1, jj
-        DO i = 1, ii
-          ans = ans//str(n=x(i, j, k, l))//' '
-        END DO
-      END DO
-    END DO
-  END DO
-  !>
-CASE ("BINARY")
-  jj = jj * ii * kk * ll
-  CALL PACK_DATA( &
-    & a1=[INT(jj * BYReal32, INT32)], &
-    & a2=RESHAPE(x, [jj]), packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./include/ENCODE_CASE_DEFAULT.F90"
-END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank4_Real32()"
+#endif
+
+#include "./include/ENCODE_RANKN.F90"
 END PROCEDURE encode_rank4_Real32
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank4_Real64
-INTEGER(I4B) :: i, j, k, l, ii, jj, kk, ll
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-!> main
-ans = ''; ii = SIZE(x, 1); jj = SIZE(x, 2); 
-kk = SIZE(x, 3); ll = SIZE(x, 4)
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO l = 1, ll
-    DO k = 1, kk
-      DO j = 1, jj
-        DO i = 1, ii
-          ans = ans//str(n=x(i, j, k, l))//' '
-        END DO
-      END DO
-    END DO
-  END DO
-  !>
-CASE ("BINARY")
-  jj = jj * ii * kk * ll
-  CALL PACK_DATA( &
-    & a1=[INT(jj * BYReal64, INT32)], &
-    & a2=RESHAPE(x, [jj]), packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./include/ENCODE_CASE_DEFAULT.F90"
-END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank4_Real64()"
+#endif
+
+#include "./include/ENCODE_RANKN.F90"
 END PROCEDURE encode_rank4_Real64
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank4_Int64
-INTEGER(I4B) :: i, j, k, l, ii, jj, kk, ll
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-!> main
-ans = ''; ii = SIZE(x, 1); jj = SIZE(x, 2); 
-kk = SIZE(x, 3); ll = SIZE(x, 4)
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO l = 1, ll
-    DO k = 1, kk
-      DO j = 1, jj
-        DO i = 1, ii
-          ans = ans//str(n=x(i, j, k, l))//' '
-        END DO
-      END DO
-    END DO
-  END DO
-  !>
-CASE ("BINARY")
-  jj = jj * ii * kk * ll
-  CALL PACK_DATA( &
-    & a1=[INT(jj * BYInt64, INT32)], &
-    & a2=RESHAPE(x, [jj]), packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./include/ENCODE_CASE_DEFAULT.F90"
-END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank4_Int64()"
+#endif
+
+#include "./include/ENCODE_RANKN.F90"
 END PROCEDURE encode_rank4_Int64
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank4_Int32
-INTEGER(I4B) :: i, j, k, l, ii, jj, kk, ll
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-!> main
-ans = ''; ii = SIZE(x, 1); jj = SIZE(x, 2); 
-kk = SIZE(x, 3); ll = SIZE(x, 4)
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO l = 1, ll
-    DO k = 1, kk
-      DO j = 1, jj
-        DO i = 1, ii
-          ans = ans//str(n=x(i, j, k, l))//' '
-        END DO
-      END DO
-    END DO
-  END DO
-  !>
-CASE ("BINARY")
-  jj = jj * ii * kk * ll
-  CALL PACK_DATA( &
-    & a1=[INT(jj * BYInt32, INT32)], &
-    & a2=RESHAPE(x, [jj]), packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./include/ENCODE_CASE_DEFAULT.F90"
-END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank4_Int32()"
+#endif
+
+#include "./include/ENCODE_RANKN.F90"
 END PROCEDURE encode_rank4_Int32
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank4_Int16
-INTEGER(I4B) :: i, j, k, l, ii, jj, kk, ll
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-!> main
-ans = ''; ii = SIZE(x, 1); jj = SIZE(x, 2); 
-kk = SIZE(x, 3); ll = SIZE(x, 4)
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO l = 1, ll
-    DO k = 1, kk
-      DO j = 1, jj
-        DO i = 1, ii
-          ans = ans//str(n=x(i, j, k, l))//' '
-        END DO
-      END DO
-    END DO
-  END DO
-  !>
-CASE ("BINARY")
-  jj = jj * ii * kk * ll
-  CALL PACK_DATA( &
-    & a1=[INT(jj * BYInt16, INT32)], &
-    & a2=RESHAPE(x, [jj]), packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./include/ENCODE_CASE_DEFAULT.F90"
-END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank4_Int16()"
+#endif
+
+#include "./include/ENCODE_RANKN.F90"
 END PROCEDURE encode_rank4_Int16
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank4_Int8
-INTEGER(I4B) :: i, j, k, l, ii, jj, kk, ll
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-!> main
-ans = ''; ii = SIZE(x, 1); jj = SIZE(x, 2); 
-kk = SIZE(x, 3); ll = SIZE(x, 4)
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO l = 1, ll
-    DO k = 1, kk
-      DO j = 1, jj
-        DO i = 1, ii
-          ans = ans//str(n=x(i, j, k, l))//' '
-        END DO
-      END DO
-    END DO
-  END DO
-  !>
-CASE ("BINARY")
-  jj = jj * ii * kk * ll
-  CALL PACK_DATA( &
-    & a1=[INT(jj * BYInt8, INT32)], &
-    & a2=RESHAPE(x, [jj]), packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./include/ENCODE_CASE_DEFAULT.F90"
-END SELECT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_rank4_Int8()"
+#endif
+
+#include "./include/ENCODE_RANKN.F90"
 END PROCEDURE encode_rank4_Int8
 
 END SUBMODULE Rank4Methods
-

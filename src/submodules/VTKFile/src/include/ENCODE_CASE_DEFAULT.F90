@@ -15,10 +15,10 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-! The default case of SELECT CASE in all EncodeVTKDataArray routines
+! The default case of SELECT CASE in ENCODE_RANK1.F90
 #ifdef DEBUG_VER
 CASE DEFAULT
-  CALL e%RaiseError(modName//'::EncodeVTKDataArray() - '// &
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
                     '[INTERNAL ERROR] :: fmt should be ASCII or '// &
                     'BINARY, but it is "'//fmt//'"')
 #endif

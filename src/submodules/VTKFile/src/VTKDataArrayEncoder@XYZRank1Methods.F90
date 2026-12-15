@@ -16,83 +16,85 @@
 !
 
 SUBMODULE(VTKDataArrayEncoder) XYZRank1Methods
-USE befor64, ONLY: B64_ENCODE, PACK_DATA
-USE penf, ONLY: str
-USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 CONTAINS
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_xyz_rank1_Real32
-INTEGER(I4B) :: ii, i, nbyte
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-ans = ''; ii = SIZE(x)
-nbyte = (SIZE(x) + SIZE(y) + SIZE(z)) * BYReal32
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_xyz_rank1_Real32()"
+#endif
+INTEGER(I4B) :: ii
+
 #include "./include/ENCODE_XYZ_RANK1.F90"
 END PROCEDURE encode_xyz_rank1_Real32
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_xyz_rank1_Real64
-INTEGER(I4B) :: ii, i, nbyte
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-ans = ''; ii = SIZE(x)
-nbyte = (SIZE(x) + SIZE(y) + SIZE(z)) * BYReal64
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_xyz_rank1_Real64()"
+#endif
+INTEGER(I4B) :: ii
+
 #include "./include/ENCODE_XYZ_RANK1.F90"
 END PROCEDURE encode_xyz_rank1_Real64
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_xyz_rank1_Int8
-INTEGER(I4B) :: ii, i, nbyte
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-ans = ''; ii = SIZE(x)
-nbyte = (SIZE(x) + SIZE(y) + SIZE(z)) * BYInt8
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_xyz_rank1_Int8()"
+#endif
+INTEGER(I4B) :: ii
+
 #include "./include/ENCODE_XYZ_RANK1.F90"
 END PROCEDURE encode_xyz_rank1_Int8
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_xyz_rank1_Int16
-INTEGER(I4B) :: ii, i, nbyte
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-ans = ''; ii = SIZE(x)
-nbyte = (SIZE(x) + SIZE(y) + SIZE(z)) * BYInt16
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_xyz_rank1_Int16()"
+#endif
+INTEGER(I4B) :: ii
+
 #include "./include/ENCODE_XYZ_RANK1.F90"
 END PROCEDURE encode_xyz_rank1_Int16
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_xyz_rank1_Int32
-INTEGER(I4B) :: ii, i, nbyte
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-ans = ''; ii = SIZE(x)
-nbyte = (SIZE(x) + SIZE(y) + SIZE(z)) * BYInt32
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_xyz_rank1_Int32()"
+#endif
+INTEGER(I4B) :: ii
+
 #include "./include/ENCODE_XYZ_RANK1.F90"
 END PROCEDURE encode_xyz_rank1_Int32
 
 !----------------------------------------------------------------------------
-!
+!                                                        EncodeVTKDataArray
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_xyz_rank1_Int64
-INTEGER(I4B) :: ii, i, nbyte
-INTEGER(INT8), ALLOCATABLE :: xp(:)
-ans = ''; ii = SIZE(x)
-nbyte = (SIZE(x) + SIZE(y) + SIZE(z)) * BYInt64
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "encode_xyz_rank1_Int64()"
+#endif
+INTEGER(I4B) :: ii
+
 #include "./include/ENCODE_XYZ_RANK1.F90"
 END PROCEDURE encode_xyz_rank1_Int64
 
 END SUBMODULE XYZRank1Methods
-

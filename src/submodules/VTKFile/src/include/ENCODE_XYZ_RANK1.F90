@@ -15,15 +15,18 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-SELECT CASE (TRIM(UpperCase(fmt)))
-CASE ("ASCII")
-  DO i = 1, ii
-    ans = ans//str(n=x(i))//' '//str(n=y(i))//' '//str(n=z(i))//' '
-  END DO
-CASE ("BINARY")
-  CALL PACK_DATA( &
-    a1=[INT(nbyte, INT32)], a2=[(x(i), y(i), z(i), i=1, ii)], packed=xp)
-  CALL B64_ENCODE(n=xp, code=ans)
-#include "./ENCODE_CASE_DEFAULT.F90"
-END SELECT
+! The body of the rank-1 x, y, z EncodeVTKDataArray routines
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = EncodeVTKDataArray( &
+      x=[(x(ii), y(ii), z(ii), ii=1, SIZE(x))], fmt=fmt)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 
