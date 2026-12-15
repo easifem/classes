@@ -80,8 +80,7 @@ MODULE PROCEDURE Orthopol_Initiate
     & varname=varname, &
     & coeff=coeff, &
     & scale=scale )
-  CALL obj%Initiate2( j1 = obj )
-  CALL obj%Initiate2( j1 = obj%Jn_1 )
+  CALL obj%Initiate2()
   !!
 END PROCEDURE Orthopol_Initiate
 
@@ -131,12 +130,21 @@ END PROCEDURE Orthopol_Initiate1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_Initiate2
-  IF( j1%n .LE. 1_I4B ) THEN
-    RETURN
-  ELSE
-    j1%Jn_2 => j1%Jn_1%Jn_1
-    CALL obj%Initiate2( j1 = j1%Jn_2 )
-  END IF
+  CLASS(AbstractOrthopol1D_), POINTER :: node
+
+  ! Order 0 has no Jn_1, so there is nothing to link
+  IF (.NOT. ASSOCIATED(obj%Jn_1)) RETURN
+
+  ! Jn_1%Jn_1 is null when obj has order 1, and then Jn_2 is null too
+  obj%Jn_2 => obj%Jn_1%Jn_1
+
+  node => obj%Jn_1
+  DO WHILE (ASSOCIATED(node%Jn_1))
+    node%Jn_2 => node%Jn_1%Jn_1
+    node => node%Jn_1
+  END DO
+
+  NULLIFY (node)
 END PROCEDURE Orthopol_Initiate2
 
 !----------------------------------------------------------------------------

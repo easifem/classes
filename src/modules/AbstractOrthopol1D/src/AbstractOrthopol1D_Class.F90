@@ -314,9 +314,17 @@ END INTERFACE
 ! The values `scale(k, 1)` and `scale(k, 2)` are the matching scales.
 ! The routine reads the rows `0` to `n-1` of both arrays.
 !
+! For `n = 0` the chain is `obj` alone.
+! The routine then reads neither array.
+!
+! Changes:
+!   - 2026-12-15: Order 0 works, it crashed before
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/Initiate_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/Initiate_test_2.F90)
+!   with order 0
 !
 ! See also: [[Orthopol_Initiate1]], [[Orthopol_Initiate2]],
 ! [[Orthopol_Deallocate]]
@@ -389,24 +397,25 @@ END INTERFACE
 ! date: 2022-07-31
 ! summary: Link the `Jn_2` pointers of a chain
 !
-! This routine sets `Jn_2` of `j1` to `Jn_1` of the `Jn_1` of `j1`.
-! It repeats this along the new `Jn_2` link until the order is 1 or
-! less.
-! If the order of `j1` is 1 or less, it does nothing.
+! This routine sets the `Jn_2` link of `obj` and of every polynomial in
+! its `Jn_1` chain.
+! The link points to the polynomial whose order is lower by 2.
+! Polynomials of order 1 and 0 get no link.
 !
 ! @note
 ! This is a private helper of [[Orthopol_Initiate]].
 ! Call that routine instead.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: Removed the argument `j1`; order 0 is allowed
+!
 ! See also: [[Orthopol_Initiate]], [[Orthopol_Initiate1]]
 
 INTERFACE
-  MODULE RECURSIVE SUBROUTINE Orthopol_Initiate2(obj, j1)
+  MODULE SUBROUTINE Orthopol_Initiate2(obj)
     CLASS(AbstractOrthopol1D_), INTENT(INOUT) :: obj
-    !! polynomial that starts the recursion
-    CLASS(AbstractOrthopol1D_), TARGET, INTENT(INOUT) :: j1
-    !! polynomial whose `Jn_2` link the routine sets
+    !! polynomial of the highest order, its `Jn_1` chain is built
   END SUBROUTINE Orthopol_Initiate2
 END INTERFACE
 
