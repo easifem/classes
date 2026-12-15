@@ -21,8 +21,17 @@
 
 SUBMODULE(Monomial2D_Class) OperatorMethods
 USE BaseMethod
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Monomial2D_Class@OperatorMethods.F90"
+#endif
+
 CONTAINS
+
 !----------------------------------------------------------------------------
 !                                                            Multiplication
 !----------------------------------------------------------------------------
@@ -30,7 +39,20 @@ CONTAINS
 MODULE PROCEDURE func_Multiplication_obj_obj
   INTEGER( I4B ) :: n1, n2
   TYPE( String ) :: varname( 2 )
-  !!
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "func_Multiplication_obj_obj()"
+  LOGICAL(LGT) :: isok
+
+  isok = obj1%varname(1)%chars() .EQ. obj2%varname(1)%chars() .AND. &
+         obj1%varname(2)%chars() .EQ. obj2%varname(2)%chars()
+  IF (.NOT. isok) THEN
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[INTERNAL ERROR] :: obj1 and obj2 have different '// &
+                      'variable names')
+  END IF
+#endif
+
   n1 = obj1%n1 + obj2%n1
   n2 = obj1%n2 + obj2%n2
   varname = obj1%GetVarname()

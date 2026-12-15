@@ -622,17 +622,28 @@ END INTERFACE
 ! The powers of the product are the sums of the powers of the factors.
 ! The product takes its variable names from `obj1`.
 !
+! @note
+! Both factors must have the same variable names, in the same order.
+! A debug build raises an error when the names differ.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-15: debug check of the variable names; the function is now
+!   `IMPURE ELEMENTAL`
+!
 ! Examples
 !
 ! - [test 1](|classes|Monomial2D/examples/Multiplication_test_1.F90)
+! - [test 2](|classes|Monomial2D/examples/Multiplication_test_2.F90)
 
 INTERFACE
-  MODULE ELEMENTAL FUNCTION func_Multiplication_obj_obj(obj1, obj2) &
+  MODULE IMPURE ELEMENTAL FUNCTION func_Multiplication_obj_obj(obj1, obj2) &
     & RESULT(ans)
     CLASS(Monomial2D_), INTENT(IN) :: obj1
     !! first factor
     CLASS(Monomial2D_), INTENT(IN) :: obj2
-    !! second factor
+    !! second factor, same variable names as `obj1`
     TYPE(Monomial2D_) :: ans
     !! product of `obj1` and `obj2`
   END FUNCTION func_Multiplication_obj_obj
