@@ -297,13 +297,19 @@ END INTERFACE
 !
 ! Reads the time options from the table `tomlName` of a toml file.
 ! Pass the file by `afile` or by `filename`.
-! The method ignores the argument `printToml`.
+! If `printToml` is `.TRUE.`, the method prints the table before it
+! reads the options. The output goes to the current unit of `Display`,
+! which is the screen by default.
 ! The keys and the rules are the same as in [[TimeOpt_:ImportFromToml1]].
+!
+! Changes:
+!   - 2026-12-15: `printToml` prints the table
 !
 ! Examples
 !
 ! - [test 2](|classes|TimeOpt/examples/ImportFromToml_test_2.F90)
 ! - [test 5](|classes|TimeOpt/examples/ImportFromToml_test_5.F90)
+! - [test 6](|classes|TimeOpt/examples/ImportFromToml_test_6.F90)
 !
 ! See also: [[TimeOpt_:ImportFromToml1]]
 
@@ -319,7 +325,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used by this method
+    !! if `.TRUE.`, print the toml table; default is `.FALSE.`
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
