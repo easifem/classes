@@ -534,7 +534,7 @@ END INTERFACE
 ! The index is the position of the group in the arrays of `obj`.
 ! The group must match both `dim` and `tag`.
 ! If several groups match, the function returns the last one.
-! It returns 0 if no group matches.
+! It returns 0 if no group matches or if `obj` holds no data.
 !
 ! The values of `dim` are:
 !
@@ -543,9 +543,8 @@ END INTERFACE
 ! - 2 for a surface,
 ! - 3 for a volume.
 !
-! @warning
-! `obj` must hold data. Call `Read` first.
-! @endwarning
+! Changes:
+!   - 2026-12-15: Returns 0 if `obj` holds no data
 !
 ! Returns:
 !   ans : INTEGER(I4B) - index of the group, or 0
@@ -553,6 +552,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshPhysicalNamesGetIndex_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/mshPhysicalNamesGetIndex_test_2.F90)
 !
 ! See also: [[mshPhysicalNames_:getIndex]]
 
@@ -619,6 +619,7 @@ END INTERFACE
 ! Entry `i` of the result is the index of the group with dimension `dim`
 ! and tag `tag(i)`.
 ! It is 0 if no group matches.
+! All entries are 0 if `obj` holds no data.
 !
 ! The values of `dim` are:
 !
@@ -627,9 +628,8 @@ END INTERFACE
 ! - 2 for a surface,
 ! - 3 for a volume.
 !
-! @warning
-! `obj` must hold data. Call `Read` first.
-! @endwarning
+! Changes:
+!   - 2026-12-15: Returns zeros if `obj` holds no data
 !
 ! Returns:
 !   ans : INTEGER(I4B) - one index per tag, `SIZE(tag)` entries
@@ -637,6 +637,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshPhysicalNamesGetIndex_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/mshPhysicalNamesGetIndex_test_2.F90)
 !
 ! See also: [[mshPhysicalNames_:getIndex]]
 
@@ -667,9 +668,14 @@ END INTERFACE
 ! The values of `dim` are 0 for points, 1 for curves, 2 for surfaces
 ! and 3 for volumes.
 !
+! The result is empty if `obj` holds no data.
+!
 ! @warning
 ! If `dim` is not in 0 to 3, the result is not allocated.
 ! @endwarning
+!
+! Changes:
+!   - 2026-12-15: The result is empty if `obj` holds no data
 !
 ! Returns:
 !   ans : TYPE(String) - allocatable vector of names
@@ -677,6 +683,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/getPhysicalNames_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/getPhysicalNames_test_2.F90)
 !
 ! See also: [[mshPhysicalNames_:getPhysicalPointNames]],
 ! [[mshPhysicalNames_:getPhysicalCurveNames]]
@@ -807,9 +814,14 @@ END INTERFACE
 ! The values of `dim` are 0 for points, 1 for curves, 2 for surfaces
 ! and 3 for volumes.
 !
+! The result is empty if `obj` holds no data.
+!
 ! @warning
 ! If `dim` is not in 0 to 3, the result is not allocated.
 ! @endwarning
+!
+! Changes:
+!   - 2026-12-15: The result is empty if `obj` holds no data
 !
 ! Returns:
 !   ans : INTEGER(I4B) - allocatable vector of tags
@@ -817,6 +829,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/getPhysicalTags_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/getPhysicalNames_test_2.F90)
 !
 ! See also: [[mshPhysicalNames_:getPhysicalPointTags]],
 ! [[mshPhysicalNames_:getPhysicalCurveTags]]
@@ -1148,6 +1161,10 @@ END INTERFACE
 !
 ! Returns an array with one entry per group.
 ! Entry `k` is the spatial dimension of group `k`.
+! The array is empty if `obj` holds no data.
+!
+! Changes:
+!   - 2026-12-15: The result is empty if `obj` holds no data
 !
 ! Returns:
 !   ans : INTEGER(I4B), ALLOCATABLE(:) - spatial dimensions
@@ -1155,6 +1172,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/getNSD_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/getPhysicalNames_test_2.F90)
 
 INTERFACE
   MODULE PURE FUNCTION pn_getNSD(obj) RESULT(Ans)
@@ -1175,6 +1193,10 @@ END INTERFACE
 !
 ! Returns an array with one entry per group.
 ! Entry `k` is the element count of group `k`.
+! The array is empty if `obj` holds no data.
+!
+! Changes:
+!   - 2026-12-15: The result is empty if `obj` holds no data
 !
 ! Returns:
 !   ans : INTEGER(I4B), ALLOCATABLE(:) - element counts
@@ -1182,6 +1204,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/IncNumElements_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/getPhysicalNames_test_2.F90)
 !
 ! See also: [[mshPhysicalNames_:IncNumElements]]
 
@@ -1204,6 +1227,10 @@ END INTERFACE
 !
 ! Returns an array with one entry per group.
 ! Entry `k` is the node count of group `k`.
+! The array is empty if `obj` holds no data.
+!
+! Changes:
+!   - 2026-12-15: The result is empty if `obj` holds no data
 !
 ! Returns:
 !   ans : INTEGER(I4B), ALLOCATABLE(:) - node counts
@@ -1212,6 +1239,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|MSHFile/examples/IncNumNodes_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/setNumNodes_test_1.F90)
+! - [test 3](|classes|MSHFile/examples/getPhysicalNames_test_2.F90)
 !
 ! See also: [[mshPhysicalNames_:IncNumNodes]],
 ! [[mshPhysicalNames_:setNumNodes]]

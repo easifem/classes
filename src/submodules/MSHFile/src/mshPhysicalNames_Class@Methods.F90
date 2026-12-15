@@ -400,11 +400,13 @@ MODULE PROCEDURE pn_getIndex_c
 ! Define internal variables
 INTEGER(I4B) :: k
 ans = 0
-DO k = 1, SIZE(obj%NSD)
-  IF (obj%NSD(k) .EQ. dim .AND. obj%Tag(k) .EQ. Tag) THEN
-    ans = k
-  END IF
-END DO
+IF (ALLOCATED(obj%NSD)) THEN
+  DO k = 1, SIZE(obj%NSD)
+    IF (obj%NSD(k) .EQ. dim .AND. obj%Tag(k) .EQ. Tag) THEN
+      ans = k
+    END IF
+  END DO
+END IF
 END PROCEDURE pn_getIndex_c
 
 !----------------------------------------------------------------------------
@@ -448,7 +450,7 @@ END PROCEDURE pn_getIndex_e
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE pn_getPhysicalNames
-INTEGER(I4B) :: ii
+INTEGER(I4B) :: ii, tSize
 IF (PRESENT(dim)) THEN
   SELECT CASE (dim)
   CASE (0)
@@ -461,8 +463,10 @@ IF (PRESENT(dim)) THEN
     ans = getPhysicalVolumeNames(obj)
   END SELECT
 ELSE
-  ALLOCATE (ans(SIZE(obj%physicalName)))
-  DO ii = 1, SIZE(obj%physicalName)
+  tSize = 0
+  IF (ALLOCATED(obj%physicalName)) tSize = SIZE(obj%physicalName)
+  ALLOCATE (ans(tSize))
+  DO ii = 1, tSize
     ans(ii) = TRIM(obj%physicalName(ii))
   END DO
 END IF
@@ -567,8 +571,10 @@ IF (PRESENT(dim)) THEN
   CASE (3)
     ans = getPhysicalVolumeTags(obj)
   END SELECT
-ELSE
+ELSE IF (ALLOCATED(obj%Tag)) THEN
   ans = obj%Tag
+ELSE
+  ALLOCATE (ans(0))
 END IF
 END PROCEDURE pn_getPhysicalTags
 
@@ -745,7 +751,11 @@ END PROCEDURE pn_IncNumNodes
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE pn_getNSD
-ans = obj%NSD
+IF (ALLOCATED(obj%NSD)) THEN
+  ans = obj%NSD
+ELSE
+  ALLOCATE (ans(0))
+END IF
 END PROCEDURE pn_getNSD
 
 !----------------------------------------------------------------------------
@@ -753,7 +763,11 @@ END PROCEDURE pn_getNSD
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE pn_getNumElements
-ans = obj%numElements
+IF (ALLOCATED(obj%numElements)) THEN
+  ans = obj%numElements
+ELSE
+  ALLOCATE (ans(0))
+END IF
 END PROCEDURE pn_getNumElements
 
 !----------------------------------------------------------------------------
@@ -761,7 +775,11 @@ END PROCEDURE pn_getNumElements
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE pn_getNumNodes
-ans = obj%numNodes
+IF (ALLOCATED(obj%numNodes)) THEN
+  ans = obj%numNodes
+ELSE
+  ALLOCATE (ans(0))
+END IF
 END PROCEDURE pn_getNumNodes
 
 !----------------------------------------------------------------------------
