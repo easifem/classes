@@ -233,6 +233,22 @@ CALL obj%Append(_STEPS_//"ConnectivityIdOffsets", &
 DO ii = 1, obj%nArrays
   ASSOCIATE (arr => obj%arrays(ii))
 
+#ifdef DEBUG_VER
+    ! An array which is not written after a change of the grid has the
+    ! size of the old grid
+    IF (arr%loc .EQ. _LOC_POINT_) THEN
+      CALL AssertError2(arr%ntuples, obj%nPoints, myName, &
+                        "number of tuples of point data "// &
+                        arr%name%chars()//" and nPoints, write the "// &
+                        "array again after a change of the grid")
+    ELSE IF (arr%loc .EQ. _LOC_CELL_) THEN
+      CALL AssertError2(arr%ntuples, obj%nCells, myName, &
+                        "number of tuples of cell data "// &
+                        arr%name%chars()//" and nCells, write the "// &
+                        "array again after a change of the grid")
+    END IF
+#endif
+
     ! An array written for the first time in a later step: fill the
     ! previous steps (offset 0, and the current size of field data)
     nfill = obj%nSteps - 1 - arr%nStepsWritten

@@ -722,6 +722,9 @@ END INTERFACE
 ! used from the current step. In a step skipped by `frequency`, the grid
 ! is still written and is used from the next output step.
 !
+! If the new grid has another number of points or cells, write all point
+! or cell data again in that step. See [[obj_EndTimeStep]].
+!
 ! The debug version checks these conditions.
 !
 ! 1. The file is initiated for writing.
@@ -832,9 +835,21 @@ END INTERFACE
 ! If `frequency` skips the step, the routine only closes it.
 ! It does nothing if the file is not initiated or is not transient.
 !
+! @warning
+! If the number of points changes, write all point data again before you
+! call this routine. If the number of cells changes, write all cell data
+! again. Otherwise the step refers to data of the old grid, and a reader
+! gets wrong values. The debug version raises an error for each such
+! array.
+! @endwarning
+!
+! Changes:
+!   - 2026-12-15: debug check of the size of point and cell data
+!
 ! Examples
 !
 ! - [test 1](|classes|VtkHDF5File/examples/EndTimeStep_test_1.F90)
+! - [test 2](|classes|VtkHDF5File/examples/EndTimeStep_test_2.F90)
 !
 ! See also: [[obj_BeginTimeStep]]
 
