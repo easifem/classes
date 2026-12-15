@@ -386,11 +386,12 @@ MODULE PROCEDURE obj_SearchProcedures
 CHARACTER(*), PARAMETER :: myName = "obj_SearchProcedures()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
+CHARACTER(*), PARAMETER :: moduleProcedureStr = "MODULE PROCEDURE"
+CHARACTER(*), PARAMETER :: procedureStr = "PROCEDURE"
 INTEGER(I4B), PARAMETER :: tkeys = 2
-TYPE(String) :: keywords(tkeys)
-INTEGER(I4B) :: ikey, numLineRead0
-LOGICAL(LGT) :: isok
+TYPE(String) :: keywords(tkeys), nextLine
+INTEGER(I4B) :: ikey, iline, numLineRead0, lineLoc0
+LOGICAL(LGT) :: isok, isNameList
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -414,17 +415,43 @@ loop1: DO
 
   loop2: DO ikey = 1, tkeys
     isFound = aline%start_with(prefix=keywords(ikey)%chars())
-    IF (isFound) THEN
-      caseType = ikey
-      EXIT loop1
-    END IF
+    IF (isFound) EXIT loop2
   END DO loop2
+
+  IF (.NOT. isFound) CYCLE loop1
+
+  ! Read the first statement of the block. It tells a block with
+  ! interface bodies from a generic block that only lists names
+  lineLoc0 = lineLoc
+  CALL obj%ReadFortranLine(aline=nextLine, lineLoc=lineLoc0, &
+                           numLineRead=numLineRead0, isfound=isok, &
+                           readSingleLine=math%no)
+
+  isNameList = nextLine%start_with(prefix=moduleProcedureStr) .OR. &
+               nextLine%start_with(prefix=procedureStr)
+
+  ! Skip the generic block, it declares no new procedure
+  IF (isNameList) THEN
+    isFound = math%no
+    lineLoc = lineLoc0
+    numLineRead = numLineRead + numLineRead0
+    CYCLE loop1
+  END IF
+
+  ! Put the first statement back
+  DO iline = 1, numLineRead0
+    CALL obj%BACKSPACE()
+  END DO
+
+  caseType = ikey
+  EXIT loop1
 
 END DO loop1
 
 DO ikey = 1, tkeys
   keywords(ikey) = ""
 END DO
+nextLine = ""
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -543,8 +543,12 @@ END INTERFACE
 ! - `caseType = 1` for `INTERFACE`
 ! - `caseType = 2` for `ABSTRACT INTERFACE`
 !
+! A generic block that only lists names is skipped. Its first statement
+! starts with `MODULE PROCEDURE` or `PROCEDURE`. A named block with an
+! interface body, such as `MODULE SUBROUTINE`, is found.
+!
 ! When a line matches, `aline` holds that line. The keywords are case
-! sensitive.
+! sensitive. The next read returns the first statement of the block.
 !
 ! @note
 ! `caseType` is not set when `isFound` is `.FALSE.`.
@@ -553,6 +557,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|FortranModuleFile/examples/SearchProcedures_test_1.F90)
+! - [test 2](|classes|FortranModuleFile/examples/SearchProcedures_test_2.F90)
 !
 ! See also: [[FortranModuleFile_:SearchProceduresBack]]
 
@@ -1023,6 +1028,7 @@ END INTERFACE
 !    or `FUNCTION` line, the argument declarations with their `!!`
 !    comments, and the closing `END` lines.
 !
+! Generic blocks that only list `MODULE PROCEDURE` names are skipped.
 ! The routine stops early if the file ends before all blocks are read.
 !
 ! @note
@@ -1058,8 +1064,9 @@ END INTERFACE
 !
 ! Counts the procedure interface blocks in the whole file.
 ! It rewinds the file and reads it from the first line.
-! It counts each source line that starts with `INTERFACE` or
-! `ABSTRACT INTERFACE`.
+! It counts the blocks that [[FortranModuleFile_:SearchProcedures]]
+! finds. So a generic block that only lists `MODULE PROCEDURE` names is
+! not counted.
 !
 ! Afterwards the file is moved to line `lineLoc`, the position
 ! before the call.

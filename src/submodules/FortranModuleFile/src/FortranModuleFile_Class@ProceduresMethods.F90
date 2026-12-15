@@ -150,10 +150,8 @@ MODULE PROCEDURE obj_GetTotalProcedures
 CHARACTER(*), PARAMETER :: myName = "obj_GetTotalProcedures()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
-INTEGER(I4B), PARAMETER :: tkeys = 2
-TYPE(String) :: aline, keywords(tkeys)
-INTEGER(I4B) :: iostat, ikey, iline, lineLoc0, numLineRead0
+TYPE(String) :: aline
+INTEGER(I4B) :: iostat, iline, lineLoc0, numLineRead0, caseType
 CHARACTER(fileopt%fortranLineLen) :: fixstr
 LOGICAL(LGT) :: isok
 
@@ -162,37 +160,28 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-keywords(1) = "INTERFACE"
-keywords(2) = "ABSTRACT INTERFACE"
-
 CALL obj%REWIND()
 lineLoc0 = 0
 
 ans = 0
 
-DO
-  CALL obj%ReadFortranLine(aline=aline, lineLoc=lineLoc0, &
-                           numLineRead=numLineRead0, isfound=isok, &
-                           readSingleLine=math%no)
+! ReadProcedures finds the blocks with the same method, so the count
+! and the blocks read agree
+countLoop: DO
+  CALL obj%SearchProcedures( &
+    aline=aline, lineLoc=lineLoc0, numLineRead=numLineRead0, isFound=isok, &
+    caseType=caseType)
 
-  ! Exit if there is any error in the above call
-  IF (.NOT. isok) EXIT
+  ! Exit if there are no more interface blocks
+  IF (.NOT. isok) EXIT countLoop
 
-  DO ikey = 1, tkeys
-    isok = aline%start_with(prefix=keywords(ikey)%chars())
-    IF (isok) ans = ans + 1
-  END DO
-
-END DO
+  ans = ans + 1
+END DO countLoop
 
 CALL obj%REWIND()
 DO iline = 1, lineLoc
   CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=fixstr)
   !! check the error here
-END DO
-
-DO ikey = 1, tkeys
-  keywords(ikey) = ""
 END DO
 
 #ifdef DEBUG_VER
