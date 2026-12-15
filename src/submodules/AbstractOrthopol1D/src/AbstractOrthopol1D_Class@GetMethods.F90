@@ -344,7 +344,8 @@ MODULE PROCEDURE Orthopol_GetStringToDisplay
     ans = ""
   ELSEIF( obj%n .EQ. 1 ) THEN
     ans = "P_1( " // obj%varname%chars() // " ) = " // &
-    & "( x-"// TRIM(STR( n=obj%an_1, fm="(f0.3)")) // " )* " // &
+    & "( " // obj%varname%chars() // "-" // &
+    & TRIM(STR(n=obj%an_1, fm="(f0.3)")) // " )* " // &
     & TRIM(STR( n=obj%sn_1, fm="(f0.3)")) // "* P_0"
   ELSE
     !!
@@ -362,7 +363,8 @@ MODULE PROCEDURE Orthopol_GetStringToDisplay
     !!
     ans = "P_" // TRIM( STR( obj%n ) ) // "( " //  &
       & obj%varname%chars() // " ) = " //&
-      &  "( x-"// TRIM(STR( n=obj%an_1, fm="(f0.3)")) //&
+      & "( " // obj%varname%chars() // "-" // &
+      & TRIM(STR(n=obj%an_1, fm="(f0.3)")) // &
       & " )* " // TRIM(STR( n=obj%sn_1, fm="(f0.3)")) //&
       &  "* P_" // &
       & TRIM( STR( n_1 ) ) // &

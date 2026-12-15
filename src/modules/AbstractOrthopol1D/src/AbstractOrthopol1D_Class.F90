@@ -961,9 +961,14 @@ END INTERFACE
 ! Here `var` is the variable name stored in `obj`.
 ! The text shows the numbers with three decimals.
 !
+! Changes:
+!   - 2026-12-15: The factor `( var-a )` shows the variable name, not `x`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/GetStringToDisplay_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/GetStringToDisplay_test_2.F90)
+!   with the variable name `t`
 !
 ! See also: [[Orthopol_Display]]
 
