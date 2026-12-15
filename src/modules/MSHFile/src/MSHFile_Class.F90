@@ -255,13 +255,23 @@ END INTERFACE
 ! of each point, curve, surface and volume entity. It ends with the
 ! `$EndNodes` line.
 !
+! The routine writes one block for each entity, also when the entity has
+! no nodes. The header gives the number of these blocks. It can differ
+! from the number in the mesh file, because a mesh file can omit empty
+! blocks.
+!
 ! @note
 ! The routine does not check that `afile` is open.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: The header gives the number of blocks written
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/ExportNodes_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/ExportNodes_test_2.F90)
+!   with a mesh file that omits empty node blocks
 !
 ! See also: [[MSHFile_:Export_txtfile]]
 

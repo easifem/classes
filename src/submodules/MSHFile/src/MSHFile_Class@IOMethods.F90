@@ -1139,9 +1139,6 @@ INTEGER(I4B) :: tp, tc, ts, tv
 
 unitNo = afile%getunitNo()
 
-WRITE (unitNo, "(A)") "$Nodes"
-CALL obj%nodes%WRITE(afile=afile)
-
 tp = 0; tc = 0; ts = 0; tv = 0
 IF (ALLOCATED(obj%PointEntities)) THEN
   tp = SIZE(obj%PointEntities)
@@ -1158,6 +1155,16 @@ END IF
 IF (ALLOCATED(obj%VolumeEntities)) THEN
   tv = SIZE(obj%VolumeEntities)
 END IF
+
+! Every entity gets a block, so the number of blocks can differ from the
+! one read from the mesh file, which can omit empty blocks
+astr = tostring(tp + tc + ts + tv)//" "// &
+       tostring(obj%nodes%getNumNodes())//" "// &
+       tostring(obj%nodes%getMinNodeTag())//" "// &
+       tostring(obj%nodes%getMaxNodeTag())
+
+WRITE (unitNo, "(A)") "$Nodes"
+WRITE (unitNo, "(A)") astr%chars()
 
 DO ii = 1, tp
   CALL obj%PointEntities(ii)%WriteNodeBlock(afile=afile)
