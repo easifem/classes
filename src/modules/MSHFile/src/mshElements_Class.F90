@@ -27,7 +27,7 @@ USE TxtFile_Class
 USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
 PRIVATE
-CHARACTER(*), PARAMETER :: modName = "MSHELEMENT_CLASS"
+CHARACTER(*), PARAMETER :: modName = "mshElements_Class"
 
 !----------------------------------------------------------------------------
 !                                                              mshElements_
@@ -253,15 +253,20 @@ END INTERFACE
 !
 ! It does not write the `$Elements` line or the elements.
 !
+! Changes:
+!   - 2026-12-15: The intent of `obj` is `IN`, it was `INOUT`
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/el_Write_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/el_Write_test_2.F90)
+!   with an `INTENT(IN)` object
 !
 ! See also: [[mshElements_:READ]]
 
 INTERFACE
   MODULE SUBROUTINE el_Write(obj, afile)
-    CLASS(mshElements_), INTENT(INOUT) :: obj
+    CLASS(mshElements_), INTENT(IN) :: obj
     !! the elements object to write
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the file, opened for writing
