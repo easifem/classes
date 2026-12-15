@@ -95,7 +95,8 @@ INTEGER(I4B) :: buffer_size, eioerr, ioerr
 
 ioerr = 0
 IF (obj%isOpen() .AND. .NOT. obj%isEOF()) THEN
-  DO WHILE (ioerr /= IOSTAT_EOR .AND. ioerr /= IOSTAT_END)
+  !End of line, end of file and a read error all end the loop
+  DO WHILE (ioerr == 0)
     !Repeatedly read chunks of current input file line into buffer
     READ (UNIT=obj%getUnitNo(), FMT='(a)', SIZE=buffer_size, ADVANCE='NO', &
       & IOSTAT=ioerr) buffer
@@ -117,9 +118,11 @@ IF (obj%isOpen() .AND. .NOT. obj%isEOF()) THEN
         END IF
       END IF
       line = TRIM(line)
-    ELSEIF (ioerr < IOSTAT_EOR) THEN
-      !Error reading line from input file
-      WRITE (sioerr, '(i4)') ioerr; sioerr = ADJUSTL(sioerr)
+    ELSE IF (ioerr /= 0) THEN
+      !Error reading line from input file. Discard the partial line.
+      line = ''
+      WRITE (sioerr, '(i4)') ioerr
+      sioerr = ADJUSTL(sioerr)
       CALL e%raiseError(modName//'::'//myName//" - "// &
         & ' - Error reading one line from input file (IOSTAT='// &
         & TRIM(sioerr)//')!')

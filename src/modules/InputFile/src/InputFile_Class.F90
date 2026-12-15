@@ -291,9 +291,17 @@ END INTERFACE
 ! If the file is not open or has reached its end, `line` is empty.
 ! At the end of the file, the routine sets the end-of-file status.
 !
+! If the read fails, the routine raises an error and stops reading.
+! Then `line` is empty and `GetProbe` returns a blank.
+!
+! Changes:
+!   - 2026-12-15: a read error no longer causes an endless loop
+!
 ! Examples
 !
 ! - [test 1](|classes|InputFile/examples/ReadLine_test_1.F90)
+! - [test 2](|classes|InputFile/examples/ReadLine_test_2.F90)
+!   handles a read error
 !
 ! See also: [[InputFile_:GetProbe]], [[InputFile_:Backspace]]
 
