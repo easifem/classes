@@ -1973,20 +1973,28 @@ END INTERFACE
 ! to `outfile`. It ignores all other text.
 !
 ! A code block starts and ends with a line that begins with three
-! backticks. The opening line must contain the name `lang`. The routine
-! skips blocks of other languages.
+! backticks, after any leading spaces. The opening line must contain
+! the name `lang`. The routine skips blocks of other languages.
 !
-! Each opening line gives one empty line in `outfile`. The routine does
-! not write the closing line. It also drops empty lines inside a block.
+! The routine writes every line inside a block, also the empty lines.
+! It does not write the opening line and the closing line.
 !
 ! @note
 ! `obj` must be open with read access. `outfile` must be open with
 ! write access. Otherwise the routine raises an error.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-15: keeps the empty lines of a block
+! - 2026-12-15: adds no empty line for the opening line
+! - 2026-12-15: accepts spaces before the backticks
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/ConvertMarkdownToSource_test_1.F90)
+! - [test 2](|classes|TxtFile/examples/ConvertMarkdownToSource_test_2.F90)
+!   with empty lines and an indented block
 
 INTERFACE
   MODULE SUBROUTINE txt_ConvertMarkdownToSource(obj, outfile, lang)

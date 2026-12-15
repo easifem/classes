@@ -34,6 +34,7 @@ INTEGER(I4B) :: tagcount
 INTEGER(I4B) :: ii
 LOGICAL(LGT) :: insideCodeBlock
 CHARACTER(len=100) :: iomsg
+CHARACTER(len=3) :: fence
   !!
   !! check
   !!
@@ -77,33 +78,27 @@ readLoop: DO
   CALL obj%readLine(val=aline, iostat=iostat, iomsg=iomsg)
     !!
   IF (obj%isEOF() .OR. iostat .GT. 0) EXIT readLoop
-    !!
-  IF (aline%LEN_TRIM() .NE. 0) THEN
-      !!
-    IF (aline%slice(1, 3) .EQ. '```') THEN
-        !!
-      tagcount = tagcount + 1
-        !!
-      IF (MOD(tagcount, 2) .EQ. 0) THEN
-        insideCodeBlock = .FALSE.
-      ELSE
-        ii = aline%INDEX(lang0)
-        IF (ii .EQ. 0) THEN
-          insideCodeBlock = .FALSE.
-        ELSE
-          insideCodeBlock = .TRUE.
-          aline = ""
-        END IF
-      END IF
-        !!
+
+  ! First three characters after the leading blanks. The assignment pads
+  ! a short line with blanks.
+  fence = ADJUSTL(aline%chars())
+
+  IF (fence .EQ. '```') THEN
+    ! The fence line itself is not code, so it is not written
+    tagcount = tagcount + 1
+    insideCodeBlock = .FALSE.
+
+    ! An odd tagcount means that this fence opens a block
+    IF (MOD(tagcount, 2) .NE. 0) THEN
+      ii = aline%INDEX(lang0)
+      insideCodeBlock = ii .NE. 0
     END IF
-      !!
-    IF (insideCodeBlock) THEN
-      WRITE (outUnit, "(a)") aline%chars()
-    END IF
-      !!
+
+    CYCLE readLoop
   END IF
-  !
+
+  IF (insideCodeBlock) WRITE (outUnit, "(a)") aline%chars()
+
 END DO readLoop
   !!
 END PROCEDURE txt_convertMarkdownToSource
