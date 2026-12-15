@@ -20,9 +20,9 @@
 !----------------------------------------------------------------------------
 
 SUBMODULE(Monomial1D_Class) OperatorMethods
-USE BaseMethod
 #ifdef DEBUG_VER
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: LGT
 #endif
 IMPLICIT NONE
 

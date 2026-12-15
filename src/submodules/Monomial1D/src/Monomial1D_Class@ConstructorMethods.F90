@@ -20,8 +20,18 @@
 !----------------------------------------------------------------------------
 
 SUBMODULE(Monomial1D_Class) ConstructorMethods
-USE BaseMethod
+USE AbstractBasis_Class, ONLY: AbstractBasis1DDeallocate
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
+USE HashingUtility, ONLY: StringToUID
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "Monomial1D_Class@ConstructorMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -29,8 +39,22 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Deallocate
-  CALL AbstractBasis1DDeallocate( obj )
-  obj%degree = 0_I4B
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL AbstractBasis1DDeallocate(obj)
+obj%degree = 0_I4B
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Deallocate
 
 !----------------------------------------------------------------------------
@@ -46,12 +70,12 @@ END PROCEDURE func_Final
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Initiate
-  TYPE( String ) :: astr
-  !!
-  obj%degree = degree
-  obj%varname = TRIM(varname)
-  astr = obj%GetStringForUID()
-  obj%uid = StringToUID(astr%chars())
+TYPE(String) :: astr
+
+obj%degree = degree
+obj%varname = TRIM(varname)
+astr = obj%GetStringForUID()
+obj%uid = StringToUID(astr%chars())
 END PROCEDURE func_Initiate
 
 !----------------------------------------------------------------------------
@@ -59,7 +83,7 @@ END PROCEDURE func_Initiate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Monomial1D1
-  CALL ans%Initiate( degree=degree, varname=varname )
+CALL ans%Initiate(degree=degree, varname=varname)
 END PROCEDURE func_Monomial1D1
 
 !----------------------------------------------------------------------------
@@ -67,8 +91,22 @@ END PROCEDURE func_Monomial1D1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Monomial1D_Pointer1
-  ALLOCATE( Monomial1D_::ans )
-  CALL ans%Initiate( degree=degree, varname=varname )
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Monomial1D_Pointer1()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ALLOCATE (Monomial1D_ :: ans)
+CALL ans%Initiate(degree=degree, varname=varname)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Monomial1D_Pointer1
 
 END SUBMODULE ConstructorMethods

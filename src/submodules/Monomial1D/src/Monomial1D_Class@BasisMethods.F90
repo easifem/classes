@@ -20,7 +20,6 @@
 !----------------------------------------------------------------------------
 
 SUBMODULE(Monomial1D_Class) BasisMethods
-USE BaseMethod
 IMPLICIT NONE
 CONTAINS
 

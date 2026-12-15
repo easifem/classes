@@ -20,7 +20,7 @@
 !----------------------------------------------------------------------------
 
 SUBMODULE(Monomial1D_Class) GetMethods
-USE BaseMethod
+USE PENF, ONLY: STR
 IMPLICIT NONE
 CONTAINS
 
@@ -73,7 +73,7 @@ END PROCEDURE func_Grad
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_GetStringForUID
-  ans = obj%varname%chars() // "^" // TRIM(STR( obj%degree ))
+ans = obj%varname%chars()//"^"//TRIM(STR(obj%degree))
 END PROCEDURE func_GetStringForUID
 
 !----------------------------------------------------------------------------
@@ -89,9 +89,7 @@ END PROCEDURE func_GetDegree
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_GetDisplayString
-  !!
-  ans = obj%varname%chars()// "^" // TRIM(STR( obj%degree ))
-  !!
+ans = obj%GetStringForUID()
 END PROCEDURE func_GetDisplayString
 
 !----------------------------------------------------------------------------

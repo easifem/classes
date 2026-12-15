@@ -16,10 +16,10 @@
 !
 
 MODULE Monomial1D_Class
+USE AbstractBasis_Class, ONLY: AbstractBasis1D_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractFunction_Class
-USE AbstractBasis_Class
 IMPLICIT NONE
 PRIVATE
 
