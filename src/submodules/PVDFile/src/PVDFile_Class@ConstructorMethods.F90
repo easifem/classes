@@ -39,7 +39,6 @@ IF (obj%isInitiated) THEN
   RETURN
 END IF
 
-! obj%dataFormat = Input(option=dataFormat, default=PVD_BINARY_APPENDED)
 ! obj%spacing = 1
 obj%attrNames = [String("part"), String("group"), String("timestep"), String("file")]
 

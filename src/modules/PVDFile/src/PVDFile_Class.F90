@@ -25,22 +25,6 @@ IMPLICIT NONE
 PRIVATE
 
 CHARACTER(*), PARAMETER :: modName = "PVDFile_Class"
-INTEGER(I4B), PARAMETER, PUBLIC :: PVD_ASCII = 1
-!! Data format code for ASCII data.
-INTEGER(I4B), PARAMETER, PUBLIC :: PVD_BINARY = 2
-!! Data format code for inline binary data.
-INTEGER(I4B), PARAMETER, PUBLIC :: PVD_APPENDED = 3
-!! Data format code for appended data.
-INTEGER(I4B), PARAMETER, PUBLIC :: PVD_RAW_APPENDED = 3
-!! Data format code for raw appended data. Same value as `PVD_APPENDED`.
-INTEGER(I4B), PARAMETER, PUBLIC :: PVD_BINARY_APPENDED = 4
-!! Data format code for base64 encoded appended data.
-CHARACTER(*), PARAMETER, DIMENSION(3) :: dataFormatName = &
-  & [ &
-  & "ascii   ", &
-  & "binary  ", &
-  & "appended" &
-  & ]
 PUBLIC :: PVDFile_
 PUBLIC :: PVDFilePointer_
 
@@ -78,12 +62,6 @@ PUBLIC :: PVDFilePointer_
 
 TYPE, EXTENDS(XMLFile_) :: PVDFile_
   PRIVATE
-  ! INTEGER(I4B) :: dataFormat = 0
-    !! `PVD_ASCII`
-    !! `PVD_BINARY`
-    !! `PVD_APPENDED`
-    !! `PVD_RAW_APPENDED`
-    !! `PVD_BINARY_APPENDED`
   INTEGER(I4B) :: indent = 0
     !! Number of spaces written before each tag.
     !! The write routines change it as they open and close tags.
@@ -159,9 +137,8 @@ END TYPE PVDFilePointer_
 ! On a big-endian machine, it raises an error.
 ! @endnote
 !
-! @note
-! The argument `dataFormat` is not used.
-! @endnote
+! Changes:
+!   - 2026-12-15: Removed the unused argument `dataFormat`
 !
 ! Examples
 !
@@ -170,7 +147,7 @@ END TYPE PVDFilePointer_
 ! See also: [[obj_WriteRootTag]], [[obj_Close]], [[obj_Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE InitiatePVDFile(obj, filename, mode, dataFormat)
+  MODULE SUBROUTINE InitiatePVDFile(obj, filename, mode)
     CLASS(PVDFile_), INTENT(INOUT) :: obj
     !! the PVD file object
     CHARACTER(*), INTENT(IN) :: filename
@@ -178,8 +155,6 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: mode
     !! access mode of `XMLFile_`: `"NEW"`, `"WRITE"` or `"OVERWRITE"`;
     !! default is `"NEW"`. `"READ"` fails, because the routine writes.
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: dataFormat
-    !! not used
   END SUBROUTINE InitiatePVDFile
 END INTERFACE
 
