@@ -40,9 +40,20 @@ CHARACTER(LEN=*), PARAMETER :: modName = "Monomial2D_Class"
 ! A new object has both powers equal to -1.
 ! Call `Initiate` to set the powers and names.
 !
+! @note
+! The derivative of a monomial has a coefficient, so this type cannot
+! hold it. To get the derivative as a function, assign the monomial to
+! a `Polynomial2D_` and call its `Grad` method.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-15: removed `Grad` and `.Grad.`, which lost the coefficient
+!
 ! Examples
 !
 ! - [test 1](|classes|Monomial2D/examples/Monomial2D_test_1.F90)
+! - [test 2](|classes|Monomial2D/examples/Grad_test_1.F90)
 !
 ! See also: [[Monomial2DPointer_]]
 
@@ -73,10 +84,6 @@ CONTAINS
     !! Evaluates the monomial at a point
   PROCEDURE, PUBLIC, PASS(obj) :: EvalGradient => func_EvalGradient
     !! Evaluates one partial derivative at a point
-  PROCEDURE, PUBLIC, PASS(obj) :: Grad => func_Grad
-    !! Returns the monomial with one power lowered by one
-  GENERIC, PUBLIC :: OPERATOR(.Grad.) => Grad
-    !! Operator form of `Grad`
   PROCEDURE, PUBLIC, PASS(obj) :: GetStringForUID => &
     & func_GetStringForUID
     !! Returns the string that identifies the monomial
@@ -461,42 +468,6 @@ INTERFACE
     REAL(DFP) :: ans
     !! value of the partial derivative at `(x, y)`
   END FUNCTION func_EvalGradient
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                            Grad@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-14
-! summary: Returns the monomial with one power lowered by one
-!
-! Returns a new monomial for the derivative direction `dim`.
-! If `dim` is 1, the power of the first variable drops by one.
-! For any other `dim`, the power of the second variable drops by one.
-! A power never goes below 0.
-!
-! @note
-! The factor from differentiation is not applied. The result has
-! coefficient 1, as every `Monomial2D_` does.
-! @endnote
-!
-! Examples
-!
-! - [test 1](|classes|Monomial2D/examples/Grad_test_1.F90)
-!
-! See also: [[func_EvalGradient]]
-
-INTERFACE
-  MODULE ELEMENTAL FUNCTION func_Grad(obj, dim) RESULT(ans)
-    CLASS(Monomial2D_), INTENT(IN) :: obj
-    !! the monomial
-    INTEGER(I4B), INTENT(IN) :: dim
-    !! direction of the derivative, 1 for the first variable, otherwise
-    !! the second
-    TYPE(Monomial2D_) :: ans
-    !! monomial with one power lowered, same variable names as `obj`
-  END FUNCTION func_Grad
 END INTERFACE
 
 !----------------------------------------------------------------------------
