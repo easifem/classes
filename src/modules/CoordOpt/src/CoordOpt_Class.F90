@@ -50,6 +50,7 @@ PUBLIC :: CoordOpt_, TypeCoordOpt, &
 ! Examples
 !
 ! - [test 1](|classes|CoordOpt/examples/ToNumber_test_1.F90)
+! - [test 2](|classes|CoordOpt/examples/ToNumber_test_2.F90)
 
 TYPE :: CoordOpt_
   INTEGER(I4B) :: oneD_H = 1
@@ -123,19 +124,20 @@ CONTAINS
 ! summary: Returns the integer ID of a coordinate system from its name
 !
 ! This function converts a name into the matching ID of `obj`.
-! It ignores the case of `name`.
+! It ignores the case of `name` and trailing blanks.
 !
-! The valid names are the component names of [[CoordOpt_]] in upper
-! case: `"ONED_H"`, `"ONED_V"`, `"TWOD"`, `"TWOD_AXISYM"`, `"THREED"`,
-! `"PLANESTRESS"`, `"PLANESTRAIN"`, `"CARTESIAN"`, `"CYLINDERICAL"`
+! The valid names are the names that [[GetCoordinateSystemName]]
+! returns: `"1D_H"`, `"1D_V"`, `"2D"`, `"AXISYM"`, `"3D"`,
+! `"PLANE_STRESS"`, `"PLANE_STRAIN"`, `"CARTESIAN"`, `"CYLINDRICAL"`
 ! and `"SPHERICAL"`.
-! If the name is not in this list, the function returns
-! `obj%cartesian`.
+! The function also accepts the component names of [[CoordOpt_]]:
+! `"ONED_H"`, `"ONED_V"`, `"TWOD"`, `"TWOD_AXISYM"`, `"THREED"`,
+! `"PLANESTRESS"`, `"PLANESTRAIN"` and `"CYLINDERICAL"`.
+! For any other name, the function returns `obj%default`, which is the
+! Cartesian system.
 !
-! @note
-! These names differ from the names used by
-! [[GetCoordinateSystemID]].
-! @endnote
+! Changes:
+!   - 2026-12-15: Accepts the names of [[GetCoordinateSystemName]]
 !
 ! Returns:
 !   ans : INTEGER(I4B) - ID of the coordinate system
@@ -143,8 +145,9 @@ CONTAINS
 ! Examples
 !
 ! - [test 1](|classes|CoordOpt/examples/ToNumber_test_1.F90)
+! - [test 2](|classes|CoordOpt/examples/ToNumber_test_2.F90)
 !
-! See also: [[GetCoordinateSystemID]]
+! See also: [[GetCoordinateSystemID]], [[GetCoordinateSystemName]]
 
 FUNCTION obj_ToNumber(obj, name) RESULT(ans)
   CLASS(CoordOpt_), INTENT(IN) :: obj
@@ -154,35 +157,41 @@ FUNCTION obj_ToNumber(obj, name) RESULT(ans)
   INTEGER(I4B) :: ans
   !! ID of the coordinate system
 
-  ! Internal variables
-  TYPE(String) :: astr
+  SELECT CASE (Uppercase(TRIM(name)))
+  CASE ("1D_H", "ONED_H")
+    ans = obj%oneD_H
 
-  ! main code
-  astr = Uppercase(name)
-  ans = obj%Cartesian
-  SELECT CASE (astr%chars())
-  CASE ("ONED_H")
-    ans = obj%OneD_H
-  CASE ("ONED_V")
-    ans = obj%OneD_V
-  CASE ("TWOD")
-    ans = obj%TwoD
-  CASE ("TWOD_AXISYM")
-    ans = obj%TwoD_Axisym
-  CASE ("THREED")
-    ans = obj%ThreeD
-  CASE ("PLANESTRESS")
-    ans = obj%PlaneStress
-  CASE ("PLANESTRAIN")
-    ans = obj%PlaneStrain
+  CASE ("1D_V", "ONED_V")
+    ans = obj%oneD_V
+
+  CASE ("2D", "TWOD")
+    ans = obj%twoD
+
+  CASE ("AXISYM", "TWOD_AXISYM")
+    ans = obj%twoD_Axisym
+
+  CASE ("3D", "THREED")
+    ans = obj%threeD
+
+  CASE ("PLANE_STRESS", "PLANESTRESS")
+    ans = obj%planeStress
+
+  CASE ("PLANE_STRAIN", "PLANESTRAIN")
+    ans = obj%planeStrain
+
   CASE ("CARTESIAN")
-    ans = obj%Cartesian
-  CASE ("CYLINDERICAL")
-    ans = obj%Cylinderical
+    ans = obj%cartesian
+
+  CASE ("CYLINDRICAL", "CYLINDERICAL")
+    ans = obj%cylinderical
+
   CASE ("SPHERICAL")
-    ans = obj%Spherical
+    ans = obj%spherical
+
+  CASE DEFAULT
+    ans = obj%default
+
   END SELECT
-  astr = ""
 END FUNCTION obj_ToNumber
 
 !----------------------------------------------------------------------------
@@ -366,16 +375,20 @@ END FUNCTION GetCoordinateSystemName
 ! This function converts a coordinate system name into its integer ID.
 ! The ID is one of the components of [[CoordOpt_]].
 !
+! It calls the `ToNumber` method of [[TypeCoordOpt]], so both accept the
+! same names.
+! It ignores the case of `name` and trailing blanks.
+!
 ! The valid names are `"1D_H"`, `"1D_V"`, `"2D"`, `"AXISYM"`,
 ! `"PLANE_STRAIN"`, `"PLANE_STRESS"`, `"3D"`, `"CARTESIAN"`,
 ! `"CYLINDRICAL"` and `"SPHERICAL"`.
-! If the name is not in this list, the function returns
-! `TypeCoordOpt%default`, which is the ID of the Cartesian system.
+! The component names of [[CoordOpt_]], such as `"TWOD"`, are also
+! valid.
+! For any other name, the function returns `TypeCoordOpt%default`, which
+! is the ID of the Cartesian system.
 !
-! @note
-! The comparison is case sensitive, so use upper case names.
-! The function ignores trailing blanks.
-! @endnote
+! Changes:
+!   - 2026-12-15: Ignores the case, and accepts the component names
 !
 ! Returns:
 !   ans : INTEGER(I4B) - ID of the coordinate system
@@ -383,8 +396,9 @@ END FUNCTION GetCoordinateSystemName
 ! Examples
 !
 ! - [test 1](|classes|CoordOpt/examples/GetCoordinateSystemID_test_1.F90)
+! - [test 2](|classes|CoordOpt/examples/GetCoordinateSystemID_test_2.F90)
 !
-! See also: [[GetCoordinateSystemName]]
+! See also: [[GetCoordinateSystemName]], [[CoordOpt_:ToNumber]]
 
 FUNCTION GetCoordinateSystemID(name) RESULT(Ans)
   CHARACTER(*), INTENT(IN) :: name
@@ -392,41 +406,7 @@ FUNCTION GetCoordinateSystemID(name) RESULT(Ans)
   INTEGER(I4B) :: ans
   !! ID of the coordinate system
 
-  SELECT CASE (TRIM(name))
-  CASE ("1D_H")
-    ans = TypeCoordOpt%oneD_H
-
-  CASE ("1D_V")
-    ans = TypeCoordOpt%oneD_V
-
-  CASE ("2D")
-    ans = TypeCoordOpt%twoD
-
-  CASE ("AXISYM")
-    ans = TypeCoordOpt%twoD_Axisym
-
-  CASE ("PLANE_STRAIN")
-    ans = TypeCoordOpt%planeStrain
-
-  CASE ("PLANE_STRESS")
-    ans = TypeCoordOpt%planeStress
-
-  CASE ("3D")
-    ans = TypeCoordOpt%threeD
-
-  CASE ("CARTESIAN")
-    ans = TypeCoordOpt%cartesian
-
-  CASE ("CYLINDRICAL")
-    ans = TypeCoordOpt%cylinderical
-
-  CASE ("SPHERICAL")
-    ans = TypeCoordOpt%spherical
-
-  CASE DEFAULT
-    ans = TypeCoordOpt%default
-
-  END SELECT
+  ans = TypeCoordOpt%ToNumber(name)
 END FUNCTION GetCoordinateSystemID
 
 !----------------------------------------------------------------------------
