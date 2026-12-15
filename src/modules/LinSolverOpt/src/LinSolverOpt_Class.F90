@@ -21,25 +21,38 @@
 !
 ! Defines `LinSolverOpt_`, which stores the engine, solver,
 ! preconditioner and stopping rules of a linear solver. It also defines
-! the constant `TypeLinSolverOpt` with the default options.
+! the constant `TypeLinSolverOpt` with the default options, and the
+! scaling codes `scale_none`, `scale_jacobi` and `scale_symm_diag`.
+!
+! Changes:
+!   - 2026-12-15: The scaling codes are constants of the module
 
 MODULE LinSolverOpt_Class
+USE BaseType, ONLY: TypeConvergenceOpt
+USE BaseType, ONLY: TypePrecondOpt
+USE BaseType, ONLY: TypeSolverNameOpt
 USE ExceptionHandler_Class, ONLY: e
-USE BaseType, ONLY: TypePrecondOpt, TypeConvergenceOpt, TypeSolverNameOpt
-USE TxtFile_Class, ONLY: TxtFile_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE tomlf, ONLY: toml_table
-USE GlobalData, ONLY: DFP, I4B, LGT, &
-                      LIS_CG, NO_PRECONDITION, PRECOND_NONE, &
-                      convergenceInRes, relativeConvergence, &
-                      LIS_SOR
+USE TxtFile_Class, ONLY: TxtFile_
 
 IMPLICIT NONE
 
 PRIVATE
 
 PUBLIC :: LinSolverOpt_, TypeLinSolverOpt
+PUBLIC :: scale_none, scale_jacobi, scale_symm_diag
 
 CHARACTER(*), PARAMETER :: modName = "LinSolverOpt_Class"
+
+INTEGER(I4B), PARAMETER :: scale_none = 0
+!! no diagonal scaling
+INTEGER(I4B), PARAMETER :: scale_jacobi = 1
+!! Jacobi scaling
+INTEGER(I4B), PARAMETER :: scale_symm_diag = 2
+!! symmetric diagonal scaling
 
 !----------------------------------------------------------------------------
 !                                                              LinSolverOpt_
@@ -57,12 +70,13 @@ CHARACTER(*), PARAMETER :: modName = "LinSolverOpt_Class"
 !
 ! The components are in these groups.
 !
-! - Names as text, with the suffix `_char`, and as integer codes.
+! - The engine as text, and the solver and preconditioner as integer
+!   codes.
 ! - Stopping rules: `maxIter`, `rtol`, `atol`, `convergenceIn`,
 !   `convergenceType` and `relativeToRHS`.
 ! - Solver parameters, such as `krylovSubspaceSize` and `bicgstab_ell`.
-! - Scaling options `scale_none`, `scale_jacobi` and `scale_symm_diag`,
-!   and the active choice `scale`.
+! - The scaling option `scale`. Its value is one of the module constants
+!   `scale_none`, `scale_jacobi` and `scale_symm_diag`.
 ! - Preconditioner parameters, named after the preconditioner, such as
 !   `ilu_*`, `hybrid_*`, `is_*`, `sainv_*`, `saamg_*`, `iluc_*`
 !   and `adds`.
@@ -73,6 +87,8 @@ CHARACTER(*), PARAMETER :: modName = "LinSolverOpt_Class"
 !
 ! Changes:
 !   - 2026-12-15: Real defaults have full `DFP` precision
+!   - 2026-12-15: Removed the text components with the suffix `_char`
+!   - 2026-12-15: Moved the scaling codes to module constants
 !
 ! Examples
 !
@@ -94,20 +110,6 @@ TYPE :: LinSolverOpt_
 
   CHARACTER(128) :: engine = "NATIVE_SERIAL"
   !! name of the engine, for example `"NATIVE_SERIAL"`
-  CHARACTER(128) :: solverName_char = "CG"
-  !! `solverName` as string
-  CHARACTER(128) :: preconditionOption_char = "NO"
-  !! precondition option as string
-  CHARACTER(128) :: p_name_char = "NONE"
-  !! precondition name as string
-  CHARACTER(128) :: convergenceIn_char = "RESIDUAL"
-  !! convergence in residual or solution as string
-  CHARACTER(128) :: convergenceType_char = "RELATIVE"
-  !! convergence type as string
-  CHARACTER(128) :: scale_char = "NONE"
-  !! scaling option as string
-  CHARACTER(128) :: hybrid_i_char = "SOR"
-  !! hybrid solver as string
 
   INTEGER(I4B) :: solverName = TypeSolverNameOpt%cg
   !! solver name as integer code
@@ -136,13 +138,7 @@ TYPE :: LinSolverOpt_
   !! size of the Krylov subspace
   INTEGER(I4B) :: bicgstab_ell = 2
   !! parameter `l` of the BiCGSTAB(l) solver
-  INTEGER(I4B) :: scale_none = 0
-  !! no diagonal scaling
-  INTEGER(I4B) :: scale_jacobi = 1
-  !! Jacobi scaling
-  INTEGER(I4B) :: scale_symm_diag = 2
-  !! symmetric diagonal scaling
-  INTEGER(I4B) :: scale = 0
+  INTEGER(I4B) :: scale = scale_none
   !! scaling option: `scale_none`, `scale_jacobi` or `scale_symm_diag`
   INTEGER(I4B) :: ilu_lfil = 5
   !! ILU parameter `lfil` of Sparsekit
@@ -1099,9 +1095,11 @@ END INTERFACE
 ! Returns the code of the diagonal scaling called `name`.
 ! The comparison ignores case.
 !
-! - `"JACOBI"` gives `obj%scale_jacobi`.
-! - `"SYMDIAG"` gives `obj%scale_symm_diag`.
-! - Any other name gives `obj%scale_none`.
+! - `"JACOBI"` gives `scale_jacobi`.
+! - `"SYMDIAG"` gives `scale_symm_diag`.
+! - Any other name gives `scale_none`.
+!
+! These codes are constants of this module.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - scaling code
@@ -2177,9 +2175,8 @@ END INTERFACE
 ! Give either `afile` or `filename`.
 ! @endnote
 !
-! @note
-! The routine does not use `printToml`.
-! @endnote
+! Changes:
+!   - 2026-12-15: Removed the unused argument `printToml`
 !
 ! Examples
 !
@@ -2193,8 +2190,7 @@ END INTERFACE
 ! See also: [[LinSolverOpt_:ImportFromToml1]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename, &
-                                        printToml)
+  MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename)
     CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
     !! linear solver options
     CHARACTER(*), INTENT(IN) :: tomlName
@@ -2203,8 +2199,6 @@ INTERFACE
     !! text file that holds the TOML data
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the TOML file, used when `afile` is not given
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

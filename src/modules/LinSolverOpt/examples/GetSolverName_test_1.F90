@@ -13,6 +13,7 @@ USE BaseType, ONLY: TypeSolverNameOpt
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE LinSolverOpt_Class, ONLY: LinSolverOpt_
+USE LinSolverOpt_Class, ONLY: scale_jacobi
 USE LinSolverOpt_Class, ONLY: TypeLinSolverOpt
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
@@ -43,7 +44,7 @@ BLOCK
     preconditionOption=TypePrecondOpt%right, &
     p_name=TypePrecondOpt%jacobi, maxIter=321, krylovSubspaceSize=40, &
     bicgstab_ell=6, sor_omega=1.3_DFP, &
-    scale=TypeLinSolverOpt%scale_jacobi, rtol=1.0E-7_DFP, &
+    scale=scale_jacobi, rtol=1.0E-7_DFP, &
     initx_zeros=.FALSE., relativeToRHS=.TRUE.)
 
   CALL OK(obj%GetSolverName() .EQ. TypeSolverNameOpt%bicgstabl, &
@@ -56,7 +57,7 @@ BLOCK
   CALL OK(obj%GetKrylovSubspaceSize() .EQ. 40, "GetKrylovSubspaceSize")
   CALL OK(obj%GetBicgstabEll() .EQ. 6, "GetBicgstabEll")
   CALL OK(ABS(obj%GetSorOmega() - 1.3_DFP) .LT. tol, "GetSorOmega")
-  CALL OK(obj%GetScale() .EQ. TypeLinSolverOpt%scale_jacobi, "GetScale")
+  CALL OK(obj%GetScale() .EQ. scale_jacobi, "GetScale")
   CALL OK(ABS(obj%GetRelativeTolerance() - 1.0E-7_DFP) .LT. tol, &
           "GetRelativeTolerance")
   CALL OK(.NOT. obj%GetInitxZeros(), "GetInitxZeros")

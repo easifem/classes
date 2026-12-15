@@ -396,13 +396,13 @@ astr = UpperCase(name)
 
 SELECT CASE (astr)
 CASE ("JACOBI")
-  ans = obj%scale_jacobi
+  ans = scale_jacobi
 
 CASE ("SYMDIAG")
-  ans = obj%scale_symm_diag
+  ans = scale_symm_diag
 
 CASE default
-  ans = obj%scale_none
+  ans = scale_none
 
 END SELECT
 
