@@ -269,9 +269,19 @@ END INTERFACE HDF5ReadVector
 ! and the dataset does not exist, the routine raises an error.
 ! @endnote
 !
+! @note
+! In DEBUG mode, the routine raises an error if the dataset exists and
+! the type of `VALUE` is not supported. This error does not depend on
+! `check`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: Raises an error for an unsupported type in DEBUG mode
+!
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/HDF5ReadScalar_test_1.F90)
+! - [test 2](|classes|HDF5File/examples/HDF5ReadScalar_test_2.F90)
 !
 ! See also: [[HDF5GetEntities]], [[HDF5ReadRealVector]]
 

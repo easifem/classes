@@ -262,6 +262,12 @@ MODULE PROCEDURE HDF5ReadScalar
     TYPE IS (CHARACTER(LEN=*))
       CALL hdf5%READ(astr, VALUE)
 
+    CLASS DEFAULT
+#ifdef DEBUG_VER
+      CALL AssertError1(math%no, myName, &
+        'unsupported type of VALUE for ' // astr)
+#endif
+
     END SELECT
   END IF
 
