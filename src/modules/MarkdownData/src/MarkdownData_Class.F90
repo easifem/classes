@@ -92,13 +92,17 @@ END TYPE MarkdownDataPointer_
 ! First it prints `msg`.
 ! Then it prints the frontmatter and the content, each with a label.
 !
+! Changes:
+!   - 2026-12-15: `obj` is now `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|MarkdownData/examples/Display_test_1.F90)
+! - [test 2](|classes|MarkdownData/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(MarkdownData_), INTENT(INOUT) :: obj
+    CLASS(MarkdownData_), INTENT(IN) :: obj
     !! the markdown data to display
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the data
