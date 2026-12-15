@@ -58,17 +58,21 @@ INTEGER(I4B) :: ierr
 ! The object holds the version, the file type and the data size of a
 ! msh4 file.
 ! Call `READ` to fill it from a file.
-! Before that, it holds the defaults shown in the declarations.
+! Before that, it describes an ASCII file of version 4.1 with data size 8.
+!
+! Changes:
+!   - 2026-12-15: All defaults describe the format `4.1 0 8`
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/Read_mshFormat_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/Write_mshFormat_test_2.F90)
 !
 ! See also: [[mshFormat_:READ]], [[mshFormat_:WRITE]]
 
 TYPE :: mshFormat_
   PRIVATE
-  REAL(DFP) :: version = 0.0_DFP
+  REAL(DFP) :: version = 4.1_DFP
   !! version of the file, for example 4.1; set by `READ`
   INTEGER(I4B) :: majorVersion = 4_I4B
   !! integer part of `version`; set by `READ`
@@ -76,9 +80,9 @@ TYPE :: mshFormat_
   !! integer after the dot of the version; set by `READ`
   INTEGER(I4B) :: fileType = 0
   !! file type, 0 for ASCII and 1 for binary
-  INTEGER(I4B) :: dataSize = 0
+  INTEGER(I4B) :: dataSize = 8
   !! size of a floating point number in bytes, for example 8
-  LOGICAL(LGT) :: isASCII = .FALSE.
+  LOGICAL(LGT) :: isASCII = .TRUE.
   !! true if the file type is not binary; set by `READ`
   CHARACTER(10) :: MeshFormat = "4.1 0 8"
   !! the format line as text, for example `4.1 0 8`
@@ -173,7 +177,10 @@ PUBLIC :: Display
 ! summary: Returns the version of the msh format.
 !
 ! Returns the version as a real number, for example `4.1`.
-! A new object has the value `0.0` until `READ` sets it.
+! A new object has the value `4.1` until `READ` sets it.
+!
+! Changes:
+!   - 2026-12-15: A new object returns `4.1`, it was `0.0`
 !
 ! Returns:
 !   Ans : REAL(DFP) - version, as `majorVersion.minorVersion`
@@ -290,7 +297,10 @@ END INTERFACE
 !
 ! This is the size of a floating-point number in the file.
 ! Gmsh writes `8` for double precision.
-! A new object has the value `0` until `READ` sets it.
+! A new object has the value `8` until `READ` sets it.
+!
+! Changes:
+!   - 2026-12-15: A new object returns `8`, it was `0`
 !
 ! Returns:
 !   Ans : INTEGER(I4B) - data size in bytes
@@ -404,6 +414,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/Write_mshFormat_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/Write_mshFormat_test_2.F90)
 !
 ! See also: [[mshFormat_:READ]]
 
