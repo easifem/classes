@@ -77,7 +77,8 @@ PUBLIC :: AbstractFileDeallocate
 !
 ! In a debug build, some Set methods raise an error for an open file.
 ! These are the methods for the path, name, extension, read status,
-! and write status.
+! and write status. The method for the end of file status raises an
+! error for a closed file.
 !
 ! The type has no initialization method of its own. Extended types
 ! set the components with the Set methods, often in `Initiate`.
@@ -338,14 +339,18 @@ END INTERFACE
 ! Sets the end of file status of `obj` to `STAT`.
 ! The file itself is not changed.
 !
+! Open the file before you call this routine. In a debug build, the
+! routine raises an error if the file is not open.
+!
 ! Changes:
 !   - 2026-10-27: renamed the procedures to the `obj_` prefix
+!   - 2026-12-15: debug builds raise an error for a closed file
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractFile/examples/SetEOFStat_test_1.F90)
 !
-! See also: [[obj_IsEOF]]
+! See also: [[obj_IsEOF]], [[obj_IsOpen]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetEOFStat(obj, STAT)

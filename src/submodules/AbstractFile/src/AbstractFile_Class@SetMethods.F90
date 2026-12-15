@@ -122,6 +122,11 @@ MODULE PROCEDURE obj_SetEOFStat
                           '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+  CALL AssertError1(obj%openstat, myName, &
+                    "cannot change end of file status of a closed file.")
+#endif
+
   obj%EOFstat = STAT
 
 #ifdef DEBUG_VER
