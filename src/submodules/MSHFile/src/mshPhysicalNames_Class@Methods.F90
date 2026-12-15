@@ -318,77 +318,21 @@ END PROCEDURE pn_Display
 
 MODULE PROCEDURE pn_getTotalPhysicalEntities
 INTEGER(I4B) :: ii
-!> main
-IF (.NOT. PRESENT(dim)) THEN
-  IF (ALLOCATED(obj%NSD)) THEN
-    ans = SIZE(obj%NSD)
+
+ans = 0
+IF (ALLOCATED(obj%NSD)) THEN
+  IF (PRESENT(dim)) THEN
+    DO ii = 1, SIZE(dim)
+      ! A file can hold groups with a wrong dimension; do not count them
+      IF (DIM(ii) .GE. 0 .AND. DIM(ii) .LE. 3) THEN
+        ans = ans + COUNT(obj%NSD .EQ. DIM(ii))
+      END IF
+    END DO
   ELSE
-    ans = 0
+    ans = SIZE(obj%NSD)
   END IF
-ELSE
-  ans = 0
-  DO ii = 1, SIZE(dim)
-    SELECT CASE (DIM(ii))
-    CASE (0)
-      ans = ans + getTotalPhysicalPoints(obj)
-    CASE (1)
-      ans = ans + getTotalPhysicalCurves(obj)
-    CASE (2)
-      ans = ans + getTotalPhysicalSurfaces(obj)
-    CASE (3)
-      ans = ans + getTotalPhysicalVolumes(obj)
-    END SELECT
-  END DO
 END IF
 END PROCEDURE pn_getTotalPhysicalEntities
-
-!----------------------------------------------------------------------------
-!                                                    getTotalPhysicalPoints
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getTotalPhysicalPoints
-IF (ALLOCATED(obj%NSD)) THEN
-  ans = COUNT(obj%NSD .EQ. 0)
-ELSE
-  ans = 0
-END IF
-END PROCEDURE getTotalPhysicalPoints
-
-!----------------------------------------------------------------------------
-!                                                     getTotalPhysicalCurves
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getTotalPhysicalCurves
-IF (ALLOCATED(obj%NSD)) THEN
-  ans = COUNT(obj%NSD .EQ. 1)
-ELSE
-  ans = 0
-END IF
-END PROCEDURE getTotalPhysicalCurves
-
-!----------------------------------------------------------------------------
-!                                                  getTotalPhysicalSurfaces
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getTotalPhysicalSurfaces
-IF (ALLOCATED(obj%NSD)) THEN
-  ans = COUNT(obj%NSD .EQ. 2)
-ELSE
-  ans = 0
-END IF
-END PROCEDURE getTotalPhysicalSurfaces
-
-!----------------------------------------------------------------------------
-!                                                    getTotalPhysicalVolumes
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getTotalPhysicalVolumes
-IF (ALLOCATED(obj%NSD)) THEN
-  ans = COUNT(obj%NSD .EQ. 3)
-ELSE
-  ans = 0
-END IF
-END PROCEDURE getTotalPhysicalVolumes
 
 !----------------------------------------------------------------------------
 !                                                                 getIndex
@@ -435,11 +379,12 @@ MODULE PROCEDURE pn_getIndex_c
 INTEGER(I4B) :: k
 ans = 0
 IF (ALLOCATED(obj%NSD)) THEN
-  DO k = 1, SIZE(obj%NSD)
+  groupLoop: DO k = 1, SIZE(obj%NSD)
     IF (obj%NSD(k) .EQ. dim .AND. obj%Tag(k) .EQ. Tag) THEN
       ans = k
+      EXIT groupLoop
     END IF
-  END DO
+  END DO groupLoop
 END IF
 END PROCEDURE pn_getIndex_c
 
@@ -485,19 +430,16 @@ END PROCEDURE pn_getIndex_e
 
 MODULE PROCEDURE pn_getPhysicalNames
 INTEGER(I4B) :: ii, tSize
+INTEGER(I4B), ALLOCATABLE :: indx(:)
+
 IF (PRESENT(dim)) THEN
-  SELECT CASE (dim)
-  CASE (0)
-    ans = getPhysicalPointNames(obj)
-  CASE (1)
-    ans = getPhysicalCurveNames(obj)
-  CASE (2)
-    ans = getPhysicalSurfaceNames(obj)
-  CASE (3)
-    ans = getPhysicalVolumeNames(obj)
-  CASE DEFAULT
-    ALLOCATE (ans(0))
-  END SELECT
+  ! indx is empty if obj holds no data or dim is not in 0 to 3
+  indx = pn_getIndex_d(obj=obj, dim=dim)
+  tSize = SIZE(indx)
+  ALLOCATE (ans(tSize))
+  DO ii = 1, tSize
+    ans(ii) = TRIM(obj%physicalName(indx(ii)))
+  END DO
 ELSE
   tSize = 0
   IF (ALLOCATED(obj%physicalName)) tSize = SIZE(obj%physicalName)
@@ -509,204 +451,27 @@ END IF
 END PROCEDURE pn_getPhysicalNames
 
 !----------------------------------------------------------------------------
-!                                                          PhysicalPointNames
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalPointNames
-INTEGER(I4B) :: tPoints, i, k
-!> main
-tPoints = getTotalPhysicalPoints(obj)
-ALLOCATE (ans(tPoints))
-IF (tPoints .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. 0) THEN
-      i = i + 1
-      ans(i) = TRIM(obj%PhysicalName(k))
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalPointNames
-
-!----------------------------------------------------------------------------
-!                                                          PhysicalCurveNames
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalCurveNames
-INTEGER(I4B) :: tLines, i, k
-!> main
-tLines = getTotalPhysicalCurves(obj)
-ALLOCATE (ans(tLines))
-IF (tLines .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. 1) THEN
-      i = i + 1
-      ans(i) = TRIM(obj%PhysicalName(k))
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalCurveNames
-
-!----------------------------------------------------------------------------
-!                                                       PhysicalSurfaceNames
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalSurfaceNames
-! Define internal variables
-INTEGER(I4B) :: tSurfaces, i, k
-!> main
-tSurfaces = getTotalPhysicalSurfaces(obj)
-ALLOCATE (ans(tSurfaces))
-IF (tSurfaces .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. 2) THEN
-      i = i + 1
-      ans(i) = TRIM(obj%PhysicalName(k))
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalSurfaceNames
-
-!----------------------------------------------------------------------------
-!                                                       PhysicalVolumeNames
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalVolumeNames
-! Define internal variables
-INTEGER(I4B) :: tVolumes, i, k
-
-tVolumes = getTotalPhysicalVolumes(obj)
-ALLOCATE (ans(tVolumes))
-
-IF (tVolumes .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. 3) THEN
-      i = i + 1
-      ans(i) = TRIM(obj%PhysicalName(k))
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalVolumeNames
-
-!----------------------------------------------------------------------------
 !                                                            getPhysicalTags
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE pn_getPhysicalTags
+INTEGER(I4B) :: ii, tSize
+INTEGER(I4B), ALLOCATABLE :: indx(:)
+
 IF (PRESENT(dim)) THEN
-  SELECT CASE (dim)
-  CASE (0)
-    ans = getPhysicalPointTags(obj)
-  CASE (1)
-    ans = getPhysicalCurveTags(obj)
-  CASE (2)
-    ans = getPhysicalSurfaceTags(obj)
-  CASE (3)
-    ans = getPhysicalVolumeTags(obj)
-  CASE DEFAULT
-    ALLOCATE (ans(0))
-  END SELECT
+  ! indx is empty if obj holds no data or dim is not in 0 to 3
+  indx = pn_getIndex_d(obj=obj, dim=dim)
+  tSize = SIZE(indx)
+  ALLOCATE (ans(tSize))
+  DO ii = 1, tSize
+    ans(ii) = obj%Tag(indx(ii))
+  END DO
 ELSE IF (ALLOCATED(obj%Tag)) THEN
   ans = obj%Tag
 ELSE
   ALLOCATE (ans(0))
 END IF
 END PROCEDURE pn_getPhysicalTags
-
-!----------------------------------------------------------------------------
-!                                                      getPhysicalPointTags
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalPointTags
-! Define internal variables
-INTEGER(I4B) :: tSize, i, k
-INTEGER(I4B), PARAMETER :: dim = 0
-
-tSize = getTotalPhysicalPoints(obj)
-ALLOCATE (ans(tSize))
-
-IF (tSize .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. dim) THEN
-      i = i + 1
-      ans(i) = obj%Tag(k)
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalPointTags
-
-!----------------------------------------------------------------------------
-!                                                       getPhysicalCurveTag
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalCurveTags
-! Define internal variables
-INTEGER(I4B) :: tSize, i, k
-INTEGER(I4B), PARAMETER :: dim = 1
-
-tSize = getTotalPhysicalCurves(obj)
-ALLOCATE (ans(tSize))
-
-IF (tSize .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. dim) THEN
-      i = i + 1
-      ans(i) = obj%Tag(k)
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalCurveTags
-
-!----------------------------------------------------------------------------
-!                                                      getPhysicalSurfaceTag
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalSurfaceTags
-! Define internal variables
-INTEGER(I4B) :: tSize, i, k
-INTEGER(I4B), PARAMETER :: dim = 2
-
-tSize = getTotalPhysicalSurfaces(obj)
-ALLOCATE (ans(tSize))
-
-IF (tSize .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. dim) THEN
-      i = i + 1
-      ans(i) = obj%Tag(k)
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalSurfaceTags
-
-!----------------------------------------------------------------------------
-!                                                       getPhysicalVolumeTag
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalVolumeTags
-! Define internal variables
-INTEGER(I4B) :: tSize, i, k
-INTEGER(I4B), PARAMETER :: dim = 3
-
-tSize = getTotalPhysicalVolumes(obj)
-ALLOCATE (ans(tSize))
-
-IF (tSize .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. dim) THEN
-      i = i + 1
-      ans(i) = obj%Tag(k)
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalVolumeTags
 
 !----------------------------------------------------------------------------
 !                                                                 WhoAmI

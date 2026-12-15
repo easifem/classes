@@ -111,30 +111,6 @@ END TYPE mshPhysicalNames_
 PUBLIC :: mshPhysicalNames_
 
 !----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
-TYPE(mshPhysicalNames_), PARAMETER, PUBLIC :: &
-  & TypeMSHPhysicalNames = &
-  & mshPhysicalNames_( &
-  & NSD=NULL(), &
-  & Tag=NULL(), &
-  & numElements=NULL(), &
-  & numNodes=NULL(), &
-  & PhysicalName=NULL(), &
-  & Entities=NULL())
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
-TYPE :: mshPhysicalNamesPointer_
-  CLASS(mshPhysicalNames_), POINTER :: ptr => NULL()
-END TYPE mshPhysicalNamesPointer_
-
-PUBLIC :: mshPhysicalNamesPointer_
-
-!----------------------------------------------------------------------------
 !                                                                      Final
 !----------------------------------------------------------------------------
 
@@ -369,8 +345,8 @@ PUBLIC :: Display
 !
 ! - [test 1](|classes|MSHFile/examples/getTotalPhysicalEntities_test_1.F90)
 !
-! See also: [[mshPhysicalNames_:getTotalPhysicalPoints]],
-! [[mshPhysicalNames_:getTotalPhysicalCurves]]
+! See also: [[mshPhysicalNames_:getPhysicalNames]],
+! [[mshPhysicalNames_:getPhysicalTags]]
 
 INTERFACE
   MODULE PURE FUNCTION pn_getTotalPhysicalEntities(obj, dim) RESULT(ans)
@@ -381,96 +357,6 @@ INTERFACE
     INTEGER(I4B) :: ans
     !! number of physical groups
   END FUNCTION pn_getTotalPhysicalEntities
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                     getTotalPhysicalPoints
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-10
-! summary: Returns the number of physical points
-!
-! A physical point is a physical group with `NSD` equal to 0.
-! The function returns 0 if `obj` holds no data.
-!
-! See also: [[mshPhysicalNames_:getTotalPhysicalEntities]]
-
-INTERFACE
-  MODULE PURE FUNCTION getTotalPhysicalPoints(obj) RESULT(ans)
-    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
-    INTEGER(I4B) :: ans
-  END FUNCTION getTotalPhysicalPoints
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                     getTotalPhysicalCurves
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-10
-! summary: Returns the number of physical curves
-!
-! A physical curve is a physical group with `NSD` equal to 1.
-! The function returns 0 if `obj` holds no data.
-!
-! See also: [[mshPhysicalNames_:getTotalPhysicalEntities]]
-
-INTERFACE
-  MODULE PURE FUNCTION getTotalPhysicalCurves(obj) RESULT(ans)
-    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
-    INTEGER(I4B) :: ans
-  END FUNCTION getTotalPhysicalCurves
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                  getTotalPhysicalSurfaces
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-10
-! summary: Returns the number of physical surfaces
-!
-! A physical surface is a physical group with `NSD` equal to 2.
-! The function returns 0 if `obj` holds no data.
-!
-! Returns:
-!   ans : INTEGER(I4B) - number of physical surfaces
-!
-! See also: [[mshPhysicalNames_:getTotalPhysicalEntities]]
-
-INTERFACE
-  MODULE PURE FUNCTION getTotalPhysicalSurfaces(obj) RESULT(ans)
-    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
-    !! the physical names
-    INTEGER(I4B) :: ans
-    !! number of physical surfaces
-  END FUNCTION getTotalPhysicalSurfaces
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                   getTotalPhysicalVolumes
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-10
-! summary: Returns the number of physical volumes
-!
-! A physical volume is a physical group with `NSD` equal to 3.
-! The function returns 0 if `obj` holds no data.
-!
-! Returns:
-!   ans : INTEGER(I4B) - number of physical volumes
-!
-! See also: [[mshPhysicalNames_:getTotalPhysicalEntities]]
-
-INTERFACE
-  MODULE PURE FUNCTION getTotalPhysicalVolumes(obj) RESULT(ans)
-    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
-    !! the physical names
-    INTEGER(I4B) :: ans
-    !! number of physical volumes
-  END FUNCTION getTotalPhysicalVolumes
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -547,7 +433,7 @@ END INTERFACE
 !
 ! The index is the position of the group in the arrays of `obj`.
 ! The group must match both `dim` and `tag`.
-! If several groups match, the function returns the last one.
+! If several groups match, the function returns the first one.
 ! It returns 0 if no group matches or if `obj` holds no data.
 !
 ! The values of `dim` are:
@@ -559,6 +445,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: Returns 0 if `obj` holds no data
+!   - 2026-12-15: Returns the first match, it was the last one
 !
 ! Returns:
 !   ans : INTEGER(I4B) - index of the group, or 0
@@ -567,6 +454,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|MSHFile/examples/mshPhysicalNamesGetIndex_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/mshPhysicalNamesGetIndex_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/mshPhysicalNamesGetIndex_test_3.F90)
 !
 ! See also: [[mshPhysicalNames_:getIndex]]
 
@@ -632,6 +520,7 @@ END INTERFACE
 !
 ! Entry `i` of the result is the index of the group with dimension `dim`
 ! and tag `tag(i)`.
+! If several groups match, it is the index of the first one.
 ! It is 0 if no group matches.
 ! All entries are 0 if `obj` holds no data.
 !
@@ -644,6 +533,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: Returns zeros if `obj` holds no data
+!   - 2026-12-15: Returns the first match, it was the last one
 !
 ! Returns:
 !   ans : INTEGER(I4B) - one index per tag, `SIZE(tag)` entries
@@ -652,6 +542,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|MSHFile/examples/mshPhysicalNamesGetIndex_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/mshPhysicalNamesGetIndex_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/mshPhysicalNamesGetIndex_test_3.F90)
 !
 ! See also: [[mshPhysicalNames_:getIndex]]
 
@@ -698,8 +589,8 @@ END INTERFACE
 ! - [test 2](|classes|MSHFile/examples/getPhysicalNames_test_2.F90)
 ! - [test 3](|classes|MSHFile/examples/getPhysicalNames_test_3.F90)
 !
-! See also: [[mshPhysicalNames_:getPhysicalPointNames]],
-! [[mshPhysicalNames_:getPhysicalCurveNames]]
+! See also: [[mshPhysicalNames_:getPhysicalTags]],
+! [[mshPhysicalNames_:getIndex]]
 
 INTERFACE
   MODULE PURE FUNCTION pn_getPhysicalNames(obj, dim) RESULT(ans)
@@ -710,106 +601,6 @@ INTERFACE
     TYPE(String), ALLOCATABLE :: ans(:)
     !! names of the groups
   END FUNCTION pn_getPhysicalNames
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                      getPhysicalPointNames
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-10
-! summary: Returns the names of the physical points
-!
-! A physical point is a physical group with `NSD` equal to 0.
-! The result is empty if there is no physical point.
-!
-! Returns:
-!   ans : TYPE(String) - allocatable vector of names
-!
-! See also: [[mshPhysicalNames_:getPhysicalNames]]
-
-INTERFACE
-  MODULE PURE FUNCTION getPhysicalPointNames(obj) RESULT(ans)
-    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
-    !! the physical names
-    TYPE(String), ALLOCATABLE :: ans(:)
-    !! names of the physical points
-  END FUNCTION getPhysicalPointNames
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                      getPhysicalCurveNames
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-10
-! summary: Returns the names of the physical curves
-!
-! A physical curve is a physical group with `NSD` equal to 1.
-! The result is empty if there is no physical curve.
-!
-! Returns:
-!   ans : TYPE(String) - allocatable vector of names
-!
-! See also: [[mshPhysicalNames_:getPhysicalNames]]
-
-INTERFACE
-  MODULE PURE FUNCTION getPhysicalCurveNames(obj) RESULT(ans)
-    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
-    !! the physical names
-    TYPE(String), ALLOCATABLE :: ans(:)
-    !! names of the physical curves
-  END FUNCTION getPhysicalCurveNames
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                    getPhysicalSurfaceNames
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-10
-! summary: Returns the names of the physical surfaces
-!
-! A physical surface is a physical group with `NSD` equal to 2.
-! The result is empty if there is no physical surface.
-!
-! Returns:
-!   ans : TYPE(String) - allocatable vector of names
-!
-! See also: [[mshPhysicalNames_:getPhysicalNames]]
-
-INTERFACE
-  MODULE PURE FUNCTION getPhysicalSurfaceNames(obj) RESULT(ans)
-    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
-    !! the physical names
-    TYPE(String), ALLOCATABLE :: ans(:)
-    !! names of the physical surfaces
-  END FUNCTION getPhysicalSurfaceNames
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                     getPhysicalVolumeNames
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-10
-! summary: Returns the names of the physical volumes
-!
-! A physical volume is a physical group with `NSD` equal to 3.
-! The result is empty if there is no physical volume.
-!
-! Returns:
-!   ans : TYPE(String) - allocatable vector of names
-!
-! See also: [[mshPhysicalNames_:getPhysicalNames]]
-
-INTERFACE
-  MODULE PURE FUNCTION getPhysicalVolumeNames(obj) RESULT(ans)
-    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
-    !! the physical names
-    TYPE(String), ALLOCATABLE :: ans(:)
-    !! names of the physical volumes
-  END FUNCTION getPhysicalVolumeNames
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -843,8 +634,8 @@ END INTERFACE
 ! - [test 2](|classes|MSHFile/examples/getPhysicalNames_test_2.F90)
 ! - [test 3](|classes|MSHFile/examples/getPhysicalTags_test_2.F90)
 !
-! See also: [[mshPhysicalNames_:getPhysicalPointTags]],
-! [[mshPhysicalNames_:getPhysicalCurveTags]]
+! See also: [[mshPhysicalNames_:getPhysicalNames]],
+! [[mshPhysicalNames_:getIndex]]
 
 INTERFACE
   MODULE PURE FUNCTION pn_getPhysicalTags(obj, dim) RESULT(Ans)
@@ -855,126 +646,6 @@ INTERFACE
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! tags of the groups
   END FUNCTION pn_getPhysicalTags
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                      getPhysicalPointTags
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-10
-! summary: Returns the tags of the physical points
-!
-! A physical point is a physical group with `NSD` equal to 0.
-! The tags follow the order of the groups in `obj`.
-! The result is empty if there is no physical point.
-!
-! Returns:
-!   ans : INTEGER(I4B) - allocatable vector of tags
-!
-! Examples
-!
-! - [test 1](|classes|MSHFile/examples/getPhysicalTags_test_1.F90)
-!
-! See also: [[mshPhysicalNames_:getPhysicalTags]]
-
-INTERFACE
-  MODULE PURE FUNCTION getPhysicalPointTags(obj) RESULT(ans)
-    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
-    !! the physical names
-    INTEGER(I4B), ALLOCATABLE :: ans(:)
-    !! tags of the physical points
-  END FUNCTION getPhysicalPointTags
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                      getPhysicalCurveTags
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-10
-! summary: Returns the tags of the physical curves
-!
-! A physical curve is a physical group with `NSD` equal to 1.
-! The tags follow the order of the groups in `obj`.
-! The result is empty if there is no physical curve.
-!
-! Returns:
-!   ans : INTEGER(I4B) - allocatable vector of tags
-!
-! Examples
-!
-! - [test 1](|classes|MSHFile/examples/getPhysicalTags_test_1.F90)
-!
-! See also: [[mshPhysicalNames_:getPhysicalTags]]
-
-INTERFACE
-  MODULE PURE FUNCTION getPhysicalCurveTags(obj) RESULT(ans)
-    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
-    !! the physical names
-    INTEGER(I4B), ALLOCATABLE :: ans(:)
-    !! tags of the physical curves
-  END FUNCTION getPhysicalCurveTags
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                    getPhysicalSurfaceTags
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-10
-! summary: Returns the tags of the physical surfaces
-!
-! A physical surface is a physical group with `NSD` equal to 2.
-! The tags follow the order of the groups in `obj`.
-! The result is empty if there is no physical surface.
-!
-! Returns:
-!   ans : INTEGER(I4B) - allocatable vector of tags
-!
-! Examples
-!
-! - [test 1](|classes|MSHFile/examples/getPhysicalTags_test_1.F90)
-!
-! See also: [[mshPhysicalNames_:getPhysicalTags]]
-
-INTERFACE
-  MODULE PURE FUNCTION getPhysicalSurfaceTags(obj) RESULT(ans)
-    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
-    !! the physical names
-    INTEGER(I4B), ALLOCATABLE :: ans(:)
-    !! tags of the physical surfaces
-  END FUNCTION getPhysicalSurfaceTags
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                     getPhysicalVolumeTags
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-10
-! summary: Returns the tags of the physical volumes
-!
-! A physical volume is a physical group with `NSD` equal to 3.
-! The tags follow the order of the groups in `obj`.
-! The result is empty if there is no physical volume.
-!
-! Returns:
-!   ans : INTEGER(I4B) - allocatable vector of tags
-!
-! Examples
-!
-! - [test 1](|classes|MSHFile/examples/getPhysicalTags_test_1.F90)
-!
-! See also: [[mshPhysicalNames_:getPhysicalTags]]
-
-INTERFACE
-  MODULE PURE FUNCTION getPhysicalVolumeTags(obj) RESULT(ans)
-    CLASS(mshPhysicalNames_), INTENT(IN) :: obj
-    !! the physical names
-    INTEGER(I4B), ALLOCATABLE :: ans(:)
-    !! tags of the physical volumes
-  END FUNCTION getPhysicalVolumeTags
 END INTERFACE
 
 !----------------------------------------------------------------------------
