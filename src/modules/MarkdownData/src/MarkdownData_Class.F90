@@ -21,8 +21,9 @@
 !          with markdown data
 
 MODULE MarkdownData_Class
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT  ! used by errors.F90 in the submodules
 USE String_Class, ONLY: String
-USE GlobalData, ONLY: I4B, DFP, LGT
 IMPLICIT NONE
 
 PRIVATE
@@ -66,22 +67,6 @@ CONTAINS
 END TYPE MarkdownData_
 
 !----------------------------------------------------------------------------
-!                                                       MarkdownDataPointer_
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-02-03
-! summary: Holds a pointer to a `MarkdownData_` object
-!
-! Use this type to build arrays of pointers to `MarkdownData_` objects.
-! By default, the pointer points to nothing.
-
-TYPE :: MarkdownDataPointer_
-  TYPE(MarkdownData_), POINTER :: ptr => NULL()
-  !! pointer to a `MarkdownData_` object
-END TYPE MarkdownDataPointer_
-
-!----------------------------------------------------------------------------
 !                                                          Display@IOMethods
 !----------------------------------------------------------------------------
 
@@ -92,13 +77,17 @@ END TYPE MarkdownDataPointer_
 ! First it prints `msg`.
 ! Then it prints the frontmatter and the content, each with a label.
 !
+! Changes:
+!   - 2026-12-15: `obj` is now `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|MarkdownData/examples/Display_test_1.F90)
+! - [test 2](|classes|MarkdownData/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(MarkdownData_), INTENT(INOUT) :: obj
+    CLASS(MarkdownData_), INTENT(IN) :: obj
     !! the markdown data to display
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the data
@@ -197,11 +186,15 @@ END INTERFACE
 !
 ! This routine replaces the frontmatter and the content of `obj` with
 ! those of `obj2`.
-! It calls `Initiate`, so it also removes leading and trailing blanks.
+! `obj` and `obj2` can be the same object; then `obj` does not change.
+!
+! Changes:
+!   - 2026-12-15: Copies the data directly, without calling `Initiate`
 !
 ! Examples
 !
 ! - [test 1](|classes|MarkdownData/examples/Copy_test_1.F90)
+! - [test 2](|classes|MarkdownData/examples/Copy_test_2.F90)
 !
 ! See also: [[MarkdownData_:Initiate]]
 
