@@ -39,8 +39,9 @@
 !   - 2026-12-15: The pointer wrappers are no longer `ABSTRACT`
 
 MODULE AbstractFunction_Class
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 USE String_Class, ONLY: String
-USE GlobalData
 IMPLICIT NONE
 PRIVATE
 
@@ -58,7 +59,7 @@ PRIVATE
 
 TYPE, ABSTRACT :: AbstractFunction_
 CONTAINS
-  PROCEDURE, PUBLIC, PASS(Obj) :: DEALLOCATE => func_Deallocate
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_Deallocate
   !! Clears the object, see [[func_Deallocate]]
 END TYPE AbstractFunction_
 
@@ -110,14 +111,14 @@ TYPE, ABSTRACT, EXTENDS(AbstractFunction_) :: AbstractFunction1D_
   !! name of the variable
 CONTAINS
   PRIVATE
-  PROCEDURE(func_EvalScalar1), DEFERRED, PUBLIC, PASS(Obj) :: EvalScalar
+  PROCEDURE(func_EvalScalar1), DEFERRED, PUBLIC, PASS(obj) :: EvalScalar
   !! Value of the function at a point, see `func_evalscalar1`
   GENERIC, PUBLIC :: Eval => EvalScalar
   !! Generic name of `EvalScalar`
-  PROCEDURE(func_EvalGradient1), DEFERRED, PUBLIC, PASS(Obj) :: &
+  PROCEDURE(func_EvalGradient1), DEFERRED, PUBLIC, PASS(obj) :: &
     & EvalGradient
   !! Derivative of the function at a point, see `func_EvalGradient1`
-  PROCEDURE, PUBLIC, PASS(Obj) :: DEALLOCATE => func_Deallocate1
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_Deallocate1
   !! Clears `varname`, see [[func_Deallocate1]]
   PROCEDURE, PUBLIC, PASS(obj) :: GetVarName => func_GetVarName1
   !! Returns `varname`, see [[func_GetVarName1]]
@@ -272,12 +273,12 @@ PUBLIC :: AbstractFunction1DDeallocate
 ! See also: [[func_Deallocate1]]
 
 INTERFACE
-  MODULE PURE FUNCTION func_GetVarname1(obj) RESULT(ans)
+  MODULE PURE FUNCTION func_GetVarName1(obj) RESULT(ans)
     CLASS(AbstractFunction1D_), INTENT(IN) :: obj
     !! one-variable function
     TYPE(String) :: ans
     !! name of the variable
-  END FUNCTION func_GetVarname1
+  END FUNCTION func_GetVarName1
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -300,14 +301,14 @@ TYPE, ABSTRACT, EXTENDS(AbstractFunction_) :: AbstractFunction2D_
   !! names of the two variables
 CONTAINS
   PRIVATE
-  PROCEDURE(func_Eval2), DEFERRED, PUBLIC, PASS(Obj) :: EvalScalar
+  PROCEDURE(func_Eval2), DEFERRED, PUBLIC, PASS(obj) :: EvalScalar
   !! Value of the function at a point, see `func_Eval2`
   GENERIC, PUBLIC :: Eval => EvalScalar
   !! Generic name of `EvalScalar`
-  PROCEDURE(func_EvalGradient2), DEFERRED, PUBLIC, PASS(Obj) :: &
+  PROCEDURE(func_EvalGradient2), DEFERRED, PUBLIC, PASS(obj) :: &
     & EvalGradient
   !! Partial derivative of the function, see `func_EvalGradient2`
-  PROCEDURE, PUBLIC, PASS(Obj) :: DEALLOCATE => func_Deallocate2
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_Deallocate2
   !! Clears `varname`, see [[func_Deallocate2]]
   PROCEDURE, PUBLIC, PASS(obj) :: GetVarName => func_GetVarName2
   !! Returns `varname`
@@ -360,14 +361,14 @@ TYPE, ABSTRACT, EXTENDS(AbstractFunction_) :: AbstractFunction3D_
   !! names of the three variables
 CONTAINS
   PRIVATE
-  PROCEDURE(func_Eval3), DEFERRED, PUBLIC, PASS(Obj) :: EvalScalar
+  PROCEDURE(func_Eval3), DEFERRED, PUBLIC, PASS(obj) :: EvalScalar
   !! Value of the function at a point, see `func_Eval3`
   GENERIC, PUBLIC :: Eval => EvalScalar
   !! Generic name of `EvalScalar`
-  PROCEDURE(func_EvalGradient3), DEFERRED, PUBLIC, PASS(Obj) :: &
+  PROCEDURE(func_EvalGradient3), DEFERRED, PUBLIC, PASS(obj) :: &
     & EvalGradient
   !! Partial derivative of the function, see `func_EvalGradient3`
-  PROCEDURE, PUBLIC, PASS(Obj) :: DEALLOCATE => func_Deallocate3
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_Deallocate3
   !! Clears `varname`, see [[func_Deallocate3]]
   PROCEDURE, PUBLIC, PASS(obj) :: GetVarName => func_GetVarName3
   !! Returns `varname`
@@ -421,12 +422,12 @@ TYPE, ABSTRACT, EXTENDS(AbstractFunction_) :: AbstractFunctionND_
   !! names of the variables, one per variable
 CONTAINS
   PRIVATE
-  PROCEDURE(func_EvalN), DEFERRED, PUBLIC, PASS(Obj) :: Eval
+  PROCEDURE(func_EvalN), DEFERRED, PUBLIC, PASS(obj) :: Eval
   !! Value of the function at a point, see `func_EvalN`
-  PROCEDURE(func_EvalGradientN), DEFERRED, PUBLIC, PASS(Obj) :: &
+  PROCEDURE(func_EvalGradientN), DEFERRED, PUBLIC, PASS(obj) :: &
     & EvalGradient
   !! Partial derivative of the function, see `func_EvalGradientN`
-  PROCEDURE, PUBLIC, PASS(Obj) :: DEALLOCATE => func_DeallocateN
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_DeallocateN
   !! Frees `varname`, see [[func_DeallocateN]]
   PROCEDURE, PUBLIC, PASS(obj) :: GetVarName => func_GetVarNameN
   !! Returns `varname`
@@ -799,12 +800,12 @@ PUBLIC :: AbstractFunctionNDDeallocate
 ! See also: [[func_Deallocate2]]
 
 INTERFACE
-  MODULE PURE FUNCTION func_GetVarname2(obj) RESULT(ans)
+  MODULE PURE FUNCTION func_GetVarName2(obj) RESULT(ans)
     CLASS(AbstractFunction2D_), INTENT(IN) :: obj
     !! two-variable function
     TYPE(String) :: ans(2)
     !! names of the two variables
-  END FUNCTION func_GetVarname2
+  END FUNCTION func_GetVarName2
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -829,12 +830,12 @@ END INTERFACE
 ! See also: [[func_Deallocate3]]
 
 INTERFACE
-  MODULE PURE FUNCTION func_GetVarname3(obj) RESULT(ans)
+  MODULE PURE FUNCTION func_GetVarName3(obj) RESULT(ans)
     CLASS(AbstractFunction3D_), INTENT(IN) :: obj
     !! three-variable function
     TYPE(String) :: ans(3)
     !! names of the three variables
-  END FUNCTION func_GetVarname3
+  END FUNCTION func_GetVarName3
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -859,12 +860,12 @@ END INTERFACE
 ! See also: [[func_DeallocateN]]
 
 INTERFACE
-  MODULE PURE FUNCTION func_GetVarnameN(obj) RESULT(ans)
+  MODULE PURE FUNCTION func_GetVarNameN(obj) RESULT(ans)
     CLASS(AbstractFunctionND_), INTENT(IN) :: obj
     !! N-variable function
     TYPE(String), ALLOCATABLE :: ans(:)
     !! names of the variables
-  END FUNCTION func_GetVarnameN
+  END FUNCTION func_GetVarNameN
 END INTERFACE
 
 !----------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-13
-! summary: Testing GetVarName of AbstractFunction1D_ (func_GetVarname1)
+! summary: Testing GetVarName of AbstractFunction1D_ (func_GetVarName1)
 !
 ! AbstractFunction1D_ is abstract. The helper module below defines
 ! Square1D_, a concrete child with f(x) = x**2.

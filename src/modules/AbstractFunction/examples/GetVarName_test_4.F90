@@ -1,6 +1,6 @@
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-13
-! summary: Testing GetVarName of AbstractFunctionND_ (func_GetVarnameN)
+! summary: Testing GetVarName of AbstractFunctionND_ (func_GetVarNameN)
 !
 ! AbstractFunctionND_ is abstract. The helper module below defines
 ! SumND_, a concrete child with f(x) = SUM(x).
