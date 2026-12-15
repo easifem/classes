@@ -88,23 +88,24 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-obj%isInit = math%no
-obj%maxIter = 0
-obj%iterationNumber = 0
-obj%residualError = 0.0
-obj%residualError0 = 0.0
-obj%solutionError = 0.0
-obj%solutionError0 = 0.0
-obj%solutionRelTolerance = 1.0E-5_DFP
-obj%solutionAbsTolerance = 1.0E-5_DFP
-obj%residualRelTolerance = 1.0E-5_DFP
-obj%residualAbsTolerance = 1.0E-5_DFP
-obj%convergenceType = 0
-obj%convergenceIn = 0
-obj%normType = 0
-obj%converged = math%no
-obj%timeAtStart = 0.0
-obj%timeAtEnd = 0.0
+obj%isInit = TypeIterationData%isInit
+obj%converged = TypeIterationData%converged
+obj%storeHistory = TypeIterationData%storeHistory
+obj%maxIter = TypeIterationData%maxIter
+obj%iterationNumber = TypeIterationData%iterationNumber
+obj%convergenceType = TypeIterationData%convergenceType
+obj%convergenceIn = TypeIterationData%convergenceIn
+obj%normType = TypeIterationData%normType
+obj%residualError0 = TypeIterationData%residualError0
+obj%residualError = TypeIterationData%residualError
+obj%residualRelTolerance = TypeIterationData%residualRelTolerance
+obj%residualAbsTolerance = TypeIterationData%residualAbsTolerance
+obj%solutionError0 = TypeIterationData%solutionError0
+obj%solutionError = TypeIterationData%solutionError
+obj%solutionRelTolerance = TypeIterationData%solutionRelTolerance
+obj%solutionAbsTolerance = TypeIterationData%solutionAbsTolerance
+obj%timeAtStart = TypeIterationData%timeAtStart
+obj%timeAtEnd = TypeIterationData%timeAtEnd
 
 isok = ALLOCATED(obj%residualHistory)
 IF (isok) DEALLOCATE (obj%residualHistory)

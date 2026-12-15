@@ -171,16 +171,11 @@ END TYPE IterationDataPointer_
 ! summary: Initiate iteration data
 !
 ! Resets `obj` and sets the values you pass.
-! First it calls `DEALLOCATE`, which sets every number to zero.
-! Then it sets `isInit` to true.
-! Each optional argument you pass overwrites its component.
+! An argument you leave out gets its default from `TypeIterationData`.
+! It also sets `isInit` to true.
 !
-! @note
-! An argument you leave out does not get the default of the type.
-! It is zero, for example `maxIter`, `convergenceType`,
-! `convergenceIn` and `normType`.
-! Each of the four tolerances is `1.0E-5`.
-! @endnote
+! Changes:
+!   - 2026-12-15: Omitted arguments get the defaults of the type, not zero
 !
 ! Examples
 !
@@ -199,7 +194,7 @@ INTERFACE
     CLASS(IterationData_), INTENT(INOUT) :: obj
     !! iteration data to initiate
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: maxIter
-    !! maximum number of iterations; default 0
+    !! maximum number of iterations; default 100
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: iterationNumber
     !! current iteration number; default 0
     REAL(DFP), OPTIONAL, INTENT(IN) :: residualError0
@@ -219,11 +214,12 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: solutionAbsTolerance
     !! absolute tolerance for the solution; default `1.0E-5`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: convergenceType
-    !! type of convergence check; default 0
+    !! type of convergence check; default `TypeConvergenceOpt%relative`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: convergenceIn
-    !! quantity to check, residual and/or solution; default 0
+    !! quantity to check, residual and/or solution;
+    !! default `TypeConvergenceOpt%res`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: normType
-    !! error norm type; default 0
+    !! error norm type; default `NormL2`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: converged
     !! convergence status; default `.FALSE.`
     REAL(DFP), OPTIONAL, INTENT(IN) :: timeAtStart
@@ -241,12 +237,14 @@ END INTERFACE
 ! date:  2026-07-13
 ! summary: Deallocate the IterationData_
 !
-! Resets `obj` and frees the history arrays.
-! It sets `isInit` to false.
-! It sets `maxIter`, `iterationNumber`, the errors, `convergenceType`,
-! `convergenceIn`, `normType` and the times to zero.
-! It sets `converged` to `.FALSE.` and each tolerance to `1.0E-5`.
+! Resets `obj` to the default values stored in `TypeIterationData`.
+! For example, `isInit` becomes `.FALSE.` and `maxIter` becomes 100.
+! It does not change `name`.
 ! It frees `residualHistory` and `solutionHistory` when they exist.
+!
+! Changes:
+!   - 2026-12-15: Resets to the defaults of the type, not to zero, and
+!     also resets `storeHistory`
 !
 ! Examples
 !
