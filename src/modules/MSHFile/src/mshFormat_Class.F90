@@ -411,16 +411,20 @@ END INTERFACE
 ! `afile` must be open with write access.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: The intent of `obj` is `IN`, it was `INOUT`
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/Write_mshFormat_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/Write_mshFormat_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/Write_mshFormat_test_3.F90)
 !
 ! See also: [[mshFormat_:READ]]
 
 INTERFACE
   MODULE SUBROUTINE fmt_Write(obj, afile)
-    CLASS(mshFormat_), INTENT(INOUT) :: obj
+    CLASS(mshFormat_), INTENT(IN) :: obj
     !! the mesh format object
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the msh file, open for writing
