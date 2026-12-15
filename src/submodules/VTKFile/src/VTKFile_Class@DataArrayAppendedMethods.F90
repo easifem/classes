@@ -36,15 +36,25 @@ INTEGER(INT64), ALLOCATABLE :: dataarray_I8P(:)
 INTEGER(INT32), ALLOCATABLE :: dataarray_I4P(:)
 INTEGER(INT16), ALLOCATABLE :: dataarray_I2P(:)
 INTEGER(INT8), ALLOCATABLE :: dataarray_I1P(:)
+LOGICAL(LGT) :: isRaw
   !!
   !! main
   !!
 IF (obj%DataFormat .EQ. VTK_APPENDED) THEN
+  isRaw = obj%encoding4Appended%chars() .EQ. 'raw'
   name = "AppendedData"
   names(1) = "encoding"
   values(1) = TRIM(obj%encoding4Appended%chars())
   CALL obj%WriteStartTag(name=name, attrNames=names, attrValues=values)
-  WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, ADVANCE="NO") '_'
+
+  ! Raw bytes cannot go to a formatted unit
+  IF (isRaw) THEN
+    CALL reopen_file(isStream=.TRUE.)
+    WRITE (unit=obj%unitNo) '_'
+  ELSE
+    WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat, ADVANCE="NO") '_'
+  END IF
+
   !> rewind
   REWIND (obj%scratch)
   DO
@@ -53,11 +63,42 @@ IF (obj%DataFormat .EQ. VTK_APPENDED) THEN
       & CALL write_dataarray_on_xml
     IF (IS_IOSTAT_END(iostat)) EXIT
   END DO
-  WRITE (unit=obj%unitNo, iostat=iostat) CHAR_LF
+
+  IF (isRaw) THEN
+    WRITE (unit=obj%unitNo) CHAR_LF
+    CALL reopen_file(isStream=.FALSE.)
+  ELSE
+    WRITE (unit=obj%unitNo, iostat=iostat) CHAR_LF
+  END IF
+
   CALL obj%WriteEndTag(name=name)
 END IF
   !!
 CONTAINS
+  !!
+SUBROUTINE reopen_file(isStream)
+    !!
+    !! Close the xml file and open it again at its end.
+    !!
+  LOGICAL(LGT), INTENT(IN) :: isStream
+    !! if true, open it for unformatted stream access, else for
+    !! formatted sequential access, as xmlFile_Open does
+  CHARACTER(4096) :: filename
+  CHARACTER(9) :: actionvar
+    !!
+  INQUIRE (unit=obj%unitNo, name=filename, action=actionvar)
+  CLOSE (unit=obj%unitNo)
+    !!
+  IF (isStream) THEN
+    OPEN (newunit=obj%unitNo, file=TRIM(filename), status='OLD', &
+          access='STREAM', form='UNFORMATTED', position='APPEND', &
+          action=TRIM(actionvar))
+  ELSE
+    OPEN (newunit=obj%unitNo, file=TRIM(filename), status='OLD', &
+          access='SEQUENTIAL', form='FORMATTED', position='APPEND', &
+          action=TRIM(actionvar), encoding='UTF-8')
+  END IF
+END SUBROUTINE reopen_file
   !!
 SUBROUTINE read_dataarray_from_scratch
     !!
@@ -116,38 +157,21 @@ SUBROUTINE write_dataarray_on_xml
     !!
   CHARACTER(len=:), ALLOCATABLE :: content
     !!
-  IF (obj%encoding4Appended%chars() .EQ. 'raw') THEN
+  IF (isRaw) THEN
+    ! The size in bytes as a 4-byte integer, then the bytes of the values
     SELECT CASE (dataarray_type)
     CASE ('R8')
-      content = encodeVTKDataArray(x=[nByte], fmt="ASCII")// &
-        & encodeVTKDataArray(x=dataarray_R8P, fmt="ASCII")
-      WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat) content
-      DEALLOCATE (dataarray_R8P)
+      WRITE (unit=obj%unitNo) nByte, dataarray_R8P
     CASE ('R4')
-      content = encodeVTKDataArray(x=[nByte], fmt="ASCII")// &
-        & encodeVTKDataArray(x=dataarray_R4P, fmt="ASCII")
-      WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat) content
-      DEALLOCATE (dataarray_R4P)
+      WRITE (unit=obj%unitNo) nByte, dataarray_R4P
     CASE ('I8')
-      content = encodeVTKDataArray(x=[nByte], fmt="ASCII")// &
-        & encodeVTKDataArray(x=dataarray_I8P, fmt="ASCII")
-      WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat) content
-      DEALLOCATE (dataarray_I8P)
+      WRITE (unit=obj%unitNo) nByte, dataarray_I8P
     CASE ('I4')
-      content = encodeVTKDataArray(x=[nByte], fmt="ASCII")// &
-        & encodeVTKDataArray(x=dataarray_I4P, fmt="ASCII")
-      WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat) content
-      DEALLOCATE (dataarray_I4P)
+      WRITE (unit=obj%unitNo) nByte, dataarray_I4P
     CASE ('I2')
-      content = encodeVTKDataArray(x=[nByte], fmt="ASCII")// &
-        & encodeVTKDataArray(x=dataarray_I2P, fmt="ASCII")
-      WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat) content
-      DEALLOCATE (dataarray_I2P)
+      WRITE (unit=obj%unitNo) nByte, dataarray_I2P
     CASE ('I1')
-      content = encodeVTKDataArray(x=[nByte], fmt="ASCII")// &
-        & encodeVTKDataArray(x=dataarray_I1P, fmt="ASCII")
-      WRITE (unit=obj%unitNo, fmt="(A)", iostat=iostat) content
-      DEALLOCATE (dataarray_I1P)
+      WRITE (unit=obj%unitNo) nByte, dataarray_I1P
     END SELECT
   ELSE
     SELECT CASE (dataarray_type)

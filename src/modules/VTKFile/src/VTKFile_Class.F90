@@ -2782,17 +2782,28 @@ END INTERFACE
 ! 1. Writes the start tag, with the attribute `encoding` set to the
 !    encoding of the appended data.
 ! 2. Copies each data array from the scratch file into the element,
-!    after a leading underscore. The `raw` encoding gives ASCII text.
-!    Any other encoding gives base64 text.
+!    after a leading underscore. Each array has a 4-byte header with the
+!    size of the data in bytes. The `raw` encoding gives the bytes of
+!    the header and of the values. Any other encoding gives base64 text.
 ! 3. Writes the end tag.
 !
 ! The `WriteDataArray` routines fill the scratch file earlier. `Close`
 ! calls this routine, so you seldom need to call it yourself.
 !
+! @note
+! For the `raw` encoding, the routine closes the file and opens it again
+! with stream access. The unit number `unitNo` changes.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: the `raw` encoding writes bytes and not ASCII text
+!
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/WriteDataArray_test_3.F90)
 !   with the default `VTK_BINARY_APPENDED`
+! - [test 4](|classes|VTKFile/examples/WriteDataArray_test_4.F90)
+!   with `VTK_RAW_APPENDED`
 !
 ! See also: [[VTKFile_WriteDataArrayTag]]
 
