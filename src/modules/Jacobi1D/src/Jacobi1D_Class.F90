@@ -477,12 +477,15 @@ END INTERFACE
 ! summary: Evaluates the gradient of all basis at one point
 !
 ! Returns the derivatives of the Jacobi polynomials of order 0 to `n`
-! at the point `x`.
+! at the point `x`. Here `n` is the order of `obj`.
 !
 ! At `x = 1` and `x = -1` the routine uses closed formulas.
 ! At other points it uses the recurrence data in `coeff` and `scale`.
 !
 ! Get `coeff` and `scale` from [[Orthopol_GetCoeffScale]].
+!
+! Changes:
+!   - 2026-12-15: Removed the argument `n`; the order of `obj` is used
 !
 ! Examples
 !
@@ -492,19 +495,18 @@ END INTERFACE
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_BasisEvalGradientScalar(obj, x, &
-    & coeff, scale, n) RESULT(ans)
+    & coeff, scale) RESULT(ans)
     CLASS(Jacobi1D_), INTENT(IN) :: obj
-    !! the Jacobi polynomial
+    !! the Jacobi polynomial; its order is `n`
     REAL(DFP), INTENT(IN) :: x
     !! the point at which to evaluate the gradient
     REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients from `GetCoeffScale`
+    !! recurrence coefficients from `GetCoeffScale`, rows `0:n`
     REAL(DFP), INTENT(IN) :: scale(0:, 1:)
     !! scale factors from `GetCoeffScale`
-    INTEGER(I4B), INTENT(IN) :: n
-    !! highest order of the polynomials
-    REAL(DFP) :: ans(n + 1)
-    !! `ans(i)` is the derivative of the polynomial of order `i - 1`
+    REAL(DFP), ALLOCATABLE :: ans(:)
+    !! size `n + 1`; `ans(i)` is the derivative of the polynomial of
+    !! order `i - 1`
   END FUNCTION Orthopol_BasisEvalGradientScalar
 END INTERFACE
 
@@ -517,9 +519,12 @@ END INTERFACE
 ! summary: Evaluates the gradient of all basis at several points
 !
 ! Returns the derivatives of the Jacobi polynomials of order 0 to `n`
-! at each point of `x`.
+! at each point of `x`. Here `n` is the order of `obj`.
 !
 ! Get `coeff` and `scale` from [[Orthopol_GetCoeffScale]].
+!
+! Changes:
+!   - 2026-12-15: Removed the argument `n`; the order of `obj` is used
 !
 ! Examples
 !
@@ -529,20 +534,18 @@ END INTERFACE
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_BasisEvalGradientVector(obj, x, &
-    & coeff, scale, n) RESULT(ans)
+    & coeff, scale) RESULT(ans)
     CLASS(Jacobi1D_), INTENT(IN) :: obj
-    !! the Jacobi polynomial
+    !! the Jacobi polynomial; its order is `n`
     REAL(DFP), INTENT(IN) :: x(:)
     !! the points at which to evaluate the gradient
     REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients from `GetCoeffScale`
+    !! recurrence coefficients from `GetCoeffScale`, rows `0:n`
     REAL(DFP), INTENT(IN) :: scale(0:, 1:)
     !! scale factors from `GetCoeffScale`
-    INTEGER(I4B), INTENT(IN) :: n
-    !! highest order of the polynomials
-    REAL(DFP) :: ans(SIZE(x), n + 1)
-    !! `ans(i, j)` is the derivative of the polynomial of order `j - 1`
-    !! at `x(i)`
+    REAL(DFP), ALLOCATABLE :: ans(:, :)
+    !! size `SIZE(x)` by `n + 1`; `ans(i, j)` is the derivative of the
+    !! polynomial of order `j - 1` at `x(i)`
   END FUNCTION Orthopol_BasisEvalGradientVector
 END INTERFACE
 

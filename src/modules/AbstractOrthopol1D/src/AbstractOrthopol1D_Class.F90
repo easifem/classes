@@ -813,30 +813,42 @@ END INTERFACE
 ! date: 2022-05-14
 ! summary: Evaluate the gradient of all basis polynomials at one point
 !
-! This function should return the gradients of the polynomials of
-! order 0 to `n` at `x`.
+! This function returns the derivatives of the polynomials of order 0
+! to `n` at `x`, where `n` is the order of `obj`.
+! It differentiates the three-term recurrence.
+! It reads `coeff` and `scale`, not the values stored in `obj`.
+! It uses rows `0` to `n-1` of both arrays.
 !
-! @warning
-! The body of this function is empty. It does not set `ans`, so the
-! returned values have no defined meaning.
-! @endwarning
+! Changes:
+!   - 2026-12-15: Implemented the function, it returned undefined values
+!   - 2026-12-15: Removed the argument `n`; the order of `obj` is used
 !
-! See also: [[Orthopol_BasisEvalGradientVector]]
+! Formula:
+!   $$ P_k'(x) = (x - \alpha_{k-1}) s_{k-1} P_{k-1}'(x)
+!   - \beta_{k-1} s_{k-2} P_{k-2}'(x) + s_{k-1} P_{k-1}(x) $$
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/BasisEvalGradient_test_1.F90)
+!
+! See also: [[Orthopol_BasisEvalGradientVector]],
+! [[Orthopol_BasisEvalScalar]]
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_BasisEvalGradientScalar(obj, x, &
-    & coeff, scale, n) RESULT(ans)
+    & coeff, scale) RESULT(ans)
     CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
+    !! orthogonal polynomial; its order `n` sets the size of `ans`
     REAL(DFP), INTENT(IN) :: x
     !! point at which to evaluate
     REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients, column 1 is alpha and column 2 is beta
+    !! recurrence coefficients, rows `0:n-1`, column 1 is alpha
+    !! and column 2 is beta
     REAL(DFP), INTENT(IN) :: SCALE(0:, 1:)
-    !! scaling coefficients
-    INTEGER(I4B), INTENT(IN) :: n
-    !! highest order of the polynomials
-    REAL(DFP) :: ans(n + 1)
-    !! gradients of the polynomials of order 0 to `n` at `x`
+    !! scaling coefficients, rows `0:n-1`
+    REAL(DFP), ALLOCATABLE :: ans(:)
+    !! size `n+1`, derivatives of the polynomials of order 0 to `n`
+    !! at `x`
   END FUNCTION Orthopol_BasisEvalGradientScalar
 END INTERFACE
 
@@ -848,32 +860,44 @@ END INTERFACE
 ! date: 2022-05-14
 ! summary: Evaluate the gradient of all basis polynomials at several points
 !
-! This function should return the gradients of the polynomials of
-! order 0 to `n` at every point of `x`.
+! This function returns the derivatives of the polynomials of order 0
+! to `n` at every point of `x`.
+! Here `n` is the order of `obj`.
 ! The result has `SIZE(x)` rows and `n+1` columns.
 !
-! @warning
-! The body of this function is empty. It does not set `ans`, so the
-! returned values have no defined meaning.
-! @endwarning
+! It differentiates the three-term recurrence.
+! It reads `coeff` and `scale`, not the values stored in `obj`.
+! It uses rows `0` to `n-1` of both arrays.
 !
-! See also: [[Orthopol_BasisEvalGradientScalar]]
+! Changes:
+!   - 2026-12-15: Implemented the function, it returned undefined values
+!   - 2026-12-15: Removed the argument `n`; the order of `obj` is used
+!
+! Formula:
+!   $$ ans(i,j) = P_{j-1}'(x(i)) $$
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/BasisEvalGradient_test_1.F90)
+!
+! See also: [[Orthopol_BasisEvalGradientScalar]],
+! [[Orthopol_BasisEvalVector]]
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_BasisEvalGradientVector(obj, x, &
-    & coeff, scale, n) RESULT(ans)
+    & coeff, scale) RESULT(ans)
     CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
+    !! orthogonal polynomial; its order is `n`
     REAL(DFP), INTENT(IN) :: x(:)
     !! points at which to evaluate
     REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients, column 1 is alpha and column 2 is beta
+    !! recurrence coefficients, rows `0:n-1`, column 1 is alpha
+    !! and column 2 is beta
     REAL(DFP), INTENT(IN) :: SCALE(0:, 1:)
-    !! scaling coefficients
-    INTEGER(I4B), INTENT(IN) :: n
-    !! highest order of the polynomials
-    REAL(DFP) :: ans(SIZE(x), n + 1)
-    !! `ans(i, j)` is the gradient of the polynomial of order `j-1`
-    !! at `x(i)`
+    !! scaling coefficients, rows `0:n-1`
+    REAL(DFP), ALLOCATABLE :: ans(:, :)
+    !! size `SIZE(x)` by `n+1`; `ans(i, j)` is the derivative of the
+    !! polynomial of order `j-1` at `x(i)`
   END FUNCTION Orthopol_BasisEvalGradientVector
 END INTERFACE
 

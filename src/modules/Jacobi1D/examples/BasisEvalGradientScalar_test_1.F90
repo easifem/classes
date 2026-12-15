@@ -31,7 +31,7 @@ CALL obj%GetCoeffScale(n=n + 1, coeff=coeff, scale=scale)
 BLOCK
   REAL(DFP) :: ans(n + 1)
   ans = obj%BasisEvalGradientScalar(x=0.5_DFP, coeff=coeff, &
-                                    scale=scale, n=n)
+                                    scale=scale)
   CALL OK(ALL(ABS(ans - [0.0_DFP, 1.0_DFP, 1.5_DFP, 0.375_DFP]) &
               .LT. tol), "BasisEvalGradientScalar: x = 0.5")
 END BLOCK
@@ -40,7 +40,7 @@ END BLOCK
 BLOCK
   REAL(DFP) :: ans(n + 1)
   ans = obj%BasisEvalGradientScalar(x=1.0_DFP, coeff=coeff, &
-                                    scale=scale, n=n)
+                                    scale=scale)
   CALL OK(ALL(ABS(ans - [0.0_DFP, 1.0_DFP, 3.0_DFP, 6.0_DFP]) &
               .LT. tol), "BasisEvalGradientScalar: x = 1")
 END BLOCK
@@ -49,7 +49,7 @@ END BLOCK
 BLOCK
   REAL(DFP) :: ans(n + 1)
   ans = obj%BasisEvalGradientScalar(x=-1.0_DFP, coeff=coeff, &
-                                    scale=scale, n=n)
+                                    scale=scale)
   CALL OK(ALL(ABS(ans - [0.0_DFP, 1.0_DFP, -3.0_DFP, 6.0_DFP]) &
               .LT. tol), "BasisEvalGradientScalar: x = -1")
 END BLOCK

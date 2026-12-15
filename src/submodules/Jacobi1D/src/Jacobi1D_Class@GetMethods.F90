@@ -170,10 +170,13 @@ END PROCEDURE Orthopol_GaussLobattoQuadrature
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_BasisEvalGradientScalar
-  REAL( DFP ) :: Jn_1, Jn_2, J( size( ans ) )
+  REAL(DFP) :: Jn_1, Jn_2, J(obj%GetOrder() + 1)
   REAL( DFP ) :: a, b, ox2, alpha, beta, bn, avar1
   REAL( DFP ), PARAMETER :: tol=1.0E-10
-  INTEGER( I4B ) :: ii
+  INTEGER(I4B) :: ii, n
+  !!
+  n = obj%GetOrder()
+  ALLOCATE (ans(n + 1))
   !!
   ox2 = 1.0_DFP - x**2
   alpha = obj%alpha
@@ -254,11 +257,14 @@ END PROCEDURE Orthopol_BasisEvalGradientScalar
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_BasisEvalGradientVector
-  REAL( DFP ) :: J( size(x), n+1 )
+  REAL(DFP) :: J(SIZE(x), obj%GetOrder() + 1)
   REAL( DFP ), DIMENSION( size(x) ) :: b, ox2, Jn_1, Jn_2
   REAL( DFP ) :: a, alpha, beta, bn, avar1
   REAL( DFP ), PARAMETER :: tol=1.0E-10
-  INTEGER( I4B ) :: ii, jj
+  INTEGER(I4B) :: ii, jj, n
+  !!
+  n = obj%GetOrder()
+  ALLOCATE (ans(SIZE(x), n + 1))
   !!
   ox2 = 1.0_DFP - x**2
   alpha = obj%alpha

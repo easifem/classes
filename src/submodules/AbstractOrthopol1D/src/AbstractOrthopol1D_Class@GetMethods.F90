@@ -233,6 +233,29 @@ END FUNCTION EvalGradientRecurrence
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_BasisEvalGradientScalar
+  REAL(DFP) :: Jn, Jn_1, Jn_2, dJn_1, dJn_2, r1, r2
+  INTEGER(I4B) :: ii
+
+  ALLOCATE (ans(obj%n + 1))
+
+  Jn_1 = obj%P0(x)
+  Jn_2 = obj%Pm1(x)
+  dJn_1 = obj%dP0(x)
+  dJn_2 = obj%dPm1(x)
+  ans(1) = dJn_1
+
+  DO ii = 2, obj%n + 1
+    r1 = (x - coeff(ii - 2, 1)) * scale(ii - 2, 1)
+    r2 = coeff(ii - 2, 2) * scale(ii - 2, 2)
+
+    ans(ii) = r1 * dJn_1 - r2 * dJn_2 + scale(ii - 2, 1) * Jn_1
+    dJn_2 = dJn_1
+    dJn_1 = ans(ii)
+
+    Jn = r1 * Jn_1 - r2 * Jn_2
+    Jn_2 = Jn_1
+    Jn_1 = Jn
+  END DO
 END PROCEDURE Orthopol_BasisEvalGradientScalar
 
 !----------------------------------------------------------------------------
@@ -240,6 +263,30 @@ END PROCEDURE Orthopol_BasisEvalGradientScalar
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_BasisEvalGradientVector
+  REAL(DFP), DIMENSION(SIZE(x)) :: Jn, Jn_1, Jn_2, dJn_1, dJn_2, r1
+  REAL(DFP) :: r2
+  INTEGER(I4B) :: ii
+
+  ALLOCATE (ans(SIZE(x), obj%n + 1))
+
+  Jn_1 = obj%P0(x)
+  Jn_2 = obj%Pm1(x)
+  dJn_1 = obj%dP0(x)
+  dJn_2 = obj%dPm1(x)
+  ans(:, 1) = dJn_1
+
+  DO ii = 2, obj%n + 1
+    r1 = (x - coeff(ii - 2, 1)) * scale(ii - 2, 1)
+    r2 = coeff(ii - 2, 2) * scale(ii - 2, 2)
+
+    ans(:, ii) = r1 * dJn_1 - r2 * dJn_2 + scale(ii - 2, 1) * Jn_1
+    dJn_2 = dJn_1
+    dJn_1 = ans(:, ii)
+
+    Jn = r1 * Jn_1 - r2 * Jn_2
+    Jn_2 = Jn_1
+    Jn_1 = Jn
+  END DO
 END PROCEDURE Orthopol_BasisEvalGradientVector
 
 !----------------------------------------------------------------------------
