@@ -3,9 +3,8 @@
 ! summary: Display the header of the $Elements section as a table
 !
 ! Display writes the message and a markdown table with the number
-! of elements, the number of entity blocks, the element tag range
-! and the sparse flag. The test writes to a file unit and reads
-! the lines back.
+! of elements, the number of entity blocks and the element tag range.
+! The test writes to a file unit and reads the lines back.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

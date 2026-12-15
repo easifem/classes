@@ -37,7 +37,6 @@ obj%numElements = 0
 obj%numEntityBlocks = 0
 obj%minElementTag = 0
 obj%maxElementTag = 0
-obj%isSparse = .FALSE.
 END PROCEDURE el_Deallocate
 
 !----------------------------------------------------------------------------
@@ -130,12 +129,6 @@ END IF
 IF (mshFormat%getMajorVersion() .GT. 2) THEN
   READ (mshFile%getUnitNo(), *) obj%numEntityBlocks, obj%numElements, &
     & obj%minElementTag, obj%maxElementTag
-  IF ((obj%maxElementTag - obj%minElementTag) &
-    & .EQ. (obj%numElements - 1)) THEN
-    obj%isSparse = .FALSE.
-  ELSE
-    obj%isSparse = .TRUE.
-  END IF
 ELSE
   READ (mshFile%getUnitNo(), *) obj%numElements
 END IF
@@ -198,8 +191,6 @@ WRITE (I, fmt) "| Total Elements    | ", vals(1), " | "
 WRITE (I, fmt) "| Total Entities | ", vals(2), " | "
 WRITE (I, fmt) "| Min Element Tag   | ", vals(3), " | "
 WRITE (I, fmt) "| Max Element Tag   | ", vals(4), " | "
-WRITE (I, "(A, G5.2, A)") "| isSparse       | ", obj%isSparse, &
-  & " | "
 END PROCEDURE el_Display
 
 !----------------------------------------------------------------------------

@@ -49,7 +49,9 @@ CHARACTER(*), PARAMETER :: modName = "MSHELEMENT_CLASS"
 ! - `numElements` is the total number of elements.
 ! - `numEntityBlocks` is the number of entity blocks.
 ! - `minElementTag` and `maxElementTag` bound the element tags.
-! - `isSparse` is true when the tags are not consecutive.
+!
+! Changes:
+!   - 2026-12-15: Removed the component `isSparse`, which had no use
 
 TYPE :: mshElements_
   PRIVATE
@@ -61,8 +63,6 @@ TYPE :: mshElements_
   !! smallest element tag, set from the file for version 3 and later
   INTEGER(I4B) :: maxElementTag = 0
   !! largest element tag, set from the file for version 3 and later
-  LOGICAL(LGT) :: isSparse = .FALSE.
-  !! true if the element tags are not consecutive
 CONTAINS
   PRIVATE
   FINAL :: el_Final
@@ -129,7 +129,7 @@ END INTERFACE
 ! date: 2021-06-11
 ! summary: Resets a [[mshElements_]] object to its default state
 !
-! Sets the counts and the tags to zero. Sets `isSparse` to `.FALSE.`.
+! Sets the counts and the tags to zero.
 !
 ! Examples
 !
@@ -198,12 +198,10 @@ END INTERFACE
 !
 ! For major version 3 or later, the line holds four numbers. These are
 ! the number of entity blocks, the number of elements, the smallest
-! element tag and the largest element tag. The routine sets `isSparse`
-! to `.TRUE.` when the tags are not consecutive.
+! element tag and the largest element tag.
 !
 ! For older versions, the line holds the number of elements alone.
-! The routine sets `numElements`. The other counts and tags are zero, and
-! `isSparse` is `.FALSE.`.
+! The routine sets `numElements`. The other values are zero.
 !
 ! @note
 ! If the line is not found, `error` is not zero. The routine still
@@ -273,17 +271,20 @@ END INTERFACE
 ! summary: Prints the content of a [[mshElements_]] object
 !
 ! This routine prints a table of the element count, the number of
-! entity blocks, the tag range and `isSparse`.
+! entity blocks and the tag range.
 ! If `Msg` is not empty, it prints `Msg` first.
 !
 ! Changes:
 !   - 2026-12-15: Prints values with more than 4 digits
+!   - 2026-12-15: Does not print the row `isSparse`
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/el_Display_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/el_Display_test_2.F90)
 !   with more than 9999 elements
+! - [test 3](|classes|MSHFile/examples/el_Display_test_3.F90)
+!   with an empty `$Elements` section
 
 INTERFACE
   MODULE SUBROUTINE el_display(obj, Msg, UnitNo)
