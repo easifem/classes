@@ -3,8 +3,8 @@
 ! summary: Testing SetParam of AbstractPolynomialSpace1D_
 !
 ! AbstractPolynomialSpace1D_ is abstract, so the program defines an
-! empty child type Space1D_. The order `n` is private and has no getter,
-! so the test reads it back from the output of Display.
+! empty child type Space1D_. The test reads the order back from
+! the output of Display. See GetParam_test_1.F90 for GetParam.
 
 PROGRAM main
 USE AbstractPolynomialSpace1D_Class, ONLY: AbstractPolynomialSpace1D_

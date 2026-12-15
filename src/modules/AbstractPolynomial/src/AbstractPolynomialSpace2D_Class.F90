@@ -51,6 +51,8 @@ CONTAINS
   !! prints the order of the space
   PROCEDURE, PUBLIC, PASS(obj) :: setParam => func_setParam
   !! sets the order of the space
+  PROCEDURE, PUBLIC, PASS(obj) :: GetParam => func_GetParam
+  !! gets the order of the space
 END TYPE AbstractPolynomialSpace2D_
 
 PUBLIC :: AbstractPolynomialSpace2D_
@@ -152,6 +154,32 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: n
     !! order of the space
   END SUBROUTINE func_SetParam
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           GetParam@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Gets the order of the polynomial space.
+!
+! This routine returns the order of the space in `n`.
+! If `n` is absent, the routine does nothing.
+!
+! Examples
+!
+! - [test 2](|classes|AbstractPolynomial/examples/GetParam_test_2.F90)
+!
+! See also: [[AbstractPolynomialSpace2D_:setParam]]
+
+INTERFACE
+  MODULE PURE SUBROUTINE func_GetParam(obj, n)
+    CLASS(AbstractPolynomialSpace2D_), INTENT(IN) :: obj
+    !! the polynomial space to read
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: n
+    !! order of the space
+  END SUBROUTINE func_GetParam
 END INTERFACE
 
 !----------------------------------------------------------------------------
