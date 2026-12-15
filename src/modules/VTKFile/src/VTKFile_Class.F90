@@ -3915,68 +3915,6 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                WritePoints@PointsMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-09-15
-! summary: Writes point coordinates given as one rank 4 `REAL64` array.
-!
-! Writes a `Points` element with one data array named `Points`.
-! The first index of `x` runs over the three coordinates.
-! The data structure type of `obj` must be `VTK_StructuredGrid`,
-! `VTK_UnstructuredGrid` or `VTK_PolyData`.
-! For any other type the routine raises an error.
-!
-! @note
-! This routine is not bound to `VTKFile_` and not part of the generic
-! `WritePoints`. The module does not make it public, so code outside
-! the module cannot call it.
-! @endnote
-!
-! See also: [[VTKFile_WritePoints_8]]
-
-INTERFACE
-  MODULE SUBROUTINE VTKFile_WritePoints_7(obj, x)
-    CLASS(VTKFile_), INTENT(INOUT) :: obj
-    !! The VTK file object
-    REAL(REAL64), INTENT(IN) :: x(:, :, :, :)
-    !! The coordinates, `x(3, ni, nj, nk)`
-  END SUBROUTINE VTKFile_WritePoints_7
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                WritePoints@PointsMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-09-15
-! summary: Writes point coordinates given as one rank 4 `REAL32` array.
-!
-! Writes a `Points` element with one data array named `Points`.
-! The first index of `x` runs over the three coordinates.
-! The data structure type of `obj` must be `VTK_StructuredGrid`,
-! `VTK_UnstructuredGrid` or `VTK_PolyData`.
-! For any other type the routine raises an error.
-!
-! @note
-! This routine is not bound to `VTKFile_` and not part of the generic
-! `WritePoints`. The module does not make it public, so code outside
-! the module cannot call it.
-! @endnote
-!
-! See also: [[VTKFile_WritePoints_7]]
-
-INTERFACE
-  MODULE SUBROUTINE VTKFile_WritePoints_8(obj, x)
-    CLASS(VTKFile_), INTENT(INOUT) :: obj
-    !! The VTK file object
-    REAL(REAL32), INTENT(IN) :: x(:, :, :, :)
-    !! The coordinates, `x(3, ni, nj, nk)`
-  END SUBROUTINE VTKFile_WritePoints_8
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 
