@@ -414,11 +414,19 @@ END INTERFACE
 ! [[EquationParser_:Initiate]].
 !
 ! @note
-! Math errors raise an error in a debug build (`DEBUG_VER`) only.
-! These are division by zero, a negative argument of `log` or `sqrt`,
-! and an argument outside [-1, 1] for `asin` or `acos`.
-! A release build does not check them, and the result is then wrong.
+! These math errors raise an error in a debug build (`DEBUG_VER`):
+!
+! - division by zero,
+! - a negative argument of `sqrt`,
+! - a zero or negative argument of `log` or `log10`,
+! - an argument outside [-1, 1] for `asin` or `acos`.
+!
+! A release build does not check them. The result is then the IEEE
+! value: infinity or NaN.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Math errors give the IEEE value in a release build
 !
 ! Examples
 !
@@ -427,6 +435,7 @@ END INTERFACE
 ! - [test 3](|classes|EquationParser/examples/Evaluate_test_3.F90)
 ! - [test 4](|classes|EquationParser/examples/Evaluate_test_4.F90)
 ! - [test 5](|classes|EquationParser/examples/Evaluate_test_5.F90)
+! - [test 6](|classes|EquationParser/examples/Evaluate_test_6.F90)
 !
 ! See also: [[EquationParser_:Initiate]]
 

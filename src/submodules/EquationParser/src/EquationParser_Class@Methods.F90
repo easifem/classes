@@ -319,12 +319,14 @@ LOGICAL(LGT) :: isok
 
 INTEGER(I4B) :: IP, DP, SP
 ! Instruction, data, and Stack pointer
-INTEGER(I4B) :: evalErrType
-LOGICAL(LGT) :: iszero
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 DP = 1
 SP = 0
-evalErrType = 0
 
 DO IP = 1, obj%byteCodeSize
 
@@ -347,13 +349,12 @@ DO IP = 1, obj%byteCodeSize
 
   CASE (cDiv)
 
-    iszero = obj%stack(SP) == math%zero
+#ifdef DEBUG_VER
+    isok = obj%stack(SP) /= math%zero
+    CALL AssertError1(isok, myName, &
+                      'Division by zero')
+#endif
 
-    IF (iszero) THEN
-      evalErrType = 1
-      ans = math%zero
-      EXIT
-    END IF
     obj%stack(SP - 1) = obj%stack(SP - 1) / obj%stack(SP); SP = SP - 1
 
   CASE (cPow)
@@ -367,29 +368,32 @@ DO IP = 1, obj%byteCodeSize
 
   CASE (cLog10)
 
-    IF (obj%stack(SP) <= math%zero) THEN
-      evalErrType = 3
-      ans = math%zero
-      EXIT
-    END IF
+#ifdef DEBUG_VER
+    isok = obj%stack(SP) > math%zero
+    CALL AssertError1(isok, myName, &
+                      'Argument of LOG10 is zero or negative')
+#endif
+
     obj%stack(SP) = LOG10(obj%stack(SP))
 
   CASE (cLog)
 
-    IF (obj%stack(SP) <= math%zero) THEN
-      evalErrType = 3
-      ans = math%zero
-      EXIT
-    END IF
+#ifdef DEBUG_VER
+    isok = obj%stack(SP) > math%zero
+    CALL AssertError1(isok, myName, &
+                      'Argument of LOG is zero or negative')
+#endif
+
     obj%stack(SP) = LOG(obj%stack(SP))
 
   CASE (cSqrt)
 
-    IF (obj%stack(SP) < math%zero) THEN
-      evalErrType = 3
-      ans = math%zero
-      EXIT
-    END IF
+#ifdef DEBUG_VER
+    isok = obj%stack(SP) >= math%zero
+    CALL AssertError1(isok, myName, &
+                      'Argument of SQRT is negative')
+#endif
+
     obj%stack(SP) = SQRT(obj%stack(SP))
 
   CASE (cSinh); obj%stack(SP) = SINH(obj%stack(SP))
@@ -406,21 +410,22 @@ DO IP = 1, obj%byteCodeSize
 
   CASE (cAsin)
 
-    IF ((obj%stack(SP) < math%minus_one) .OR. &
-        (obj%stack(SP) > math%one)) THEN
-      evalErrType = 4
-      ans = math%zero
-      EXIT
-    END IF
+#ifdef DEBUG_VER
+    isok = ABS(obj%stack(SP)) <= math%one
+    CALL AssertError1(isok, myName, &
+                      'Argument of ASIN is outside [-1, 1]')
+#endif
+
     obj%stack(SP) = ASIN(obj%stack(SP))
 
   CASE (cAcos)
-    IF ((obj%stack(SP) < math%minus_one) .OR. &
-        (obj%stack(SP) > math%one)) THEN
-      evalErrType = 4
-      ans = math%zero
-      EXIT
-    END IF
+
+#ifdef DEBUG_VER
+    isok = ABS(obj%stack(SP)) <= math%one
+    CALL AssertError1(isok, myName, &
+                      'Argument of ACOS is outside [-1, 1]')
+#endif
+
     obj%stack(SP) = ACOS(obj%stack(SP))
 
   CASE (cAtan); obj%stack(SP) = ATAN(obj%stack(SP))
@@ -432,12 +437,6 @@ DO IP = 1, obj%byteCodeSize
   END SELECT
 
 END DO
-
-#ifdef DEBUG_VER
-isok = evalErrType == 0
-CALL AssertError1(isok, myName, &
-                  EvalErrMsg(evalErrType))
-#endif
 
 ans = obj%Stack(1)
 
@@ -961,30 +960,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_CompileSubstr
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
-! Return error message
-FUNCTION EvalErrMsg(EvalErrType) RESULT(msg)
-  INTEGER, INTENT(in) :: EvalErrType
-  CHARACTER(LEN=*), DIMENSION(4), PARAMETER :: &
-    m = ['Division by zero                ', &
-         'Argument of SQRT negative       ', &
-         'Argument of LOG negative        ', &
-         'Argument of ASIN or ACOS illegal']
-  CHARACTER(32) :: msg
-
-  LOGICAL(LGT) :: isok
-
-  isok = (EvalErrType < 1) .OR. (EvalErrType > SIZE(m))
-  IF (isok) THEN
-    msg = ''
-  ELSE
-    msg = m(EvalErrType)
-  END IF
-END FUNCTION EvalErrMsg
 
 !----------------------------------------------------------------------------
 !
