@@ -1183,6 +1183,10 @@ END INTERFACE
 !   to the scratch file and `Close` writes them later. Files created with
 !   `VTK_BINARY_APPENDED` use this format.
 !
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/WriteDataArray_test_5.F90)
+!
 ! See also: [[VTKFile_WriteDataArrayTag]],
 ! [[VTKFile_WriteDataArray_Rank1_Real64]]
 
@@ -1433,6 +1437,10 @@ END INTERFACE
 ! - `VTK_APPENDED`: the tag holds the offset of the data. The values go
 !   to the scratch file and `Close` writes them later. Files created with
 !   `VTK_BINARY_APPENDED` use this format.
+!
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/WriteDataArray_test_5.F90)
 !
 ! See also: [[VTKFile_WriteDataArrayTag]],
 ! [[VTKFile_WriteDataArray_Rank2_Real64]]
@@ -2194,6 +2202,10 @@ END INTERFACE
 !   to the scratch file and `Close` writes them later. Files created with
 !   `VTK_BINARY_APPENDED` use this format.
 !
+! Examples
+!
+! - [test 5](|classes|VTKFile/examples/WriteDataArray_test_5.F90)
+!
 ! See also: [[VTKFile_WriteDataArrayTag]],
 ! [[VTKFile_WriteDataArray_XYZ_Rank1_Real64]]
 
@@ -2829,10 +2841,12 @@ END INTERFACE
 ! `AppendedData` element.
 !
 ! @note
-! `x` must be `REAL64`, `REAL32`, `INT32`, `INT16` or `INT8`.
-! With the `USE_Int64` option, `INT64` also works.
+! `x` must be `REAL64`, `REAL32`, `INT64`, `INT32`, `INT16` or `INT8`.
 ! The routine skips any other type.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: writes `INT64` data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteDataArray_Appended]]
 
@@ -2858,10 +2872,12 @@ END INTERFACE
 ! of values. The values follow in column-major order.
 !
 ! @note
-! `x` must be `REAL64`, `REAL32`, `INT32`, `INT16` or `INT8`.
-! With the `USE_Int64` option, `INT64` also works.
+! `x` must be `REAL64`, `REAL32`, `INT64`, `INT32`, `INT16` or `INT8`.
 ! The routine skips any other type.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: writes `INT64` data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteToScratch1]]
 
@@ -2887,10 +2903,12 @@ END INTERFACE
 ! of values. The values follow in column-major order.
 !
 ! @note
-! `x` must be `REAL64`, `REAL32`, `INT32`, `INT16` or `INT8`.
-! With the `USE_Int64` option, `INT64` also works.
+! `x` must be `REAL64`, `REAL32`, `INT64`, `INT32`, `INT16` or `INT8`.
 ! The routine skips any other type.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: writes `INT64` data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteToScratch1]]
 
@@ -2916,10 +2934,12 @@ END INTERFACE
 ! of values. The values follow in column-major order.
 !
 ! @note
-! `x` must be `REAL64`, `REAL32`, `INT32`, `INT16` or `INT8`.
-! With the `USE_Int64` option, `INT64` also works.
+! `x` must be `REAL64`, `REAL32`, `INT64`, `INT32`, `INT16` or `INT8`.
 ! The routine skips any other type.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: writes `INT64` data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteToScratch1]]
 
@@ -3001,10 +3021,8 @@ END INTERFACE
 ! for `i` from 1 to `SIZE(x)`.
 ! The vectors `x`, `y` and `z` must have the same size.
 !
-! @note
-! The routine writes data with the `USE_Int64` option.
-! Without it, the routine writes nothing.
-! @endnote
+! Changes:
+!   - 2026-12-15: writes the data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteToScratch1]]
 
@@ -3174,10 +3192,8 @@ END INTERFACE
 ! The index `i` runs fastest.
 ! The arrays `x`, `y` and `z` must have the same shape.
 !
-! @note
-! The routine writes data with the `USE_Int64` option.
-! Without it, the routine writes nothing.
-! @endnote
+! Changes:
+!   - 2026-12-15: writes the data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteToScratch1]]
 
@@ -3350,10 +3366,8 @@ END INTERFACE
 ! The index `i` runs fastest, then `j`, then `k`.
 ! The arrays `x`, `y` and `z` must have the same shape.
 !
-! @note
-! The routine writes data with the `USE_Int64` option.
-! Without it, the routine writes nothing.
-! @endnote
+! Changes:
+!   - 2026-12-15: writes the data without the `USE_Int64` option
 !
 ! See also: [[VTKFile_WriteToScratch1]]
 

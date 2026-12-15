@@ -27,12 +27,10 @@ TYPE IS( REAL(Real32) )
   WRITE(unit=obj%scratch, iostat=iostat)n_byte, 'R4', nn
   WRITE(unit=obj%scratch, iostat=iostat)x
 !> Int64
-#ifdef USE_Int64
 TYPE IS( INTEGER(Int64) )
   n_byte = nn*BYInt64
   WRITE(unit=obj%scratch, iostat=iostat)n_byte, 'I8', nn
   WRITE(unit=obj%scratch, iostat=iostat)x
-#endif
 !> Int32
 TYPE IS( INTEGER(Int32) )
   n_byte = nn*BYInt32
