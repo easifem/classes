@@ -37,7 +37,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL Display(msg, unitNo=unitno)
+isok = PRESENT(msg)
+IF (isok) CALL Display(msg, unitNo=unitno)
 
 isok = obj%isInit
 IF (.NOT. isok) THEN

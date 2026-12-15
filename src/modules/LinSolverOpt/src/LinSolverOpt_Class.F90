@@ -872,6 +872,7 @@ END INTERFACE
 ! summary: Displays the linear solver options
 !
 ! Prints `msg`, then the main options of `obj`, one per line.
+! Without `msg`, it prints the options alone.
 ! These are the engine, solver, preconditioner option, iteration limit,
 ! convergence settings, problem sizes, scaling and tolerances.
 !
@@ -882,9 +883,14 @@ END INTERFACE
 ! not printed.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: You can leave out `msg`
+!
 ! Examples
 !
 ! - [test 1](|classes|LinSolverOpt/examples/Display_test_1.F90)
+! - [test 2](|classes|LinSolverOpt/examples/Display_test_2.F90)
+!   call without `msg`
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
