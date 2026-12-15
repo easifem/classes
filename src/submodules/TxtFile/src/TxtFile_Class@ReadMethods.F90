@@ -16,9 +16,18 @@
 !
 
 SUBMODULE(TxtFile_Class) ReadMethods
-USE BaseMethod
-USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: IOSTAT_EOR
 USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: IOSTAT_END
+USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: IOSTAT_EOR
+USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: DFP
+USE IntVector_Method, ONLY: ASSIGNMENT(=)
+USE IntVector_Method, ONLY: Initiate
+USE IntVector_Method, ONLY: Reallocate
+USE ReallocateUtility, ONLY: Reallocate
+USE RealVector_Method, ONLY: ASSIGNMENT(=)
+USE RealVector_Method, ONLY: Initiate
+USE RealVector_Method, ONLY: Reallocate
+USE String_Class, ONLY: TRIM
 
 IMPLICIT NONE
 CONTAINS
@@ -29,11 +38,12 @@ CONTAINS
 
 MODULE PROCEDURE txt_Read_Line
 CHARACTER(*), PARAMETER :: myName = 'txt_Read_Line()'
-CHARACTER(maxStrLen) :: buffer
+CHARACTER(maxStrLen) :: buffer, iomsg0
 INTEGER(I4B) :: buffer_size, eioerr, ioerr
 LOGICAL(LGT) :: abool
 
 ioerr = 0
+iomsg0 = ""
 val = ""
 
 abool = obj%IsOpen() .AND. .NOT. obj%IsEOF()
@@ -47,7 +57,7 @@ IF (abool) THEN
     ! file line into buffer
 
     READ (UNIT=obj%GetUnitNo(), FMT='(a)', SIZE=buffer_size, &
-          ADVANCE='NO', IOSTAT=ioerr) buffer
+          ADVANCE='NO', IOSTAT=ioerr, IOMSG=iomsg0) buffer
 
     IF (ioerr .EQ. IOSTAT_END) THEN
       ! end of file
@@ -91,7 +101,7 @@ IF (abool) THEN
 END IF
 
 IF (PRESENT(iostat)) iostat = ioerr
-IF (PRESENT(iomsg)) iomsg = tostring(ioerr)
+IF (PRESENT(iomsg)) iomsg = iomsg0
 END PROCEDURE txt_Read_Line
 
 !----------------------------------------------------------------------------
@@ -166,7 +176,7 @@ END PROCEDURE txt_Read_Char
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_Read_boolean
-CHARACTER(*), PARAMETER :: myName = "txt_Read_Int8"
+CHARACTER(*), PARAMETER :: myName = "txt_Read_boolean"
 LOGICAL(LGT) :: val_kind
 #include "./include/Read_Scalar.F90"
 END PROCEDURE txt_Read_boolean
@@ -248,7 +258,6 @@ END PROCEDURE txt_Read_vec_boolean
 MODULE PROCEDURE txt_Read_vec_Int8
 CHARACTER(*), PARAMETER :: myName = "txt_Read_vec_Int8"
 INTEGER(INT8) :: val_kind
-TYPE(IntVector_), ALLOCATABLE :: vals(:)
 #include "./include/Read_Vector.F90"
 END PROCEDURE txt_Read_vec_Int8
 

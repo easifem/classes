@@ -14,7 +14,7 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-INTEGER(I4B) :: totalData, ii, ioerr, jj, totalTokens, kk
+INTEGER(I4B) :: totalData, ioerr, jj, totalTokens, kk
 TYPE(String) :: aline
 LOGICAL(LGT) :: isok, abool, ignoreComment0, ignoreBlank0
 TYPE(String), ALLOCATABLE :: tokens(:)
@@ -34,11 +34,7 @@ totalData = obj%GetTotalData(ignoreComment=ignoreComment0, &
                              commentSymbol=commentSymbol, &
                              separator=separator)
 
-! CALL Reallocate(val, totalData)
 CALL Initiate(obj=val, tsize=totalData)
-
-! Get the pointer to raw data, we will fill it with data from file
-! vals => GetPointer(obj=val)
 
 ioerr = 0
 jj = 0

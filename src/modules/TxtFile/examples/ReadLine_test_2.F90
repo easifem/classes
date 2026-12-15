@@ -4,8 +4,9 @@
 !
 ! The file is open with write access only, so every read fails.
 ! ReadLine, ReadLines and the generic Read must return and give a
-! positive iostat. In debug mode they also raise an error, so the
-! test switches off the stop on error.
+! positive iostat. ReadLine also gives the I/O message in iomsg. In
+! debug mode the routines raise an error, so the test switches off the
+! stop on error.
 
 PROGRAM main
 USE BaseType, ONLY: IntVector_
@@ -31,11 +32,16 @@ CALL obj%OPEN()
 BLOCK
   TYPE(String) :: aline
   INTEGER(I4B) :: iostat
+  CHARACTER(256) :: iomsg
 
   iostat = 0
-  CALL obj%ReadLine(val=aline, iostat=iostat)
+  CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=iomsg)
   CALL OK(iostat .GT. 0, "ReadLine: iostat is positive")
   CALL OK(.NOT. obj%IsEOF(), "ReadLine: end-of-file flag is not set")
+
+  ! iomsg is a text, not only the digits of iostat
+  CALL OK(VERIFY(TRIM(iomsg), "-0123456789") .GT. 0, &
+          "ReadLine: iomsg is a message")
 END BLOCK
 
 ! Test 2: ReadLines

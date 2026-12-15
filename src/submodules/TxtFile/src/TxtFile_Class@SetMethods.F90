@@ -16,8 +16,9 @@
 !
 
 SUBMODULE(TxtFile_Class) SetMethods
-USE ISO_FORTRAN_ENV, ONLY: IOSTAT_EOR, IOSTAT_END
-USE BaseMethod
+USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: stderr
+USE GlobalData, ONLY: stdout
 IMPLICIT NONE
 CONTAINS
 

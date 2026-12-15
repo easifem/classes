@@ -16,7 +16,8 @@
 !
 
 SUBMODULE(TxtFile_Class) ConstructorMethods
-USE FortranFile_Class, ONLY: FortranFileInitiate, FortranFileDeallocate
+USE FortranFile_Class, ONLY: FortranFileDeallocate
+USE FortranFile_Class, ONLY: FortranFileInitiate
 
 IMPLICIT NONE
 

@@ -14,7 +14,7 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-INTEGER(I4B) :: totalRecords(2), ii, ioerr, ii, mm, kk
+INTEGER(I4B) :: totalRecords(2), ii, ioerr, mm, kk
 LOGICAL(LGT) :: isok, abool, ignoreComment0, ignoreBlank0
 TYPE(String) :: aline
 TYPE(String), ALLOCATABLE :: tokens(:)

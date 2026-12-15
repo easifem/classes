@@ -16,7 +16,10 @@
 !
 
 SUBMODULE(TxtFile_Class) WriteMethods
-USE BaseMethod
+USE IntVector_Method, ONLY: IsInitiated
+USE PENF, ONLY: STR
+USE RealVector_Method, ONLY: IsInitiated
+USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 CONTAINS
 

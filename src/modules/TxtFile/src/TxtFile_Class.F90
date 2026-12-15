@@ -19,11 +19,19 @@
 ! summary: module for I/O defines the derived type for a Fortran File object.
 
 MODULE TxtFile_Class
-USE BaseType
+USE BaseType, ONLY: IntVector_
+USE BaseType, ONLY: RealVector_
 USE ExceptionHandler_Class, ONLY: e
-USE FortranFile_Class
-USE GlobalData
-USE String_Class
+USE FortranFile_Class, ONLY: FortranFile_
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: INT16
+USE GlobalData, ONLY: INT32
+USE GlobalData, ONLY: INT64
+USE GlobalData, ONLY: INT8
+USE GlobalData, ONLY: LGT
+USE GlobalData, ONLY: REAL32
+USE GlobalData, ONLY: REAL64
+USE String_Class, ONLY: String
 IMPLICIT NONE
 PRIVATE
 CHARACTER(*), PARAMETER :: modName = 'TxtFile_Class'
@@ -198,7 +206,7 @@ TYPE(TxtFile_), PARAMETER :: TypeTxtFile = TxtFile_()
 TYPE :: TxtFilePointer_
   CLASS(TxtFile_), POINTER :: ptr => NULL()
   !! Pointer to the text file. It is null by default.
-END TYPE
+END TYPE TxtFilePointer_
 
 !----------------------------------------------------------------------------
 !                                               Initiate@ConstructorMethods
@@ -640,6 +648,7 @@ END INTERFACE
 ! - 2026-12-15: removed the unused arguments `ignoreComment`,
 !   `ignoreBlank`, `commentSymbol` and `separator`
 ! - 2026-12-15: a read error ends the routine, it no longer loops forever
+! - 2026-12-15: `iomsg` returns the I/O message, not the status code
 !
 ! Examples
 !
@@ -658,7 +667,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last read, positive if the read failed
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
   END SUBROUTINE txt_Read_Line
 END INTERFACE
 
@@ -702,7 +711,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last read
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is false.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -744,7 +753,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last read
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
   END SUBROUTINE txt_Read_Char
 END INTERFACE
 
@@ -789,7 +798,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -838,7 +847,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -887,7 +896,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -940,7 +949,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -989,7 +998,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1038,7 +1047,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1089,7 +1098,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1139,7 +1148,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1190,7 +1199,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1241,7 +1250,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1292,7 +1301,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1343,7 +1352,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1396,7 +1405,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1447,7 +1456,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1494,7 +1503,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1545,7 +1554,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1598,7 +1607,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1649,7 +1658,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1699,7 +1708,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1749,7 +1758,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1805,7 +1814,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1855,7 +1864,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1905,7 +1914,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -1959,7 +1968,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
@@ -2093,7 +2102,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_Line
@@ -2136,7 +2145,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last write
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_Lines
@@ -2179,7 +2188,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_Char
@@ -2281,7 +2290,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_Int8
@@ -2294,7 +2303,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_Int16
@@ -2307,7 +2316,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_Int32
@@ -2320,7 +2329,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_Int64
@@ -2334,7 +2343,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2350,7 +2359,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_Real32
@@ -2363,7 +2372,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_Real64
@@ -2377,7 +2386,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2394,7 +2403,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2411,7 +2420,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2428,7 +2437,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2445,7 +2454,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2462,7 +2471,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2479,7 +2488,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2496,7 +2505,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_vec_IntVector
@@ -2510,7 +2519,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_vec_RealVector
@@ -2524,7 +2533,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2542,7 +2551,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2560,7 +2569,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2578,7 +2587,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2596,7 +2605,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2614,7 +2623,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
