@@ -222,8 +222,9 @@ END PROCEDURE pn_Write
 
 MODULE PROCEDURE pn_Display
 ! Define internal variables
-INTEGER(I4B) :: I, tSize, j
+INTEGER(I4B) :: I, tSize, j, k
 TYPE(String) :: Str1, Str2
+CHARACTER(:), ALLOCATABLE :: entityTags
 ! set unit number
 IF (obj%isInitiated) THEN
   IF (PRESENT(UnitNo)) THEN
@@ -262,12 +263,15 @@ IF (obj%isInitiated) THEN
       WRITE (I, "(A)") "| Physical Tag | PhysicalName | Entities Tag |"
       WRITE (I, "(A)") "| :--- | :---: | ---: |"
       DO j = 1, SIZE(obj%Entities)
+        ! val can be unallocated or longer than the list
         tSize = SIZE(obj%Entities(j))
-        WRITE (I, "( A, I4, A, "//TRIM(Str(tSize, .FALSE.)) &
-          & //"(I4,',')"//", A )") &
-          & "| ", obj%Tag(j), &
-          & "| "//TRIM(obj%PhysicalName(j))//" | ", &
-          & obj%Entities(j)%Val, " |"
+        entityTags = ""
+        DO k = 1, tSize
+          IF (k .GT. 1) entityTags = entityTags//", "
+          entityTags = entityTags//tostring(obj%Entities(j)%Val(k))
+        END DO
+        WRITE (I, "(A)") "| "//tostring(obj%Tag(j))//" | "// &
+          TRIM(obj%PhysicalName(j))//" | "//entityTags//" |"
       END DO
     END IF
   END IF

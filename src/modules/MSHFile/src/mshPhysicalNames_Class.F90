@@ -300,20 +300,14 @@ END INTERFACE
 ! 1. It prints `Msg` if `Msg` is not empty.
 ! 2. It prints a table with the serial number, `NSD`, tag, name,
 !    number of elements and number of nodes of each group.
-! 3. It prints a second table with the entity tags of each group, if
-!    `obj` holds them.
-!
-! @warning
-! The second table does not work. Its format has a repeat count with
-! a plus sign, such as `+2(I4,',')`, which is not valid. `Read` always
-! allocates the entity lists, so `Display` stops with a runtime error
-! on every object filled by `Read`. `Display` works without error on
-! an object that is not initiated; it prints nothing.
-! @endwarning
+! 3. It prints a second table with the tag, the name and the entity tags
+!    of each group. Commas separate the entity tags. The last column is
+!    empty for a group without entities.
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshPhysicalNamesDisplay_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/mshPhysicalNamesDisplay_test_2.F90)
 !
 ! See also: [[mshPhysicalNames_:Read]]
 

@@ -3,13 +3,9 @@
 ! summary: Display prints nothing for an object that is not initiated
 !
 ! Display prints nothing if the object is not initiated. The test
-! writes to a scratch unit and reads it back.
-!
-! Display is broken for an object filled by Read: the entity table
-! uses a format with a signed repeat count, such as `+2(I4,',')`, and
-! stops with a runtime error. So the test checks only objects that
-! are not initiated: a deallocated object, and an object read from a
-! file without a `$PhysicalNames` section.
+! writes to a scratch unit and reads it back. It checks a deallocated
+! object, and an object read from a file without a `$PhysicalNames`
+! section.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
