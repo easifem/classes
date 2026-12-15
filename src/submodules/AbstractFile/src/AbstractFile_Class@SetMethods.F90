@@ -44,7 +44,6 @@ MODULE PROCEDURE obj_SetFilePath
 #endif
 
   obj%path = path
-  obj%pathlen = path%len_trim()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -72,7 +71,6 @@ MODULE PROCEDURE obj_SetFileName
 #endif
 
   obj%fileName = fileName
-  obj%fnamelen = fileName%len_trim()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -100,7 +98,6 @@ MODULE PROCEDURE obj_SetFileExt
 #endif
 
   obj%ext = ext
-  obj%extlen = ext%len_trim()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -162,7 +159,9 @@ END PROCEDURE obj_SetOpenStat
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetReadStat
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = 'obj_SetReadStat()'
+#endif
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
