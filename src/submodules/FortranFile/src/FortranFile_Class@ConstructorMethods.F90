@@ -252,11 +252,16 @@ obj%reclval = math%minus_one_i
 obj%padstat = math%no
 obj%posopt = fileopt%asis
 obj%comment = fileopt%hash
-obj%separator = " "
-obj%delimiter = '\n'
+obj%separator = fileopt%space
+obj%delimiter = fileopt%lf
 obj%getNewUnit = math%no
 !Set BaseFileType attributes to default
 CALL AbstractFileDeallocate(obj)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------

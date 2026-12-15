@@ -255,6 +255,11 @@ END INTERFACE FortranFileInitiate
 !
 ! Changes:
 !   - 2026-12-15: `delete` also works for a file that is not open
+!   - 2026-12-15: Resets `delimiter` to a line feed
+!
+! Examples
+!
+! - [test 1](|classes|FortranFile/examples/Deallocate_test_1.F90)
 !
 ! See also: [[FortranFile_:Initiate]], [[FortranFile_:Close]],
 ! [[FortranFile_:Delete]]
