@@ -135,14 +135,16 @@ CASE (PARALLEL_VTK_RectilinearGrid, PARALLEL_VTK_StructuredGrid)
     & str(obj%WholeExtent(6), .TRUE.)
   tattr = 1
 
+  ! The class writes no ghost cells
   attrNames(2) = "GhostLevel"
-  attrValues(2) = '#'
+  attrValues(2) = "0"
   tattr = 2
 
 ! Parallel unstructured
 CASE (PARALLEL_VTK_UnstructuredGrid)
+  ! The class writes no ghost cells
   attrNames(1) = "GhostLevel"
-  attrValues(1) = '#'
+  attrValues(1) = "0"
   tattr = 1
 END SELECT
 

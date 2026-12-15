@@ -637,7 +637,8 @@ END INTERFACE
 ! - `WholeExtent` for image data, rectilinear and structured grids.
 ! - `Origin` and `Spacing` for image data.
 ! - `GhostLevel` for the parallel rectilinear, structured and
-!   unstructured grids.
+!   unstructured grids. Its value is 0, because the class writes no ghost
+!   cells.
 !
 ! The parallel grids also get their `PCoordinates` or `PPoints` child
 ! tags. These need `meshdataFormat`.
@@ -649,9 +650,13 @@ END INTERFACE
 ! for a parallel rectilinear, structured or unstructured grid.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: writes 0 for `GhostLevel`
+!
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WriteDataStructureTag_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/WriteDataStructureTag_test_2.F90)
 !
 ! See also: [[InitiateVTKFile]]
 
