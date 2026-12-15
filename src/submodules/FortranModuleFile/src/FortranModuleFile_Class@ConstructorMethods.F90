@@ -65,7 +65,7 @@ MODULE PROCEDURE obj_DeallocateData
 CHARACTER(*), PARAMETER :: myName = "obj_DeallocateData()"
 #endif
 
-TYPE(MarkdownData_) :: emptyMd
+TYPE(String) :: emptyStr
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -78,7 +78,11 @@ CALL obj_DeallocateProcedures(obj)
 obj%moduleName = ""
 obj%moduleDir = ""
 obj%moduleUsed = ""
-obj%md = emptyMd
+
+! The assignment of a String without a value changes nothing, so a new
+! MarkdownData_ cannot be assigned to md to empty it
+emptyStr = ""
+CALL obj%md%Initiate(frontmatter=emptyStr, content=emptyStr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
