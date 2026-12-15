@@ -44,6 +44,7 @@ CHARACTER(*), PARAMETER :: modName = "ElasticityOpt_Class"
 ! - [test 1](|classes|ElasticityOpt/examples/ToNumber_test_1.F90)
 ! - [test 2](|classes|ElasticityOpt/examples/ToString_test_1.F90)
 ! - [test 3](|classes|ElasticityOpt/examples/ToNumber_test_2.F90)
+! - [test 4](|classes|ElasticityOpt/examples/ToString_test_2.F90)
 
 TYPE :: ElasticityOpt_
   INTEGER(I4B) :: isotropic = 1
@@ -163,7 +164,7 @@ END INTERFACE
 ! date:  2023-11-30
 ! summary: Returns the short name of an elasticity model from its number
 !
-! The function returns the short name that belongs to the code `name`.
+! The function returns the short name that belongs to `code`.
 ! The names are `"ISO"`, `"ANISO"`, `"ORTHO"` and `"TRANS"`.
 !
 ! @note
@@ -171,20 +172,24 @@ END INTERFACE
 ! In debug builds, the function raises an error.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: Rename the argument `name` to `code`
+!
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - short name of the model
 !
 ! Examples
 !
 ! - [test 1](|classes|ElasticityOpt/examples/ToString_test_1.F90)
+! - [test 2](|classes|ElasticityOpt/examples/ToString_test_2.F90)
 !
 ! See also: [[ElasticityOpt_:ToNumber]]
 
 INTERFACE
-  MODULE FUNCTION obj_ToString(obj, name) RESULT(ans)
+  MODULE FUNCTION obj_ToString(obj, code) RESULT(ans)
     CLASS(ElasticityOpt_), INTENT(IN) :: obj
     !! elasticity options
-    INTEGER(I4B), INTENT(IN) :: name
+    INTEGER(I4B), INTENT(IN) :: code
     !! code of the model, for example `obj%isotropic`
     CHARACTER(:), ALLOCATABLE :: ans
     !! short name of the model

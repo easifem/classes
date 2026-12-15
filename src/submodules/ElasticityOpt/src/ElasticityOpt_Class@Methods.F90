@@ -81,7 +81,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-SELECT CASE (name)
+SELECT CASE (code)
 CASE (TypeElasticityOpt%isotropic)
   ans = TypeElasticityOpt%isotropic_char
 
@@ -97,7 +97,7 @@ CASE (TypeElasticityOpt%transIsotropic)
 #ifdef DEBUG_VER
 CASE DEFAULT
   CALL AssertError1(.FALSE., myName, &
-                    "No case found for name = "//ToString(name))
+                    "No case found for code = "//ToString(code))
 #endif
 END SELECT
 
