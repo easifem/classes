@@ -98,6 +98,30 @@ MODULE PROCEDURE xmlFile_Import
   INTEGER( I4B ), ALLOCATABLE :: itag(:,:),lines(:)
   TYPE( String ) :: tagStr
   !!
+#ifdef DEBUG_VER
+  !! Each check returns, so that a wrong call does not touch any file
+  IF (.NOT. obj%isInitiated .AND. .NOT. PRESENT(filename)) THEN
+    CALL e%raiseError(modName//'::'//myName//" - "// &
+      & 'filename is required when the xmlFile is not initiated!')
+    RETURN
+  END IF
+  !!
+  IF (obj%isInitiated .AND. PRESENT(filename)) THEN
+    IF (obj%fullname%chars() .NE. TRIM(filename)) THEN
+      CALL e%raiseError(modName//'::'//myName//" - "// &
+        & 'xmlFile is already initiated with '//obj%fullname%chars()// &
+        & ', it cannot import '//TRIM(filename))
+      RETURN
+    END IF
+  END IF
+  !!
+  IF (obj%newstat .AND. .NOT. obj%isOpen()) THEN
+    CALL e%raiseError(modName//'::'//myName//" - "// &
+      & 'xmlFile has mode NEW, opening it would empty the file!')
+    RETURN
+  END IF
+#endif
+  !!
   !! Initialize and open the file if needed
   !!
   IF( .NOT. obj%isInitiated ) THEN

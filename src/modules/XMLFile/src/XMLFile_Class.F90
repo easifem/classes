@@ -380,26 +380,36 @@ END INTERFACE
 ! 2. If the file is not open, it opens it.
 ! 3. It reads the XML declaration.
 ! 4. It parses the tags and builds the tree under `root`.
+! 5. It closes the file.
+!
+! If the object is already initiated, the routine reads the file given to
+! `Initiate`. In this case `filename` is not needed. If it is present, it
+! must be the same text as the name given to `Initiate`.
 !
 ! The routine raises an error if the file has no read access, or if the
 ! numbers of `<` and `>` characters differ.
 !
-! @note
-! If the object is already initiated, `filename` is not used. The
-! routine reads the file given to `Initiate`.
-! @endnote
+! In a debug build the routine also raises an error in these cases. It
+! then reads nothing and changes no file.
+!
+! - The object is not initiated and `filename` is absent.
+! - The object is initiated with another file name.
+! - The object has the mode `"NEW"` and the file is not open. Opening it
+!   would empty the file.
 !
 ! Classes that extend `XMLFile_` can call this routine too. It closes the
 ! file without calling their own `Close`, so it writes no end tags.
 !
 ! Changes:
 !   - 2026-12-15: works for the classes that extend `XMLFile_`
+!   - 2026-12-15: `filename` is optional, and a debug build checks it
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/Import_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/Import_test_2.F90)
 ! - [test 3](|classes|XMLFile/examples/Import_test_3.F90)
+! - [test 4](|classes|XMLFile/examples/Import_test_4.F90)
 !
 ! See also: [[xmlFile_Export]], [[xmlFile_Initiate]]
 
@@ -407,8 +417,8 @@ INTERFACE
   MODULE SUBROUTINE xmlFile_Import(obj, filename)
     CLASS(xmlFile_), INTENT(INOUT) :: obj
     !! the XML file object
-    CHARACTER(*), INTENT(IN) :: filename
-    !! full name of the file; read when `obj` is not initiated
+    CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
+    !! full name of the file; required when `obj` is not initiated
   END SUBROUTINE xmlFile_Import
 END INTERFACE
 
