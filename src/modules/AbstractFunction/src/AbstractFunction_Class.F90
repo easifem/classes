@@ -33,8 +33,10 @@
 !
 ! Each type has a pointer wrapper, for example
 ! `AbstractFunctionPointer1D_`. It holds one pointer `ptr` to a function.
-! The definitions mark the wrappers ABSTRACT, so at present you cannot
-! declare a variable of them.
+! Use an array of wrappers to store pointers to several functions.
+!
+! Changes:
+!   - 2026-12-15: The pointer wrappers are no longer `ABSTRACT`
 
 MODULE AbstractFunction_Class
 USE String_Class, ONLY: String
@@ -71,10 +73,16 @@ PUBLIC :: AbstractFunction_
 ! summary: Pointer wrapper for [[AbstractFunction_]]
 !
 ! This type holds one pointer to an [[AbstractFunction_]].
-! Note: the definition marks this type ABSTRACT, so at present you
-! cannot declare a variable of it.
+! The pointer is null until you associate it with a function.
+!
+! Changes:
+!   - 2026-12-15: The type is no longer `ABSTRACT`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/AbstractFunctionPointer_test_1.F90)
 
-TYPE, ABSTRACT :: AbstractFunctionPointer_
+TYPE :: AbstractFunctionPointer_
   CLASS(AbstractFunction_), POINTER :: ptr => NULL()
   !! pointer to the function, null by default
 END TYPE AbstractFunctionPointer_
@@ -125,10 +133,16 @@ PUBLIC :: AbstractFunction1D_
 ! summary: Pointer wrapper for [[AbstractFunction1D_]]
 !
 ! This type holds one pointer to an [[AbstractFunction1D_]].
-! Note: the definition marks this type ABSTRACT, so at present you
-! cannot declare a variable of it.
+! The pointer is null until you associate it with a function.
+!
+! Changes:
+!   - 2026-12-15: The type is no longer `ABSTRACT`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/AbstractFunctionPointer_test_1.F90)
 
-TYPE, ABSTRACT :: AbstractFunctionPointer1D_
+TYPE :: AbstractFunctionPointer1D_
   CLASS(AbstractFunction1D_), POINTER :: ptr => NULL()
   !! pointer to the function, null by default
 END TYPE AbstractFunctionPointer1D_
@@ -321,10 +335,16 @@ PUBLIC :: AbstractFunction2D_
 ! summary: Pointer wrapper for [[AbstractFunction2D_]]
 !
 ! This type holds one pointer to an [[AbstractFunction2D_]].
-! Note: the definition marks this type ABSTRACT, so at present you
-! cannot declare a variable of it.
+! The pointer is null until you associate it with a function.
+!
+! Changes:
+!   - 2026-12-15: The type is no longer `ABSTRACT`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/AbstractFunctionPointer_test_1.F90)
 
-TYPE, ABSTRACT :: AbstractFunctionPointer2D_
+TYPE :: AbstractFunctionPointer2D_
   CLASS(AbstractFunction2D_), POINTER :: ptr => NULL()
   !! pointer to the function, null by default
 END TYPE AbstractFunctionPointer2D_
@@ -375,10 +395,16 @@ PUBLIC :: AbstractFunction3D_
 ! summary: Pointer wrapper for [[AbstractFunction3D_]]
 !
 ! This type holds one pointer to an [[AbstractFunction3D_]].
-! Note: the definition marks this type ABSTRACT, so at present you
-! cannot declare a variable of it.
+! The pointer is null until you associate it with a function.
+!
+! Changes:
+!   - 2026-12-15: The type is no longer `ABSTRACT`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/AbstractFunctionPointer_test_1.F90)
 
-TYPE, ABSTRACT :: AbstractFunctionPointer3D_
+TYPE :: AbstractFunctionPointer3D_
   CLASS(AbstractFunction3D_), POINTER :: ptr => NULL()
   !! pointer to the function, null by default
 END TYPE AbstractFunctionPointer3D_
@@ -428,10 +454,16 @@ PUBLIC :: AbstractFunctionND_
 ! summary: Pointer wrapper for [[AbstractFunctionND_]]
 !
 ! This type holds one pointer to an [[AbstractFunctionND_]].
-! Note: the definition marks this type ABSTRACT, so at present you
-! cannot declare a variable of it.
+! The pointer is null until you associate it with a function.
+!
+! Changes:
+!   - 2026-12-15: The type is no longer `ABSTRACT`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFunction/examples/AbstractFunctionPointer_test_1.F90)
 
-TYPE, ABSTRACT :: AbstractFunctionPointerND_
+TYPE :: AbstractFunctionPointerND_
   CLASS(AbstractFunctionND_), POINTER :: ptr => NULL()
   !! pointer to the function, null by default
 END TYPE AbstractFunctionPointerND_
