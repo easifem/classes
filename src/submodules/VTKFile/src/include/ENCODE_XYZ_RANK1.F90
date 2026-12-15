@@ -22,7 +22,7 @@ CASE ("ASCII")
   END DO
 CASE ("BINARY")
   CALL PACK_DATA( &
-    a1=[INT(nbyte, I4B)], a2=[(x(i), y(i), z(i), i=1, ii)], packed=xp)
+    a1=[INT(nbyte, INT32)], a2=[(x(i), y(i), z(i), i=1, ii)], packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./ENCODE_CASE_DEFAULT.F90"
 END SELECT

@@ -28,7 +28,8 @@ CONTAINS
 !---------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank1_Real32
-INTEGER(I4B) :: ii, nn, a1(1)
+INTEGER(I4B) :: ii, nn
+INTEGER(INT32) :: a1(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
 
 ans = ''
@@ -41,7 +42,7 @@ CASE ("ASCII")
   END DO
 
 CASE ("BINARY")
-  a1(1) = INT(nn * BYReal32, I4B)
+  a1(1) = INT(nn * BYReal32, INT32)
   CALL PACK_DATA(a1=a1, a2=x, packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./include/ENCODE_CASE_DEFAULT.F90"
@@ -53,7 +54,8 @@ END PROCEDURE encode_rank1_Real32
 !---------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank1_Real64
-INTEGER(I4B) :: ii, nn, a1(1)
+INTEGER(I4B) :: ii, nn
+INTEGER(INT32) :: a1(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
 
 ans = ''
@@ -66,7 +68,7 @@ CASE ("ASCII")
   END DO
 
 CASE ("BINARY")
-  a1(1) = INT(nn * BYReal64, I4B)
+  a1(1) = INT(nn * BYReal64, INT32)
   CALL PACK_DATA(a1=a1, a2=x, packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./include/ENCODE_CASE_DEFAULT.F90"
@@ -78,7 +80,8 @@ END PROCEDURE encode_rank1_Real64
 !---------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank1_Int8
-INTEGER(I4B) :: ii, nn, a1(1)
+INTEGER(I4B) :: ii, nn
+INTEGER(INT32) :: a1(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
 
 ans = ''
@@ -91,7 +94,7 @@ CASE ("ASCII")
   END DO
 
 CASE ("BINARY")
-  a1(1) = INT(nn * BYInt8, I4B)
+  a1(1) = INT(nn * BYInt8, INT32)
   CALL PACK_DATA(a1=a1, a2=x, packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./include/ENCODE_CASE_DEFAULT.F90"
@@ -103,7 +106,8 @@ END PROCEDURE encode_rank1_Int8
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank1_Int16
-INTEGER(I4B) :: ii, nn, a1(1)
+INTEGER(I4B) :: ii, nn
+INTEGER(INT32) :: a1(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
 
 ans = ''
@@ -116,7 +120,7 @@ CASE ("ASCII")
   END DO
 
 CASE ("BINARY")
-  a1(1) = INT(nn * BYInt16, I4B)
+  a1(1) = INT(nn * BYInt16, INT32)
   CALL PACK_DATA(a1=a1, a2=x, packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./include/ENCODE_CASE_DEFAULT.F90"
@@ -128,7 +132,8 @@ END PROCEDURE encode_rank1_Int16
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank1_Int32
-INTEGER(I4B) :: ii, nn, a1(1)
+INTEGER(I4B) :: ii, nn
+INTEGER(INT32) :: a1(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
 
 ans = ''
@@ -141,7 +146,7 @@ CASE ("ASCII")
   END DO
 
 CASE ("BINARY")
-  a1(1) = INT(nn * BYInt32, I4B)
+  a1(1) = INT(nn * BYInt32, INT32)
   CALL PACK_DATA(a1=a1, a2=x, packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./include/ENCODE_CASE_DEFAULT.F90"
@@ -153,7 +158,8 @@ END PROCEDURE encode_rank1_Int32
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE encode_rank1_Int64
-INTEGER(I4B) :: ii, nn, a1(1)
+INTEGER(I4B) :: ii, nn
+INTEGER(INT32) :: a1(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
 
 ans = ''
@@ -166,7 +172,7 @@ CASE ("ASCII")
   END DO
 
 CASE ("BINARY")
-  a1(1) = INT(nn * BYInt64, I4B)
+  a1(1) = INT(nn * BYInt64, INT32)
   CALL PACK_DATA(a1=a1, a2=x, packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./include/ENCODE_CASE_DEFAULT.F90"

@@ -27,7 +27,7 @@ CASE ("ASCII")
   !>
 CASE ("BINARY")
   CALL PACK_DATA( &
-    a1=[INT(nbyte, I4B)], &
+    a1=[INT(nbyte, INT32)], &
     a2=[((x(i, j), y(i, j), z(i, j), i=1, ii), j=1, jj)], &
     packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)

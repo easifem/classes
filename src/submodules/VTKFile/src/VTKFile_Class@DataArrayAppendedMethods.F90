@@ -161,17 +161,17 @@ SUBROUTINE write_dataarray_on_xml
     ! The size in bytes as a 4-byte integer, then the bytes of the values
     SELECT CASE (dataarray_type)
     CASE ('R8')
-      WRITE (unit=obj%unitNo) nByte, dataarray_R8P
+      WRITE (unit=obj%unitNo) INT(nByte, INT32), dataarray_R8P
     CASE ('R4')
-      WRITE (unit=obj%unitNo) nByte, dataarray_R4P
+      WRITE (unit=obj%unitNo) INT(nByte, INT32), dataarray_R4P
     CASE ('I8')
-      WRITE (unit=obj%unitNo) nByte, dataarray_I8P
+      WRITE (unit=obj%unitNo) INT(nByte, INT32), dataarray_I8P
     CASE ('I4')
-      WRITE (unit=obj%unitNo) nByte, dataarray_I4P
+      WRITE (unit=obj%unitNo) INT(nByte, INT32), dataarray_I4P
     CASE ('I2')
-      WRITE (unit=obj%unitNo) nByte, dataarray_I2P
+      WRITE (unit=obj%unitNo) INT(nByte, INT32), dataarray_I2P
     CASE ('I1')
-      WRITE (unit=obj%unitNo) nByte, dataarray_I1P
+      WRITE (unit=obj%unitNo) INT(nByte, INT32), dataarray_I1P
     END SELECT
   ELSE
     SELECT CASE (dataarray_type)

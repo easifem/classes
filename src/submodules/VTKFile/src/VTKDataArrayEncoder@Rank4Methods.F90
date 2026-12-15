@@ -48,7 +48,7 @@ CASE ("ASCII")
 CASE ("BINARY")
   jj = jj * ii * kk * ll
   CALL PACK_DATA( &
-    & a1=[INT(jj * BYReal32, I4B)], &
+    & a1=[INT(jj * BYReal32, INT32)], &
     & a2=RESHAPE(x, [jj]), packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./include/ENCODE_CASE_DEFAULT.F90"
@@ -81,7 +81,7 @@ CASE ("ASCII")
 CASE ("BINARY")
   jj = jj * ii * kk * ll
   CALL PACK_DATA( &
-    & a1=[INT(jj * BYReal64, I4B)], &
+    & a1=[INT(jj * BYReal64, INT32)], &
     & a2=RESHAPE(x, [jj]), packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./include/ENCODE_CASE_DEFAULT.F90"
@@ -114,7 +114,7 @@ CASE ("ASCII")
 CASE ("BINARY")
   jj = jj * ii * kk * ll
   CALL PACK_DATA( &
-    & a1=[INT(jj * BYInt64, I4B)], &
+    & a1=[INT(jj * BYInt64, INT32)], &
     & a2=RESHAPE(x, [jj]), packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./include/ENCODE_CASE_DEFAULT.F90"
@@ -146,7 +146,9 @@ CASE ("ASCII")
   !>
 CASE ("BINARY")
   jj = jj * ii * kk * ll
-  xp = TRANSFER([INT(jj * BYInt32, INT32), RESHAPE(x, [jj])], xp)
+  CALL PACK_DATA( &
+    & a1=[INT(jj * BYInt32, INT32)], &
+    & a2=RESHAPE(x, [jj]), packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
@@ -178,7 +180,7 @@ CASE ("ASCII")
 CASE ("BINARY")
   jj = jj * ii * kk * ll
   CALL PACK_DATA( &
-    & a1=[INT(jj * BYInt16, I4B)], &
+    & a1=[INT(jj * BYInt16, INT32)], &
     & a2=RESHAPE(x, [jj]), packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./include/ENCODE_CASE_DEFAULT.F90"
@@ -211,7 +213,7 @@ CASE ("ASCII")
 CASE ("BINARY")
   jj = jj * ii * kk * ll
   CALL PACK_DATA( &
-    & a1=[INT(jj * BYInt8, I4B)], &
+    & a1=[INT(jj * BYInt8, INT32)], &
     & a2=RESHAPE(x, [jj]), packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
 #include "./include/ENCODE_CASE_DEFAULT.F90"
