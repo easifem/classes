@@ -436,7 +436,7 @@ CASE (2)
     CALL Display(obj%BoundingEntity, "Bounding curves: ", unitNo=unitNo)
   END IF
 CASE (3)
-  CALL Display("Type: Surface", unitNo=unitNo)
+  CALL Display("Type: Volume", unitNo=unitNo)
   CALL Display(obj%minX, "minX: ", unitNo=unitNo)
   CALL Display(obj%minY, "minY: ", unitNo=unitNo)
   CALL Display(obj%minZ, "minZ: ", unitNo=unitNo)
