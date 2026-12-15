@@ -280,13 +280,18 @@ END INTERFACE
 ! Prints `msg`, then prints the value of each component of `obj`.
 ! It prints the history arrays if they exist.
 !
+! Changes:
+!   - 2026-12-15: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|IterationData/examples/Display_test_1.F90)
+! - [test 2](|classes|IterationData/examples/Display_test_2.F90)
+!   with a read-only object
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(IterationData_), INTENT(INOUT) :: obj
+    CLASS(IterationData_), INTENT(IN) :: obj
     !! iteration data to print
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the data
@@ -325,14 +330,19 @@ END INTERFACE
 ! Returns:
 !   ans : LOGICAL(LGT) - `.TRUE.` if the criterion holds
 !
+! Changes:
+!   - 2026-12-15: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|IterationData/examples/IsConverged_test_1.F90)
 ! - [test 2](|classes|IterationData/examples/IsConverged_test_2.F90)
+! - [test 3](|classes|IterationData/examples/IsConverged_test_3.F90)
+!   with a read-only object
 
 INTERFACE
   MODULE FUNCTION obj_IsConverged(obj) RESULT(ans)
-    CLASS(IterationData_), INTENT(INOUT) :: obj
+    CLASS(IterationData_), INTENT(IN) :: obj
     !! iteration data to check
     LOGICAL(LGT) :: ans
     !! `.TRUE.` if the criterion holds
@@ -352,13 +362,18 @@ END INTERFACE
 ! Returns:
 !   ans : INTEGER(I4B) - maximum number of iterations
 !
+! Changes:
+!   - 2026-12-15: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|IterationData/examples/GetMaxIter_test_1.F90)
+! - [test 2](|classes|IterationData/examples/GetMaxIter_test_2.F90)
+!   with a read-only object
 
 INTERFACE
   MODULE FUNCTION obj_GetMaxIter(obj) RESULT(ans)
-    CLASS(IterationData_), INTENT(INOUT) :: obj
+    CLASS(IterationData_), INTENT(IN) :: obj
     !! iteration data
     INTEGER(I4B) :: ans
     !! maximum number of iterations
@@ -378,13 +393,18 @@ END INTERFACE
 ! Returns:
 !   ans : INTEGER(I4B) - error norm type
 !
+! Changes:
+!   - 2026-12-15: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|IterationData/examples/GetNormType_test_1.F90)
+! - [test 2](|classes|IterationData/examples/GetNormType_test_2.F90)
+!   with a read-only object
 
 INTERFACE
   MODULE FUNCTION obj_GetNormType(obj) RESULT(ans)
-    CLASS(IterationData_), INTENT(INOUT) :: obj
+    CLASS(IterationData_), INTENT(IN) :: obj
     !! iteration data
     INTEGER(I4B) :: ans
     !! error norm type
@@ -404,13 +424,18 @@ END INTERFACE
 ! Returns:
 !   ans : INTEGER(I4B) - current iteration number
 !
+! Changes:
+!   - 2026-12-15: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|IterationData/examples/GetIterationNumber_test_1.F90)
+! - [test 2](|classes|IterationData/examples/GetIterationNumber_test_2.F90)
+!   with a read-only object
 
 INTERFACE
   MODULE FUNCTION obj_GetIterationNumber(obj) RESULT(ans)
-    CLASS(IterationData_), INTENT(INOUT) :: obj
+    CLASS(IterationData_), INTENT(IN) :: obj
     !! iteration data
     INTEGER(I4B) :: ans
     !! current iteration number
