@@ -19,7 +19,8 @@
 MODULE LisOmpEngine_Class
 USE AbstractEngine_Class, ONLY: AbstractEngine_
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, LGT
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 PRIVATE
 

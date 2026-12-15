@@ -17,9 +17,10 @@
 !
 
 MODULE EngineFactoryUtility
-USE GlobalData, ONLY: LGT, I4B, DFP
 USE AbstractEngine_Class, ONLY: AbstractEngine_
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 
 PRIVATE
