@@ -437,6 +437,7 @@ END INTERFACE
 !
 ! The routine searches `mshFile` for the line `$MeshFormat`.
 ! On success, the next read on `mshFile` returns the line after the tag.
+! Blanks before the tag and a carriage return after it have no effect.
 !
 ! The `error` value tells what happened.
 !
@@ -447,9 +448,13 @@ END INTERFACE
 ! In each failure, the routine also raises an error through the
 ! exception handler.
 !
+! Changes:
+!   - 2026-12-15: Accepts leading blanks and CRLF line ends
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/GotoTag_mshFormat_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/GotoTag_mshFormat_test_2.F90)
 !
 ! See also: [[mshFormat_:READ]]
 

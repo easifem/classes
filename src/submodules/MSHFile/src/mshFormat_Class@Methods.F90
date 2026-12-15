@@ -164,7 +164,7 @@ END PROCEDURE fmt_Write
 
 MODULE PROCEDURE fmt_GotoTag
 ! Define internal variables
-INTEGER(I4B) :: IOSTAT, Reopen, unitNo
+INTEGER(I4B) :: IOSTAT, Reopen, unitNo, icr
 CHARACTER(100) :: Dummy
 CHARACTER(*), PARAMETER :: myName = "fmt_GotoTag"
 LOGICAL(LGT) :: isNotOpen, isNotRead
@@ -207,12 +207,18 @@ ELSE
 
       Reopen = Reopen + 1
     END IF
+
+    ! Remove the carriage return of a file with CRLF line ends
+    icr = 0
+    IF (IOSTAT .EQ. 0) icr = INDEX(Dummy, ACHAR(13))
+    IF (icr .GT. 0) Dummy(icr:) = " "
+
     IF (IOSTAT .GT. 0 .OR. Reopen .GT. 1) THEN
       CALL e%RaiseError(modName//'::'//myName//' - '// &
         & '[INTERNAL ERROR] :: Could not find $MeshFormat!')
       error = -2
       EXIT
-    ELSE IF (TRIM(Dummy) .EQ. '$MeshFormat') THEN
+    ELSE IF (TRIM(ADJUSTL(Dummy)) .EQ. '$MeshFormat') THEN
       EXIT
     END IF
   END DO
