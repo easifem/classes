@@ -622,7 +622,7 @@ CHARACTER(*), PARAMETER :: myName = 'obj_Rewind()'
 
 CHARACTER(fileopt%maxStrLen) :: iomsg
 INTEGER(I4B) :: ioerr
-LOGICAL(LGT) :: isok, isDarwin
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -646,44 +646,17 @@ IF (.NOT. isok) THEN
   RETURN
 END IF
 
-#ifdef Darwin_SYSTEM
-isDarwin = math%yes
-#else
-isDarwin = math%no
-#endif
-
-IF (isDarwin) THEN
-  CALL obj%CLOSE()
-  CALL obj%OPEN()
-  CALL obj%SetEOFstat(math%no)
+REWIND (UNIT=obj%unitno, IOSTAT=ioerr, IOMSG=iomsg)
 
 #ifdef DEBUG_VER
-  CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                    'REWIND() function does not work with GNU Fortran. '// &
-                    'We are working on this issue. '// &
-                    'Currently, we are reopening the file for rewind.')
+isok = ioerr .EQ. 0
+CALL AssertError1(isok, myName, &
+                  'Error rewinding file (UNIT='// &
+                  ToString(obj%unitno)//') IOSTAT='//ToString(ioerr)// &
+                  ' IOMSG='//TRIM(iomsg))
 #endif
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-IF (.NOT. isDarwin) THEN
-  REWIND (UNIT=obj%unitno, IOSTAT=ioerr, IOMSG=iomsg)
-  CALL obj%SetEOFstat(math%no)
-
-#ifdef DEBUG_VER
-  isok = ioerr .EQ. 0
-  CALL AssertError1(isok, myName, &
-                    'Error rewinding file (UNIT='// &
-                    ToString(obj%unitno)//') IOSTAT='//ToString(ioerr)// &
-                    ' IOMSG='//TRIM(iomsg))
-#endif
-END IF
+CALL obj%SetEOFstat(math%no)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -384,16 +384,18 @@ END INTERFACE FortranFileBackspace
 ! date: 2022-07-19
 ! summary: Moves the file position to the beginning of the file
 !
+! The file stays open and keeps its content.
 ! It also clears the end-of-file flag.
 ! It does nothing if `obj` is not initiated or the file is not open.
 !
-! @note
-! On `macOS`, the method closes and reopens the file to rewind it.
-! @endnote
+! Changes:
+!   - 2026-12-15: `macOS` no longer closes and reopens the file
 !
 ! Examples
 !
 ! - [test 1](|classes|FortranFile/examples/Rewind_test_1.F90)
+! - [test 2](|classes|FortranFile/examples/Rewind_test_2.F90)
+!   with position `APPEND`
 !
 ! See also: [[FortranFile_:Backspace]]
 
