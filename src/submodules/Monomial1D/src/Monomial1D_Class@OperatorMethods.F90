@@ -21,7 +21,15 @@
 
 SUBMODULE(Monomial1D_Class) OperatorMethods
 USE BaseMethod
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Monomial1D_Class@OperatorMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -29,11 +37,38 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Multiplication_obj_obj
-  INTEGER( I4B ) :: degree
-  !!
-  degree = obj1%degree + obj2%degree
-  ans=Monomial1D(degree=degree, varname=obj1%varname%chars())
-  !!
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Multiplication_obj_obj()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: degree
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj1%varname%chars() .EQ. obj2%varname%chars()
+CALL AssertError1(isok, myName, &
+                  'The monomials have different variables: '// &
+                  obj1%varname%chars()//' and '//obj2%varname%chars())
+#endif
+
+degree = obj1%degree + obj2%degree
+ans = Monomial1D(degree=degree, varname=obj1%varname%chars())
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Multiplication_obj_obj
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE OperatorMethods

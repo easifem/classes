@@ -506,6 +506,16 @@ END INTERFACE
 ! Use it as `obj1 * obj2`.
 ! The result is a monomial whose degree is the sum of the two degrees.
 ! It takes the variable name of `obj1`.
+! The function is elemental, so the operands can be arrays.
+!
+! @note
+! Both monomials must have the same variable name.
+! A debug build raises an error when the names differ.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: A debug build checks the variable names
+!   - 2026-12-15: The function is impure, it was pure
 !
 ! Formula:
 !   $$ x^m x^n = x^{m+n} $$
@@ -513,9 +523,10 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Monomial1D/examples/Multiplication_test_1.F90)
+! - [test 2](|classes|Monomial1D/examples/Multiplication_test_2.F90)
 
 INTERFACE
-  MODULE ELEMENTAL FUNCTION func_Multiplication_obj_obj(obj1, obj2) &
+  MODULE IMPURE ELEMENTAL FUNCTION func_Multiplication_obj_obj(obj1, obj2) &
     & RESULT(ans)
     CLASS(Monomial1D_), INTENT(IN) :: obj1
     !! the first monomial
