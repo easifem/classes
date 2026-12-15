@@ -305,13 +305,17 @@ END INTERFACE
 ! The routine writes an unallocated list as a count of 0. For any other
 ! value of `dim`, it writes nothing.
 !
+! Changes:
+!   - 2026-12-15: The intent of `obj` is `IN`, it was `INOUT`
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshEntityWrite_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/mshEntityWrite_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE ent_Write(obj, afile, dim)
-    CLASS(mshEntity_), INTENT(INOUT) :: obj
+    CLASS(mshEntity_), INTENT(IN) :: obj
     !! the entity to write
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the output file, opened for writing
@@ -345,15 +349,17 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: Removed the unused argument `dim`
+!   - 2026-12-15: The intent of `obj` is `IN`, it was `INOUT`
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/WriteNodeBlock_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/WriteNodeBlock_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/mshEntityWrite_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE ent_WriteNodeBlock(obj, afile)
-    CLASS(mshEntity_), INTENT(INOUT) :: obj
+    CLASS(mshEntity_), INTENT(IN) :: obj
     !! the entity to write
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the output file, opened for writing
@@ -385,15 +391,17 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: Removed the unused argument `dim`
+!   - 2026-12-15: The intent of `obj` is `IN`, it was `INOUT`
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/WriteElementBlock_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/WriteElementBlock_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/mshEntityWrite_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE ent_WriteElementBlock(obj, afile)
-    CLASS(mshEntity_), INTENT(INOUT) :: obj
+    CLASS(mshEntity_), INTENT(IN) :: obj
     !! the entity to write
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the output file, opened for writing
@@ -1077,7 +1085,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the smallest z coordinate
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getMinZ
 END INTERFACE
 
@@ -1107,7 +1114,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the largest x coordinate
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getMaxX
 END INTERFACE
 
@@ -1137,7 +1143,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the largest y coordinate
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getMaxY
 END INTERFACE
 
@@ -1167,7 +1172,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the largest z coordinate
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getMaxZ
 END INTERFACE
 
@@ -1198,7 +1202,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the x coordinate of the point
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getX
 END INTERFACE
 
@@ -1229,7 +1232,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the y coordinate of the point
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getY
 END INTERFACE
 
@@ -1260,7 +1262,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the z coordinate of the point
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getZ
 END INTERFACE
 

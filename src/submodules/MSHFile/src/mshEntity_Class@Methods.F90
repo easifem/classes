@@ -147,7 +147,7 @@ END PROCEDURE ent_Write
 !----------------------------------------------------------------------------
 
 SUBROUTINE WritePointEntity(obj, afile)
-  CLASS(mshEntity_), INTENT(INOUT) :: obj
+  CLASS(mshEntity_), INTENT(IN) :: obj
   CLASS(TxtFile_), INTENT(INOUT) :: afile
 
   ! Define internal variables
@@ -183,7 +183,7 @@ END SUBROUTINE WritePointEntity
 !----------------------------------------------------------------------------
 
 SUBROUTINE WriteCurveEntity(obj, afile)
-  CLASS(mshEntity_), INTENT(INOUT) :: obj
+  CLASS(mshEntity_), INTENT(IN) :: obj
   CLASS(TxtFile_), INTENT(INOUT) :: afile
 
   ! Define internal variables
@@ -233,7 +233,7 @@ END SUBROUTINE WriteCurveEntity
 !----------------------------------------------------------------------------
 
 SUBROUTINE WriteSurfaceEntity(obj, afile)
-  CLASS(mshEntity_), INTENT(INOUT) :: obj
+  CLASS(mshEntity_), INTENT(IN) :: obj
   CLASS(TxtFile_), INTENT(INOUT) :: afile
 
   ! Define internal variables
@@ -283,7 +283,7 @@ END SUBROUTINE WriteSurfaceEntity
 !----------------------------------------------------------------------------
 
 SUBROUTINE WriteVolumeEntity(obj, afile)
-  CLASS(mshEntity_), INTENT(INOUT) :: obj
+  CLASS(mshEntity_), INTENT(IN) :: obj
   CLASS(TxtFile_), INTENT(INOUT) :: afile
 
   ! Define internal variables
