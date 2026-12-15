@@ -50,6 +50,12 @@ CASE (TypeEngineOpt%native_serial)
   ALLOCATE (NativeSerialEngine_ :: ans)
 
 CASE (TypeEngineOpt%lis_omp)
+
+#if defined(DEBUG_VER) && !defined(USE_LIS)
+  CALL AssertError1(math%no, myName, &
+                    "LIS_OMP needs easifemClasses built with USE_LIS")
+#endif
+
   ALLOCATE (LisOmpEngine_ :: ans)
 
 #ifdef DEBUG_VER

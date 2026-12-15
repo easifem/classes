@@ -56,6 +56,12 @@ CHARACTER(*), PARAMETER :: modName = "EngineFactoryUtility"
 ! error. A release build gives no error, so check the name yourself.
 ! @endwarning
 !
+! @warning
+! `"LIS_OMP"` needs a build with `USE_LIS`. Without it, the engine is a
+! stub that does nothing. A debug build raises an error in this case.
+! A release build gives no error.
+! @endwarning
+!
 ! Examples
 !
 ! - [test 1](|classes|Engine/examples/EngineFactory_test_1.F90)
