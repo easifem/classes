@@ -18,6 +18,7 @@
 SUBMODULE(VTKDataArrayEncoder) Rank1Methods
 USE befor64, ONLY: B64_ENCODE, PACK_DATA
 USE penf, ONLY: str
+USE StringUtility, ONLY: UpperCase
 
 IMPLICIT NONE
 CONTAINS
@@ -29,22 +30,21 @@ CONTAINS
 MODULE PROCEDURE encode_rank1_Real32
 INTEGER(I4B) :: ii, nn, a1(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
-CHARACTER(1) :: acase
 
-acase(1:1) = fmt(1:1)
 ans = ''
 nn = SIZE(x)
 
-SELECT CASE (acase)
-CASE ("A", "a")
+SELECT CASE (TRIM(UpperCase(fmt)))
+CASE ("ASCII")
   DO ii = 1, nn
     ans = ans//str(n=x(ii))//' '
   END DO
 
-CASE ("B", "b")
+CASE ("BINARY")
   a1(1) = INT(nn * BYReal32, I4B)
   CALL PACK_DATA(a1=a1, a2=x, packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
 END PROCEDURE encode_rank1_Real32
 
@@ -55,22 +55,21 @@ END PROCEDURE encode_rank1_Real32
 MODULE PROCEDURE encode_rank1_Real64
 INTEGER(I4B) :: ii, nn, a1(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
-CHARACTER(1) :: acase
 
-acase(1:1) = fmt(1:1)
 ans = ''
 nn = SIZE(x)
 
-SELECT CASE (acase)
-CASE ("A", "a")
+SELECT CASE (TRIM(UpperCase(fmt)))
+CASE ("ASCII")
   DO ii = 1, nn
     ans = ans//str(n=x(ii))//' '
   END DO
 
-CASE ("B", "b")
+CASE ("BINARY")
   a1(1) = INT(nn * BYReal64, I4B)
   CALL PACK_DATA(a1=a1, a2=x, packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
 END PROCEDURE encode_rank1_Real64
 
@@ -81,22 +80,21 @@ END PROCEDURE encode_rank1_Real64
 MODULE PROCEDURE encode_rank1_Int8
 INTEGER(I4B) :: ii, nn, a1(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
-CHARACTER(1) :: acase
 
-acase(1:1) = fmt(1:1)
 ans = ''
 nn = SIZE(x)
 
-SELECT CASE (acase)
-CASE ("A", "a")
+SELECT CASE (TRIM(UpperCase(fmt)))
+CASE ("ASCII")
   DO ii = 1, nn
     ans = ans//str(n=x(ii))//' '
   END DO
 
-CASE ("B", "b")
+CASE ("BINARY")
   a1(1) = INT(nn * BYInt8, I4B)
   CALL PACK_DATA(a1=a1, a2=x, packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
 END PROCEDURE encode_rank1_Int8
 
@@ -107,22 +105,21 @@ END PROCEDURE encode_rank1_Int8
 MODULE PROCEDURE encode_rank1_Int16
 INTEGER(I4B) :: ii, nn, a1(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
-CHARACTER(1) :: acase
 
-acase(1:1) = fmt(1:1)
 ans = ''
 nn = SIZE(x)
 
-SELECT CASE (acase)
-CASE ("A", "a")
+SELECT CASE (TRIM(UpperCase(fmt)))
+CASE ("ASCII")
   DO ii = 1, nn
     ans = ans//str(n=x(ii))//' '
   END DO
 
-CASE ("B", "b")
+CASE ("BINARY")
   a1(1) = INT(nn * BYInt16, I4B)
   CALL PACK_DATA(a1=a1, a2=x, packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
 END PROCEDURE encode_rank1_Int16
 
@@ -133,22 +130,21 @@ END PROCEDURE encode_rank1_Int16
 MODULE PROCEDURE encode_rank1_Int32
 INTEGER(I4B) :: ii, nn, a1(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
-CHARACTER(1) :: acase
 
-acase(1:1) = fmt(1:1)
 ans = ''
 nn = SIZE(x)
 
-SELECT CASE (acase)
-CASE ("A", "a")
+SELECT CASE (TRIM(UpperCase(fmt)))
+CASE ("ASCII")
   DO ii = 1, nn
     ans = ans//str(n=x(ii))//' '
   END DO
 
-CASE ("B", "b")
+CASE ("BINARY")
   a1(1) = INT(nn * BYInt32, I4B)
   CALL PACK_DATA(a1=a1, a2=x, packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
 END PROCEDURE encode_rank1_Int32
 
@@ -159,22 +155,21 @@ END PROCEDURE encode_rank1_Int32
 MODULE PROCEDURE encode_rank1_Int64
 INTEGER(I4B) :: ii, nn, a1(1)
 INTEGER(INT8), ALLOCATABLE :: xp(:)
-CHARACTER(1) :: acase
 
-acase(1:1) = fmt(1:1)
 ans = ''
 nn = SIZE(x)
 
-SELECT CASE (acase)
-CASE ("A", "a")
+SELECT CASE (TRIM(UpperCase(fmt)))
+CASE ("ASCII")
   DO ii = 1, nn
     ans = ans//str(n=x(ii))//' '
   END DO
 
-CASE ("B", "b")
+CASE ("BINARY")
   a1(1) = INT(nn * BYInt64, I4B)
   CALL PACK_DATA(a1=a1, a2=x, packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
 END PROCEDURE encode_rank1_Int64
 

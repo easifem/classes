@@ -15,8 +15,8 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-SELECT CASE (fmt(1:1))
-CASE ("A", "a")
+SELECT CASE (TRIM(UpperCase(fmt)))
+CASE ("ASCII")
   DO j = 1, jj
     DO i = 1, ii
       ans = ans//str(n=x(i, j)) &
@@ -25,11 +25,12 @@ CASE ("A", "a")
     END DO
   END DO
   !>
-CASE ("B", "b")
+CASE ("BINARY")
   CALL PACK_DATA( &
     a1=[INT(nbyte, I4B)], &
     a2=[((x(i, j), y(i, j), z(i, j), i=1, ii), j=1, jj)], &
     packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./ENCODE_CASE_DEFAULT.F90"
 END SELECT
 

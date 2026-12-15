@@ -18,6 +18,7 @@
 SUBMODULE(VTKDataArrayEncoder) XYZRank3Methods
 USE befor64, ONLY: B64_ENCODE, PACK_DATA
 USE penf, ONLY: str
+USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 CONTAINS
 

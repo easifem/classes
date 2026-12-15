@@ -17,10 +17,18 @@
 
 MODULE VTKDataArrayEncoder
 USE GlobalData
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
+
 IMPLICIT NONE
 PRIVATE
 
 PUBLIC :: EncodeVTKDataArray
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "VTKDataArrayEncoder"
+#endif
 
 !----------------------------------------------------------------------------
 !                                           EncodeVTKDataArray@Rank1Methods
@@ -34,17 +42,18 @@ PUBLIC :: EncodeVTKDataArray
 ! DataArray tags of a VTK XML file.
 ! The format `fmt` selects ASCII text or base64 binary code.
 !
-! - `fmt` starting with `A` or `a`: the values as text, in the order
+! - `fmt` equal to `"ASCII"`: the values as text, in the order
 !   of `x`. A blank follows every value.
-! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 4.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -53,6 +62,7 @@ PUBLIC :: EncodeVTKDataArray
 !
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -61,8 +71,7 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: x(1:)
     !! values to encode, any size
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank1_Real32
@@ -84,17 +93,18 @@ END INTERFACE EncodeVTKDataArray
 ! DataArray tags of a VTK XML file.
 ! The format `fmt` selects ASCII text or base64 binary code.
 !
-! - `fmt` starting with `A` or `a`: the values as text, in the order
+! - `fmt` equal to `"ASCII"`: the values as text, in the order
 !   of `x`. A blank follows every value.
-! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 8.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -103,6 +113,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -111,8 +122,7 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: x(1:)
     !! values to encode, any size
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank1_Real64
@@ -134,14 +144,17 @@ END INTERFACE EncodeVTKDataArray
 ! DataArray tags of a VTK XML file.
 ! The format `fmt` selects ASCII text or base64 binary code.
 !
-! - `fmt` starting with `A` or `a`: the values as text, in the order
+! - `fmt` equal to `"ASCII"`: the values as text, in the order
 !   of `x`, separated by blanks.
-! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 1.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -150,6 +163,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -158,8 +172,7 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: x(1:)
     !! values to encode, any size
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank1_Int8
@@ -181,14 +194,17 @@ END INTERFACE EncodeVTKDataArray
 ! the DataArray tags of a VTK XML file.
 ! The format `fmt` selects ASCII text or base64 binary code.
 !
-! - `fmt` starting with `A` or `a`: the values as text, in the order
+! - `fmt` equal to `"ASCII"`: the values as text, in the order
 !   of `x`, separated by blanks.
-! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 2.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -197,6 +213,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -205,8 +222,7 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: x(1:)
     !! values to encode, any size
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank1_Int16
@@ -228,14 +244,17 @@ END INTERFACE EncodeVTKDataArray
 ! the DataArray tags of a VTK XML file.
 ! The format `fmt` selects ASCII text or base64 binary code.
 !
-! - `fmt` starting with `A` or `a`: the values as text, in the order
+! - `fmt` equal to `"ASCII"`: the values as text, in the order
 !   of `x`, separated by blanks.
-! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 4.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -244,6 +263,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -252,8 +272,7 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: x(1:)
     !! values to encode, any size
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank1_Int32
@@ -275,14 +294,17 @@ END INTERFACE EncodeVTKDataArray
 ! the DataArray tags of a VTK XML file.
 ! The format `fmt` selects ASCII text or base64 binary code.
 !
-! - `fmt` starting with `A` or `a`: the values as text, in the order
+! - `fmt` equal to `"ASCII"`: the values as text, in the order
 !   of `x`, separated by blanks.
-! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 8.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -291,6 +313,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -299,8 +322,7 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: x(1:)
     !! values to encode, any size
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank1_Int64
@@ -330,13 +352,12 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 4.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -344,6 +365,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -352,7 +374,7 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: x(1:, 1:)
     !! values to encode, `x(1:m, 1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank2_Real32
@@ -382,13 +404,12 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 8.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -396,6 +417,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -404,7 +426,7 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: x(1:, 1:)
     !! values to encode, `x(1:m, 1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank2_Real64
@@ -433,10 +455,11 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 1.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -444,6 +467,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -452,7 +476,7 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:)
     !! values to encode, `x(1:m, 1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank2_Int8
@@ -481,10 +505,11 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 2.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -492,6 +517,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -500,7 +526,7 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:)
     !! values to encode, `x(1:m, 1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank2_Int16
@@ -529,10 +555,11 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 4.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -540,6 +567,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -548,7 +576,7 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:)
     !! values to encode, `x(1:m, 1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank2_Int32
@@ -577,10 +605,11 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 8.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -588,6 +617,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 2](|classes|VTKFile/examples/EncodeVTKDataArray_test_2.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -596,7 +626,7 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:)
     !! values to encode, `x(1:m, 1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank2_Int64
@@ -627,13 +657,12 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 4.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -642,6 +671,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -650,7 +680,7 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: x(1:, 1:, 1:)
     !! values to encode, `x(1:m, 1:n, 1:p)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank3_Real32
@@ -681,13 +711,12 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 8.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -696,6 +725,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -704,7 +734,7 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: x(1:, 1:, 1:)
     !! values to encode, `x(1:m, 1:n, 1:p)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank3_Real64
@@ -734,10 +764,11 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 1.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -746,6 +777,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -754,7 +786,7 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:, 1:)
     !! values to encode, `x(1:m, 1:n, 1:p)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank3_Int8
@@ -784,10 +816,11 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 2.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -796,6 +829,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -804,7 +838,7 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:, 1:)
     !! values to encode, `x(1:m, 1:n, 1:p)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank3_Int16
@@ -834,10 +868,11 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 4.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -846,6 +881,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -854,7 +890,7 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:, 1:)
     !! values to encode, `x(1:m, 1:n, 1:p)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank3_Int32
@@ -884,10 +920,11 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 8.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -896,6 +933,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -904,7 +942,7 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:, 1:)
     !! values to encode, `x(1:m, 1:n, 1:p)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank3_Int64
@@ -936,13 +974,12 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 4.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -951,6 +988,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -959,7 +997,7 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! values to encode, `x(1:m, 1:n, 1:p, 1:q)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank4_Real32
@@ -991,13 +1029,12 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 8.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1006,6 +1043,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1014,7 +1052,7 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! values to encode, `x(1:m, 1:n, 1:p, 1:q)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank4_Real64
@@ -1045,10 +1083,11 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 1.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1057,6 +1096,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1065,7 +1105,7 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! values to encode, `x(1:m, 1:n, 1:p, 1:q)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank4_Int8
@@ -1096,10 +1136,11 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 2.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1108,6 +1149,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1116,7 +1158,7 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! values to encode, `x(1:m, 1:n, 1:p, 1:q)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank4_Int16
@@ -1147,10 +1189,11 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 4.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1159,6 +1202,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1167,7 +1211,7 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! values to encode, `x(1:m, 1:n, 1:p, 1:q)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank4_Int32
@@ -1198,10 +1242,11 @@ END INTERFACE EncodeVTKDataArray
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 8.
 !
-! @note
-! `fmt` is case sensitive. For any other value, the result is an
-! empty string.
-! @endnote
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1210,6 +1255,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1218,7 +1264,7 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: x(1:, 1:, 1:, 1:)
     !! values to encode, `x(1:m, 1:n, 1:p, 1:q)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, `"ASCII"` or `"BINARY"`
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_rank4_Int64
@@ -1241,16 +1287,16 @@ END INTERFACE EncodeVTKDataArray
 ! Point `i` has the coordinates `x(i)`, `y(i)` and `z(i)`.
 ! The routine interleaves the three arrays point by point.
 !
-! - `fmt` starting with `A` or `a`: the values as text, point by point:
+! - `fmt` equal to `"ASCII"`: the values as text, point by point:
 !   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on. A blank follows every
 !   value.
-! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of the interleaved values. The header
 !   holds the number of data bytes, which is
 !   `SIZE(x) + SIZE(y) + SIZE(z)` times 4.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same size.
@@ -1258,6 +1304,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1265,6 +1312,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1277,8 +1325,7 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: z(1:)
     !! third coordinate of each point, `z(1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank1_Real32
@@ -1301,16 +1348,16 @@ END INTERFACE EncodeVTKDataArray
 ! Point `i` has the coordinates `x(i)`, `y(i)` and `z(i)`.
 ! The routine interleaves the three arrays point by point.
 !
-! - `fmt` starting with `A` or `a`: the values as text, point by point:
+! - `fmt` equal to `"ASCII"`: the values as text, point by point:
 !   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on. A blank follows every
 !   value.
-! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of the interleaved values. The header
 !   holds the number of data bytes, which is
 !   `SIZE(x) + SIZE(y) + SIZE(z)` times 8.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same size.
@@ -1318,6 +1365,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1325,6 +1373,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1337,8 +1386,7 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: z(1:)
     !! third coordinate of each point, `z(1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank1_Real64
@@ -1361,19 +1409,22 @@ END INTERFACE EncodeVTKDataArray
 ! Point `i` has the coordinates `x(i)`, `y(i)` and `z(i)`.
 ! The routine interleaves the three arrays point by point.
 !
-! - `fmt` starting with `A` or `a`: the values as text, point by point:
+! - `fmt` equal to `"ASCII"`: the values as text, point by point:
 !   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on, separated by blanks.
-! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of the interleaved values. The header
 !   holds the number of data bytes, which is
 !   `SIZE(x) + SIZE(y) + SIZE(z)` times 1.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same size.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1381,6 +1432,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1393,8 +1445,7 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: z(1:)
     !! third coordinate of each point, `z(1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank1_Int8
@@ -1417,19 +1468,22 @@ END INTERFACE EncodeVTKDataArray
 ! Point `i` has the coordinates `x(i)`, `y(i)` and `z(i)`.
 ! The routine interleaves the three arrays point by point.
 !
-! - `fmt` starting with `A` or `a`: the values as text, point by point:
+! - `fmt` equal to `"ASCII"`: the values as text, point by point:
 !   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on, separated by blanks.
-! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of the interleaved values. The header
 !   holds the number of data bytes, which is
 !   `SIZE(x) + SIZE(y) + SIZE(z)` times 2.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same size.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1437,6 +1491,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1449,8 +1504,7 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: z(1:)
     !! third coordinate of each point, `z(1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank1_Int16
@@ -1473,19 +1527,22 @@ END INTERFACE EncodeVTKDataArray
 ! Point `i` has the coordinates `x(i)`, `y(i)` and `z(i)`.
 ! The routine interleaves the three arrays point by point.
 !
-! - `fmt` starting with `A` or `a`: the values as text, point by point:
+! - `fmt` equal to `"ASCII"`: the values as text, point by point:
 !   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on, separated by blanks.
-! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of the interleaved values. The header
 !   holds the number of data bytes, which is
 !   `SIZE(x) + SIZE(y) + SIZE(z)` times 4.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same size.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1493,6 +1550,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1505,8 +1563,7 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: z(1:)
     !! third coordinate of each point, `z(1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank1_Int32
@@ -1529,19 +1586,22 @@ END INTERFACE EncodeVTKDataArray
 ! Point `i` has the coordinates `x(i)`, `y(i)` and `z(i)`.
 ! The routine interleaves the three arrays point by point.
 !
-! - `fmt` starting with `A` or `a`: the values as text, point by point:
+! - `fmt` equal to `"ASCII"`: the values as text, point by point:
 !   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on, separated by blanks.
-! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
+! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of the interleaved values. The header
 !   holds the number of data bytes, which is
 !   `SIZE(x) + SIZE(y) + SIZE(z)` times 8.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same size.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1549,6 +1609,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 4](|classes|VTKFile/examples/EncodeVTKDataArray_test_4.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1561,8 +1622,7 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: z(1:)
     !! third coordinate of each point, `z(1:n)`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank1_Int64
@@ -1585,17 +1645,17 @@ END INTERFACE EncodeVTKDataArray
 ! Point `(i, j)` has the coordinates `x(i, j)`, `y(i, j)` and `z(i, j)`.
 ! The routine visits the points with `i` running fastest, then `j`.
 !
-! - `fmt` starting with `A` or `a`: the values as text.
+! - `fmt` equal to `"ASCII"`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
 !   A blank follows every value.
-! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+! - `fmt` equal to `"BINARY"`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
 !   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 4.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape.
@@ -1603,6 +1663,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1611,6 +1672,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1623,8 +1685,7 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: z(1:, 1:)
     !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank2_Real32
@@ -1647,17 +1708,17 @@ END INTERFACE EncodeVTKDataArray
 ! Point `(i, j)` has the coordinates `x(i, j)`, `y(i, j)` and `z(i, j)`.
 ! The routine visits the points with `i` running fastest, then `j`.
 !
-! - `fmt` starting with `A` or `a`: the values as text.
+! - `fmt` equal to `"ASCII"`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
 !   A blank follows every value.
-! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+! - `fmt` equal to `"BINARY"`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
 !   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 8.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape.
@@ -1665,6 +1726,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1673,6 +1735,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1685,8 +1748,7 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: z(1:, 1:)
     !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank2_Real64
@@ -1709,21 +1771,24 @@ END INTERFACE EncodeVTKDataArray
 ! Point `(i, j)` has the coordinates `x(i, j)`, `y(i, j)` and `z(i, j)`.
 ! The routine visits the points with `i` running fastest, then `j`.
 !
-! - `fmt` starting with `A` or `a`: the values as text.
+! - `fmt` equal to `"ASCII"`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
 !   Blanks separate all values.
-! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+! - `fmt` equal to `"BINARY"`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
 !   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 1.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1732,6 +1797,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1744,8 +1810,7 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: z(1:, 1:)
     !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank2_Int8
@@ -1768,21 +1833,24 @@ END INTERFACE EncodeVTKDataArray
 ! Point `(i, j)` has the coordinates `x(i, j)`, `y(i, j)` and `z(i, j)`.
 ! The routine visits the points with `i` running fastest, then `j`.
 !
-! - `fmt` starting with `A` or `a`: the values as text.
+! - `fmt` equal to `"ASCII"`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
 !   Blanks separate all values.
-! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+! - `fmt` equal to `"BINARY"`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
 !   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 2.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1791,6 +1859,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1803,8 +1872,7 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: z(1:, 1:)
     !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank2_Int16
@@ -1827,21 +1895,24 @@ END INTERFACE EncodeVTKDataArray
 ! Point `(i, j)` has the coordinates `x(i, j)`, `y(i, j)` and `z(i, j)`.
 ! The routine visits the points with `i` running fastest, then `j`.
 !
-! - `fmt` starting with `A` or `a`: the values as text.
+! - `fmt` equal to `"ASCII"`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
 !   Blanks separate all values.
-! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+! - `fmt` equal to `"BINARY"`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
 !   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 4.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1850,6 +1921,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1862,8 +1934,7 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: z(1:, 1:)
     !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank2_Int32
@@ -1886,21 +1957,24 @@ END INTERFACE EncodeVTKDataArray
 ! Point `(i, j)` has the coordinates `x(i, j)`, `y(i, j)` and `z(i, j)`.
 ! The routine visits the points with `i` running fastest, then `j`.
 !
-! - `fmt` starting with `A` or `a`: the values as text.
+! - `fmt` equal to `"ASCII"`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
 !   Blanks separate all values.
-! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+! - `fmt` equal to `"BINARY"`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
 !   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 8.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1909,6 +1983,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1921,8 +1996,7 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: z(1:, 1:)
     !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank2_Int64
@@ -1947,17 +2021,17 @@ END INTERFACE EncodeVTKDataArray
 ! The routine visits the points with `i` running fastest, then `j`,
 ! then `k`.
 !
-! - `fmt` starting with `A` or `a`: the values as text.
+! - `fmt` equal to `"ASCII"`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
 !   A blank follows every value.
-! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+! - `fmt` equal to `"BINARY"`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
 !   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 4.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape.
@@ -1965,6 +2039,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1973,6 +2048,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1985,8 +2061,7 @@ INTERFACE
     REAL(REAL32), INTENT(IN) :: z(1:, 1:, 1:)
     !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank3_Real32
@@ -2011,17 +2086,17 @@ END INTERFACE EncodeVTKDataArray
 ! The routine visits the points with `i` running fastest, then `j`,
 ! then `k`.
 !
-! - `fmt` starting with `A` or `a`: the values as text.
+! - `fmt` equal to `"ASCII"`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
 !   A blank follows every value.
-! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+! - `fmt` equal to `"BINARY"`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
 !   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 8.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape.
@@ -2029,6 +2104,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! Changes:
 !   - 2026-12-15: writes a blank after every ASCII value
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -2037,6 +2113,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2049,8 +2126,7 @@ INTERFACE
     REAL(REAL64), INTENT(IN) :: z(1:, 1:, 1:)
     !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank3_Real64
@@ -2075,21 +2151,24 @@ END INTERFACE EncodeVTKDataArray
 ! The routine visits the points with `i` running fastest, then `j`,
 ! then `k`.
 !
-! - `fmt` starting with `A` or `a`: the values as text.
+! - `fmt` equal to `"ASCII"`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
 !   Blanks separate all values.
-! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+! - `fmt` equal to `"BINARY"`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
 !   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 1.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -2098,6 +2177,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2110,8 +2190,7 @@ INTERFACE
     INTEGER(INT8), INTENT(IN) :: z(1:, 1:, 1:)
     !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank3_Int8
@@ -2136,21 +2215,24 @@ END INTERFACE EncodeVTKDataArray
 ! The routine visits the points with `i` running fastest, then `j`,
 ! then `k`.
 !
-! - `fmt` starting with `A` or `a`: the values as text.
+! - `fmt` equal to `"ASCII"`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
 !   Blanks separate all values.
-! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+! - `fmt` equal to `"BINARY"`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
 !   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 2.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -2159,6 +2241,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2171,8 +2254,7 @@ INTERFACE
     INTEGER(INT16), INTENT(IN) :: z(1:, 1:, 1:)
     !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank3_Int16
@@ -2197,21 +2279,24 @@ END INTERFACE EncodeVTKDataArray
 ! The routine visits the points with `i` running fastest, then `j`,
 ! then `k`.
 !
-! - `fmt` starting with `A` or `a`: the values as text.
+! - `fmt` equal to `"ASCII"`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
 !   Blanks separate all values.
-! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+! - `fmt` equal to `"BINARY"`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
 !   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 4.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -2220,6 +2305,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2232,8 +2318,7 @@ INTERFACE
     INTEGER(INT32), INTENT(IN) :: z(1:, 1:, 1:)
     !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank3_Int32
@@ -2258,21 +2343,24 @@ END INTERFACE EncodeVTKDataArray
 ! The routine visits the points with `i` running fastest, then `j`,
 ! then `k`.
 !
-! - `fmt` starting with `A` or `a`: the values as text.
+! - `fmt` equal to `"ASCII"`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
 !   Blanks separate all values.
-! - `fmt` starting with `B` or `b`: base64 code of the bytes.
+! - `fmt` equal to `"BINARY"`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
 !   This number is `SIZE(x) + SIZE(y) + SIZE(z)` times 8.
 !
-! The first letter of `fmt` selects the format. For any other first
-! letter, the result is an empty string.
+! The case of `fmt` does not matter. For any other value, a debug build
+! raises an error. A release build returns an empty string.
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: reads `fmt` by the same rule as the other ranks
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -2281,6 +2369,7 @@ END INTERFACE EncodeVTKDataArray
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
 ! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
+! - [test 7](|classes|VTKFile/examples/EncodeVTKDataArray_test_7.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2293,8 +2382,7 @@ INTERFACE
     INTEGER(INT64), INTENT(IN) :: z(1:, 1:, 1:)
     !! third coordinate of each point, same shape as `x`
     CHARACTER(LEN=*), INTENT(IN) :: fmt
-    !! encoding format, ASCII or BINARY; the first letter selects it,
-    !! in upper or lower case
+    !! encoding format, `"ASCII"` or `"BINARY"`, in upper or lower case
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! encoded text
   END FUNCTION encode_xyz_rank3_Int64

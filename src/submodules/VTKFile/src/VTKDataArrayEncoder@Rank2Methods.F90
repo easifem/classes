@@ -18,6 +18,7 @@
 SUBMODULE(VTKDataArrayEncoder) Rank2Methods
 USE befor64, ONLY: B64_ENCODE, PACK_DATA
 USE penf, ONLY: str
+USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 CONTAINS
 
@@ -30,7 +31,7 @@ INTEGER(I4B) :: ii, jj, nn, mm
 INTEGER(INT8), ALLOCATABLE :: xp(:)
 !> main
 ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2)
-SELECT CASE (TRIM(fmt))
+SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO jj = 1, nn
     DO ii = 1, mm - 1
@@ -45,6 +46,7 @@ CASE ("BINARY")
     & a1=[INT(nn * BYReal32, I4B)], &
     & a2=RESHAPE(x, [nn]), packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
 END PROCEDURE encode_rank2_Real32
 
@@ -57,7 +59,7 @@ INTEGER(I4B) :: ii, jj, nn, mm
 INTEGER(INT8), ALLOCATABLE :: xp(:)
 !> main
 ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2)
-SELECT CASE (TRIM(fmt))
+SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO jj = 1, nn
     DO ii = 1, mm - 1
@@ -72,6 +74,7 @@ CASE ("BINARY")
     & a1=[INT(nn * BYReal64, I4B)], &
     & a2=RESHAPE(x, [nn]), packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
 END PROCEDURE encode_rank2_Real64
 
@@ -84,7 +87,7 @@ INTEGER(I4B) :: ii, jj, nn, mm
 INTEGER(INT8), ALLOCATABLE :: xp(:)
 !> main
 ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2)
-SELECT CASE (TRIM(fmt))
+SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO jj = 1, nn
     DO ii = 1, mm - 1
@@ -99,6 +102,7 @@ CASE ("BINARY")
     & a1=[INT(nn * BYInt64, I4B)], &
     & a2=RESHAPE(x, [nn]), packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
 END PROCEDURE encode_rank2_Int64
 
@@ -111,7 +115,7 @@ INTEGER(I4B) :: ii, jj, nn, mm
 INTEGER(INT8), ALLOCATABLE :: xp(:)
 !> main
 ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2)
-SELECT CASE (TRIM(fmt))
+SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO jj = 1, nn
     DO ii = 1, mm - 1
@@ -124,6 +128,7 @@ CASE ("BINARY")
   nn = nn * mm
   xp = TRANSFER([INT(nn * BYInt32, I4B), RESHAPE(x, [nn])], xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
 END PROCEDURE encode_rank2_Int32
 
@@ -136,7 +141,7 @@ INTEGER(I4B) :: ii, jj, nn, mm
 INTEGER(INT8), ALLOCATABLE :: xp(:)
 !> main
 ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2)
-SELECT CASE (TRIM(fmt))
+SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO jj = 1, nn
     DO ii = 1, mm - 1
@@ -151,6 +156,7 @@ CASE ("BINARY")
     & a1=[INT(nn * BYInt16, I4B)], &
     & a2=RESHAPE(x, [nn]), packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
 END PROCEDURE encode_rank2_Int16
 
@@ -163,7 +169,7 @@ INTEGER(I4B) :: ii, jj, nn, mm
 INTEGER(INT8), ALLOCATABLE :: xp(:)
 !> main
 ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2)
-SELECT CASE (TRIM(fmt))
+SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO jj = 1, nn
     DO ii = 1, mm - 1
@@ -178,6 +184,7 @@ CASE ("BINARY")
     & a1=[INT(nn * BYInt8, I4B)], &
     & a2=RESHAPE(x, [nn]), packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./include/ENCODE_CASE_DEFAULT.F90"
 END SELECT
 END PROCEDURE encode_rank2_Int8
 

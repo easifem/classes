@@ -15,14 +15,15 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-SELECT CASE (fmt(1:1))
-CASE ("A", "a")
+SELECT CASE (TRIM(UpperCase(fmt)))
+CASE ("ASCII")
   DO i = 1, ii
     ans = ans//str(n=x(i))//' '//str(n=y(i))//' '//str(n=z(i))//' '
   END DO
-CASE ("B", "b")
+CASE ("BINARY")
   CALL PACK_DATA( &
     a1=[INT(nbyte, I4B)], a2=[(x(i), y(i), z(i), i=1, ii)], packed=xp)
   CALL B64_ENCODE(n=xp, code=ans)
+#include "./ENCODE_CASE_DEFAULT.F90"
 END SELECT
 
