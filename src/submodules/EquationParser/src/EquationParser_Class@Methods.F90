@@ -507,29 +507,9 @@ step: DO
   n = MathFunctionIndex(obj%funcString(j:))
   IF (n > 0) THEN
     ! Check for math function
-    ! j = j + LEN_TRIM(funcs(n))
+    ! MathFunctionIndex ensures that '(' follows the function name
     j = j + LEN_FUNCS(n)
-
-#ifdef DEBUG_VER
-    err = j > lFunc
-    CALL AssertError1( &
-      .NOT. err, myName, &
-      'Error in syntax of function string: &
-      &Missing function argument after "'//funcs(n)//'" '//CHAR_LF// &
-      obj%funcStringOrig)
-#endif
-
     c = obj%funcString(j:j)
-
-#ifdef DEBUG_VER
-    err = c /= '('
-    CALL AssertError1( &
-      .NOT. err, myName, &
-      'Error in syntax of function string: &
-      &Missing opening parenthesis after "'//funcs(n)//'" '//CHAR_LF// &
-      obj%funcStringOrig)
-#endif
-
   END IF
 
   isok = c == '('
@@ -1032,23 +1012,32 @@ END FUNCTION OperatorIndex
 
 FUNCTION MathFunctionIndex(str) RESULT(n)
   ! Return index of math function beginnig at 1st position of string str
+  ! The name must be followed by '(', otherwise it is the start of a
+  ! variable name, such as cost or expo, and n is 0.
   CHARACTER(LEN=*), INTENT(in) :: str
 
   INTEGER(I4B) :: n, j, k
+  LOGICAL(LGT) :: isok
   CHARACTER(tFuncs) :: fun
 
   n = 0
 
-  DO j = cAbs, cAtan ! Check all math functions
-    k = MIN(LEN_FUNCS(j), LEN(str))
+  ! Check all math functions
+  funcLoop: DO j = cAbs, cAtan
+    k = LEN_FUNCS(j)
+
+    isok = LEN(str) > k
+    IF (isok) isok = str(k + 1:k + 1) == '('
+    IF (.NOT. isok) CYCLE funcLoop
+
     CALL LowCase(str(1:k), fun)
     IF (fun == funcs(j)) THEN
       ! Compare lower case letters
       n = j
       ! Found a matching function
-      EXIT
+      EXIT funcLoop
     END IF
-  END DO
+  END DO funcLoop
 END FUNCTION MathFunctionIndex
 
 !----------------------------------------------------------------------------

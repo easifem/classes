@@ -250,21 +250,22 @@ END INTERFACE
 !
 ! One sign may follow an operator: `x^-1` is the same as `x^(-1)`.
 !
-! @warning
-! The parser has these limits.
+! The parser reads a name as a function when `(` follows it. So a
+! variable name may start with a function name, such as `cost`.
 !
-! - A variable name must not start with a function name, such as
-!   `cost` or `expo`.
-! - A name has at most `TypeUserFunctionOpt%maxVarLen` characters.
+! @warning
+! A name has at most `TypeUserFunctionOpt%maxVarLen` characters.
 ! @endwarning
 !
 ! Changes:
 !   - 2026-12-15: Chains of powers group from right to left
 !   - 2026-12-15: A sign may follow an operator without brackets
+!   - 2026-12-15: A variable name may start with a function name
 !
 ! Examples
 !
 ! - [test 1](|classes|EquationParser/examples/Initiate_test_1.F90)
+! - [test 2](|classes|EquationParser/examples/Initiate_test_2.F90)
 !
 ! See also: [[EquationParser_:Parse]], [[EquationParser_:Evaluate]]
 
@@ -454,9 +455,11 @@ END INTERFACE
 ! - a missing operand or operator,
 ! - two operators in a row, except one sign after an operator,
 ! - mismatched or empty parentheses,
-! - a function name without its opening parenthesis,
 ! - a wrong number format,
 ! - a name that is not in the list of variable names.
+!
+! A function name without its opening parenthesis counts as a variable
+! name.
 !
 ! If the syntax is correct, the routine returns without a message.
 !
@@ -467,6 +470,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: Accepts one sign after an operator, as in `x^-1`
+!   - 2026-12-15: Accepts variable names that start with a function name
 !
 ! See also: [[EquationParser_:Parse]]
 
