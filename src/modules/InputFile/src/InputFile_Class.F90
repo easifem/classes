@@ -80,8 +80,10 @@ CONTAINS
     !! Moves the file back to its first line
   PROCEDURE, PUBLIC, PASS(obj) :: backspace => inp_backspace
     !! Moves the file back by one line
-  PROCEDURE, PUBLIC, PASS(obj) :: clear => inp_clear
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => inp_clear
     !! Closes the file and resets the object
+  PROCEDURE, PUBLIC, PASS(obj) :: clear => inp_clear
+    !! Same as `Deallocate`
   PROCEDURE, PUBLIC, PASS(obj) :: readline => inp_readline
     !! Reads the next line into a string
   PROCEDURE, PUBLIC, PASS(obj) :: setEchoStat => inp_setEchoStat
@@ -264,9 +266,16 @@ END INTERFACE
 ! If `Delete` is `.TRUE.`, the routine deletes the file when it closes it.
 ! The default is `.FALSE.`.
 !
+! `Deallocate` and `Clear` are two names of this routine.
+!
+! Changes:
+!   - 2026-12-15: `Deallocate` also calls this routine
+!
 ! Examples
 !
 ! - [test 1](|classes|InputFile/examples/Clear_test_1.F90)
+! - [test 2](|classes|InputFile/examples/Deallocate_test_1.F90)
+!   resets the object with `Deallocate`
 !
 ! See also: [[InputFile_:Initiate]]
 
