@@ -17,10 +17,9 @@
 
 !> author: Shion Shimizu
 ! date: 2026-10-24
-! summary: Constructor methods of VtkHDF5File_
+! summary: Toml methods of VtkHDF5File_
 
 SUBMODULE(VtkHDF5File_Class) TomlMethods
-USE Display_Method, ONLY: Display
 USE ExceptionHandler_Class, ONLY: e
 USE tomlf, ONLY: toml_get => get_value
 USE TomlUtility, ONLY: GetValue
@@ -42,56 +41,54 @@ MODULE PROCEDURE obj_ImportFromToml
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml()"
 #endif
-! TYPE(toml_table), POINTER :: node
-! INTEGER(I4B) :: origin, stat
+TYPE(toml_table), POINTER :: node
+INTEGER(I4B) :: origin, stat
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! Options of an earlier import are not kept
+obj%isRequested = math%no
+obj%opt%filename = ""
+obj%opt%isTransient = math%no
+obj%opt%frequency = 1
+obj%opt%hasZlib = math%no
+
+node => NULL()
+CALL toml_get(table, "vtkhdf", node, origin=origin, requested=math%no, &
+              stat=stat)
+
+IF (.NOT. ASSOCIATED(node)) THEN
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+  CALL e%RaiseDebug(modName//'::'//myName//' - '// &
+                    'vtkhdf table not found')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
 #endif
+  RETURN
+END IF
 
-!   CALL obj%DEALLOCATE()
+CALL GetValue(table=node, key="isActive", VALUE=obj%isRequested, &
+              default_value=math%yes, origin=origin, stat=stat)
 
-!   node => NULL()
-!   CALL toml_get(table, "vtkhdf", node, origin=origin, requested=math%no, &
-!                 stat=stat)
+CALL GetValue(table=node, key="filename", VALUE=obj%opt%filename, &
+              default_value=_VTK_FILENAME_, origin=origin, stat=stat)
 
-!   IF (.NOT. ASSOCIATED(node)) THEN
-! #ifdef DEBUG_VER
-!     CALL e%RaiseDebug(modName // '::' // myName // ' - ' // &
-!                       'vtkhdf table not found')
-! #endif
+CALL GetValue(table=node, key="isTransient", VALUE=obj%opt%isTransient, &
+              default_value=math%yes, origin=origin, stat=stat)
 
-! #ifdef DEBUG_VER
-!     CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-!                             '[END].')
-! #endif
-!     RETURN
-!   END IF
+CALL GetValue(table=node, key="frequency", VALUE=obj%opt%frequency, &
+              default_value=1_I4B, origin=origin, stat=stat)
+obj%opt%frequency = MAX(obj%opt%frequency, 1)
 
-! CALL GetValue(table=node, key="isActive", VALUE=obj%isRequested, &
-!               default_value=math%yes, origin=origin, stat=stat)
+! Without the key, the deflate level is the default of HDF5ChunkPolicy_
+CALL GetValue(table=node, key="zlib", VALUE=obj%opt%zlib, &
+              default_value=-1_I4B, origin=origin, stat=stat, &
+              isFound=obj%opt%hasZlib)
 
-! CALL GetValue(table=node, key="filename", VALUE=obj%outputFile, &
-!               default_value=_VTK_FILENAME_, origin=origin, stat=stat)
-
-! CALL GetValue(table=node, key="isTransient", VALUE=obj%isTransient, &
-!               default_value=math%yes, origin=origin, stat=stat)
-
-! CALL GetValue(table=node, key="frequency", VALUE=obj%frequency, &
-!               default_value=math%one_i, origin=origin, stat=stat)
-
-! obj%frequency = MAX(obj%frequency, 1)
-
-! CALL GetValue(table=node, key="zlib", VALUE=obj%zlib, &
-!               default_value=-1_I4B, origin=origin, stat=stat)
-
-! node => NULL()
+node => NULL()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

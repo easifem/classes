@@ -43,6 +43,8 @@ CHARACTER(*), PARAMETER :: myName = "obj_InitiateVTKHDF5()"
 LOGICAL(LGT) :: isok
 #endif
 LOGICAL(LGT) :: isNewFile, isReadOnly
+CHARACTER(:), ALLOCATABLE :: fname
+TYPE(HDF5ChunkPolicy_) :: policy
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -55,13 +57,32 @@ CALL AssertError1(isok, myName, &
                   "vtkType="//vtkType//" not supported yet.")
 #endif
 
-! Clean the obj
+! Clean the obj; this keeps the options of ImportFromToml (obj%opt)
 CALL obj%DEALLOCATE()
 
+! An absent argument takes the value of ImportFromToml
+IF (PRESENT(filename)) THEN
+  fname = filename
+ELSE
+  fname = obj%opt%filename%Chars()
+END IF
+
+#ifdef DEBUG_VER
+CALL AssertError1(LEN_TRIM(fname) .GT. 0, myName, &
+                  "filename is neither given nor imported from toml.")
+#endif
+
+! policy has the default values of HDF5ChunkPolicy_ here
+IF (PRESENT(chunkPolicy)) THEN
+  policy = chunkPolicy
+ELSE IF (obj%opt%hasZlib) THEN
+  policy%deflateLevel = obj%opt%zlib
+END IF
+
 ! Initiate obj
-CALL obj%Initiate(filename=filename, mode=mode, &
+CALL obj%Initiate(filename=fname, mode=mode, &
                   zlibOpt=zlibOpt, &
-                  chunkPolicy=chunkPolicy, &
+                  chunkPolicy=policy, &
                   libverLow=libverLow, &
                   compactBytes=compactBytes)
 
@@ -77,10 +98,12 @@ CALL obj%OPEN()
 
 #ifdef DEBUG_VER
 CALL AssertError1(obj%IsOpen(), myName, &
-                  "file "//filename//" cannot be opened.")
+                  "file "//fname//" cannot be opened.")
 #endif
 
 obj%vtkType = vtkType
+obj%isTransient = obj%opt%isTransient
+obj%frequency = obj%opt%frequency
 IF (PRESENT(isTransient)) obj%isTransient = isTransient
 IF (PRESENT(frequency)) obj%frequency = MAX(frequency, 1)
 
@@ -330,6 +353,7 @@ SUBROUTINE ResetState(obj)
   obj%isMeshWritten = math%no
   obj%isStepOpen = math%no
   obj%isSkipped = math%no
+  obj%stepTime = 0.0_DFP
   obj%stepCounter = 0
   obj%nSteps = 0
   obj%nPoints = 0

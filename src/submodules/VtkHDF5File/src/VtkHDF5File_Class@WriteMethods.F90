@@ -116,8 +116,6 @@ MODULE PROCEDURE obj_BeginTimeStep
 CHARACTER(*), PARAMETER :: myName = "obj_BeginTimeStep()"
 #endif
 
-REAL(DFP) :: times(1)
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
@@ -148,10 +146,9 @@ obj%stepCounter = obj%stepCounter + 1
 obj%isStepOpen = math%yes
 obj%isSkipped = MOD(obj%stepCounter - 1, obj%frequency) .NE. 0
 
-IF (.NOT. obj%isSkipped) THEN
-  times(1) = time
-  CALL obj%Append(_STEPS_//"Values", times)
-END IF
+! EndTimeStep writes the time, so that a step which is not finished leaves
+! nothing in the Steps group
+obj%stepTime = time
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -164,7 +161,9 @@ END PROCEDURE obj_BeginTimeStep
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_EndTimeStep
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_EndTimeStep()"
+#endif
 CHARACTER(:), ALLOCATABLE :: path
 INTEGER(I4B) :: ii, nfill
 INTEGER(I4B), ALLOCATABLE :: fill1(:), fill2(:, :)
@@ -220,7 +219,8 @@ CALL AssertError1(obj%isMeshWritten, myName, &
 
 obj%nSteps = obj%nSteps + 1
 
-! Geometry of the step
+! Time and geometry of the step
+CALL obj%Append(_STEPS_//"Values", [obj%stepTime])
 CALL obj%Append(_STEPS_//"PartOffsets", [obj%partOffset])
 CALL obj%Append(_STEPS_//"NumberOfParts", [1_I4B])
 CALL obj%Append(_STEPS_//"PointOffsets", [obj%pointOffset])
@@ -232,6 +232,22 @@ CALL obj%Append(_STEPS_//"ConnectivityIdOffsets", &
 ! Data arrays of the step
 DO ii = 1, obj%nArrays
   ASSOCIATE (arr => obj%arrays(ii))
+
+#ifdef DEBUG_VER
+    ! An array which is not written after a change of the grid has the
+    ! size of the old grid
+    IF (arr%loc .EQ. _LOC_POINT_) THEN
+      CALL AssertError2(arr%ntuples, obj%nPoints, myName, &
+                        "number of tuples of point data "// &
+                        arr%name%chars()//" and nPoints, write the "// &
+                        "array again after a change of the grid")
+    ELSE IF (arr%loc .EQ. _LOC_CELL_) THEN
+      CALL AssertError2(arr%ntuples, obj%nCells, myName, &
+                        "number of tuples of cell data "// &
+                        arr%name%chars()//" and nCells, write the "// &
+                        "array again after a change of the grid")
+    END IF
+#endif
 
     ! An array written for the first time in a later step: fill the
     ! previous steps (offset 0, and the current size of field data)
@@ -497,6 +513,7 @@ END PROCEDURE obj_WriteCellData2
 MODULE PROCEDURE obj_WriteFieldData
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_WriteFieldData()"
+INTEGER(I4B) :: indx
 #endif
 INTEGER(I4B) :: offset, ncomp
 
@@ -531,6 +548,22 @@ IF (obj%isTransient .AND. obj%isSkipped) THEN
   RETURN
 END IF
 
+#ifdef DEBUG_VER
+! The first call fixes the number of components of the dataset. Do not
+! write or register data of another size.
+indx = FindArray(obj, _LOC_FIELD_, NAME)
+IF (indx .GT. 0) THEN
+  IF (obj%arrays(indx)%ncomp .NE. ncomp) THEN
+    CALL AssertError2(ncomp, obj%arrays(indx)%ncomp, myName, &
+                      "SIZE(vals) and number of components in the "// &
+                      "first call for field data "//NAME)
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+    RETURN
+  END IF
+END IF
+#endif
+
 ! vals is one tuple with ncomp components
 CALL obj%Append(_ROOT_//"FieldData/"//NAME, &
                 RESHAPE(vals, [ncomp, 1]), offset)
@@ -551,7 +584,7 @@ MODULE PROCEDURE obj_RegisterArray
 CHARACTER(*), PARAMETER :: myName = "obj_RegisterArray()"
 #endif
 INTEGER(I4B), PARAMETER :: minCapacity = 8
-INTEGER(I4B) :: ii, indx, n
+INTEGER(I4B) :: indx, n
 TYPE(VtkDataArray_), ALLOCATABLE :: temp(:)
 
 #ifdef DEBUG_VER
@@ -559,14 +592,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-indx = 0
-loop1: DO ii = 1, obj%nArrays
-  IF (obj%arrays(ii)%loc .EQ. loc .AND. &
-      obj%arrays(ii)%name == NAME) THEN
-    indx = ii
-    EXIT loop1
-  END IF
-END DO loop1
+indx = FindArray(obj, loc, NAME)
 
 IF (indx .EQ. 0) THEN
   n = obj%nArrays
@@ -596,6 +622,36 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_RegisterArray
+
+!----------------------------------------------------------------------------
+!                                                                 FindArray
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Index of a data array in obj%arrays, 0 if it is not registered
+
+FUNCTION FindArray(obj, loc, name) RESULT(ans)
+  CLASS(VtkHDF5File_), INTENT(IN) :: obj
+  !! VTKHDF file
+  INTEGER(I4B), INTENT(IN) :: loc
+  !! location of the array
+  CHARACTER(*), INTENT(IN) :: name
+  !! name of data array
+  INTEGER(I4B) :: ans
+  !! index in `obj%arrays`, 0 if not found
+
+  INTEGER(I4B) :: ii
+
+  ans = 0
+  DO ii = 1, obj%nArrays
+    IF (obj%arrays(ii)%loc .EQ. loc .AND. &
+        obj%arrays(ii)%name == name) THEN
+      ans = ii
+      RETURN
+    END IF
+  END DO
+END FUNCTION FindArray
 
 !----------------------------------------------------------------------------
 !                                                                 DataGroup
