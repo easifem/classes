@@ -110,12 +110,6 @@ IF (error .EQ. 0) THEN
                    TRIM(INT2STR(obj%fileType))//" "// &
                    TRIM(INT2STR(obj%dataSize))
 
-  IF (obj%fileType .EQ. 1) THEN
-    obj%isASCII = .FALSE.
-  ELSE
-    obj%isASCII = .TRUE.
-  END IF
-
 ELSE
   CALL e%raiseError(modName//'::'//myName//' - '// &
     & '[INTERNAL ERROR] :: Could not read mesh format from mshFile !')

@@ -44,8 +44,6 @@ USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
 PRIVATE
 CHARACTER(*), PARAMETER :: modName = "mshFormat_Class"
-INTEGER(I4B) :: ierr
-!$OMP THREADPRIVATE(ierr)
 
 !----------------------------------------------------------------------------
 !                                                                 mshFormat_
@@ -62,6 +60,7 @@ INTEGER(I4B) :: ierr
 !
 ! Changes:
 !   - 2026-12-15: All defaults describe the format `4.1 0 8`
+!   - 2026-12-15: Removed the unused component `isASCII`
 !
 ! Examples
 !
@@ -82,8 +81,6 @@ TYPE :: mshFormat_
   !! file type, 0 for ASCII and 1 for binary
   INTEGER(I4B) :: dataSize = 8
   !! size of a floating point number in bytes, for example 8
-  LOGICAL(LGT) :: isASCII = .TRUE.
-  !! true if the file type is not binary; set by `READ`
   CHARACTER(10) :: MeshFormat = "4.1 0 8"
   !! the format line as text, for example `4.1 0 8`
 CONTAINS
