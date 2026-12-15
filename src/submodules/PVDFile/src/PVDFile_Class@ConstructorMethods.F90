@@ -79,9 +79,7 @@ END PROCEDURE obj_Final
 
 MODULE PROCEDURE obj_Close
 IF (obj%isOpen()) THEN
-  obj%indent = 2
   CALL obj%WriteEndTag(name=String("Collection"))
-  obj%indent = 0
   CALL obj%WriteEndTag(name=String('VTKFile'))
   CALL xmlFile_Close(obj)
 END IF

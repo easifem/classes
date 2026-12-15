@@ -327,9 +327,7 @@ END INTERFACE
 ! The routine adds the quotes.
 ! @endnote
 !
-! @note
-! `WriteEndTag` does not decrease the indent level.
-! @endnote
+! `WriteEndTag` decreases the indent level by 2 again.
 !
 ! Examples
 !
@@ -358,16 +356,18 @@ END INTERFACE
 ! date: 2024-02-03
 ! summary: Writes an end tag on its own line.
 !
-! The routine writes the end tag at the current indent level.
+! The routine decreases the indent level by 2, but not below 0. It then
+! writes the end tag at this level. The end tag gets the same indent as
+! its start tag.
 !
-! @note
-! The routine does not change the indent level. Set the level to match
-! the start tag before you call it.
-! @endnote
+! Changes:
+!   - 2026-12-15: The routine decreases the indent level
 !
 ! Examples
 !
-! - [test 1](|classes|PVDFile/examples/WriteStartTag_test_1.F90)
+! - [test 1](|classes|PVDFile/examples/WriteEndTag_test_1.F90)
+! - [test 2](|classes|PVDFile/examples/WriteStartTag_test_1.F90)
+!   with `WriteStartTag`
 !
 ! See also: [[obj_WriteStartTag]]
 

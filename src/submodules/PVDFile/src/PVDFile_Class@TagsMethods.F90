@@ -156,6 +156,7 @@ END PROCEDURE obj_WriteStartTag
 
 MODULE PROCEDURE obj_WriteEndTag
 TYPE(XMLTag_) :: tag
+obj%indent = MAX(obj%indent - 2_I4B, 0_I4B)
 CALL tag%set(name=name, indent=obj%indent)
 CALL tag%WRITE(unitNo=obj%unitNo, isIndented=.TRUE., endRecord=CHAR_LF, &
   & onlyEnd=.TRUE.)
