@@ -657,8 +657,11 @@ END INTERFACE
 !
 ! Adds the powers of `obj1` and `obj2` variable by variable.
 ! The result takes the variable names of `obj1`.
-! Both monomials must use the same names in the same order. The
-! routine does not check this.
+!
+! @note
+! Both monomials must use the same names in the same order. A debug
+! build raises an error if the names differ.
+! @endnote
 !
 ! Returns:
 !   ans : `Monomial3D_` - the product monomial
@@ -666,10 +669,11 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Monomial3D/examples/Multiplication_test_1.F90)
+! - [test 2](|classes|Monomial3D/examples/Multiplication_test_2.F90)
 
 INTERFACE
-  MODULE ELEMENTAL FUNCTION func_Multiplication_obj_obj(obj1, obj2) &
-    & RESULT(ans)
+  MODULE IMPURE ELEMENTAL FUNCTION func_Multiplication_obj_obj( &
+    & obj1, obj2) RESULT(ans)
     CLASS(Monomial3D_), INTENT(IN) :: obj1
     !! first factor
     CLASS(Monomial3D_), INTENT(IN) :: obj2
