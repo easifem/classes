@@ -137,7 +137,7 @@ MODULE PROCEDURE xmlTag_setAttribute
   DO i=1,obj%tAttributes
     IF(name == obj%attrNames(i)) THEN
       obj%attrValues(i)=value
-      EXIT
+      RETURN
     ENDIF
   ENDDO
   !If not currently an attribute add it

@@ -203,8 +203,8 @@ END INTERFACE
 ! Arguments that are absent leave the tag as it is.
 !
 ! 1. `name` sets the tag name.
-! 2. `attrName` and `attrValue` add one attribute. Give both.
-! 3. `attrNames` and `attrValues` add several attributes. Give both.
+! 2. `attrName` and `attrValue` set one attribute. Give both.
+! 3. `attrNames` and `attrValues` set several attributes. Give both.
 ! 4. `parent` sets the parent tag.
 ! 5. `children` replaces the child tags. The tag stores a copy of them,
 !    and the routine frees the old children.
@@ -853,19 +853,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-09-08
-! summary: Adds one attribute, a name and a value, to a tag.
+! summary: Sets one attribute, a name and a value, of a tag.
 !
-! The routine appends the pair to the attributes of `obj`. It stores
-! `value` as given, so include the quotes in it.
+! If the tag has an attribute with this `name`, the routine changes its
+! value. Otherwise it appends the pair to the attributes of `obj`. It
+! stores `value` as given, so include the quotes in it.
 !
-! @note
-! If an attribute with this `name` exists, the routine changes its value
-! and also appends the pair again. The tag then holds the name twice.
-! @endnote
+! Changes:
+!   - 2026-12-15: an existing name is no longer added a second time
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/SetAttribute_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/SetAttribute_test_2.F90)
 !
 ! See also: [[xmlTag_setAttributes]], [[xmlTag_getAttributeValue]]
 
@@ -886,9 +886,10 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-09-08
-! summary: Adds several attributes, names and values, to a tag.
+! summary: Sets several attributes, names and values, of a tag.
 !
-! The routine calls `setAttribute` once for each name, in order.
+! The routine calls `setAttribute` once for each name, in order. A name
+! that the tag already has gets the new value.
 ! It stores each value as given, so include the quotes in it.
 !
 ! @note
