@@ -18,11 +18,15 @@
 
 SUBMODULE(EquationParser_Class) Methods
 USE BaseType, ONLY: math => TypeMathOpt
-USE GlobalData, ONLY: CHAR_LF
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: CHAR_LF
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "EquationParser_Class"
+#endif
 
 INTEGER(I4B), PARAMETER :: cImmed = 1, &
                            cNeg = 2, &
@@ -188,12 +192,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_Initiate
 
 !----------------------------------------------------------------------------
-!                                                                 Constructor
+!                                                              EquationParser
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE Constructor1
+MODULE PROCEDURE obj_Constructor1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "Constructor1()"
+CHARACTER(*), PARAMETER :: myName = "obj_Constructor1()"
 #endif
 
 #ifdef DEBUG_VER
@@ -207,15 +211,15 @@ CALL ans%Initiate(funcStr=funcStr, var=var)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE Constructor1
+END PROCEDURE obj_Constructor1
 
 !----------------------------------------------------------------------------
 !                                                      EquationParser_Pointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE Constructor_1
+MODULE PROCEDURE obj_Constructor2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "Constructor_1()"
+CHARACTER(*), PARAMETER :: myName = "obj_Constructor2()"
 #endif
 
 #ifdef DEBUG_VER
@@ -230,7 +234,7 @@ CALL ans%Initiate(funcStr=funcStr, var=var)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE Constructor_1
+END PROCEDURE obj_Constructor2
 
 !----------------------------------------------------------------------------
 !                                                                 Display
@@ -472,11 +476,14 @@ END PROCEDURE obj_Evaluate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_CheckSyntax
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_CheckSyntax()"
+#endif
+
 INTEGER(I4B) :: n, parCount, j, ib, in, lFunc
 CHARACTER(LEN=1) :: c
 REAL(DFP) :: r
-LOGICAL :: err, isok
+LOGICAL(LGT) :: err, isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -880,7 +887,7 @@ IF (isok) THEN
       IF (isok) THEN
         ! Case 5: obj%funcString(b:e) = '-fcn(...)'
         ! WRITE(*,*)'5. obj%funcString(b:e) = "-fcn(...)"'
-        CALL obj%CompileSubstr(b2 + 1, l - 1); 
+        CALL obj%CompileSubstr(b2 + 1, l - 1)
         CALL obj%AddCompiledByte(n)
         CALL obj%AddCompiledByte(cNeg)
 
@@ -1049,10 +1056,10 @@ FUNCTION VariableIndex(str, Var, ibegin, inext) RESULT(n)
   ! Array with variable names
   INTEGER(I4B) :: n
   ! Index of variable
-  INTEGER, OPTIONAL, INTENT(out) :: ibegin, inext
+  INTEGER(I4B), OPTIONAL, INTENT(out) :: ibegin, inext
   ! Start position of variable name
   ! Position of character after name
-  INTEGER :: j, ib, in, lstr
+  INTEGER(I4B) :: j, ib, in, lstr
 
   n = 0
   lstr = LEN_TRIM(str)
@@ -1082,7 +1089,7 @@ END FUNCTION VariableIndex
 SUBROUTINE RemoveSpaces(str)
   CHARACTER(LEN=*), INTENT(inout) :: str
 
-  INTEGER :: k, lstr
+  INTEGER(I4B) :: k, lstr
 
   lstr = LEN_TRIM(str)
 
@@ -1109,7 +1116,7 @@ SUBROUTINE Replace(ca, cb, str)
   ! LEN(ca) must be LEN(cb)
   CHARACTER(LEN=*), INTENT(INOUT) :: str
 
-  INTEGER :: j, lca
+  INTEGER(I4B) :: j, lca
 
   lca = LEN(ca)
 
@@ -1130,8 +1137,8 @@ FUNCTION CompletelyEnclosed(F, b, l) RESULT(res)
   INTEGER(I4B), INTENT(in) :: b, l
   ! First and last pos. of substring
 
-  LOGICAL :: res
-  INTEGER :: j, k
+  LOGICAL(LGT) :: res
+  INTEGER(I4B) :: j, k
 
   res = .FALSE.
 
@@ -1158,13 +1165,16 @@ END FUNCTION CompletelyEnclosed
 ! (that is corrected in v1.1)
 ! - operator character F(j:j) is first character of string (j=1)
 FUNCTION IsBinaryOp(j, F) RESULT(res)
-  INTEGER, INTENT(in) :: j ! Position of Operator
-  CHARACTER(LEN=*), INTENT(in) :: F ! String
-  LOGICAL :: res ! Result
+  INTEGER(I4B), INTENT(in) :: j
+  ! Position of Operator
+  CHARACTER(LEN=*), INTENT(in) :: F
+  ! String
+  LOGICAL(LGT) :: res
+  ! Result
 
   ! internal variables
-  INTEGER :: k
-  LOGICAL :: Dflag, Pflag
+  INTEGER(I4B) :: k
+  LOGICAL(LGT) :: Dflag, Pflag
 
   res = .TRUE.
 
@@ -1206,21 +1216,34 @@ END FUNCTION IsBinaryOp
 ! Get real number from string - Format:
 ! [blanks][+|-][nnn][.nnn][e|E|d|D[+|-]nnn]
 FUNCTION RealNum(str, ibegin, inext, error) RESULT(res)
-  CHARACTER(LEN=*), INTENT(IN) :: str ! String
-  REAL(DFP) :: res ! Real number
-  INTEGER, OPTIONAL, INTENT(OUT) :: ibegin, & ! Start position of real number
-                                    inext ! 1st character after real number
-  LOGICAL, OPTIONAL, INTENT(OUT) :: error ! Error flag
+  CHARACTER(LEN=*), INTENT(IN) :: str
+  ! String
+  REAL(DFP) :: res
+  ! Real number
+  INTEGER(I4B), OPTIONAL, INTENT(OUT) :: ibegin
+  ! Start position of real number
+  INTEGER(I4B), OPTIONAL, INTENT(OUT) :: inext
+  ! 1st character after real number
+  LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: error
+  ! Error flag
 
-  INTEGER :: ib, in, istat
-  LOGICAL :: Bflag, & ! .T. at begin of number in str
-             InMan, & ! .T. in mantissa of number
-             Pflag, & ! .T. after 1st '.' encountered
-             Eflag, & ! .T. at exponent identifier 'eEdD'
-             InExp, & ! .T. in exponent of number
-             DInMan, & ! .T. if at least 1 digit in mant.
-             DInExp, & ! .T. if at least 1 digit in exp.
-             err ! Local error flag
+  INTEGER(I4B) :: ib, in, istat
+  LOGICAL(LGT) :: Bflag
+  ! .T. at begin of number in str
+  LOGICAL(LGT) :: InMan
+  ! .T. in mantissa of number
+  LOGICAL(LGT) :: Pflag
+  ! .T. after 1st '.' encountered
+  LOGICAL(LGT) :: Eflag
+  ! .T. at exponent identifier 'eEdD'
+  LOGICAL(LGT) :: InExp
+  ! .T. in exponent of number
+  LOGICAL(LGT) :: DInMan
+  ! .T. if at least 1 digit in mant.
+  LOGICAL(LGT) :: DInExp
+  ! .T. if at least 1 digit in exp.
+  LOGICAL(LGT) :: err
+  ! Local error flag
 
   Bflag = .TRUE.; InMan = .FALSE.; Pflag = .FALSE.; Eflag = .FALSE.
   InExp = .FALSE.
@@ -1286,10 +1309,9 @@ END FUNCTION RealNum
 
 ! Transform upper case letters in str1 into lower case letters, result is str2
 SUBROUTINE LowCase(str1, str2)
-  IMPLICIT NONE
   CHARACTER(LEN=*), INTENT(in) :: str1
   CHARACTER(LEN=*), INTENT(out) :: str2
-  INTEGER :: j, k
+  INTEGER(I4B) :: j, k
   CHARACTER(LEN=*), PARAMETER :: lc = 'abcdefghijklmnopqrstuvwxyz'
   CHARACTER(LEN=*), PARAMETER :: uc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 

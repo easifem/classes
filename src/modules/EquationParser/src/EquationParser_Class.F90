@@ -64,18 +64,17 @@
 ! and sharing the code under open source license.
 
 MODULE EquationParser_Class
-USE GlobalData, ONLY: DFP, I4B, LGT
 USE BaseType, ONLY: TypeUserFunctionOpt
 USE ExceptionHandler_Class, ONLY: e
-USE TxtFile_Class, ONLY: TxtFile_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE tomlf, ONLY: toml_table
+USE TxtFile_Class, ONLY: TxtFile_
 
 IMPLICIT NONE
 
 PRIVATE
-
-!! We need modName in checking syntax error even in non debug mode
-CHARACTER(*), PARAMETER :: modName = "EquationParser"
 
 PUBLIC :: EquationParser
 PUBLIC :: EquationParser_Pointer
@@ -288,7 +287,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                             Constructor@ConstrtuctorMethods
+!                                                      EquationParser@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -305,22 +304,22 @@ END INTERFACE
 ! See also: [[EquationParser_:Initiate]]
 
 INTERFACE
-  MODULE FUNCTION Constructor1(funcStr, var) RESULT(ans)
+  MODULE FUNCTION obj_Constructor1(funcStr, var) RESULT(ans)
     CHARACTER(LEN=*), INTENT(IN) :: funcStr
     !! function string, for example `"x**2 + y"`
     CHARACTER(LEN=*), DIMENSION(:), INTENT(IN) :: var
     !! names of the variables used in `funcStr`
     TYPE(EquationParser_) :: ans
     !! equation parser object
-  END FUNCTION Constructor1
+  END FUNCTION obj_Constructor1
 END INTERFACE
 
 INTERFACE EquationParser
-  PROCEDURE Constructor1
+  PROCEDURE obj_Constructor1
 END INTERFACE EquationParser
 
 !----------------------------------------------------------------------------
-!                                             Constructor@ConstrtuctorMethods
+!                                              EquationParser_Pointer@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -340,18 +339,18 @@ END INTERFACE EquationParser
 ! See also: [[EquationParser_:Initiate]]
 
 INTERFACE
-  MODULE FUNCTION Constructor_1(funcStr, var) RESULT(ans)
+  MODULE FUNCTION obj_Constructor2(funcStr, var) RESULT(ans)
     CHARACTER(LEN=*), INTENT(IN) :: funcStr
     !! function string, for example `"x**2 + y"`
     CHARACTER(LEN=*), DIMENSION(:), INTENT(IN) :: var
     !! names of the variables used in `funcStr`
     TYPE(EquationParser_), POINTER :: ans
     !! pointer to the new equation parser object
-  END FUNCTION Constructor_1
+  END FUNCTION obj_Constructor2
 END INTERFACE
 
 INTERFACE EquationParser_Pointer
-  PROCEDURE Constructor_1
+  PROCEDURE obj_Constructor2
 END INTERFACE EquationParser_Pointer
 
 !----------------------------------------------------------------------------
@@ -403,7 +402,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_Parse(obj)
-    CLASS(EquationParser_) :: obj
+    CLASS(EquationParser_), INTENT(INOUT) :: obj
     !! equation parser object, with function string and variable names
   END SUBROUTINE obj_Parse
 END INTERFACE
@@ -544,7 +543,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_AddCompiledByte(obj, b)
-    CLASS(EquationParser_) :: obj
+    CLASS(EquationParser_), INTENT(INOUT) :: obj
     !! equation parser object
     INTEGER(I4B), INTENT(IN) :: b
     !! value of the byte to add
@@ -580,9 +579,9 @@ INTERFACE
   MODULE FUNCTION obj_MathItemIndex(obj, b, l) RESULT(ans)
     CLASS(EquationParser_), INTENT(INOUT) :: obj
     !! equation parser object
-    INTEGER, INTENT(IN) :: b
+    INTEGER(I4B), INTENT(IN) :: b
     !! first position of the item in the function string
-    INTEGER, INTENT(IN) :: l
+    INTEGER(I4B), INTENT(IN) :: l
     !! last position of the item in the function string
     INTEGER(I4B) :: ans
     !! bytecode value of the item, 0 if the item is unknown
@@ -627,11 +626,11 @@ END INTERFACE
 
 INTERFACE
   MODULE RECURSIVE SUBROUTINE obj_CompileSubstr(obj, b, l)
-    CLASS(EquationParser_) :: obj
+    CLASS(EquationParser_), INTENT(INOUT) :: obj
     !! equation parser object
-    INTEGER, INTENT(IN) :: b
+    INTEGER(I4B), INTENT(IN) :: b
     !! first position of the part in the function string
-    INTEGER, INTENT(IN) :: l
+    INTEGER(I4B), INTENT(IN) :: l
     !! last position of the part in the function string
   END SUBROUTINE obj_CompileSubstr
 END INTERFACE
@@ -660,12 +659,6 @@ END INTERFACE
 ! A name or an expression that is too long also raises an error.
 ! [[EquationParser_:Initiate]] gives the limits.
 ! @endnote
-!
-! @warning
-! An array of more than one name in `vars` may keep only the first
-! name. The `isScalar` flag that `GetValue` of `TomlUtility` returns is
-! never set, so the routine may read it as true. The tests use one name.
-! @endwarning
 !
 ! Changes:
 !   - 2026-12-15: Input that is too long raises an error in debug builds
@@ -720,6 +713,9 @@ END INTERFACE
 ! In debug builds, a missing table raises an error.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: Removed the unused argument `printToml`
+!
 ! Examples
 !
 ! - [test 2](|classes|EquationParser/examples/ImportFromToml_test_2.F90)
@@ -727,8 +723,7 @@ END INTERFACE
 ! See also: [[EquationParser_:ImportFromToml1]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml2( &
-    obj, tomlName, afile, filename, printToml)
+  MODULE SUBROUTINE obj_ImportFromToml2(obj, tomlName, afile, filename)
     CLASS(EquationParser_), INTENT(INOUT) :: obj
     !! equation parser object
     CHARACTER(*), INTENT(IN) :: tomlName
@@ -737,8 +732,6 @@ INTERFACE
     !! TOML file object
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the TOML file, used when `afile` is absent
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used by this routine
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

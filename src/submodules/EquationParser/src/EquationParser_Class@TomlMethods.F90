@@ -17,15 +17,17 @@
 !
 
 SUBMODULE(EquationParser_Class) TomlMethods
-USE BaseType, ONLY: varopt => TypeFEVariableOpt
-USE String_Class, ONLY: String
-USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
-USE TomlUtility, ONLY: GetValue
-USE TomlUtility, ONLY: GetValue_
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_get => get_value
+USE TomlUtility, ONLY: GetValue
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "EquationParser_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------

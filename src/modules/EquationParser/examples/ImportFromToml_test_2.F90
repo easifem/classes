@@ -14,10 +14,7 @@
 ! expression = "exp(-0.1*x)*sin(x)"
 ! vars = "x"
 !
-! Each table has one variable. With more than one name in vars,
-! ImportFromToml may keep only the first name, because the isScalar
-! flag it reads from TomlUtility GetValue is never set (see the
-! proposed issue in plans/results/EquationParser.json).
+! Each table has one variable.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
