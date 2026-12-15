@@ -162,6 +162,8 @@ CONTAINS
   !! Set the markdown data
   PROCEDURE, PUBLIC, PASS(obj) :: AllocateArgs => obj_AllocateArgs
   !! Allocate the argument list
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
+  !! Reset the object and free or nullify the argument entries
   PROCEDURE, PUBLIC, PASS(obj) :: ParseLine1 => obj_ParseLine1
   !! Parse the first line of the interface
   PROCEDURE, PUBLIC, PASS(obj) :: ParseLine2 => obj_ParseLine2
@@ -241,6 +243,19 @@ END INTERFACE
 ! 3. If `ALLOCATED(obj%args)` is true, an `Interface` heading followed
 !    by the code of the procedure in a `fortran` code fence.
 !
+! The file is closed when the routine returns, so the caller can read
+! it at once.
+!
+! @note
+! The name of the procedure must not be empty. Debug builds check it
+! before the file is made.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-14: the file is closed before return, and the name check
+!   runs before the file name is built.
+!
 ! Examples
 !
 ! - [test 1](|classes|ProcedureData/examples/GenerateMarkdownDocs_test_1.F90)
@@ -315,32 +330,6 @@ INTERFACE
     TYPE(ProcedureEntry_), TARGET, INTENT(IN) :: val
     !! entry that `obj%args(indx)` points to
   END SUBROUTINE obj_SetArgPointer
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                SetMethodPointer@SetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-02-10
-! summary: Set a pointer to a method entry (not implemented)
-!
-! The intent is to make a method entry of `obj` point to `val`.
-!
-! @warning
-! This interface has no implementation and no type-bound binding.
-! `ProcedureData_` has no `methods` component. Do not call it.
-! @endwarning
-
-INTERFACE
-  MODULE SUBROUTINE obj_SetMethodPointer(obj, indx, val)
-    CLASS(ProcedureData_), INTENT(INOUT) :: obj
-    !! procedure data
-    INTEGER(I4B), INTENT(IN) :: indx
-    !! position of the method entry
-    TYPE(ProcedureEntry_), TARGET, INTENT(IN) :: val
-    !! entry that the method entry points to
-  END SUBROUTINE obj_SetMethodPointer
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -568,6 +557,7 @@ END INTERFACE
 ! @note
 ! Call it once: a second call finds `obj%args` allocated.
 ! Debug builds raise an error in that case.
+! Call [[obj_Deallocate]] before you allocate again.
 ! @endnote
 !
 ! Examples
@@ -583,6 +573,49 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: tsize
     !! number of arguments, `tsize >= 0`
   END SUBROUTINE obj_AllocateArgs
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                              Deallocate@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-14
+! summary: Reset ProcedureData_ and release its argument entries
+!
+! Resets `obj` to the state of a new object.
+! It sets the flags to false and empties the code, the name, the
+! generic name and the markdown data.
+! It deallocates `obj%args`, so you can call [[obj_AllocateArgs]] again.
+!
+! `ProcedureData_` does not always own its argument entries.
+! [[obj_SetArgPointer]] only points `obj%args(indx)` to an entry.
+! The caller decides who owns it:
+!
+! - If the entries were made with `ALLOCATE` and handed over to `obj`,
+!   pass `isOwner=.TRUE.`. Then each entry is deallocated.
+! - Otherwise, omit `isOwner` or pass `.FALSE.`. Then each pointer is
+!   only nullified, and the entries stay with the caller.
+!
+! @note
+! With `isOwner=.TRUE.`, every associated entry must come from
+! `ALLOCATE`. An entry that is a `TARGET` variable cannot be
+! deallocated.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|ProcedureData/examples/Deallocate_test_1.F90)
+!
+! See also: [[obj_AllocateArgs]], [[obj_SetArgPointer]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Deallocate(obj, isOwner)
+    CLASS(ProcedureData_), INTENT(INOUT) :: obj
+    !! procedure data
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isOwner
+    !! if true, deallocate the argument entries; default false
+  END SUBROUTINE obj_Deallocate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -603,13 +636,15 @@ END INTERFACE
 ! - `INTERFACE` gives `isGeneric` false and `isAbstract` false.
 ! - `INTERFACE Initiate` gives `isGeneric` true and `isAbstract` false.
 !   The generic name is `Initiate`.
-! - `ABSTRACT INTERFACE` gives `isAbstract` true.
+! - `ABSTRACT INTERFACE` gives `isAbstract` true and `isGeneric` false.
 !
-! @note
-! For `ABSTRACT INTERFACE`, the code also reads the word `INTERFACE` as
-! a generic name. It then sets `isGeneric` to true, although the
-! interface is not generic. Call [[obj_SetIsGeneric]] to correct it.
-! @endnote
+! A trailing comment, such as `INTERFACE ! comment`, is ignored.
+! If the interface is not generic, the generic name is empty.
+!
+! Changes:
+!
+! - 2026-12-14: an abstract interface is no longer marked generic, and a
+!   trailing comment is no longer read as the generic name.
 !
 ! Examples
 !
