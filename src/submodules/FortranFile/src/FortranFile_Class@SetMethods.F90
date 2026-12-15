@@ -48,16 +48,25 @@ CASE (fileopt%old)
   !!File already exists
   obj%newstat = math%no
   obj%overwrite = math%no
+  obj%scratchstat = math%no
 
 CASE (fileopt%new)
   !!File does not exist and will be created
   obj%newstat = math%yes
-  obj%overwrite = math%yes
+  obj%overwrite = math%no
+  obj%scratchstat = math%no
 
-! CASE ('SCRATCH', 'REPLACE', 'UNKNOWN')
-CASE (fileopt%scratch, fileopt%replace, fileopt%unknown)
+CASE (fileopt%replace, fileopt%unknown)
+  !!File is created, an existing one is replaced
   obj%newstat = math%yes
   obj%overwrite = math%yes
+  obj%scratchstat = math%no
+
+CASE (fileopt%scratch)
+  !!File has no name and is deleted on close
+  obj%newstat = math%yes
+  obj%overwrite = math%yes
+  obj%scratchstat = math%yes
 
 CASE DEFAULT
 

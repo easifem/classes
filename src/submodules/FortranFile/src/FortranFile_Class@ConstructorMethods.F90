@@ -117,7 +117,8 @@ statusval = fileopt%replace
 isok = PRESENT(status)
 IF (isok) statusval = UpperCase(status)
 
-isok = TRIM(statusval) .NE. fileopt%old
+! An old file has its directory already, a scratch file needs none
+isok = (statusval .NE. fileopt%old) .AND. (statusval .NE. fileopt%scratch)
 IF (isok) THEN
   ierr = System_Mkdir(fpath//'', RWX_U)
 
@@ -172,16 +173,16 @@ CALL obj%SetStatus(statusval)
 obj%formatstat = (TRIM(formval) == fileopt%formatted)
 obj%padstat = (TRIM(padval) == fileopt%yes)
 
-isok = TRIM(accessval) == 'DIRECT' .OR. TRIM(accessval) == 'STREAM'
-IF (isok) THEN
-  obj%accessstat = math%yes
+obj%accessopt = accessval
 
 #ifdef DEBUG_VER
+isok = obj%IsDirect()
+IF (isok) THEN
   isok = obj%reclval .GT. 0
   CALL AssertError1(isok, myName, &
                     'RECL should be greater than 0 for direct access files')
-#endif
 END IF
+#endif
 
 SELECT CASE (TRIM(actionval))
 CASE (fileopt%READ)
@@ -243,18 +244,24 @@ IF (isok) CALL obj%CLOSE()
 obj%initstat = math%no
 obj%unitno = math%minus_one_i
 obj%formatstat = math%no
-obj%accessstat = math%no
+obj%accessopt = fileopt%sequential
 obj%newstat = math%no
 obj%overwrite = math%no
+obj%scratchstat = math%no
 obj%reclval = math%minus_one_i
 obj%padstat = math%no
 obj%posopt = fileopt%asis
 obj%comment = fileopt%hash
-obj%separator = " "
-obj%delimiter = '\n'
+obj%separator = fileopt%space
+obj%delimiter = fileopt%lf
 obj%getNewUnit = math%no
 !Set BaseFileType attributes to default
 CALL AbstractFileDeallocate(obj)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------
@@ -333,14 +340,10 @@ ELSE
 END IF
 
 !ACCESS clause value
-isok = obj%IsDirect()
-IF (isok) THEN
-  accessvar = fileopt%direct
-  reclval = obj%reclval
-ELSE
-  accessvar = fileopt%sequential
-  reclval = 0
-END IF
+accessvar = obj%accessopt
+
+!RECL clause value, used only for direct access
+reclval = obj%reclval
 
 !ACTION clause value
 IF (obj%IsRead() .AND. .NOT. obj%isWrite()) THEN
@@ -356,6 +359,22 @@ IF (obj%padstat) THEN
   padvar = fileopt%yes
 ELSE
   padvar = fileopt%no
+END IF
+
+!A scratch file has no name, so its OPEN has no FILE clause
+IF (obj%scratchstat) THEN
+  CALL OpenScratchFile( &
+    obj=obj, accessvar=accessvar, formvar=formvar, actionvar=actionvar, &
+    padvar=padvar)
+
+  CALL obj%SetOpenStat(math%yes)
+  CALL obj%SetEOFStat(math%no)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
 END IF
 
 !The POSITION clause is illegal to use in the OPEN statement if
@@ -458,6 +477,102 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_Open
 
 !----------------------------------------------------------------------------
+!                                                             OpenScratchFile
+!----------------------------------------------------------------------------
+
+! Opens the scratch file of obj_Open.
+! A scratch file is empty, so the POSITION clause is not needed.
+! RECL is legal here only for direct access, PAD only for formatted files.
+
+SUBROUTINE OpenScratchFile(obj, accessvar, formvar, actionvar, padvar)
+  CLASS(FortranFile_), INTENT(INOUT) :: obj
+  !! the file object, its unit number is set if getNewUnit is true
+  CHARACTER(*), INTENT(IN) :: accessvar
+  !! value of the ACCESS clause
+  CHARACTER(*), INTENT(IN) :: formvar
+  !! value of the FORM clause
+  CHARACTER(*), INTENT(IN) :: actionvar
+  !! value of the ACTION clause
+  CHARACTER(*), INTENT(IN) :: padvar
+  !! value of the PAD clause
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = 'OpenScratchFile()'
+#endif
+  CHARACTER(fileopt%maxStrLen) :: iomsg
+  INTEGER(I4B) :: ioerr
+  LOGICAL(LGT) :: isdirect, isformatted
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  isdirect = obj%IsDirect()
+  isformatted = obj%IsFormatted()
+
+  IF (obj%getNewUnit) THEN
+
+    IF (isdirect .AND. isformatted) THEN
+      OPEN (NEWUNIT=obj%unitno, STATUS=fileopt%scratch, &
+            ACCESS=TRIM(accessvar), FORM=TRIM(formvar), &
+            ACTION=TRIM(actionvar), RECL=obj%reclval, PAD=TRIM(padvar), &
+            IOSTAT=ioerr, IOMSG=iomsg)
+    ELSE IF (isdirect) THEN
+      OPEN (NEWUNIT=obj%unitno, STATUS=fileopt%scratch, &
+            ACCESS=TRIM(accessvar), FORM=TRIM(formvar), &
+            ACTION=TRIM(actionvar), RECL=obj%reclval, &
+            IOSTAT=ioerr, IOMSG=iomsg)
+    ELSE IF (isformatted) THEN
+      OPEN (NEWUNIT=obj%unitno, STATUS=fileopt%scratch, &
+            ACCESS=TRIM(accessvar), FORM=TRIM(formvar), &
+            ACTION=TRIM(actionvar), PAD=TRIM(padvar), &
+            IOSTAT=ioerr, IOMSG=iomsg)
+    ELSE
+      OPEN (NEWUNIT=obj%unitno, STATUS=fileopt%scratch, &
+            ACCESS=TRIM(accessvar), FORM=TRIM(formvar), &
+            ACTION=TRIM(actionvar), IOSTAT=ioerr, IOMSG=iomsg)
+    END IF
+
+  ELSE
+
+    IF (isdirect .AND. isformatted) THEN
+      OPEN (UNIT=obj%unitno, STATUS=fileopt%scratch, &
+            ACCESS=TRIM(accessvar), FORM=TRIM(formvar), &
+            ACTION=TRIM(actionvar), RECL=obj%reclval, PAD=TRIM(padvar), &
+            IOSTAT=ioerr, IOMSG=iomsg)
+    ELSE IF (isdirect) THEN
+      OPEN (UNIT=obj%unitno, STATUS=fileopt%scratch, &
+            ACCESS=TRIM(accessvar), FORM=TRIM(formvar), &
+            ACTION=TRIM(actionvar), RECL=obj%reclval, &
+            IOSTAT=ioerr, IOMSG=iomsg)
+    ELSE IF (isformatted) THEN
+      OPEN (UNIT=obj%unitno, STATUS=fileopt%scratch, &
+            ACCESS=TRIM(accessvar), FORM=TRIM(formvar), &
+            ACTION=TRIM(actionvar), PAD=TRIM(padvar), &
+            IOSTAT=ioerr, IOMSG=iomsg)
+    ELSE
+      OPEN (UNIT=obj%unitno, STATUS=fileopt%scratch, &
+            ACCESS=TRIM(accessvar), FORM=TRIM(formvar), &
+            ACTION=TRIM(actionvar), IOSTAT=ioerr, IOMSG=iomsg)
+    END IF
+
+  END IF
+
+#ifdef DEBUG_VER
+  CALL AssertError1(ioerr .EQ. 0, myName, &
+                    'Error opening scratch file (UNIT='// &
+                    ToString(obj%unitno)//') IOSTAT='//ToString(ioerr)// &
+                    ' IOMSG='//TRIM(iomsg))
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE OpenScratchFile
+
+!----------------------------------------------------------------------------
 !                                                                       Close
 !----------------------------------------------------------------------------
 
@@ -466,6 +581,7 @@ MODULE PROCEDURE obj_Close
 CHARACTER(*), PARAMETER :: myName = 'obj_Close()'
 #endif
 
+CHARACTER(fileopt%maxStrLen) :: iomsg
 LOGICAL(LGT) :: isok
 INTEGER(I4B) :: ioerr
 
@@ -491,13 +607,15 @@ IF (.NOT. isok) THEN
   RETURN
 END IF
 
-CLOSE (UNIT=obj%unitno, STATUS=fileopt%keep, IOSTAT=ioerr)
+! The default STATUS is DELETE for a scratch file, for which KEEP is
+! illegal, and KEEP for all other files.
+CLOSE (UNIT=obj%unitno, IOSTAT=ioerr, IOMSG=iomsg)
 
 #ifdef DEBUG_VER
 isok = ioerr .EQ. 0
 CALL AssertError1(isok, myName, &
                   "Error closing file (unit="//ToString(obj%unitno)// &
-                  ") iostat="//ToString(ioerr))
+                  ") iostat="//ToString(ioerr)//" iomsg="//TRIM(iomsg))
 #endif
 
 CALL obj%SetOpenStat(math%no)
@@ -517,8 +635,10 @@ MODULE PROCEDURE obj_Delete
 CHARACTER(*), PARAMETER :: myName = 'obj_Delete()'
 #endif
 
-INTEGER(I4B) :: ioerr
-LOGICAL(LGT) :: isok
+CHARACTER(fileopt%maxStrLen) :: iomsg
+INTEGER(I4B) :: ioerr, unitno
+LOGICAL(LGT) :: isok, isopen
+TYPE(String) :: path, filename, ext
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -533,15 +653,44 @@ IF (.NOT. obj%initstat) THEN
   RETURN
 END IF
 
-isok = obj%IsOpen()
+isopen = obj%IsOpen()
+unitno = obj%unitno
+
+! Only CLOSE can delete a file, so connect a closed file to a unit first.
+! A closed scratch file is already gone. The file with its name, if any,
+! is another file.
+isok = (.NOT. isopen) .AND. (.NOT. obj%scratchstat)
 IF (isok) THEN
-  CLOSE (UNIT=obj%unitno, STATUS=fileopt%delete, IOSTAT=ioerr)
+  path = obj%GetFilePath()
+  filename = obj%GetFileName()
+  ext = obj%GetFileExt()
+
+  INQUIRE (FILE=path%chars()//filename%chars()//ext%chars(), EXIST=isok)
+
+  IF (isok) THEN
+    OPEN (NEWUNIT=unitno, STATUS=fileopt%old, ACTION=fileopt%READ, &
+          FILE=path%chars()//filename%chars()//ext%chars(), &
+          IOSTAT=ioerr, IOMSG=iomsg)
+
+    isopen = ioerr .EQ. 0
+
+#ifdef DEBUG_VER
+    CALL AssertError1(isopen, myName, &
+                      'Error opening the file to delete "'// &
+                      path%chars()//filename%chars()//ext%chars()// &
+                      '" IOSTAT='//ToString(ioerr)//' IOMSG='//TRIM(iomsg))
+#endif
+  END IF
+END IF
+
+IF (isopen) THEN
+  CLOSE (UNIT=unitno, STATUS=fileopt%delete, IOSTAT=ioerr, IOMSG=iomsg)
 
 #ifdef DEBUG_VER
   isok = ioerr .EQ. 0
   CALL AssertError1(isok, myName, &
-                    "Error deleting file (unit="//ToString(obj%unitno)// &
-                    ") iostat="//ToString(ioerr))
+                    "Error deleting file (unit="//ToString(unitno)// &
+                    ") iostat="//ToString(ioerr)//" iomsg="//TRIM(iomsg))
 #endif
 
   CALL obj%SetOpenStat(math%no)
@@ -622,7 +771,7 @@ CHARACTER(*), PARAMETER :: myName = 'obj_Rewind()'
 
 CHARACTER(fileopt%maxStrLen) :: iomsg
 INTEGER(I4B) :: ioerr
-LOGICAL(LGT) :: isok, isDarwin
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -646,44 +795,17 @@ IF (.NOT. isok) THEN
   RETURN
 END IF
 
-#ifdef Darwin_SYSTEM
-isDarwin = math%yes
-#else
-isDarwin = math%no
-#endif
-
-IF (isDarwin) THEN
-  CALL obj%CLOSE()
-  CALL obj%OPEN()
-  CALL obj%SetEOFstat(math%no)
+REWIND (UNIT=obj%unitno, IOSTAT=ioerr, IOMSG=iomsg)
 
 #ifdef DEBUG_VER
-  CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                    'REWIND() function does not work with GNU Fortran. '// &
-                    'We are working on this issue. '// &
-                    'Currently, we are reopening the file for rewind.')
+isok = ioerr .EQ. 0
+CALL AssertError1(isok, myName, &
+                  'Error rewinding file (UNIT='// &
+                  ToString(obj%unitno)//') IOSTAT='//ToString(ioerr)// &
+                  ' IOMSG='//TRIM(iomsg))
 #endif
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-IF (.NOT. isDarwin) THEN
-  REWIND (UNIT=obj%unitno, IOSTAT=ioerr, IOMSG=iomsg)
-  CALL obj%SetEOFstat(math%no)
-
-#ifdef DEBUG_VER
-  isok = ioerr .EQ. 0
-  CALL AssertError1(isok, myName, &
-                    'Error rewinding file (UNIT='// &
-                    ToString(obj%unitno)//') IOSTAT='//ToString(ioerr)// &
-                    ' IOMSG='//TRIM(iomsg))
-#endif
-END IF
+CALL obj%SetEOFstat(math%no)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

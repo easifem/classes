@@ -5,9 +5,6 @@
 ! A file is initiated with the default status (REPLACE) and action
 ! READWRITE. Two lines are written, then the file is rewound and read.
 !
-! On macOS, Rewind closes and opens the file again. The tests check
-! that the lines written before Rewind are still there.
-!
 ! The tests check that:
 !
 ! - after Rewind the first line is read,

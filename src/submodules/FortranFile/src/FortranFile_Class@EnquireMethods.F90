@@ -38,7 +38,7 @@ END PROCEDURE obj_IsFormatted
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_IsDirect
-ans = obj%accessstat
+ans = obj%accessopt .EQ. fileopt%direct
 END PROCEDURE obj_IsDirect
 
 !----------------------------------------------------------------------------

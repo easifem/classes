@@ -82,12 +82,14 @@ TYPE, EXTENDS(AbstractFile_) :: FortranFile_
   !! record length for direct access, -1 if not set
   LOGICAL(LGT) :: formatstat = .FALSE.
   !! true for a `FORMATTED` file
-  LOGICAL(LGT) :: accessstat = .FALSE.
-  !! true for `DIRECT` or `STREAM` access
+  CHARACTER(10) :: accessopt = fileopt%sequential
+  !! access option: `SEQUENTIAL`, `DIRECT` or `STREAM`
   LOGICAL(LGT) :: newstat = .FALSE.
   !! true if the status is not `"OLD"`
   LOGICAL(LGT) :: overwrite = .FALSE.
   !! true if `Open` may overwrite an existing file
+  LOGICAL(LGT) :: scratchstat = .FALSE.
+  !! true if the status is `"SCRATCH"`
   LOGICAL(LGT) :: padstat = .FALSE.
   !! true if the file pads records
   LOGICAL(LGT) :: getNewUnit = .FALSE.
@@ -165,18 +167,23 @@ END TYPE FortranFilePointer_
 ! The method splits `filename` into path, name and extension.
 ! If the path is empty, it uses the current directory `./`.
 !
-! Unless `status` is `"OLD"`, it also creates the directory of the file.
+! It also creates the directory of the file.
+! It skips this step if `status` is `"OLD"` or `"SCRATCH"`.
+! See [[FortranFile_:SetStatus]] for the meaning of each status.
 !
 ! If `unit` is absent, `Open` asks the compiler for a free unit number.
 !
 ! @note
-! `recl` must be greater than 0 when `access` is `"DIRECT"` or
-! `"STREAM"`.
+! `recl` must be greater than 0 when `access` is `"DIRECT"`.
 ! @endnote
 !
 ! @note
 ! If `obj` already holds an initiated file, call `Deallocate` first.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Stream access no longer needs `recl`
+!   - 2026-12-15: Status `"SCRATCH"` creates no directory
 !
 ! Examples
 !
@@ -199,7 +206,8 @@ INTERFACE FortranFileInitiate
     !! Default is a free unit chosen by the compiler
     CHARACTER(*), OPTIONAL, INTENT(IN) :: status
     !! OLD, NEW, SCRATCH, REPLACE, UNKNOWN
-    !! UNKNOWN and SCRATCH behave like REPLACE
+    !! UNKNOWN behaves like REPLACE
+    !! SCRATCH ignores `filename`
     !! Default is REPLACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: access
     !! DIRECT, SEQUENTIAL, STREAM
@@ -242,7 +250,16 @@ END INTERFACE FortranFileInitiate
 ! Closes the file if it is open, then resets all components of `obj`.
 ! After this call, you can call `Initiate` on `obj` again.
 !
-! If `delete` is true, the method deletes the file instead of closing it.
+! If `delete` is true, the method also deletes the file.
+! The file can be open or closed.
+!
+! Changes:
+!   - 2026-12-15: `delete` also works for a file that is not open
+!   - 2026-12-15: Resets `delimiter` to a line feed
+!
+! Examples
+!
+! - [test 1](|classes|FortranFile/examples/Deallocate_test_1.F90)
 !
 ! See also: [[FortranFile_:Initiate]], [[FortranFile_:Close]],
 ! [[FortranFile_:Delete]]
@@ -288,14 +305,36 @@ END INTERFACE
 ! Opens the file with the options given to `Initiate`.
 ! It does nothing if `obj` is not initiated or the file is already open.
 !
-! If the status is `"OLD"`, the file must exist.
-! Otherwise, the call creates the file or replaces the existing one.
+! The status decides how the call treats the file.
+!
+! 1. `"OLD"`: the file must exist.
+! 2. `"NEW"`: the file must not exist. The call creates it.
+! 3. `"REPLACE"` or `"UNKNOWN"`: the call creates the file or replaces
+!    the existing one.
+! 4. `"SCRATCH"`: the call opens a temporary file without a name.
+!
+! @note
+! With status `"NEW"`, you can open the file only once. To open it again
+! after `Close`, first call `SetStatus` with `"OLD"`.
+! @endnote
+!
+! For direct access, it also passes the record length.
+!
+! Changes:
+!   - 2026-12-15: Stream files open with stream access, not direct access
+!   - 2026-12-15: `"NEW"` fails on an existing file
+!   - 2026-12-15: `"SCRATCH"` opens a scratch file
 !
 ! Examples
 !
 ! - [test 1](|classes|FortranFile/examples/Open_test_1.F90)
+! - [test 2](|classes|FortranFile/examples/Open_test_2.F90)
+!   with stream access
+! - [test 3](|classes|FortranFile/examples/Open_test_3.F90)
+!   with status `NEW` and `SCRATCH`
 !
-! See also: [[FortranFile_:Initiate]], [[FortranFile_:Close]]
+! See also: [[FortranFile_:Initiate]], [[FortranFile_:Close]],
+! [[FortranFile_:SetStatus]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Open(obj)
@@ -313,6 +352,7 @@ END INTERFACE
 ! summary: Closes the fortran file
 !
 ! Closes the file and keeps it on the disk.
+! A scratch file disappears when you close it.
 ! It does nothing if `obj` is not initiated or the file is not open.
 !
 ! See also: [[FortranFile_:Open]], [[FortranFile_:Delete]]
@@ -332,11 +372,12 @@ END INTERFACE
 ! date: 2022-07-19
 ! summary: Closes the fortran file and deletes it from the disk
 !
-! It does nothing if `obj` is not initiated or the file is not open.
+! It also deletes a file that is not open.
+! It does nothing if `obj` is not initiated or the file does not exist.
+! It also does nothing for a closed scratch file.
 !
-! @note
-! The file must be open. A closed file stays on the disk.
-! @endnote
+! Changes:
+!   - 2026-12-15: Deletes a file that is not open
 !
 ! Examples
 !
@@ -384,16 +425,18 @@ END INTERFACE FortranFileBackspace
 ! date: 2022-07-19
 ! summary: Moves the file position to the beginning of the file
 !
+! The file stays open and keeps its content.
 ! It also clears the end-of-file flag.
 ! It does nothing if `obj` is not initiated or the file is not open.
 !
-! @note
-! On `macOS`, the method closes and reopens the file to rewind it.
-! @endnote
+! Changes:
+!   - 2026-12-15: `macOS` no longer closes and reopens the file
 !
 ! Examples
 !
 ! - [test 1](|classes|FortranFile/examples/Rewind_test_1.F90)
+! - [test 2](|classes|FortranFile/examples/Rewind_test_2.F90)
+!   with position `APPEND`
 !
 ! See also: [[FortranFile_:Backspace]]
 
@@ -415,10 +458,17 @@ END INTERFACE FortranFileRewind
 ! The status decides how `Open` treats the file.
 !
 ! 1. `"OLD"`: the file exists already. It is not overwritten.
-! 2. `"NEW"`: `Open` creates the file and overwrites an existing one.
-! 3. `"SCRATCH"`, `"REPLACE"` or `"UNKNOWN"`: same as `"NEW"`.
+! 2. `"NEW"`: `Open` creates the file. It fails if the file exists.
+! 3. `"REPLACE"` or `"UNKNOWN"`: `Open` creates the file and overwrites
+!    an existing one.
+! 4. `"SCRATCH"`: `Open` creates a temporary file. It ignores the file
+!    name. The file disappears on `Close`.
 !
 ! The text of `status` is not case sensitive.
+!
+! Changes:
+!   - 2026-12-15: `"NEW"` no longer overwrites an existing file
+!   - 2026-12-15: `"SCRATCH"` gives a temporary file
 !
 ! Examples
 !
@@ -432,7 +482,6 @@ INTERFACE
     !! the file object
     CHARACTER(*), INTENT(IN) :: status
     !! OLD, NEW, SCRATCH, REPLACE, UNKNOWN
-    LOGICAL(LGT) :: ans
   END SUBROUTINE obj_SetStatus
 END INTERFACE
 
@@ -469,7 +518,7 @@ END INTERFACE
 ! date: 2022-07-19
 ! summary: Returns the record length of the fortran file
 !
-! The record length matters for direct and stream access files.
+! Direct access files need a record length. Other files ignore it.
 ! The value is -1 if `Initiate` received no `recl`.
 !
 ! Returns:
@@ -518,11 +567,18 @@ END INTERFACE
 ! date: 2022-07-19
 ! summary: Returns true if the file uses direct access
 !
-! The method also returns true for stream access.
-! Both need a record length.
+! The access mode comes from the `access` argument of `Initiate`.
+! The method returns false for sequential and stream access.
+!
+! Changes:
+!   - 2026-12-15: Returns false for stream access
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true for `DIRECT` or `STREAM`, false otherwise
+!   ans : LOGICAL(LGT) - true for `DIRECT`, false otherwise
+!
+! Examples
+!
+! - [test 2 of Open](|classes|FortranFile/examples/Open_test_2.F90)
 !
 ! See also: [[FortranFile_:Initiate]], [[FortranFile_:GetRecLen]]
 
@@ -531,7 +587,7 @@ INTERFACE
     CLASS(FortranFile_), INTENT(IN) :: obj
     !! the file object
     LOGICAL(LGT) :: ans
-    !! true for direct or stream access
+    !! true for direct access
   END FUNCTION obj_IsDirect
 END INTERFACE
 
@@ -592,11 +648,14 @@ END INTERFACE
 ! date: 2022-07-19
 ! summary: Returns true if `Open` may overwrite an existing file
 !
-! The value is false for `"OLD"`.
-! It is true for `"NEW"`, `"SCRATCH"`, `"REPLACE"` and `"UNKNOWN"`.
+! The value is false for `"OLD"` and `"NEW"`.
+! It is true for `"REPLACE"`, `"UNKNOWN"` and `"SCRATCH"`.
+!
+! Changes:
+!   - 2026-12-15: Returns false for `"NEW"`
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true if the status is not `"OLD"`
+!   ans : LOGICAL(LGT) - false if the status is `"OLD"` or `"NEW"`
 !
 ! See also: [[FortranFile_:SetStatus]], [[FortranFile_:IsNew]]
 
