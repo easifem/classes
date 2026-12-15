@@ -324,7 +324,7 @@ END INTERFACE
 ! stops at the closing `>` or `/>`.
 !
 ! A name must start with a letter, `_` or `:`. It may hold letters,
-! digits and some punctuation. The routine raises an error if the text
+! digits, `-`, `.`, `_` and `:`. The routine raises an error if the text
 ! is not a tag or the name is not valid. It then returns an empty
 ! `tagname` and a negative `ierr`.
 !
@@ -339,10 +339,12 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: accepts an empty element without a blank: `<a/>`
+!   - 2026-12-15: accepts `.` in a name and rejects a backtick
 !
 ! Examples
 !
 ! - [test 3](|classes|XMLFile/examples/Import_test_3.F90), through `Import`
+! - [test 5](|classes|XMLFile/examples/Import_test_5.F90), through `Import`
 !
 ! See also: [[ConvertCharArrayToStr]]
 

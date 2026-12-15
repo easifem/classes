@@ -410,6 +410,7 @@ END INTERFACE
 ! - [test 2](|classes|XMLFile/examples/Import_test_2.F90)
 ! - [test 3](|classes|XMLFile/examples/Import_test_3.F90)
 ! - [test 4](|classes|XMLFile/examples/Import_test_4.F90)
+! - [test 5](|classes|XMLFile/examples/Import_test_5.F90)
 !
 ! See also: [[xmlFile_Export]], [[xmlFile_Initiate]]
 

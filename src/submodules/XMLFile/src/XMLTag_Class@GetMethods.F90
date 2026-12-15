@@ -63,8 +63,9 @@ MODULE PROCEDURE getTagName
           EXIT
         ENDIF
         charval=IACHAR(chars(i))
-        !Check that the character is valid in a name
-        IF(.NOT.(charval .EQ. 45 .OR. charval .EQ. 96 .OR. &
+        !Check that the character is valid in a name:
+        !"-" (45), "." (46), "_" (95), letters, digits and ":" (58)
+        IF(.NOT.(charval .EQ. 45 .OR. charval .EQ. 46 .OR. &
           & charval .EQ. 95 .OR. &
           & (64 .LT. charval .AND. charval .LT. 91) .OR. &
           & (96 .LT. charval .AND. charval .LT. 123) .OR. &
