@@ -50,6 +50,25 @@ CHARACTER(*), PARAMETER :: modName = "FortranModuleFile_Class()"
 #endif
 
 !----------------------------------------------------------------------------
+!                                                         UserTypeEntryList_
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: The fields and methods of one user type
+!
+! `UserTypeData_` only points to its fields and methods.
+! [[FortranModuleFile_]] owns them, and keeps them in this type so that
+! it can free them.
+
+TYPE :: UserTypeEntryList_
+  TYPE(UserTypeEntry_), POINTER :: fields(:) => NULL()
+  !! fields of the user type
+  TYPE(UserTypeEntry_), POINTER :: methods(:) => NULL()
+  !! methods of the user type
+END TYPE UserTypeEntryList_
+
+!----------------------------------------------------------------------------
 !                                                         FortranModuleFile_
 !----------------------------------------------------------------------------
 
@@ -59,6 +78,11 @@ CHARACTER(*), PARAMETER :: modName = "FortranModuleFile_Class()"
 !
 ! `FortranModuleFile_` holds the data of one Fortran module source file.
 ! It extends [[TxtFile_]], so it reads the file line by line.
+!
+! The object owns the parsed user types and procedures.
+! `Deallocate` frees them. It also runs when the object goes out of
+! scope. Do not copy an object with `=`, because both copies would free
+! the same data.
 !
 ! The type has two groups of methods.
 !
@@ -82,9 +106,19 @@ TYPE, EXTENDS(TxtFile_) :: FortranModuleFile_
   !! the user defined types of the module
   TYPE(ProcedureDataPointer_), ALLOCATABLE :: procs(:)
   !! the procedure interfaces of the module
+  TYPE(UserTypeEntryList_), ALLOCATABLE, PRIVATE :: userTypeEntries(:)
+  !! the fields and methods that `userTypes` points to
 
 CONTAINS
   PRIVATE
+
+  !@ConstructorMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
+  !! free the parsed data and reset the file
+  FINAL :: obj_Final
+  !! finalizer, calls `Deallocate`
+
+  !@ReadModuleFileMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ReadModuleFile => obj_ReadModuleFile
   !! parse the module source file
   PROCEDURE, PUBLIC, PASS(obj) :: ReadMarkdownData => obj_ReadMarkdownData
@@ -160,6 +194,110 @@ CONTAINS
 END TYPE FortranModuleFile_
 
 !----------------------------------------------------------------------------
+!                                              Deallocate@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Free the parsed data and reset the file
+!
+! Frees the user types and the procedures.
+! It empties the module name, the module directory, the used modules and
+! the markdown data.
+! Then it resets the file like [[TxtFile_:Deallocate]].
+!
+! If `delete` is `.TRUE.`, the routine deletes the file on disk.
+! Otherwise, it closes an open file.
+!
+! @note
+! Pointers to the entries of `obj%userTypes` and `obj%procs` are not
+! valid after this call.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FortranModuleFile/examples/Deallocate_test_1.F90)
+!
+! See also: [[FortranModuleFile_:ReadModuleFile]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Deallocate(obj, delete)
+    CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+    !! Fortran module file
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: delete
+    !! if `.TRUE.`, the file on disk is deleted; default `.FALSE.`
+  END SUBROUTINE obj_Deallocate
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                   Final@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Finalizer of `FortranModuleFile_`
+!
+! The compiler calls this routine when an object goes out of scope.
+! It calls `Deallocate` without deleting the file.
+!
+! See also: [[FortranModuleFile_:Deallocate]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Final(obj)
+    TYPE(FortranModuleFile_), INTENT(INOUT) :: obj
+    !! Fortran module file
+  END SUBROUTINE obj_Final
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                          DeallocateData@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Free the parsed data, but keep the file open
+!
+! Frees the user types and the procedures, and empties the strings and
+! the markdown data. The file itself does not change.
+
+INTERFACE
+  MODULE SUBROUTINE obj_DeallocateData(obj)
+    CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+    !! Fortran module file
+  END SUBROUTINE obj_DeallocateData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                       DeallocateUserTypes@UserTypesMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Free the user types with their fields and methods
+
+INTERFACE
+  MODULE SUBROUTINE obj_DeallocateUserTypes(obj)
+    CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+    !! Fortran module file
+  END SUBROUTINE obj_DeallocateUserTypes
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                     DeallocateProcedures@ProceduresMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Free the procedures with their arguments
+
+INTERFACE
+  MODULE SUBROUTINE obj_DeallocateProcedures(obj)
+    CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+    !! Fortran module file
+  END SUBROUTINE obj_DeallocateProcedures
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                       ReadModuleFile@ReadModuleFileMethods
 !----------------------------------------------------------------------------
 
@@ -179,11 +317,18 @@ END TYPE FortranModuleFile_
 ! 5. The user defined types.
 ! 6. The procedures.
 !
-! The read starts at the first line of the file.
+! The method first frees the data of an earlier read and rewinds the
+! file. So the read starts at the first line of the file.
+! You can call the method again on the same object.
+!
+! Changes:
+!
+! - 2026-12-15: can be called again; rewinds the file (issue #781).
 !
 ! Examples
 !
 ! - [test 1](|classes|FortranModuleFile/examples/ReadModuleFile_test_1.F90)
+! - [test 2](|classes|FortranModuleFile/examples/ReadModuleFile_test_2.F90)
 !
 ! See also: [[FortranModuleFile_:ReadMarkdownData]],
 ! [[FortranModuleFile_:ReadModuleName]],
@@ -850,18 +995,27 @@ END INTERFACE
 ! Reads forward from the current line and stores each user defined
 ! type in `obj%userTypes`.
 !
-! 1. Count the user types in the file and allocate `obj%userTypes`.
-! 2. Search the next user type and parse its first line.
-! 3. Read its markdown data, its fields and its methods.
-! 4. Parse the closing line of the type.
+! 1. Free the user types of an earlier read.
+! 2. Count the user types in the file and allocate `obj%userTypes`.
+! 3. Search the next user type and parse its first line.
+! 4. Read its markdown data, its fields and its methods.
+! 5. Parse the closing line of the type.
 !
-! Steps 2 to 4 repeat for each type.
+! Steps 3 to 5 repeat for each type.
 ! They stop early if a type or its closing line is not found.
+! `obj%userTypes` holds only the types that were read in full.
+! Types before `lineLoc` are not read.
+!
+! Changes:
+!
+! - 2026-12-15: can be called again; the size of `obj%userTypes` is the
+!   number of types read (issue #781).
 !
 ! Examples
 !
 ! - [test 1](|classes|FortranModuleFile/examples/ReadUserTypes_test_1.F90)
 ! - [test 2](|classes|FortranModuleFile/examples/ReadUserTypes_test_2.F90)
+! - [test 3](|classes|FortranModuleFile/examples/ReadUserTypes_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadUserTypes(obj, lineLoc, numLineRead)
@@ -1030,23 +1184,27 @@ END INTERFACE
 ! Reads the procedure interface blocks of the module and stores them
 ! in `obj%procs`.
 !
-! 1. It counts the interface blocks in the file and allocates
+! 1. It frees the procedures of an earlier read.
+! 2. It counts the interface blocks in the file and allocates
 !    `obj%procs`.
-! 2. For each block, it reads the `INTERFACE` line, the `SUBROUTINE`
+! 3. For each block, it reads the `INTERFACE` line, the `SUBROUTINE`
 !    or `FUNCTION` line, the argument declarations with their `!!`
 !    comments, and the closing `END` lines.
 !
 ! Generic blocks that only list `MODULE PROCEDURE` names are skipped.
 ! The routine stops early if the file ends before all blocks are read.
+! `obj%procs` holds only the procedures that were read in full.
+! Blocks before `lineLoc` are not read.
 !
-! @note
-! The count in step 1 covers the whole file, not only the lines after
-! `lineLoc`.
-! @endnote
+! Changes:
+!
+! - 2026-12-15: can be called again; the size of `obj%procs` is the
+!   number of procedures read (issue #781).
 !
 ! Examples
 !
 ! - [test 1](|classes|FortranModuleFile/examples/ReadProcedures_test_1.F90)
+! - [test 2](|classes|FortranModuleFile/examples/ReadProcedures_test_2.F90)
 !
 ! See also: [[FortranModuleFile_:GetTotalProcedures]],
 ! [[FortranModuleFile_:ReadArgInProcedure]]

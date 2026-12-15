@@ -56,6 +56,9 @@ CALL AssertError1(isok, myName, &
                   "file does not have read access")
 #endif
 
+! Remove the data of an earlier read and start at the first line
+CALL obj_DeallocateData(obj)
+CALL obj%REWIND()
 lineLoc = 0
 
 CALL obj%ReadMarkdownData( &

@@ -41,7 +41,8 @@ CHARACTER(*), PARAMETER :: myName = "obj_ReadProcedures()"
 
 TYPE(ProcedureData_), POINTER :: atype => NULL()
 TYPE(ProcedureEntry_), POINTER :: afield => NULL()
-INTEGER(I4B) :: tsize, itype, caseType, numLineRead0, tfields, ifield
+INTEGER(I4B) :: tsize, itype, caseType, numLineRead0, tfields, ifield, &
+                tread
 TYPE(String) :: aline
 LOGICAL(LGT) :: isok
 
@@ -50,11 +51,16 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+CALL obj_DeallocateProcedures(obj)
+
 tsize = obj%GetTotalProcedures(lineLoc=lineLoc)
 
 numLineRead = 0
 
 ALLOCATE (obj%procs(tsize))
+
+! number of procedures read in full
+tread = 0
 
 DO itype = 1, tsize
 
@@ -68,7 +74,9 @@ DO itype = 1, tsize
   ! check error
   IF (.NOT. isok) EXIT
 
+  ! obj owns the new procedure from here, also if the loop exits early
   ALLOCATE (atype)
+  obj%procs(itype)%ptr => atype
 
   ! send the first line to ProcedureData for parsing
   CALL atype%ParseLine1(aline)
@@ -128,9 +136,14 @@ DO itype = 1, tsize
   ! send the line to procedure for parsing
   CALL atype%ParseLine4(aline)
 
-  obj%procs(itype)%ptr => atype
+  tread = itype
 
 END DO
+
+! The count covers the whole file, but the search starts at lineLoc and
+! can stop early, so keep only the procedures read in full
+isok = tread .EQ. tsize
+IF (.NOT. isok) CALL TrimProcedures(obj=obj, tsize=tread)
 
 atype => NULL()
 afield => NULL()
@@ -140,6 +153,110 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_ReadProcedures
+
+!----------------------------------------------------------------------------
+!                                                       DeallocateProcedures
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_DeallocateProcedures
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_DeallocateProcedures()"
+#endif
+
+INTEGER(I4B) :: ii
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+isok = ALLOCATED(obj%procs)
+IF (isok) THEN
+  DO ii = 1, SIZE(obj%procs)
+    CALL FreeProcedure(obj=obj, indx=ii)
+  END DO
+  DEALLOCATE (obj%procs)
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_DeallocateProcedures
+
+!----------------------------------------------------------------------------
+!                                                              FreeProcedure
+!----------------------------------------------------------------------------
+
+! Frees one procedure with its arguments
+SUBROUTINE FreeProcedure(obj, indx)
+  CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+  !! Fortran module file
+  INTEGER(I4B), INTENT(IN) :: indx
+  !! index in obj%procs
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "FreeProcedure()"
+#endif
+  LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  isok = ASSOCIATED(obj%procs(indx)%ptr)
+  IF (isok) THEN
+    ! ReadProcedures allocates the arguments, so they are freed here
+    CALL obj%procs(indx)%ptr%DEALLOCATE(isOwner=math%yes)
+    DEALLOCATE (obj%procs(indx)%ptr)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE FreeProcedure
+
+!----------------------------------------------------------------------------
+!                                                             TrimProcedures
+!----------------------------------------------------------------------------
+
+! Keeps the first tsize procedures and frees the others
+SUBROUTINE TrimProcedures(obj, tsize)
+  CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+  !! Fortran module file
+  INTEGER(I4B), INTENT(IN) :: tsize
+  !! number of procedures to keep
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "TrimProcedures()"
+#endif
+  TYPE(ProcedureDataPointer_), ALLOCATABLE :: procs(:)
+  INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  DO ii = tsize + 1, SIZE(obj%procs)
+    CALL FreeProcedure(obj=obj, indx=ii)
+  END DO
+
+  ALLOCATE (procs(tsize))
+  DO ii = 1, tsize
+    procs(ii)%ptr => obj%procs(ii)%ptr
+  END DO
+
+  CALL MOVE_ALLOC(from=procs, to=obj%procs)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE TrimProcedures
 
 !----------------------------------------------------------------------------
 !                                                          GetTotalProcedures

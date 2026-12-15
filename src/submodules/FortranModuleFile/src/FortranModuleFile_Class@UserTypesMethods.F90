@@ -40,8 +40,9 @@ CHARACTER(*), PARAMETER :: myName = "obj_ReadUserTypes()"
 #endif
 
 TYPE(UserTypeData_), POINTER :: atype => NULL()
-TYPE(UserTypeEntry_), POINTER :: afield => NULL()
-INTEGER(I4B) :: tsize, itype, caseType, numLineRead0, tfields, ifield
+TYPE(UserTypeEntry_), POINTER :: entries(:) => NULL()
+INTEGER(I4B) :: tsize, itype, caseType, numLineRead0, tfields, ifield, &
+                tread
 TYPE(String) :: aline
 LOGICAL(LGT) :: isok
 
@@ -52,8 +53,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 numLineRead = 0
 
+CALL obj_DeallocateUserTypes(obj)
+
 tsize = obj%GetTotalUserTypes(lineLoc=lineLoc)
 ALLOCATE (obj%userTypes(tsize))
+ALLOCATE (obj%userTypeEntries(tsize))
+
+! number of user types read in full
+tread = 0
 
 DO itype = 1, tsize
   CALL obj%SearchUserTypes( &
@@ -63,7 +70,9 @@ DO itype = 1, tsize
 
   IF (.NOT. isok) EXIT
 
+  ! obj owns the new user type from here, also if the loop exits early
   ALLOCATE (atype)
+  obj%userTypes(itype)%ptr => atype
 
   CALL atype%ParseLine1(aline)
   CALL UserTypeDataSetMd(obj=obj, val=atype, lineLoc=lineLoc)
@@ -71,25 +80,29 @@ DO itype = 1, tsize
   !! make fields
   tfields = obj%GetTotalFieldsInUserType()
   CALL atype%AllocateFields(tfields)
+  ALLOCATE (entries(tfields))
+  obj%userTypeEntries(itype)%fields => entries
   DO ifield = 1, tfields
-    ALLOCATE (afield)
     CALL obj%ReadFieldInUserType( &
-      val=afield, lineLoc=lineLoc, numLineRead=numLineRead0, isFound=isok)
+      val=entries(ifield), lineLoc=lineLoc, numLineRead=numLineRead0, &
+      isFound=isok)
     numLineRead = numLineRead + numLineRead0
 
-    CALL atype%SetFieldPointer(indx=ifield, val=afield)
+    CALL atype%SetFieldPointer(indx=ifield, val=entries(ifield))
   END DO
 
   !! make methods
   tfields = obj%GetTotalMethodsInUserType()
   CALL atype%AllocateMethods(tfields)
+  ALLOCATE (entries(tfields))
+  obj%userTypeEntries(itype)%methods => entries
   DO ifield = 1, tfields
-    ALLOCATE (afield)
     CALL obj%ReadFieldInUserType( &
-      val=afield, lineLoc=lineLoc, numLineRead=numLineRead0, isFound=isok)
+      val=entries(ifield), lineLoc=lineLoc, numLineRead=numLineRead0, &
+      isFound=isok)
     numLineRead = numLineRead + numLineRead0
 
-    CALL atype%SetMethodPointer(indx=ifield, val=afield)
+    CALL atype%SetMethodPointer(indx=ifield, val=entries(ifield))
   END DO
 
   ! Read END TYPE
@@ -102,15 +115,137 @@ DO itype = 1, tsize
   ! send the line to procedure for parsing
   CALL atype%ParseLine2(aline)
 
-  obj%userTypes(itype)%ptr => atype
+  tread = itype
 
 END DO
+
+! The count covers the whole file, but the search starts at lineLoc and
+! can stop early, so keep only the user types read in full
+isok = tread .EQ. tsize
+IF (.NOT. isok) CALL TrimUserTypes(obj=obj, tsize=tread)
+
+atype => NULL()
+entries => NULL()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_ReadUserTypes
+
+!----------------------------------------------------------------------------
+!                                                        DeallocateUserTypes
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_DeallocateUserTypes
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_DeallocateUserTypes()"
+#endif
+
+INTEGER(I4B) :: ii
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! userTypes and userTypeEntries are always allocated together
+isok = ALLOCATED(obj%userTypeEntries)
+IF (isok) THEN
+  DO ii = 1, SIZE(obj%userTypeEntries)
+    CALL FreeUserType(obj=obj, indx=ii)
+  END DO
+  DEALLOCATE (obj%userTypeEntries)
+END IF
+
+isok = ALLOCATED(obj%userTypes)
+IF (isok) DEALLOCATE (obj%userTypes)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_DeallocateUserTypes
+
+!----------------------------------------------------------------------------
+!                                                               FreeUserType
+!----------------------------------------------------------------------------
+
+! Frees one user type with its fields and methods
+SUBROUTINE FreeUserType(obj, indx)
+  CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+  !! Fortran module file
+  INTEGER(I4B), INTENT(IN) :: indx
+  !! index in obj%userTypes
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "FreeUserType()"
+#endif
+  LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  isok = ASSOCIATED(obj%userTypes(indx)%ptr)
+  IF (isok) DEALLOCATE (obj%userTypes(indx)%ptr)
+
+  isok = ASSOCIATED(obj%userTypeEntries(indx)%fields)
+  IF (isok) DEALLOCATE (obj%userTypeEntries(indx)%fields)
+
+  isok = ASSOCIATED(obj%userTypeEntries(indx)%methods)
+  IF (isok) DEALLOCATE (obj%userTypeEntries(indx)%methods)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE FreeUserType
+
+!----------------------------------------------------------------------------
+!                                                              TrimUserTypes
+!----------------------------------------------------------------------------
+
+! Keeps the first tsize user types and frees the others
+SUBROUTINE TrimUserTypes(obj, tsize)
+  CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+  !! Fortran module file
+  INTEGER(I4B), INTENT(IN) :: tsize
+  !! number of user types to keep
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "TrimUserTypes()"
+#endif
+  TYPE(UserTypeDataPointer_), ALLOCATABLE :: userTypes(:)
+  TYPE(UserTypeEntryList_), ALLOCATABLE :: userTypeEntries(:)
+  INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  DO ii = tsize + 1, SIZE(obj%userTypes)
+    CALL FreeUserType(obj=obj, indx=ii)
+  END DO
+
+  ALLOCATE (userTypes(tsize), userTypeEntries(tsize))
+  DO ii = 1, tsize
+    userTypes(ii)%ptr => obj%userTypes(ii)%ptr
+    userTypeEntries(ii)%fields => obj%userTypeEntries(ii)%fields
+    userTypeEntries(ii)%methods => obj%userTypeEntries(ii)%methods
+  END DO
+
+  CALL MOVE_ALLOC(from=userTypes, to=obj%userTypes)
+  CALL MOVE_ALLOC(from=userTypeEntries, to=obj%userTypeEntries)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE TrimUserTypes
 
 !----------------------------------------------------------------------------
 !                                                    GetTotalFieldsInUserType
