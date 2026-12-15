@@ -482,7 +482,6 @@ INTERFACE
     !! the file object
     CHARACTER(*), INTENT(IN) :: status
     !! OLD, NEW, SCRATCH, REPLACE, UNKNOWN
-    LOGICAL(LGT) :: ans
   END SUBROUTINE obj_SetStatus
 END INTERFACE
 
