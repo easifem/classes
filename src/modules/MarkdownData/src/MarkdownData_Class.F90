@@ -201,11 +201,15 @@ END INTERFACE
 !
 ! This routine replaces the frontmatter and the content of `obj` with
 ! those of `obj2`.
-! It calls `Initiate`, so it also removes leading and trailing blanks.
+! `obj` and `obj2` can be the same object; then `obj` does not change.
+!
+! Changes:
+!   - 2026-12-15: Copies the data directly, without calling `Initiate`
 !
 ! Examples
 !
 ! - [test 1](|classes|MarkdownData/examples/Copy_test_1.F90)
+! - [test 2](|classes|MarkdownData/examples/Copy_test_2.F90)
 !
 ! See also: [[MarkdownData_:Initiate]]
 

@@ -63,12 +63,20 @@ MODULE PROCEDURE obj_Copy
 CHARACTER(*), PARAMETER :: myName = "obj_Copy()"
 #endif
 
+TYPE(String) :: frontmatter, content
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%Initiate(frontmatter=obj2%frontmatter, content=obj2%content)
+! obj and obj2 can be the same object, so read all of obj2 before
+! changing obj. The data in obj2 is already trimmed by Initiate.
+frontmatter = obj2%frontmatter
+content = obj2%content
+
+obj%frontmatter = frontmatter
+obj%content = content
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
