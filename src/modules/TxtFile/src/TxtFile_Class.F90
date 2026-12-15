@@ -594,14 +594,23 @@ END INTERFACE
 ! the object.
 ! If the echo is on, the routine also writes the line to the echo unit.
 !
+! If the read fails, the routine stops and returns a positive `iostat`.
+! In debug mode it also raises an error.
+!
 ! @note
 ! The routine ignores `ignoreComment`, `ignoreBlank`, `commentSymbol`
 ! and `separator`. They match the other read routines.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-15: a read error ends the routine, it no longer loops forever
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/ReadLine_test_1.F90)
+! - [test 2](|classes|TxtFile/examples/ReadLine_test_2.F90)
+!   with a read error
 !
 ! See also: [[txt_Read_Lines]], [[txt_SetEchoStat]]
 
@@ -614,7 +623,7 @@ INTERFACE
     TYPE(String), INTENT(OUT) :: val
     !! the line from the file
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
-    !! I/O status code of the last read
+    !! I/O status code of the last read, positive if the read failed
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
@@ -643,6 +652,9 @@ END INTERFACE
 ! It reads from the current position of the file and does not
 ! rewind it. Call `REWIND` first to read the whole file.
 !
+! If a read fails, the routine stops and returns a positive `iostat`.
+! In debug mode it also raises an error.
+!
 ! @note
 ! The routine ignores `separator`.
 ! @endnote
@@ -650,6 +662,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/ReadLines_test_1.F90)
+! - [read error](|classes|TxtFile/examples/ReadLine_test_2.F90)
 !
 ! See also: [[txt_Read_Line]], [[txt_GetTotalRecords]]
 

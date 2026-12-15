@@ -31,11 +31,11 @@ abool =  obj%IsOpen() .AND. .NOT. obj%IsEOF()
 
 IF (abool) THEN
 
-  DO
+  readLoop: DO
 
     CALL obj%ReadLine(val=aline, iostat=ioerr, iomsg=iomsg)
 
-    IF (obj%IsEOF()) EXIT
+    IF (obj%IsEOF() .OR. ioerr .GT. 0) EXIT readLoop
 
     isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment, &
       ignoreBlank=ignoreBlank, commentSymbol=commentSymbol)
@@ -48,17 +48,19 @@ IF (abool) THEN
  
     END IF
 
-  END DO
+  END DO readLoop
 
   aline = ""
 
 END IF
 
-IF (ioerr .LT. IOSTAT_EOR) THEN
+#ifdef DEBUG_VER
+IF (ioerr .GT. 0) THEN
   CALL e%RaiseError(modName//'::'//myName//" - "// &
-     'Error reading a scalar from the file (IOSTAT='// &
-     tostring(iostat)//')!')
+                    'Error reading vectors from the file (IOSTAT='// &
+                    tostring(ioerr)//')!')
 END IF
+#endif
 
 IF (PRESENT(iostat)) iostat = ioerr
 IF (ALLOCATED(tokens)) DEALLOCATE (tokens)

@@ -54,20 +54,20 @@ IF (notok) RETURN
 
 CALL obj%REWIND()
 
-DO
+readLoop: DO
 
-  CALL obj%readLine(val=aline, iostat=iostat)
+  CALL obj%ReadLine(val=aline, iostat=iostat)
 
-  IF (obj%IsEOF()) EXIT
+  IF (obj%IsEOF() .OR. iostat .GT. 0) EXIT readLoop
 
   isok = obj%IsValidRecord(aline=aline, ignoreBlank=ignoreBlank, &
                      ignoreComment=ignoreComment, commentSymbol=commentSymbol)
 
   IF (isok) ans = ans + 1
-  
+
   aline = ""
 
-END DO
+END DO readLoop
 
 CALL obj%REWIND()
 
@@ -92,11 +92,11 @@ IF (notok) RETURN
 
 CALL obj%REWIND()
 
-DO
+readLoop: DO
 
   CALL obj%ReadLine(val=aline, iostat=iostat)
 
-  IF (obj%IsEOF()) EXIT
+  IF (obj%IsEOF() .OR. iostat .GT. 0) EXIT readLoop
 
   isok = obj%IsValidRecord(aline=aline, &
                            ignoreBlank=ignoreBlank, &
@@ -111,7 +111,7 @@ DO
 
   aline = ""
 
-END DO
+END DO readLoop
 
 CALL obj%REWIND()
 
@@ -138,11 +138,11 @@ IF (notok) RETURN
 
 CALL obj%REWIND()
 
-DO
+readLoop: DO
 
   CALL obj%ReadLine(val=aline, iostat=iostat)
 
-  IF (obj%IsEOF()) EXIT
+  IF (obj%IsEOF() .OR. iostat .GT. 0) EXIT readLoop
 
   isok = obj%IsValidRecord(aline=aline, &
                            ignoreBlank=ignoreBlank, &
@@ -158,7 +158,7 @@ DO
 
   aline = ""
 
-END DO
+END DO readLoop
 
 CALL obj%REWIND()
 

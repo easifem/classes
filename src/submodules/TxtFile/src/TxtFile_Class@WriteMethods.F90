@@ -72,11 +72,11 @@ outUnit = outfile%getUnitNo()
 insideCodeBlock = .FALSE.
 tagcount = 0
   !!
-DO
+readLoop: DO
     !!
   CALL obj%readLine(val=aline, iostat=iostat, iomsg=iomsg)
     !!
-  IF (obj%isEOF()) EXIT
+  IF (obj%isEOF() .OR. iostat .GT. 0) EXIT readLoop
     !!
   IF (aline%LEN_TRIM() .NE. 0) THEN
       !!
@@ -104,7 +104,7 @@ DO
       !!
   END IF
   !
-END DO
+END DO readLoop
   !!
 END PROCEDURE txt_convertMarkdownToSource
 

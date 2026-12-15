@@ -40,7 +40,8 @@ abool = obj%IsOpen() .AND. .NOT. obj%IsEOF()
 
 IF (abool) THEN
 
-  DO WHILE (ioerr .NE. IOSTAT_EOR .AND. ioerr .NE. IOSTAT_END)
+  ! Stop at the end of the line, at the end of the file or on an error
+  DO WHILE (ioerr .EQ. 0)
 
     ! Repeatedly read chunks of current input
     ! file line into buffer
@@ -70,12 +71,14 @@ IF (abool) THEN
 
       val = TRIM(val)
 
-    ELSE IF (ioerr .LT. IOSTAT_EOR) THEN
+    ELSE IF (ioerr .GT. 0) THEN
 
       ! Error reading line from input file
+#ifdef DEBUG_VER
       CALL e%RaiseError(modName//'::'//myName//" - "// &
-                        ' - Error reading one line from input file (IOSTAT='// &
+                        'Error reading one line from input file (IOSTAT='// &
                         tostring(ioerr)//')!')
+#endif
 
     ELSE
 
@@ -114,11 +117,11 @@ abool = obj%IsOpen() .AND. .NOT. obj%IsEOF()
 
 IF (abool) THEN
 
-  DO
+  readLoop: DO
 
     CALL obj%ReadLine(val=aline, iostat=ioerr, iomsg=iomsg)
 
-    IF (obj%IsEOF()) EXIT
+    IF (obj%IsEOF() .OR. ioerr .GT. 0) EXIT readLoop
 
     isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment, &
                              ignoreBlank=ignoreBlank, &
@@ -129,17 +132,19 @@ IF (abool) THEN
       val(jj) = aline
     END IF
 
-  END DO
+  END DO readLoop
 
   aline = ""
 
 END IF
 
-IF (ioerr .LT. IOSTAT_EOR) THEN
+#ifdef DEBUG_VER
+IF (ioerr .GT. 0) THEN
   CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'Error reading a scalar from the file (IOSTAT='// &
-                    tostring(iostat)//')!')
+                    'Error reading lines from the file (IOSTAT='// &
+                    tostring(ioerr)//')!')
 END IF
+#endif
 
 IF (PRESENT(iostat)) iostat = ioerr
 
