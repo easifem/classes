@@ -1452,7 +1452,8 @@ END INTERFACE
 ! 1. `luaScript` with `luaFunctionName` selects a Lua script.
 ! 2. A value of the right rank selects a constant.
 ! 3. `equationParser = true` with `vars` and an expression selects one
-!    expression per component.
+!    expression per component. A false value has the same effect as a
+!    missing key.
 !
 ! A later step can replace the engine chosen by an earlier one. Give
 ! one backend. A vector expression is an array. A matrix expression
@@ -1460,6 +1461,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-10-24: Document table schema and backend selection.
+!   - 2026-12-15: Ignore the expression when `equationParser` is false.
 !
 ! See also: [[obj_ImportFromToml2]], [[obj_Initiate]]
 
@@ -1502,6 +1504,8 @@ END INTERFACE UserFunctionImportFromToml
 ! - [test 3](|classes|UserFunction/examples/Vector/ImportFromToml_test_3.F90)
 ! - [test 4](|classes|UserFunction/examples/Vector/ImportFromToml_test_4.F90)
 ! - [test 5](|classes|UserFunction/examples/ImportFromToml_test_5.F90)
+! - [test 6](|classes|UserFunction/examples/ImportFromToml_test_6.F90)
+!   with `equationParser = false`
 !
 ! See also: [[obj_ImportFromToml1]]
 

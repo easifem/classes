@@ -939,11 +939,14 @@ SUBROUTINE ReadScalarEquationParserFromToml(obj, table)
     table=table, key="equationParser", VALUE=isEquationParser, &
     default_value=math%no, isFound=isok, stat=stat, origin=origin)
 
+  ! equationParser = false is the same as a missing key
+  isok = isok .AND. isEquationParser
   IF (.NOT. isok) THEN
 
 #ifdef DEBUG_VER
     CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                      'equationParser not found, so nothing to do here')
+                      'equationParser not found or false, '// &
+                      'so nothing to do here')
 #endif
 
 #ifdef DEBUG_VER
@@ -1036,11 +1039,14 @@ SUBROUTINE ReadVectorEquationParserFromToml(obj, table)
     table=table, key="equationParser", VALUE=isEquationParser, &
     default_value=math%no, isFound=isok, stat=stat, origin=origin)
 
+  ! equationParser = false is the same as a missing key
+  isok = isok .AND. isEquationParser
   IF (.NOT. isok) THEN
 
 #ifdef DEBUG_VER
     CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                      'equationParser not found, so nothing to do here')
+                      'equationParser not found or false, '// &
+                      'so nothing to do here')
 #endif
 
 #ifdef DEBUG_VER
@@ -1133,11 +1139,14 @@ SUBROUTINE ReadMatrixEquationParserFromToml(obj, table)
     table=table, key="equationParser", VALUE=isEquationParser, &
     default_value=math%no, isFound=isok, stat=stat, origin=origin)
 
+  ! equationParser = false is the same as a missing key
+  isok = isok .AND. isEquationParser
   IF (.NOT. isok) THEN
 
 #ifdef DEBUG_VER
     CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                      'equationParser not found, so nothing to do here')
+                      'equationParser not found or false, '// &
+                      'so nothing to do here')
 #endif
 
 #ifdef DEBUG_VER

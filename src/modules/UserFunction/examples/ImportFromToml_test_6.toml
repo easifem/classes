@@ -1,0 +1,31 @@
+# Input of ImportFromToml_test_6.F90
+
+[scalarNoParser]
+returnType = "Scalar"
+argType = "Constant"
+value = 2.0
+equationParser = false
+
+[scalarUnusedExpression]
+returnType = "Scalar"
+argType = "Space"
+numArgs = 1
+value = 5.0
+equationParser = false
+vars = ["x"]
+expression = "100*x"
+
+[vectorNoParser]
+returnType = "Vector"
+argType = "Constant"
+numReturns = 2
+value = [1.0, 2.0]
+equationParser = false
+
+[matrixNoParser]
+returnType = "Matrix"
+argType = "Constant"
+numReturns = 2
+returnShape = [1, 2]
+value = [[3.0, 4.0]]
+equationParser = false
