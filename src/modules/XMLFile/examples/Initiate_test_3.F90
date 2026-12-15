@@ -45,8 +45,8 @@ SUBROUTINE CheckName(text, label)
   iTag(:, 1) = [1_I4B, LEN(text, KIND=I4B), EMPTY_ELEMENT_TAG]
 
   nerr = e%GetCounter(EXCEPTION_ERROR)
-  CALL obj%Initiate(cachedFile=cache, iTag=iTag, lines=[LEN(text)], &
-                    tagStart=1, tagEnd=1)
+  CALL obj%Initiate(cachedFile=cache, iTag=iTag, tagStart=1, &
+                    tagEnd=1)
   CALL OK(e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + 1, &
           "Initiate ("//label//"): one error")
   CALL OK(INDEX(e%GetLastMessage(), "cannot start with XML") .GT. 0, &

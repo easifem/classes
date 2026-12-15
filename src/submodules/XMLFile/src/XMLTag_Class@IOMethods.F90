@@ -170,8 +170,8 @@ MODULE PROCEDURE xmltag_Write
   !>
   IF( iostat .NE. 0 ) THEN
     CALL e%raiseError(modName//'::'//myName//" - "// &
-      & ' - Error has occured while writing header info in VTKFile &
-      & iostat = ' // trim(str(iostat, .true.)) // ' error msg :: ' // &
+      & 'Error has occurred while writing the tag, iostat = '// &
+      & TRIM(str(iostat, .TRUE.))//' error msg :: '// &
       & TRIM( iomsg ) )
   END IF
 END PROCEDURE xmltag_Write

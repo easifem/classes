@@ -161,8 +161,11 @@ PUBLIC :: XMLTagPointer_
 ! The routine raises an error in three cases.
 !
 ! - The tag kinds do not fit.
-! - The start and end names differ.
+! - The start and end names differ, or one of them is not valid.
 ! - The routine cannot read the attributes.
+!
+! Changes:
+!   - 2026-12-15: removed the unused argument `lines`
 !
 ! Examples
 !
@@ -172,7 +175,7 @@ PUBLIC :: XMLTagPointer_
 ! See also: [[xmlTag_set]], [[xmlTag_Deallocate]]
 
 INTERFACE
-  MODULE RECURSIVE SUBROUTINE xmlTag_Initiate(obj, cachedFile, iTag, lines, &
+  MODULE RECURSIVE SUBROUTINE xmlTag_Initiate(obj, cachedFile, iTag, &
     & tagStart, tagEnd)
     CLASS(XMLTag_), TARGET, INTENT(INOUT) :: obj
     !! the tag to build
@@ -182,9 +185,6 @@ INTERFACE
     !! position and kind of each tag in `cachedFile`. For tag `k`,
     !! `iTag(1, k)` is the start, `iTag(2, k)` is the end and
     !! `iTag(3, k)` is the kind, such as `START_TAG` or `END_TAG`
-    INTEGER(I4B), INTENT(IN) :: lines(:)
-    !! the positions of the line endings in `cachedFile`; not used at
-    !! present
     INTEGER(I4B), INTENT(IN) :: tagStart
     !! index in `iTag` of the first tag of this element
     INTEGER(I4B), INTENT(IN) :: tagEnd

@@ -30,8 +30,8 @@ CLASS(XMLTag_), POINTER :: kids(:)
 CALL e%SetQuietMode(math%yes)
 
 CALL MakeTags(text, cache, iTag, nTags)
-CALL obj%Initiate(cachedFile=cache, iTag=iTag, lines=[LEN(text)], &
-                  tagStart=1, tagEnd=nTags)
+CALL obj%Initiate(cachedFile=cache, iTag=iTag, tagStart=1, &
+                  tagEnd=nTags)
 
 ! Test 1: the element name and its attribute
 BLOCK
