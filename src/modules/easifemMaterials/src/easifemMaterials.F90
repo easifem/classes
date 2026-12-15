@@ -18,6 +18,8 @@
 MODULE easifemMaterials
 USE AbstractMaterialModel_Class
 USE AbstractSolidMechanicsModel_Class
+USE AbstractInfinitesimalStrainModel_Class
+USE AbstractInfinitesimalStrainElasticModel_Class
 USE AbstractFluidMechanicsModel_Class
 USE LinearElasticModel_Class
 USE LinearPoroElasticModel_Class

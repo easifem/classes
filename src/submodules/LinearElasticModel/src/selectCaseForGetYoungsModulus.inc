@@ -8,39 +8,39 @@ isok = PRESENT(nu); IF (isok) acase(5:5) = 'T'
 SELECT CASE (acase)
 CASE ('TTFFF')
   ! isK isLambda
-  ans = 9.0_DFP * K * (K - lambda) / (3.0_DFP * K - lambda)
+  ans = math%nine * K * (K - lambda) / (math%three * K - lambda)
 
 CASE ('TFTFF')
   ! isK isG
-  ans = 9.0_DFP * K * G / (3.0_DFP * K + G)
+  ans = math%nine * K * G / (math%three * K + G)
 
 CASE ('TFFTF')
   ! isK isMu
-  ans = 9.0_DFP * K * mu / (3.0_DFP * K + mu)
+  ans = math%nine * K * mu / (math%three * K + mu)
 
 CASE ('TFFFT')
   ! isK isNu
-  ans = 3.0_DFP * K * (1.0_DFP - 2.0_DFP * nu)
+  ans = math%three * K * (math%one - math%two * nu)
 
 CASE ('FTTFF')
   ! isLambda isG
-  ans = G * (3.0_DFP * lambda + 2.0_DFP * G) / (lambda + G)
+  ans = G * (math%three * lambda + math%two * G) / (lambda + G)
 
 CASE ('FTFTF')
   ! isLambda isMu
-  ans = mu * (3.0_DFP * lambda + 2.0_DFP * mu) / (lambda + mu)
+  ans = mu * (math%three * lambda + math%two * mu) / (lambda + mu)
 
 CASE ('FTFFT')
   ! isLambda isNu
-  ans = lambda * (1.0_DFP + nu) * (1.0_DFP - 2.0_DFP * nu) / nu
+  ans = lambda * (math%one + nu) * (math%one - math%two * nu) / nu
 
 CASE ('FFTFT')
   ! isG isNu
-  ans = 2.0_DFP * G * (1.0_DFP + nu)
+  ans = math%two * G * (math%one + nu)
 
 CASE ('FFFTT')
   ! isMu isNu
-  ans = 2.0_DFP * mu * (1.0_DFP + nu)
+  ans = math%two * mu * (math%one + nu)
 
 #ifdef DEBUG_VER
 CASE DEFAULT

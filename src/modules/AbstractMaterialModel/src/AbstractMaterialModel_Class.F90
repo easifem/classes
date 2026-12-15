@@ -238,6 +238,9 @@ END INTERFACE
 ! For an initiated model, it also prints the name of the model.
 ! A child class can extend this method to print more data.
 !
+! Changes:
+!   - 2026-12-14: prints the name that `SetName` set, as `GetName`.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractMaterialModel/examples/Display_test_1.F90)

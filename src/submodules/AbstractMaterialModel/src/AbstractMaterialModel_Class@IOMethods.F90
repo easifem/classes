@@ -43,7 +43,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL Display(msg, unitNo=unitNo)
 CALL Display(obj%isInit, "isInit: ", unitNo=unitNo)
 IF (obj%isInit) THEN
-  CALL Display(obj%name, "name: ", unitNo=unitNo)
+  CALL Display(obj%name(1:obj%nameSize), "name: ", unitNo=unitNo)
 END IF
 
 #ifdef DEBUG_VER

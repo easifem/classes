@@ -267,6 +267,12 @@ include(${CMAKE_CURRENT_LIST_DIR}/AbstractMaterialModel/CMakeLists.txt)
 # AbstractSolidMechanicsModel
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractSolidMechanicsModel/CMakeLists.txt)
 
+# AbstractInfinitesimalStrainModel
+include(${CMAKE_CURRENT_LIST_DIR}/AbstractInfinitesimalStrainModel/CMakeLists.txt)
+
+# AbstractInfinitesimalStrainElasticModel
+include(${CMAKE_CURRENT_LIST_DIR}/AbstractInfinitesimalStrainElasticModel/CMakeLists.txt)
+
 # ElasticityOpt
 include(${CMAKE_CURRENT_LIST_DIR}/ElasticityOpt/CMakeLists.txt)
 

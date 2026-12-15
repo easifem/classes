@@ -1,31 +1,16 @@
 # Input file for ImportFromToml_test_1.
+#
+# A table names the model, its options and the property of the
+# material for each input. The values are properties of the material.
 
-# Isotropic, plane strain. E = 2.6 and nu = 0.3 give
-# lambda = 1.5 and G = 1.
+# Isotropic (the default), with E and nu.
 [iso]
 name = "iso"
-elasticityType = "ISO"
-isPlaneStrain = true
-youngsModulus = 2.6
-poissonRatio = 0.3
-stiffnessPower = 2.0
+youngsModulusName = "E"
+poissonRatioName = "nu"
 
-# Anisotropic, 3D, with C = 2 I and invC = I / 2.
+# Anisotropic, with the 6x6 stiffness.
 [aniso]
-elasticityType = "ANISO"
-c = [
-  [2.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-  [0.0, 2.0, 0.0, 0.0, 0.0, 0.0],
-  [0.0, 0.0, 2.0, 0.0, 0.0, 0.0],
-  [0.0, 0.0, 0.0, 2.0, 0.0, 0.0],
-  [0.0, 0.0, 0.0, 0.0, 2.0, 0.0],
-  [0.0, 0.0, 0.0, 0.0, 0.0, 2.0],
-]
-invC = [
-  [0.5, 0.0, 0.0, 0.0, 0.0, 0.0],
-  [0.0, 0.5, 0.0, 0.0, 0.0, 0.0],
-  [0.0, 0.0, 0.5, 0.0, 0.0, 0.0],
-  [0.0, 0.0, 0.0, 0.5, 0.0, 0.0],
-  [0.0, 0.0, 0.0, 0.0, 0.5, 0.0],
-  [0.0, 0.0, 0.0, 0.0, 0.0, 0.5],
-]
+name = "aniso"
+elasticity = "anisotropic"
+stiffnessName = "C"

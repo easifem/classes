@@ -1,17 +1,9 @@
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Get the elasticity matrix of a linear elastic model
+!> author: Shion Shimizu
+! date: 2026-11-23
+! summary: Elastic tangent of the default parameters
 !
-! The type-bound GetC copies the nc by nc elasticity matrix into C and
-! returns nc in nrow and ncol. C may be larger than nc by nc; only the
-! leading block is written. The model is isotropic plane strain, with
-! E = 2.5 and nu = 0.25.
-!
-! The tests check that:
-!
-! - nrow = ncol = 3,
-! - C(1:3, 1:3) holds the plane-strain matrix,
-! - the rest of a 6 by 6 C is not touched.
+! 3D gives the 6x6 tangent. Plane strain gives the 3x3 part
+! [11, 22, 12]. Plane stress gives the condensed 3x3 tangent.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -19,37 +11,60 @@ USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE LinearElasticModel_Class, ONLY: LinearElasticModel_
-USE LinearElasticModel_Class, ONLY: TypeElasticityOpt
 USE Test_Method, ONLY: OK
+
 IMPLICIT NONE
 
 REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
-TYPE(LinearElasticModel_) :: obj
-REAL(DFP) :: C(6, 6), expected(3, 3)
-INTEGER(I4B) :: nrow, ncol
 
 CALL e%SetQuietMode(math%yes)
 
-CALL obj%Initiate(elasticityType=TypeElasticityOpt%isotropic, &
-                  isPlaneStrain=math%yes, youngsModulus=2.5_DFP, &
-                  poissonRatio=0.25_DFP)
+! Test 1: 3D
+BLOCK
+  TYPE(LinearElasticModel_) :: obj
+  REAL(DFP) :: C(6, 6)
+  INTEGER(I4B) :: nrow, ncol
 
-C = -1.0_DFP
-CALL obj%GetC(C=C, nrow=nrow, ncol=ncol)
+  CALL obj%SetBulkShearModulus(bulkModulus=100.0_DFP, &
+                               shearModulus=60.0_DFP)
+  CALL obj%GetC(C=C, nrow=nrow, ncol=ncol)
 
-expected = RESHAPE([3.0_DFP, 1.0_DFP, 0.0_DFP, &
-                    1.0_DFP, 3.0_DFP, 0.0_DFP, &
-                    0.0_DFP, 0.0_DFP, 1.0_DFP], [3, 3])
+  CALL OK(nrow .EQ. 6 .AND. ncol .EQ. 6, "GetC: 6x6 in 3D")
+  CALL OK(ABS(C(1, 1) - 180.0_DFP) .LT. tol .AND. &
+          ABS(C(4, 4) - 60.0_DFP) .LT. tol, "GetC: 3D entries")
+END BLOCK
 
-! Test 1: size
-CALL OK(nrow .EQ. 3 .AND. ncol .EQ. 3, "size 3 by 3")
+! Test 2: plane strain
+BLOCK
+  TYPE(LinearElasticModel_) :: obj
+  REAL(DFP) :: C(6, 6)
+  INTEGER(I4B) :: nrow, ncol
 
-! Test 2: values
-CALL OK(ALL(ABS(C(1:3, 1:3) - expected) .LT. tol), "plane-strain C")
+  CALL obj%SetBulkShearModulus(bulkModulus=100.0_DFP, &
+                               shearModulus=60.0_DFP)
+  CALL obj%SetPlaneStrain(.TRUE.)
+  CALL obj%GetC(C=C, nrow=nrow, ncol=ncol)
 
-! Test 3: the rest is not touched
-CALL OK(ALL(C(4:6, :) .EQ. -1.0_DFP) .AND. &
-        ALL(C(1:3, 4:6) .EQ. -1.0_DFP), "rest of C untouched")
+  CALL OK(nrow .EQ. 3 .AND. ncol .EQ. 3, "GetC: 3x3 in plane strain")
+  CALL OK(ABS(C(1, 1) - 180.0_DFP) .LT. tol .AND. &
+          ABS(C(1, 2) - 60.0_DFP) .LT. tol .AND. &
+          ABS(C(3, 3) - 60.0_DFP) .LT. tol, "GetC: plane strain entries")
+END BLOCK
 
-CALL obj%DEALLOCATE()
+! Test 3: plane stress, C11 = E / (1 - nu**2) = 160, C12 = nu C11
+BLOCK
+  TYPE(LinearElasticModel_) :: obj
+  REAL(DFP) :: C(6, 6)
+  INTEGER(I4B) :: nrow, ncol
+
+  CALL obj%SetBulkShearModulus(bulkModulus=100.0_DFP, &
+                               shearModulus=60.0_DFP)
+  CALL obj%SetPlaneStress(.TRUE.)
+  CALL obj%GetC(C=C, nrow=nrow, ncol=ncol)
+
+  CALL OK(nrow .EQ. 3 .AND. ncol .EQ. 3, "GetC: 3x3 in plane stress")
+  CALL OK(ABS(C(1, 1) - 160.0_DFP) .LT. tol .AND. &
+          ABS(C(1, 2) - 40.0_DFP) .LT. tol .AND. &
+          ABS(C(3, 3) - 60.0_DFP) .LT. tol, "GetC: plane stress entries")
+END BLOCK
 END PROGRAM main

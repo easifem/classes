@@ -1,0 +1,4 @@
+BuildType = "Debug"
+BuildDir = "/tmp/easifemClasses/AbstractInfinitesimalStrainModel/"
+TargetLibs = ["easifemClasses"]
+ExtraFileNames = ["ElasticTestModel_Class.F90"]

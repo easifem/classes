@@ -13,485 +13,105 @@
 !
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
-!
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 27 Aug 2021
-! summary: This submodule contains input-output methods
+!> author: Shion Shimizu
+! date: 2026-11-26
+! summary: Toml methods of LinearElasticModel_
 
 SUBMODULE(LinearElasticModel_Class) TomlMethods
-USE EyeUtility, ONLY: eye
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE String_Class, ONLY: String
+USE StringUtility, ONLY: UpperCase
 USE TomlUtility, ONLY: GetValue
-USE TomlUtility, ONLY: GetValue_
-USE tomlf, ONLY: toml_get => get_value
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = &
-                           "LinearElasticModel_Class@TomlMethods.F90"
+CHARACTER(*), PARAMETER :: modName = "LinearElasticModel_Class@TomlMethods"
 #endif
 
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                            ReadNameFromToml
+!                                                        ImportOptionFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ReadNameFromToml(obj, table, name)
-  CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-  TYPE(toml_table), INTENT(INOUT) :: table
-  TYPE(String), INTENT(INOUT) :: name
-
-  ! Internal variables
+MODULE PROCEDURE obj_ImportOptionFromToml
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "ReadNameFromToml()"
+CHARACTER(*), PARAMETER :: myName = "obj_ImportOptionFromToml()"
 #endif
 
-  INTEGER(I4B) :: origin, stat
-  LOGICAL(LGT) :: isok
-  CHARACTER(:), ALLOCATABLE :: default_value
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          'Reading name ...')
-#endif
-
-  default_value = "LinearElasticModel"
-  CALL GetValue(table=table, key="name", VALUE=name, &
-                default_value=default_value, &
-                origin=origin, stat=stat, isFound=isok)
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-END SUBROUTINE ReadNameFromToml
-
-!----------------------------------------------------------------------------
-!                                                            ReadNameFromToml
-!----------------------------------------------------------------------------
-
-SUBROUTINE ReadIsPlaneStrainFromToml(obj, table, isPlaneStrain)
-  CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-  TYPE(toml_table), INTENT(INOUT) :: table
-  LOGICAL(LGT), INTENT(OUT) :: isPlaneStrain
-
-  ! Internal variables
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "ReadIsPlaneStrainFromToml()"
-#endif
-
-  INTEGER(I4B) :: origin, stat
-  LOGICAL(LGT) :: isok
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          'Reading isPlaneStrain ...')
-#endif
-
-  CALL GetValue(table=table, key="isPlaneStrain", VALUE=isPlaneStrain, &
-                default_value=.FALSE., &
-                origin=origin, stat=stat, isFound=isok)
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-END SUBROUTINE ReadIsPlaneStrainFromToml
-
-!----------------------------------------------------------------------------
-!                                                  ReadIsPlaneStressFromToml
-!----------------------------------------------------------------------------
-
-SUBROUTINE ReadIsPlaneStressFromToml(obj, table, isPlaneStress)
-  CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-  TYPE(toml_table), INTENT(INOUT) :: table
-  LOGICAL(LGT), INTENT(OUT) :: isPlaneStress
-
-  ! Internal variables
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "ReadIsPlaneStressFromToml()"
-#endif
-
-  INTEGER(I4B) :: origin, stat
-  LOGICAL(LGT) :: isok
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          'Reading isPlaneStress ...')
-#endif
-
-  CALL GetValue(table=table, key="isPlaneStress", VALUE=isPlaneStress, &
-                default_value=.FALSE., &
-                origin=origin, stat=stat, isFound=isok)
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-END SUBROUTINE ReadIsPlaneStressFromToml
-
-!----------------------------------------------------------------------------
-!                                                  ReadElasticityTypeFromToml
-!----------------------------------------------------------------------------
-
-SUBROUTINE ReadElasticityTypeFromToml(obj, table, elasticityType)
-  CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-  TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B), INTENT(OUT) :: elasticityType
-
-  ! Internal variables
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "ReadElasticityTypeFromToml()"
-#endif
-
-  INTEGER(I4B) :: origin, stat
-  LOGICAL(LGT) :: isok
-  TYPE(String) :: elasticityType_char
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          'Reading elasticityType...')
-#endif
-
-  CALL GetValue(table=table, key="elasticityType", &
-                VALUE=elasticityType_char, &
-                default_value=TypeElasticityOpt%isotropic_char, &
-                origin=origin, stat=stat, isFound=isok)
-
-#ifdef DEBUG_VER
-  IF (.NOT. isok) THEN
-    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  'elasticityType field not found in toml table, so using elasticityType='// &
-                            TypeElasticityOpt%isotropic_char)
-  END IF
-#endif
-
-  elasticityType = TypeElasticityOpt%ToNumber(elasticityType_char%chars())
-
-  elasticityType_char = ""
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-END SUBROUTINE ReadElasticityTypeFromToml
-
-!----------------------------------------------------------------------------
-!                                                  ReadPoissonRatioFromToml
-!----------------------------------------------------------------------------
-
-SUBROUTINE ReadPoissonRatioFromToml(obj, table, poissonRatio)
-  CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-  TYPE(toml_table), INTENT(INOUT) :: table
-  REAL(DFP), INTENT(OUT) :: poissonRatio
-
-  ! Internal variables
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "ReadPoissonRatioFromToml()"
-#endif
-
-  INTEGER(I4B) :: origin, stat
-  LOGICAL(LGT) :: isok
-  REAL(DFP), PARAMETER :: default_value = 0.33_DFP
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          'Reading poissonRatio ...')
-#endif
-
-  CALL GetValue(table=table, key="poissonRatio", &
-                VALUE=poissonRatio, &
-                default_value=default_value, &
-                origin=origin, stat=stat, isFound=isok)
-
-#ifdef DEBUG_VER
-  IF (.NOT. isok) THEN
-    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-         'In case of Isotropic elasticity "poissonRatio" (missing) and &
-         &"youngsModulus" should be present. Using poissonRatio = 0.33')
-  END IF
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-END SUBROUTINE ReadPoissonRatioFromToml
-
-!----------------------------------------------------------------------------
-!                                                   ReadYoungsModulusFromToml
-!----------------------------------------------------------------------------
-
-SUBROUTINE ReadYoungsModulusFromToml(obj, table, youngsModulus)
-  CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-  TYPE(toml_table), INTENT(INOUT) :: table
-  REAL(DFP), INTENT(OUT) :: youngsModulus
-
-  ! Internal variables
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "ReadYoungsModulusFromToml()"
-#endif
-
-  INTEGER(I4B) :: origin, stat
-  LOGICAL(LGT) :: isok
-  REAL(DFP), PARAMETER :: default_value = 3.0E+6
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          'Reading youngsModulus ...')
-#endif
-
-  CALL GetValue(table=table, key="youngsModulus", &
-                VALUE=youngsModulus, &
-                default_value=default_value, &
-                origin=origin, stat=stat, isFound=isok)
-
-#ifdef DEBUG_VER
-  IF (.NOT. isok) THEN
-    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-         'In case of Isotropic elasticity "youngsModulus" (missing) and &
-         &"poissonRatio" should be present. Using youngsModulus = 3.0e+6')
-  END IF
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-END SUBROUTINE ReadYoungsModulusFromToml
-
-!----------------------------------------------------------------------------
-!                                                 ReadStiffnessPowerFromToml
-!----------------------------------------------------------------------------
-
-SUBROUTINE ReadStiffnessPowerFromToml(obj, table, stiffnessPower)
-  CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-  TYPE(toml_table), INTENT(INOUT) :: table
-  REAL(DFP), INTENT(OUT) :: stiffnessPower
-
-  ! Internal variables
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "ReadStiffnessPowerFromToml()"
-#endif
-  INTEGER(I4B) :: origin, stat
-  LOGICAL(LGT) :: isok
-  REAL(DFP), PARAMETER :: default_value = 0.0_DFP
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          'Reading stiffnessPower ...')
-#endif
-
-  CALL GetValue(table=table, key="stiffnessPower", &
-                VALUE=stiffnessPower, &
-                default_value=default_value, &
-                origin=origin, stat=stat, isFound=isok)
-
-#ifdef DEBUG_VER
-  IF (.NOT. isok) THEN
-    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-               'stiffnesPower not found in toml table so using default value')
-  END IF
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-END SUBROUTINE ReadStiffnessPowerFromToml
-
-!----------------------------------------------------------------------------
-!                                                              ReadCFromToml
-!----------------------------------------------------------------------------
-
-SUBROUTINE ReadCFromToml(obj, table, c)
-  CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-  TYPE(toml_table), INTENT(INOUT) :: table
-  REAL(DFP), INTENT(INOUT) :: c(6, 6)
-
-  ! Internal variables
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "ReadCFromToml()"
-#endif
-  INTEGER(I4B) :: origin, stat, nrow, ncol
-  LOGICAL(LGT) :: isok
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          'Reading c ...')
-#endif
-
-  c = eye(6, 1.0_DFP)
-
-  CALL GetValue_(table=table, key="c", VALUE=c, origin=origin, stat=stat, &
-                 isFound=isok, nrow=nrow, ncol=ncol)
-
-  IF (.NOT. isok) THEN
-#ifdef DEBUG_VER
-    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-        'In case of Anisotropic elasticity c should be present. c should &
-        &be a 3 by 3 matrix for plane-stress and plane-strain case. &
-        &c should be 6 by 6 in other cases. Using default value identity.')
-#endif
-  END IF
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-END SUBROUTINE ReadCFromToml
-
-!----------------------------------------------------------------------------
-!                                                           ReadInvCFromToml
-!----------------------------------------------------------------------------
-
-SUBROUTINE ReadInvCFromToml(obj, table, c)
-  CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
-  TYPE(toml_table), INTENT(INOUT) :: table
-  REAL(DFP), INTENT(INOUT) :: c(6, 6)
-
-  ! Internal variables
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "ReadInvCFromToml()"
-#endif
-  INTEGER(I4B) :: origin, stat, nrow, ncol
-  LOGICAL(LGT) :: isok
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          'Reading invC ...')
-#endif
-
-  c = eye(6, 1.0_DFP)
-
-  CALL GetValue_(table=table, key="invC", VALUE=c, origin=origin, stat=stat, &
-                 isFound=isok, nrow=nrow, ncol=ncol)
-
-  IF (.NOT. isok) THEN
-#ifdef DEBUG_VER
-    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-      'In case of Anisotropic elasticity invC should be present. invC should &
-      &be a 3 by 3 matrix for plane-stress and plane-strain case. &
-      &invC should be 6 by 6 in other cases. Using default value identity.')
-#endif
-  END IF
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-END SUBROUTINE ReadInvCFromToml
-
-!----------------------------------------------------------------------------
-!                                                             ImportFromToml
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_ImportFromToml1
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
-#endif
-
-INTEGER(I4B) :: elasticityType
-LOGICAL(LGT) :: isPlaneStress, isPlaneStrain
-REAL(DFP) :: poissonRatio, youngsModulus, stiffnessPower
-REAL(DFP) :: c(6, 6), invc(6, 6)
-TYPE(String) :: name
+TYPE(String) :: astr
+INTEGER(I4B) :: origin, stat, elasticityType, symmetryAxis
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL ReadNameFromToml(obj=obj, table=table, name=name)
+CALL GetValue(table=table, key="elasticity", VALUE=astr, &
+              default_value="isotropic", origin=origin, stat=stat)
+elasticityType = ElasticityType_ToInteger(astr%chars())
 
-CALL ReadIsPlaneStrainFromToml(obj=obj, table=table, &
-                               isPlaneStrain=isPlaneStrain)
+CALL GetValue(table=table, key="symmetryAxis", VALUE=astr, &
+              default_value="", origin=origin, stat=stat)
+symmetryAxis = SymmetryAxis_ToInteger(astr%chars())
 
-CALL ReadIsPlaneStressFromToml(obj=obj, table=table, &
-                               isPlaneStress=isPlaneStress)
-
-CALL ReadElasticityTypeFromToml(obj=obj, table=table, &
-                                elasticityType=elasticityType)
-
-CALL ReadPoissonRatioFromToml(obj=obj, table=table, &
-                              poissonRatio=poissonRatio)
-
-CALL ReadYoungsModulusFromToml(obj=obj, table=table, &
-                               youngsModulus=youngsModulus)
-
-CALL ReadStiffnessPowerFromToml(obj=obj, table=table, &
-                                stiffnessPower=stiffnessPower)
-
-CALL ReadCFromToml(obj=obj, table=table, c=c)
-
-CALL ReadInvCFromToml(obj=obj, table=table, c=invC)
-
-CALL LinearElasticModelInitiate(obj=obj, &
-                                elasticityType=elasticityType, &
-                                isPlaneStrain=isPlaneStrain, &
-                                isPlaneStress=isPlaneStress, &
-                                poissonRatio=poissonRatio, &
-                                youngsModulus=youngsModulus, &
-                                stiffnessPower=stiffnessPower, &
-                                C=c, invC=invC)
+CALL obj%SetElasticityType(elasticityType=elasticityType, &
+                           symmetryAxis=symmetryAxis)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_ImportFromToml1
+END PROCEDURE obj_ImportOptionFromToml
 
 !----------------------------------------------------------------------------
-!
+!                                                    ElasticityType_ToInteger
 !----------------------------------------------------------------------------
+
+!> Code of `TypeElasticityOpt` of the value of the key `elasticity`, in
+! any case; 0 for an unknown name
+
+PURE FUNCTION ElasticityType_ToInteger(name) RESULT(ans)
+  CHARACTER(*), INTENT(IN) :: name
+  INTEGER(I4B) :: ans
+
+  SELECT CASE (UpperCase(name))
+  CASE ("ISOTROPIC")
+    ans = TypeElasticityOpt%isotropic
+  CASE ("ORTHOTROPIC")
+    ans = TypeElasticityOpt%orthotropic
+  CASE ("TRANSVERSELYISOTROPIC")
+    ans = TypeElasticityOpt%transIsotropic
+  CASE ("ANISOTROPIC")
+    ans = TypeElasticityOpt%anisotropic
+  CASE DEFAULT
+    ans = math%zero_i
+  END SELECT
+END FUNCTION ElasticityType_ToInteger
+
+!----------------------------------------------------------------------------
+!                                                      SymmetryAxis_ToInteger
+!----------------------------------------------------------------------------
+
+!> Axis 1, 2 or 3 of the value `"x"`, `"y"` or `"z"` of the key
+! `symmetryAxis`, in any case; 0 for another value
+
+PURE FUNCTION SymmetryAxis_ToInteger(name) RESULT(ans)
+  CHARACTER(*), INTENT(IN) :: name
+  INTEGER(I4B) :: ans
+
+  SELECT CASE (UpperCase(name))
+  CASE ("X")
+    ans = math%one_i
+  CASE ("Y")
+    ans = math%two_i
+  CASE ("Z")
+    ans = math%three_i
+  CASE DEFAULT
+    ans = math%zero_i
+  END SELECT
+END FUNCTION SymmetryAxis_ToInteger
 
 END SUBMODULE TomlMethods

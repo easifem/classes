@@ -65,6 +65,25 @@ TYPE :: ElasticityOpt_
     !! short name of the orthotropic model
   CHARACTER(5) :: transIsotropic_char = "TRANS"
     !! short name of the transversely isotropic model
+  INTEGER(I4B) :: nIsotropicProps = 2
+    !! size of the parameters of isotropic linear elasticity,
+    !! `[bulkModulus, shearModulus]`
+  INTEGER(I4B) :: indxBulkModulus = 1
+    !! index of the bulk modulus in the isotropic parameters
+  INTEGER(I4B) :: indxShearModulus = 2
+    !! index of the shear modulus in the isotropic parameters
+  INTEGER(I4B) :: nIsotropicInput = 5
+    !! number of isotropic elastic constants accepted as inputs:
+    !! `youngsModulus`, `poissonRatio`, `bulkModulus`, `shearModulus`,
+    !! `lambda`
+  INTEGER(I4B) :: nOrthotropicProps = 9
+    !! size of the parameters of orthotropic linear elasticity: three
+    !! Young's moduli, three Poisson's ratios and three shear moduli
+  INTEGER(I4B) :: nTransIsotropicProps = 5
+    !! size of the parameters of transversely isotropic linear elasticity
+  INTEGER(I4B) :: nAnisotropicProps = 21
+    !! size of the parameters of anisotropic linear elasticity, the upper
+    !! triangle of the 6x6 elastic tangent
 
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ToNumber => obj_ToNumber
