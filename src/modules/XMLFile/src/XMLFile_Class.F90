@@ -447,11 +447,13 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: accepts `US-ASCII` files and never reopens the file
+!   - 2026-12-15: reads a first tag of any length correctly
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/ParseXMLDeclaration_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/ParseXMLDeclaration_test_2.F90)
+! - [test 3](|classes|XMLFile/examples/ParseXMLDeclaration_test_3.F90)
 !
 ! See also: [[xmlFile_Import]], [[xmlFile_Export]]
 

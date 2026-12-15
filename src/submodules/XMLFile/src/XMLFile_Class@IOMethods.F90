@@ -255,7 +255,7 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
   LOGICAL( LGT ) :: lread
   INTEGER( I4B ) :: i,ierr,ibuf,nattr
   REAL( DFP ) :: version
-  TYPE( String ) :: tagStr,firstTag,fname
+  TYPE(String) :: tagStr,firstTag
   TYPE( String ), ALLOCATABLE :: anames(:), avalues(:)
   !> main program
   !Rewind the file
@@ -277,13 +277,15 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
       ioBuffer(1:1)=tmpChar
       !Stream to closing marker
       DO WHILE(ierr .NE. IOSTAT_END .AND. tmpChar .NE. '>')
+        !Empty a full buffer only when another character follows, so
+        !that the last character of the tag is always in ioBuffer
+        IF(ibuf .EQ. maxbuf) THEN
+          tagStr=tagStr//ioBuffer
+          ibuf=0
+        END IF
         ibuf=ibuf+1
         READ(obj%unitNo,'(a1)',ADVANCE='NO',IOSTAT=ierr) tmpChar
         ioBuffer(ibuf:ibuf)=tmpChar
-        IF(ibuf .EQ. maxbuf) THEN
-          tagStr=tagStr//ioBuffer
-          ibuf=1
-        END IF
       END DO
       !Insure that the last character of the ioBuffer is '>'
       IF(ioBuffer(ibuf:ibuf) .EQ. '>') THEN
