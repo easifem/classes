@@ -608,18 +608,22 @@ END INTERFACE
 ! Reading the options with `ImportFromToml` initiates the object.
 ! `Deallocate` resets it to the not initiated state.
 !
+! Changes:
+!   - 2026-12-15: `obj` is `INTENT(IN)`
+!
 ! Returns:
 !   ans : LOGICAL(LGT) - the value of `obj%isInit`
 !
 ! Examples
 !
 ! - [test 1](|classes|TimeOpt/examples/IsInitiated_test_1.F90)
+! - [test 2](|classes|TimeOpt/examples/IsInitiated_test_2.F90)
 !
 ! See also: [[TimeOpt_:Deallocate]]
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
-    CLASS(TimeOpt_), INTENT(INOUT) :: obj
+    CLASS(TimeOpt_), INTENT(IN) :: obj
     !! time option object
     LOGICAL(LGT) :: ans
     !! `.TRUE.` if `ImportFromToml` initiated `obj`
