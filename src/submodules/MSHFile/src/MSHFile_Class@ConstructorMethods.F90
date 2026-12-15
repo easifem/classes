@@ -17,6 +17,7 @@
 
 SUBMODULE(MSHFile_Class) Methods
 USE BaseMethod
+USE mshEntity_Class, ONLY: GetIndex
 IMPLICIT NONE
 CONTAINS
 
@@ -83,147 +84,133 @@ END PROCEDURE msh_Deallocate
 ! END PROCEDURE msh_constuctor1
 
 !----------------------------------------------------------------------------
-!
+!                                                            GetEntityIndex
+!----------------------------------------------------------------------------
+
+! Returns the position in entities of the entity with the Gmsh tag `tag`.
+! In debug mode it raises an error if there is no such entity.
+
+FUNCTION GetEntityIndex(entities, tag) RESULT(ans)
+  TYPE(mshEntity_), ALLOCATABLE, INTENT(IN) :: entities(:)
+  INTEGER(I4B), INTENT(IN) :: tag
+  INTEGER(I4B) :: ans
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "GetEntityIndex()"
+
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START]')
+
+  IF (.NOT. ALLOCATED(entities)) THEN
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[INTERNAL ERROR] :: the mesh has no entities of '// &
+                      'the given dimension')
+  END IF
+#endif
+
+  ans = GetIndex(entities, tag)
+
+#ifdef DEBUG_VER
+  IF (ans .EQ. 0) THEN
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[INTERNAL ERROR] :: no entity has the tag '// &
+                      tostring(tag))
+  END IF
+
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END]')
+#endif
+END FUNCTION GetEntityIndex
+
+!----------------------------------------------------------------------------
+!                                                          GetIntNodeNumber
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE msh_GetIntNodeNumber
-CHARACTER(*), PARAMETER :: myName = "msh_GetIntNodeNumber"
-INTEGER(I4B) :: n
+INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "msh_GetIntNodeNumber()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
 
 SELECT CASE (dim)
 CASE (0)
-
-  IF (.NOT. ALLOCATED(obj%PointEntities)) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'PointEntities not allocated')
-  END IF
-
-  n = SIZE(obj%PointEntities)
-  IF (tag .GT. n) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'tag is out of bound')
-  END IF
-
-  ans = obj%PointEntities(tag)%GetIntNodeNumber()
+  ii = GetEntityIndex(obj%PointEntities, tag)
+  ans = obj%PointEntities(ii)%GetIntNodeNumber()
 
 CASE (1)
-
-  IF (.NOT. ALLOCATED(obj%CurveEntities)) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'CurveEntities not allocated')
-  END IF
-
-  n = SIZE(obj%CurveEntities)
-  IF (tag .GT. n) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'tag is out of bound')
-  END IF
-
-  ans = obj%CurveEntities(tag)%GetIntNodeNumber()
+  ii = GetEntityIndex(obj%CurveEntities, tag)
+  ans = obj%CurveEntities(ii)%GetIntNodeNumber()
 
 CASE (2)
-
-  IF (.NOT. ALLOCATED(obj%SurfaceEntities)) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'SurfaceEntities not allocated')
-  END IF
-
-  n = SIZE(obj%SurfaceEntities)
-  IF (tag .GT. n) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'tag is out of bound')
-  END IF
-
-  ans = obj%SurfaceEntities(tag)%GetIntNodeNumber()
+  ii = GetEntityIndex(obj%SurfaceEntities, tag)
+  ans = obj%SurfaceEntities(ii)%GetIntNodeNumber()
 
 CASE (3)
+  ii = GetEntityIndex(obj%VolumeEntities, tag)
+  ans = obj%VolumeEntities(ii)%GetIntNodeNumber()
 
-  IF (.NOT. ALLOCATED(obj%VolumeEntities)) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'VolumeEntities not allocated')
-  END IF
+CASE DEFAULT
+  ALLOCATE (ans(0))
 
-  n = SIZE(obj%VolumeEntities)
-  IF (tag .GT. n) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'tag is out of bound')
-  END IF
-
-  ans = obj%VolumeEntities(tag)%GetIntNodeNumber()
+#ifdef DEBUG_VER
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: dim should be from 0 to 3')
+#endif
 
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE msh_GetIntNodeNumber
 
 !----------------------------------------------------------------------------
-!
+!                                                              SetNodeCoord
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE msh_SetNodeCoord
-CHARACTER(*), PARAMETER :: myName = "msh_GetIntNodeNumber"
-INTEGER(I4B) :: n
+INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "msh_SetNodeCoord()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
 
 SELECT CASE (dim)
 CASE (0)
-
-  IF (.NOT. ALLOCATED(obj%PointEntities)) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'PointEntities not allocated')
-  END IF
-
-  n = SIZE(obj%PointEntities)
-  IF (tag .GT. n) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'tag is out of bound')
-  END IF
-
-  CALL obj%PointEntities(tag)%SetNodeCoord(NodeCoord)
+  ii = GetEntityIndex(obj%PointEntities, tag)
+  CALL obj%PointEntities(ii)%SetNodeCoord(NodeCoord)
 
 CASE (1)
-
-  IF (.NOT. ALLOCATED(obj%CurveEntities)) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'CurveEntities not allocated')
-  END IF
-
-  n = SIZE(obj%CurveEntities)
-  IF (tag .GT. n) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'tag is out of bound')
-  END IF
-
-  CALL obj%CurveEntities(tag)%SetNodeCoord(NodeCoord)
+  ii = GetEntityIndex(obj%CurveEntities, tag)
+  CALL obj%CurveEntities(ii)%SetNodeCoord(NodeCoord)
 
 CASE (2)
-
-  IF (.NOT. ALLOCATED(obj%SurfaceEntities)) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'SurfaceEntities not allocated')
-  END IF
-
-  n = SIZE(obj%SurfaceEntities)
-  IF (tag .GT. n) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'tag is out of bound')
-  END IF
-
-  CALL obj%SurfaceEntities(tag)%SetNodeCoord(NodeCoord)
+  ii = GetEntityIndex(obj%SurfaceEntities, tag)
+  CALL obj%SurfaceEntities(ii)%SetNodeCoord(NodeCoord)
 
 CASE (3)
+  ii = GetEntityIndex(obj%VolumeEntities, tag)
+  CALL obj%VolumeEntities(ii)%SetNodeCoord(NodeCoord)
 
-  IF (.NOT. ALLOCATED(obj%VolumeEntities)) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'VolumeEntities not allocated')
-  END IF
+CASE DEFAULT
 
-  n = SIZE(obj%VolumeEntities)
-  IF (tag .GT. n) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'tag is out of bound')
-  END IF
-
-  CALL obj%VolumeEntities(tag)%SetNodeCoord(NodeCoord)
+#ifdef DEBUG_VER
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: dim should be from 0 to 3')
+#endif
 
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE msh_SetNodeCoord
 
 END SUBMODULE Methods

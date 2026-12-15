@@ -3,8 +3,8 @@
 ! summary: Get the interior node numbers of an entity
 !
 ! GetIntNodeNumber(dim, tag) returns the node numbers that the mesh file
-! lists in the node block of the entity. The argument tag is the
-! position of the entity in its list (Gmsh numbers entities 1, 2, ...).
+! lists in the node block of the entity. The argument tag is the Gmsh
+! tag of the entity, as in the mesh file.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

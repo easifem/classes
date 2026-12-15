@@ -603,17 +603,19 @@ END INTERFACE
 ! summary: Returns the node numbers of one entity
 !
 ! This function returns the node numbers stored in the entity with
-! dimension `dim` and number `tag`. The dimension 0 selects a point, 1 a
+! dimension `dim` and tag `tag`. The dimension 0 selects a point, 1 a
 ! curve, 2 a surface and 3 a volume.
 !
-! The routine raises an error if the entities of that dimension are not
-! allocated. It also raises an error if `tag` is larger than their
-! number.
+! `tag` is the Gmsh tag of the entity, as in the mesh file. The tags can
+! have gaps.
 !
 ! @note
-! `tag` is the position of the entity in the entity array. It is not the
-! tag stored in the file.
+! The mesh must have an entity with this dimension and tag. The routine
+! checks this in debug mode and raises an error.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: `tag` is the Gmsh tag, not the position of the entity
 !
 ! Returns:
 !   ans : INTEGER(I4B), ALLOCATABLE - node numbers of the entity
@@ -621,6 +623,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/GetIntNodeNumber_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/GetIntNodeNumber_test_2.F90)
+!   with gaps in the entity tags
 !
 ! See also: [[MSHFile_:SetNodeCoord]]
 
@@ -631,7 +635,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: dim
     !! entity dimension, from 0 to 3
     INTEGER(I4B), INTENT(IN) :: tag
-    !! position of the entity in the array of entities of dimension `dim`
+    !! Gmsh tag of the entity, as in the mesh file
     INTEGER(I4B), ALLOCATABLE :: ans(:)
     !! node numbers of the entity
   END FUNCTION msh_GetIntNodeNumber
@@ -646,21 +650,25 @@ END INTERFACE
 ! summary: Stores the node coordinates in one entity
 !
 ! This routine stores `NodeCoord` in the entity with dimension `dim`
-! and number `tag`. The dimension 0 selects a point, 1 a curve, 2 a
+! and tag `tag`. The dimension 0 selects a point, 1 a curve, 2 a
 ! surface and 3 a volume.
 !
-! The routine raises an error if the entities of that dimension are not
-! allocated. It also raises an error if `tag` is larger than their
-! number.
+! `tag` is the Gmsh tag of the entity, as in the mesh file. The tags can
+! have gaps.
 !
 ! @note
-! `tag` is the position of the entity in the entity array. It is not the
-! tag stored in the file.
+! The mesh must have an entity with this dimension and tag. The routine
+! checks this in debug mode and raises an error.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: `tag` is the Gmsh tag, not the position of the entity
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/SetNodeCoord_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/SetNodeCoord_test_2.F90)
+!   with gaps in the entity tags
 !
 ! See also: [[MSHFile_:GetIntNodeNumber]]
 
@@ -671,7 +679,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: dim
     !! entity dimension, from 0 to 3
     INTEGER(I4B), INTENT(IN) :: tag
-    !! position of the entity in the array of entities of dimension `dim`
+    !! Gmsh tag of the entity, as in the mesh file
     REAL(DFP), INTENT(IN) :: NodeCoord(:, :)
     !! node coordinates, one column for each node
   END SUBROUTINE msh_SetNodeCoord
