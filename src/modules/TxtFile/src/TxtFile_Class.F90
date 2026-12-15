@@ -494,12 +494,17 @@ END INTERFACE
 ! The result is 0 if the file is not initiated, not open or not
 ! opened for reading.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Returns:
 !   ans : INTEGER(I4B) - number of data values
 !
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/GetTotalData_test_1.F90)
+! - [default options](|classes|TxtFile/examples/Read_test_6.F90)
 !
 ! See also: [[txt_GetTotalRecords]], [[txt_GetTotalDataBounds]]
 
@@ -509,9 +514,9 @@ INTERFACE
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -539,6 +544,10 @@ END INTERFACE
 ! The result is `[0, 0]` if the file is not initiated, not open or not
 ! opened for reading.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Returns:
 !   ans : INTEGER(I4B), size 2 - number of valid records, then most
 !   values in one record
@@ -546,6 +555,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/GetTotalDataBounds_test_1.F90)
+! - [default options](|classes|TxtFile/examples/Read_test_6.F90)
 !
 ! See also: [[txt_GetTotalRecords]], [[txt_GetTotalData]]
 
@@ -555,9 +565,9 @@ INTERFACE
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -772,6 +782,10 @@ END INTERFACE
 ! The routine ignores `separator`.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
@@ -793,9 +807,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -824,6 +838,10 @@ END INTERFACE
 ! The routine ignores `separator`.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
@@ -843,9 +861,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -874,6 +892,10 @@ END INTERFACE
 ! The routine ignores `separator`.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
@@ -893,9 +915,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -924,11 +946,17 @@ END INTERFACE
 ! The routine ignores `separator`.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
 ! - [test 5](|classes|TxtFile/examples/Read_test_5.F90)
 !   without `iostat`
+! - [test 6](|classes|TxtFile/examples/Read_test_6.F90)
+!   with default options
 !
 ! See also: [[txt_Read_Int8]], [[txt_Read_Int16]], [[txt_Read_Line]]
 
@@ -945,9 +973,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -976,6 +1004,10 @@ END INTERFACE
 ! The routine ignores `separator`.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
@@ -995,9 +1027,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1026,6 +1058,10 @@ END INTERFACE
 ! The routine ignores `separator`.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
@@ -1045,9 +1081,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1076,6 +1112,10 @@ END INTERFACE
 ! The routine ignores `separator`.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
@@ -1097,9 +1137,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1124,9 +1164,15 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! initiates `val` with that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 3](|classes|TxtFile/examples/Read_test_3.F90)
+! - [test 6](|classes|TxtFile/examples/Read_test_6.F90)
+!   with default options
 !
 ! See also: [[txt_Read_RealVector]], [[txt_GetTotalData]]
 
@@ -1143,9 +1189,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1171,6 +1217,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! initiates `val` with that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 3](|classes|TxtFile/examples/Read_test_3.F90)
@@ -1190,9 +1240,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1218,6 +1268,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 2](|classes|TxtFile/examples/Read_test_2.F90)
@@ -1237,9 +1291,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1265,6 +1319,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 2](|classes|TxtFile/examples/Read_test_2.F90)
@@ -1284,9 +1342,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1312,6 +1370,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 2](|classes|TxtFile/examples/Read_test_2.F90)
@@ -1331,9 +1393,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1359,9 +1421,15 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 2](|classes|TxtFile/examples/Read_test_2.F90)
+! - [test 6](|classes|TxtFile/examples/Read_test_6.F90)
+!   with default options
 !
 ! See also: [[txt_Read_Int32]], [[txt_GetTotalData]]
 
@@ -1378,9 +1446,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1406,6 +1474,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 2](|classes|TxtFile/examples/Read_test_2.F90)
@@ -1425,9 +1497,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1453,6 +1525,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! See also: [[txt_Read_Real32]], [[txt_GetTotalData]]
 
 INTERFACE
@@ -1468,9 +1544,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1496,6 +1572,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 2](|classes|TxtFile/examples/Read_test_2.F90)
@@ -1515,9 +1595,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1543,9 +1623,15 @@ END INTERFACE
 ! The routine first counts the valid records. It then reallocates
 ! `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 3](|classes|TxtFile/examples/Read_test_3.F90)
+! - [test 6](|classes|TxtFile/examples/Read_test_6.F90)
+!   with default options
 !
 ! See also: [[txt_Read_IntVector]], [[txt_GetTotalRecords]]
 
@@ -1562,9 +1648,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1590,6 +1676,10 @@ END INTERFACE
 ! The routine first counts the valid records. It then reallocates
 ! `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 3](|classes|TxtFile/examples/Read_test_3.F90)
@@ -1609,9 +1699,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1640,6 +1730,10 @@ END INTERFACE
 ! A record with fewer values fills the first entries of its row.
 ! The remaining entries of that row are zero.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! See also: [[txt_Read_Int8]], [[txt_GetTotalDataBounds]]
 
 INTERFACE
@@ -1655,9 +1749,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1686,6 +1780,10 @@ END INTERFACE
 ! A record with fewer values fills the first entries of its row.
 ! The remaining entries of that row are zero.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! See also: [[txt_Read_Int16]], [[txt_GetTotalDataBounds]]
 
 INTERFACE
@@ -1701,9 +1799,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1732,9 +1830,15 @@ END INTERFACE
 ! A record with fewer values fills the first entries of its row.
 ! The remaining entries of that row are zero.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 4](|classes|TxtFile/examples/Read_test_4.F90)
+! - [test 6](|classes|TxtFile/examples/Read_test_6.F90)
+!   with default options
 !
 ! See also: [[txt_Read_Int32]], [[txt_GetTotalDataBounds]]
 
@@ -1751,9 +1855,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1782,6 +1886,10 @@ END INTERFACE
 ! A record with fewer values fills the first entries of its row.
 ! The remaining entries of that row are zero.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! See also: [[txt_Read_Int64]], [[txt_GetTotalDataBounds]]
 
 INTERFACE
@@ -1797,9 +1905,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1828,6 +1936,10 @@ END INTERFACE
 ! A record with fewer values fills the first entries of its row.
 ! The remaining entries of that row are zero.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! See also: [[txt_Read_Real32]], [[txt_GetTotalDataBounds]]
 
 INTERFACE
@@ -1843,9 +1955,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
@@ -1874,6 +1986,10 @@ END INTERFACE
 ! A record with fewer values fills the first entries of its row.
 ! The remaining entries of that row are zero.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 4](|classes|TxtFile/examples/Read_test_4.F90)
@@ -1893,9 +2009,9 @@ INTERFACE
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O status code as text
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
     !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator

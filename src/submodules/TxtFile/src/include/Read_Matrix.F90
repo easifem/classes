@@ -15,7 +15,7 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 INTEGER(I4B) :: totalRecords(2), ii, ioerr, ii, mm, kk
-LOGICAL(LGT) :: isok, abool
+LOGICAL(LGT) :: isok, abool, ignoreComment0, ignoreBlank0
 TYPE(String) :: aline
 TYPE(String), ALLOCATABLE :: tokens(:)
 CHARACTER(:), ALLOCATABLE :: sep0
@@ -23,8 +23,16 @@ CHARACTER(:), ALLOCATABLE :: sep0
 sep0 = obj%separator
 IF (PRESENT(separator)) sep0 = separator
 
-totalRecords = obj%GetTotalDataBounds(ignoreComment=ignoreComment, &
-    ignoreBlank=ignoreBlank, commentSymbol=commentSymbol, separator=separator)
+! Comment and blank lines hold no data, so skip them by default
+ignoreComment0 = .TRUE.
+IF (PRESENT(ignoreComment)) ignoreComment0 = ignoreComment
+ignoreBlank0 = .TRUE.
+IF (PRESENT(ignoreBlank)) ignoreBlank0 = ignoreBlank
+
+totalRecords = obj%GetTotalDataBounds(ignoreComment=ignoreComment0, &
+                                      ignoreBlank=ignoreBlank0, &
+                                      commentSymbol=commentSymbol, &
+                                      separator=separator)
 
 CALL Reallocate(val, totalRecords(1), totalRecords(2))
 
@@ -41,8 +49,9 @@ IF (abool) THEN
 
     IF (obj%IsEOF() .OR. ioerr .GT. 0) EXIT readLoop
 
-    isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment, &
-                         ignoreBlank=ignoreBlank, commentSymbol=commentSymbol)
+    isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment0, &
+                             ignoreBlank=ignoreBlank0, &
+                             commentSymbol=commentSymbol)
 
     IF (isok) THEN
 

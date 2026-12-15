@@ -16,15 +16,21 @@
 
 INTEGER(I4B) :: totalData, ii, ioerr, jj, totalTokens, kk
 TYPE(String) :: aline
-LOGICAL(LGT) :: isok, abool
+LOGICAL(LGT) :: isok, abool, ignoreComment0, ignoreBlank0
 TYPE(String), ALLOCATABLE :: tokens(:)
 CHARACTER(:), ALLOCATABLE :: sep0
 
 sep0 = obj%separator
 IF (PRESENT(separator)) sep0 = separator
 
-totalData = obj%GetTotalData(ignoreComment=ignoreComment, &
-                             ignoreBlank=ignoreBlank, &
+! Comment and blank lines hold no data, so skip them by default
+ignoreComment0 = .TRUE.
+IF (PRESENT(ignoreComment)) ignoreComment0 = ignoreComment
+ignoreBlank0 = .TRUE.
+IF (PRESENT(ignoreBlank)) ignoreBlank0 = ignoreBlank
+
+totalData = obj%GetTotalData(ignoreComment=ignoreComment0, &
+                             ignoreBlank=ignoreBlank0, &
                              commentSymbol=commentSymbol, &
                              separator=separator)
 
@@ -47,8 +53,8 @@ IF (abool) THEN
 
     IF (obj%IsEOF() .OR. ioerr .GT. 0) EXIT loop1
 
-    isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment, &
-                             ignoreBlank=ignoreBlank, &
+    isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment0, &
+                             ignoreBlank=ignoreBlank0, &
                              commentSymbol=commentSymbol)
 
     IF (isok) THEN

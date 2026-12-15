@@ -80,7 +80,7 @@ END PROCEDURE txt_GetTotalRecords
 MODULE PROCEDURE txt_GetTotalData
 TYPE(String) :: aline
 INTEGER(I4B) :: iostat, totalTokens
-LOGICAL(LGT) :: isok, notok
+LOGICAL(LGT) :: isok, notok, ignoreComment0, ignoreBlank0
 TYPE(String), ALLOCATABLE :: tokens(:)
 CHARACTER(:), ALLOCATABLE :: sep0
 
@@ -94,6 +94,12 @@ IF (notok) RETURN
 sep0 = obj%separator
 IF (PRESENT(separator)) sep0 = separator
 
+! Comment and blank lines hold no data, so skip them by default
+ignoreComment0 = .TRUE.
+IF (PRESENT(ignoreComment)) ignoreComment0 = ignoreComment
+ignoreBlank0 = .TRUE.
+IF (PRESENT(ignoreBlank)) ignoreBlank0 = ignoreBlank
+
 CALL obj%REWIND()
 
 readLoop: DO
@@ -103,8 +109,8 @@ readLoop: DO
   IF (obj%IsEOF() .OR. iostat .GT. 0) EXIT readLoop
 
   isok = obj%IsValidRecord(aline=aline, &
-                           ignoreBlank=ignoreBlank, &
-                           ignoreComment=ignoreComment, &
+                           ignoreBlank=ignoreBlank0, &
+                           ignoreComment=ignoreComment0, &
                            commentSymbol=commentSymbol)
 
   IF (isok) THEN
@@ -130,7 +136,7 @@ END PROCEDURE txt_GetTotalData
 MODULE PROCEDURE txt_GetTotalDataBounds
 TYPE(String) :: aline
 INTEGER(I4B) :: iostat, totalTokens
-LOGICAL(LGT) :: isok, notok
+LOGICAL(LGT) :: isok, notok, ignoreComment0, ignoreBlank0
 TYPE(String), ALLOCATABLE :: tokens(:)
 CHARACTER(:), ALLOCATABLE :: sep0
 
@@ -144,6 +150,12 @@ IF (notok) RETURN
 sep0 = obj%separator
 IF (PRESENT(separator)) sep0 = separator
 
+! Comment and blank lines hold no data, so skip them by default
+ignoreComment0 = .TRUE.
+IF (PRESENT(ignoreComment)) ignoreComment0 = ignoreComment
+ignoreBlank0 = .TRUE.
+IF (PRESENT(ignoreBlank)) ignoreBlank0 = ignoreBlank
+
 CALL obj%REWIND()
 
 readLoop: DO
@@ -153,8 +165,8 @@ readLoop: DO
   IF (obj%IsEOF() .OR. iostat .GT. 0) EXIT readLoop
 
   isok = obj%IsValidRecord(aline=aline, &
-                           ignoreBlank=ignoreBlank, &
-                           ignoreComment=ignoreComment, &
+                           ignoreBlank=ignoreBlank0, &
+                           ignoreComment=ignoreComment0, &
                            commentSymbol=commentSymbol)
 
   IF (isok) THEN
