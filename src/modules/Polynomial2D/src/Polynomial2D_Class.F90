@@ -581,7 +581,8 @@ END INTERFACE
 ! summary: Partial derivative of the polynomial at the point `(x, y)`
 !
 ! Returns the derivative with respect to `x` if `dim` is 1.
-! For any other `dim`, it returns the derivative with respect to `y`.
+! If `dim` is 2, it returns the derivative with respect to `y`.
+! A debug build stops the program for any other `dim`.
 ! The result is the sum of the derivatives of all monomials.
 ! An empty polynomial gives 0.
 !
