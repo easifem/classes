@@ -669,13 +669,11 @@ END INTERFACE
 ! and 3 for volumes.
 !
 ! The result is empty if `obj` holds no data.
-!
-! @warning
-! If `dim` is not in 0 to 3, the result is not allocated.
-! @endwarning
+! It is also empty if `dim` is not in 0 to 3.
 !
 ! Changes:
 !   - 2026-12-15: The result is empty if `obj` holds no data
+!   - 2026-12-15: The result is empty if `dim` is not in 0 to 3
 !
 ! Returns:
 !   ans : TYPE(String) - allocatable vector of names
@@ -684,6 +682,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|MSHFile/examples/getPhysicalNames_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/getPhysicalNames_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/getPhysicalNames_test_3.F90)
 !
 ! See also: [[mshPhysicalNames_:getPhysicalPointNames]],
 ! [[mshPhysicalNames_:getPhysicalCurveNames]]
@@ -815,13 +814,11 @@ END INTERFACE
 ! and 3 for volumes.
 !
 ! The result is empty if `obj` holds no data.
-!
-! @warning
-! If `dim` is not in 0 to 3, the result is not allocated.
-! @endwarning
+! It is also empty if `dim` is not in 0 to 3.
 !
 ! Changes:
 !   - 2026-12-15: The result is empty if `obj` holds no data
+!   - 2026-12-15: The result is empty if `dim` is not in 0 to 3
 !
 ! Returns:
 !   ans : INTEGER(I4B) - allocatable vector of tags
@@ -830,6 +827,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|MSHFile/examples/getPhysicalTags_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/getPhysicalNames_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/getPhysicalTags_test_2.F90)
 !
 ! See also: [[mshPhysicalNames_:getPhysicalPointTags]],
 ! [[mshPhysicalNames_:getPhysicalCurveTags]]
@@ -977,9 +975,10 @@ END INTERFACE
 ! It is `"PhysicalPoint"`, `"PhysicalCurve"`, `"PhysicalSurface"` or
 ! `"PhysicalVolume"` for `NSD` equal to 0, 1, 2 or 3.
 !
-! @warning
-! If `NSD` of the group is not in 0 to 3, `ans` is not set.
-! @endwarning
+! It is an empty string for any other `NSD`.
+!
+! Changes:
+!   - 2026-12-15: Returns an empty string if `NSD` is not in 0 to 3
 !
 ! Returns:
 !   ans : TYPE(String) - kind of the group
@@ -987,6 +986,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/WhoAmI_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/WhoAmI_test_2.F90)
 !
 ! See also: [[mshPhysicalNames_:OutputFileName]]
 

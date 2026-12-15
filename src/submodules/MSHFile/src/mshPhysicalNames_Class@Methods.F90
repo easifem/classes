@@ -461,6 +461,8 @@ IF (PRESENT(dim)) THEN
     ans = getPhysicalSurfaceNames(obj)
   CASE (3)
     ans = getPhysicalVolumeNames(obj)
+  CASE DEFAULT
+    ALLOCATE (ans(0))
   END SELECT
 ELSE
   tSize = 0
@@ -570,6 +572,8 @@ IF (PRESENT(dim)) THEN
     ans = getPhysicalSurfaceTags(obj)
   CASE (3)
     ans = getPhysicalVolumeTags(obj)
+  CASE DEFAULT
+    ALLOCATE (ans(0))
   END SELECT
 ELSE IF (ALLOCATED(obj%Tag)) THEN
   ans = obj%Tag
@@ -687,6 +691,8 @@ CASE (2)
   ans = "PhysicalSurface"
 CASE (3)
   ans = "PhysicalVolume"
+CASE DEFAULT
+  ans = ""
 END SELECT
 END PROCEDURE pn_WhoAmI
 
