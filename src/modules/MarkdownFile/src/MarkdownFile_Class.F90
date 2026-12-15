@@ -20,11 +20,13 @@
 ! summary: Extended TxtFile to handle MarkdownFiles
 
 MODULE MarkdownFile_Class
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE TxtFile_Class, ONLY: TxtFile_
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
 USE BaseType, ONLY: fileopt => TypeFileOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: INT64
+USE GlobalData, ONLY: LGT
+USE String_Class, ONLY: String
+USE TxtFile_Class, ONLY: TxtFile_
 
 IMPLICIT NONE
 
@@ -44,14 +46,21 @@ PUBLIC :: MarkdownFile_
 ! All other file operations come from the parent type.
 !
 ! Each method writes its element with the inherited `WRITE` method.
+! Headings and code fences have an empty line around them.
+! Two of these elements in a row share one empty line.
 
 TYPE, EXTENDS(TxtFile_) :: MarkdownFile_
   PRIVATE
   CHARACTER(3) :: frontmatterSep = "---"
   !! separator that encloses the frontmatter
+  INTEGER(INT64) :: blankSize = -1
+  !! file size after the empty line that ends the last heading or code
+  !! block. The value is -1 when the file has no such line.
 
 CONTAINS
   PRIVATE
+  PROCEDURE, PUBLIC, PASS(obj) :: OPEN => obj_Open
+  !! Open the markdown file
   PROCEDURE, PUBLIC, PASS(obj) :: WriteFrontmatter => obj_WriteFrontmatter
   !! Write frontmatter to markdown file
   PROCEDURE, PUBLIC, PASS(obj) :: WriteH1 => obj_WriteH1
@@ -69,6 +78,28 @@ CONTAINS
 END TYPE MarkdownFile_
 
 !----------------------------------------------------------------------------
+!                                                    Open@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Opens the Markdown file
+!
+! Opens the file with the options given to `Initiate`.
+! It works like the `Open` method of the parent type.
+! The first heading or code fence after this call starts with an empty
+! line.
+!
+! See also: [[FortranFile_:Open]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Open(obj)
+    CLASS(MarkdownFile_), INTENT(INOUT) :: obj
+    !! markdown file, after `Initiate`
+  END SUBROUTINE obj_Open
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                              WriteFrontmatter@WriteMethods
 !----------------------------------------------------------------------------
 
@@ -76,20 +107,27 @@ END TYPE MarkdownFile_
 ! date: 2026-02-09
 ! summary: Writes the frontmatter block to a Markdown file
 !
-! Writes the frontmatter `val` to the file.
-! If `val` is empty, the method writes nothing.
+! Writes the frontmatter `val` to the file, between two `---` lines.
+! If `val` is empty or blank, the method writes nothing.
 !
-! If `val` starts with `---`, the method writes it as it is.
-! Otherwise the method writes `---`, then `val`, then `---`.
+! The first and the last line of `val` can be `---` separators.
+! The method does not repeat them, and it adds the missing ones.
+! It ignores blanks and empty lines around these separators.
+! It also drops blanks and empty lines at the end of `val`.
 !
 ! @note
-! When `val` starts with `---`, the method does not add a closing
-! `---`. The text in `val` must contain it.
+! `val` must not hold the text of the page. Write that text with the
+! other methods.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Always writes both the opening and the closing `---`
 !
 ! Examples
 !
 ! - [test 1](|classes|MarkdownFile/examples/WriteFrontmatter_test_1.F90)
+! - [test 2](|classes|MarkdownFile/examples/WriteFrontmatter_test_2.F90)
+!   with missing separators and blanks around them
 !
 ! See also: [[MarkdownFile_:WriteH1]]
 
@@ -111,7 +149,11 @@ END INTERFACE
 ! summary: Writes a level 1 heading to a Markdown file
 !
 ! Writes the line `# val` to the file.
-! The method also writes a blank line before and after the heading.
+! The method also writes an empty line before and after the heading.
+! It skips the first one directly after another heading or code block.
+!
+! Changes:
+!   - 2026-12-15: Separator lines are empty and are not repeated
 !
 ! Examples
 !
@@ -137,11 +179,17 @@ END INTERFACE
 ! summary: Writes a level 2 heading to a Markdown file
 !
 ! Writes the line `## val` to the file.
-! The method also writes a blank line before and after the heading.
+! The method also writes an empty line before and after the heading.
+! It skips the first one directly after another heading or code block.
+!
+! Changes:
+!   - 2026-12-15: Separator lines are empty and are not repeated
 !
 ! Examples
 !
 ! - [test 1](|classes|MarkdownFile/examples/WriteH2_test_1.F90)
+! - [test 2](|classes|MarkdownFile/examples/WriteH2_test_2.F90)
+!   with other headings, code blocks and lists
 !
 ! See also: [[MarkdownFile_:WriteH1]]
 
@@ -162,8 +210,12 @@ END INTERFACE
 ! date: 2026-02-09
 ! summary: Writes the opening line of a fenced code block
 !
-! Writes a blank line, then the line "```lang" that opens a code block.
+! Writes an empty line, then the line "```lang" that opens a code block.
+! It skips the empty line directly after a heading or another code block.
 ! Close the block with [[MarkdownFile_:EndCodeFence]].
+!
+! Changes:
+!   - 2026-12-15: The separator line is empty and is not repeated
 !
 ! Examples
 !
@@ -188,7 +240,10 @@ END INTERFACE
 ! date: 2026-02-09
 ! summary: Writes the closing line of a fenced code block
 !
-! Writes the line "```" that closes a code block, then a blank line.
+! Writes the line "```" that closes a code block, then an empty line.
+!
+! Changes:
+!   - 2026-12-15: The separator line is empty, it held one space before
 !
 ! Examples
 !
