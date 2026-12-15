@@ -54,20 +54,20 @@ IF (notok) RETURN
 
 CALL obj%REWIND()
 
-DO
+readLoop: DO
 
-  CALL obj%readLine(val=aline, iostat=iostat)
+  CALL obj%ReadLine(val=aline, iostat=iostat)
 
-  IF (obj%IsEOF()) EXIT
+  IF (obj%IsEOF() .OR. iostat .GT. 0) EXIT readLoop
 
   isok = obj%IsValidRecord(aline=aline, ignoreBlank=ignoreBlank, &
                      ignoreComment=ignoreComment, commentSymbol=commentSymbol)
 
   IF (isok) ans = ans + 1
-  
+
   aline = ""
 
-END DO
+END DO readLoop
 
 CALL obj%REWIND()
 
@@ -80,8 +80,9 @@ END PROCEDURE txt_GetTotalRecords
 MODULE PROCEDURE txt_GetTotalData
 TYPE(String) :: aline
 INTEGER(I4B) :: iostat, totalTokens
-LOGICAL(LGT) :: isok, notok
+LOGICAL(LGT) :: isok, notok, ignoreComment0, ignoreBlank0
 TYPE(String), ALLOCATABLE :: tokens(:)
+CHARACTER(:), ALLOCATABLE :: sep0
 
 notok = .NOT. obj%IsInitiated() .OR. .NOT. obj%IsOpen() .OR. &
         .NOT. obj%IsRead()
@@ -90,28 +91,37 @@ ans = 0
 
 IF (notok) RETURN
 
+sep0 = obj%separator
+IF (PRESENT(separator)) sep0 = separator
+
+! Comment and blank lines hold no data, so skip them by default
+ignoreComment0 = .TRUE.
+IF (PRESENT(ignoreComment)) ignoreComment0 = ignoreComment
+ignoreBlank0 = .TRUE.
+IF (PRESENT(ignoreBlank)) ignoreBlank0 = ignoreBlank
+
 CALL obj%REWIND()
 
-DO
+readLoop: DO
 
   CALL obj%ReadLine(val=aline, iostat=iostat)
 
-  IF (obj%IsEOF()) EXIT
+  IF (obj%IsEOF() .OR. iostat .GT. 0) EXIT readLoop
 
   isok = obj%IsValidRecord(aline=aline, &
-                           ignoreBlank=ignoreBlank, &
-                           ignoreComment=ignoreComment, &
+                           ignoreBlank=ignoreBlank0, &
+                           ignoreComment=ignoreComment0, &
                            commentSymbol=commentSymbol)
 
   IF (isok) THEN
-    CALL aline%Split(tokens=tokens, sep=separator)
+    CALL aline%Split(tokens=tokens, sep=sep0)
     totalTokens = SIZE(tokens)
     ans = ans + totalTokens
   END IF
 
   aline = ""
 
-END DO
+END DO readLoop
 
 CALL obj%REWIND()
 
@@ -126,8 +136,9 @@ END PROCEDURE txt_GetTotalData
 MODULE PROCEDURE txt_GetTotalDataBounds
 TYPE(String) :: aline
 INTEGER(I4B) :: iostat, totalTokens
-LOGICAL(LGT) :: isok, notok
+LOGICAL(LGT) :: isok, notok, ignoreComment0, ignoreBlank0
 TYPE(String), ALLOCATABLE :: tokens(:)
+CHARACTER(:), ALLOCATABLE :: sep0
 
 notok = .NOT. obj%IsInitiated() .OR. .NOT. obj%IsOpen() .OR. &
         .NOT. obj%IsRead()
@@ -136,21 +147,30 @@ ans = 0
 
 IF (notok) RETURN
 
+sep0 = obj%separator
+IF (PRESENT(separator)) sep0 = separator
+
+! Comment and blank lines hold no data, so skip them by default
+ignoreComment0 = .TRUE.
+IF (PRESENT(ignoreComment)) ignoreComment0 = ignoreComment
+ignoreBlank0 = .TRUE.
+IF (PRESENT(ignoreBlank)) ignoreBlank0 = ignoreBlank
+
 CALL obj%REWIND()
 
-DO
+readLoop: DO
 
   CALL obj%ReadLine(val=aline, iostat=iostat)
 
-  IF (obj%IsEOF()) EXIT
+  IF (obj%IsEOF() .OR. iostat .GT. 0) EXIT readLoop
 
   isok = obj%IsValidRecord(aline=aline, &
-                           ignoreBlank=ignoreBlank, &
-                           ignoreComment=ignoreComment, &
+                           ignoreBlank=ignoreBlank0, &
+                           ignoreComment=ignoreComment0, &
                            commentSymbol=commentSymbol)
 
   IF (isok) THEN
-    CALL aline%Split(tokens=tokens, sep=separator)
+    CALL aline%Split(tokens=tokens, sep=sep0)
     totalTokens = SIZE(tokens)
     ans(2) = MAX(ans(2), totalTokens)
     ans(1) = ans(1) + 1
@@ -158,7 +178,7 @@ DO
 
   aline = ""
 
-END DO
+END DO readLoop
 
 CALL obj%REWIND()
 

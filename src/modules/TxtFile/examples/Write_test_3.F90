@@ -2,10 +2,10 @@
 ! date: 2026-12-13
 ! summary: Write a matrix to a TxtFile row by row or column by column
 !
-! Write with a rank-2 array and orient="ROW" writes row i of the
-! matrix as line i. With orient="COL" (the default) it writes
-! column j as line j, so the file holds the transpose. Read stores
-! line i in row i, so only orient="ROW" gives back the same matrix.
+! Write with a rank-2 array and orient="ROW" (the default) writes row i
+! of the matrix as line i. With orient="COL" it writes column j as
+! line j, so the file holds the transpose. Read stores line i in row
+! i, so Write and Read with default options give back the same matrix.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -40,12 +40,12 @@ BLOCK
   CALL OK(ALL(readback .EQ. imat), "Write (matrix, ROW): values")
 END BLOCK
 
-! Test 2: integer matrix, default orient writes the transpose
+! Test 2: integer matrix, orient="COL" writes the transpose
 BLOCK
   INTEGER(I4B), ALLOCATABLE :: readback(:, :)
 
   CALL OpenToWrite(obj, fname)
-  CALL obj%WRITE(val=imat)
+  CALL obj%WRITE(val=imat, orient="COL")
   CALL obj%DEALLOCATE()
 
   CALL OpenToRead(obj, fname)
@@ -76,6 +76,25 @@ BLOCK
           "Write (REAL matrix, ROW): shape")
   CALL OK(ALL(ABS(readback - rmat) .LT. 1.0E-10_DFP), &
           "Write (REAL matrix, ROW): values")
+END BLOCK
+
+! Test 4: integer matrix, default orient round-trips with Read
+BLOCK
+  INTEGER(I4B), ALLOCATABLE :: readback(:, :)
+  LOGICAL :: isok
+
+  CALL OpenToWrite(obj, fname)
+  CALL obj%WRITE(val=imat)
+  CALL obj%DEALLOCATE()
+
+  CALL OpenToRead(obj, fname)
+  CALL obj%READ(val=readback)
+  CALL obj%DEALLOCATE(delete=math%yes)
+
+  isok = ALL(SHAPE(readback) .EQ. [2, 3])
+  CALL OK(isok, "Write (matrix, default): shape")
+  IF (isok) isok = ALL(readback .EQ. imat)
+  CALL OK(isok, "Write (matrix, default): values")
 END BLOCK
 
 CONTAINS

@@ -16,9 +16,18 @@
 !
 
 SUBMODULE(TxtFile_Class) ReadMethods
-USE BaseMethod
-USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: IOSTAT_EOR
 USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: IOSTAT_END
+USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: IOSTAT_EOR
+USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: DFP
+USE IntVector_Method, ONLY: ASSIGNMENT(=)
+USE IntVector_Method, ONLY: Initiate
+USE IntVector_Method, ONLY: Reallocate
+USE ReallocateUtility, ONLY: Reallocate
+USE RealVector_Method, ONLY: ASSIGNMENT(=)
+USE RealVector_Method, ONLY: Initiate
+USE RealVector_Method, ONLY: Reallocate
+USE String_Class, ONLY: TRIM
 
 IMPLICIT NONE
 CONTAINS
@@ -29,24 +38,26 @@ CONTAINS
 
 MODULE PROCEDURE txt_Read_Line
 CHARACTER(*), PARAMETER :: myName = 'txt_Read_Line()'
-CHARACTER(maxStrLen) :: buffer
+CHARACTER(maxStrLen) :: buffer, iomsg0
 INTEGER(I4B) :: buffer_size, eioerr, ioerr
 LOGICAL(LGT) :: abool
 
 ioerr = 0
+iomsg0 = ""
 val = ""
 
 abool = obj%IsOpen() .AND. .NOT. obj%IsEOF()
 
 IF (abool) THEN
 
-  DO WHILE (ioerr .NE. IOSTAT_EOR .AND. ioerr .NE. IOSTAT_END)
+  ! Stop at the end of the line, at the end of the file or on an error
+  DO WHILE (ioerr .EQ. 0)
 
     ! Repeatedly read chunks of current input
     ! file line into buffer
 
     READ (UNIT=obj%GetUnitNo(), FMT='(a)', SIZE=buffer_size, &
-          ADVANCE='NO', IOSTAT=ioerr) buffer
+          ADVANCE='NO', IOSTAT=ioerr, IOMSG=iomsg0) buffer
 
     IF (ioerr .EQ. IOSTAT_END) THEN
       ! end of file
@@ -70,12 +81,14 @@ IF (abool) THEN
 
       val = TRIM(val)
 
-    ELSE IF (ioerr .LT. IOSTAT_EOR) THEN
+    ELSE IF (ioerr .GT. 0) THEN
 
       ! Error reading line from input file
+#ifdef DEBUG_VER
       CALL e%RaiseError(modName//'::'//myName//" - "// &
-                        ' - Error reading one line from input file (IOSTAT='// &
+                        'Error reading one line from input file (IOSTAT='// &
                         tostring(ioerr)//')!')
+#endif
 
     ELSE
 
@@ -88,7 +101,7 @@ IF (abool) THEN
 END IF
 
 IF (PRESENT(iostat)) iostat = ioerr
-IF (PRESENT(iomsg)) iomsg = tostring(ioerr)
+IF (PRESENT(iomsg)) iomsg = iomsg0
 END PROCEDURE txt_Read_Line
 
 !----------------------------------------------------------------------------
@@ -114,11 +127,11 @@ abool = obj%IsOpen() .AND. .NOT. obj%IsEOF()
 
 IF (abool) THEN
 
-  DO
+  readLoop: DO
 
     CALL obj%ReadLine(val=aline, iostat=ioerr, iomsg=iomsg)
 
-    IF (obj%IsEOF()) EXIT
+    IF (obj%IsEOF() .OR. ioerr .GT. 0) EXIT readLoop
 
     isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment, &
                              ignoreBlank=ignoreBlank, &
@@ -129,17 +142,19 @@ IF (abool) THEN
       val(jj) = aline
     END IF
 
-  END DO
+  END DO readLoop
 
   aline = ""
 
 END IF
 
-IF (ioerr .LT. IOSTAT_EOR) THEN
+#ifdef DEBUG_VER
+IF (ioerr .GT. 0) THEN
   CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'Error reading a scalar from the file (IOSTAT='// &
-                    tostring(iostat)//')!')
+                    'Error reading lines from the file (IOSTAT='// &
+                    tostring(ioerr)//')!')
 END IF
+#endif
 
 IF (PRESENT(iostat)) iostat = ioerr
 
@@ -161,9 +176,10 @@ END PROCEDURE txt_Read_Char
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_Read_boolean
-CHARACTER(*), PARAMETER :: myName = "txt_Read_Int8"
+CHARACTER(*), PARAMETER :: myName = "txt_Read_boolean"
 LOGICAL(LGT) :: val_kind
 #include "./include/Read_Scalar.F90"
+IF (PRESENT(iostat)) iostat = ioerr
 END PROCEDURE txt_Read_boolean
 
 !----------------------------------------------------------------------------
@@ -174,6 +190,7 @@ MODULE PROCEDURE txt_Read_Int8
 CHARACTER(*), PARAMETER :: myName = "txt_Read_Int8"
 INTEGER(INT8) :: val_kind
 #include "./include/Read_Scalar.F90"
+IF (PRESENT(iostat)) iostat = ioerr
 END PROCEDURE txt_Read_Int8
 
 !----------------------------------------------------------------------------
@@ -184,6 +201,7 @@ MODULE PROCEDURE txt_Read_Int16
 CHARACTER(*), PARAMETER :: myName = "txt_Read_Int16"
 INTEGER(INT16) :: val_kind
 #include "./include/Read_Scalar.F90"
+IF (PRESENT(iostat)) iostat = ioerr
 END PROCEDURE txt_Read_Int16
 
 !----------------------------------------------------------------------------
@@ -194,6 +212,7 @@ MODULE PROCEDURE txt_Read_Int32
 CHARACTER(*), PARAMETER :: myName = "txt_Read_Int32"
 INTEGER(INT32) :: val_kind
 #include "./include/Read_Scalar.F90"
+iostat = ioerr
 END PROCEDURE txt_Read_Int32
 
 !----------------------------------------------------------------------------
@@ -204,6 +223,7 @@ MODULE PROCEDURE txt_Read_Int64
 CHARACTER(*), PARAMETER :: myName = "txt_Read_Int64"
 INTEGER(INT64) :: val_kind
 #include "./include/Read_Scalar.F90"
+iostat = ioerr
 END PROCEDURE txt_Read_Int64
 
 !----------------------------------------------------------------------------
@@ -214,6 +234,7 @@ MODULE PROCEDURE txt_Read_Real32
 CHARACTER(*), PARAMETER :: myName = "txt_Read_Real32"
 REAL(REAL32) :: val_kind
 #include "./include/Read_Scalar.F90"
+IF (PRESENT(iostat)) iostat = ioerr
 END PROCEDURE txt_Read_Real32
 
 !----------------------------------------------------------------------------
@@ -224,6 +245,7 @@ MODULE PROCEDURE txt_Read_Real64
 CHARACTER(*), PARAMETER :: myName = "txt_Read_Real64"
 REAL(REAL64) :: val_kind
 #include "./include/Read_Scalar.F90"
+IF (PRESENT(iostat)) iostat = ioerr
 END PROCEDURE txt_Read_Real64
 
 !----------------------------------------------------------------------------
@@ -243,7 +265,6 @@ END PROCEDURE txt_Read_vec_boolean
 MODULE PROCEDURE txt_Read_vec_Int8
 CHARACTER(*), PARAMETER :: myName = "txt_Read_vec_Int8"
 INTEGER(INT8) :: val_kind
-TYPE(IntVector_), ALLOCATABLE :: vals(:)
 #include "./include/Read_Vector.F90"
 END PROCEDURE txt_Read_vec_Int8
 

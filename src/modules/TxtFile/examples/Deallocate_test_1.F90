@@ -9,11 +9,13 @@
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: I4B
 USE Test_Method, ONLY: OK
 USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: outfile = "./Deallocate_test_1_out.txt"
+INTEGER(I4B), PARAMETER :: echounit = 99
 TYPE(TxtFile_) :: obj
 
 CALL e%SetQuietMode(math%yes)
@@ -25,8 +27,10 @@ BLOCK
   CALL obj%Initiate(filename=outfile, status="REPLACE", action="WRITE")
   CALL obj%OPEN()
   CALL obj%SetEchoStat(math%yes)
-  CALL obj%SetEchoUnit(99)
+  OPEN (UNIT=echounit, STATUS="SCRATCH", ACTION="READWRITE")
+  CALL obj%SetEchoUnit(echounit)
   CALL obj%DEALLOCATE()
+  CLOSE (echounit)
 
   CALL OK(.NOT. obj%IsOpen(), "Deallocate: not IsOpen")
   CALL OK(.NOT. obj%IsInitiated(), "Deallocate: not IsInitiated")

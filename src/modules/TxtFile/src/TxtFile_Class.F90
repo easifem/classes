@@ -19,11 +19,19 @@
 ! summary: module for I/O defines the derived type for a Fortran File object.
 
 MODULE TxtFile_Class
-USE BaseType
+USE BaseType, ONLY: IntVector_
+USE BaseType, ONLY: RealVector_
 USE ExceptionHandler_Class, ONLY: e
-USE FortranFile_Class
-USE GlobalData
-USE String_Class
+USE FortranFile_Class, ONLY: FortranFile_
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: INT16
+USE GlobalData, ONLY: INT32
+USE GlobalData, ONLY: INT64
+USE GlobalData, ONLY: INT8
+USE GlobalData, ONLY: LGT
+USE GlobalData, ONLY: REAL32
+USE GlobalData, ONLY: REAL64
+USE String_Class, ONLY: String
 IMPLICIT NONE
 PRIVATE
 CHARACTER(*), PARAMETER :: modName = 'TxtFile_Class'
@@ -198,7 +206,7 @@ TYPE(TxtFile_), PARAMETER :: TypeTxtFile = TxtFile_()
 TYPE :: TxtFilePointer_
   CLASS(TxtFile_), POINTER :: ptr => NULL()
   !! Pointer to the text file. It is null by default.
-END TYPE
+END TYPE TxtFilePointer_
 
 !----------------------------------------------------------------------------
 !                                               Initiate@ConstructorMethods
@@ -215,9 +223,18 @@ END TYPE
 ! The routine ignores the arguments `access`, `form`, `pad`, `position`
 ! and `recl`. They stay in the interface for compatibility.
 !
+! The write routines use `separator`. The read routines use `comment`
+! and `separator` as default values of their own arguments.
+!
+! Changes:
+!
+! - 2026-12-15: the read routines use `comment` and `separator`
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Initiate_test_1.F90)
+! - [test 2](|classes|TxtFile/examples/Initiate_test_2.F90)
+!   with a separator and a comment symbol
 !
 ! See also: [[txt_Deallocate]]
 
@@ -246,9 +263,9 @@ INTERFACE TxtFileInitiate
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: recl
     !! ignored
     CHARACTER(*), OPTIONAL, INTENT(IN) :: comment
-    !! comment symbol of the file
+    !! comment symbol of the file. Default is `"#"`.
     CHARACTER(*), OPTIONAL, INTENT(IN) :: separator
-    !! separator between data items
+    !! separator between data items, one character. Default is a space.
     CHARACTER(*), OPTIONAL, INTENT(IN) :: delimiter
     !! delimiter of character data
   END SUBROUTINE txt_Initiate
@@ -320,7 +337,12 @@ END INTERFACE
 !    after any leading spaces.
 ! 3. Any other line is valid.
 !
-! The default comment symbol is `"#"`.
+! The default comment symbol is the one given to `Initiate`.
+! Without it, the symbol is `"#"`.
+!
+! Changes:
+!
+! - 2026-12-15: uses the comment symbol given to `Initiate`
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the line is a valid record
@@ -341,7 +363,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, blank lines are not valid. Default is false.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     LOGICAL(LGT) :: ans
     !! true if the line is a valid record
   END FUNCTION txt_IsValidRecord
@@ -382,13 +404,25 @@ END INTERFACE
 ! date: 2022-07-19
 ! summary: Sets the unit that receives the echoed lines
 !
-! The unit number must be positive.
-! It must not be `stdout` or `stderr`.
-! Otherwise, the routine raises an error and leaves the unit unchanged.
+! Open the unit before you call this routine.
+! A unit from `OPEN(NEWUNIT=)` is valid, although its number is negative.
+! The unit must not be `stdout` or `stderr`.
+! The value -1 means there is no echo unit.
+!
+! @note
+! Only debug builds check the unit. For a wrong unit, they raise an error
+! and leave the echo unit unchanged.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-15: accepts any open unit, checks the unit in debug builds only
 !
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/SetEchoUnit_test_1.F90)
+! - [test 2](|classes|TxtFile/examples/SetEchoUnit_test_2.F90)
+!   with a unit from `OPEN(NEWUNIT=)`
 !
 ! See also: [[txt_GetEchoUnit]], [[txt_SetEchoStat]]
 
@@ -397,7 +431,7 @@ INTERFACE
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     INTEGER(I4B), INTENT(IN) :: unitno
-    !! unit number of the echo, greater than 0
+    !! unit number of the echo: an open unit, or -1 for no echo unit
   END SUBROUTINE txt_SetEchoUnit
 END INTERFACE
 
@@ -459,7 +493,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, blank lines are not counted. Default is false.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     INTEGER(I4B) :: ans
     !! number of valid records
   END FUNCTION txt_GetTotalRecords
@@ -480,12 +514,17 @@ END INTERFACE
 ! The result is 0 if the file is not initiated, not open or not
 ! opened for reading.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Returns:
 !   ans : INTEGER(I4B) - number of data values
 !
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/GetTotalData_test_1.F90)
+! - [default options](|classes|TxtFile/examples/Read_test_6.F90)
 !
 ! See also: [[txt_GetTotalRecords]], [[txt_GetTotalDataBounds]]
 
@@ -495,13 +534,14 @@ INTERFACE
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
     INTEGER(I4B) :: ans
     !! number of data values
   END FUNCTION txt_GetTotalData
@@ -524,6 +564,10 @@ END INTERFACE
 ! The result is `[0, 0]` if the file is not initiated, not open or not
 ! opened for reading.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Returns:
 !   ans : INTEGER(I4B), size 2 - number of valid records, then most
 !   values in one record
@@ -531,6 +575,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/GetTotalDataBounds_test_1.F90)
+! - [default options](|classes|TxtFile/examples/Read_test_6.F90)
 !
 ! See also: [[txt_GetTotalRecords]], [[txt_GetTotalData]]
 
@@ -540,13 +585,14 @@ INTERFACE
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
     INTEGER(I4B) :: ans(2)
     !! number of valid records and largest number of values in a record
   END FUNCTION txt_GetTotalDataBounds
@@ -594,37 +640,34 @@ END INTERFACE
 ! the object.
 ! If the echo is on, the routine also writes the line to the echo unit.
 !
-! @note
-! The routine ignores `ignoreComment`, `ignoreBlank`, `commentSymbol`
-! and `separator`. They match the other read routines.
-! @endnote
+! If the read fails, the routine stops and returns a positive `iostat`.
+! In debug mode it also raises an error.
+!
+! Changes:
+!
+! - 2026-12-15: removed the unused arguments `ignoreComment`,
+!   `ignoreBlank`, `commentSymbol` and `separator`
+! - 2026-12-15: a read error ends the routine, it no longer loops forever
+! - 2026-12-15: `iomsg` returns the I/O message, not the status code
 !
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/ReadLine_test_1.F90)
+! - [test 2](|classes|TxtFile/examples/ReadLine_test_2.F90)
+!   with a read error
 !
 ! See also: [[txt_Read_Lines]], [[txt_SetEchoStat]]
 
 INTERFACE
-  MODULE SUBROUTINE txt_Read_Line(obj, val, iostat, iomsg, &
-                                  ignoreComment, ignoreBlank, &
-                                  commentSymbol, separator)
+  MODULE SUBROUTINE txt_Read_Line(obj, val, iostat, iomsg)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     TYPE(String), INTENT(OUT) :: val
     !! the line from the file
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
-    !! I/O status code of the last read
+    !! I/O status code of the last read, positive if the read failed
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! not used
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! not used
-    CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! not used
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
+    !! the I/O message, set if `iostat` is not zero
   END SUBROUTINE txt_Read_Line
 END INTERFACE
 
@@ -643,20 +686,24 @@ END INTERFACE
 ! It reads from the current position of the file and does not
 ! rewind it. Call `REWIND` first to read the whole file.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
+! If a read fails, the routine stops and returns a positive `iostat`.
+! In debug mode it also raises an error.
+!
+! Changes:
+!
+! - 2026-12-15: removed the unused argument `separator`
 !
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/ReadLines_test_1.F90)
+! - [read error](|classes|TxtFile/examples/ReadLine_test_2.F90)
 !
 ! See also: [[txt_Read_Line]], [[txt_GetTotalRecords]]
 
 INTERFACE
   MODULE SUBROUTINE txt_Read_Lines(obj, val, iostat, iomsg, &
                                    ignoreComment, ignoreBlank, &
-                                   commentSymbol, separator)
+                                   commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     TYPE(String), ALLOCATABLE, INTENT(INOUT) :: val(:)
@@ -664,15 +711,13 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last read
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
     !! If true, the routine skips comment lines. Default is false.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
+    !! Symbol that starts a comment. Default is `obj%comment`.
   END SUBROUTINE txt_Read_Lines
 END INTERFACE
 
@@ -688,10 +733,10 @@ END INTERFACE
 ! It returns the line as it is, including comment and blank lines.
 ! The routine cuts a line longer than `LEN(val)`.
 !
-! @note
-! The routine ignores `ignoreComment`, `ignoreBlank`, `commentSymbol`
-! and `separator`.
-! @endnote
+! Changes:
+!
+! - 2026-12-15: removed the unused arguments `ignoreComment`,
+!   `ignoreBlank`, `commentSymbol` and `separator`
 !
 ! Examples
 !
@@ -700,9 +745,7 @@ END INTERFACE
 ! See also: [[txt_Read_Line]]
 
 INTERFACE
-  MODULE SUBROUTINE txt_Read_Char(obj, val, iostat, iomsg, &
-                                  ignoreComment, ignoreBlank, &
-                                  commentSymbol, separator)
+  MODULE SUBROUTINE txt_Read_Char(obj, val, iostat, iomsg)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     CHARACTER(*), INTENT(OUT) :: val
@@ -710,15 +753,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last read
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! not used
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! not used
-    CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! not used
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
+    !! the I/O message, set if `iostat` is not zero
   END SUBROUTINE txt_Read_Char
 END INTERFACE
 
@@ -739,36 +774,37 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
+! Changes:
+!
+! - 2026-12-15: removed the unused argument `separator`
+! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
+! - [test 5](|classes|TxtFile/examples/Read_test_5.F90)
+!   without `iostat`
 !
 ! See also: [[txt_Read_Int32]], [[txt_Read_Line]]
 
 INTERFACE
   MODULE SUBROUTINE txt_Read_boolean(obj, val, iostat, iomsg, &
                                      ignoreComment, ignoreBlank, &
-                                     commentSymbol, separator)
+                                     commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     LOGICAL(LGT), INTENT(INOUT) :: val
     !! the value from the file
-    INTEGER(I4B), INTENT(OUT) :: iostat
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
+    !! Symbol that starts a comment. Default is `obj%comment`.
   END SUBROUTINE txt_Read_boolean
 END INTERFACE
 
@@ -789,9 +825,10 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
+! Changes:
+!
+! - 2026-12-15: removed the unused argument `separator`
+! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
 !
@@ -802,23 +839,21 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE txt_Read_Int8(obj, val, iostat, iomsg, &
                                   ignoreComment, ignoreBlank, &
-                                  commentSymbol, separator)
+                                  commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     INTEGER(INT8), INTENT(INOUT) :: val
     !! the value from the file
-    INTEGER(I4B), INTENT(OUT) :: iostat
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
+    !! Symbol that starts a comment. Default is `obj%comment`.
   END SUBROUTINE txt_Read_Int8
 END INTERFACE
 
@@ -839,36 +874,36 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
+! Changes:
+!
+! - 2026-12-15: removed the unused argument `separator`
+! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
 !
-! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
+! - [test 5](|classes|TxtFile/examples/Read_test_5.F90)
+!   without `iostat`
 !
 ! See also: [[txt_Read_Int8]], [[txt_Read_Int32]], [[txt_Read_Line]]
 
 INTERFACE
   MODULE SUBROUTINE txt_Read_Int16(obj, val, iostat, iomsg, &
                                    ignoreComment, ignoreBlank, &
-                                   commentSymbol, separator)
+                                   commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     INTEGER(INT16), INTENT(INOUT) :: val
     !! the value from the file
-    INTEGER(I4B), INTENT(OUT) :: iostat
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
+    !! Symbol that starts a comment. Default is `obj%comment`.
   END SUBROUTINE txt_Read_Int16
 END INTERFACE
 
@@ -890,35 +925,42 @@ END INTERFACE
 ! value.
 !
 ! @note
-! The routine ignores `separator`.
+! `iostat` is not optional here. Child types extend the generic `Read`
+! with a routine that takes one optional integer. The two routines would
+! be ambiguous.
 ! @endnote
+!
+! Changes:
+!
+! - 2026-12-15: removed the unused argument `separator`
+! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
+! - [test 6](|classes|TxtFile/examples/Read_test_6.F90)
+!   with default options
 !
 ! See also: [[txt_Read_Int8]], [[txt_Read_Int16]], [[txt_Read_Line]]
 
 INTERFACE
   MODULE SUBROUTINE txt_Read_Int32(obj, val, iostat, iomsg, &
                                    ignoreComment, ignoreBlank, &
-                                   commentSymbol, separator)
+                                   commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     INTEGER(INT32), INTENT(INOUT) :: val
     !! the value from the file
     INTEGER(I4B), INTENT(OUT) :: iostat
-    !! I/O status code of the last line read
+    !! I/O status code of the last line read, not optional
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
+    !! Symbol that starts a comment. Default is `obj%comment`.
   END SUBROUTINE txt_Read_Int32
 END INTERFACE
 
@@ -940,8 +982,14 @@ END INTERFACE
 ! value.
 !
 ! @note
-! The routine ignores `separator`.
+! `iostat` is not optional here, for the reason given in
+! [[txt_Read_Int32]].
 ! @endnote
+!
+! Changes:
+!
+! - 2026-12-15: removed the unused argument `separator`
+! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
 !
@@ -952,23 +1000,21 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE txt_Read_Int64(obj, val, iostat, iomsg, &
                                    ignoreComment, ignoreBlank, &
-                                   commentSymbol, separator)
+                                   commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     INTEGER(INT64), INTENT(INOUT) :: val
     !! the value from the file
     INTEGER(I4B), INTENT(OUT) :: iostat
-    !! I/O status code of the last line read
+    !! I/O status code of the last line read, not optional
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
+    !! Symbol that starts a comment. Default is `obj%comment`.
   END SUBROUTINE txt_Read_Int64
 END INTERFACE
 
@@ -989,9 +1035,10 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
+! Changes:
+!
+! - 2026-12-15: removed the unused argument `separator`
+! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
 !
@@ -1002,7 +1049,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE txt_Read_Real32(obj, val, iostat, iomsg, &
                                     ignoreComment, ignoreBlank, &
-                                    commentSymbol, separator)
+                                    commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     REAL(REAL32), INTENT(INOUT) :: val
@@ -1010,15 +1057,13 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
+    !! Symbol that starts a comment. Default is `obj%comment`.
   END SUBROUTINE txt_Read_Real32
 END INTERFACE
 
@@ -1039,20 +1084,23 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
-! @note
-! The routine ignores `separator`.
-! @endnote
+! Changes:
+!
+! - 2026-12-15: removed the unused argument `separator`
+! - 2026-12-15: skips comment and blank lines by default
 !
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
+! - [test 5](|classes|TxtFile/examples/Read_test_5.F90)
+!   without `iostat`
 !
 ! See also: [[txt_Read_Real32]], [[txt_Read_Line]]
 
 INTERFACE
   MODULE SUBROUTINE txt_Read_Real64(obj, val, iostat, iomsg, &
                                     ignoreComment, ignoreBlank, &
-                                    commentSymbol, separator)
+                                    commentSymbol)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     REAL(REAL64), INTENT(INOUT) :: val
@@ -1060,15 +1108,13 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! not used
+    !! Symbol that starts a comment. Default is `obj%comment`.
   END SUBROUTINE txt_Read_Real64
 END INTERFACE
 
@@ -1089,9 +1135,15 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! initiates `val` with that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 3](|classes|TxtFile/examples/Read_test_3.F90)
+! - [test 6](|classes|TxtFile/examples/Read_test_6.F90)
+!   with default options
 !
 ! See also: [[txt_Read_RealVector]], [[txt_GetTotalData]]
 
@@ -1106,15 +1158,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_IntVector
 END INTERFACE
 
@@ -1135,6 +1188,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! initiates `val` with that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 3](|classes|TxtFile/examples/Read_test_3.F90)
@@ -1152,15 +1209,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_RealVector
 END INTERFACE
 
@@ -1181,6 +1239,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 2](|classes|TxtFile/examples/Read_test_2.F90)
@@ -1198,15 +1260,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_boolean
 END INTERFACE
 
@@ -1227,6 +1290,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 2](|classes|TxtFile/examples/Read_test_2.F90)
@@ -1244,15 +1311,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_Int8
 END INTERFACE
 
@@ -1273,6 +1341,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 2](|classes|TxtFile/examples/Read_test_2.F90)
@@ -1290,15 +1362,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_Int16
 END INTERFACE
 
@@ -1319,9 +1392,15 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 2](|classes|TxtFile/examples/Read_test_2.F90)
+! - [test 6](|classes|TxtFile/examples/Read_test_6.F90)
+!   with default options
 !
 ! See also: [[txt_Read_Int32]], [[txt_GetTotalData]]
 
@@ -1336,15 +1415,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_Int32
 END INTERFACE
 
@@ -1365,6 +1445,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 2](|classes|TxtFile/examples/Read_test_2.F90)
@@ -1382,15 +1466,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_Int64
 END INTERFACE
 
@@ -1411,6 +1496,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! See also: [[txt_Read_Real32]], [[txt_GetTotalData]]
 
 INTERFACE
@@ -1424,15 +1513,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_Real32
 END INTERFACE
 
@@ -1453,6 +1543,10 @@ END INTERFACE
 ! The routine first counts the values in the file. It then
 ! reallocates `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 2](|classes|TxtFile/examples/Read_test_2.F90)
@@ -1470,15 +1564,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_Real64
 END INTERFACE
 
@@ -1499,9 +1594,15 @@ END INTERFACE
 ! The routine first counts the valid records. It then reallocates
 ! `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 3](|classes|TxtFile/examples/Read_test_3.F90)
+! - [test 6](|classes|TxtFile/examples/Read_test_6.F90)
+!   with default options
 !
 ! See also: [[txt_Read_IntVector]], [[txt_GetTotalRecords]]
 
@@ -1516,15 +1617,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_IntVector
 END INTERFACE
 
@@ -1545,6 +1647,10 @@ END INTERFACE
 ! The routine first counts the valid records. It then reallocates
 ! `val` to that size, so `val` loses its old content.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 3](|classes|TxtFile/examples/Read_test_3.F90)
@@ -1562,15 +1668,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_RealVector
 END INTERFACE
 
@@ -1594,6 +1701,10 @@ END INTERFACE
 ! A record with fewer values fills the first entries of its row.
 ! The remaining entries of that row are zero.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! See also: [[txt_Read_Int8]], [[txt_GetTotalDataBounds]]
 
 INTERFACE
@@ -1607,15 +1718,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_mat_Int8
 END INTERFACE
 
@@ -1639,6 +1751,10 @@ END INTERFACE
 ! A record with fewer values fills the first entries of its row.
 ! The remaining entries of that row are zero.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! See also: [[txt_Read_Int16]], [[txt_GetTotalDataBounds]]
 
 INTERFACE
@@ -1652,15 +1768,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_mat_Int16
 END INTERFACE
 
@@ -1684,9 +1801,15 @@ END INTERFACE
 ! A record with fewer values fills the first entries of its row.
 ! The remaining entries of that row are zero.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 4](|classes|TxtFile/examples/Read_test_4.F90)
+! - [test 6](|classes|TxtFile/examples/Read_test_6.F90)
+!   with default options
 !
 ! See also: [[txt_Read_Int32]], [[txt_GetTotalDataBounds]]
 
@@ -1701,15 +1824,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_mat_Int32
 END INTERFACE
 
@@ -1733,6 +1857,10 @@ END INTERFACE
 ! A record with fewer values fills the first entries of its row.
 ! The remaining entries of that row are zero.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! See also: [[txt_Read_Int64]], [[txt_GetTotalDataBounds]]
 
 INTERFACE
@@ -1746,15 +1874,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_mat_Int64
 END INTERFACE
 
@@ -1778,6 +1907,10 @@ END INTERFACE
 ! A record with fewer values fills the first entries of its row.
 ! The remaining entries of that row are zero.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! See also: [[txt_Read_Real32]], [[txt_GetTotalDataBounds]]
 
 INTERFACE
@@ -1791,15 +1924,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_mat_Real32
 END INTERFACE
 
@@ -1823,6 +1957,10 @@ END INTERFACE
 ! A record with fewer values fills the first entries of its row.
 ! The remaining entries of that row are zero.
 !
+! Changes:
+!
+! - 2026-12-15: skips comment and blank lines by default
+!
 ! Examples
 !
 ! - [test 4](|classes|TxtFile/examples/Read_test_4.F90)
@@ -1840,15 +1978,16 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last line read
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
-    !! If true, the routine skips comment lines. Default is false.
+    !! If true, the routine skips comment lines. Default is true.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
-    !! If true, the routine skips blank lines. Default is false.
+    !! If true, the routine skips blank lines. Default is true.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_mat_Real64
 END INTERFACE
 
@@ -1865,20 +2004,28 @@ END INTERFACE
 ! to `outfile`. It ignores all other text.
 !
 ! A code block starts and ends with a line that begins with three
-! backticks. The opening line must contain the name `lang`. The routine
-! skips blocks of other languages.
+! backticks, after any leading spaces. The opening line must contain
+! the name `lang`. The routine skips blocks of other languages.
 !
-! Each opening line gives one empty line in `outfile`. The routine does
-! not write the closing line. It also drops empty lines inside a block.
+! The routine writes every line inside a block, also the empty lines.
+! It does not write the opening line and the closing line.
 !
 ! @note
 ! `obj` must be open with read access. `outfile` must be open with
 ! write access. Otherwise the routine raises an error.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-15: keeps the empty lines of a block
+! - 2026-12-15: adds no empty line for the opening line
+! - 2026-12-15: accepts spaces before the backticks
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/ConvertMarkdownToSource_test_1.F90)
+! - [test 2](|classes|TxtFile/examples/ConvertMarkdownToSource_test_2.F90)
+!   with empty lines and an indented block
 
 INTERFACE
   MODULE SUBROUTINE txt_ConvertMarkdownToSource(obj, outfile, lang)
@@ -1935,7 +2082,12 @@ END INTERFACE
 !
 ! If `advance` is `"YES"` or absent, the routine ends the line after
 ! `val`. Any other value of `advance` leaves the line open. The routine
-! then writes the separator of the file after `val`.
+! then writes the separator of the file after `val`. The default
+! separator is a space.
+!
+! Changes:
+!
+! - 2026-12-15: a space separator is also written after `val`
 !
 ! This routine is also available through the generic name
 ! `TxtFileWrite` and the binding `WriteLine`.
@@ -1960,7 +2112,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_Line
@@ -2003,7 +2155,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the last write
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_Lines
@@ -2046,7 +2198,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
   END SUBROUTINE txt_Write_Char
@@ -2078,7 +2230,7 @@ END INTERFACE TxtFileWrite
 ! `val`. Any other value leaves the line open and writes the separator
 ! of the file after `val`.
 !
-! The array routines use the first letter of `orient`, in any case.
+! The rank-1 routines use the first letter of `orient`, in any case.
 ! With `"ROW"` they write all values on one line, split by the
 ! separator of the file. With `"COL"` or `"TRANSPOSE"` they write one
 ! value for each line. The default is `"COL"`. Any other `orient`
@@ -2087,8 +2239,11 @@ END INTERFACE TxtFileWrite
 ! `txt_Write_IntVector` and `txt_Write_RealVector` pass `orient` on
 ! to the array routine. They write nothing if `val` is not initiated.
 !
-! `txt_Write_vec_IntVector` and `txt_Write_vec_RealVector` ignore
-! `orient`. They write element `val(i)` as row `i`.
+! `txt_Write_vec_IntVector` and `txt_Write_vec_RealVector` have no
+! `orient` argument. They write element `val(i)` as row `i`.
+!
+! The routines for `IntVector_` write the first `tsize` values. They
+! do not write the unused part of the storage.
 !
 ! All routines are also available through the generic name
 ! `TxtFileWrite`. The bindings for the scalars are `WriteInt8`,
@@ -2104,17 +2259,22 @@ END INTERFACE TxtFileWrite
 ! The matrix routines write each line with the separator of the file
 ! between the values. With `"ROW"` they write row `i` of `val` as line
 ! `i`. With `"COL"` or `"TRANSPOSE"` they write column `j` as line `j`;
-! the file then holds the transpose. The `advance` argument applies to
-! every line.
+! the file then holds the transpose. The default is `"ROW"`, so `Read`
+! gives back the same matrix. The `advance` argument applies to every
+! line.
 !
 ! @note
 ! `obj` must be open with write access. Otherwise the routine raises an
 ! error.
 ! @endnote
 !
-! @note
-! The scalar routines ignore `orient`.
-! @endnote
+! Changes:
+!
+! - 2026-12-15: removed the unused argument `orient` from the routines
+!   for scalars and for arrays of vector objects
+! - 2026-12-15: the routines for `IntVector_` skip the unused storage
+! - 2026-12-15: the default `orient` of the matrix routines is `"ROW"`;
+!   it was `"COL"`
 !
 ! Examples
 !
@@ -2124,12 +2284,15 @@ END INTERFACE TxtFileWrite
 !   with vectors, vector objects and arrays of vector objects
 ! - [test 3](|classes|TxtFile/examples/Write_test_3.F90)
 !   with matrices, written by rows and by columns
+! - [test 4](|classes|TxtFile/examples/Write_test_4.F90)
+!   with several scalars on one line
+! - [test 5](|classes|TxtFile/examples/Write_test_5.F90)
+!   with `IntVector_` objects that have unused storage
 !
 ! See also: [[txt_Write_Line]]
 
 INTERFACE TxtFileWrite
-  MODULE SUBROUTINE txt_Write_Int8(obj, val, iostat, iomsg, &
-                                   advance, orient)
+  MODULE SUBROUTINE txt_Write_Int8(obj, val, iostat, iomsg, advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     INTEGER(INT8), INTENT(IN) :: val
@@ -2137,15 +2300,12 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used for a scalar
   END SUBROUTINE txt_Write_Int8
 
-  MODULE SUBROUTINE txt_Write_Int16(obj, val, iostat, iomsg, &
-                                    advance, orient)
+  MODULE SUBROUTINE txt_Write_Int16(obj, val, iostat, iomsg, advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     INTEGER(INT16), INTENT(IN) :: val
@@ -2153,15 +2313,12 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used for a scalar
   END SUBROUTINE txt_Write_Int16
 
-  MODULE SUBROUTINE txt_Write_Int32(obj, val, iostat, iomsg, &
-                                    advance, orient)
+  MODULE SUBROUTINE txt_Write_Int32(obj, val, iostat, iomsg, advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     INTEGER(INT32), INTENT(IN) :: val
@@ -2169,15 +2326,12 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used for a scalar
   END SUBROUTINE txt_Write_Int32
 
-  MODULE SUBROUTINE txt_Write_Int64(obj, val, iostat, iomsg, &
-                                    advance, orient)
+  MODULE SUBROUTINE txt_Write_Int64(obj, val, iostat, iomsg, advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     INTEGER(INT64), INTENT(IN) :: val
@@ -2185,11 +2339,9 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used for a scalar
   END SUBROUTINE txt_Write_Int64
 
   MODULE SUBROUTINE txt_Write_IntVector(obj, val, iostat, iomsg, &
@@ -2201,7 +2353,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2209,8 +2361,7 @@ INTERFACE TxtFileWrite
     !! value for each line. Default is `"COL"`.
   END SUBROUTINE txt_Write_IntVector
 
-  MODULE SUBROUTINE txt_Write_Real32(obj, val, iostat, iomsg, &
-                                     advance, orient)
+  MODULE SUBROUTINE txt_Write_Real32(obj, val, iostat, iomsg, advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     REAL(REAL32), INTENT(IN) :: val
@@ -2218,15 +2369,12 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used for a scalar
   END SUBROUTINE txt_Write_Real32
 
-  MODULE SUBROUTINE txt_Write_Real64(obj, val, iostat, iomsg, &
-                                     advance, orient)
+  MODULE SUBROUTINE txt_Write_Real64(obj, val, iostat, iomsg, advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     REAL(REAL64), INTENT(IN) :: val
@@ -2234,11 +2382,9 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used for a scalar
   END SUBROUTINE txt_Write_Real64
 
   MODULE SUBROUTINE txt_Write_RealVector(obj, val, iostat, iomsg, &
@@ -2250,7 +2396,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2267,7 +2413,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2284,7 +2430,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2301,7 +2447,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2318,7 +2464,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2335,7 +2481,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2352,7 +2498,7 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
@@ -2361,7 +2507,7 @@ INTERFACE TxtFileWrite
   END SUBROUTINE txt_Write_vec_Real64
 
   MODULE SUBROUTINE txt_Write_vec_IntVector(obj, val, iostat, iomsg, &
-                                            advance, orient)
+                                            advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     TYPE(IntVector_), INTENT(IN) :: val(:)
@@ -2369,15 +2515,13 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used; each element goes to its own row
   END SUBROUTINE txt_Write_vec_IntVector
 
   MODULE SUBROUTINE txt_Write_vec_RealVector(obj, val, iostat, iomsg, &
-                                             advance, orient)
+                                             advance)
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object, open for writing
     TYPE(RealVector_), INTENT(IN) :: val(:)
@@ -2385,11 +2529,9 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends the line, `"NO"` keeps it open. Default is `"YES"`.
-    CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
-    !! not used; each element goes to its own row
   END SUBROUTINE txt_Write_vec_RealVector
 
   MODULE SUBROUTINE txt_Write_mat_Int8(obj, val, iostat, iomsg, &
@@ -2401,13 +2543,13 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
     !! `"ROW"` writes row `i` as line `i`.
     !! `"COL"` or `"TRANSPOSE"` writes column `j` as line `j`.
-    !! Default is `"COL"`. Any other value writes nothing.
+    !! Default is `"ROW"`. Any other value writes nothing.
   END SUBROUTINE txt_Write_mat_Int8
 
   MODULE SUBROUTINE txt_Write_mat_Int16(obj, val, iostat, iomsg, &
@@ -2419,13 +2561,13 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
     !! `"ROW"` writes row `i` as line `i`.
     !! `"COL"` or `"TRANSPOSE"` writes column `j` as line `j`.
-    !! Default is `"COL"`. Any other value writes nothing.
+    !! Default is `"ROW"`. Any other value writes nothing.
   END SUBROUTINE txt_Write_mat_Int16
 
   MODULE SUBROUTINE txt_Write_mat_Int32(obj, val, iostat, iomsg, &
@@ -2437,13 +2579,13 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
     !! `"ROW"` writes row `i` as line `i`.
     !! `"COL"` or `"TRANSPOSE"` writes column `j` as line `j`.
-    !! Default is `"COL"`. Any other value writes nothing.
+    !! Default is `"ROW"`. Any other value writes nothing.
   END SUBROUTINE txt_Write_mat_Int32
 
   MODULE SUBROUTINE txt_Write_mat_Int64(obj, val, iostat, iomsg, &
@@ -2455,13 +2597,13 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
     !! `"ROW"` writes row `i` as line `i`.
     !! `"COL"` or `"TRANSPOSE"` writes column `j` as line `j`.
-    !! Default is `"COL"`. Any other value writes nothing.
+    !! Default is `"ROW"`. Any other value writes nothing.
   END SUBROUTINE txt_Write_mat_Int64
 
   MODULE SUBROUTINE txt_Write_mat_Real32(obj, val, iostat, iomsg, &
@@ -2473,13 +2615,13 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
     !! `"ROW"` writes row `i` as line `i`.
     !! `"COL"` or `"TRANSPOSE"` writes column `j` as line `j`.
-    !! Default is `"COL"`. Any other value writes nothing.
+    !! Default is `"ROW"`. Any other value writes nothing.
   END SUBROUTINE txt_Write_mat_Real32
 
   MODULE SUBROUTINE txt_Write_mat_Real64(obj, val, iostat, iomsg, &
@@ -2491,13 +2633,13 @@ INTERFACE TxtFileWrite
     INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
     !! I/O status code of the write
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
-    !! the I/O status code as text
+    !! the I/O message, set if `iostat` is not zero
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: advance
     !! `"YES"` ends each line, `"NO"` keeps it open. Default is `"YES"`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
     !! `"ROW"` writes row `i` as line `i`.
     !! `"COL"` or `"TRANSPOSE"` writes column `j` as line `j`.
-    !! Default is `"COL"`. Any other value writes nothing.
+    !! Default is `"ROW"`. Any other value writes nothing.
   END SUBROUTINE txt_Write_mat_Real64
 
 END INTERFACE TxtFileWrite

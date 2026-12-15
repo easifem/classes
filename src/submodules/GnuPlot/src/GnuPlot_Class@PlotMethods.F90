@@ -78,7 +78,8 @@ ELSE
   CALL obj%pltfile%WRITE(obj%plotCommand(1)%chars(), advance="NO")
   DO ii = 2, maxplot
     IF (doplot(ii)) THEN
-      CALL obj%pltfile%WRITE(" \", advance="YES")
+      ! advance="NO" has already written a space
+      CALL obj%pltfile%WRITE("\", advance="YES")
       CALL obj%pltfile%WRITE(obj%plotCommand(ii)%chars(), advance="NO")
     END IF
   END DO
@@ -520,7 +521,8 @@ CALL Help_WriteDataFile(dataFilePath, x, y)
 IF (append0) THEN
   CALL obj%pltfile%WRITE(obj%plotCommand(obj%addPlotCount)%chars(), &
                          advance="NO")
-  CALL obj%pltfile%WRITE(" \", advance="YES")
+  ! advance="NO" has already written a space
+  CALL obj%pltfile%WRITE("\", advance="YES")
 ELSE
   CALL obj%pltfile%WRITE(obj%plotCommand(obj%addPlotCount)%chars())
 END IF

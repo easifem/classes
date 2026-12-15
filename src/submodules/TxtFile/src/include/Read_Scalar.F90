@@ -16,7 +16,13 @@
 
 INTEGER(I4B) :: ioerr
 TYPE(String) :: aline
-LOGICAL(LGT) :: abool, isok
+LOGICAL(LGT) :: abool, isok, ignoreComment0, ignoreBlank0
+
+! Comment and blank lines hold no data, so skip them by default
+ignoreComment0 = .TRUE.
+IF (PRESENT(ignoreComment)) ignoreComment0 = ignoreComment
+ignoreBlank0 = .TRUE.
+IF (PRESENT(ignoreBlank)) ignoreBlank0 = ignoreBlank
 
 ioerr = 0
 
@@ -24,30 +30,34 @@ abool = obj%IsOpen() .AND. .NOT. obj%IsEOF()
 
 IF (abool) THEN
 
-  DO
+  readLoop: DO
 
     CALL obj%ReadLine(val=aline, iostat=ioerr, iomsg=iomsg)
 
-    IF (obj%IsEOF()) EXIT
+    IF (obj%IsEOF() .OR. ioerr .GT. 0) EXIT readLoop
 
-    isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment, &
-                         ignoreBlank=ignoreBlank, commentSymbol=commentSymbol)
+    isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment0, &
+                             ignoreBlank=ignoreBlank0, &
+                             commentSymbol=commentSymbol)
 
     IF (isok) THEN
       val = aline%To_number(val_kind)
-      EXIT
+      EXIT readLoop
     END IF
-    
-  END DO
-  
+
+  END DO readLoop
+
   aline = ""
- 
+
 END IF
 
-IF (ioerr .LT. IOSTAT_EOR) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-     'Error reading a scalar from the file (IOSTAT='// &
-     tostring(iostat)//')!')
+#ifdef DEBUG_VER
+IF (ioerr .GT. 0) THEN
+  CALL e%RaiseError(modName//'::'//myName//" - "// &
+                    'Error reading a scalar from the file (IOSTAT='// &
+                    tostring(ioerr)//')!')
 END IF
+#endif
 
-iostat = ioerr
+! The caller sets iostat from ioerr, because iostat is not optional in
+! every scalar reader

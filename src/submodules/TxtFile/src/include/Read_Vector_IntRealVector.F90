@@ -16,11 +16,22 @@
 !
 INTEGER(I4B) :: totalRecords, ioerr, jj
 TYPE(String) :: aline
-LOGICAL( LGT ) :: isok, abool
+LOGICAL(LGT) :: isok, abool, ignoreComment0, ignoreBlank0
 TYPE(String), ALLOCATABLE :: tokens(:)
+CHARACTER(:), ALLOCATABLE :: sep0
 
-totalRecords = obj%GetTotalRecords(ignoreComment=ignoreComment, &
-                         ignoreBlank=ignoreBlank, commentSymbol=commentSymbol)
+sep0 = obj%separator
+IF (PRESENT(separator)) sep0 = separator
+
+! Comment and blank lines hold no data, so skip them by default
+ignoreComment0 = .TRUE.
+IF (PRESENT(ignoreComment)) ignoreComment0 = ignoreComment
+ignoreBlank0 = .TRUE.
+IF (PRESENT(ignoreBlank)) ignoreBlank0 = ignoreBlank
+
+totalRecords = obj%GetTotalRecords(ignoreComment=ignoreComment0, &
+                                   ignoreBlank=ignoreBlank0, &
+                                   commentSymbol=commentSymbol)
 
 CALL Reallocate(val, totalRecords)
 
@@ -31,34 +42,37 @@ abool =  obj%IsOpen() .AND. .NOT. obj%IsEOF()
 
 IF (abool) THEN
 
-  DO
+  readLoop: DO
 
     CALL obj%ReadLine(val=aline, iostat=ioerr, iomsg=iomsg)
 
-    IF (obj%IsEOF()) EXIT
+    IF (obj%IsEOF() .OR. ioerr .GT. 0) EXIT readLoop
 
-    isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment, &
-      ignoreBlank=ignoreBlank, commentSymbol=commentSymbol)
+    isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment0, &
+                             ignoreBlank=ignoreBlank0, &
+                             commentSymbol=commentSymbol)
 
     IF (isok) THEN
     
-      CALL aline%Split(tokens=tokens, sep=separator)
+      CALL aline%Split(tokens=tokens, sep=sep0)
       jj = jj + 1
       val(jj) = tokens%to_number(val_kind)
  
     END IF
 
-  END DO
+  END DO readLoop
 
   aline = ""
 
 END IF
 
-IF (ioerr .LT. IOSTAT_EOR) THEN
+#ifdef DEBUG_VER
+IF (ioerr .GT. 0) THEN
   CALL e%RaiseError(modName//'::'//myName//" - "// &
-     'Error reading a scalar from the file (IOSTAT='// &
-     tostring(iostat)//')!')
+                    'Error reading vectors from the file (IOSTAT='// &
+                    tostring(ioerr)//')!')
 END IF
+#endif
 
 IF (PRESENT(iostat)) iostat = ioerr
 IF (ALLOCATED(tokens)) DEALLOCATE (tokens)

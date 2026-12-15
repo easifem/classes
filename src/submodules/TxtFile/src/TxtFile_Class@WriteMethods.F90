@@ -16,7 +16,10 @@
 !
 
 SUBMODULE(TxtFile_Class) WriteMethods
-USE BaseMethod
+USE IntVector_Method, ONLY: IsInitiated
+USE PENF, ONLY: STR
+USE RealVector_Method, ONLY: IsInitiated
+USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 CONTAINS
 
@@ -34,6 +37,7 @@ INTEGER(I4B) :: tagcount
 INTEGER(I4B) :: ii
 LOGICAL(LGT) :: insideCodeBlock
 CHARACTER(len=100) :: iomsg
+CHARACTER(len=3) :: fence
   !!
   !! check
   !!
@@ -72,39 +76,33 @@ outUnit = outfile%getUnitNo()
 insideCodeBlock = .FALSE.
 tagcount = 0
   !!
-DO
+readLoop: DO
     !!
   CALL obj%readLine(val=aline, iostat=iostat, iomsg=iomsg)
     !!
-  IF (obj%isEOF()) EXIT
-    !!
-  IF (aline%LEN_TRIM() .NE. 0) THEN
-      !!
-    IF (aline%slice(1, 3) .EQ. '```') THEN
-        !!
-      tagcount = tagcount + 1
-        !!
-      IF (MOD(tagcount, 2) .EQ. 0) THEN
-        insideCodeBlock = .FALSE.
-      ELSE
-        ii = aline%INDEX(lang0)
-        IF (ii .EQ. 0) THEN
-          insideCodeBlock = .FALSE.
-        ELSE
-          insideCodeBlock = .TRUE.
-          aline = ""
-        END IF
-      END IF
-        !!
+  IF (obj%isEOF() .OR. iostat .GT. 0) EXIT readLoop
+
+  ! First three characters after the leading blanks. The assignment pads
+  ! a short line with blanks.
+  fence = ADJUSTL(aline%chars())
+
+  IF (fence .EQ. '```') THEN
+    ! The fence line itself is not code, so it is not written
+    tagcount = tagcount + 1
+    insideCodeBlock = .FALSE.
+
+    ! An odd tagcount means that this fence opens a block
+    IF (MOD(tagcount, 2) .NE. 0) THEN
+      ii = aline%INDEX(lang0)
+      insideCodeBlock = ii .NE. 0
     END IF
-      !!
-    IF (insideCodeBlock) THEN
-      WRITE (outUnit, "(a)") aline%chars()
-    END IF
-      !!
+
+    CYCLE readLoop
   END IF
-  !
-END DO
+
+  IF (insideCodeBlock) WRITE (outUnit, "(a)") aline%chars()
+
+END DO readLoop
   !!
 END PROCEDURE txt_convertMarkdownToSource
 
@@ -163,8 +161,8 @@ IF (obj%isOpen() .AND. obj%isWrite()) THEN
       & FMT='(A)', &
       & ADVANCE="NO", &
       & IOSTAT=ioerr, &
-      & IOMSG=iomsg) val%chars()//TRIM(obj%separator)
-      !!
+      & IOMSG=iomsg) val%chars()//obj%separator
+      !! no TRIM here, the default separator is a space
   END IF
     !!
   IF (PRESENT(iostat)) iostat = ioerr
@@ -326,8 +324,9 @@ END PROCEDURE txt_write_vec_Int64
 MODULE PROCEDURE txt_write_IntVector
 CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_IntVector"
 IF (isInitiated(val)) THEN
+  ! The storage val%val can be longer than the data
   CALL obj%WRITE( &
-    & val=val%val, &
+    & val=val%val(1:val%tsize), &
     & iostat=iostat, &
     & iomsg=iomsg, &
     & advance=advance, &
@@ -343,8 +342,9 @@ MODULE PROCEDURE txt_write_vec_IntVector
 CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_vec_IntVector"
 INTEGER(I4B) :: ii
 DO ii = 1, SIZE(val)
+  ! The storage val(ii)%val can be longer than the data
   CALL obj%WRITE( &
-    & val=val(ii)%val, &
+    & val=val(ii)%val(1:val(ii)%tsize), &
     & iostat=iostat, &
     & iomsg=iomsg, &
     & advance=advance, &

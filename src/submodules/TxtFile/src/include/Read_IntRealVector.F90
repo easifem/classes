@@ -14,21 +14,27 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-INTEGER(I4B) :: totalData, ii, ioerr, jj, totalTokens, kk
+INTEGER(I4B) :: totalData, ioerr, jj, totalTokens, kk
 TYPE(String) :: aline
-LOGICAL(LGT) :: isok, abool
+LOGICAL(LGT) :: isok, abool, ignoreComment0, ignoreBlank0
 TYPE(String), ALLOCATABLE :: tokens(:)
+CHARACTER(:), ALLOCATABLE :: sep0
 
-totalData = obj%GetTotalData(ignoreComment=ignoreComment, &
-                             ignoreBlank=ignoreBlank, &
+sep0 = obj%separator
+IF (PRESENT(separator)) sep0 = separator
+
+! Comment and blank lines hold no data, so skip them by default
+ignoreComment0 = .TRUE.
+IF (PRESENT(ignoreComment)) ignoreComment0 = ignoreComment
+ignoreBlank0 = .TRUE.
+IF (PRESENT(ignoreBlank)) ignoreBlank0 = ignoreBlank
+
+totalData = obj%GetTotalData(ignoreComment=ignoreComment0, &
+                             ignoreBlank=ignoreBlank0, &
                              commentSymbol=commentSymbol, &
                              separator=separator)
 
-! CALL Reallocate(val, totalData)
 CALL Initiate(obj=val, tsize=totalData)
-
-! Get the pointer to raw data, we will fill it with data from file
-! vals => GetPointer(obj=val)
 
 ioerr = 0
 jj = 0
@@ -41,15 +47,15 @@ IF (abool) THEN
 
     CALL obj%ReadLine(val=aline, iostat=ioerr, iomsg=iomsg)
 
-    IF (obj%IsEOF()) EXIT loop1
+    IF (obj%IsEOF() .OR. ioerr .GT. 0) EXIT loop1
 
-    isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment, &
-                             ignoreBlank=ignoreBlank, &
+    isok = obj%IsValidRecord(aline=aline, ignoreComment=ignoreComment0, &
+                             ignoreBlank=ignoreBlank0, &
                              commentSymbol=commentSymbol)
 
     IF (isok) THEN
 
-      CALL aline%SPLIT(tokens=tokens, sep=separator)
+      CALL aline%SPLIT(tokens=tokens, sep=sep0)
 
       totalTokens = SIZE(tokens)
 
@@ -67,11 +73,13 @@ IF (abool) THEN
 
 END IF
 
-IF (ioerr .LT. IOSTAT_EOR) THEN
+#ifdef DEBUG_VER
+IF (ioerr .GT. 0) THEN
   CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    ' - Error reading a scalar from the file (IOSTAT='// &
-                    tostring(iostat)//')!')
+                    'Error reading a vector from the file (IOSTAT='// &
+                    tostring(ioerr)//')!')
 END IF
+#endif
 
 IF (PRESENT(iostat)) iostat = ioerr
 IF (ALLOCATED(tokens)) DEALLOCATE (tokens)

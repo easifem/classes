@@ -16,8 +16,9 @@
 !
 
 SUBMODULE(TxtFile_Class) SetMethods
-USE ISO_FORTRAN_ENV, ONLY: IOSTAT_EOR, IOSTAT_END
-USE BaseMethod
+USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: stderr
+USE GlobalData, ONLY: stdout
 IMPLICIT NONE
 CONTAINS
 
@@ -34,16 +35,27 @@ END PROCEDURE txt_setEchoStat
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_setEchoUnit
-  CHARACTER(LEN=*), PARAMETER :: myName = 'txt_setEchoUnit'
-  !!
-  IF( (0 .LT. unitno) &
-    & .AND. (unitno .NE. stdout) &
-    & .AND. (unitno .NE. stderr)) THEN
-    obj%echounit = unitno
-  ELSE
-    CALL e%raiseError('Incorrect input to '//modName//'::'// &
-      & myName//' - Illegal value for unit number!')
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = 'txt_setEchoUnit()'
+  LOGICAL :: isok
+
+  ! -1 means no echo unit. Any other unit must be connected; the units
+  ! from OPEN(NEWUNIT=) are negative.
+  isok = unitno .EQ. -1
+  IF (.NOT. isok) THEN
+    INQUIRE (UNIT=unitno, OPENED=isok)
+    isok = isok .AND. (unitno .NE. stdout) .AND. (unitno .NE. stderr)
   END IF
+
+  IF (.NOT. isok) THEN
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      'Illegal unit number '//tostring(unitno)// &
+                      '. It must be open, and not stdout or stderr.')
+    RETURN
+  END IF
+#endif
+
+  obj%echounit = unitno
 END PROCEDURE txt_setEchoUnit
 
 !----------------------------------------------------------------------------

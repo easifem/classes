@@ -35,7 +35,7 @@ TYPE(String) :: aline0
 
 ignoreBlank0 = Input(option=ignoreBlank, default=.FALSE.)
 ignoreComment0 = Input(option=ignoreComment, default=.FALSE.)
-asymb = "#"
+asymb = obj%comment
 
 IF (PRESENT(commentSymbol)) asymb = commentSymbol
 
