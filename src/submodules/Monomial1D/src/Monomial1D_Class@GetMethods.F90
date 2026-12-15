@@ -45,13 +45,11 @@ END PROCEDURE func_EvalVector
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_EvalGradient
-  ! Define internal values
-  IF( obj%degree .LE. 0_I4B ) THEN
-    ans = 0.0_DFP
-  ELSE
-    ans = obj%degree*( x**(obj%degree-1) )
-  END IF
-  !!
+IF (obj%degree .EQ. 0_I4B) THEN
+  ans = 0.0_DFP
+ELSE
+  ans = obj%degree * (x**(obj%degree - 1))
+END IF
 END PROCEDURE func_EvalGradient
 
 !----------------------------------------------------------------------------
@@ -59,7 +57,7 @@ END PROCEDURE func_EvalGradient
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Grad
-  IF( obj%degree .LE. 0_I4B ) THEN
+  IF (obj%degree .EQ. 0_I4B) THEN
     ans = Monomial1D( &
       & degree=0_I4B, &
       & varname=obj%varname%chars())

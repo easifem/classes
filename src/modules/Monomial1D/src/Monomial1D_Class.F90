@@ -309,11 +309,14 @@ END INTERFACE
 ! summary: Evaluates the derivative of the monomial at a scalar point
 !
 ! Returns the derivative $df/dx$ of the monomial at the point `x`.
-! If the degree is zero or negative, the result is 0.
+! If the degree is zero, the result is 0.
+! The degree can be negative, then `x` must not be zero.
 ! The function is elemental, so `x` can be an array.
 !
 ! Changes:
 !   - 2026-12-15: The function is elemental, it was recursive and pure
+!   - 2026-12-15: It returns the derivative for a negative degree, it
+!     returned 0
 !
 ! Formula:
 !   $$ \frac{d}{dx} x^n = n x^{n-1} $$
@@ -321,6 +324,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Monomial1D/examples/EvalGradient_test_1.F90)
+! - [test 2](|classes|Monomial1D/examples/EvalGradient_test_2.F90)
 !
 ! See also: [[Monomial1D_:EvalScalar]], [[Monomial1D_:Grad]]
 
@@ -346,7 +350,7 @@ END INTERFACE
 ! The derivative of $x^n$ is $n x^{n-1}$.
 ! This function returns the monomial $x^{n-1}$ and drops the factor
 ! `n`.
-! If the degree is zero or negative, it returns $x^0$.
+! If the degree is zero, it returns $x^0$.
 ! The result keeps the variable name of `obj`.
 !
 ! Use `obj%Grad()` or `.Grad. obj`.
@@ -356,9 +360,14 @@ END INTERFACE
 ! including the factor `n`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: It returns $x^{n-1}$ for a negative degree, it
+!     returned $x^0$
+!
 ! Examples
 !
 ! - [test 1](|classes|Monomial1D/examples/Grad_test_1.F90)
+! - [test 2](|classes|Monomial1D/examples/Grad_test_2.F90)
 !
 ! See also: [[Monomial1D_:EvalGradient]]
 
@@ -367,7 +376,7 @@ INTERFACE
     CLASS(Monomial1D_), INTENT(IN) :: obj
     !! the monomial
     TYPE(Monomial1D_) :: ans
-    !! the monomial $x^{n-1}$, or $x^0$ if `n` is not positive
+    !! the monomial $x^{n-1}$, or $x^0$ if `n` is zero
   END FUNCTION func_Grad
 END INTERFACE
 
