@@ -754,12 +754,11 @@ END PROCEDURE HDF5WriteCharMatrix
 
 MODULE PROCEDURE HDF5ReadCharVector
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "HD5ReadCharVector()"
+  CHARACTER(*), PARAMETER :: myName = "HDF5ReadCharVector()"
 #endif
   TYPE(String) :: dsetname
-  INTEGER(I4B) :: tsize, ii
+  INTEGER(I4B) :: tsize, ii, maxLen
   TYPE(String), ALLOCATABLE :: tempstr(:)
-  CHARACTER(1) :: asource
   LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -770,15 +769,29 @@ MODULE PROCEDURE HDF5ReadCharVector
   dsetname = group // "/" // fieldname
   isok = hdf5%PathExists(dsetname%Chars())
 
+#ifdef DEBUG_VER
+  IF (check) THEN
+    CALL AssertError1(isok, myName, &
+                      dsetname%Chars() // ' path does not exists.')
+  END IF
+#endif
+
   IF (isok) THEN
     CALL hdf5%READ(dsetname=dsetname%Chars(), vals=tempstr)
     IF (ALLOCATED(VALUE)) DEALLOCATE(VALUE)
 
     tsize = SIZE(tempstr)
-    ALLOCATE(VALUE(tsize), SOURCE=asource)
+
+    ! All elements get the length of the longest string, at least 1
+    maxLen = 1
+    DO ii = 1, tsize
+      maxLen = MAX(maxLen, tempstr(ii)%LEN_TRIM())
+    END DO
+
+    ALLOCATE(CHARACTER(LEN=maxLen) :: VALUE(tsize))
 
     DO ii = 1, tsize
-      VALUE(ii) = tempstr(ii)%slice(1, 1)
+      VALUE(ii) = tempstr(ii)%Chars()
     END DO
 
     DO ii = 1, tsize
@@ -801,12 +814,11 @@ END PROCEDURE HDF5ReadCharVector
 
 MODULE PROCEDURE HDF5ReadCharMatrix
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "HD5ReadCharMatrix()"
+  CHARACTER(*), PARAMETER :: myName = "HDF5ReadCharMatrix()"
 #endif
   TYPE(String) :: dsetname
-  INTEGER(I4B) :: nrow, ncol, ii, jj
+  INTEGER(I4B) :: nrow, ncol, ii, jj, maxLen
   TYPE(String), ALLOCATABLE :: tempstr(:, :)
-  CHARACTER(1) :: asource
   LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -817,17 +829,33 @@ MODULE PROCEDURE HDF5ReadCharMatrix
   dsetname = group // "/" // fieldname
   isok = hdf5%PathExists(dsetname%Chars())
 
+#ifdef DEBUG_VER
+  IF (check) THEN
+    CALL AssertError1(isok, myName, &
+                      dsetname%Chars() // ' path does not exists.')
+  END IF
+#endif
+
   IF (isok) THEN
     CALL hdf5%READ(dsetname=dsetname%Chars(), vals=tempstr)
     IF (ALLOCATED(VALUE)) DEALLOCATE(VALUE)
 
     nrow = SIZE(tempstr, 1)
     ncol = SIZE(tempstr, 2)
-    ALLOCATE(VALUE(nrow, ncol), SOURCE=asource)
+
+    ! All elements get the length of the longest string, at least 1
+    maxLen = 1
+    DO jj = 1, ncol
+      DO ii = 1, nrow
+        maxLen = MAX(maxLen, tempstr(ii, jj)%LEN_TRIM())
+      END DO
+    END DO
+
+    ALLOCATE(CHARACTER(LEN=maxLen) :: VALUE(nrow, ncol))
 
     DO jj = 1, ncol
       DO ii = 1, nrow
-        VALUE(ii, jj) = tempstr(ii, jj)%slice(1, 1)
+        VALUE(ii, jj) = tempstr(ii, jj)%Chars()
       END DO
     END DO
 

@@ -710,23 +710,24 @@ END INTERFACE HDF5WriteMatrix
 ! The routine first frees `VALUE` and then allocates it with the size of
 ! the dataset.
 !
-! If the dataset does not exist, the routine does nothing.
-! `VALUE` keeps its old state and no error is raised.
+! The length of the elements is the length of the longest stored string.
+! It is at least 1. Shorter strings get trailing blanks.
+!
+! If the dataset does not exist, the routine leaves `VALUE` unchanged.
 !
 ! @note
-! Each element of `VALUE` has length 1. Only the first character of each
-! stored string is kept.
+! `check` has an effect in DEBUG mode only. If `check` is `.TRUE.`
+! and the dataset does not exist, the routine raises an error.
 ! @endnote
 !
-! @note
-! The argument `check` is not used.
-! @endnote
+! Changes:
+!   - 2026-12-15: Reads whole strings, not only the first character.
+!     Uses `check`.
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/HDF5WriteVector_test_1.F90)
-!   writes a vector and reads it back; the value check fails because
-!   of the length-1 elements
+!   writes a vector and reads it back
 !
 ! See also: [[HDF5WriteCharVector]], [[HDF5ReadCharMatrix]]
 
@@ -741,7 +742,7 @@ INTERFACE HDF5ReadVector
     CHARACTER(*), INTENT(IN) :: fieldname
     !! name of the dataset
     LOGICAL(LGT), INTENT(IN) :: check
-    !! not used
+    !! if `.TRUE.`, a missing dataset is an error (DEBUG mode only)
   END SUBROUTINE HDF5ReadCharVector
 END INTERFACE HDF5ReadVector
 
@@ -757,23 +758,24 @@ END INTERFACE HDF5ReadVector
 ! The routine first frees `VALUE` and then allocates it with the shape of
 ! the dataset.
 !
-! If the dataset does not exist, the routine does nothing.
-! `VALUE` keeps its old state and no error is raised.
+! The length of the elements is the length of the longest stored string.
+! It is at least 1. Shorter strings get trailing blanks.
+!
+! If the dataset does not exist, the routine leaves `VALUE` unchanged.
 !
 ! @note
-! Each element of `VALUE` has length 1. Only the first character of each
-! stored string is kept.
+! `check` has an effect in DEBUG mode only. If `check` is `.TRUE.`
+! and the dataset does not exist, the routine raises an error.
 ! @endnote
 !
-! @note
-! The argument `check` is not used.
-! @endnote
+! Changes:
+!   - 2026-12-15: Reads whole strings, not only the first character.
+!     Uses `check`.
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/HDF5WriteMatrix_test_1.F90)
-!   writes a matrix and reads it back; the value check fails because
-!   of the length-1 elements
+!   writes a matrix and reads it back
 !
 ! See also: [[HDF5WriteCharMatrix]], [[HDF5ReadCharVector]]
 
@@ -788,7 +790,7 @@ INTERFACE HDF5ReadMatrix
     CHARACTER(*), INTENT(IN) :: fieldname
     !! name of the dataset
     LOGICAL(LGT), INTENT(IN) :: check
-    !! not used
+    !! if `.TRUE.`, a missing dataset is an error (DEBUG mode only)
   END SUBROUTINE HDF5ReadCharMatrix
 END INTERFACE HDF5ReadMatrix
 

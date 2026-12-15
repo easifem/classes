@@ -5,9 +5,6 @@
 ! HDF5WriteMatrix writes a character matrix as a rank-2 String dataset.
 ! Trailing blanks of each value are removed. HDF5ReadMatrix reads it back
 ! into a character matrix.
-!
-! Test 2 fails at present: HDF5ReadCharMatrix keeps only the first
-! character of each value (see the proposed issue in the results file).
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt
