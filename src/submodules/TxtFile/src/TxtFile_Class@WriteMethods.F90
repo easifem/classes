@@ -326,8 +326,9 @@ END PROCEDURE txt_write_vec_Int64
 MODULE PROCEDURE txt_write_IntVector
 CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_IntVector"
 IF (isInitiated(val)) THEN
+  ! The storage val%val can be longer than the data
   CALL obj%WRITE( &
-    & val=val%val, &
+    & val=val%val(1:val%tsize), &
     & iostat=iostat, &
     & iomsg=iomsg, &
     & advance=advance, &
@@ -343,8 +344,9 @@ MODULE PROCEDURE txt_write_vec_IntVector
 CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_vec_IntVector"
 INTEGER(I4B) :: ii
 DO ii = 1, SIZE(val)
+  ! The storage val(ii)%val can be longer than the data
   CALL obj%WRITE( &
-    & val=val(ii)%val, &
+    & val=val(ii)%val(1:val(ii)%tsize), &
     & iostat=iostat, &
     & iomsg=iomsg, &
     & advance=advance, &

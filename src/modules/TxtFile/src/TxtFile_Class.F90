@@ -2263,6 +2263,9 @@ END INTERFACE TxtFileWrite
 ! `txt_Write_vec_IntVector` and `txt_Write_vec_RealVector` ignore
 ! `orient`. They write element `val(i)` as row `i`.
 !
+! The routines for `IntVector_` write the first `tsize` values. They
+! do not write the unused part of the storage.
+!
 ! All routines are also available through the generic name
 ! `TxtFileWrite`. The bindings for the scalars are `WriteInt8`,
 ! `WriteInt16`, `WriteInt32`, `WriteInt64`, `WriteReal32` and
@@ -2289,6 +2292,10 @@ END INTERFACE TxtFileWrite
 ! The scalar routines ignore `orient`.
 ! @endnote
 !
+! Changes:
+!
+! - 2026-12-15: the routines for `IntVector_` skip the unused storage
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Write_test_1.F90)
@@ -2299,6 +2306,8 @@ END INTERFACE TxtFileWrite
 !   with matrices, written by rows and by columns
 ! - [test 4](|classes|TxtFile/examples/Write_test_4.F90)
 !   with several scalars on one line
+! - [test 5](|classes|TxtFile/examples/Write_test_5.F90)
+!   with `IntVector_` objects that have unused storage
 !
 ! See also: [[txt_Write_Line]]
 
