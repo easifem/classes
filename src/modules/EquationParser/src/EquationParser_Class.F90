@@ -245,16 +245,21 @@ END INTERFACE
 ! Names are case sensitive; function names such as `sin` are not.
 ! @endnote
 !
+! A chain of powers groups from right to left, as in Fortran:
+! `2^3^2` is `2^(3^2)`, which is 512.
+!
 ! @warning
 ! The parser has these limits.
 !
 ! - A sign right after an operator needs brackets: write `x^(-1)`,
 !   not `x^-1`.
-! - A chain of powers runs from left to right: `2^3^2` is 64.
 ! - A variable name must not start with a function name, such as
 !   `cost` or `expo`.
 ! - A name has at most `TypeUserFunctionOpt%maxVarLen` characters.
 ! @endwarning
+!
+! Changes:
+!   - 2026-12-15: Chains of powers group from right to left
 !
 ! Examples
 !
@@ -418,6 +423,7 @@ END INTERFACE
 ! - [test 1](|classes|EquationParser/examples/Evaluate_test_1.F90)
 ! - [test 2](|classes|EquationParser/examples/Evaluate_test_2.F90)
 ! - [test 3](|classes|EquationParser/examples/Evaluate_test_3.F90)
+! - [test 4](|classes|EquationParser/examples/Evaluate_test_4.F90)
 !
 ! See also: [[EquationParser_:Initiate]]
 
@@ -578,8 +584,8 @@ END INTERFACE
 !    after the compiled part.
 ! 5. Otherwise it looks for a binary operator outside brackets.
 !    It tries `+`, `-`, `*`, `/` and `^`, in this order.
-!    It takes the last match, compiles the left and right parts,
-!    then adds the operator.
+!    It takes the last match, or the first match for `^`.
+!    It compiles the left and right parts, then adds the operator.
 ! 6. If nothing matches, the part is a number or a variable. The routine
 !    adds its index and a negation if the part starts with `-`.
 !
@@ -587,6 +593,9 @@ END INTERFACE
 ! [[EquationParser_:Compile]] needs.
 !
 ! This is an internal helper of the compiler.
+!
+! Changes:
+!   - 2026-12-15: Chains of powers group from right to left
 !
 ! See also: [[EquationParser_:Compile]],
 ! [[EquationParser_:AddCompiledByte]]

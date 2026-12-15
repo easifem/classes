@@ -785,7 +785,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_CompileSubstr()"
 
 CHARACTER(LEN=*), PARAMETER :: calpha = 'abcdefghijklmnopqrstuvwxyz'// &
                                'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-INTEGER(I4B) :: n, b2, j, k, io
+INTEGER(I4B) :: n, b2, j, k, io, jstart, jend, jstep
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -898,7 +898,22 @@ END IF
 ! exclude expr. in ()
 DO io = cAdd, cPow ! Increasing priority +-*/^
   k = 0
-  DO j = l, b, -1
+
+  ! The substring is split at the first match of the scan.
+  ! + - * / group from left to right: take the rightmost operator.
+  ! ^ groups from right to left: take the leftmost operator.
+  isok = io == cPow
+  IF (isok) THEN
+    jstart = b
+    jend = l
+    jstep = 1
+  ELSE
+    jstart = l
+    jend = b
+    jstep = -1
+  END IF
+
+  DO j = jstart, jend, jstep
 
     IF (obj%funcString(j:j) == ')') THEN
       k = k + 1
