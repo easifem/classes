@@ -82,8 +82,8 @@ TYPE, EXTENDS(AbstractFile_) :: FortranFile_
   !! record length for direct access, -1 if not set
   LOGICAL(LGT) :: formatstat = .FALSE.
   !! true for a `FORMATTED` file
-  LOGICAL(LGT) :: accessstat = .FALSE.
-  !! true for `DIRECT` or `STREAM` access
+  CHARACTER(10) :: accessopt = fileopt%sequential
+  !! access option: `SEQUENTIAL`, `DIRECT` or `STREAM`
   LOGICAL(LGT) :: newstat = .FALSE.
   !! true if the status is not `"OLD"`
   LOGICAL(LGT) :: overwrite = .FALSE.
@@ -170,13 +170,15 @@ END TYPE FortranFilePointer_
 ! If `unit` is absent, `Open` asks the compiler for a free unit number.
 !
 ! @note
-! `recl` must be greater than 0 when `access` is `"DIRECT"` or
-! `"STREAM"`.
+! `recl` must be greater than 0 when `access` is `"DIRECT"`.
 ! @endnote
 !
 ! @note
 ! If `obj` already holds an initiated file, call `Deallocate` first.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Stream access no longer needs `recl`
 !
 ! Examples
 !
@@ -291,9 +293,16 @@ END INTERFACE
 ! If the status is `"OLD"`, the file must exist.
 ! Otherwise, the call creates the file or replaces the existing one.
 !
+! For direct access, it also passes the record length.
+!
+! Changes:
+!   - 2026-12-15: Stream files open with stream access, not direct access
+!
 ! Examples
 !
 ! - [test 1](|classes|FortranFile/examples/Open_test_1.F90)
+! - [test 2](|classes|FortranFile/examples/Open_test_2.F90)
+!   with stream access
 !
 ! See also: [[FortranFile_:Initiate]], [[FortranFile_:Close]]
 
@@ -471,7 +480,7 @@ END INTERFACE
 ! date: 2022-07-19
 ! summary: Returns the record length of the fortran file
 !
-! The record length matters for direct and stream access files.
+! Direct access files need a record length. Other files ignore it.
 ! The value is -1 if `Initiate` received no `recl`.
 !
 ! Returns:
@@ -520,11 +529,18 @@ END INTERFACE
 ! date: 2022-07-19
 ! summary: Returns true if the file uses direct access
 !
-! The method also returns true for stream access.
-! Both need a record length.
+! The access mode comes from the `access` argument of `Initiate`.
+! The method returns false for sequential and stream access.
+!
+! Changes:
+!   - 2026-12-15: Returns false for stream access
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - true for `DIRECT` or `STREAM`, false otherwise
+!   ans : LOGICAL(LGT) - true for `DIRECT`, false otherwise
+!
+! Examples
+!
+! - [test 2 of Open](|classes|FortranFile/examples/Open_test_2.F90)
 !
 ! See also: [[FortranFile_:Initiate]], [[FortranFile_:GetRecLen]]
 
@@ -533,7 +549,7 @@ INTERFACE
     CLASS(FortranFile_), INTENT(IN) :: obj
     !! the file object
     LOGICAL(LGT) :: ans
-    !! true for direct or stream access
+    !! true for direct access
   END FUNCTION obj_IsDirect
 END INTERFACE
 

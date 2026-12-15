@@ -172,16 +172,16 @@ CALL obj%SetStatus(statusval)
 obj%formatstat = (TRIM(formval) == fileopt%formatted)
 obj%padstat = (TRIM(padval) == fileopt%yes)
 
-isok = TRIM(accessval) == 'DIRECT' .OR. TRIM(accessval) == 'STREAM'
-IF (isok) THEN
-  obj%accessstat = math%yes
+obj%accessopt = accessval
 
 #ifdef DEBUG_VER
+isok = obj%IsDirect()
+IF (isok) THEN
   isok = obj%reclval .GT. 0
   CALL AssertError1(isok, myName, &
                     'RECL should be greater than 0 for direct access files')
-#endif
 END IF
+#endif
 
 SELECT CASE (TRIM(actionval))
 CASE (fileopt%READ)
@@ -243,7 +243,7 @@ IF (isok) CALL obj%CLOSE()
 obj%initstat = math%no
 obj%unitno = math%minus_one_i
 obj%formatstat = math%no
-obj%accessstat = math%no
+obj%accessopt = fileopt%sequential
 obj%newstat = math%no
 obj%overwrite = math%no
 obj%reclval = math%minus_one_i
@@ -333,14 +333,10 @@ ELSE
 END IF
 
 !ACCESS clause value
-isok = obj%IsDirect()
-IF (isok) THEN
-  accessvar = fileopt%direct
-  reclval = obj%reclval
-ELSE
-  accessvar = fileopt%sequential
-  reclval = 0
-END IF
+accessvar = obj%accessopt
+
+!RECL clause value, used only for direct access
+reclval = obj%reclval
 
 !ACTION clause value
 IF (obj%IsRead() .AND. .NOT. obj%isWrite()) THEN
