@@ -39,6 +39,9 @@ CLASS(Monomial1D_), ALLOCATABLE :: temp(:)
 ! Do not write obj = obj2 here, it resolves to this procedure.
 ! The copy is made before obj is freed, because obj2 can be a part of obj.
 ALLOCATE (temp(SIZE(obj2)), source=obj2)
+! Free obj explicitly: when obj and obj2 have different dynamic types,
+! gfortran 16 frees obj in MOVE_ALLOC with the type of temp and crashes.
+IF (ALLOCATED(obj)) DEALLOCATE (obj)
 CALL MOVE_ALLOC(from=temp, to=obj)
 END PROCEDURE func_AssignObjVecObjVec
 

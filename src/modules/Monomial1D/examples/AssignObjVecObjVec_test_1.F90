@@ -3,7 +3,7 @@
 ! summary: Assign a vector of 1D monomials to another vector
 !
 ! The assignment obj = obj2 gives obj the size and the dynamic type of
-! obj2, and copies each entry. Both vectors are CLASS allocatable.
+! obj2, and copies each entry. obj is CLASS allocatable.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -19,6 +19,7 @@ TYPE, EXTENDS(Monomial1D_) :: MyMonomial1D_
 END TYPE MyMonomial1D_
 
 CLASS(Monomial1D_), ALLOCATABLE :: obj(:), obj2(:)
+TYPE(MyMonomial1D_) :: myObj(2)
 INTEGER(I4B) :: ii
 
 CALL e%SetQuietMode(math%yes)
@@ -56,15 +57,20 @@ CALL OK(SIZE(obj) .EQ. 3, "different size: size is 3")
 CALL OK(ALL(obj%GetDegree() .EQ. [4, 5, 6]), "different size: degrees")
 
 ! Test 5: obj gets the dynamic type of obj2
-DEALLOCATE (obj2)
-ALLOCATE (MyMonomial1D_ :: obj2(2))
 DO ii = 1, 2
-  CALL obj2(ii)%Initiate(degree=ii, varname="z")
+  CALL myObj(ii)%Initiate(degree=ii, varname="z")
+  myObj(ii)%tag = 10 * ii
 END DO
-obj = obj2
-CALL OK(SAME_TYPE_AS(obj, obj2), "dynamic type is copied")
+obj = myObj
+CALL OK(SAME_TYPE_AS(obj, myObj), "dynamic type is copied")
 CALL OK(SIZE(obj) .EQ. 2, "dynamic type: size is 2")
-CALL OK(ALL(obj%GetDegree() .EQ. [1, 2]), "dynamic type: degrees")
+SELECT TYPE (obj)
+TYPE IS (MyMonomial1D_)
+  DO ii = 1, 2
+    CALL OK(obj(ii)%GetDegree() .EQ. ii, "dynamic type: degree")
+    CALL OK(obj(ii)%tag .EQ. 10 * ii, "dynamic type: tag is copied")
+  END DO
+END SELECT
 
 DEALLOCATE (obj, obj2)
 
