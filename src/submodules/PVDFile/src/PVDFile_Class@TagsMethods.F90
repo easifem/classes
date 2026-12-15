@@ -16,162 +16,184 @@
 !
 
 SUBMODULE(PVDFile_Class) TagsMethods
-USE BaseMethod
+USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: CHAR_LF
+USE InputUtility, ONLY: Input
+USE PENF, ONLY: endian
+USE PENF, ONLY: endianB
+USE XMLTag_Class, ONLY: XMLTag_
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "PVDFile_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!
+!                                                               WriteRootTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_WriteRootTag
-CHARACTER(*), PARAMETER :: myName = "PVDFile_WriteRootTag()"
-TYPE(String) :: buffer
-CHARACTER(100) :: ioerrmsg
-INTEGER(I4B) :: ierr
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_WriteRootTag()"
+#endif
+CHARACTER(:), ALLOCATABLE :: byteOrder
+CHARACTER(256) :: iomsg
+INTEGER(I4B) :: iostat
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[START] ')
+                        '[START] ')
 #endif
 
-IF (.NOT. obj%isInitiated) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-    & ' [INTERNAL ERROR] :: PVDFile is not initiated!')
-END IF
+#ifdef DEBUG_VER
+CALL AssertError1(obj%isInitiated, myName, 'PVDFile is not initiated')
+CALL AssertError1(obj%IsOpen(), myName, 'PVDFile is not open')
+CALL AssertError1(obj%IsWrite(), myName, &
+                  'PVDFile does not have write permission')
+#endif
 
-IF (.NOT. obj%isOpen()) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: PVDFile is not open')
-END IF
+byteOrder = "LittleEndian"
+IF (endian .EQ. endianB) byteOrder = "BigEndian"
 
-IF (.NOT. obj%isWrite()) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: PVDFile does not have write permission')
-END IF
+iomsg = ""
+WRITE (obj%unitNo, "(A)", IOSTAT=iostat, IOMSG=iomsg) &
+  '<?xml version="1.0" encoding="UTF-8"?>'//CHAR_LF// &
+  '<VTKFile type="Collection" version="1.0" byte_order="'// &
+  byteOrder//'">'//CHAR_LF
 
-buffer = '<?xml version="1.0" encoding="UTF-8"?>'//CHAR_LF
-
-IF (endian .EQ. endianL) THEN
-  buffer = buffer//'<VTKFile type="Collection"'// &
-  & ' version="1.0" byte_order="LittleEndian">'
-ELSE
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-    & '[WIP] not implemented yet')
-END IF
-
-WRITE (obj%unitNo, "(a)", iostat=ierr, iomsg=ioerrmsg) &
-  & TRIM(buffer%chars())//CHAR_LF
+#ifdef DEBUG_VER
+CALL AssertError1(iostat .EQ. 0, myName, &
+                  'Error while writing the header, iostat = '// &
+                  ToString(iostat)//', iomsg = '//TRIM(iomsg))
+#endif
 
 obj%indent = 2
-
 CALL obj%WriteStartTag(name=String("Collection"))
-
-obj%indent = 4
-
-IF (ierr .NE. 0) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: Error has occured while'//  &
-    & 'writing header info in PVDFile iostat = '// &
-    & TRIM(str(ierr, .TRUE.))//' error msg :: '// &
-    & TRIM(ioerrmsg))
-END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END] ')
+                        '[END] ')
 #endif
 END PROCEDURE obj_WriteRootTag
 
 !----------------------------------------------------------------------------
-!                                                             WriteDataSetTag
+!                                                            WriteDataSetTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_WriteDataSetTag
-CHARACTER(*), PARAMETER :: myName = "WriteDataSetTag"
-INTEGER(I4B) :: part0
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_WriteDataSetTag()"
+#endif
 TYPE(String) :: attrValues(4)
-CHARACTER(:), ALLOCATABLE :: group0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[START] ')
+                        '[START] ')
 #endif
 
-IF (.NOT. obj%isInitiated) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-    & ' [INTERNAL ERROR] :: PVDFile is not initiated!')
-END IF
+#ifdef DEBUG_VER
+CALL AssertError1(obj%isInitiated, myName, 'PVDFile is not initiated')
+CALL AssertError1(obj%IsOpen(), myName, 'PVDFile is not open')
+CALL AssertError1(obj%IsWrite(), myName, &
+                  'PVDFile does not have write permission')
+#endif
 
-IF (.NOT. obj%isOpen()) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: PVDFile is not open')
-END IF
-
-IF (.NOT. obj%isWrite()) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: PVDFile does not have write permission')
-END IF
-
-part0 = input(option=part, default=0)
-group0 = input(option=group, default="")
-
-! IF (obj%search) THEN
-!   CALL e%RaiseWarning(modName//'::'//myName//' - '// &
-!     & '[TODO] searching is not implemented yet')
-! END IF
-
-attrValues(1) = tostring(part0)
-attrValues(2) = group0
-attrValues(3) = tostring(currentTime)
+attrValues(1) = ToString(Input(option=part, default=0_I4B))
+attrValues(2) = Input(option=group, default="")
+attrValues(3) = ToString(currentTime)
 attrValues(4) = filename
 
-CALL obj%WriteSelfClosingTag(name=String("DataSet"), attrNames=obj%attrNames,  &
-& attrValues=attrValues)
+CALL obj%WriteSelfClosingTag(name=String("DataSet"), &
+                             attrNames=obj%attrNames, &
+                             attrValues=attrValues)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END] ')
+                        '[END] ')
 #endif
-
 END PROCEDURE obj_WriteDataSetTag
 
 !----------------------------------------------------------------------------
-!                                                             WriteStartTag
+!                                                              WriteStartTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_WriteStartTag
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_WriteStartTag()"
+#endif
 TYPE(XMLTag_) :: tag
-CALL tag%set(name=name, attrNames=attrNames, attrValues=attrValues, &
-  & Indent=obj%Indent)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL tag%Set(name=name, attrNames=attrNames, attrValues=attrValues, &
+             indent=obj%indent)
 CALL tag%WRITE(unitNo=obj%unitNo, isIndented=.TRUE., endRecord=CHAR_LF, &
-  & onlyStart=.TRUE.)
-obj%Indent = obj%Indent + 2
+               onlyStart=.TRUE.)
+obj%indent = obj%indent + 2
 CALL tag%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_WriteStartTag
 
 !----------------------------------------------------------------------------
-!                                                              WriteEndTag
+!                                                                WriteEndTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_WriteEndTag
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_WriteEndTag()"
+#endif
 TYPE(XMLTag_) :: tag
-CALL tag%set(name=name, indent=obj%indent)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+obj%indent = MAX(obj%indent - 2_I4B, 0_I4B)
+CALL tag%Set(name=name, indent=obj%indent)
 CALL tag%WRITE(unitNo=obj%unitNo, isIndented=.TRUE., endRecord=CHAR_LF, &
-  & onlyEnd=.TRUE.)
+               onlyEnd=.TRUE.)
 CALL tag%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_WriteEndTag
 
 !----------------------------------------------------------------------------
-!                                                       WriteSelfClosingTag
+!                                                        WriteSelfClosingTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_WriteSelfClosingTag
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_WriteSelfClosingTag()"
+#endif
 TYPE(XMLTag_) :: tag
-CALL tag%set(name=name, attrNames=attrNames, attrValues=attrValues, &
-  & indent=obj%Indent, isSelfClosing=.TRUE.)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL tag%Set(name=name, attrNames=attrNames, attrValues=attrValues, &
+             indent=obj%indent, isSelfClosing=.TRUE.)
 CALL tag%WRITE(unitNo=obj%unitNo, isIndented=.TRUE., endRecord=CHAR_LF)
 CALL tag%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_WriteSelfClosingTag
 
 !----------------------------------------------------------------------------
@@ -179,12 +201,32 @@ END PROCEDURE obj_WriteSelfClosingTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_WriteTag
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_WriteTag()"
+#endif
 TYPE(XMLTag_) :: tag
-CALL tag%set(name=name, attrNames=attrNames, attrValues=attrValues, &
-  & content=content, Indent=obj%Indent)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL tag%Set(name=name, attrNames=attrNames, attrValues=attrValues, &
+             content=content, indent=obj%indent)
 CALL tag%WRITE(unitNo=obj%unitNo, isIndented=.TRUE., &
-  & isContentIndented=.TRUE., endRecord=CHAR_LF)
+               isContentIndented=.TRUE., endRecord=CHAR_LF)
 CALL tag%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_WriteTag
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE TagsMethods

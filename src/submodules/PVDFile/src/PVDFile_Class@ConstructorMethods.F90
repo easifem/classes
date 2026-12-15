@@ -16,54 +16,75 @@
 !
 
 SUBMODULE(PVDFile_Class) ConstructorMethods
-USE BaseMethod
+USE InputUtility, ONLY: Input
+USE XMLFile_Class, ONLY: xmlFile_Close
+USE XMLFile_Class, ONLY: xmlFile_Deallocate
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "PVDFile_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                 PVDFile
+!                                                            InitiatePVDFile
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE InitiatePVDFile
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "InitiatePVDFile()"
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[START]')
+                        '[START] ')
 #endif
 
-IF (obj%isInitiated) THEN
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: PVDFile is already initiated, '//  &
-    & ' call Deallocate() first')
-  RETURN
-END IF
+#ifdef DEBUG_VER
+CALL AssertError1(.NOT. obj%isInitiated, myName, &
+                  'PVDFile is already initiated, call Deallocate() first')
+#endif
 
-! obj%dataFormat = Input(option=dataFormat, default=PVD_BINARY_APPENDED)
-! obj%spacing = 1
-obj%attrNames = [String("part"), String("group"), String("timestep"), String("file")]
+obj%attrNames(1) = "part"
+obj%attrNames(2) = "group"
+obj%attrNames(3) = "timestep"
+obj%attrNames(4) = "file"
 
-CALL obj%Initiate(filename=filename,  &
-  & mode=Input(option=mode, default="NEW"))
+CALL obj%Initiate(filename=filename, &
+                  mode=Input(option=mode, default="NEW"))
 CALL obj%OPEN()
 
 CALL obj%WriteRootTag()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END]')
+                        '[END] ')
 #endif
 END PROCEDURE InitiatePVDFile
 
 !----------------------------------------------------------------------------
-!                                                             Deallocate
+!                                                                 Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Deallocate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL xmlFile_Deallocate(obj, delete)
 obj%indent = 0
 obj%attrNames = String("")
-! obj%search = .FALSE.
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------
@@ -71,7 +92,21 @@ END PROCEDURE obj_Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Final
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Final()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
@@ -79,17 +114,31 @@ END PROCEDURE obj_Final
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Close
-IF (obj%isOpen()) THEN
-  obj%indent = 2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Close()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (obj%IsOpen()) THEN
   CALL obj%WriteEndTag(name=String("Collection"))
-  obj%indent = 0
-  CALL obj%WriteEndTag(name=String('VTKFile'))
+  CALL obj%WriteEndTag(name=String("VTKFile"))
   CALL xmlFile_Close(obj)
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Close
 
 !----------------------------------------------------------------------------
-!
+!                                                              Include error
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE ConstructorMethods

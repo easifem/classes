@@ -16,31 +16,15 @@
 !
 
 MODULE PVDFile_Class
-USE Globaldata
-USE BaseType
-USE String_Class, ONLY: String
-USE XMLFile_Class
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE String_Class, ONLY: String
+USE XMLFile_Class, ONLY: XMLFile_
 IMPLICIT NONE
 PRIVATE
 
-CHARACTER(*), PARAMETER :: modName = "PVDFile_Class"
-INTEGER(I4B), PARAMETER, PUBLIC :: PVD_ASCII = 1
-!! Data format code for ASCII data.
-INTEGER(I4B), PARAMETER, PUBLIC :: PVD_BINARY = 2
-!! Data format code for inline binary data.
-INTEGER(I4B), PARAMETER, PUBLIC :: PVD_APPENDED = 3
-!! Data format code for appended data.
-INTEGER(I4B), PARAMETER, PUBLIC :: PVD_RAW_APPENDED = 3
-!! Data format code for raw appended data. Same value as `PVD_APPENDED`.
-INTEGER(I4B), PARAMETER, PUBLIC :: PVD_BINARY_APPENDED = 4
-!! Data format code for base64 encoded appended data.
-CHARACTER(*), PARAMETER, DIMENSION(3) :: dataFormatName = &
-  & [ &
-  & "ascii   ", &
-  & "binary  ", &
-  & "appended" &
-  & ]
 PUBLIC :: PVDFile_
 PUBLIC :: PVDFilePointer_
 
@@ -78,19 +62,12 @@ PUBLIC :: PVDFilePointer_
 
 TYPE, EXTENDS(XMLFile_) :: PVDFile_
   PRIVATE
-  ! INTEGER(I4B) :: dataFormat = 0
-    !! `PVD_ASCII`
-    !! `PVD_BINARY`
-    !! `PVD_APPENDED`
-    !! `PVD_RAW_APPENDED`
-    !! `PVD_BINARY_APPENDED`
   INTEGER(I4B) :: indent = 0
     !! Number of spaces written before each tag.
     !! The write routines change it as they open and close tags.
   TYPE(String), DIMENSION(4) :: attrNames
     !! Attribute names of the `DataSet` tag: `part`, `group`,
     !! `timestep` and `file`. `InitiatePVDFile` sets them.
-  ! LOGICAL(LGT) :: search = .FALSE.
 CONTAINS
   PRIVATE
 
@@ -151,17 +128,12 @@ END TYPE PVDFilePointer_
 ! After this, call `WriteDataSetTag` to add one entry per time step.
 ! Call `Close` to write the end tags and close the file.
 !
-! If the object is already initiated, the routine raises an error and
-! returns. Call `Deallocate` first in that case.
+! If the object is already initiated, call `Deallocate` first. Otherwise
+! the routine raises an error in debug builds.
 !
-! @note
-! The routine writes a little-endian header.
-! On a big-endian machine, it raises an error.
-! @endnote
-!
-! @note
-! The argument `dataFormat` is not used.
-! @endnote
+! Changes:
+!   - 2026-12-15: Removed the unused argument `dataFormat`
+!   - 2026-12-15: Release builds do not check if `obj` is initiated
 !
 ! Examples
 !
@@ -170,7 +142,7 @@ END TYPE PVDFilePointer_
 ! See also: [[obj_WriteRootTag]], [[obj_Close]], [[obj_Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE InitiatePVDFile(obj, filename, mode, dataFormat)
+  MODULE SUBROUTINE InitiatePVDFile(obj, filename, mode)
     CLASS(PVDFile_), INTENT(INOUT) :: obj
     !! the PVD file object
     CHARACTER(*), INTENT(IN) :: filename
@@ -178,8 +150,6 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: mode
     !! access mode of `XMLFile_`: `"NEW"`, `"WRITE"` or `"OVERWRITE"`;
     !! default is `"NEW"`. `"READ"` fails, because the routine writes.
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: dataFormat
-    !! not used
   END SUBROUTINE InitiatePVDFile
 END INTERFACE
 
@@ -284,7 +254,14 @@ END INTERFACE
 ! routine for you.
 !
 ! Initiate and open the file for writing before you call this routine.
-! Otherwise it raises an error. It supports little-endian output.
+! Otherwise it raises an error in debug builds.
+!
+! The attribute `byte_order` of `VTKFile` is `LittleEndian` or
+! `BigEndian`. The routine takes it from `endian` of the module `PENF`.
+!
+! Changes:
+!   - 2026-12-15: Added `BigEndian`
+!   - 2026-12-15: Release builds do not check for errors
 !
 ! Examples
 !
@@ -312,7 +289,10 @@ END INTERFACE
 ! The routine adds the quotation marks around the values.
 !
 ! Initiate and open the file for writing before you call this routine.
-! Otherwise it raises an error.
+! Otherwise it raises an error in debug builds.
+!
+! Changes:
+!   - 2026-12-15: Release builds do not check for errors
 !
 ! Examples
 !
@@ -352,9 +332,7 @@ END INTERFACE
 ! The routine adds the quotes.
 ! @endnote
 !
-! @note
-! `WriteEndTag` does not decrease the indent level.
-! @endnote
+! `WriteEndTag` decreases the indent level by 2 again.
 !
 ! Examples
 !
@@ -383,16 +361,18 @@ END INTERFACE
 ! date: 2024-02-03
 ! summary: Writes an end tag on its own line.
 !
-! The routine writes the end tag at the current indent level.
+! The routine decreases the indent level by 2, but not below 0. It then
+! writes the end tag at this level. The end tag gets the same indent as
+! its start tag.
 !
-! @note
-! The routine does not change the indent level. Set the level to match
-! the start tag before you call it.
-! @endnote
+! Changes:
+!   - 2026-12-15: The routine decreases the indent level
 !
 ! Examples
 !
-! - [test 1](|classes|PVDFile/examples/WriteStartTag_test_1.F90)
+! - [test 1](|classes|PVDFile/examples/WriteEndTag_test_1.F90)
+! - [test 2](|classes|PVDFile/examples/WriteStartTag_test_1.F90)
+!   with `WriteStartTag`
 !
 ! See also: [[obj_WriteStartTag]]
 
