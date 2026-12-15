@@ -168,8 +168,15 @@ END PROCEDURE n_write
 
 MODULE PROCEDURE n_Display
 ! Define internal variables
-INTEGER(I4B) :: I
-!
+INTEGER(I4B) :: I, vals(4)
+CHARACTER(10) :: fmt
+
+! I4 aligns the values; use I0 if a value needs more than 4 characters
+vals = [obj%numNodes, obj%numEntityBlocks, obj%minNodeTag, &
+        obj%maxNodeTag]
+fmt = "(A, I4, A)"
+IF (ANY(vals .GT. 9999 .OR. vals .LT. -999)) fmt = "(A, I0, A)"
+
 IF (PRESENT(UnitNo)) THEN
   I = UnitNo
 ELSE
@@ -183,13 +190,10 @@ END IF
 CALL BlankLines(UnitNo=I, NOL=1)
 WRITE (I, "(A)") "| Property | Value |"
 WRITE (I, "(A)") "| :----    | ---:  |"
-WRITE (I, "(A, I4, A)") "| Total Nodes    | ", obj%NumNodes, " | "
-WRITE (I, "(A, I4, A)") "| Total Entities | ", obj%NumEntityBlocks, &
-  & " | "
-WRITE (I, "(A, I4, A)") "| Min Node Tag   | ", obj%minNodeTag, &
-  & " | "
-WRITE (I, "(A, I4, A)") "| Max Node Tag   | ", obj%maxNodeTag, &
-  & " | "
+WRITE (I, fmt) "| Total Nodes    | ", vals(1), " | "
+WRITE (I, fmt) "| Total Entities | ", vals(2), " | "
+WRITE (I, fmt) "| Min Node Tag   | ", vals(3), " | "
+WRITE (I, fmt) "| Max Node Tag   | ", vals(4), " | "
 WRITE (I, "(A, G5.2, A)") "| isSparse       | ", obj%isSparse, &
   & " | "
 END PROCEDURE n_Display
