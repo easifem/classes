@@ -35,9 +35,7 @@ PUBLIC :: EncodeVTKDataArray
 ! The format `fmt` selects ASCII text or base64 binary code.
 !
 ! - `fmt` starting with `A` or `a`: the values as text, in the order
-!   of `x`. The code adds no blank between values. A positive value
-!   starts with a blank. A negative value starts without one and
-!   touches the value before it.
+!   of `x`. A blank follows every value.
 ! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 4.
@@ -45,12 +43,16 @@ PUBLIC :: EncodeVTKDataArray
 ! The first letter of `fmt` selects the format. For any other first
 ! letter, the result is an empty string.
 !
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
+!
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -83,9 +85,7 @@ END INTERFACE EncodeVTKDataArray
 ! The format `fmt` selects ASCII text or base64 binary code.
 !
 ! - `fmt` starting with `A` or `a`: the values as text, in the order
-!   of `x`. The code adds no blank between values. A positive value
-!   starts with a blank. A negative value starts without one and
-!   touches the value before it.
+!   of `x`. A blank follows every value.
 ! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 8.
@@ -93,12 +93,16 @@ END INTERFACE EncodeVTKDataArray
 ! The first letter of `fmt` selects the format. For any other first
 ! letter, the result is an empty string.
 !
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
+!
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -145,6 +149,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -191,6 +196,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -237,6 +243,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -283,6 +290,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/EncodeVTKDataArray_test_1.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -316,11 +324,8 @@ END INTERFACE EncodeVTKDataArray
 ! ..., `x(m,1)`, `x(1,2)`, and so on.
 ! A column can hold the components of one point or one cell.
 !
-! - `fmt` equal to `"ASCII"`: the values as text. The code puts a blank
-!   between the values of a column. It adds no blank between columns.
-!   A positive real starts with a blank. A negative real does not, so
-!   a column that starts with a negative value touches the column
-!   before it.
+! - `fmt` equal to `"ASCII"`: the values as text. A blank follows
+!   every value.
 ! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 4.
@@ -329,6 +334,9 @@ END INTERFACE EncodeVTKDataArray
 ! `fmt` is case sensitive. For any other value, the result is an
 ! empty string.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -368,11 +376,8 @@ END INTERFACE EncodeVTKDataArray
 ! ..., `x(m,1)`, `x(1,2)`, and so on.
 ! A column can hold the components of one point or one cell.
 !
-! - `fmt` equal to `"ASCII"`: the values as text. The code puts a blank
-!   between the values of a column. It adds no blank between columns.
-!   A positive real starts with a blank. A negative real does not, so
-!   a column that starts with a negative value touches the column
-!   before it.
+! - `fmt` equal to `"ASCII"`: the values as text. A blank follows
+!   every value.
 ! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 8.
@@ -381,6 +386,9 @@ END INTERFACE EncodeVTKDataArray
 ! `fmt` is case sensitive. For any other value, the result is an
 ! empty string.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -613,11 +621,8 @@ END INTERFACE EncodeVTKDataArray
 ! and so on.
 ! Each column `x(:,j,k)` can hold the components of one point or one cell.
 !
-! - `fmt` equal to `"ASCII"`: the values as text. The code puts a blank
-!   between the values of a column. It adds no blank between columns.
-!   A positive real starts with a blank. A negative real does not, so
-!   a column that starts with a negative value touches the column
-!   before it.
+! - `fmt` equal to `"ASCII"`: the values as text. A blank follows
+!   every value.
 ! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 4.
@@ -627,12 +632,16 @@ END INTERFACE EncodeVTKDataArray
 ! empty string.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
+!
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
 !
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -666,11 +675,8 @@ END INTERFACE EncodeVTKDataArray
 ! and so on.
 ! Each column `x(:,j,k)` can hold the components of one point or one cell.
 !
-! - `fmt` equal to `"ASCII"`: the values as text. The code puts a blank
-!   between the values of a column. It adds no blank between columns.
-!   A positive real starts with a blank. A negative real does not, so
-!   a column that starts with a negative value touches the column
-!   before it.
+! - `fmt` equal to `"ASCII"`: the values as text. A blank follows
+!   every value.
 ! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 8.
@@ -680,12 +686,16 @@ END INTERFACE EncodeVTKDataArray
 ! empty string.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
+!
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
 !
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -735,6 +745,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -784,6 +795,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -833,6 +845,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -882,6 +895,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -916,11 +930,8 @@ END INTERFACE EncodeVTKDataArray
 ! Each column `x(:,j,k,l)` can hold the components of one point or one
 ! cell.
 !
-! - `fmt` equal to `"ASCII"`: the values as text. The code puts a blank
-!   between the values of a column. It adds no blank between columns.
-!   A positive real starts with a blank. A negative real does not, so
-!   a column that starts with a negative value touches the column
-!   before it.
+! - `fmt` equal to `"ASCII"`: the values as text. A blank follows
+!   every value.
 ! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 4.
@@ -930,12 +941,16 @@ END INTERFACE EncodeVTKDataArray
 ! empty string.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
+!
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
 !
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -970,11 +985,8 @@ END INTERFACE EncodeVTKDataArray
 ! Each column `x(:,j,k,l)` can hold the components of one point or one
 ! cell.
 !
-! - `fmt` equal to `"ASCII"`: the values as text. The code puts a blank
-!   between the values of a column. It adds no blank between columns.
-!   A positive real starts with a blank. A negative real does not, so
-!   a column that starts with a negative value touches the column
-!   before it.
+! - `fmt` equal to `"ASCII"`: the values as text. A blank follows
+!   every value.
 ! - `fmt` equal to `"BINARY"`: base64 code of a 4-byte header
 !   followed by the raw bytes of `x`. The header holds the number of
 !   data bytes, which is `SIZE(x)` times 8.
@@ -984,12 +996,16 @@ END INTERFACE EncodeVTKDataArray
 ! empty string.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
+!
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
 !
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1040,6 +1056,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1090,6 +1107,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1140,6 +1158,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1190,6 +1209,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 3](|classes|VTKFile/examples/EncodeVTKDataArray_test_3.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1222,11 +1242,8 @@ END INTERFACE EncodeVTKDataArray
 ! The routine interleaves the three arrays point by point.
 !
 ! - `fmt` starting with `A` or `a`: the values as text, point by point:
-!   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on. The code puts a blank
-!   between the three values of one point. It adds no blank between
-!   points. A positive value starts with a blank. A negative value
-!   starts without one. A negative `x` therefore touches the `z` of the
-!   point before it.
+!   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on. A blank follows every
+!   value.
 ! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
 !   followed by the raw bytes of the interleaved values. The header
 !   holds the number of data bytes, which is
@@ -1238,6 +1255,9 @@ END INTERFACE EncodeVTKDataArray
 ! @note
 ! `x`, `y` and `z` must have the same size.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1282,11 +1302,8 @@ END INTERFACE EncodeVTKDataArray
 ! The routine interleaves the three arrays point by point.
 !
 ! - `fmt` starting with `A` or `a`: the values as text, point by point:
-!   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on. The code puts a blank
-!   between the three values of one point. It adds no blank between
-!   points. A positive value starts with a blank. A negative value
-!   starts without one. A negative `x` therefore touches the `z` of the
-!   point before it.
+!   `x(1)`, `y(1)`, `z(1)`, `x(2)`, and so on. A blank follows every
+!   value.
 ! - `fmt` starting with `B` or `b`: base64 code of a 4-byte header
 !   followed by the raw bytes of the interleaved values. The header
 !   holds the number of data bytes, which is
@@ -1298,6 +1315,9 @@ END INTERFACE EncodeVTKDataArray
 ! @note
 ! `x`, `y` and `z` must have the same size.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
 !
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
@@ -1568,10 +1588,7 @@ END INTERFACE EncodeVTKDataArray
 ! - `fmt` starting with `A` or `a`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
-!   The code puts a blank between the three values of one point. It
-!   adds no blank between points. A positive value starts with a blank.
-!   A negative value starts without one. A negative `x` therefore
-!   touches the `z` of the point before it.
+!   A blank follows every value.
 ! - `fmt` starting with `B` or `b`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
@@ -1584,12 +1601,16 @@ END INTERFACE EncodeVTKDataArray
 ! `x`, `y` and `z` must have the same shape.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
+!
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
 !
 ! Examples
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1629,10 +1650,7 @@ END INTERFACE EncodeVTKDataArray
 ! - `fmt` starting with `A` or `a`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
-!   The code puts a blank between the three values of one point. It
-!   adds no blank between points. A positive value starts with a blank.
-!   A negative value starts without one. A negative `x` therefore
-!   touches the `z` of the point before it.
+!   A blank follows every value.
 ! - `fmt` starting with `B` or `b`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
@@ -1645,12 +1663,16 @@ END INTERFACE EncodeVTKDataArray
 ! `x`, `y` and `z` must have the same shape.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
+!
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
 !
 ! Examples
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1709,6 +1731,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1767,6 +1790,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1825,6 +1849,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1883,6 +1908,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1924,10 +1950,7 @@ END INTERFACE EncodeVTKDataArray
 ! - `fmt` starting with `A` or `a`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
-!   The code puts a blank between the three values of one point. It
-!   adds no blank between points. A positive value starts with a blank.
-!   A negative value starts without one. A negative `x` therefore
-!   touches the `z` of the point before it.
+!   A blank follows every value.
 ! - `fmt` starting with `B` or `b`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
@@ -1940,12 +1963,16 @@ END INTERFACE EncodeVTKDataArray
 ! `x`, `y` and `z` must have the same shape.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
+!
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
 !
 ! Examples
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -1987,10 +2014,7 @@ END INTERFACE EncodeVTKDataArray
 ! - `fmt` starting with `A` or `a`: the values as text.
 !   The order is point by point.
 !   First come `x`, `y` and `z` of point one, then those of point two.
-!   The code puts a blank between the three values of one point. It
-!   adds no blank between points. A positive value starts with a blank.
-!   A negative value starts without one. A negative `x` therefore
-!   touches the `z` of the point before it.
+!   A blank follows every value.
 ! - `fmt` starting with `B` or `b`: base64 code of the bytes.
 !   The bytes are a 4-byte header and the raw values in the same order.
 !   The header holds the number of data bytes.
@@ -2003,12 +2027,16 @@ END INTERFACE EncodeVTKDataArray
 ! `x`, `y` and `z` must have the same shape.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: writes a blank after every ASCII value
+!
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - the encoded text
 !
 ! Examples
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2069,6 +2097,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2129,6 +2158,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2189,6 +2219,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 
@@ -2249,6 +2280,7 @@ END INTERFACE EncodeVTKDataArray
 ! Examples
 !
 ! - [test 5](|classes|VTKFile/examples/EncodeVTKDataArray_test_5.F90)
+! - [test 6](|classes|VTKFile/examples/EncodeVTKDataArray_test_6.F90)
 !
 ! See also: [[EncodeVTKDataArray]]
 

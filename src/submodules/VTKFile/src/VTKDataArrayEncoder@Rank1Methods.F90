@@ -38,7 +38,7 @@ nn = SIZE(x)
 SELECT CASE (acase)
 CASE ("A", "a")
   DO ii = 1, nn
-    ans = ans//str(n=x(ii))
+    ans = ans//str(n=x(ii))//' '
   END DO
 
 CASE ("B", "b")
@@ -64,7 +64,7 @@ nn = SIZE(x)
 SELECT CASE (acase)
 CASE ("A", "a")
   DO ii = 1, nn
-    ans = ans//str(n=x(ii))
+    ans = ans//str(n=x(ii))//' '
   END DO
 
 CASE ("B", "b")
@@ -90,7 +90,7 @@ nn = SIZE(x)
 SELECT CASE (acase)
 CASE ("A", "a")
   DO ii = 1, nn
-    ans = ans//str(n=x(ii))
+    ans = ans//str(n=x(ii))//' '
   END DO
 
 CASE ("B", "b")
@@ -116,7 +116,7 @@ nn = SIZE(x)
 SELECT CASE (acase)
 CASE ("A", "a")
   DO ii = 1, nn
-    ans = ans//str(n=x(ii))
+    ans = ans//str(n=x(ii))//' '
   END DO
 
 CASE ("B", "b")
@@ -142,7 +142,7 @@ nn = SIZE(x)
 SELECT CASE (acase)
 CASE ("A", "a")
   DO ii = 1, nn
-    ans = ans//str(n=x(ii))
+    ans = ans//str(n=x(ii))//' '
   END DO
 
 CASE ("B", "b")
@@ -168,7 +168,7 @@ nn = SIZE(x)
 SELECT CASE (acase)
 CASE ("A", "a")
   DO ii = 1, nn
-    ans = ans//str(n=x(ii))
+    ans = ans//str(n=x(ii))//' '
   END DO
 
 CASE ("B", "b")

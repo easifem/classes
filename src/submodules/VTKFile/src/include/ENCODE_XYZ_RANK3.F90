@@ -22,7 +22,7 @@ CASE ("A", "a")
       DO i = 1, ii
         ans = ans//str(n=x(i, j, k)) &
           & //' '//str(n=y(i, j, k)) &
-          & //' '//str(n=z(i, j, k))
+          & //' '//str(n=z(i, j, k))//' '
       END DO
     END DO
   END DO

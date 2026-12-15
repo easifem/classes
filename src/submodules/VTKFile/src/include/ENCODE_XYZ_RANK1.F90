@@ -18,7 +18,7 @@
 SELECT CASE (fmt(1:1))
 CASE ("A", "a")
   DO i = 1, ii
-    ans = ans//str(n=x(i))//' '//str(n=y(i))//' '//str(n=z(i))
+    ans = ans//str(n=x(i))//' '//str(n=y(i))//' '//str(n=z(i))//' '
   END DO
 CASE ("B", "b")
   CALL PACK_DATA( &

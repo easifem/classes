@@ -36,7 +36,7 @@ CASE ("ASCII")
     DO ii = 1, mm - 1
       ans = ans//str(n=x(ii, jj))//' '
     END DO
-    ans = ans//' '//str(n=x(mm, jj))
+    ans = ans//str(n=x(mm, jj))//' '
   END DO
   !>
 CASE ("BINARY")
@@ -63,7 +63,7 @@ CASE ("ASCII")
     DO ii = 1, mm - 1
       ans = ans//str(n=x(ii, jj))//' '
     END DO
-    ans = ans//' '//str(n=x(mm, jj))
+    ans = ans//str(n=x(mm, jj))//' '
   END DO
   !>
 CASE ("BINARY")
@@ -90,7 +90,7 @@ CASE ("ASCII")
     DO ii = 1, mm - 1
       ans = ans//str(n=x(ii, jj))//' '
     END DO
-    ans = ans//' '//str(n=x(mm, jj))
+    ans = ans//str(n=x(mm, jj))//' '
   END DO
   !>
 CASE ("BINARY")
@@ -117,7 +117,7 @@ CASE ("ASCII")
     DO ii = 1, mm - 1
       ans = ans//str(n=x(ii, jj))//' '
     END DO
-    ans = ans//' '//str(n=x(mm, jj))
+    ans = ans//str(n=x(mm, jj))//' '
   END DO
   !>
 CASE ("BINARY")
@@ -142,7 +142,7 @@ CASE ("ASCII")
     DO ii = 1, mm - 1
       ans = ans//str(n=x(ii, jj))//' '
     END DO
-    ans = ans//' '//str(n=x(mm, jj))
+    ans = ans//str(n=x(mm, jj))//' '
   END DO
   !>
 CASE ("BINARY")
@@ -169,7 +169,7 @@ CASE ("ASCII")
     DO ii = 1, mm - 1
       ans = ans//str(n=x(ii, jj))//' '
     END DO
-    ans = ans//' '//str(n=x(mm, jj))
+    ans = ans//str(n=x(mm, jj))//' '
   END DO
   !>
 CASE ("BINARY")

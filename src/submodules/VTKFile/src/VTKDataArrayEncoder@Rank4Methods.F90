@@ -39,7 +39,7 @@ CASE ("ASCII")
         DO i = 1, ii - 1
           ans = ans//str(n=x(i, j, k, l))//' '
         END DO
-        ans = ans//' '//str(n=x(ii, j, k, l))
+        ans = ans//str(n=x(ii, j, k, l))//' '
       END DO
     END DO
   END DO
@@ -71,7 +71,7 @@ CASE ("ASCII")
         DO i = 1, ii - 1
           ans = ans//str(n=x(i, j, k, l))//' '
         END DO
-        ans = ans//' '//str(n=x(ii, j, k, l))
+        ans = ans//str(n=x(ii, j, k, l))//' '
       END DO
     END DO
   END DO
@@ -103,7 +103,7 @@ CASE ("ASCII")
         DO i = 1, ii - 1
           ans = ans//str(n=x(i, j, k, l))//' '
         END DO
-        ans = ans//' '//str(n=x(ii, j, k, l))
+        ans = ans//str(n=x(ii, j, k, l))//' '
       END DO
     END DO
   END DO
@@ -135,7 +135,7 @@ CASE ("ASCII")
         DO i = 1, ii - 1
           ans = ans//str(n=x(i, j, k, l))//' '
         END DO
-        ans = ans//' '//str(n=x(ii, j, k, l))
+        ans = ans//str(n=x(ii, j, k, l))//' '
       END DO
     END DO
   END DO
@@ -165,7 +165,7 @@ CASE ("ASCII")
         DO i = 1, ii - 1
           ans = ans//str(n=x(i, j, k, l))//' '
         END DO
-        ans = ans//' '//str(n=x(ii, j, k, l))
+        ans = ans//str(n=x(ii, j, k, l))//' '
       END DO
     END DO
   END DO
@@ -197,7 +197,7 @@ CASE ("ASCII")
         DO i = 1, ii - 1
           ans = ans//str(n=x(i, j, k, l))//' '
         END DO
-        ans = ans//' '//str(n=x(ii, j, k, l))
+        ans = ans//str(n=x(ii, j, k, l))//' '
       END DO
     END DO
   END DO
