@@ -52,9 +52,8 @@ MODULE PROCEDURE getTagName
           CALL e%raiseError(modName//'::'//myName// " - "// &
             & ' Names cannot start with XML')
           ierr=-4
-          istp=-1
-          nend=0 !Skip executing the loop
-        ENDIF
+          RETURN
+        END IF
       ENDIF
       istp=0
       DO i=istt,nend

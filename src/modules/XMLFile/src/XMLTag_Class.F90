@@ -167,6 +167,7 @@ PUBLIC :: XMLTagPointer_
 ! Examples
 !
 ! - [test 2](|classes|XMLFile/examples/Initiate_test_2.F90)
+! - [test 3](|classes|XMLFile/examples/Initiate_test_3.F90)
 !
 ! See also: [[xmlTag_set]], [[xmlTag_Deallocate]]
 
@@ -325,27 +326,24 @@ END INTERFACE
 ! stops at the closing `>` or `/>`.
 !
 ! A name must start with a letter, `_` or `:`. It may hold letters,
-! digits, `-`, `.`, `_` and `:`. The routine raises an error if the text
-! is not a tag or the name is not valid. It then returns an empty
-! `tagname` and a negative `ierr`.
+! digits, `-`, `.`, `_` and `:`. It must not start with `xml`, in upper
+! or lower case. The routine raises an error if the text is not a tag or
+! the name is not valid. It then returns an empty `tagname` and a
+! negative `ierr`.
 !
 ! This routine comes from the Futility library, file `FileType_XML.F90`:
 ! https://github.com/CASL/Futility/blob/master/src/FileType_XML.F90
 !
-! @note
-! The check for names that start with `xml` sets `ierr` to -4 at first,
-! but the routine then overwrites it with -3. A name that starts with
-! `xml` therefore returns `ierr = -3`.
-! @endnote
-!
 ! Changes:
 !   - 2026-12-15: accepts an empty element without a blank: `<a/>`
 !   - 2026-12-15: accepts `.` in a name and rejects a backtick
+!   - 2026-12-15: returns -4 for a name that starts with `xml`
 !
 ! Examples
 !
 ! - [test 3](|classes|XMLFile/examples/Import_test_3.F90), through `Import`
 ! - [test 5](|classes|XMLFile/examples/Import_test_5.F90), through `Import`
+! - [test 3](|classes|XMLFile/examples/Initiate_test_3.F90), `Initiate`
 !
 ! See also: [[ConvertCharArrayToStr]]
 
@@ -361,7 +359,7 @@ INTERFACE
     !! -1: `chars` is not a tag.
     !! -2: illegal first character of the name.
     !! -3: illegal character in the name.
-    !! -4: the name starts with "xml"; not returned at present.
+    !! -4: the name starts with "xml".
   END SUBROUTINE getTagName
 END INTERFACE
 
