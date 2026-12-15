@@ -407,13 +407,17 @@ END INTERFACE
 ! 1. The tag and the type of the entity.
 ! 2. The point coordinates for a point. The bounding box and the
 !    bounding entities for a curve, a surface or a volume.
-! 3. The physical tags, if allocated.
-! 4. The node numbers and coordinates, if allocated.
-! 5. The element numbers and connectivity, if allocated.
+! 3. The physical tags.
+! 4. The node numbers and the node coordinates.
+! 5. The element numbers and the connectivity.
+!
+! The routine skips each array that is not allocated. For example, a
+! closed curve can have no bounding entities.
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshEntityDisplay_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/mshEntityDisplay_test_2.F90)
 
 INTERFACE Display
   MODULE SUBROUTINE ent_Display(obj, Msg, UnitNo)

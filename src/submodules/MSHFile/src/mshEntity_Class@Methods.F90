@@ -421,7 +421,9 @@ CASE (1)
   CALL Display(obj%maxX, "maxX: ", unitNo=unitNo)
   CALL Display(obj%maxY, "maxY: ", unitNo=unitNo)
   CALL Display(obj%maxZ, "maxZ: ", unitNo=unitNo)
-  CALL Display(obj%BoundingEntity, "Bounding points: ", unitNo=unitNo)
+  IF (ALLOCATED(obj%BoundingEntity)) THEN
+    CALL Display(obj%BoundingEntity, "Bounding points: ", unitNo=unitNo)
+  END IF
 CASE (2)
   CALL Display("Type: Surface", unitNo=unitNo)
   CALL Display(obj%minX, "minX: ", unitNo=unitNo)
@@ -430,7 +432,9 @@ CASE (2)
   CALL Display(obj%maxX, "maxX: ", unitNo=unitNo)
   CALL Display(obj%maxY, "maxY: ", unitNo=unitNo)
   CALL Display(obj%maxZ, "maxZ: ", unitNo=unitNo)
-  CALL Display(obj%BoundingEntity, "Bounding curves: ", unitNo=unitNo)
+  IF (ALLOCATED(obj%BoundingEntity)) THEN
+    CALL Display(obj%BoundingEntity, "Bounding curves: ", unitNo=unitNo)
+  END IF
 CASE (3)
   CALL Display("Type: Surface", unitNo=unitNo)
   CALL Display(obj%minX, "minX: ", unitNo=unitNo)
@@ -439,7 +443,9 @@ CASE (3)
   CALL Display(obj%maxX, "maxX: ", unitNo=unitNo)
   CALL Display(obj%maxY, "maxY: ", unitNo=unitNo)
   CALL Display(obj%maxZ, "maxZ: ", unitNo=unitNo)
-  CALL Display(obj%BoundingEntity, "Bounding surfaces: ", unitNo=unitNo)
+  IF (ALLOCATED(obj%BoundingEntity)) THEN
+    CALL Display(obj%BoundingEntity, "Bounding surfaces: ", unitNo=unitNo)
+  END IF
 END SELECT
 ! Physical Tag
 IF (ALLOCATED(obj%physicalTag)) THEN
@@ -448,12 +454,16 @@ END IF
 ! Nodes
 IF (ALLOCATED(obj%IntNodeNumber)) THEN
   CALL Display(obj%IntNodeNumber, "Internal Node Number: ", unitNo=unitNo)
+END IF
+IF (ALLOCATED(obj%NodeCoord)) THEN
   CALL Display(TRANSPOSE(obj%NodeCoord), "Nodal Coordinates: ", &
     & unitNo=unitNo)
 END IF
 ! Elements
 IF (ALLOCATED(obj%ElemNumber)) THEN
   CALL Display(obj%ElemNumber, "Element number: ", unitNo=unitNo)
+END IF
+IF (ALLOCATED(obj%Connectivity)) THEN
   CALL Display(TRANSPOSE(obj%Connectivity), "Connectivity: ", &
     & unitNo=unitNo)
 END IF
