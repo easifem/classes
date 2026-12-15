@@ -560,21 +560,23 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Copies a vector of monomials into another vector
 !
-! The intended use is `obj = obj2`.
-! It allocates `obj` with the size of `obj2` when `obj` is empty.
-! It deallocates and allocates `obj` again when the sizes differ.
-! Then it copies the entries of `obj2` into `obj`.
+! Use it as `obj = obj2`, where `obj` is a `CLASS` allocatable vector.
+! On return, `obj` has the size and the dynamic type of `obj2`.
+! The old content of `obj` is lost.
 !
-! @warning
-! Do not use this routine. The statement `obj = obj2` inside it
-! resolves to the same `ASSIGNMENT(=)`, so the routine calls itself
-! without end. The copy does not work. No test covers it.
-! @endwarning
+! Changes:
+!   - 2026-12-15: The routine copies the vector, it called itself
+!     without end
+!   - 2026-12-15: `obj` gets the dynamic type of `obj2`
+!
+! Examples
+!
+! - [test 1](|classes|Monomial1D/examples/AssignObjVecObjVec_test_1.F90)
 !
 ! See also: [[func_AssignObjObj]]
 
 INTERFACE
-  MODULE RECURSIVE PURE SUBROUTINE func_AssignObjVecObjVec(obj, obj2)
+  MODULE PURE SUBROUTINE func_AssignObjVecObjVec(obj, obj2)
     CLASS(Monomial1D_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! the copy, it has the size of `obj2` on return
     CLASS(Monomial1D_), INTENT(IN) :: obj2(:)

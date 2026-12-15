@@ -34,23 +34,12 @@ END PROCEDURE func_AssignObjObj
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_AssignObjVecObjVec
-  INTEGER( I4B ) :: n1, n2, ii
-  !!
-  n2 = SIZE( obj2 )
-  !!
-  IF( ALLOCATED( obj ) ) THEN
-    n1 = SIZE( obj )
-    IF( n1 .EQ. n2 ) THEN
-      obj = obj2
-    ELSE
-      DEALLOCATE( obj )
-      ALLOCATE( obj( n2 ) )
-      obj = obj2
-    END IF
-  ELSE
-    ALLOCATE( obj( n2 ) )
-    obj = obj2
-  END IF
+CLASS(Monomial1D_), ALLOCATABLE :: temp(:)
+
+! Do not write obj = obj2 here, it resolves to this procedure.
+! The copy is made before obj is freed, because obj2 can be a part of obj.
+ALLOCATE (temp(SIZE(obj2)), source=obj2)
+CALL MOVE_ALLOC(from=temp, to=obj)
 END PROCEDURE func_AssignObjVecObjVec
 
 END SUBMODULE AssignMethods
