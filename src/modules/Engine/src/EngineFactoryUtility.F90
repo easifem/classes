@@ -45,7 +45,8 @@ CHARACTER(*), PARAMETER :: modName = "EngineFactoryUtility"
 ! - `"LIS_OMP"` gives a `LisOmpEngine_`.
 !
 ! The name is not case sensitive. The function ignores trailing blanks.
-! Use the names in [[EngineOpt_]].
+! Use `TypeEngineOpt%native_serial` or `TypeEngineOpt%lis_omp`. The
+! other names in [[EngineOpt_]] are reserved for future engines.
 !
 ! @note
 ! The caller owns the pointer. Call `Initiate` before use. Call
