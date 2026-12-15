@@ -239,16 +239,18 @@ END INTERFACE
 !
 ! Resets `obj` to the default values stored in `TypeIterationData`.
 ! For example, `isInit` becomes `.FALSE.` and `maxIter` becomes 100.
-! It does not change `name`.
+! It sets `name` to an empty string.
 ! It frees `residualHistory` and `solutionHistory` when they exist.
 !
 ! Changes:
 !   - 2026-12-15: Resets to the defaults of the type, not to zero, and
-!     also resets `storeHistory`
+!     also resets `storeHistory` and `name`
 !
 ! Examples
 !
 ! - [test 1](|classes|IterationData/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|IterationData/examples/Deallocate_test_2.F90)
+!   reuses the object after a run with history
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)

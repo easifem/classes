@@ -106,6 +106,7 @@ obj%solutionRelTolerance = TypeIterationData%solutionRelTolerance
 obj%solutionAbsTolerance = TypeIterationData%solutionAbsTolerance
 obj%timeAtStart = TypeIterationData%timeAtStart
 obj%timeAtEnd = TypeIterationData%timeAtEnd
+obj%name = ""
 
 isok = ALLOCATED(obj%residualHistory)
 IF (isok) DEALLOCATE (obj%residualHistory)
