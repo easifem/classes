@@ -16,9 +16,11 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(FortranModuleFile_Class) MarkdownMethods
+USE BaseType, ONLY: fileopt => TypeFileOpt
 USE ExceptionHandler_Class, ONLY: e
 USE MarkdownFile_Class, ONLY: MarkdownFile_
-USE BaseType, ONLY: fileopt => TypeFileOpt
+USE System_Method, ONLY: System_Chdir
+USE System_Method, ONLY: System_Getcwd
 
 IMPLICIT NONE
 
@@ -46,10 +48,16 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-! Create a directory named "moduleDir" to keep the markdown files
+#ifdef DEBUG_VER
+linelen = obj%moduleDir%LEN_TRIM()
+isok = linelen .NE. 0
+CALL AssertError1(isok, myName, &
+                  "moduleDir is empty")
+#endif
 
-! Create an index_.md using md, check md%content, senetize it
-filename = "_index.md"
+! Create _index.md in moduleDir using md, check md%content, senetize it
+! Initiate creates the directory if it does not exist
+filename = obj%moduleDir//fileopt%slash//"_index.md"
 CALL md%Initiate( &
   filename=filename%Chars(), status=fileopt%replace, action=fileopt%WRITE)
 
@@ -66,14 +74,6 @@ IF (isok) THEN
   CALL md%WRITE(val=aline, iostat=iostat, iomsg=iomsg)
 
 ELSE
-  linelen = obj%moduleName%LEN_TRIM()
-  isok = linelen .NE. 0
-
-#ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, &
-                    "moduleName is empty")
-#endif
-
   CALL md%WriteH1(val=obj%moduleDir)
 END IF
 
@@ -100,8 +100,6 @@ IF (isok) THEN
     usertype => obj%userTypes(ii)%ptr
     aline = "["//usertype%GetName()//"]("//"./"//usertype%GetName()//")"
     CALL md%WriteList(val=aline)
-
-    CALL usertype%GenerateMarkdownDocs()
   END DO
 END IF
 
@@ -117,19 +115,92 @@ IF (isok) THEN
     proc => obj%procs(ii)%ptr
     aline = "["//proc%GetName()//"]("//"./"//proc%GetName()//")"
     CALL md%WriteList(val=aline)
-
-    CALL proc%GenerateMarkdownDocs()
   END DO
 END IF
 
+! Close _index.md, so it is flushed before the caller reads it
+CALL md%DEALLOCATE()
+
 userType => NULL()
 proc => NULL()
+
+CALL WriteEntityDocs(obj=obj)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_GenerateMarkdownDocs
+
+!----------------------------------------------------------------------------
+!                                                            WriteEntityDocs
+!----------------------------------------------------------------------------
+
+! Writes the markdown files of the user types and the procedures in
+! obj%moduleDir, which must exist.
+! UserTypeData_ and ProcedureData_ write in the current directory, so
+! this routine moves to moduleDir and moves back at the end.
+SUBROUTINE WriteEntityDocs(obj)
+  CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+  !! Fortran module file, already parsed
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "WriteEntityDocs()"
+#endif
+  CHARACTER(:), ALLOCATABLE :: currentDir
+  INTEGER(I4B) :: ii, ierr
+  LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  CALL System_Getcwd(currentDir, ierr)
+
+#ifdef DEBUG_VER
+  isok = ierr .EQ. 0
+  CALL AssertError1(isok, myName, &
+                    "cannot get the current directory")
+#endif
+
+  CALL System_Chdir(obj%moduleDir%chars(), ierr)
+
+#ifdef DEBUG_VER
+  isok = ierr .EQ. 0
+  CALL AssertError1(isok, myName, &
+                    "cannot change the directory to moduleDir")
+#endif
+
+  isok = ALLOCATED(obj%userTypes)
+  IF (isok) THEN
+    DO ii = 1, SIZE(obj%userTypes)
+      isok = ASSOCIATED(obj%userTypes(ii)%ptr)
+      IF (isok) CALL obj%userTypes(ii)%ptr%GenerateMarkdownDocs()
+    END DO
+  END IF
+
+  isok = ALLOCATED(obj%procs)
+  IF (isok) THEN
+    DO ii = 1, SIZE(obj%procs)
+      isok = ASSOCIATED(obj%procs(ii)%ptr)
+      IF (isok) CALL obj%procs(ii)%ptr%GenerateMarkdownDocs()
+    END DO
+  END IF
+
+  CALL System_Chdir(currentDir, ierr)
+
+#ifdef DEBUG_VER
+  isok = ierr .EQ. 0
+  CALL AssertError1(isok, myName, &
+                    "cannot go back to the first directory")
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE WriteEntityDocs
 
 !----------------------------------------------------------------------------
 !                                                             Include Error

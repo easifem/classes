@@ -5,13 +5,14 @@
 ! The test writes a small module `Foo_Class` with one user type `Foo_`
 ! and one interface `obj_Run`, parses it with ReadModuleFile, and then
 ! calls GenerateMarkdownDocs. The markdown files are written in the
-! current directory; the test deletes them at the end.
+! directory `Foo`, the module dir; the test deletes them at the end.
 !
 ! The tests check that:
 !
-! - `_index.md`, `Foo_.md` and `obj_Run.md` are written,
+! - `_index.md`, `Foo_.md` and `obj_Run.md` are written in `Foo`,
 ! - `_index.md` has the sections for used modules, user types and
-!   procedures.
+!   procedures,
+! - no file is written in the current directory, which does not change.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -19,13 +20,16 @@ USE ExceptionHandler_Class, ONLY: e
 USE FortranModuleFile_Class, ONLY: FortranModuleFile_
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
+USE System_Method, ONLY: System_Getcwd
+USE System_Method, ONLY: System_Rmdir
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: fname = "GenerateMarkdownDocs_test_1.txt"
-CHARACTER(*), PARAMETER :: indexFile = "_index.md"
-CHARACTER(*), PARAMETER :: typeFile = "Foo_.md"
-CHARACTER(*), PARAMETER :: procFile = "obj_Run.md"
+CHARACTER(*), PARAMETER :: docDir = "Foo"
+CHARACTER(*), PARAMETER :: indexFile = docDir//"/_index.md"
+CHARACTER(*), PARAMETER :: typeFile = docDir//"/Foo_.md"
+CHARACTER(*), PARAMETER :: procFile = docDir//"/obj_Run.md"
 CHARACTER(52), PARAMETER :: sample(33) = [CHARACTER(52) :: &
   & "!> author: Me", &
   & "! date: 2026-12-13", &
@@ -63,24 +67,33 @@ CHARACTER(52), PARAMETER :: sample(33) = [CHARACTER(52) :: &
 
 TYPE(FortranModuleFile_) :: obj
 LOGICAL(LGT) :: isok
+CHARACTER(:), ALLOCATABLE :: dirBefore, dirAfter
+INTEGER(I4B) :: ierr
 
 CALL e%SetQuietMode(math%yes)
+
+! Remove files that an older run can have left in the current directory
+CALL DeleteFile("_index.md")
+CALL DeleteFile("Foo_.md")
+CALL DeleteFile("obj_Run.md")
 
 CALL WriteSample(fname)
 CALL obj%Initiate(filename=fname, status="OLD")
 CALL obj%OPEN()
 CALL obj%ReadModuleFile()
 
+CALL System_Getcwd(dirBefore, ierr)
 CALL obj%GenerateMarkdownDocs()
+CALL System_Getcwd(dirAfter, ierr)
 
-! Test 1: the files are written
+! Test 1: the files are written in the module dir
 BLOCK
   INQUIRE (file=indexFile, exist=isok)
-  CALL OK(isok, "_index.md is written")
+  CALL OK(isok, "Foo/_index.md is written")
   INQUIRE (file=typeFile, exist=isok)
-  CALL OK(isok, "Foo_.md is written")
+  CALL OK(isok, "Foo/Foo_.md is written")
   INQUIRE (file=procFile, exist=isok)
-  CALL OK(isok, "obj_Run.md is written")
+  CALL OK(isok, "Foo/obj_Run.md is written")
 END BLOCK
 
 ! Test 2: the sections of _index.md
@@ -93,12 +106,34 @@ BLOCK
           "_index.md has the procedures section")
 END BLOCK
 
+! Test 3: the current directory
+BLOCK
+  CALL OK(dirBefore .EQ. dirAfter, "current directory does not change")
+  CALL CheckNoFile("_index.md")
+  CALL CheckNoFile("Foo_.md")
+  CALL CheckNoFile("obj_Run.md")
+END BLOCK
+
 CALL obj%DEALLOCATE(delete=math%yes)
 CALL DeleteFile(indexFile)
 CALL DeleteFile(typeFile)
 CALL DeleteFile(procFile)
+ierr = System_Rmdir(docDir)
 
 CONTAINS
+
+!----------------------------------------------------------------------------
+!                                                                CheckNoFile
+!----------------------------------------------------------------------------
+
+! Check that the file is not in the current directory
+SUBROUTINE CheckNoFile(filename)
+  CHARACTER(*), INTENT(IN) :: filename
+  LOGICAL(LGT) :: isThere
+
+  INQUIRE (file=filename, exist=isThere)
+  CALL OK(.NOT. isThere, "no "//filename//" in the current directory")
+END SUBROUTINE CheckNoFile
 
 !----------------------------------------------------------------------------
 !                                                                WriteSample

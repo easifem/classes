@@ -975,8 +975,12 @@ END INTERFACE
 ! date: 2026-02-04
 ! summary: Generate markdown docs for the data stored in the object
 !
-! Writes the file `_index.md` in the current directory. It replaces
-! the file if it exists. The file has these parts:
+! Writes markdown files in the directory `obj%moduleDir`.
+! The path is relative to the current directory. The routine creates
+! the directory if it does not exist, and replaces existing files.
+!
+! Each user type and each procedure gets its own file, `<name>.md`.
+! The file `_index.md` has these parts:
 !
 ! 1. The front matter and the content of the module markdown data.
 !    If the content is empty, a heading with `obj%moduleDir` is written.
@@ -984,8 +988,18 @@ END INTERFACE
 ! 3. A section "User types" with a link to each user type.
 ! 4. A section "Procedures" with a link to each procedure.
 !
-! The routine also asks each user type and each procedure to generate
-! its own markdown docs.
+! @note
+! `obj%moduleDir` must not be empty. Call `ReadModuleFile` first.
+! Modules with the same `moduleDir`, such as `Foo_Class` and
+! `Foo_Method`, write the same `_index.md`.
+! The routine changes the current directory while it writes, and
+! restores it at the end.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-15: writes in `obj%moduleDir`, not in the current
+!   directory; closes `_index.md` (issue #782).
 !
 ! Examples
 !
