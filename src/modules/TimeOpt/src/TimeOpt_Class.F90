@@ -16,12 +16,14 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE TimeOpt_Class
-USE GlobalData, ONLY: I4B, DFP, LGT
-USE String_Class, ONLY: String
-USE TxtFile_Class, ONLY: TxtFile_
-USE tomlf, ONLY: toml_table
-USE ExceptionHandler_Class, ONLY: e
 USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE String_Class, ONLY: String
+USE tomlf, ONLY: toml_table
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 PRIVATE
