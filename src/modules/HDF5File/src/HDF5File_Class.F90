@@ -7697,8 +7697,11 @@ END INTERFACE
 !
 ! The dataset can be one that `Append` created or one that `Write`
 ! created. It must exist, have rank 1 and contain the slab. If not,
-! nothing is read, and the values of `vals` are undefined. In DEBUG mode,
-! the routine raises an error in that case.
+! nothing is read, and `vals` has size 0. In DEBUG mode, the routine
+! raises an error in that case.
+!
+! Changes:
+!   - 2026-12-15: `vals` has size 0 if nothing is read
 !
 ! Formula:
 !
@@ -7744,8 +7747,11 @@ END INTERFACE
 ! it first.
 !
 ! The dataset must exist, have rank 2 and contain the slab. If not,
-! nothing is read, and the values of `vals` are undefined. In DEBUG mode,
-! the routine raises an error in that case.
+! nothing is read, and `vals` has size 0. In DEBUG mode, the routine
+! raises an error in that case.
+!
+! Changes:
+!   - 2026-12-15: `vals` has size 0 if nothing is read
 !
 ! Examples
 !
@@ -7786,8 +7792,11 @@ END INTERFACE
 ! allocated with another size, the routine deallocates it first.
 !
 ! The dataset must exist, have rank 1 and contain the slab. If not,
-! nothing is read, and the values of `vals` are undefined. In DEBUG mode,
-! the routine raises an error in that case.
+! nothing is read, and `vals` has size 0. In DEBUG mode, the routine
+! raises an error in that case.
+!
+! Changes:
+!   - 2026-12-15: `vals` has size 0 if nothing is read
 !
 ! Examples
 !
@@ -7827,8 +7836,11 @@ END INTERFACE
 ! it first.
 !
 ! The dataset must exist, have rank 2 and contain the slab. If not,
-! nothing is read, and the values of `vals` are undefined. In DEBUG mode,
-! the routine raises an error in that case.
+! nothing is read, and `vals` has size 0. In DEBUG mode, the routine
+! raises an error in that case.
+!
+! Changes:
+!   - 2026-12-15: `vals` has size 0 if nothing is read
 !
 ! Examples
 !
@@ -7868,8 +7880,11 @@ END INTERFACE
 ! allocated with another size, the routine deallocates it first.
 !
 ! The dataset must exist, have rank 1 and contain the slab. If not,
-! nothing is read, and the values of `vals` are undefined. In DEBUG mode,
-! the routine raises an error in that case.
+! nothing is read, and `vals` has size 0. In DEBUG mode, the routine
+! raises an error in that case.
+!
+! Changes:
+!   - 2026-12-15: `vals` has size 0 if nothing is read
 !
 ! Examples
 !
@@ -7912,12 +7927,18 @@ END INTERFACE
 ! is not contiguous, the compiler copies the data in and out.
 !
 ! The dataset must exist, have rank 1 and contain the slab. If not,
-! nothing is read. In DEBUG mode, the routine raises an error in that
-! case. It also raises an error if `SIZE(vals) < icount`.
+! nothing is read, and the returned size is 0. In DEBUG mode, the routine
+! raises an error in that case. It also raises an error if
+! `SIZE(vals) < icount`.
+!
+! Changes:
+!   - 2026-12-15: The returned size is 0 if nothing is read
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/ReadSlab__test_1.F90)
+! - [test 2](|classes|HDF5File/examples/ReadSlab__test_2.F90)
+!   with a missing dataset and a slab out of bounds
 !
 ! See also: [[obj_readslab_d1]], [[obj_ReadSlab_d2_]]
 
@@ -7936,7 +7957,7 @@ INTERFACE
     !! buffer, the routine writes the slab to `vals(1:icount)`
     !! `SIZE(vals) >= icount`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values read, equal to `icount`
+    !! number of values read: `icount`, or 0 if nothing is read
   END SUBROUTINE obj_ReadSlab_d1_
 END INTERFACE
 
@@ -7960,13 +7981,18 @@ END INTERFACE
 ! Unlike [[obj_readslab_d2]], this routine does not allocate `vals`.
 !
 ! The dataset must exist, have rank 2 and contain the slab. If not,
-! nothing is read. In DEBUG mode, the routine raises an error in that
-! case. It also raises an error if `SIZE(vals, 1) < nrow` or
-! `SIZE(vals, 2) < icount`.
+! nothing is read, and the returned size is 0. In DEBUG mode, the routine
+! raises an error in that case. It also raises an error if
+! `SIZE(vals, 1) < nrow` or `SIZE(vals, 2) < icount`.
+!
+! Changes:
+!   - 2026-12-15: The returned size is 0 if nothing is read
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/ReadSlab__test_1.F90)
+! - [test 2](|classes|HDF5File/examples/ReadSlab__test_2.F90)
+!   with a missing dataset and a slab out of bounds
 !
 ! See also: [[obj_ReadSlab_d1_]], [[obj_readslab_d2]]
 
@@ -7986,8 +8012,9 @@ INTERFACE
     !! `SIZE(vals, 2) >= icount`
     INTEGER(I4B), INTENT(OUT) :: nrow
     !! number of rows read, the size of the first dimension of the dataset
+    !! 0 if nothing is read
     INTEGER(I4B), INTENT(OUT) :: ncol
-    !! number of columns read, equal to `icount`
+    !! number of columns read: `icount`, or 0 if nothing is read
   END SUBROUTINE obj_ReadSlab_d2_
 END INTERFACE
 
@@ -8007,12 +8034,18 @@ END INTERFACE
 ! the other entries of `vals` and does not allocate `vals`.
 !
 ! The dataset must exist, have rank 1 and contain the slab. If not,
-! nothing is read. In DEBUG mode, the routine raises an error in that
-! case. It also raises an error if `SIZE(vals) < icount`.
+! nothing is read, and the returned size is 0. In DEBUG mode, the routine
+! raises an error in that case. It also raises an error if
+! `SIZE(vals) < icount`.
+!
+! Changes:
+!   - 2026-12-15: The returned size is 0 if nothing is read
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/ReadSlab__test_1.F90)
+! - [test 2](|classes|HDF5File/examples/ReadSlab__test_2.F90)
+!   with a missing dataset and a slab out of bounds
 !
 ! See also: [[obj_ReadSlab_d1_]], [[obj_ReadSlab_n2_]],
 ! [[obj_ReadSlab_u1_]]
@@ -8032,7 +8065,7 @@ INTERFACE
     !! buffer, the routine writes the slab to `vals(1:icount)`
     !! `SIZE(vals) >= icount`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values read, equal to `icount`
+    !! number of values read: `icount`, or 0 if nothing is read
   END SUBROUTINE obj_ReadSlab_n1_
 END INTERFACE
 
@@ -8056,13 +8089,18 @@ END INTERFACE
 ! Unlike [[obj_readslab_d2]], this routine does not allocate `vals`.
 !
 ! The dataset must exist, have rank 2 and contain the slab. If not,
-! nothing is read. In DEBUG mode, the routine raises an error in that
-! case. It also raises an error if `SIZE(vals, 1) < nrow` or
-! `SIZE(vals, 2) < icount`.
+! nothing is read, and the returned size is 0. In DEBUG mode, the routine
+! raises an error in that case. It also raises an error if
+! `SIZE(vals, 1) < nrow` or `SIZE(vals, 2) < icount`.
+!
+! Changes:
+!   - 2026-12-15: The returned size is 0 if nothing is read
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/ReadSlab__test_1.F90)
+! - [test 2](|classes|HDF5File/examples/ReadSlab__test_2.F90)
+!   with a missing dataset and a slab out of bounds
 !
 ! See also: [[obj_ReadSlab_d2_]], [[obj_ReadSlab_n1_]],
 ! [[obj_readslab_d2]]
@@ -8083,8 +8121,9 @@ INTERFACE
     !! `SIZE(vals, 2) >= icount`
     INTEGER(I4B), INTENT(OUT) :: nrow
     !! number of rows read, the size of the first dimension of the dataset
+    !! 0 if nothing is read
     INTEGER(I4B), INTENT(OUT) :: ncol
-    !! number of columns read, equal to `icount`
+    !! number of columns read: `icount`, or 0 if nothing is read
   END SUBROUTINE obj_ReadSlab_n2_
 END INTERFACE
 
@@ -8105,12 +8144,18 @@ END INTERFACE
 ! the other entries of `vals` and does not allocate `vals`.
 !
 ! The dataset must exist, have rank 1 and contain the slab. If not,
-! nothing is read. In DEBUG mode, the routine raises an error in that
-! case. It also raises an error if `SIZE(vals) < icount`.
+! nothing is read, and the returned size is 0. In DEBUG mode, the routine
+! raises an error in that case. It also raises an error if
+! `SIZE(vals) < icount`.
+!
+! Changes:
+!   - 2026-12-15: The returned size is 0 if nothing is read
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/ReadSlab__test_1.F90)
+! - [test 2](|classes|HDF5File/examples/ReadSlab__test_2.F90)
+!   with a missing dataset and a slab out of bounds
 !
 ! See also: [[obj_ReadSlab_d1_]], [[obj_ReadSlab_n1_]]
 
@@ -8129,7 +8174,7 @@ INTERFACE
     !! buffer, the routine writes the slab to `vals(1:icount)`
     !! `SIZE(vals) >= icount`
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! number of values read, equal to `icount`
+    !! number of values read: `icount`, or 0 if nothing is read
   END SUBROUTINE obj_ReadSlab_u1_
 END INTERFACE
 
