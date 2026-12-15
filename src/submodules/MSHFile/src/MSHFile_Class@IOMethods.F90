@@ -364,6 +364,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 READ (unitNo, *) tp, tc, ts, tv
+
+! nsd is the highest dimension that has entities, not the dimension of the
+! space; AbstractDomain_ takes its cells from the mesh of dimension nsd
 IF (tp .NE. 0) obj%nsd = 0
 IF (tc .NE. 0) obj%nsd = 1
 IF (ts .NE. 0) obj%nsd = 2

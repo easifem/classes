@@ -46,7 +46,8 @@ TYPE, EXTENDS(TxtFile_) :: MSHFile_
   TYPE(String), POINTER :: buffer => NULL()
     !! buffer to recoord coommands
   INTEGER(I4B) :: nsd = 0
-    !! Spatial dimension
+    !! highest dimension that has entities in the mesh, from 0 to 3.
+    !! It is 2 for a surface mesh, also when the surface is curved in space.
   TYPE(mshFormat_) :: FORMAT
     !! mesh format
   TYPE(mshPhysicalNames_) :: physicalNames
@@ -170,12 +171,18 @@ END INTERFACE DEALLOCATE
 ! This routine writes the mesh data under `group` in `hdf5`. It writes
 ! these items:
 !
-! 1. the spatial dimension `NSD` and the mesh format;
+! 1. the mesh dimension `NSD` and the mesh format;
 ! 2. the physical names, if the object has them;
 ! 3. the node and element information;
 ! 4. the number of point, curve, surface and volume entities, and each
 !    entity;
 ! 5. the node coordinates, `nodeCoord`, and the map `local_nptrs`.
+!
+! @note
+! `NSD` is the highest dimension that has entities. It is 2 for a surface
+! mesh in 3D space. `nodeCoord` always has three rows. [[AbstractDomain_]]
+! reads `NSD` and takes its cells from the mesh of that dimension.
+! @endnote
 !
 ! The routine raises an error if `hdf5` is not open or has no write
 ! permission.
@@ -315,8 +322,9 @@ END INTERFACE
 ! 4. the nodes;
 ! 5. the elements.
 !
-! It sets `nsd` to the highest dimension that has entities. It also
-! counts the nodes in each physical group.
+! It sets `nsd` to the highest dimension that has entities. This can be
+! smaller than the dimension of the space, for example for a shell. The
+! routine also counts the nodes in each physical group.
 !
 ! Gmsh writes only the named groups to the `$PhysicalNames` section. The
 ! routine ignores a physical group without a name. The entities keep the
