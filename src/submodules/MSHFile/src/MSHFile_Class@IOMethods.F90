@@ -441,7 +441,7 @@ IF (te .NE. 0) ALLOCATE (obj%PointEntities(te))
 
 DO i = 1, te
   CALL obj%PointEntities(i)%READ(mshFile=obj, dim=dim, &
-                                 readTag=.FALSE., error=error)
+                                 error=error)
   ! get total physical tag
   tpt = obj%PointEntities(i)%getTotalPhysicalTags()
   IF (tpt .NE. 0) THEN
@@ -488,7 +488,7 @@ IF (te .NE. 0) ALLOCATE (obj%CurveEntities(te))
 
 DO i = 1, te
   CALL obj%CurveEntities(i)%READ(mshFile=obj, dim=dim, &
-    & readTag=.FALSE., error=error)
+                                 error=error)
   ! get total physical tag
   tpt = obj%CurveEntities(i)%getTotalPhysicalTags()
   IF (tpt .NE. 0) THEN
@@ -534,7 +534,7 @@ IF (te .NE. 0) ALLOCATE (obj%SurfaceEntities(te))
 
 DO i = 1, te
   CALL obj%SurfaceEntities(i)%READ(mshFile=obj, dim=dim, &
-    & readTag=.FALSE., error=error)
+                                 error=error)
   ! get total physical tag
   tpt = obj%SurfaceEntities(i)%getTotalPhysicalTags()
   IF (tpt .NE. 0) THEN
@@ -582,7 +582,7 @@ IF (te .NE. 0) ALLOCATE (obj%VolumeEntities(te))
 
 DO i = 1, te
   CALL obj%VolumeEntities(i)%READ(mshFile=obj, dim=dim, &
-    & readTag=.FALSE., error=error)
+                                 error=error)
   ! get total physical tag
   tpt = obj%VolumeEntities(i)%getTotalPhysicalTags()
   IF (tpt .NE. 0) THEN
@@ -1143,19 +1143,19 @@ IF (ALLOCATED(obj%VolumeEntities)) THEN
 END IF
 
 DO ii = 1, tp
-  CALL obj%PointEntities(ii)%WriteNodeBlock(afile=afile, dim=0)
+  CALL obj%PointEntities(ii)%WriteNodeBlock(afile=afile)
 END DO
 
 DO ii = 1, tc
-  CALL obj%CurveEntities(ii)%WriteNodeBlock(afile=afile, dim=1)
+  CALL obj%CurveEntities(ii)%WriteNodeBlock(afile=afile)
 END DO
 
 DO ii = 1, ts
-  CALL obj%SurfaceEntities(ii)%WriteNodeBlock(afile=afile, dim=2)
+  CALL obj%SurfaceEntities(ii)%WriteNodeBlock(afile=afile)
 END DO
 
 DO ii = 1, tv
-  CALL obj%VolumeEntities(ii)%WriteNodeBlock(afile=afile, dim=3)
+  CALL obj%VolumeEntities(ii)%WriteNodeBlock(afile=afile)
 END DO
 
 WRITE (unitNo, "(A)") "$EndNodes"
@@ -1195,19 +1195,19 @@ IF (ALLOCATED(obj%VolumeEntities)) THEN
 END IF
 
 DO ii = 1, tp
-  CALL obj%PointEntities(ii)%WriteElementBlock(afile=afile, dim=0)
+  CALL obj%PointEntities(ii)%WriteElementBlock(afile=afile)
 END DO
 
 DO ii = 1, tc
-  CALL obj%CurveEntities(ii)%WriteElementBlock(afile=afile, dim=1)
+  CALL obj%CurveEntities(ii)%WriteElementBlock(afile=afile)
 END DO
 
 DO ii = 1, ts
-  CALL obj%SurfaceEntities(ii)%WriteElementBlock(afile=afile, dim=2)
+  CALL obj%SurfaceEntities(ii)%WriteElementBlock(afile=afile)
 END DO
 
 DO ii = 1, tv
-  CALL obj%VolumeEntities(ii)%WriteElementBlock(afile=afile, dim=3)
+  CALL obj%VolumeEntities(ii)%WriteElementBlock(afile=afile)
 END DO
 
 WRITE (unitNo, "(A)") "$EndElements"

@@ -27,10 +27,8 @@ CALL mshfile%Initiate(filename=filename, status="OLD", action="READ")
 CALL mshfile%OPEN()
 CALL points(1)%GotoTag(mshFile=mshfile, error=error)
 READ (mshfile%GetUnitNo(), *) tp, tc, ts, tv
-CALL points(1)%READ(mshFile=mshfile, dim=0, readTag=.FALSE., &
-                    error=error)
-CALL points(2)%READ(mshFile=mshfile, dim=0, readTag=.FALSE., &
-                    error=error)
+CALL points(1)%READ(mshFile=mshfile, dim=0, error=error)
+CALL points(2)%READ(mshFile=mshfile, dim=0, error=error)
 CALL mshfile%DEALLOCATE()
 
 ! Test 1: tags that exist

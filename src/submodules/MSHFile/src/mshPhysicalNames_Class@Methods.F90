@@ -18,6 +18,11 @@
 SUBMODULE(mshPhysicalNames_Class) Methods
 USE BaseMethod
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "mshPhysicalNames_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -50,26 +55,29 @@ MODULE PROCEDURE pn_GotoTag
 ! Define internal variables
 INTEGER(I4B) :: IOSTAT, Reopen, unitNo
 CHARACTER(100) :: Dummy
-CHARACTER(*), PARAMETER :: myName = "pn_GotoTag"
 LOGICAL(LGT) :: isNotOpen, isNotRead
 
-! Find $PhysicalNames
-
 #ifdef DEBUG_VER
-CALL e%raiseInformation(modName//'::'//myName//' - '// &
-  & '[START] GotoTag()')
+CHARACTER(*), PARAMETER :: myName = "pn_GotoTag()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
 #endif
 
 isNotOpen = .NOT. mshFile%isOpen()
 isNotRead = .NOT. mshFile%isRead()
 
 IF (isNotOpen .OR. isNotRead) THEN
-
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & '[INTERNAL ERROR] :: mshFile is either not opened or does not have read access!')
   error = -1
-  RETURN
 
+#ifdef DEBUG_VER
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: mshFile is either not opened '// &
+                    'or does not have read access!')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END]')
+#endif
+
+  RETURN
 END IF
 
 Reopen = 0
@@ -102,8 +110,8 @@ DO
 END DO
 
 #ifdef DEBUG_VER
-CALL e%raiseInformation(modName//'::'//myName//' - '// &
-  & '[END] GotoTag()')
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
 #endif
 END PROCEDURE pn_GotoTag
 
@@ -115,11 +123,11 @@ MODULE PROCEDURE pn_Read
 ! Define internal variables
 INTEGER(I4B) :: IOSTAT, tp, k, unitNo
 CHARACTER(maxStrLen) :: dummystr
-CHARACTER(*), PARAMETER :: myName = "pn_Read"
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName //'::'//myName// ' - '// &
-  & '[START] Read()')
+CHARACTER(*), PARAMETER :: myName = "pn_Read()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
 #endif
 
 ! Go to $PhysicalNames
@@ -152,8 +160,8 @@ ELSE
 END IF
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName //'::'//myName// ' - '// &
-  & '[END] Read()')
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
 #endif
 END PROCEDURE pn_Read
 
@@ -165,7 +173,12 @@ MODULE PROCEDURE pn_Write
 INTEGER(I4B) :: k, tp, iostat
 INTEGER(I4B) :: unitNo
 CHARACTER(1024) :: iomsg
-CHARACTER(*), PARAMETER :: myName = "fmt_Write"
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "pn_Write()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
 
 IF (obj%isInitiated) THEN
 
@@ -180,18 +193,26 @@ IF (obj%isInitiated) THEN
 
   WRITE (unitNo, "( A )", iomsg=iomsg, iostat=iostat) &
    & "$PhysicalNames"
+
+#ifdef DEBUG_VER
   IF (iostat .NE. 0) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Error occured in writing format msg = '//TRIM(iomsg))
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      'Error in writing $PhysicalNames, msg = '// &
+                      TRIM(iomsg))
   END IF
+#endif
 
   WRITE (unitNo, "( A )", iomsg=iomsg, iostat=iostat) &
   & tostring(tp)
 
+#ifdef DEBUG_VER
   IF (iostat .NE. 0) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Error occured in writing format msg = '//TRIM(iomsg))
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      'Error in writing the number of groups, msg = '// &
+                      TRIM(iomsg))
   END IF
+#endif
+
   DO k = 1, tp
     WRITE (unitNo, "( A )", iomsg=iomsg, iostat=iostat) &
       & TRIM(str(obj%NSD(k), .TRUE.)) &
@@ -199,21 +220,34 @@ IF (obj%isInitiated) THEN
       & //TRIM(str(obj%Tag(k), .TRUE.)) &
       & //' "' &
       & //TRIM(obj%PhysicalName(k))//'"'
+
+#ifdef DEBUG_VER
+    IF (iostat .NE. 0) THEN
+      CALL e%RaiseError(modName//'::'//myName//' - '// &
+                        'Error in writing group '//tostring(k)// &
+                        ', msg = '//TRIM(iomsg))
+    END IF
+#endif
+
   END DO
 
-  IF (iostat .NE. 0) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Error occured in writing format msg = '//TRIM(iomsg))
-  END IF
   WRITE (unitNo, "( A )", iomsg=iomsg, iostat=iostat) &
     & "$EndPhysicalNames"
 
+#ifdef DEBUG_VER
   IF (iostat .NE. 0) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Error occured in writing format msg = '//TRIM(iomsg))
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      'Error in writing $EndPhysicalNames, msg = '// &
+                      TRIM(iomsg))
   END IF
+#endif
+
 END IF
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE pn_Write
 
 !----------------------------------------------------------------------------
@@ -222,8 +256,9 @@ END PROCEDURE pn_Write
 
 MODULE PROCEDURE pn_Display
 ! Define internal variables
-INTEGER(I4B) :: I, tSize, j
+INTEGER(I4B) :: I, tSize, j, k
 TYPE(String) :: Str1, Str2
+CHARACTER(:), ALLOCATABLE :: entityTags
 ! set unit number
 IF (obj%isInitiated) THEN
   IF (PRESENT(UnitNo)) THEN
@@ -244,15 +279,15 @@ IF (obj%isInitiated) THEN
       & NumElem | NumNodes |"
     WRITE (I, "(A)") "| :---   | :---: | :---:        | :---:          | &
       & :---: | ---: |"
-    ! Write entries one by one
+    ! Write entries one by one; Str pads its result with blanks
     DO j = 1, tSize
       Str2 = Str1%Join([ &
         & String("| "//TRIM(Str(j, .TRUE.))), &
-        & String(Str(obj%NSD(j), .TRUE.)), &
-        & String(Str(obj%Tag(j), .TRUE.)), &
+        & String(TRIM(Str(obj%NSD(j), .TRUE.))), &
+        & String(TRIM(Str(obj%Tag(j), .TRUE.))), &
         & TRIM(obj%PhysicalName(j)), &
-        & String(Str(obj%numElements(j), .TRUE.)), &
-        & String(Str(obj%numNodes(j), .TRUE.))], " | ")
+        & String(TRIM(Str(obj%numElements(j), .TRUE.))), &
+        & String(TRIM(Str(obj%numNodes(j), .TRUE.)))], " | ")
       WRITE (I, "(A)") TRIM(Str2)//" | "
     END DO
     !
@@ -262,12 +297,15 @@ IF (obj%isInitiated) THEN
       WRITE (I, "(A)") "| Physical Tag | PhysicalName | Entities Tag |"
       WRITE (I, "(A)") "| :--- | :---: | ---: |"
       DO j = 1, SIZE(obj%Entities)
+        ! val can be unallocated or longer than the list
         tSize = SIZE(obj%Entities(j))
-        WRITE (I, "( A, I4, A, "//TRIM(Str(tSize, .FALSE.)) &
-          & //"(I4,',')"//", A )") &
-          & "| ", obj%Tag(j), &
-          & "| "//TRIM(obj%PhysicalName(j))//" | ", &
-          & obj%Entities(j)%Val, " |"
+        entityTags = ""
+        DO k = 1, tSize
+          IF (k .GT. 1) entityTags = entityTags//", "
+          entityTags = entityTags//tostring(obj%Entities(j)%Val(k))
+        END DO
+        WRITE (I, "(A)") "| "//tostring(obj%Tag(j))//" | "// &
+          TRIM(obj%PhysicalName(j))//" | "//entityTags//" |"
       END DO
     END IF
   END IF
@@ -280,77 +318,21 @@ END PROCEDURE pn_Display
 
 MODULE PROCEDURE pn_getTotalPhysicalEntities
 INTEGER(I4B) :: ii
-!> main
-IF (.NOT. PRESENT(dim)) THEN
-  IF (ALLOCATED(obj%NSD)) THEN
-    ans = SIZE(obj%NSD)
+
+ans = 0
+IF (ALLOCATED(obj%NSD)) THEN
+  IF (PRESENT(dim)) THEN
+    DO ii = 1, SIZE(dim)
+      ! A file can hold groups with a wrong dimension; do not count them
+      IF (DIM(ii) .GE. 0 .AND. DIM(ii) .LE. 3) THEN
+        ans = ans + COUNT(obj%NSD .EQ. DIM(ii))
+      END IF
+    END DO
   ELSE
-    ans = 0
+    ans = SIZE(obj%NSD)
   END IF
-ELSE
-  ans = 0
-  DO ii = 1, SIZE(dim)
-    SELECT CASE (DIM(ii))
-    CASE (0)
-      ans = ans + getTotalPhysicalPoints(obj)
-    CASE (1)
-      ans = ans + getTotalPhysicalCurves(obj)
-    CASE (2)
-      ans = ans + getTotalPhysicalSurfaces(obj)
-    CASE (3)
-      ans = ans + getTotalPhysicalVolumes(obj)
-    END SELECT
-  END DO
 END IF
 END PROCEDURE pn_getTotalPhysicalEntities
-
-!----------------------------------------------------------------------------
-!                                                    getTotalPhysicalPoints
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getTotalPhysicalPoints
-IF (ALLOCATED(obj%NSD)) THEN
-  ans = COUNT(obj%NSD .EQ. 0)
-ELSE
-  ans = 0
-END IF
-END PROCEDURE getTotalPhysicalPoints
-
-!----------------------------------------------------------------------------
-!                                                     getTotalPhysicalCurves
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getTotalPhysicalCurves
-IF (ALLOCATED(obj%NSD)) THEN
-  ans = COUNT(obj%NSD .EQ. 1)
-ELSE
-  ans = 0
-END IF
-END PROCEDURE getTotalPhysicalCurves
-
-!----------------------------------------------------------------------------
-!                                                  getTotalPhysicalSurfaces
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getTotalPhysicalSurfaces
-IF (ALLOCATED(obj%NSD)) THEN
-  ans = COUNT(obj%NSD .EQ. 2)
-ELSE
-  ans = 0
-END IF
-END PROCEDURE getTotalPhysicalSurfaces
-
-!----------------------------------------------------------------------------
-!                                                    getTotalPhysicalVolumes
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getTotalPhysicalVolumes
-IF (ALLOCATED(obj%NSD)) THEN
-  ans = COUNT(obj%NSD .EQ. 3)
-ELSE
-  ans = 0
-END IF
-END PROCEDURE getTotalPhysicalVolumes
 
 !----------------------------------------------------------------------------
 !                                                                 getIndex
@@ -396,11 +378,14 @@ MODULE PROCEDURE pn_getIndex_c
 ! Define internal variables
 INTEGER(I4B) :: k
 ans = 0
-DO k = 1, SIZE(obj%NSD)
-  IF (obj%NSD(k) .EQ. dim .AND. obj%Tag(k) .EQ. Tag) THEN
-    ans = k
-  END IF
-END DO
+IF (ALLOCATED(obj%NSD)) THEN
+  groupLoop: DO k = 1, SIZE(obj%NSD)
+    IF (obj%NSD(k) .EQ. dim .AND. obj%Tag(k) .EQ. Tag) THEN
+      ans = k
+      EXIT groupLoop
+    END IF
+  END DO groupLoop
+END IF
 END PROCEDURE pn_getIndex_c
 
 !----------------------------------------------------------------------------
@@ -444,221 +429,49 @@ END PROCEDURE pn_getIndex_e
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE pn_getPhysicalNames
-INTEGER(I4B) :: ii
+INTEGER(I4B) :: ii, tSize
+INTEGER(I4B), ALLOCATABLE :: indx(:)
+
 IF (PRESENT(dim)) THEN
-  SELECT CASE (dim)
-  CASE (0)
-    ans = getPhysicalPointNames(obj)
-  CASE (1)
-    ans = getPhysicalCurveNames(obj)
-  CASE (2)
-    ans = getPhysicalSurfaceNames(obj)
-  CASE (3)
-    ans = getPhysicalVolumeNames(obj)
-  END SELECT
+  ! indx is empty if obj holds no data or dim is not in 0 to 3
+  indx = pn_getIndex_d(obj=obj, dim=dim)
+  tSize = SIZE(indx)
+  ALLOCATE (ans(tSize))
+  DO ii = 1, tSize
+    ans(ii) = TRIM(obj%physicalName(indx(ii)))
+  END DO
 ELSE
-  ALLOCATE (ans(SIZE(obj%physicalName)))
-  DO ii = 1, SIZE(obj%physicalName)
+  tSize = 0
+  IF (ALLOCATED(obj%physicalName)) tSize = SIZE(obj%physicalName)
+  ALLOCATE (ans(tSize))
+  DO ii = 1, tSize
     ans(ii) = TRIM(obj%physicalName(ii))
   END DO
 END IF
 END PROCEDURE pn_getPhysicalNames
 
 !----------------------------------------------------------------------------
-!                                                          PhysicalPointNames
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalPointNames
-INTEGER(I4B) :: tPoints, i, k
-!> main
-tPoints = getTotalPhysicalPoints(obj)
-ALLOCATE (ans(tPoints))
-IF (tPoints .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. 0) THEN
-      i = i + 1
-      ans(i) = TRIM(obj%PhysicalName(k))
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalPointNames
-
-!----------------------------------------------------------------------------
-!                                                          PhysicalCurveNames
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalCurveNames
-INTEGER(I4B) :: tLines, i, k
-!> main
-tLines = getTotalPhysicalCurves(obj)
-ALLOCATE (ans(tLines))
-IF (tLines .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. 1) THEN
-      i = i + 1
-      ans(i) = TRIM(obj%PhysicalName(k))
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalCurveNames
-
-!----------------------------------------------------------------------------
-!                                                       PhysicalSurfaceNames
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalSurfaceNames
-! Define internal variables
-INTEGER(I4B) :: tSurfaces, i, k
-!> main
-tSurfaces = getTotalPhysicalSurfaces(obj)
-ALLOCATE (ans(tSurfaces))
-IF (tSurfaces .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. 2) THEN
-      i = i + 1
-      ans(i) = TRIM(obj%PhysicalName(k))
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalSurfaceNames
-
-!----------------------------------------------------------------------------
-!                                                       PhysicalVolumeNames
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalVolumeNames
-! Define internal variables
-INTEGER(I4B) :: tVolumes, i, k
-
-tVolumes = getTotalPhysicalVolumes(obj)
-ALLOCATE (ans(tVolumes))
-
-IF (tVolumes .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. 3) THEN
-      i = i + 1
-      ans(i) = TRIM(obj%PhysicalName(k))
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalVolumeNames
-
-!----------------------------------------------------------------------------
 !                                                            getPhysicalTags
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE pn_getPhysicalTags
+INTEGER(I4B) :: ii, tSize
+INTEGER(I4B), ALLOCATABLE :: indx(:)
+
 IF (PRESENT(dim)) THEN
-  SELECT CASE (dim)
-  CASE (0)
-    ans = getPhysicalPointTags(obj)
-  CASE (1)
-    ans = getPhysicalCurveTags(obj)
-  CASE (2)
-    ans = getPhysicalSurfaceTags(obj)
-  CASE (3)
-    ans = getPhysicalVolumeTags(obj)
-  END SELECT
-ELSE
+  ! indx is empty if obj holds no data or dim is not in 0 to 3
+  indx = pn_getIndex_d(obj=obj, dim=dim)
+  tSize = SIZE(indx)
+  ALLOCATE (ans(tSize))
+  DO ii = 1, tSize
+    ans(ii) = obj%Tag(indx(ii))
+  END DO
+ELSE IF (ALLOCATED(obj%Tag)) THEN
   ans = obj%Tag
+ELSE
+  ALLOCATE (ans(0))
 END IF
 END PROCEDURE pn_getPhysicalTags
-
-!----------------------------------------------------------------------------
-!                                                      getPhysicalPointTags
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalPointTags
-! Define internal variables
-INTEGER(I4B) :: tSize, i, k
-INTEGER(I4B), PARAMETER :: dim = 0
-
-tSize = getTotalPhysicalPoints(obj)
-ALLOCATE (ans(tSize))
-
-IF (tSize .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. dim) THEN
-      i = i + 1
-      ans(i) = obj%Tag(k)
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalPointTags
-
-!----------------------------------------------------------------------------
-!                                                       getPhysicalCurveTag
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalCurveTags
-! Define internal variables
-INTEGER(I4B) :: tSize, i, k
-INTEGER(I4B), PARAMETER :: dim = 1
-
-tSize = getTotalPhysicalCurves(obj)
-ALLOCATE (ans(tSize))
-
-IF (tSize .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. dim) THEN
-      i = i + 1
-      ans(i) = obj%Tag(k)
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalCurveTags
-
-!----------------------------------------------------------------------------
-!                                                      getPhysicalSurfaceTag
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalSurfaceTags
-! Define internal variables
-INTEGER(I4B) :: tSize, i, k
-INTEGER(I4B), PARAMETER :: dim = 2
-
-tSize = getTotalPhysicalSurfaces(obj)
-ALLOCATE (ans(tSize))
-
-IF (tSize .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. dim) THEN
-      i = i + 1
-      ans(i) = obj%Tag(k)
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalSurfaceTags
-
-!----------------------------------------------------------------------------
-!                                                       getPhysicalVolumeTag
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE getPhysicalVolumeTags
-! Define internal variables
-INTEGER(I4B) :: tSize, i, k
-INTEGER(I4B), PARAMETER :: dim = 3
-
-tSize = getTotalPhysicalVolumes(obj)
-ALLOCATE (ans(tSize))
-
-IF (tSize .NE. 0) THEN
-  i = 0; 
-  DO k = 1, SIZE(obj%NSD)
-    IF (obj%NSD(k) .EQ. dim) THEN
-      i = i + 1
-      ans(i) = obj%Tag(k)
-    END IF
-  END DO
-END IF
-END PROCEDURE getPhysicalVolumeTags
 
 !----------------------------------------------------------------------------
 !                                                                 WhoAmI
@@ -677,6 +490,8 @@ CASE (2)
   ans = "PhysicalSurface"
 CASE (3)
   ans = "PhysicalVolume"
+CASE DEFAULT
+  ans = ""
 END SELECT
 END PROCEDURE pn_WhoAmI
 
@@ -741,7 +556,11 @@ END PROCEDURE pn_IncNumNodes
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE pn_getNSD
-ans = obj%NSD
+IF (ALLOCATED(obj%NSD)) THEN
+  ans = obj%NSD
+ELSE
+  ALLOCATE (ans(0))
+END IF
 END PROCEDURE pn_getNSD
 
 !----------------------------------------------------------------------------
@@ -749,7 +568,11 @@ END PROCEDURE pn_getNSD
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE pn_getNumElements
-ans = obj%numElements
+IF (ALLOCATED(obj%numElements)) THEN
+  ans = obj%numElements
+ELSE
+  ALLOCATE (ans(0))
+END IF
 END PROCEDURE pn_getNumElements
 
 !----------------------------------------------------------------------------
@@ -757,7 +580,11 @@ END PROCEDURE pn_getNumElements
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE pn_getNumNodes
-ans = obj%numNodes
+IF (ALLOCATED(obj%numNodes)) THEN
+  ans = obj%numNodes
+ELSE
+  ALLOCATE (ans(0))
+END IF
 END PROCEDURE pn_getNumNodes
 
 !----------------------------------------------------------------------------

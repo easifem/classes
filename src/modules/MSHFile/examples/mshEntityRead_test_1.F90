@@ -4,8 +4,8 @@
 !
 ! Read reads one entity line of the $Entities section. The dim
 ! argument gives the kind of entity: 0 point, 1 curve, 2 surface,
-! 3 volume. With readTag=.FALSE., Read starts at the current line,
-! so first call GotoTag and read the line with the entity counts.
+! 3 volume. Read starts at the current line, so first call GotoTag
+! and read the line with the entity counts.
 ! The getters return the values read.
 
 PROGRAM main
@@ -31,14 +31,11 @@ CALL mshfile%OPEN()
 CALL points(1)%GotoTag(mshFile=mshfile, error=error)
 READ (mshfile%GetUnitNo(), *) tp, tc, ts, tv
 
-CALL points(1)%READ(mshFile=mshfile, dim=0, readTag=.FALSE., &
-                    error=error)
-CALL points(2)%READ(mshFile=mshfile, dim=0, readTag=.FALSE., &
-                    error=error)
-CALL curve%READ(mshFile=mshfile, dim=1, readTag=.FALSE., error=error)
-CALL surface%READ(mshFile=mshfile, dim=2, readTag=.FALSE., &
-                  error=error)
-CALL volume%READ(mshFile=mshfile, dim=3, readTag=.FALSE., error=error)
+CALL points(1)%READ(mshFile=mshfile, dim=0, error=error)
+CALL points(2)%READ(mshFile=mshfile, dim=0, error=error)
+CALL curve%READ(mshFile=mshfile, dim=1, error=error)
+CALL surface%READ(mshFile=mshfile, dim=2, error=error)
+CALL volume%READ(mshFile=mshfile, dim=3, error=error)
 
 ! Test 1: point entity with one physical tag
 BLOCK

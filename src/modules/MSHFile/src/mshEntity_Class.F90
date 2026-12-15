@@ -259,20 +259,20 @@ END INTERFACE DEALLOCATE
 ! date: 2021-06-10
 ! summary: Moves the file position to the `$Entities` section of a msh file
 !
-! Reads `mshFile` line by line until it finds the line `$Entities`.
-! The next read then returns the first line of the entity data.
+! Rewinds `mshFile` and reads it line by line until it finds the line
+! `$Entities`. The next read then returns the first line of the entity
+! data.
 !
-! The file must be open and readable. Otherwise the routine returns
-! `error = -1`. If the tag is not found, it returns `error = -2`.
+! The file must be open and readable. Otherwise the routine raises an
+! error and returns `error = -1`.
 !
-! @note
-! On most systems the routine rewinds the file first. On `macOS` it
-! closes and reopens the file when it reaches the end of the file.
-! @endnote
+! The routine reads the file at most once. If it reaches the end of the
+! file or a read fails, it raises an error and returns `error = -2`.
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshEntityGotoTag_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/mshEntityGotoTag_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE ent_GotoTag(obj, mshFile, error)
@@ -305,13 +305,17 @@ END INTERFACE
 ! The routine writes an unallocated list as a count of 0. For any other
 ! value of `dim`, it writes nothing.
 !
+! Changes:
+!   - 2026-12-15: The intent of `obj` is `IN`, it was `INOUT`
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshEntityWrite_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/mshEntityWrite_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE ent_Write(obj, afile, dim)
-    CLASS(mshEntity_), INTENT(INOUT) :: obj
+    CLASS(mshEntity_), INTENT(IN) :: obj
     !! the entity to write
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the output file, opened for writing
@@ -339,21 +343,26 @@ END INTERFACE
 ! header line and nothing else.
 !
 ! @note
-! `dim` is not used. The routine takes the dimension from `obj%xidim`.
+! If the entity has nodes, `obj%nodeCoord` must have 3 rows and one
+! column per node. Release builds do not check this.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Removed the unused argument `dim`
+!   - 2026-12-15: The intent of `obj` is `IN`, it was `INOUT`
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/WriteNodeBlock_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/WriteNodeBlock_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/mshEntityWrite_test_2.F90)
 
 INTERFACE
-  MODULE SUBROUTINE ent_WriteNodeBlock(obj, afile, dim)
-    CLASS(mshEntity_), INTENT(INOUT) :: obj
+  MODULE SUBROUTINE ent_WriteNodeBlock(obj, afile)
+    CLASS(mshEntity_), INTENT(IN) :: obj
     !! the entity to write
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the output file, opened for writing
-    INTEGER(I4B), INTENT(IN) :: dim
-    !! not used
   END SUBROUTINE ent_WriteNodeBlock
 END INTERFACE
 
@@ -376,21 +385,26 @@ END INTERFACE
 ! empty.
 !
 ! @note
-! `dim` is not used. The routine takes the dimension from `obj%xidim`.
+! If the entity has elements, `obj%connectivity` must have one column
+! per element. Release builds do not check this.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Removed the unused argument `dim`
+!   - 2026-12-15: The intent of `obj` is `IN`, it was `INOUT`
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/WriteElementBlock_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/WriteElementBlock_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/mshEntityWrite_test_2.F90)
 
 INTERFACE
-  MODULE SUBROUTINE ent_WriteElementBlock(obj, afile, dim)
-    CLASS(mshEntity_), INTENT(INOUT) :: obj
+  MODULE SUBROUTINE ent_WriteElementBlock(obj, afile)
+    CLASS(mshEntity_), INTENT(IN) :: obj
     !! the entity to write
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the output file, opened for writing
-    INTEGER(I4B), INTENT(IN) :: dim
-    !! not used
   END SUBROUTINE ent_WriteElementBlock
 END INTERFACE
 
@@ -407,13 +421,17 @@ END INTERFACE
 ! 1. The tag and the type of the entity.
 ! 2. The point coordinates for a point. The bounding box and the
 !    bounding entities for a curve, a surface or a volume.
-! 3. The physical tags, if allocated.
-! 4. The node numbers and coordinates, if allocated.
-! 5. The element numbers and connectivity, if allocated.
+! 3. The physical tags.
+! 4. The node numbers and the node coordinates.
+! 5. The element numbers and the connectivity.
+!
+! The routine skips each array that is not allocated. For example, a
+! closed curve can have no bounding entities.
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshEntityDisplay_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/mshEntityDisplay_test_2.F90)
 
 INTERFACE Display
   MODULE SUBROUTINE ent_Display(obj, Msg, UnitNo)
@@ -436,28 +454,35 @@ END INTERFACE Display
 !
 ! Reads the entity line of the given dimension into `obj`.
 !
-! If `readTag` is true, the routine first moves to the `$Entities` line.
-! Otherwise it reads from the current position of `mshFile`.
+! The routine reads the line at the current position of `mshFile`.
+! To read the first entity, call `GotoTag` and then read the line with
+! the four entity counts. After that, each call reads the next entity.
 !
 ! For any value of `dim` outside 0 to 3, the routine reads nothing.
+!
+! The number of physical tags and of bounding entities has no limit.
+! If the line is too short, the routine raises an error, returns a
+! negative `error` and does not change `obj`.
+!
+! Changes:
+!   - 2026-12-15: Removed the argument `readTag`
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshEntityRead_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/mshEntityRead_test_2.F90)
 !
 ! See also: [[ReadPointEntity]], [[ReadCurveEntity]],
 ! [[ReadSurfaceEntity]], [[ReadVolumeEntity]], [[ent_GotoTag]]
 
 INTERFACE
-  MODULE SUBROUTINE ent_Read(obj, mshFile, dim, readTag, error)
+  MODULE SUBROUTINE ent_Read(obj, mshFile, dim, error)
     CLASS(mshEntity_), INTENT(INOUT) :: obj
     !! the entity to fill
     CLASS(TxtFile_), INTENT(INOUT) :: mshFile
     !! the msh file, opened for reading
     INTEGER(I4B), INTENT(IN) :: dim
     !! dimension of the entity: 0 point, 1 curve, 2 surface, 3 volume
-    LOGICAL(LGT), INTENT(IN) :: readTag
-    !! if true, go to the `$Entities` line before reading
     INTEGER(I4B), INTENT(INOUT) :: error
     !! 0 on success, nonzero on failure
   END SUBROUTINE ent_Read
@@ -475,23 +500,26 @@ END INTERFACE
 ! The line holds the tag, the coordinates `x`, `y`, `z`, the number of
 ! physical tags and the physical tags.
 !
-! If `readTag` is true, the routine first moves to the `$Entities` line.
-! If that fails, it reads nothing and returns the error.
+! The routine reads the line at the current position of `mshFile`.
 !
-! @note
-! The routine reads at most 100 physical tags.
-! @endnote
+! If the line is too short, the routine raises an error, returns a
+! negative `error` and does not change `obj`.
+! The value -1 means too few entries for the coordinates.
+! The value -2 means too few entries for the physical tags.
+!
+! Changes:
+!   - 2026-12-15: Removed the argument `readTag`
+!
+! See also: [[ent_Read]], [[ReadCurveEntity]]
 
 INTERFACE
-  MODULE SUBROUTINE ReadPointEntity(obj, mshFile, readTag, error)
+  MODULE SUBROUTINE ReadPointEntity(obj, mshFile, error)
     CLASS(mshEntity_), INTENT(INOUT) :: obj
     !! the entity to fill
     CLASS(TxtFile_), INTENT(INOUT) :: mshFile
     !! the msh file, opened for reading
     INTEGER(I4B), INTENT(INOUT) :: error
-    !! 0 on success, nonzero if the tag is not found
-    LOGICAL(LGT), INTENT(IN) :: readTag
-    !! if true, go to the `$Entities` line before reading
+    !! 0 on success, a negative value on failure
   END SUBROUTINE ReadPointEntity
 END INTERFACE
 
@@ -508,23 +536,27 @@ END INTERFACE
 ! of physical tags and the physical tags. It ends with the number of
 ! bounding points and the bounding points.
 !
-! If `readTag` is true, the routine first moves to the `$Entities` line.
-! If that fails, it reads nothing and returns the error.
+! The routine reads the line at the current position of `mshFile`.
 !
-! @note
-! The routine reads at most 100 physical tags and 100 bounding points.
-! @endnote
+! If the line is too short, the routine raises an error, returns a
+! negative `error` and does not change `obj`.
+! The value -1 means too few entries for the box.
+! The value -2 means too few entries for the physical tags.
+! The value -3 means too few entries for the bounding points.
+!
+! Changes:
+!   - 2026-12-15: Removed the argument `readTag`
+!
+! See also: [[ent_Read]], [[ReadSurfaceEntity]]
 
 INTERFACE
-  MODULE SUBROUTINE ReadCurveEntity(obj, mshFile, readTag, error)
+  MODULE SUBROUTINE ReadCurveEntity(obj, mshFile, error)
     CLASS(mshEntity_), INTENT(INOUT) :: obj
     !! the entity to fill
     CLASS(TxtFile_), INTENT(INOUT) :: mshFile
     !! the msh file, opened for reading
     INTEGER(I4B), INTENT(INOUT) :: error
-    !! 0 on success, nonzero if the tag is not found
-    LOGICAL(LGT), INTENT(IN) :: readTag
-    !! if true, go to the `$Entities` line before reading
+    !! 0 on success, a negative value on failure
   END SUBROUTINE ReadCurveEntity
 END INTERFACE
 
@@ -541,26 +573,27 @@ END INTERFACE
 ! of physical tags and the physical tags. It ends with the number of
 ! bounding curves and the bounding curves.
 !
-! If `readTag` is true, the routine first moves to the `$Entities` line.
-! If that fails, it raises an error and still tries to read a line.
+! The routine reads the line at the current position of `mshFile`.
 !
-! If the line is too short, the routine returns a negative `error`.
+! If the line is too short, the routine raises an error, returns a
+! negative `error` and does not change `obj`.
 ! The value -1 means too few entries for the box.
 ! The value -2 means too few entries for the physical tags.
 ! The value -3 means too few entries for the bounding curves.
 !
+! Changes:
+!   - 2026-12-15: Removed the argument `readTag`
+!
 ! See also: [[ent_Read]], [[ReadVolumeEntity]]
 
 INTERFACE
-  MODULE SUBROUTINE ReadSurfaceEntity(obj, mshFile, readTag, error)
+  MODULE SUBROUTINE ReadSurfaceEntity(obj, mshFile, error)
     CLASS(mshEntity_), INTENT(INOUT) :: obj
     !! the entity to fill
     CLASS(TxtFile_), INTENT(INOUT) :: mshFile
     !! the msh file, opened for reading
     INTEGER(I4B), INTENT(INOUT) :: error
     !! 0 on success, a negative value if the line is too short
-    LOGICAL(LGT), INTENT(IN) :: readTag
-    !! if true, go to the `$Entities` line before reading
   END SUBROUTINE ReadSurfaceEntity
 END INTERFACE
 
@@ -577,26 +610,27 @@ END INTERFACE
 ! of physical tags and the physical tags. It ends with the number of
 ! bounding surfaces and the bounding surfaces.
 !
-! If `readTag` is true, the routine first moves to the `$Entities` line.
-! If that fails, it reads nothing and returns the error.
+! The routine reads the line at the current position of `mshFile`.
 !
-! If the line is too short, the routine returns a negative `error`.
+! If the line is too short, the routine raises an error, returns a
+! negative `error` and does not change `obj`.
 ! The value -1 means too few entries for the box.
 ! The value -2 means too few entries for the physical tags.
 ! The value -3 means too few entries for the bounding surfaces.
 !
+! Changes:
+!   - 2026-12-15: Removed the argument `readTag`
+!
 ! See also: [[ent_Read]], [[ReadSurfaceEntity]]
 
 INTERFACE
-  MODULE SUBROUTINE ReadVolumeEntity(obj, mshFile, readTag, error)
+  MODULE SUBROUTINE ReadVolumeEntity(obj, mshFile, error)
     CLASS(mshEntity_), INTENT(INOUT) :: obj
     !! the entity to fill
     CLASS(TxtFile_), INTENT(INOUT) :: mshFile
     !! the msh file, opened for reading
     INTEGER(I4B), INTENT(INOUT) :: error
     !! 0 on success, a negative value if the line is too short
-    LOGICAL(LGT), INTENT(IN) :: readTag
-    !! if true, go to the `$Entities` line before reading
   END SUBROUTINE ReadVolumeEntity
 END INTERFACE
 
@@ -1051,7 +1085,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the smallest z coordinate
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getMinZ
 END INTERFACE
 
@@ -1081,7 +1114,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the largest x coordinate
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getMaxX
 END INTERFACE
 
@@ -1111,7 +1143,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the largest y coordinate
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getMaxY
 END INTERFACE
 
@@ -1141,7 +1172,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the largest z coordinate
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getMaxZ
 END INTERFACE
 
@@ -1172,7 +1202,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the x coordinate of the point
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getX
 END INTERFACE
 
@@ -1203,7 +1232,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the y coordinate of the point
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getY
 END INTERFACE
 
@@ -1234,7 +1262,6 @@ INTERFACE
     !! the entity
     REAL(DFP) :: ans
     !! the z coordinate of the point
-    ! INTEGER(I4B) :: ans
   END FUNCTION ent_getZ
 END INTERFACE
 

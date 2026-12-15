@@ -59,7 +59,7 @@ END PROCEDURE ent_Deallocate
 
 MODULE PROCEDURE ent_GotoTag
 ! Define internal variables
-INTEGER(I4B) :: IOSTAT, Reopen, unitNo
+INTEGER(I4B) :: IOSTAT, unitNo
 CHARACTER(100) :: Dummy, IOMSG
 CHARACTER(*), PARAMETER :: myName = "ent_GotoTag"
 LOGICAL(LGT) :: isNotOpen, isNotRead, isNotInit
@@ -81,43 +81,31 @@ IF (isNotOpen .OR. isNotRead .OR. isNotInit) THEN
   RETURN
 END IF
 
-Reopen = 0; error = 0
+error = 0
+unitNo = mshFile%getUnitNo()
 
-#ifndef Darwin_SYSTEM
+! Read the file once from the start: the first end of file means that
+! the tag is missing
 CALL mshFile%REWIND()
-#endif
 
-DO
-
-  unitNo = mshFile%getUnitNo(); Dummy = ""
+readLoop: DO
+  Dummy = ""
+  IOMSG = ""
   READ (unitNo, "(A)", IOSTAT=IOSTAT, IOMSG=IOMSG) Dummy
 
-  IF (IS_IOSTAT_END(IOSTAT)) THEN
-    CALL mshFile%setEOFStat(.TRUE.)
+  IF (IS_IOSTAT_END(IOSTAT)) CALL mshFile%setEOFStat(.TRUE.)
 
-#ifdef Darwin_SYSTEM
-    CALL mshFile%CLOSE()
-    CALL mshFile%OPEN()
-#endif
-
-    Reopen = Reopen + 1
-  END IF
-
-  IF (IOSTAT .GT. 0 .AND. Reopen .GT. 1) THEN
-
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-           '[INTERNAL ERROR] :: Could not find $Entities !'//' :: Reopen='// &
-                      TOSTRING(Reopen)//' :: IOSTAT='//TOSTRING(IOSTAT) &
-                      //" :: IOMSG="//TRIM(IOMSG))
+  IF (IOSTAT .NE. 0) THEN
     error = -2
-    EXIT
-
-  ELSE IF (TRIM(Dummy) .EQ. '$Entities') THEN
-
-    EXIT
-
+    CALL e%raiseError(modName//'::'//myName//' - '// &
+                      '[INTERNAL ERROR] :: Could not find $Entities !'// &
+                      ' :: IOSTAT='//TOSTRING(IOSTAT)// &
+                      ' :: IOMSG='//TRIM(IOMSG))
+    EXIT readLoop
   END IF
-END DO
+
+  IF (TRIM(Dummy) .EQ. '$Entities') EXIT readLoop
+END DO readLoop
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -159,7 +147,7 @@ END PROCEDURE ent_Write
 !----------------------------------------------------------------------------
 
 SUBROUTINE WritePointEntity(obj, afile)
-  CLASS(mshEntity_), INTENT(INOUT) :: obj
+  CLASS(mshEntity_), INTENT(IN) :: obj
   CLASS(TxtFile_), INTENT(INOUT) :: afile
 
   ! Define internal variables
@@ -195,7 +183,7 @@ END SUBROUTINE WritePointEntity
 !----------------------------------------------------------------------------
 
 SUBROUTINE WriteCurveEntity(obj, afile)
-  CLASS(mshEntity_), INTENT(INOUT) :: obj
+  CLASS(mshEntity_), INTENT(IN) :: obj
   CLASS(TxtFile_), INTENT(INOUT) :: afile
 
   ! Define internal variables
@@ -245,7 +233,7 @@ END SUBROUTINE WriteCurveEntity
 !----------------------------------------------------------------------------
 
 SUBROUTINE WriteSurfaceEntity(obj, afile)
-  CLASS(mshEntity_), INTENT(INOUT) :: obj
+  CLASS(mshEntity_), INTENT(IN) :: obj
   CLASS(TxtFile_), INTENT(INOUT) :: afile
 
   ! Define internal variables
@@ -295,7 +283,7 @@ END SUBROUTINE WriteSurfaceEntity
 !----------------------------------------------------------------------------
 
 SUBROUTINE WriteVolumeEntity(obj, afile)
-  CLASS(mshEntity_), INTENT(INOUT) :: obj
+  CLASS(mshEntity_), INTENT(IN) :: obj
   CLASS(TxtFile_), INTENT(INOUT) :: afile
 
   ! Define internal variables
@@ -350,6 +338,11 @@ INTEGER(I4B) :: unitNo
 INTEGER(I4B) :: n
 INTEGER(I4B) :: jj
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "ent_WriteNodeBlock()"
+LOGICAL(LGT) :: isok
+#endif
+
 unitNo = afile%getUnitNo()
 astr = tostring(obj%xidim)//" "// &
        tostring(obj%uid)//" "//"0 "
@@ -361,6 +354,19 @@ ELSE
   astr = astr//"0 "
   n = 0
 END IF
+
+#ifdef DEBUG_VER
+IF (n .GT. 0) THEN
+  isok = ALLOCATED(obj%NodeCoord)
+  IF (isok) isok = SIZE(obj%NodeCoord, 1) .EQ. 3 .AND. &
+                   SIZE(obj%NodeCoord, 2) .GE. n
+  IF (.NOT. isok) THEN
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[INTERNAL ERROR] :: NodeCoord should have 3 rows'// &
+                      ' and one column per node')
+  END IF
+END IF
+#endif
 
 WRITE (unitNo, "(A)") astr%chars()
 
@@ -390,9 +396,25 @@ INTEGER(I4B) :: n
 INTEGER(I4B) :: jj
 INTEGER(I4B) :: ii
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "ent_WriteElementBlock()"
+LOGICAL(LGT) :: isok
+#endif
+
 IF (ALLOCATED(obj%ElemNumber)) THEN
   n = SIZE(obj%elemNumber)
   IF (n .GT. 0) THEN
+
+#ifdef DEBUG_VER
+    isok = ALLOCATED(obj%Connectivity)
+    IF (isok) isok = SIZE(obj%Connectivity, 2) .GE. n
+    IF (.NOT. isok) THEN
+      CALL e%RaiseError(modName//'::'//myName//' - '// &
+                        '[INTERNAL ERROR] :: Connectivity should have'// &
+                        ' one column per element')
+    END IF
+#endif
+
     unitNo = afile%getUnitNo()
     astr = tostring(obj%xidim)//" "// &
            tostring(obj%uid)//" "// &
@@ -433,7 +455,9 @@ CASE (1)
   CALL Display(obj%maxX, "maxX: ", unitNo=unitNo)
   CALL Display(obj%maxY, "maxY: ", unitNo=unitNo)
   CALL Display(obj%maxZ, "maxZ: ", unitNo=unitNo)
-  CALL Display(obj%BoundingEntity, "Bounding points: ", unitNo=unitNo)
+  IF (ALLOCATED(obj%BoundingEntity)) THEN
+    CALL Display(obj%BoundingEntity, "Bounding points: ", unitNo=unitNo)
+  END IF
 CASE (2)
   CALL Display("Type: Surface", unitNo=unitNo)
   CALL Display(obj%minX, "minX: ", unitNo=unitNo)
@@ -442,16 +466,20 @@ CASE (2)
   CALL Display(obj%maxX, "maxX: ", unitNo=unitNo)
   CALL Display(obj%maxY, "maxY: ", unitNo=unitNo)
   CALL Display(obj%maxZ, "maxZ: ", unitNo=unitNo)
-  CALL Display(obj%BoundingEntity, "Bounding curves: ", unitNo=unitNo)
+  IF (ALLOCATED(obj%BoundingEntity)) THEN
+    CALL Display(obj%BoundingEntity, "Bounding curves: ", unitNo=unitNo)
+  END IF
 CASE (3)
-  CALL Display("Type: Surface", unitNo=unitNo)
+  CALL Display("Type: Volume", unitNo=unitNo)
   CALL Display(obj%minX, "minX: ", unitNo=unitNo)
   CALL Display(obj%minY, "minY: ", unitNo=unitNo)
   CALL Display(obj%minZ, "minZ: ", unitNo=unitNo)
   CALL Display(obj%maxX, "maxX: ", unitNo=unitNo)
   CALL Display(obj%maxY, "maxY: ", unitNo=unitNo)
   CALL Display(obj%maxZ, "maxZ: ", unitNo=unitNo)
-  CALL Display(obj%BoundingEntity, "Bounding surfaces: ", unitNo=unitNo)
+  IF (ALLOCATED(obj%BoundingEntity)) THEN
+    CALL Display(obj%BoundingEntity, "Bounding surfaces: ", unitNo=unitNo)
+  END IF
 END SELECT
 ! Physical Tag
 IF (ALLOCATED(obj%physicalTag)) THEN
@@ -460,12 +488,16 @@ END IF
 ! Nodes
 IF (ALLOCATED(obj%IntNodeNumber)) THEN
   CALL Display(obj%IntNodeNumber, "Internal Node Number: ", unitNo=unitNo)
+END IF
+IF (ALLOCATED(obj%NodeCoord)) THEN
   CALL Display(TRANSPOSE(obj%NodeCoord), "Nodal Coordinates: ", &
     & unitNo=unitNo)
 END IF
 ! Elements
 IF (ALLOCATED(obj%ElemNumber)) THEN
   CALL Display(obj%ElemNumber, "Element number: ", unitNo=unitNo)
+END IF
+IF (ALLOCATED(obj%Connectivity)) THEN
   CALL Display(TRANSPOSE(obj%Connectivity), "Connectivity: ", &
     & unitNo=unitNo)
 END IF
@@ -485,13 +517,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 SELECT CASE (dim)
 CASE (0)
-  CALL ReadPointEntity(obj, mshFile, readTag, error)
+  CALL ReadPointEntity(obj, mshFile, error)
 CASE (1)
-  CALL ReadCurveEntity(obj, mshFile, readTag, error)
+  CALL ReadCurveEntity(obj, mshFile, error)
 CASE (2)
-  CALL ReadSurfaceEntity(obj, mshFile, readTag, error)
+  CALL ReadSurfaceEntity(obj, mshFile, error)
 CASE (3)
-  CALL ReadVolumeEntity(obj, mshFile, readTag, error)
+  CALL ReadVolumeEntity(obj, mshFile, error)
 END SELECT
 
 #ifdef DEBUG_VER
@@ -505,28 +537,7 @@ END PROCEDURE ent_Read
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE ReadPointEntity
-! Define internal variables
-INTEGER(I4B) :: dummyierr
-INTEGER(I4B) :: Intvec(100), n, i
-
-! go to tag
-IF (ReadTag) THEN
-  CALL obj%GotoTag(mshFile, error)
-ELSE
-  error = 0
-END IF
-
-IF (error .EQ. 0) THEN
-  obj%XiDim = 0
-  READ (mshFile%getUnitNo(), *) obj%Uid, obj%X, obj%Y, obj%Z, &
-    n, (Intvec(i), i=1, n)
-  IF (ALLOCATED(obj%physicalTag)) DEALLOCATE (obj%physicalTag)
-  IF (n .NE. 0) THEN
-    ALLOCATE (obj%physicalTag(n))
-    obj%physicalTag(1:n) = Intvec(1:n)
-  END IF
-END IF
-
+CALL ReadEntityLine(obj, mshFile, 0_I4B, error)
 END PROCEDURE ReadPointEntity
 
 !----------------------------------------------------------------------------
@@ -534,34 +545,7 @@ END PROCEDURE ReadPointEntity
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE ReadCurveEntity
-INTEGER(I4B) :: Intvec1(100), n, i, m, Intvec2(100)
-
-IF (ReadTag) THEN
-  CALL obj%GotoTag(mshFile, error)
-ELSE
-  error = 0
-END IF
-
-IF (error .EQ. 0) THEN
-  obj%XiDim = 1
-  READ (mshFile%getUnitNo(), *) &
-    & obj%Uid, obj%minX, obj%minY, obj%minZ, &
-    & obj%maxX, obj%maxY, obj%maxZ, &
-    & n, (Intvec1(i), i=1, n), &
-    & m, (Intvec2(i), i=1, m)
-
-  IF (ALLOCATED(obj%physicalTag)) DEALLOCATE (obj%physicalTag)
-  IF (ALLOCATED(obj%BoundingEntity)) DEALLOCATE (obj%BoundingEntity)
-
-  IF (n .NE. 0) THEN
-    ALLOCATE (obj%physicalTag(n))
-    obj%physicalTag(1:n) = Intvec1(1:n)
-  END IF
-  IF (m .NE. 0) THEN
-    ALLOCATE (obj%BoundingEntity(m))
-    obj%BoundingEntity(1:m) = Intvec2(1:m)
-  END IF
-END IF
+CALL ReadEntityLine(obj, mshFile, 1_I4B, error)
 END PROCEDURE ReadCurveEntity
 
 !----------------------------------------------------------------------------
@@ -569,119 +553,7 @@ END PROCEDURE ReadCurveEntity
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE ReadSurfaceEntity
-! Define internal variables
-INTEGER(I4B), ALLOCATABLE :: Intvec1(:), Intvec2(:)
-INTEGER(I4B) :: n, i, m
-TYPE(String) :: aline
-TYPE(String), ALLOCATABLE :: entries(:)
-CHARACTER(*), PARAMETER :: myName = "ReadSurfaceEntity()"
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START]')
-#endif
-
-IF (ReadTag) THEN
-  CALL obj%GotoTag(mshFile, error)
-ELSE
-  error = 0
-END IF
-
-IF (error .NE. 0) THEN
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                   '[INTERNAL ERROR] :: Some error occured while finding tag')
-END IF
-
-obj%XiDim = 2
-! CALL aline%read_line(unit=mshFile%getUnitno())
-CALL mshFile%ReadLine(val=aline, iostat=error)
-
-IF (error .GT. 0_I4B) THEN
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[INTERNAL ERROR] :: Error occured in reading the line '// &
-                    ' error = '//tostring(error))
-END IF
-
-CALL aline%split(tokens=entries, sep=' ')
-
-IF (ALLOCATED(entries)) THEN
-  IF (SIZE(entries) .LT. 8) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[INTERNAL ERROR 1] :: Error reading surface entities!')
-    error = -1
-    RETURN
-  END IF
-END IF
-
-obj%uid = entries(1)%to_number(kind=1_I4B)
-
-obj%minX = entries(2)%to_number(kind=1.0_DFP)
-obj%minY = entries(3)%to_number(kind=1.0_DFP)
-obj%minZ = entries(4)%to_number(kind=1.0_DFP)
-
-obj%maxX = entries(5)%to_number(kind=1.0_DFP)
-obj%maxY = entries(6)%to_number(kind=1.0_DFP)
-obj%maxZ = entries(7)%to_number(kind=1.0_DFP)
-
-n = 0
-n = entries(8)%to_number(kind=I4B)
-
-IF (ALLOCATED(entries)) THEN
-  IF (SIZE(entries) .LT. 8 + n) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[INTERNAL ERROR 2] :: Error reading surface entities!')
-    error = -2
-    RETURN
-  END IF
-END IF
-
-IF (n .NE. 0) THEN
-  ALLOCATE (IntVec1(n))
-  DO i = 1, n
-    IntVec1(i) = entries(8 + i)%to_number(kind=I4B)
-  END DO
-END IF
-
-    !! check total length here
-m = entries(9 + n)%to_number(kind=I4B)
-
-IF (ALLOCATED(entries)) THEN
-  IF (SIZE(entries) .LT. 9 + n + m) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[INTERNAL ERROR 3] :: Error reading surface entities!')
-    error = -3
-    RETURN
-  END IF
-END IF
-
-IF (m .NE. 0) THEN
-  ALLOCATE (IntVec2(m))
-  DO i = 1, m
-    IntVec2(i) = entries(9 + n + i)%to_number(kind=I4B)
-  END DO
-END IF
-
-IF (ALLOCATED(obj%physicalTag)) DEALLOCATE (obj%physicalTag)
-IF (ALLOCATED(obj%BoundingEntity)) DEALLOCATE (obj%BoundingEntity)
-
-IF (n .NE. 0) THEN
-  ALLOCATE (obj%physicalTag(n))
-  obj%physicalTag(1:n) = Intvec1(1:n)
-END IF
-
-IF (m .NE. 0) THEN
-  ALLOCATE (obj%BoundingEntity(m))
-  obj%BoundingEntity(1:m) = Intvec2(1:m)
-END IF
-
-IF (ALLOCATED(IntVec1)) DEALLOCATE (IntVec1)
-IF (ALLOCATED(IntVec2)) DEALLOCATE (IntVec2)
-IF (ALLOCATED(entries)) DEALLOCATE (entries)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END] ReadSurfaceEntity()')
-#endif
+CALL ReadEntityLine(obj, mshFile, 2_I4B, error)
 END PROCEDURE ReadSurfaceEntity
 
 !----------------------------------------------------------------------------
@@ -689,117 +561,147 @@ END PROCEDURE ReadSurfaceEntity
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE ReadVolumeEntity
-! Define internal variables
-INTEGER(I4B), ALLOCATABLE :: Intvec1(:), Intvec2(:)
-INTEGER(I4B) :: n, i, m
-TYPE(String) :: aline
-TYPE(String), ALLOCATABLE :: entries(:)
-CHARACTER(*), PARAMETER :: myName = "ReadVolumeEntity()"
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START]')
-#endif
-
-IF (ReadTag) THEN
-  CALL obj%GotoTag(mshFile, error)
-ELSE
-  error = 0
-END IF
-
-IF (error .NE. 0) THEN
-  RETURN
-END IF
-
-obj%XiDim = 3
-
-CALL mshFile%readLine(val=aline, iostat=error)
-
-IF (error .GT. 0_I4B) THEN
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[INTERNAL ERROR] :: error in reading a line.')
-END IF
-
-CALL aline%split(tokens=entries, sep=' ')
-
-IF (ALLOCATED(entries)) THEN
-  IF (SIZE(entries) .LT. 8) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[INTERNAL ERROR 1] :: Error reading volume entities!')
-    error = -1
-    RETURN
-  END IF
-END IF
-
-obj%Uid = entries(1)%to_number(kind=I4B)
-
-obj%minX = entries(2)%to_number(kind=1.0_DFP)
-obj%minY = entries(3)%to_number(kind=1.0_DFP)
-obj%minZ = entries(4)%to_number(kind=1.0_DFP)
-
-obj%maxX = entries(5)%to_number(kind=1.0_DFP)
-obj%maxY = entries(6)%to_number(kind=1.0_DFP)
-obj%maxZ = entries(7)%to_number(kind=1.0_DFP)
-
-n = 0
-n = entries(8)%to_number(kind=I4B)
-
-IF (ALLOCATED(entries)) THEN
-  IF (SIZE(entries) .LT. 8 + n) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[INTERNAL ERROR 2] :: Error reading volume entities!')
-    error = -2
-    RETURN
-  END IF
-END IF
-
-IF (n .NE. 0) THEN
-  ALLOCATE (IntVec1(n))
-  DO i = 1, n
-    IntVec1(i) = entries(8 + i)%to_number(kind=I4B)
-  END DO
-END IF
-    !! check total length here
-m = entries(9 + n)%to_number(kind=I4B)
-
-IF (ALLOCATED(entries)) THEN
-  IF (SIZE(entries) .LT. 9 + n + m) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[INTERNAL ERROR 3] :: Error reading volume entities!')
-    error = -3
-    RETURN
-  END IF
-END IF
-
-IF (m .NE. 0) THEN
-  ALLOCATE (IntVec2(m))
-  DO i = 1, m
-    IntVec2(i) = entries(9 + n + i)%to_number(kind=I4B)
-  END DO
-END IF
-
-IF (ALLOCATED(obj%physicalTag)) DEALLOCATE (obj%physicalTag)
-IF (ALLOCATED(obj%BoundingEntity)) DEALLOCATE (obj%BoundingEntity)
-
-IF (n .NE. 0) THEN
-  ALLOCATE (obj%physicalTag(n))
-  obj%physicalTag(1:n) = Intvec1(1:n)
-END IF
-
-IF (m .NE. 0) THEN
-  ALLOCATE (obj%BoundingEntity(m))
-  obj%BoundingEntity(1:m) = Intvec2(1:m)
-END IF
-
-IF (ALLOCATED(IntVec1)) DEALLOCATE (IntVec1)
-IF (ALLOCATED(IntVec2)) DEALLOCATE (IntVec2)
-IF (ALLOCATED(entries)) DEALLOCATE (Entries)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END]')
-#endif
+CALL ReadEntityLine(obj, mshFile, 3_I4B, error)
 END PROCEDURE ReadVolumeEntity
+
+!----------------------------------------------------------------------------
+!                                                             ReadEntityLine
+!----------------------------------------------------------------------------
+
+! Reads one entity line of dimension dim into obj. The line holds
+!
+!   uid, box, n, physicalTag(1:n), m, boundingEntity(1:m)
+!
+! box has 3 coordinates for a point and 6 for the other entities. A point
+! has no bounding entities. obj changes only when the whole line is read.
+!
+! error is 0 on success, -1 if uid, box or n is missing, -2 if physical
+! tags are missing, -3 if bounding entities are missing.
+
+SUBROUTINE ReadEntityLine(obj, mshFile, dim, error)
+  CLASS(mshEntity_), INTENT(INOUT) :: obj
+  CLASS(TxtFile_), INTENT(INOUT) :: mshFile
+  INTEGER(I4B), INTENT(IN) :: dim
+  INTEGER(I4B), INTENT(INOUT) :: error
+
+  ! Define internal variables
+  CHARACTER(*), PARAMETER :: myName = "ReadEntityLine()"
+  INTEGER(I4B) :: uid, ierr
+  INTEGER(I4B), ALLOCATABLE :: tags(:), bounds(:)
+  REAL(DFP) :: box(6)
+  TYPE(String) :: aline
+  CHARACTER(256) :: msg
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START]')
+#endif
+
+  ! ReadLine returns a negative iostat at the end of each line
+  msg = ""
+  CALL mshFile%ReadLine(val=aline, iostat=ierr)
+
+  IF (ierr .GT. 0) THEN
+    error = -1
+  ELSE
+    CALL ParseEntityLine(aline%chars()//" ", dim, uid, box, tags, &
+                         bounds, error, msg)
+  END IF
+
+  IF (error .NE. 0) THEN
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[INTERNAL ERROR] :: Could not read the entity'// &
+                      ' line, dim = '//ToString(dim)// &
+                      ', error = '//ToString(error)// &
+                      ' :: IOMSG='//TRIM(msg))
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END]')
+#endif
+    RETURN
+  END IF
+
+  obj%xiDim = dim
+  obj%uid = uid
+
+  IF (dim .EQ. 0) THEN
+    obj%x = box(1)
+    obj%y = box(2)
+    obj%z = box(3)
+  ELSE
+    obj%minX = box(1)
+    obj%minY = box(2)
+    obj%minZ = box(3)
+    obj%maxX = box(4)
+    obj%maxY = box(5)
+    obj%maxZ = box(6)
+  END IF
+
+  ! Empty lists stay unallocated
+  IF (ALLOCATED(obj%physicalTag)) DEALLOCATE (obj%physicalTag)
+  IF (ALLOCATED(obj%boundingEntity)) DEALLOCATE (obj%boundingEntity)
+  IF (SIZE(tags) .GT. 0) THEN
+    CALL MOVE_ALLOC(from=tags, to=obj%physicalTag)
+  END IF
+  IF (SIZE(bounds) .GT. 0) THEN
+    CALL MOVE_ALLOC(from=bounds, to=obj%boundingEntity)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END]')
+#endif
+END SUBROUTINE ReadEntityLine
+
+!----------------------------------------------------------------------------
+!                                                            ParseEntityLine
+!----------------------------------------------------------------------------
+
+! Splits an entity line into its values, see ReadEntityLine for the format
+! and the values of error. Each READ starts again from the first value,
+! because the size of a list is known only after its count is read.
+
+SUBROUTINE ParseEntityLine(record, dim, uid, box, tags, bounds, error, msg)
+  CHARACTER(*), INTENT(IN) :: record
+  INTEGER(I4B), INTENT(IN) :: dim
+  INTEGER(I4B), INTENT(OUT) :: uid
+  REAL(DFP), INTENT(OUT) :: box(6)
+  INTEGER(I4B), ALLOCATABLE, INTENT(OUT) :: tags(:)
+  INTEGER(I4B), ALLOCATABLE, INTENT(OUT) :: bounds(:)
+  INTEGER(I4B), INTENT(OUT) :: error
+  CHARACTER(*), INTENT(INOUT) :: msg
+
+  INTEGER(I4B) :: n, m, nbox, ierr
+
+  box = 0.0_DFP
+  nbox = 6
+  IF (dim .EQ. 0) nbox = 3
+
+  error = -1
+  READ (record, *, IOSTAT=ierr, IOMSG=msg) uid, box(1:nbox), n
+  IF (ierr .NE. 0) RETURN
+
+  error = -2
+  ALLOCATE (tags(n))
+  READ (record, *, IOSTAT=ierr, IOMSG=msg) uid, box(1:nbox), n, tags
+  IF (ierr .NE. 0) RETURN
+
+  m = 0
+  IF (dim .NE. 0) THEN
+    error = -3
+    READ (record, *, IOSTAT=ierr, IOMSG=msg) uid, box(1:nbox), n, tags, m
+    IF (ierr .NE. 0) RETURN
+  END IF
+
+  ALLOCATE (bounds(m))
+  IF (m .GT. 0) THEN
+    READ (record, *, IOSTAT=ierr, IOMSG=msg) uid, box(1:nbox), n, tags, &
+      m, bounds
+    IF (ierr .NE. 0) RETURN
+  END IF
+
+  error = 0
+END SUBROUTINE ParseEntityLine
 
 !----------------------------------------------------------------------------
 !                                                                 getIndex

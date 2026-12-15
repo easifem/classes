@@ -37,15 +37,12 @@
 ! - `8` is the data size in bytes.
 
 MODULE mshFormat_Class
-USE BaseType
-USE GlobalData
-USE TxtFile_Class
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 PRIVATE
-CHARACTER(*), PARAMETER :: modName = "mshFormat_Class"
-INTEGER(I4B) :: ierr
-!$OMP THREADPRIVATE(ierr)
 
 !----------------------------------------------------------------------------
 !                                                                 mshFormat_
@@ -58,28 +55,31 @@ INTEGER(I4B) :: ierr
 ! The object holds the version, the file type and the data size of a
 ! msh4 file.
 ! Call `READ` to fill it from a file.
-! Before that, it holds the defaults shown in the declarations.
+! Before that, it describes an ASCII file of version 4.1 with data size 8.
+!
+! Changes:
+!   - 2026-12-15: All defaults describe the format `4.1 0 8`
+!   - 2026-12-15: Removed the unused component `isASCII`
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/Read_mshFormat_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/Write_mshFormat_test_2.F90)
 !
 ! See also: [[mshFormat_:READ]], [[mshFormat_:WRITE]]
 
 TYPE :: mshFormat_
   PRIVATE
-  REAL(DFP) :: version = 0.0_DFP
+  REAL(DFP) :: version = 4.1_DFP
   !! version of the file, for example 4.1; set by `READ`
   INTEGER(I4B) :: majorVersion = 4_I4B
   !! integer part of `version`; set by `READ`
   INTEGER(I4B) :: minorVersion = 1_I4B
-  !! first decimal digit of `version`; set by `READ`
+  !! integer after the dot of the version; set by `READ`
   INTEGER(I4B) :: fileType = 0
   !! file type, 0 for ASCII and 1 for binary
-  INTEGER(I4B) :: dataSize = 0
+  INTEGER(I4B) :: dataSize = 8
   !! size of a floating point number in bytes, for example 8
-  LOGICAL(LGT) :: isASCII = .FALSE.
-  !! true if the file type is not binary; set by `READ`
   CHARACTER(10) :: MeshFormat = "4.1 0 8"
   !! the format line as text, for example `4.1 0 8`
 CONTAINS
@@ -173,7 +173,10 @@ PUBLIC :: Display
 ! summary: Returns the version of the msh format.
 !
 ! Returns the version as a real number, for example `4.1`.
-! A new object has the value `0.0` until `READ` sets it.
+! A new object has the value `4.1` until `READ` sets it.
+!
+! Changes:
+!   - 2026-12-15: A new object returns `4.1`, it was `0.0`
 !
 ! Returns:
 !   Ans : REAL(DFP) - version, as `majorVersion.minorVersion`
@@ -290,7 +293,10 @@ END INTERFACE
 !
 ! This is the size of a floating-point number in the file.
 ! Gmsh writes `8` for double precision.
-! A new object has the value `0` until `READ` sets it.
+! A new object has the value `8` until `READ` sets it.
+!
+! Changes:
+!   - 2026-12-15: A new object returns `8`, it was `0`
 !
 ! Returns:
 !   Ans : INTEGER(I4B) - data size in bytes
@@ -354,12 +360,19 @@ END INTERFACE
 ! 2. It reads the version, the file type and the data size.
 ! 3. It stores them, with the major and minor version and the format line.
 !
+! The minor version is the integer after the dot of the version.
+! It is 1 for `4.1` and 0 if the version has no dot.
+!
 ! If the tag is missing, `error` is not zero and `obj` keeps its old values.
-! The routine also raises an error through the exception handler.
+! In debug builds, `GotoTag` also raises an error through the exception
+! handler.
 !
 ! @note
 ! `mshFile` must be open with read access.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Raises no second error after `GotoTag` fails
 !
 ! Examples
 !
@@ -392,21 +405,28 @@ END INTERFACE
 ! 2. the mesh format line, for example `4.1 0 8`
 ! 3. `$EndMeshFormat`
 !
-! If a write fails, it raises an error through the exception handler.
+! If a write fails, debug builds raise an error through the exception
+! handler. Release builds do not check this.
 !
 ! @note
 ! `afile` must be open with write access.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: The intent of `obj` is `IN`, it was `INOUT`
+!   - 2026-12-15: Release builds raise no error if a write fails
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/Write_mshFormat_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/Write_mshFormat_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/Write_mshFormat_test_3.F90)
 !
 ! See also: [[mshFormat_:READ]]
 
 INTERFACE
   MODULE SUBROUTINE fmt_Write(obj, afile)
-    CLASS(mshFormat_), INTENT(INOUT) :: obj
+    CLASS(mshFormat_), INTENT(IN) :: obj
     !! the mesh format object
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the msh file, open for writing
@@ -423,6 +443,7 @@ END INTERFACE
 !
 ! The routine searches `mshFile` for the line `$MeshFormat`.
 ! On success, the next read on `mshFile` returns the line after the tag.
+! Blanks before the tag and a carriage return after it have no effect.
 !
 ! The `error` value tells what happened.
 !
@@ -430,12 +451,17 @@ END INTERFACE
 ! - `-1`: the file is not open, or it has no read access.
 ! - `-2`: the tag was not found, or a read failed.
 !
-! In each failure, the routine also raises an error through the
+! In each failure, debug builds also raise an error through the
 ! exception handler.
+!
+! Changes:
+!   - 2026-12-15: Accepts leading blanks and CRLF line ends
+!   - 2026-12-15: Release builds return `error` and raise no error
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/GotoTag_mshFormat_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/GotoTag_mshFormat_test_2.F90)
 !
 ! See also: [[mshFormat_:READ]]
 
@@ -458,13 +484,20 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Resets a [[mshFormat_]] object to its default state.
 !
-! Sets every component of `obj` to the value of a new object.
+! Sets every component of [[mshFormat_]] to the value of a new object.
 ! The version, the file type and the data size go back to their
 ! defaults. Call it to reuse `obj` for another file.
+!
+! `obj` can also be of a type that extends [[mshFormat_]].
+! The routine keeps the components that the extended type adds.
+!
+! Changes:
+!   - 2026-12-15: Also resets an object of an extended type
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/Deallocate_mshFormat_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/Deallocate_mshFormat_test_2.F90)
 !
 ! See also: [[mshFormat_:READ]]
 
