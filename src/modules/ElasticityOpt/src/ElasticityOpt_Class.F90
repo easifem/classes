@@ -43,6 +43,8 @@ CHARACTER(*), PARAMETER :: modName = "ElasticityOpt_Class"
 !
 ! - [test 1](|classes|ElasticityOpt/examples/ToNumber_test_1.F90)
 ! - [test 2](|classes|ElasticityOpt/examples/ToString_test_1.F90)
+! - [test 3](|classes|ElasticityOpt/examples/ToNumber_test_2.F90)
+! - [test 4](|classes|ElasticityOpt/examples/ToString_test_2.F90)
 
 TYPE :: ElasticityOpt_
   INTEGER(I4B) :: isotropic = 1
@@ -113,24 +115,25 @@ TYPE(ElasticityOpt_), PARAMETER :: TypeElasticityOpt = ElasticityOpt_()
 ! date:  2023-11-30
 ! summary: Returns the number of an elasticity model from its name
 !
-! The function reads the first two letters of `name` and ignores case.
+! The function compares the whole `name` with the names in the table.
+! It ignores case and trailing blanks.
 ! It returns the matching code of the type [[ElasticityOpt_]].
 !
-! | Letters | Model | Result |
-! |---|---|---|
-! | `IS` | isotropic | `obj%isotropic` |
-! | `AN` | anisotropic | `obj%anisotropic` |
-! | `OR` | orthotropic | `obj%orthotropic` |
-! | `TR` | transversely isotropic | `obj%transIsotropic` |
+! | Names | Result |
+! |---|---|
+! | `ISO`, `ISOTROPIC` | `obj%isotropic` |
+! | `ANISO`, `ANISOTROPIC` | `obj%anisotropic` |
+! | `ORTHO`, `ORTHOTROPIC` | `obj%orthotropic` |
+! | `TRANS`, `TRANSISOTROPIC` | `obj%transIsotropic` |
+! | `TRANSVERSELYISOTROPIC` | `obj%transIsotropic` |
 !
 ! @note
-! `name` must have at least two characters.
+! For any other name, also an empty one, the function returns 0.
+! In debug builds, it also raises an error.
 ! @endnote
 !
-! @note
-! For any other name, the function returns 0 in release builds.
-! In debug builds, it raises an error.
-! @endnote
+! Changes:
+!   - 2026-12-15: Compare the whole name instead of two letters
 !
 ! Returns:
 !   ans : INTEGER(I4B) - code of the elasticity model
@@ -138,6 +141,7 @@ TYPE(ElasticityOpt_), PARAMETER :: TypeElasticityOpt = ElasticityOpt_()
 ! Examples
 !
 ! - [test 1](|classes|ElasticityOpt/examples/ToNumber_test_1.F90)
+! - [test 2](|classes|ElasticityOpt/examples/ToNumber_test_2.F90)
 !
 ! See also: [[ElasticityOpt_:ToString]]
 
@@ -160,7 +164,7 @@ END INTERFACE
 ! date:  2023-11-30
 ! summary: Returns the short name of an elasticity model from its number
 !
-! The function returns the short name that belongs to the code `name`.
+! The function returns the short name that belongs to `code`.
 ! The names are `"ISO"`, `"ANISO"`, `"ORTHO"` and `"TRANS"`.
 !
 ! @note
@@ -168,20 +172,24 @@ END INTERFACE
 ! In debug builds, the function raises an error.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: Rename the argument `name` to `code`
+!
 ! Returns:
 !   ans : CHARACTER(:), ALLOCATABLE - short name of the model
 !
 ! Examples
 !
 ! - [test 1](|classes|ElasticityOpt/examples/ToString_test_1.F90)
+! - [test 2](|classes|ElasticityOpt/examples/ToString_test_2.F90)
 !
 ! See also: [[ElasticityOpt_:ToNumber]]
 
 INTERFACE
-  MODULE FUNCTION obj_ToString(obj, name) RESULT(ans)
+  MODULE FUNCTION obj_ToString(obj, code) RESULT(ans)
     CLASS(ElasticityOpt_), INTENT(IN) :: obj
     !! elasticity options
-    INTEGER(I4B), INTENT(IN) :: name
+    INTEGER(I4B), INTENT(IN) :: code
     !! code of the model, for example `obj%isotropic`
     CHARACTER(:), ALLOCATABLE :: ans
     !! short name of the model
