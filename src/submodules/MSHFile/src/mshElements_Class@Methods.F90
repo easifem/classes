@@ -169,7 +169,15 @@ END PROCEDURE el_Write
 
 MODULE PROCEDURE el_Display
 ! Define internal variables
-INTEGER(I4B) :: I
+INTEGER(I4B) :: I, vals(4)
+CHARACTER(10) :: fmt
+
+! I4 aligns the values; use I0 if a value needs more than 4 characters
+vals = [obj%numElements, obj%numEntityBlocks, obj%minElementTag, &
+        obj%maxElementTag]
+fmt = "(A, I4, A)"
+IF (ANY(vals .GT. 9999 .OR. vals .LT. -999)) fmt = "(A, I0, A)"
+
 IF (PRESENT(UnitNo)) THEN
   I = UnitNo
 ELSE
@@ -183,13 +191,10 @@ END IF
 CALL BlankLines(UnitNo=I, NOL=1)
 WRITE (I, "(A)") "| Property | Value |"
 WRITE (I, "(A)") "| :----    | ---:  |"
-WRITE (I, "(A, I4, A)") "| Total Elements    | ", obj%NumElements, " | "
-WRITE (I, "(A, I4, A)") "| Total Entities | ", obj%NumEntityBlocks, &
-  & " | "
-WRITE (I, "(A, I4, A)") "| Min Element Tag   | ", obj%minElementTag, &
-  & " | "
-WRITE (I, "(A, I4, A)") "| Max Element Tag   | ", obj%maxElementTag, &
-  & " | "
+WRITE (I, fmt) "| Total Elements    | ", vals(1), " | "
+WRITE (I, fmt) "| Total Entities | ", vals(2), " | "
+WRITE (I, fmt) "| Min Element Tag   | ", vals(3), " | "
+WRITE (I, fmt) "| Max Element Tag   | ", vals(4), " | "
 WRITE (I, "(A, G5.2, A)") "| isSparse       | ", obj%isSparse, &
   & " | "
 END PROCEDURE el_Display

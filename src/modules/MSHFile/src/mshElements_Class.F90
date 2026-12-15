@@ -271,9 +271,14 @@ END INTERFACE
 ! entity blocks, the tag range and `isSparse`.
 ! If `Msg` is not empty, it prints `Msg` first.
 !
+! Changes:
+!   - 2026-12-15: Prints values with more than 4 digits
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/el_Display_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/el_Display_test_2.F90)
+!   with more than 9999 elements
 
 INTERFACE
   MODULE SUBROUTINE el_display(obj, Msg, UnitNo)
