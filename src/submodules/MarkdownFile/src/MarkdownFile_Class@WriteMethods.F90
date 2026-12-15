@@ -80,14 +80,38 @@ lineStart = textStart &
 isok = IsSeparator(text(lineStart:textEnd), obj%frontmatterSep)
 IF (isok) textEnd = lineStart - 2
 
+#ifdef DEBUG_VER
+! WRITE does not set them when the file is closed, it raises an error
+iostat = 0
+iomsg = ""
+#endif
+
 CALL obj%WRITE(val=obj%frontmatterSep, iostat=iostat, iomsg=iomsg)
+
+#ifdef DEBUG_VER
+isok = iostat .EQ. 0
+CALL AssertError1(isok, myName, &
+                  "cannot write the opening separator: "//TRIM(iomsg))
+#endif
 
 isok = textStart .LE. textEnd
 IF (isok) THEN
   CALL obj%WRITE(val=text(textStart:textEnd), iostat=iostat, iomsg=iomsg)
+
+#ifdef DEBUG_VER
+  isok = iostat .EQ. 0
+  CALL AssertError1(isok, myName, &
+                    "cannot write the frontmatter: "//TRIM(iomsg))
+#endif
 END IF
 
 CALL obj%WRITE(val=obj%frontmatterSep, iostat=iostat, iomsg=iomsg)
+
+#ifdef DEBUG_VER
+isok = iostat .EQ. 0
+CALL AssertError1(isok, myName, &
+                  "cannot write the closing separator: "//TRIM(iomsg))
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -193,8 +217,20 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 aline = fileopt%hash//fileopt%space//val
 
+#ifdef DEBUG_VER
+! WRITE does not set them when the file is closed, it raises an error
+iostat = 0
+iomsg = ""
+#endif
+
 CALL WriteBlankBefore(obj)
 CALL obj%WRITE(val=aline, iostat=iostat, iomsg=iomsg)
+
+#ifdef DEBUG_VER
+CALL AssertError1(iostat .EQ. 0, myName, &
+                  "cannot write the heading: "//TRIM(iomsg))
+#endif
+
 CALL WriteBlankAfter(obj)
 
 #ifdef DEBUG_VER
@@ -223,8 +259,20 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 aline = fileopt%hash//fileopt%hash//fileopt%space//val
 
+#ifdef DEBUG_VER
+! WRITE does not set them when the file is closed, it raises an error
+iostat = 0
+iomsg = ""
+#endif
+
 CALL WriteBlankBefore(obj)
 CALL obj%WRITE(val=aline, iostat=iostat, iomsg=iomsg)
+
+#ifdef DEBUG_VER
+CALL AssertError1(iostat .EQ. 0, myName, &
+                  "cannot write the heading: "//TRIM(iomsg))
+#endif
+
 CALL WriteBlankAfter(obj)
 
 #ifdef DEBUG_VER
@@ -250,8 +298,19 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+! WRITE does not set them when the file is closed, it raises an error
+iostat = 0
+iomsg = ""
+#endif
+
 CALL WriteBlankBefore(obj)
 CALL obj%WRITE(val="```"//lang, iostat=iostat, iomsg=iomsg)
+
+#ifdef DEBUG_VER
+CALL AssertError1(iostat .EQ. 0, myName, &
+                  "cannot write the opening fence: "//TRIM(iomsg))
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -273,10 +332,22 @@ INTEGER(I4B) :: iostat
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[End] ')
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+! WRITE does not set them when the file is closed, it raises an error
+iostat = 0
+iomsg = ""
 #endif
 
 CALL obj%WRITE(val="```", iostat=iostat, iomsg=iomsg)
+
+#ifdef DEBUG_VER
+CALL AssertError1(iostat .EQ. 0, myName, &
+                  "cannot write the closing fence: "//TRIM(iomsg))
+#endif
+
 CALL WriteBlankAfter(obj)
 
 #ifdef DEBUG_VER
@@ -317,7 +388,19 @@ END IF
 
 aline = "-"//fileopt%space//val
 
+#ifdef DEBUG_VER
+! WRITE does not set them when the file is closed, it raises an error
+iostat = 0
+iomsg = ""
+#endif
+
 CALL obj%WRITE(val=aline, iostat=iostat, iomsg=iomsg)
+
+#ifdef DEBUG_VER
+isok = iostat .EQ. 0
+CALL AssertError1(isok, myName, &
+                  "cannot write the list item: "//TRIM(iomsg))
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -357,7 +440,19 @@ END IF
 
 aline = "  -"//fileopt%space//val
 
+#ifdef DEBUG_VER
+! WRITE does not set them when the file is closed, it raises an error
+iostat = 0
+iomsg = ""
+#endif
+
 CALL obj%WRITE(val=aline, iostat=iostat, iomsg=iomsg)
+
+#ifdef DEBUG_VER
+isok = iostat .EQ. 0
+CALL AssertError1(isok, myName, &
+                  "cannot write the list item: "//TRIM(iomsg))
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

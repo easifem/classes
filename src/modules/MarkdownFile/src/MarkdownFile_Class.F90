@@ -22,8 +22,9 @@
 MODULE MarkdownFile_Class
 USE BaseType, ONLY: fileopt => TypeFileOpt
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, LGT
+USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: INT64
+USE GlobalData, ONLY: LGT
 USE String_Class, ONLY: String
 USE TxtFile_Class, ONLY: TxtFile_
 
