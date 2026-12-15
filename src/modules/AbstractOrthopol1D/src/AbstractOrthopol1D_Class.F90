@@ -325,6 +325,8 @@ END INTERFACE
 ! - [test 1](|classes|AbstractOrthopol1D/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|AbstractOrthopol1D/examples/Initiate_test_2.F90)
 !   with order 0
+! - [test 3](|classes|AbstractOrthopol1D/examples/Initiate_test_3.F90)
+!   with the unique ID of each polynomial
 !
 ! See also: [[Orthopol_Initiate1]], [[Orthopol_Initiate2]],
 ! [[Orthopol_Deallocate]]
@@ -1159,6 +1161,14 @@ END INTERFACE
 ! @note
 ! `obj` must be a child type that implements `GetStringForUID`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: The unique ID uses the new variable name, not the old
+!
+! Examples
+!
+! - [test 3](|classes|AbstractOrthopol1D/examples/Initiate_test_3.F90)
+!   of `Initiate`, which calls this routine
 !
 ! See also: [[Orthopol_GetStringForUID]]
 
