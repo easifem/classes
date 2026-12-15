@@ -17,19 +17,32 @@
 !
 
 MODULE FieldOpt_Class
-USE GlobalData, ONLY: I4B, Constant, Space, Time, SpaceTime, &
-                      DOF_FMT, NODES_FMT, NodesToDOF, DOFToNodes, NONE
-USE ExceptionHandler_Class, ONLY: e
-USE StringUtility, ONLY: UpperCase
-USE Display_Method, ONLY: Tostring
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
+USE GlobalData, ONLY: Constant
+USE GlobalData, ONLY: DOF_FMT
+USE GlobalData, ONLY: DOFToNodes
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: NODES_FMT
+USE GlobalData, ONLY: NodesToDOF
+USE GlobalData, ONLY: NONE
+USE GlobalData, ONLY: Space
+USE GlobalData, ONLY: SpaceTime
+USE GlobalData, ONLY: Time
+USE StringUtility, ONLY: UpperCase
+
+#ifdef DEBUG_VER
+USE Display_Method, ONLY: ToString
+USE ExceptionHandler_Class, ONLY: e
+#endif
 
 IMPLICIT NONE
 
 PRIVATE
 PUBLIC :: FieldOpt_, TypeFieldOpt
 
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = "FieldOpt_Class"
+#endif
 
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_NORMAL = 100
 !! Id of a normal field
@@ -42,9 +55,9 @@ INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_TIME = Time
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_SPACETIME = SpaceTime
 !! Id of a field that depends on space and time
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_CONSTANT_SPACE = Time
-!! Id of a field that is constant in space; it equals `FIELD_TYPE_TIME`
+!! Id of a field that is constant in space; alias of `FIELD_TYPE_TIME`
 INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_CONSTANT_TIME = Space
-!! Id of a field that is constant in time; it equals `FIELD_TYPE_SPACE`
+!! Id of a field that is constant in time; alias of `FIELD_TYPE_SPACE`
 
 !----------------------------------------------------------------------------
 !                                                                  FieldOpt_
@@ -69,17 +82,23 @@ INTEGER(I4B), PARAMETER, PUBLIC :: FIELD_TYPE_CONSTANT_TIME = Space
 ! 4. Ids of the storage format and of the conversion between formats.
 !
 ! @note
-! `constantSpace` has the id of `time`, and `constantTime` has the id
-! of `space`. The ids of the two pairs are equal.
+! `constantSpace` is an alias of `time`. A field that is constant in
+! space can still vary in time. In the same way, `constantTime` is an
+! alias of `space`. The aliases have no names of their own, so
+! `ToString` returns `"TIME"` and `"SPACE"` for them.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Removed the unused components `constantSpace_char` and
+!     `constantTime_char`
 
 TYPE :: FieldOpt_
   INTEGER(I4B) :: normal = FIELD_TYPE_NORMAL
   !! Id of a normal field, which has one value for each node
   INTEGER(I4B) :: constantSpace = fevaropt%time
-  !! Id of a field that is constant in space
+  !! Id of a field that is constant in space; alias of `time`
   INTEGER(I4B) :: constantTime = fevaropt%space
-  !! Id of a field that is constant in time
+  !! Id of a field that is constant in time; alias of `space`
   INTEGER(I4B) :: constant = fevaropt%constant
   !! Id of a constant field
   INTEGER(I4B) :: space = fevaropt%space
@@ -112,10 +131,6 @@ TYPE :: FieldOpt_
   !! Name of `time`
   CHARACTER(9) :: spaceTime_char = "SPACETIME"
   !! Name of `spaceTime`
-  CHARACTER(13) :: constantSpace_char = "CONSTANTSPACE"
-  !! Name of `constantSpace`
-  CHARACTER(12) :: constantTime_char = "CONSTANTTIME"
-  !! Name of `constantTime`
   CHARACTER(5) :: default_nodalValueType_char = "SPACE"
   !! Default name of the nodal value type
   INTEGER(I4B) :: storageFormatDOF = DOF_FMT
@@ -163,10 +178,18 @@ CONTAINS
 ! `FIELD_TYPE_SPACE`, `FIELD_TYPE_TIME` and `FIELD_TYPE_SPACETIME`.
 !
 ! @note
-! Any other `id` raises an error.
-! The ids of `constantSpace` and `constantTime` are not accepted.
-! They equal the ids of `time` and `space`.
+! Any other `id` raises an error in debug builds. Release builds do not
+! check `id`, and the result is then not allocated.
 ! @endnote
+!
+! @note
+! `FIELD_TYPE_CONSTANT_SPACE` is an alias of `FIELD_TYPE_TIME`, so its
+! name is `"TIME"`. `FIELD_TYPE_CONSTANT_TIME` is an alias of
+! `FIELD_TYPE_SPACE`, so its name is `"SPACE"`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: The check of `id` runs in debug builds alone
 !
 ! Examples
 !
@@ -174,17 +197,18 @@ CONTAINS
 !
 ! See also: [[FieldOpt_:ToNumber]], [[FieldOpt_:RankToString]]
 
-FUNCTION obj_ToString(obj, id) RESULT(RESULT)
-  CLASS(FieldOpt_) :: obj
+FUNCTION obj_ToString(obj, id) RESULT(ans)
+  CLASS(FieldOpt_), INTENT(IN) :: obj
   !! Field options object
   INTEGER(I4B), INTENT(IN) :: id
   !! Id of the field type
-  CHARACTER(:), ALLOCATABLE :: RESULT
+  CHARACTER(:), ALLOCATABLE :: ans
   !! Name of the field type, in capital letters
 
   ! internal variables
-
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_ToString()"
+#endif
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -193,18 +217,20 @@ FUNCTION obj_ToString(obj, id) RESULT(RESULT)
 
   SELECT CASE (id)
   CASE (FIELD_TYPE_NORMAL)
-    RESULT = obj%normal_char
+    ans = obj%normal_char
   CASE (FIELD_TYPE_CONSTANT)
-    RESULT = obj%constant_char
+    ans = obj%constant_char
   CASE (FIELD_TYPE_SPACE)
-    RESULT = obj%space_char
+    ans = obj%space_char
   CASE (FIELD_TYPE_TIME)
-    RESULT = obj%time_char
+    ans = obj%time_char
   CASE (FIELD_TYPE_SPACETIME)
-    RESULT = obj%spaceTime_char
+    ans = obj%spaceTime_char
   CASE DEFAULT
+#ifdef DEBUG_VER
     CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      'No case found for id = '//Tostring(id))
+                      'No case found for id = '//ToString(id))
+#endif
   END SELECT
 
 #ifdef DEBUG_VER
@@ -229,8 +255,18 @@ END FUNCTION obj_ToString
 ! `"SPACETIME"`, `"CONSTANTSPACE"` and `"CONSTANTTIME"`.
 !
 ! @note
-! Any other `name` raises an error.
+! Any other `name` raises an error in debug builds. Release builds do
+! not check `name`, and the result is then undefined.
 ! @endnote
+!
+! @note
+! `"CONSTANTSPACE"` is an alias of `"TIME"`, and `"CONSTANTTIME"` is an
+! alias of `"SPACE"`. Each alias gives the same id as the other name.
+! `ToString` does not return the alias names.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: The check of `name` runs in debug builds alone
 !
 ! Examples
 !
@@ -238,16 +274,18 @@ END FUNCTION obj_ToString
 !
 ! See also: [[FieldOpt_:ToString]], [[FieldOpt_:RankToString]]
 
-FUNCTION obj_ToNumber(obj, name) RESULT(RESULT)
-  CLASS(FieldOpt_) :: obj
+FUNCTION obj_ToNumber(obj, name) RESULT(ans)
+  CLASS(FieldOpt_), INTENT(IN) :: obj
   !! Field options object
   CHARACTER(*), INTENT(IN) :: name
   !! Name of the field type, in any letter case
-  INTEGER(I4B) :: RESULT
+  INTEGER(I4B) :: ans
   !! Id of the field type
 
   ! internal variables
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_ToNumber()"
+#endif
 
   CHARACTER(:), ALLOCATABLE :: nameUpper
 
@@ -262,22 +300,24 @@ FUNCTION obj_ToNumber(obj, name) RESULT(RESULT)
   SELECT CASE (nameUpper)
 
   CASE ("NORMAL")
-    RESULT = obj%normal
+    ans = obj%normal
   CASE ("CONSTANT")
-    RESULT = obj%constant
+    ans = obj%constant
   CASE ("SPACE")
-    RESULT = obj%space
+    ans = obj%space
   CASE ("TIME")
-    RESULT = obj%time
+    ans = obj%time
   CASE ("SPACETIME")
-    RESULT = obj%spaceTime
+    ans = obj%spaceTime
   CASE ("CONSTANTSPACE")
-    RESULT = obj%constantSpace
+    ans = obj%constantSpace
   CASE ("CONSTANTTIME")
-    RESULT = obj%constantTime
+    ans = obj%constantTime
   CASE DEFAULT
+#ifdef DEBUG_VER
     CALL e%RaiseError(modName//'::'//myName//' - '// &
                       'No case found for name = '//nameUpper)
+#endif
   END SELECT
 
 #ifdef DEBUG_VER
@@ -300,8 +340,12 @@ END FUNCTION obj_ToNumber
 ! [[FieldOpt_]].
 !
 ! @note
-! Any other `id` raises an error.
+! Any other `id` raises an error in debug builds. Release builds do not
+! check `id`, and the result is then not allocated.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: The check of `id` runs in debug builds alone
 !
 ! Examples
 !
@@ -309,33 +353,37 @@ END FUNCTION obj_ToNumber
 !
 ! See also: [[FieldOpt_:ToString]], [[FieldOpt_:ToNumber]]
 
-FUNCTION obj_RankToString(obj, id) RESULT(RESULT)
-  CLASS(FieldOpt_) :: obj
+FUNCTION obj_RankToString(obj, id) RESULT(ans)
+  CLASS(FieldOpt_), INTENT(IN) :: obj
   !! Field options object
   INTEGER(I4B), INTENT(IN) :: id
   !! Rank id: `obj%scalar`, `obj%vector` or `obj%matrix`
-  CHARACTER(:), ALLOCATABLE :: RESULT
+  CHARACTER(:), ALLOCATABLE :: ans
   !! Name of the rank, in capital letters
 
   ! internal variables
-
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_RankToString()"
+#endif
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
 #endif
 
+  ! CASE needs constant expressions, so use TypeFieldOpt and not obj
   SELECT CASE (id)
   CASE (TypeFieldOpt%scalar)
-    RESULT = "SCALAR"
+    ans = "SCALAR"
   CASE (TypeFieldOpt%vector)
-    RESULT = "VECTOR"
+    ans = "VECTOR"
   CASE (TypeFieldOpt%matrix)
-    RESULT = "MATRIX"
+    ans = "MATRIX"
   CASE DEFAULT
+#ifdef DEBUG_VER
     CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      'No case found for id = '//Tostring(id))
+                      'No case found for id = '//ToString(id))
+#endif
   END SELECT
 
 #ifdef DEBUG_VER
