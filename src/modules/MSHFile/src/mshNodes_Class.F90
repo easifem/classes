@@ -43,8 +43,11 @@ CHARACTER(*), PARAMETER :: modName = "mshNodes_Class"
 ! Use [[mshNodes_:DEALLOCATE]] to reset it.
 !
 ! The components are private.
-! Use the `getNumEntityBlocks`, `getNumNodes`, `getMaxNodeTag` and
-! `getMinNodeTag` bindings to read them.
+! Use the `getNumEntityBlocks`, `getNumNodes`, `getMaxNodeTag`,
+! `getMinNodeTag` and `getIsSparse` bindings to read them.
+!
+! Changes:
+!   - 2026-12-15: Added the binding `getIsSparse`
 
 TYPE :: mshNodes_
   PRIVATE
@@ -62,6 +65,7 @@ TYPE :: mshNodes_
   LOGICAL(LGT) :: isSparse = .FALSE.
     !! `.TRUE.` if the node tags have gaps, that is, if
     !! `maxNodeTag - minNodeTag` is not `numNodes - 1`.
+    !! It is `.FALSE.` if there are no nodes.
     !! It stays `.FALSE.` for mesh files of major version 2 or lower.
 
 CONTAINS
@@ -80,6 +84,8 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(Obj) :: getNumNodes => n_getNumNodes
   PROCEDURE, PUBLIC, PASS(Obj) :: getMaxNodeTag => n_getMaxNodeTag
   PROCEDURE, PUBLIC, PASS(Obj) :: getMinNodeTag => n_getMinNodeTag
+  PROCEDURE, PUBLIC, PASS(obj) :: getIsSparse => n_getIsSparse
+      !! Returns true if the node tags have gaps
 END TYPE mshNodes_
 
 PUBLIC :: mshNodes_
@@ -141,6 +147,7 @@ PUBLIC :: DEALLOCATE
 !
 ! This routine searches the file for the line `$Nodes`.
 ! The file is then positioned on the line after it.
+! Blanks before the tag and a carriage return after it have no effect.
 ! If the search fails, it raises an error and sets `error` to a
 ! negative value.
 !
@@ -155,9 +162,14 @@ PUBLIC :: DEALLOCATE
 ! - -1 means the file is not open or has no read access.
 ! - -2 means it did not find the tag.
 !
+! Changes:
+!   - 2026-12-15: Accepts leading blanks and CRLF line ends
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshNodes_GotoTag_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/el_GotoTag_test_2.F90)
+!   with leading blanks and CRLF line ends
 
 INTERFACE
   MODULE SUBROUTINE n_GotoTag(obj, mshFile, error)
@@ -180,12 +192,13 @@ END INTERFACE
 !
 ! This routine does the following.
 !
-! 1. It moves to the `$Nodes` line with [[mshNodes_:GotoTag]].
-! 2. For major version 3 or higher, it reads four values. They are the
+! 1. It resets `obj` with [[mshNodes_:DEALLOCATE]].
+! 2. It moves to the `$Nodes` line with [[mshNodes_:GotoTag]].
+! 3. For major version 3 or higher, it reads four values. They are the
 !    number of entity blocks, the number of nodes, and the smallest and
 !    largest node tags. It also sets `isSparse`.
-! 3. For lower major versions, it reads the number of nodes. The
-!    other values keep what they held before the call.
+! 4. For lower major versions, it reads the number of nodes. The
+!    other counts and tags are 0, and `isSparse` is `.FALSE.`.
 !
 ! The routine reads the header line and nothing else.
 ! It does not read the node coordinates.
@@ -196,10 +209,16 @@ END INTERFACE
 ! end of the file and stop the program.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: Resets `obj` before it reads the header
+!   - 2026-12-15: `isSparse` is `.FALSE.` for a section without nodes
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshNodes_Read_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/mshNodes_Read_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/mshNodes_Read_test_3.F90)
+!   with a version 2 file after a version 4 file
 !
 ! See also: [[mshNodes_:GotoTag]]
 
@@ -256,9 +275,14 @@ END INTERFACE
 ! The output goes to the unit `UnitNo`, or to standard output if
 ! `UnitNo` is absent.
 !
+! Changes:
+!   - 2026-12-15: Prints values with more than 4 digits
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshNodes_Display_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/mshNodes_Display_test_2.F90)
+!   with more than 9999 nodes
 
 INTERFACE
   MODULE SUBROUTINE n_Display(obj, Msg, UnitNo)
@@ -386,6 +410,39 @@ INTERFACE
     INTEGER(I4B) :: ans
     !! smallest node tag
   END FUNCTION n_getMinNodeTag
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                               getIsSparse
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Returns true if the node tags have gaps.
+!
+! The tags have gaps if `maxNodeTag - minNodeTag` is not `numNodes - 1`.
+! An array with the size `maxNodeTag` then has unused entries.
+!
+! The value is `.FALSE.` for a section without nodes. It is also
+! `.FALSE.` for a mesh file of major version 2 or lower, because its
+! header has no tags.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true if the node tags have gaps
+!
+! Examples
+!
+! - [test 1](|classes|MSHFile/examples/mshNodes_GetIsSparse_test_1.F90)
+!
+! See also: [[mshNodes_:getMinNodeTag]], [[mshNodes_:getMaxNodeTag]]
+
+INTERFACE
+  MODULE PURE FUNCTION n_getIsSparse(obj) RESULT(ans)
+    CLASS(mshNodes_), INTENT(IN) :: obj
+    !! the nodes object
+    LOGICAL(LGT) :: ans
+    !! true if the node tags have gaps
+  END FUNCTION n_getIsSparse
 END INTERFACE
 
 !----------------------------------------------------------------------------

@@ -16,31 +16,34 @@
 !
 
 SUBMODULE(MSHFile_Class) IOMethods
-USE BaseMethod
+USE Display_Method, ONLY: ToString
 USE mshEntity_Class, ONLY: GetIndex
+USE mshEntity_Class, ONLY: TypeMshEntity
+USE ReallocateUtility, ONLY: Reallocate
+USE ReferenceElement_Method, ONLY: TotalNodesInElement
+USE String_Class, ONLY: String
 IMPLICIT NONE
+
+! Not in DEBUG_VER, because the error checks of this file use it
+CHARACTER(*), PARAMETER :: modName = "MSHFile_Class"
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE msh_Import
-CHARACTER(*), PARAMETER :: myName = "msh_Import"
-CALL e%RaiseError(modName//'::'//myName//" - "// &
-                  '[WIP ERROR] :: This routine is under condtruction')
-END PROCEDURE msh_Import
-
-!----------------------------------------------------------------------------
-!
+!                                                                Export_hdf5
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE msh_Export_hdf5
-CHARACTER(*), PARAMETER :: myName = "msh_Export_hdf5"
+CHARACTER(*), PARAMETER :: myName = "msh_Export_hdf5()"
 INTEGER(I4B) :: ii, tsize, tNodes, count_
 REAL(DFP), ALLOCATABLE :: nodeCoord(:, :)
 INTEGER(I4B), ALLOCATABLE :: local_nptrs(:)
 TYPE(String) :: dSetname
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
 
 dSetname = TRIM(group)
 
@@ -98,7 +101,7 @@ CALL hdf5%WRITE(dSetname=dSetname%chars()// &
 DO ii = 1, tsize
   CALL ExportMeshEntity(obj%curveEntities(ii), hdf5, &
     & dSetname=dSetname%chars()//"/curveEntities_"// &
-    & TRIM(str(ii, .TRUE.)), nsd=obj%nsd)
+    & tostring(ii), nsd=obj%nsd)
   CALL getNodeCoord(obj=obj%curveEntities(ii), nodeCoord=nodeCoord, &
     & local_nptrs=local_nptrs, count_=count_)
 END DO
@@ -112,7 +115,7 @@ CALL hdf5%WRITE(dSetname=dSetname%chars()// &
 DO ii = 1, tsize
   CALL ExportMeshEntity(obj%surfaceEntities(ii), hdf5, &
     & dSetname=dSetname%chars()//"/surfaceEntities_"// &
-    & TRIM(str(ii, .TRUE.)), nsd=obj%nsd)
+    & tostring(ii), nsd=obj%nsd)
   CALL getNodeCoord(obj=obj%surfaceEntities(ii), nodeCoord=nodeCoord, &
     & local_nptrs=local_nptrs, count_=count_)
 END DO
@@ -126,7 +129,7 @@ CALL hdf5%WRITE(dSetname=dSetname%chars()// &
 DO ii = 1, tsize
   CALL ExportMeshEntity(obj%volumeEntities(ii), hdf5, &
     & dSetname=dSetname%chars()//"/volumeEntities_"// &
-    & TRIM(str(ii, .TRUE.)), nsd=obj%nsd)
+    & tostring(ii), nsd=obj%nsd)
   CALL getNodeCoord(obj=obj%volumeEntities(ii), nodeCoord=nodeCoord, &
     & local_nptrs=local_nptrs, count_=count_)
 END DO
@@ -135,6 +138,12 @@ CALL hdf5%WRITE(dSetname=dSetname%chars()//"/nodeCoord", &
 CALL hdf5%WRITE(dSetname=dSetname%chars()//"/local_nptrs", &
   &vals=local_nptrs)
 IF (ALLOCATED(nodeCoord)) DEALLOCATE (nodeCoord)
+IF (ALLOCATED(local_nptrs)) DEALLOCATE (local_nptrs)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE msh_Export_hdf5
 
 !----------------------------------------------------------------------------
@@ -153,7 +162,7 @@ SUBROUTINE ExportMeshFormat(obj, hdf5, dSetname)
   CALL hdf5%WRITE(dSetname=dSetname%chars()//"/minorVersion", &
     & vals=obj%FORMAT%getMinorVersion())
   CALL hdf5%WRITE(dSetname=dSetname%chars()//"/engine", &
-    & vals=string("GMSH 4.1 0 8"))
+                  vals=string("GMSH "//TRIM(obj%FORMAT%getMeshFormat())))
 END SUBROUTINE ExportMeshFormat
 
 !----------------------------------------------------------------------------
@@ -195,7 +204,7 @@ SUBROUTINE ExportMeshPhysicalNames(obj, hdf5, dSetname)
   DO ii = 1, tsize
     CALL hdf5%WRITE(dSetname=dSetname%chars()// &
     & "/PhysicalNames/entities_" &
-    & //TRIM(str(ii, .TRUE.)), &
+    & //tostring(ii), &
     & vals=obj%physicalNames%getEntities(indx=ii))
   END DO
 END SUBROUTINE ExportMeshPhysicalNames
@@ -246,7 +255,6 @@ SUBROUTINE ExportMeshEntity(obj, hdf5, dSetname, nsd)
   CHARACTER(*), INTENT(IN) :: dSetname
   INTEGER(I4B), INTENT(IN) :: nsd
   INTEGER(I4B), ALLOCATABLE :: intvec(:)
-  REAL(DFP), ALLOCATABLE :: realvec(:), realMat(:, :)
 
   CALL hdf5%WRITE(TRIM(dSetname)//"/uid", obj%getUid())
   CALL hdf5%WRITE(TRIM(dSetname)//"/xidim", obj%getXidim())
@@ -374,6 +382,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 READ (unitNo, *) tp, tc, ts, tv
+
+! nsd is the highest dimension that has entities, not the dimension of the
+! space; AbstractDomain_ takes its cells from the mesh of dimension nsd
 IF (tp .NE. 0) obj%nsd = 0
 IF (tc .NE. 0) obj%nsd = 1
 IF (ts .NE. 0) obj%nsd = 2
@@ -419,12 +430,11 @@ END PROCEDURE msh_Read
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE msh_ReadPointEntities
-CHARACTER(*), PARAMETER :: myName = "msh_ReadPointEntities()"
 INTEGER(I4B) :: i, j, k, tpt, error, dim
 INTEGER(I4B), ALLOCATABLE :: PhysicalTag0(:)
-!> main program
 
 #ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "msh_ReadPointEntities()"
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START]')
 #endif
@@ -433,7 +443,7 @@ dim = 0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - ' &
-                        //'Total Point Entities: '//TRIM(str(te, .TRUE.)))
+                        //'Total Point Entities: '//tostring(te))
 #endif
 
 IF (ALLOCATED(obj%PointEntities)) DEALLOCATE (obj%PointEntities)
@@ -450,8 +460,10 @@ DO i = 1, te
     DO j = 1, tpt
       ! get index of physical tag
       k = obj%PhysicalNames%getIndex(dim=dim, tag=PhysicalTag0(j))
-      ! append this index to entities
-      CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      ! append this index to entities; k is 0 if the group has no name
+      IF (k .NE. 0) THEN
+        CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      END IF
     END DO
   END IF
 END DO
@@ -468,19 +480,20 @@ END PROCEDURE msh_ReadPointEntities
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE msh_ReadCurveEntities
-CHARACTER(*), PARAMETER :: myName = "msh_ReadCurveEntities()"
 INTEGER(I4B) :: i, j, k, tpt, error, dim
 INTEGER(I4B), ALLOCATABLE :: PhysicalTag0(:)
-!> main program
+
 #ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "msh_ReadCurveEntities()"
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[START] ReadCurveEntities()')
+                        '[START]')
 #endif
+
 dim = 1
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - ' &
-  & //'Total Curve Entities: '//TRIM(str(te, .TRUE.)))
+                        //'Total Curve Entities: '//tostring(te))
 #endif
 
 IF (ALLOCATED(obj%CurveEntities)) DEALLOCATE (obj%CurveEntities)
@@ -497,14 +510,18 @@ DO i = 1, te
     DO j = 1, tpt
       ! get index of physical tag
       k = obj%PhysicalNames%getIndex(dim=dim, tag=PhysicalTag0(j))
-      ! append this index to entities
-      CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      ! append this index to entities; k is 0 if the group has no name
+      IF (k .NE. 0) THEN
+        CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      END IF
     END DO
   END IF
 END DO
 
+#ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END] ReadCurveEntities()')
+                        '[END]')
+#endif
 END PROCEDURE msh_ReadCurveEntities
 
 !----------------------------------------------------------------------------
@@ -512,21 +529,20 @@ END PROCEDURE msh_ReadCurveEntities
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE msh_ReadSurfaceEntities
-CHARACTER(*), PARAMETER :: myName = "msh_ReadSurfaceEntities"
 INTEGER(I4B) :: i, j, k, tpt, error, dim
 INTEGER(I4B), ALLOCATABLE :: PhysicalTag0(:)
-!> main program
 
 #ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "msh_ReadSurfaceEntities()"
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-    & '[START]: ReadSurfaceEntities()')
+                        '[START]')
 #endif
 
 dim = 2
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - ' &
-  & //'Total Surface Entities: '//TRIM(str(te, .TRUE.)))
+                        //'Total Surface Entities: '//tostring(te))
 #endif
 
 IF (ALLOCATED(obj%SurfaceEntities)) DEALLOCATE (obj%SurfaceEntities)
@@ -543,15 +559,17 @@ DO i = 1, te
     DO j = 1, tpt
       ! get index of physical tag
       k = obj%PhysicalNames%getIndex(dim=dim, tag=PhysicalTag0(j))
-      ! append this index to entities
-      CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      ! append this index to entities; k is 0 if the group has no name
+      IF (k .NE. 0) THEN
+        CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      END IF
     END DO
   END IF
 END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END]: ReadSurfaceEntities()')
+                        '[END]')
 #endif
 END PROCEDURE msh_ReadSurfaceEntities
 
@@ -560,21 +578,20 @@ END PROCEDURE msh_ReadSurfaceEntities
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE msh_ReadVolumeEntities
-CHARACTER(*), PARAMETER :: myName = "ReadVolumeEntities"
 INTEGER(I4B) :: i, j, k, tpt, error, dim
 INTEGER(I4B), ALLOCATABLE :: PhysicalTag0(:)
-! main program
 
 #ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "msh_ReadVolumeEntities()"
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[START] ReadVolumeEntities()')
+                        '[START]')
 #endif
 
 dim = 3
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - ' &
-  & //'Total Volume Entities: '//TRIM(str(te, .TRUE.)))
+                        //'Total Volume Entities: '//tostring(te))
 #endif
 
 IF (ALLOCATED(obj%VolumeEntities)) DEALLOCATE (obj%VolumeEntities)
@@ -591,15 +608,17 @@ DO i = 1, te
     DO j = 1, tpt
       ! get index of physical tag
       k = obj%PhysicalNames%getIndex(dim=dim, tag=PhysicalTag0(j))
-      ! append this index to entities
-      CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      ! append this index to entities; k is 0 if the group has no name
+      IF (k .NE. 0) THEN
+        CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      END IF
     END DO
   END IF
 END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END] ReadVolumeEntities()')
+                        '[END]')
 #endif
 END PROCEDURE msh_ReadVolumeEntities
 
@@ -609,7 +628,7 @@ END PROCEDURE msh_ReadVolumeEntities
 
 MODULE PROCEDURE msh_ReadNodes
 !> internal variables
-CHARACTER(*), PARAMETER :: myName = "ReadNodes"
+CHARACTER(*), PARAMETER :: myName = "msh_ReadNodes()"
 INTEGER(I4B) :: i, j, k, l, entityDim, entityTag, parametric, &
   & numNodesInBlock, error
 INTEGER(I4B), ALLOCATABLE :: NodeNumber(:)
@@ -618,7 +637,7 @@ REAL(DFP), ALLOCATABLE :: NodeCoord(:, :)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[START] ReadNodes()')
+                        '[START]')
 #endif
 
 ! we read first line of $Nodes block
@@ -656,7 +675,7 @@ DO i = 1, obj%Nodes%getnumEntityBlocks()
 
     IF (j .LE. 0) THEN
       CALL e%RaiseError(modName//'::'//myName//' - '// &
-        & '[INTERNAL ERROR] :: error in getting index of surfaceEntities')
+        & '[INTERNAL ERROR] :: error in getting index of pointEntities')
     END IF
 
     CALL obj%PointEntities(j)%SetIntNodeNumber(NodeNumber)
@@ -667,7 +686,7 @@ DO i = 1, obj%Nodes%getnumEntityBlocks()
 
     IF (j .LE. 0) THEN
       CALL e%RaiseError(modName//'::'//myName//' - '// &
-        & '[INTERNAL ERROR] :: error in getting index of surfaceEntities')
+        & '[INTERNAL ERROR] :: error in getting index of curveEntities')
     END IF
 
     CALL obj%CurveEntities(j)%SetIntNodeNumber(NodeNumber)
@@ -687,7 +706,7 @@ DO i = 1, obj%Nodes%getnumEntityBlocks()
 
     IF (j .LE. 0) THEN
       CALL e%RaiseError(modName//'::'//myName//' - '// &
-        & '[INTERNAL ERROR] :: error in getting index of surfaceEntities')
+        & '[INTERNAL ERROR] :: error in getting index of volumeEntities')
     END IF
 
     CALL obj%VolumeEntities(j)%SetIntNodeNumber(NodeNumber)
@@ -701,7 +720,7 @@ IF (ALLOCATED(NodeCoord)) DEALLOCATE (NodeCoord)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END] ReadNodes()')
+                        '[END]')
 #endif
 
 END PROCEDURE msh_ReadNodes
@@ -761,7 +780,11 @@ DO i = 1, obj%Elements%getnumEntityBlocks()
       PhyTag = obj%PointEntities(j)%getPhysicalTag()
       DO k = 1, tpt
         l = obj%PhysicalNames%getIndex(dim=0, tag=PhyTag(k))
-        CALL obj%PhysicalNames%IncNumElements(indx=l, incr=numElementsInBlock)
+        ! l is 0 if the group has no name
+        IF (l .NE. 0) THEN
+          CALL obj%PhysicalNames%IncNumElements(indx=l, &
+                                                incr=numElementsInBlock)
+        END IF
       END DO
     END IF
   CASE (1)
@@ -777,7 +800,11 @@ DO i = 1, obj%Elements%getnumEntityBlocks()
       PhyTag = obj%CurveEntities(j)%getPhysicalTag()
       DO k = 1, tpt
         l = obj%PhysicalNames%getIndex(dim=1, tag=PhyTag(k))
-        CALL obj%PhysicalNames%IncNumElements(indx=l, incr=numElementsInBlock)
+        ! l is 0 if the group has no name
+        IF (l .NE. 0) THEN
+          CALL obj%PhysicalNames%IncNumElements(indx=l, &
+                                                incr=numElementsInBlock)
+        END IF
       END DO
     END IF
   CASE (2)
@@ -793,7 +820,11 @@ DO i = 1, obj%Elements%getnumEntityBlocks()
       PhyTag = obj%SurfaceEntities(j)%getPhysicalTag()
       DO k = 1, tpt
         l = obj%PhysicalNames%getIndex(dim=2, tag=PhyTag(k))
-        CALL obj%PhysicalNames%IncNumElements(indx=l, incr=numElementsInBlock)
+        ! l is 0 if the group has no name
+        IF (l .NE. 0) THEN
+          CALL obj%PhysicalNames%IncNumElements(indx=l, &
+                                                incr=numElementsInBlock)
+        END IF
       END DO
     END IF
   CASE (3)
@@ -809,7 +840,11 @@ DO i = 1, obj%Elements%getnumEntityBlocks()
       PhyTag = obj%VolumeEntities(j)%getPhysicalTag()
       DO k = 1, tpt
         l = obj%PhysicalNames%getIndex(dim=3, tag=PhyTag(k))
-        CALL obj%PhysicalNames%IncNumElements(indx=l, incr=numElementsInBlock)
+        ! l is 0 if the group has no name
+        IF (l .NE. 0) THEN
+          CALL obj%PhysicalNames%IncNumElements(indx=l, &
+                                                incr=numElementsInBlock)
+        END IF
       END DO
     END IF
   END SELECT
@@ -820,7 +855,7 @@ IF (ALLOCATED(PhyTag)) DEALLOCATE (PhyTag)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END]  ReadElements()')
+                        '[END]')
 #endif
 END PROCEDURE msh_ReadElements
 
@@ -831,15 +866,14 @@ END PROCEDURE msh_ReadElements
 SUBROUTINE SetNumNodesInPhysicalNames(obj)
   CLASS(MSHFile_), INTENT(INOUT) :: obj
   ! Internal variables
-  CHARACTER(*), PARAMETER :: myName = "SetNumNodesInPhysicalNames()"
   INTEGER(I4B) :: tpt, i, j, k, tElements, dim
   INTEGER(I4B), ALLOCATABLE :: Indx(:), entIndx(:), nptrs(:), &
     & dummynptrs(:)
-  !> main
 
 #ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "SetNumNodesInPhysicalNames()"
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-    & '[START] SetNumNodesInPhysicalNames()')
+                          '[START]')
 #endif
 
   ALLOCATE (nptrs(obj%Nodes%getMaxNodeTag()))
@@ -935,93 +969,24 @@ SUBROUTINE SetNumNodesInPhysicalNames(obj)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-    & '[END] SetNumNodesInPhysicalNames()')
+                          '[END]')
 #endif
 END SUBROUTINE SetNumNodesInPhysicalNames
 
-! !----------------------------------------------------------------------------
-! !                                                                Display
-! !----------------------------------------------------------------------------
-
-! MODULE PROCEDURE msh_display
-!   ! Define internal variable
-!   INTEGER( I4B ) :: I, j
-!   ! output unit
-!   IF( PRESENT( unitNo ) ) THEN
-!     I = unitNo
-!   ELSE
-!     I = stdout
-!   END IF
-!   ! print the message
-!   IF( LEN_TRIM( Msg ) .NE. 0 ) THEN
-!     WRITE( I, "(A)" ) TRIM( Msg )
-!   END IF
-!   ! Printiting the Gmsh Format
-!   CALL BlankLines( unitNo = I, NOL = 1 )
-!   CALL Display( obj%Format, "Mesh Format = ", I )
-
-!   ! Printing the PhysicalNames
-!   CALL BlankLines( unitNo = I, NOL = 1 )
-!   CALL Display( obj%PhysicalNames, "Physical Names", I )
-
-!   ! Printing the point entities
-!   IF( ALLOCATED( obj%PointEntities ) ) THEN
-!     CALL BlankLines( unitNo = I, NOL = 1 )
-
-!     WRITE( I, "(A)" ) "Point Entities"
-!     DO j = 1, SIZE( obj%PointEntities )
-!       CALL Display( &
-!         & obj%PointEntities( j ), &
-!         & "PointEntities( "//TRIM( int2str( j ) )//" )", I )
-!     END DO
-!   END IF
-!   ! Printing the Curve entities
-!   IF( ALLOCATED( obj%CurveEntities ) ) THEN
-!     CALL BlankLines( unitNo = I, NOL = 1 )
-!     WRITE( I, "(A)" ) "Curve Entities"
-!     DO j = 1, SIZE( obj%CurveEntities )
-!       CALL Display( &
-!         & obj%CurveEntities( j ), &
-!         & "CurveEntities( "//TRIM( int2str( j ) )//" )", I )
-!     END DO
-!   END IF
-!   ! Printing the Surface entities
-!   IF ( ALLOCATED( obj%SurfaceEntities ) ) THEN
-!     CALL BlankLines( unitNo = I, NOL = 1 )
-!     WRITE( I, "(A)" ) "Surface Entities"
-!     DO j = 1, SIZE( obj%SurfaceEntities )
-!       CALL Display( &
-!         & obj%SurfaceEntities( j ), &
-!         & "SurfaceEntities( "//TRIM( int2str( j ) )//" )", I )
-!     END DO
-!   END IF
-!   ! Printing the Volume entities
-!   IF( ALLOCATED( obj%VolumeEntities ) ) THEN
-!     CALL BlankLines( unitNo = I, NOL = 1 )
-!     WRITE( I, "(A)" ) "Volume Entities"
-!     DO j = 1, SIZE( obj%VolumeEntities )
-!       CALL Display( &
-!         & obj%VolumeEntities( j ), &
-!         & "VolumeEntities( "//TRIM( int2str( j ) )//" )", I )
-!     END DO
-!   END IF
-!   ! Printing nodes
-!   CALL BlankLines( unitNo = I, NOL = 1 )
-!   CALL Display( obj%Nodes, "Nodes", I )
-!   ! Printing elements
-!   CALL BlankLines( unitNo = I, NOL = 1 )
-!   CALL Display( obj%Elements, "Elements", I )
-! END PROCEDURE msh_display
-
 !----------------------------------------------------------------------------
-!
+!                                                             Export_txtfile
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE msh_Export_txtfile
 ! Define internal variables
-CHARACTER(*), PARAMETER :: myName = "msh_Export_txtfile"
-INTEGER(I4B) :: unitNo, tp, tc, ts, tv, error0
+CHARACTER(*), PARAMETER :: myName = "msh_Export_txtfile()"
+INTEGER(I4B) :: unitNo, tp, tc, ts, tv
 INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
 
 IF (.NOT. afile%isOpen()) THEN
   CALL e%RaiseError(modName//'::'//myName//' - '// &
@@ -1035,19 +1000,13 @@ END IF
 
 unitNo = afile%getunitNo()
 
-! reading mesh format
-CALL Display('Writing meshFormat', stdout)
+! mesh format
 CALL obj%FORMAT%WRITE(afile=afile)
 
-! reading physical group information
-
-CALL Display('Writing physicalNames', stdout)
+! physical group information
 CALL obj%PhysicalNames%WRITE(afile=afile)
 
 ! Entities
-
-CALL Display('Writing Entities', stdout)
-
 WRITE (unitNo, "(A)") "$Entities"
 tp = 0; tc = 0; ts = 0; tv = 0
 IF (ALLOCATED(obj%PointEntities)) THEN
@@ -1105,13 +1064,14 @@ CALL obj%ExportNodes(afile=afile)
 
 CALL obj%ExportElements(afile=afile)
 
-! nodes in physical regions
-! CALL SetNumNodesInPhysicalNames(obj)
-! IF (PRESENT(error)) error = error0
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE msh_Export_txtfile
 
 !----------------------------------------------------------------------------
-!
+!                                                                ExportNodes
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE msh_ExportNodes
@@ -1120,10 +1080,13 @@ INTEGER(I4B) :: unitNo
 INTEGER(I4B) :: ii
 INTEGER(I4B) :: tp, tc, ts, tv
 
-unitNo = afile%getunitNo()
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "msh_ExportNodes()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
 
-WRITE (unitNo, "(A)") "$Nodes"
-CALL obj%nodes%WRITE(afile=afile)
+unitNo = afile%getunitNo()
 
 tp = 0; tc = 0; ts = 0; tv = 0
 IF (ALLOCATED(obj%PointEntities)) THEN
@@ -1141,6 +1104,16 @@ END IF
 IF (ALLOCATED(obj%VolumeEntities)) THEN
   tv = SIZE(obj%VolumeEntities)
 END IF
+
+! Every entity gets a block, so the number of blocks can differ from the
+! one read from the mesh file, which can omit empty blocks
+astr = tostring(tp + tc + ts + tv)//" "// &
+       tostring(obj%nodes%getNumNodes())//" "// &
+       tostring(obj%nodes%getMinNodeTag())//" "// &
+       tostring(obj%nodes%getMaxNodeTag())
+
+WRITE (unitNo, "(A)") "$Nodes"
+WRITE (unitNo, "(A)") astr%chars()
 
 DO ii = 1, tp
   CALL obj%PointEntities(ii)%WriteNodeBlock(afile=afile)
@@ -1160,17 +1133,26 @@ END DO
 
 WRITE (unitNo, "(A)") "$EndNodes"
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE msh_ExportNodes
 
 !----------------------------------------------------------------------------
-!
+!                                                             ExportElements
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE msh_ExportElements
-TYPE(String) :: astr
 INTEGER(I4B) :: unitNo
 INTEGER(I4B) :: ii
 INTEGER(I4B) :: tp, tc, ts, tv
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "msh_ExportElements()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
 
 unitNo = afile%getunitNo()
 
@@ -1212,6 +1194,10 @@ END DO
 
 WRITE (unitNo, "(A)") "$EndElements"
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE msh_ExportElements
 
 END SUBMODULE IOMethods

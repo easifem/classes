@@ -168,6 +168,7 @@ PUBLIC :: DEALLOCATE
 !
 ! The routine searches the file for the line `$PhysicalNames`.
 ! On success, the next read on `mshFile` gets the line after it.
+! Blanks before the tag and a carriage return after it have no effect.
 ! On other systems the search starts at the top of the file.
 ! On `macOS` it starts at the current position. At the end of the file
 ! it closes and opens the file again, and goes on from the top.
@@ -181,10 +182,13 @@ PUBLIC :: DEALLOCATE
 !
 ! Changes:
 !   - 2026-12-15: Release builds return `error` and raise no error
+!   - 2026-12-15: Accepts leading blanks and CRLF line ends
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/mshPhysicalNamesGotoTag_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/el_GotoTag_test_2.F90)
+!   with leading blanks and CRLF line ends
 !
 ! See also: [[mshPhysicalNames_:Read]]
 

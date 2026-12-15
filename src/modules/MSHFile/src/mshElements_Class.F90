@@ -27,7 +27,7 @@ USE TxtFile_Class
 USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
 PRIVATE
-CHARACTER(*), PARAMETER :: modName = "MSHELEMENT_CLASS"
+CHARACTER(*), PARAMETER :: modName = "mshElements_Class"
 
 !----------------------------------------------------------------------------
 !                                                              mshElements_
@@ -42,15 +42,16 @@ CHARACTER(*), PARAMETER :: modName = "MSHELEMENT_CLASS"
 ! It does not store the elements themselves.
 !
 ! For format version 2, the header holds `numElements` and nothing else.
-! Reading such a file leaves the other components unchanged.
-! They are zero for a new or deallocated object.
+! Reading such a file resets the other components to their defaults.
 !
 ! The components are:
 !
 ! - `numElements` is the total number of elements.
 ! - `numEntityBlocks` is the number of entity blocks.
 ! - `minElementTag` and `maxElementTag` bound the element tags.
-! - `isSparse` is true when the tags are not consecutive.
+!
+! Changes:
+!   - 2026-12-15: Removed the component `isSparse`, which had no use
 
 TYPE :: mshElements_
   PRIVATE
@@ -62,8 +63,6 @@ TYPE :: mshElements_
   !! smallest element tag, set from the file for version 3 and later
   INTEGER(I4B) :: maxElementTag = 0
   !! largest element tag, set from the file for version 3 and later
-  LOGICAL(LGT) :: isSparse = .FALSE.
-  !! true if the element tags are not consecutive
 CONTAINS
   PRIVATE
   FINAL :: el_Final
@@ -130,7 +129,7 @@ END INTERFACE
 ! date: 2021-06-11
 ! summary: Resets a [[mshElements_]] object to its default state
 !
-! Sets the counts and the tags to zero. Sets `isSparse` to `.FALSE.`.
+! Sets the counts and the tags to zero.
 !
 ! Examples
 !
@@ -159,6 +158,7 @@ PUBLIC :: DEALLOCATE
 !
 ! This routine searches `mshFile` for the line `$Elements`.
 ! Afterwards the next read on the file returns the line that follows it.
+! Blanks before the tag and a carriage return after it have no effect.
 !
 ! The search starts at the top of the file on non-Darwin systems.
 ! On Darwin, it starts at the current position. When it reaches the end,
@@ -168,9 +168,14 @@ PUBLIC :: DEALLOCATE
 ! If the line is not found, `error` returns `-2`.
 ! Otherwise `error` returns `0`.
 !
+! Changes:
+!   - 2026-12-15: Accepts leading blanks and CRLF line ends
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/el_GotoTag_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/el_GotoTag_test_2.F90)
+!   with leading blanks and CRLF line ends
 !
 ! See also: [[mshElements_:READ]]
 
@@ -193,27 +198,31 @@ END INTERFACE
 ! date: 2021-06-11
 ! summary: Reads the `$Elements` header from a mesh file
 !
-! This routine finds the `$Elements` line in `mshFile`.
-! Then it reads the line that follows it.
+! This routine resets `obj` to its default state.
+! Then it finds the `$Elements` line in `mshFile` and reads the line that
+! follows it.
 !
 ! For major version 3 or later, the line holds four numbers. These are
 ! the number of entity blocks, the number of elements, the smallest
-! element tag and the largest element tag. The routine sets `isSparse`
-! to `.TRUE.` when the tags are not consecutive.
+! element tag and the largest element tag.
 !
 ! For older versions, the line holds the number of elements alone.
-! The routine sets `numElements` and leaves the other components as
-! they were. They are zero for a new or deallocated object.
+! The routine sets `numElements`. The other values are zero.
 !
 ! @note
 ! If the line is not found, `error` is not zero. The routine still
 ! tries to read the next line, so check `error` before using `obj`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: Resets `obj` before it reads the header
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/el_Read_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/el_Read_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/el_Read_test_3.F90)
+!   with a version 2 file after a version 4 file
 !
 ! See also: [[mshElements_:GotoTag]]
 
@@ -244,15 +253,20 @@ END INTERFACE
 !
 ! It does not write the `$Elements` line or the elements.
 !
+! Changes:
+!   - 2026-12-15: The intent of `obj` is `IN`, it was `INOUT`
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/el_Write_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/el_Write_test_2.F90)
+!   with an `INTENT(IN)` object
 !
 ! See also: [[mshElements_:READ]]
 
 INTERFACE
   MODULE SUBROUTINE el_Write(obj, afile)
-    CLASS(mshElements_), INTENT(INOUT) :: obj
+    CLASS(mshElements_), INTENT(IN) :: obj
     !! the elements object to write
     CLASS(TxtFile_), INTENT(INOUT) :: afile
     !! the file, opened for writing
@@ -268,12 +282,20 @@ END INTERFACE
 ! summary: Prints the content of a [[mshElements_]] object
 !
 ! This routine prints a table of the element count, the number of
-! entity blocks, the tag range and `isSparse`.
+! entity blocks and the tag range.
 ! If `Msg` is not empty, it prints `Msg` first.
+!
+! Changes:
+!   - 2026-12-15: Prints values with more than 4 digits
+!   - 2026-12-15: Does not print the row `isSparse`
 !
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/el_Display_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/el_Display_test_2.F90)
+!   with more than 9999 elements
+! - [test 3](|classes|MSHFile/examples/el_Display_test_3.F90)
+!   with an empty `$Elements` section
 
 INTERFACE
   MODULE SUBROUTINE el_display(obj, Msg, UnitNo)
@@ -327,8 +349,8 @@ END INTERFACE
 ! date: 2021-06-11
 ! summary: Returns the number of entity blocks
 !
-! Reading a file of format version 2 does not set this value.
-! It stays as it was, which is zero for a new or deallocated object.
+! The value is zero after reading a file of format version 2, because its
+! header does not have this value.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of entity blocks
@@ -355,8 +377,8 @@ END INTERFACE
 ! date: 2021-06-12
 ! summary: Returns the smallest element tag
 !
-! Reading a file of format version 2 does not set this value.
-! It stays as it was, which is zero for a new or deallocated object.
+! The value is zero after reading a file of format version 2, because its
+! header does not have this value.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - smallest element tag
@@ -383,8 +405,8 @@ END INTERFACE
 ! date: 2021-06-12
 ! summary: Returns the largest element tag
 !
-! Reading a file of format version 2 does not set this value.
-! It stays as it was, which is zero for a new or deallocated object.
+! The value is zero after reading a file of format version 2, because its
+! header does not have this value.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - largest element tag

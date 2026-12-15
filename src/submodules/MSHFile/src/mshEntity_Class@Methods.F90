@@ -59,7 +59,7 @@ END PROCEDURE ent_Deallocate
 
 MODULE PROCEDURE ent_GotoTag
 ! Define internal variables
-INTEGER(I4B) :: IOSTAT, unitNo
+INTEGER(I4B) :: IOSTAT, unitNo, icr
 CHARACTER(100) :: Dummy, IOMSG
 CHARACTER(*), PARAMETER :: myName = "ent_GotoTag"
 LOGICAL(LGT) :: isNotOpen, isNotRead, isNotInit
@@ -104,7 +104,11 @@ readLoop: DO
     EXIT readLoop
   END IF
 
-  IF (TRIM(Dummy) .EQ. '$Entities') EXIT readLoop
+  ! Remove the carriage return of a file with CRLF line ends
+  icr = INDEX(Dummy, ACHAR(13))
+  IF (icr .GT. 0) Dummy(icr:) = " "
+
+  IF (TRIM(ADJUSTL(Dummy)) .EQ. '$Entities') EXIT readLoop
 END DO readLoop
 
 #ifdef DEBUG_VER

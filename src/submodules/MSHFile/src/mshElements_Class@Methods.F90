@@ -37,7 +37,6 @@ obj%numElements = 0
 obj%numEntityBlocks = 0
 obj%minElementTag = 0
 obj%maxElementTag = 0
-obj%isSparse = .FALSE.
 END PROCEDURE el_Deallocate
 
 !----------------------------------------------------------------------------
@@ -46,7 +45,7 @@ END PROCEDURE el_Deallocate
 
 MODULE PROCEDURE el_GotoTag
 ! Define internal variables
-INTEGER(I4B) :: IOSTAT, Reopen, unitNo
+INTEGER(I4B) :: IOSTAT, Reopen, unitNo, icr
 CHARACTER(100) :: Dummy
 CHARACTER(*), PARAMETER :: myName = "el_GotoTag"
 LOGICAL(LGT) :: isNotOpen, isNotRead
@@ -89,12 +88,17 @@ DO
     Reopen = Reopen + 1
   END IF
 
+  ! Remove the carriage return of a file with CRLF line ends
+  icr = 0
+  IF (IOSTAT .EQ. 0) icr = INDEX(Dummy, ACHAR(13))
+  IF (icr .GT. 0) Dummy(icr:) = " "
+
   IF (IOSTAT .GT. 0 .OR. Reopen .GT. 1) THEN
     CALL e%raiseError(modName//'::'//myName//' - '// &
     & '[INTERNAL ERROR] :: Could not find $Elements !')
     error = -2
     EXIT
-  ELSE IF (TRIM(Dummy) .EQ. '$Elements') THEN
+  ELSE IF (TRIM(ADJUSTL(Dummy)) .EQ. '$Elements') THEN
     EXIT
   END IF
 
@@ -118,6 +122,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] el_Read()')
 #endif
 
+! The header of a version 2 file does not set all components
+CALL obj%DEALLOCATE()
+
 CALL obj%GotoTag(mshFile, error)
 IF (error .NE. 0) THEN
   CALL e%RaiseError(modName //'::'//myName// ' - '// &
@@ -127,12 +134,6 @@ END IF
 IF (mshFormat%getMajorVersion() .GT. 2) THEN
   READ (mshFile%getUnitNo(), *) obj%numEntityBlocks, obj%numElements, &
     & obj%minElementTag, obj%maxElementTag
-  IF ((obj%maxElementTag - obj%minElementTag) &
-    & .EQ. (obj%numElements - 1)) THEN
-    obj%isSparse = .FALSE.
-  ELSE
-    obj%isSparse = .TRUE.
-  END IF
 ELSE
   READ (mshFile%getUnitNo(), *) obj%numElements
 END IF
@@ -169,7 +170,15 @@ END PROCEDURE el_Write
 
 MODULE PROCEDURE el_Display
 ! Define internal variables
-INTEGER(I4B) :: I
+INTEGER(I4B) :: I, vals(4)
+CHARACTER(10) :: fmt
+
+! I4 aligns the values; use I0 if a value needs more than 4 characters
+vals = [obj%numElements, obj%numEntityBlocks, obj%minElementTag, &
+        obj%maxElementTag]
+fmt = "(A, I4, A)"
+IF (ANY(vals .GT. 9999 .OR. vals .LT. -999)) fmt = "(A, I0, A)"
+
 IF (PRESENT(UnitNo)) THEN
   I = UnitNo
 ELSE
@@ -183,15 +192,10 @@ END IF
 CALL BlankLines(UnitNo=I, NOL=1)
 WRITE (I, "(A)") "| Property | Value |"
 WRITE (I, "(A)") "| :----    | ---:  |"
-WRITE (I, "(A, I4, A)") "| Total Elements    | ", obj%NumElements, " | "
-WRITE (I, "(A, I4, A)") "| Total Entities | ", obj%NumEntityBlocks, &
-  & " | "
-WRITE (I, "(A, I4, A)") "| Min Element Tag   | ", obj%minElementTag, &
-  & " | "
-WRITE (I, "(A, I4, A)") "| Max Element Tag   | ", obj%maxElementTag, &
-  & " | "
-WRITE (I, "(A, G5.2, A)") "| isSparse       | ", obj%isSparse, &
-  & " | "
+WRITE (I, fmt) "| Total Elements    | ", vals(1), " | "
+WRITE (I, fmt) "| Total Entities | ", vals(2), " | "
+WRITE (I, fmt) "| Min Element Tag   | ", vals(3), " | "
+WRITE (I, fmt) "| Max Element Tag   | ", vals(4), " | "
 END PROCEDURE el_Display
 
 !----------------------------------------------------------------------------

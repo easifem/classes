@@ -53,7 +53,7 @@ END PROCEDURE pn_Deallocate
 
 MODULE PROCEDURE pn_GotoTag
 ! Define internal variables
-INTEGER(I4B) :: IOSTAT, Reopen, unitNo
+INTEGER(I4B) :: IOSTAT, Reopen, unitNo, icr
 CHARACTER(100) :: Dummy
 LOGICAL(LGT) :: isNotOpen, isNotRead
 
@@ -99,12 +99,17 @@ DO
 #endif
 
     Reopen = Reopen + 1
-
   END IF
+
+  ! Remove the carriage return of a file with CRLF line ends
+  icr = 0
+  IF (IOSTAT .EQ. 0) icr = INDEX(Dummy, ACHAR(13))
+  IF (icr .GT. 0) Dummy(icr:) = " "
+
   IF (IOSTAT .GT. 0 .OR. Reopen .GT. 1) THEN
     error = -2
     EXIT
-  ELSE IF (TRIM(Dummy) .EQ. '$PhysicalNames') THEN
+  ELSE IF (TRIM(ADJUSTL(Dummy)) .EQ. '$PhysicalNames') THEN
     EXIT
   END IF
 END DO

@@ -47,7 +47,7 @@ END PROCEDURE n_Deallocate
 
 MODULE PROCEDURE n_GotoTag
 ! Define internal variables
-INTEGER(I4B) :: IOSTAT, Reopen, unitNo
+INTEGER(I4B) :: IOSTAT, Reopen, unitNo, icr
 CHARACTER(100) :: Dummy
 CHARACTER(*), PARAMETER :: myName = "n_GotoTag"
 LOGICAL(LGT) :: isNotOpen, isNotRead
@@ -89,12 +89,17 @@ DO
     Reopen = Reopen + 1
   END IF
 
+  ! Remove the carriage return of a file with CRLF line ends
+  icr = 0
+  IF (IOSTAT .EQ. 0) icr = INDEX(Dummy, ACHAR(13))
+  IF (icr .GT. 0) Dummy(icr:) = " "
+
   IF (IOSTAT .GT. 0 .OR. Reopen .GT. 1) THEN
     CALL e%raiseError(modName//'::'//myName//' - '// &
     & '[INTERNAL ERROR] :: Could not find $Nodes !')
     error = -2
     EXIT
-  ELSE IF (TRIM(Dummy) .EQ. '$Nodes') THEN
+  ELSE IF (TRIM(ADJUSTL(Dummy)) .EQ. '$Nodes') THEN
     EXIT
   END IF
 END DO
@@ -117,6 +122,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] Read()')
 #endif
 
+! The header of a version 2 file does not set all components
+CALL obj%DEALLOCATE()
+
 CALL obj%GotoTag(mshFile, error)
 
 IF (error .NE. 0) THEN
@@ -127,12 +135,9 @@ END IF
 IF (mshFormat%getMajorVersion() .GT. 2) THEN
   READ (mshFile%getUnitNo(), *) obj%numEntityBlocks, obj%numNodes, &
     & obj%minNodeTag, obj%maxNodeTag
-  IF ((obj%maxNodeTag - obj%minNodeTag) &
-    & .EQ. (obj%numNodes - 1)) THEN
-    obj%isSparse = .FALSE.
-  ELSE
-    obj%isSparse = .TRUE.
-  END IF
+  ! A section without nodes has no gaps
+  obj%isSparse = obj%numNodes .GT. 0 .AND. &
+                 obj%maxNodeTag - obj%minNodeTag .NE. obj%numNodes - 1
 ELSE
   READ (mshFile%getUnitNo(), *) obj%numNodes
 END IF
@@ -168,8 +173,15 @@ END PROCEDURE n_write
 
 MODULE PROCEDURE n_Display
 ! Define internal variables
-INTEGER(I4B) :: I
-!
+INTEGER(I4B) :: I, vals(4)
+CHARACTER(10) :: fmt
+
+! I4 aligns the values; use I0 if a value needs more than 4 characters
+vals = [obj%numNodes, obj%numEntityBlocks, obj%minNodeTag, &
+        obj%maxNodeTag]
+fmt = "(A, I4, A)"
+IF (ANY(vals .GT. 9999 .OR. vals .LT. -999)) fmt = "(A, I0, A)"
+
 IF (PRESENT(UnitNo)) THEN
   I = UnitNo
 ELSE
@@ -183,13 +195,10 @@ END IF
 CALL BlankLines(UnitNo=I, NOL=1)
 WRITE (I, "(A)") "| Property | Value |"
 WRITE (I, "(A)") "| :----    | ---:  |"
-WRITE (I, "(A, I4, A)") "| Total Nodes    | ", obj%NumNodes, " | "
-WRITE (I, "(A, I4, A)") "| Total Entities | ", obj%NumEntityBlocks, &
-  & " | "
-WRITE (I, "(A, I4, A)") "| Min Node Tag   | ", obj%minNodeTag, &
-  & " | "
-WRITE (I, "(A, I4, A)") "| Max Node Tag   | ", obj%maxNodeTag, &
-  & " | "
+WRITE (I, fmt) "| Total Nodes    | ", vals(1), " | "
+WRITE (I, fmt) "| Total Entities | ", vals(2), " | "
+WRITE (I, fmt) "| Min Node Tag   | ", vals(3), " | "
+WRITE (I, fmt) "| Max Node Tag   | ", vals(4), " | "
 WRITE (I, "(A, G5.2, A)") "| isSparse       | ", obj%isSparse, &
   & " | "
 END PROCEDURE n_Display
@@ -225,6 +234,14 @@ END PROCEDURE n_getMaxNodeTag
 MODULE PROCEDURE n_getMinNodeTag
 ans = obj%MinNodeTag
 END PROCEDURE n_getMinNodeTag
+
+!----------------------------------------------------------------------------
+!                                                               getIsSparse
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE n_getIsSparse
+ans = obj%isSparse
+END PROCEDURE n_getIsSparse
 
 !----------------------------------------------------------------------------
 !
