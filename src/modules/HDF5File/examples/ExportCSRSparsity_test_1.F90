@@ -2,11 +2,8 @@
 ! date: 2026-12-13
 ! summary: Export and import a CSRSparsity_
 !
-! ExportCSRSparsity writes the sizes, the flags, IA, JA and the DOF_ of
-! rows and columns. ImportCSRSparsity reads them back.
-!
-! Test 3 fails at present: isDiagStored and idiag are not exported (see
-! the proposed issue in the results file).
+! ExportCSRSparsity writes the sizes, the flags, IA, JA, idiag and the
+! DOF_ of rows and columns. ImportCSRSparsity reads them back.
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt
@@ -43,6 +40,8 @@ PROGRAM main
   CALL obj%Initiate(filename=filename, mode="NEW")
   CALL obj%OPEN()
   CALL ExportCSRSparsity(obj=csr, hdf5=obj, group="/csr")
+  csr%isDiagStored = .FALSE.
+  CALL ExportCSRSparsity(obj=csr, hdf5=obj, group="/nodiag")
   CALL obj%DEALLOCATE()
 
   CALL obj%Initiate(filename=filename, mode="READ")
@@ -69,6 +68,25 @@ PROGRAM main
     isok = csr2%isDiagStored .AND. ALLOCATED(csr2%idiag)
     IF (isok) isok = ALL(csr2%idiag .EQ. csr%idiag)
     CALL OK(isok, "ImportCSRSparsity: idiag")
+  END BLOCK
+
+  ! Test 4: without stored diagonal, import resets the flag
+  BLOCK
+    CALL OK(.NOT. obj%PathExists("/nodiag/IntR1/idiag"), &
+            "ExportCSRSparsity: no idiag")
+    CALL ImportCSRSparsity(obj=csr2, hdf5=obj, group="/nodiag")
+    CALL OK(.NOT. csr2%isDiagStored, "ImportCSRSparsity: isDiagStored")
+  END BLOCK
+
+  ! Test 5: the data layout in the file
+  BLOCK
+    LOGICAL :: found(5)
+    found(1) = obj%PathExists("/csr/IntR0/nnz")
+    found(2) = obj%PathExists("/csr/BoolR0/isSorted")
+    found(3) = obj%PathExists("/csr/IntR1/IA")
+    found(4) = obj%PathExists("/csr/IntR1/idiag")
+    found(5) = obj%PathExists("/csr/DofR0/idof")
+    CALL OK(ALL(found), "ExportCSRSparsity: layout")
   END BLOCK
 
   CALL obj%DEALLOCATE()

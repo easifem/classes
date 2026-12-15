@@ -244,9 +244,9 @@ CALL SlabOpen(obj, dsetname, istart, icount, dset_id, fspace_id, cnt, &
               isok)
 
 IF (ALLOCATED(vals)) THEN
-  IF (SIZE(vals) .NE. icount) DEALLOCATE (vals)
+  IF (SIZE(vals) .NE. cnt(1)) DEALLOCATE (vals)
 END IF
-IF (.NOT. ALLOCATED(vals)) ALLOCATE (vals(MAX(icount, 0)))
+IF (.NOT. ALLOCATED(vals)) ALLOCATE (vals(cnt(1)))
 
 IF (isok .AND. icount .GT. 0) THEN
   CALL SlabRead(dset_id, fspace_id, istart, cnt, &
@@ -320,9 +320,9 @@ CALL SlabOpen(obj, dsetname, istart, icount, dset_id, fspace_id, cnt, &
               isok)
 
 IF (ALLOCATED(vals)) THEN
-  IF (SIZE(vals) .NE. icount) DEALLOCATE (vals)
+  IF (SIZE(vals) .NE. cnt(1)) DEALLOCATE (vals)
 END IF
-IF (.NOT. ALLOCATED(vals)) ALLOCATE (vals(MAX(icount, 0)))
+IF (.NOT. ALLOCATED(vals)) ALLOCATE (vals(cnt(1)))
 
 IF (isok .AND. icount .GT. 0) THEN
   CALL SlabRead(dset_id, fspace_id, istart, cnt, &
@@ -397,9 +397,9 @@ CALL SlabOpen(obj, dsetname, istart, icount, dset_id, fspace_id, cnt, &
               isok)
 
 IF (ALLOCATED(vals)) THEN
-  IF (SIZE(vals) .NE. icount) DEALLOCATE (vals)
+  IF (SIZE(vals) .NE. cnt(1)) DEALLOCATE (vals)
 END IF
-IF (.NOT. ALLOCATED(vals)) ALLOCATE (vals(MAX(icount, 0)))
+IF (.NOT. ALLOCATED(vals)) ALLOCATE (vals(cnt(1)))
 
 IF (isok .AND. icount .GT. 0) THEN
   CALL SlabRead(dset_id, fspace_id, istart, cnt, &
@@ -914,8 +914,12 @@ END SUBROUTINE AppendChunkSize
 ! slab: the whole dataset along the first rank-1 dimensions, and icount
 ! along the last one. isok is false (and DEBUG mode raises an error) if
 ! the dataset does not exist, has another rank than SIZE(cnt), or the
-! slab istart:istart+icount-1 (zero based) is out of bounds. The ids are
-! -1 if they are not opened; close them with SlabClose.
+! slab istart:istart+icount-1 (zero based) is out of bounds. Then cnt is
+! 0, as nothing can be read. The ids are -1 if they are not opened; close
+! them with SlabClose.
+!
+! Changes:
+!   - 2026-12-15: cnt is 0 if the slab can not be read
 
 SUBROUTINE SlabOpen(obj, path, istart, icount, dset_id, fspace_id, cnt, &
                     isok)
@@ -930,7 +934,7 @@ SUBROUTINE SlabOpen(obj, path, istart, icount, dset_id, fspace_id, cnt, &
   INTEGER(HID_T), INTENT(OUT) :: dset_id, fspace_id
   !! dataset and dataspace ids, -1 if not opened
   INTEGER(HSIZE_T), INTENT(OUT) :: cnt(:)
-  !! count of the slab
+  !! count of the slab, 0 if isok is false
   LOGICAL(LGT), INTENT(OUT) :: isok
   !! true if the slab can be read
 
@@ -944,7 +948,6 @@ SUBROUTINE SlabOpen(obj, path, istart, icount, dset_id, fspace_id, cnt, &
   dset_id = -1
   fspace_id = -1
   cnt = 0
-  cnt(RANK) = INT(MAX(icount, 0), HSIZE_T)
 
   isok = obj%PathExists(path)
 
@@ -961,8 +964,10 @@ SUBROUTINE SlabOpen(obj, path, istart, icount, dset_id, fspace_id, cnt, &
   IF (isok) THEN
     CALL H5SGET_SIMPLE_EXTENT_DIMS_F(fspace_id, curdims, maxdims, ERROR)
     cnt(1:RANK - 1) = curdims(1:RANK - 1)
+    cnt(RANK) = INT(MAX(icount, 0), HSIZE_T)
     isok = istart .GE. 0 .AND. &
            INT(istart, HSIZE_T) + cnt(RANK) .LE. curdims(RANK)
+    IF (.NOT. isok) cnt = 0
   END IF
 
 #ifdef DEBUG_VER

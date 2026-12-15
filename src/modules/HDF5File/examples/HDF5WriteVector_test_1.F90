@@ -5,9 +5,6 @@
 ! HDF5WriteVector writes a character vector as a rank-1 String dataset.
 ! Trailing blanks of each value are removed. HDF5ReadVector reads it back
 ! into a character vector.
-!
-! Test 3 fails at present: HDF5ReadCharVector keeps only the first
-! character of each value (see the proposed issue in the results file).
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt

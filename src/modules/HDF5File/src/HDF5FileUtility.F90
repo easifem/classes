@@ -269,9 +269,19 @@ END INTERFACE HDF5ReadVector
 ! and the dataset does not exist, the routine raises an error.
 ! @endnote
 !
+! @note
+! In DEBUG mode, the routine raises an error if the dataset exists and
+! the type of `VALUE` is not supported. This error does not depend on
+! `check`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: Raises an error for an unsupported type in DEBUG mode
+!
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/HDF5ReadScalar_test_1.F90)
+! - [test 2](|classes|HDF5File/examples/HDF5ReadScalar_test_2.F90)
 !
 ! See also: [[HDF5GetEntities]], [[HDF5ReadRealVector]]
 
@@ -371,15 +381,25 @@ END INTERFACE
 ! Writes the sparsity pattern `obj` into datasets below `group`.
 ! The routine writes these datasets:
 !
-! - `nnz`, `ncol`, `nrow`
-! - `isSorted`, `isInitiated`, `isSparsityLock`
-! - the groups `idof` and `jdof`, written with [[ExportDOF]]
-! - `IA`, only if `obj%IA` is allocated
-! - `JA`, only if `obj%JA` is allocated
+! - `nnz`, `ncol` and `nrow` in `group/IntR0`
+! - `isSorted`, `isInitiated`, `isSparsityLock` and `isDiagStored` in
+!   `group/BoolR0`
+! - `group/IntR1/idiag`, only if `obj%isDiagStored` is `.TRUE.`
+! - `group/IntR1/IA`, only if `obj%IA` is allocated
+! - `group/IntR1/JA`, only if `obj%JA` is allocated
+!
+! It writes `idof` and `jdof` with [[ExportDOF]] to the groups
+! `group/DofR0/idof` and `group/DofR0/jdof`.
 !
 ! @note
-! The routine does not write `isDiagStored` and `idiag`.
+! The routine does not write `row`, which holds the pattern while it is
+! being built. Export the pattern after it is locked.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Writes `isDiagStored` and `idiag`
+!   - 2026-12-15: Writes the data below `IntR0`, `IntR1`, `BoolR0` and
+!     `DofR0`. They were directly below `group` before.
 !
 ! Examples
 !
@@ -408,19 +428,31 @@ END INTERFACE
 !
 ! Reads the datasets that [[ExportCSRSparsity]] wrote below `group`
 ! into `obj`. The scalar datasets and the groups `idof` and `jdof`
-! must exist.
+! must exist. The dataset `isDiagStored` can be missing, as in older
+! files.
 !
 ! The datasets `IA` and `JA` are optional. If one is missing, the
 ! routine leaves the matching component of `obj` unchanged.
 !
+! If `isDiagStored` is `.TRUE.` in the file, the routine also reads
+! `idiag`. Otherwise it sets `obj%isDiagStored` to `.FALSE.` and leaves
+! `obj%idiag` unchanged.
+!
 ! @note
-! The routine does not read `isDiagStored` and `idiag`.
+! The routine can read older files, which have all data directly below
+! `group`, for example `group/nnz`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Reads `isDiagStored` and `idiag`
+!   - 2026-12-15: Reads the new layout and the older one
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/ExportCSRSparsity_test_1.F90)
 !   exports a sparsity pattern and imports it again
+! - [test 1](|classes|HDF5File/examples/ImportCSRMatrix_test_1.F90)
+!   reads the pattern of a matrix from a file with the older layout
 !
 ! See also: [[ExportCSRSparsity]], [[ImportCSRMatrix]]
 
@@ -446,9 +478,18 @@ END INTERFACE
 ! Writes the matrix `obj` into datasets below `group`.
 ! The routine writes these datasets:
 !
-! - `csrOwnership`, `tDimension`, `matrixProp`
-! - `A`, only if `obj%A` is allocated
-! - the group `csr`, written with [[ExportCSRSparsity]]
+! - `group/BoolR0/csrOwnership`
+! - `group/IntR0/tDimension`
+! - `group/StringR0/matrixProp`
+! - `group/RealR1/A`, only if `obj%A` is allocated
+!
+! It writes the sparsity pattern with [[ExportCSRSparsity]] to the group
+! `group/CSRSparsityR0/csr`.
+!
+! Changes:
+!   - 2026-12-15: Writes the data below `BoolR0`, `IntR0`, `StringR0`,
+!     `RealR1` and `CSRSparsityR0`. They were directly below `group`
+!     before.
 !
 ! Examples
 !
@@ -483,10 +524,20 @@ END INTERFACE
 ! the routine leaves the matching component of `obj` unchanged.
 ! The routine reads `csr` with [[ImportCSRSparsity]].
 !
+! @note
+! The routine can read older files, which have all data directly below
+! `group`, for example `group/A`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: Reads the new layout and the older one
+!
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/ExportCSRMatrix_test_1.F90)
 !   exports a matrix and imports it again
+! - [test 1](|classes|HDF5File/examples/ImportCSRMatrix_test_1.F90)
+!   reads a file with the older layout
 !
 ! See also: [[ExportCSRMatrix]], [[ImportCSRSparsity]]
 
@@ -572,13 +623,15 @@ END INTERFACE
 !
 ! Writes the vector `obj` into two datasets:
 !
-! - `group/tDimension`
-! - `group/Val`
+! - `group/IntR0/tDimension`
+! - `group/IntR1/val`, only if `obj%val` is allocated
 !
-! @note
-! The routine writes the whole of `obj%val`, also the entries after
-! `obj%tsize`. It does not write `tsize` and `capacity`.
-! @endnote
+! The routine writes the active part `obj%val(1:obj%tsize)`.
+! It does not write the entries after `obj%tsize`.
+!
+! Changes:
+!   - 2026-12-15: Writes only the active part of `val`. The datasets
+!     were `group/tDimension` and `group/Val` before.
 !
 ! Examples
 !
@@ -605,12 +658,20 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Read an `IntVector_` object from the group `group`
 !
-! Reads the datasets `group/tDimension` and `group/Val` into `obj`.
-! Both datasets must exist.
+! Reads the datasets that [[ExportIntVector]] wrote below `group` into
+! `obj`. The dataset `group/IntR0/tDimension` must exist.
+!
+! The routine sets `tsize` and `capacity` of `obj` to the size of the
+! dataset `group/IntR1/val`. If this dataset is missing, `obj%val` is not
+! allocated on return. Then `tsize` and `capacity` are 0.
 !
 ! @note
-! The routine does not set `tsize` and `capacity` of `obj`.
+! The routine cannot read files with the older datasets
+! `group/tDimension` and `group/Val`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Sets `tsize` and `capacity`. Reads the new datasets.
 !
 ! Examples
 !
@@ -710,23 +771,24 @@ END INTERFACE HDF5WriteMatrix
 ! The routine first frees `VALUE` and then allocates it with the size of
 ! the dataset.
 !
-! If the dataset does not exist, the routine does nothing.
-! `VALUE` keeps its old state and no error is raised.
+! The length of the elements is the length of the longest stored string.
+! It is at least 1. Shorter strings get trailing blanks.
+!
+! If the dataset does not exist, the routine leaves `VALUE` unchanged.
 !
 ! @note
-! Each element of `VALUE` has length 1. Only the first character of each
-! stored string is kept.
+! `check` has an effect in DEBUG mode only. If `check` is `.TRUE.`
+! and the dataset does not exist, the routine raises an error.
 ! @endnote
 !
-! @note
-! The argument `check` is not used.
-! @endnote
+! Changes:
+!   - 2026-12-15: Reads whole strings, not only the first character.
+!     Uses `check`.
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/HDF5WriteVector_test_1.F90)
-!   writes a vector and reads it back; the value check fails because
-!   of the length-1 elements
+!   writes a vector and reads it back
 !
 ! See also: [[HDF5WriteCharVector]], [[HDF5ReadCharMatrix]]
 
@@ -741,7 +803,7 @@ INTERFACE HDF5ReadVector
     CHARACTER(*), INTENT(IN) :: fieldname
     !! name of the dataset
     LOGICAL(LGT), INTENT(IN) :: check
-    !! not used
+    !! if `.TRUE.`, a missing dataset is an error (DEBUG mode only)
   END SUBROUTINE HDF5ReadCharVector
 END INTERFACE HDF5ReadVector
 
@@ -757,23 +819,24 @@ END INTERFACE HDF5ReadVector
 ! The routine first frees `VALUE` and then allocates it with the shape of
 ! the dataset.
 !
-! If the dataset does not exist, the routine does nothing.
-! `VALUE` keeps its old state and no error is raised.
+! The length of the elements is the length of the longest stored string.
+! It is at least 1. Shorter strings get trailing blanks.
+!
+! If the dataset does not exist, the routine leaves `VALUE` unchanged.
 !
 ! @note
-! Each element of `VALUE` has length 1. Only the first character of each
-! stored string is kept.
+! `check` has an effect in DEBUG mode only. If `check` is `.TRUE.`
+! and the dataset does not exist, the routine raises an error.
 ! @endnote
 !
-! @note
-! The argument `check` is not used.
-! @endnote
+! Changes:
+!   - 2026-12-15: Reads whole strings, not only the first character.
+!     Uses `check`.
 !
 ! Examples
 !
 ! - [test 1](|classes|HDF5File/examples/HDF5WriteMatrix_test_1.F90)
-!   writes a matrix and reads it back; the value check fails because
-!   of the length-1 elements
+!   writes a matrix and reads it back
 !
 ! See also: [[HDF5WriteCharMatrix]], [[HDF5ReadCharVector]]
 
@@ -788,7 +851,7 @@ INTERFACE HDF5ReadMatrix
     CHARACTER(*), INTENT(IN) :: fieldname
     !! name of the dataset
     LOGICAL(LGT), INTENT(IN) :: check
-    !! not used
+    !! if `.TRUE.`, a missing dataset is an error (DEBUG mode only)
   END SUBROUTINE HDF5ReadCharMatrix
 END INTERFACE HDF5ReadMatrix
 

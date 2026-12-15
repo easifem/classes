@@ -264,6 +264,8 @@ MODULE PROCEDURE obj_WriteAttribute_st0
   CALL H5SCREATE_SIMPLE_F(num_dims, dims, dspace_id, error)
   CALL H5TCOPY_F(H5T_NATIVE_CHARACTER, atype_id, error)
   CALL H5TSET_SIZE_F(atype_id, attr_len, error)
+  ! The default is padding with blanks; all strings use NUL characters
+  CALL H5TSET_STRPAD_F(atype_id, H5T_STR_NULLPAD_F, error)
   CALL createAttribute(obj, obj_id, attr_name, atype_id, dspace_id, attr_id)
   IF (attr_id .GT. 0) THEN
     CALL H5AWRITE_F(attr_id, atype_id, valss, dims, error)
@@ -616,7 +618,7 @@ MODULE PROCEDURE obj_WriteAttribute_st1
 #endif
 
   ! Fixed-length strings of the longest length (at least 1, since a type
-  ! of size 0 is not allowed); shorter strings are padded with blanks
+  ! of size 0 is not allowed); shorter strings are padded with NUL
   lmax = 1
   DO ii = 1, SIZE(attr_val)
     lmax = MAX(lmax, attr_val(ii)%LEN())

@@ -55,6 +55,7 @@ USE HDF5, ONLY: H5LCREATE_HARD_F
 USE HDF5, ONLY: H5LEXISTS_F
 USE HDF5, ONLY: H5LGET_NAME_BY_IDX_F
 USE HDF5, ONLY: H5OCLOSE_F
+USE HDF5, ONLY: H5OEXISTS_BY_NAME_F
 USE HDF5, ONLY: H5OOPEN_F
 USE HDF5, ONLY: H5OPEN_F
 USE HDF5, ONLY: H5P_DATASET_CREATE_F
@@ -78,6 +79,7 @@ USE HDF5, ONLY: H5SCREATE_F
 USE HDF5, ONLY: H5SCREATE_SIMPLE_F
 USE HDF5, ONLY: H5SGET_SIMPLE_EXTENT_DIMS_F
 USE HDF5, ONLY: H5SGET_SIMPLE_EXTENT_NDIMS_F
+USE HDF5, ONLY: H5SGET_SIMPLE_EXTENT_NPOINTS_F
 USE HDF5, ONLY: H5T_ENUM_F
 USE HDF5, ONLY: H5T_FLOAT_F
 USE HDF5, ONLY: H5T_INTEGER_F
@@ -943,6 +945,7 @@ INTEGER(I4B) :: i, nslash, ierr
 INTEGER(I4B), ALLOCATABLE :: slashloc(:)
 TYPE(String) :: path2, tmppath
 INTEGER(HID_T) :: group_id
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -964,6 +967,12 @@ CALL AssertError1(obj%IsWrite(), myName, &
 ierr = 0
 ! Convert the path to use slashes
 path2 = TRIM(path)
+
+! The loop below takes the first slash as the root group, so a path
+! without a leading slash gets one
+isok = INDEX(path, "/") .EQ. 1
+IF (.NOT. isok) path2 = "/"//TRIM(path)
+
 CALL path2%strfind("/", slashloc)
 nslash = SIZE(slashloc)
 
@@ -1086,16 +1095,24 @@ ans = math%no
 IF (obj%isinit .AND. obj%IsOpen()) THEN
   ans = obj%PathExists(path)
 
+  ! The last link can exist and point to nothing (a dangling soft link).
+  ! Opening it would print an HDF5 error, so check the object first
+  IF (ans) THEN
+    CALL H5OEXISTS_BY_NAME_F(obj%file_id, path, ans, ierr)
+    IF (ierr .NE. 0) ans = math%no
+  END IF
+
   IF (ans) THEN
     !Need to get the object ID from the path...
     CALL H5OOPEN_F(obj%file_id, path, obj_id, ierr)
-    IF (ierr == -1) THEN
-      ans = math%no
-    ELSE
-      CALL h5iget_type_f(obj_id, TYPE, ierr)
-      ans = (TYPE .EQ. H5I_GROUP_F)
-    END IF
-    ! Close the object
+    ans = ierr .EQ. 0
+  END IF
+
+  ! obj_id is valid only if the object was opened
+  IF (ans) THEN
+    CALL h5iget_type_f(obj_id, TYPE, ierr)
+    ans = (TYPE .EQ. H5I_GROUP_F)
+
     CALL H5OCLOSE_F(obj_id, ierr)
 
 #ifdef DEBUG_VER
@@ -1817,6 +1834,7 @@ END PROCEDURE postWrite
 MODULE PROCEDURE preRead
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = 'preRead()'
+INTEGER(HSIZE_T) :: npoints
 #endif
 INTEGER(I4B) :: ndims, ierr
 INTEGER(HSIZE_T) :: maxdims(RANK)
@@ -1869,6 +1887,22 @@ IF (ERROR .EQ. 0) THEN
                     'Failed to obtain the dataspace.')
 #endif
 END IF
+
+#ifdef DEBUG_VER
+! A scalar is read from a dataset with one entry, whatever its rank. With
+! more entries the read would write past the scalar, so it is skipped.
+IF (RANK .EQ. 0 .AND. ERROR .EQ. 0) THEN
+  npoints = 0
+  CALL H5SGET_SIMPLE_EXTENT_NPOINTS_F(dspace_id, npoints, ierr)
+  IF (ierr .LT. 0 .OR. npoints .NE. 1) ERROR = -1
+
+  CALL AssertError1(ierr .GE. 0, myName, &
+                    'Failed to retrieve number of dataspace entries.')
+
+  CALL AssertError1(npoints .EQ. 1, myName, &
+                    'dataset is not a scalar: '//path)
+END IF
+#endif
 
 ! Make sure the rank is right
 IF (RANK > 0 .AND. ERROR .EQ. 0) THEN

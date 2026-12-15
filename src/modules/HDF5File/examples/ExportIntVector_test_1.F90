@@ -2,12 +2,9 @@
 ! date: 2026-12-13
 ! summary: Export and import an IntVector_
 !
-! ExportIntVector writes group/tDimension and group/Val. ImportIntVector
-! reads them back.
-!
-! The check of tsize in test 2 fails at present: tsize and capacity are
-! not exported, so the imported vector has tsize 0 (see the proposed
-! issue in the results file).
+! ExportIntVector writes group/IntR0/tDimension and the active values
+! group/IntR1/val. ImportIntVector reads them back and sets tsize and
+! capacity.
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt
@@ -24,7 +21,7 @@ PROGRAM main
 
   CHARACTER(*), PARAMETER :: filename = "ExportIntVector_test_1.h5"
   TYPE(HDF5File_) :: obj
-  TYPE(IntVector_) :: vec, vec2
+  TYPE(IntVector_) :: vec, vec2, part, empty
 
   CALL e%SetQuietMode(EXCEPTION_DEBUG, math%yes)
   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
@@ -33,9 +30,16 @@ PROGRAM main
   vec%tsize = 5
   vec%capacity = 5
 
+  ! two active values, the rest is unused capacity
+  part%val = [7, 8, -1, -1]
+  part%tsize = 2
+  part%capacity = 4
+
   CALL obj%Initiate(filename=filename, mode="NEW")
   CALL obj%OPEN()
   CALL ExportIntVector(obj=vec, hdf5=obj, group="/ivec")
+  CALL ExportIntVector(obj=part, hdf5=obj, group="/part")
+  CALL ExportIntVector(obj=empty, hdf5=obj, group="/empty")
   CALL obj%DEALLOCATE()
 
   CALL obj%Initiate(filename=filename, mode="READ")
@@ -51,6 +55,23 @@ PROGRAM main
   ! Test 2: the number of values of the imported vector
   BLOCK
     CALL OK(vec2%tsize .EQ. 5, "ImportIntVector: tsize")
+    CALL OK(vec2%capacity .EQ. 5, "ImportIntVector: capacity")
+  END BLOCK
+
+  ! Test 3: only the active values are exported; vec2 gets a new size
+  BLOCK
+    CALL ImportIntVector(obj=vec2, hdf5=obj, group="/part")
+    CALL OK(vec2%tsize .EQ. 2 .AND. SIZE(vec2%val) .EQ. 2, &
+            "ImportIntVector: active values, tsize")
+    CALL OK(ALL(vec2%val .EQ. [7, 8]), "ImportIntVector: active values")
+  END BLOCK
+
+  ! Test 4: a vector without values
+  BLOCK
+    CALL ImportIntVector(obj=vec2, hdf5=obj, group="/empty")
+    CALL OK(vec2%tsize .EQ. 0 .AND. vec2%capacity .EQ. 0, &
+            "ImportIntVector: empty, tsize and capacity")
+    CALL OK(.NOT. ALLOCATED(vec2%val), "ImportIntVector: empty, val")
   END BLOCK
 
   CALL obj%DEALLOCATE()
