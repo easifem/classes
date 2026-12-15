@@ -19,7 +19,8 @@
 MODULE LisOmpEngine_Class
 USE AbstractEngine_Class, ONLY: AbstractEngine_
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, LGT
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 PRIVATE
 
@@ -40,21 +41,33 @@ PUBLIC :: LisOmpEngine_
 ! This engine runs linear algebra operations with the Lis library.
 ! It is meant for the shared-memory (OpenMP) build of Lis.
 !
-! The type adds no components. It only implements the deferred methods
-! of [[AbstractEngine_]].
+! Lis has one state for the whole program. All engines share it. The
+! first engine that calls `Initiate` starts Lis. The last engine that
+! calls `DEALLOCATE` stops it.
 !
 ! @note
 ! Build `easifemClasses` with `USE_LIS` to use this engine. Without it,
 ! a stub replaces this module.
 ! @endnote
+!
+! @warning
+! Do not copy an initiated engine with `=`. The copy is not counted as a
+! new user of Lis. Declare another engine and call `Initiate` on it.
+! @endwarning
+!
+! Changes:
+!   - 2026-12-15: engines share one start and one stop of Lis (#880)
 
 TYPE, EXTENDS(AbstractEngine_) :: LisOmpEngine_
+  PRIVATE
+  LOGICAL(LGT) :: isInitiated = .FALSE.
+  !! true if this engine is counted as a user of Lis
 
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Starts the Lis library
+  !! Starts the Lis library if no other engine has started it
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-  !! Shuts down the Lis library
+  !! Shuts down the Lis library if no other engine uses it
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Prints the engine name
 END TYPE LisOmpEngine_
@@ -70,11 +83,17 @@ END TYPE LisOmpEngine_
 ! This routine starts the Lis library with `lis_initialize`.
 ! Call it before any other Lis call.
 !
+! If another engine has already started Lis, the routine does not start
+! it again. It only counts `obj` as a new user of Lis. A second call on
+! the same engine does nothing.
+!
 ! In debug builds, it raises an error if Lis reports a failure.
 !
 ! Examples
 !
 ! - [test 1](|classes|Engine/examples/EngineFactory_test_2.F90)
+! - [test 2](|classes|Engine/examples/Initiate_test_2.F90)
+!   two engines share Lis
 !
 ! See also: [[LisOmpEngine_:Deallocate]]
 
@@ -96,11 +115,16 @@ END INTERFACE
 ! This routine shuts down the Lis library with `lis_finalize`.
 ! Call it after the last Lis call.
 !
+! If another initiated engine still uses Lis, the routine does not stop
+! it. If `obj` is not initiated, the routine does nothing.
+!
 ! In debug builds, it raises an error if Lis reports a failure.
 !
 ! Examples
 !
 ! - [test 1](|classes|Engine/examples/EngineFactory_test_2.F90)
+! - [test 2](|classes|Engine/examples/Initiate_test_2.F90)
+!   two engines share Lis
 !
 ! See also: [[LisOmpEngine_:Initiate]]
 

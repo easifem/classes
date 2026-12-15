@@ -17,16 +17,11 @@
 !
 
 MODULE AbstractEngine_Class
-USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, LGT
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
 
 PUBLIC :: AbstractEngine_
-
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "AbstractEngine_Class"
-#endif
 
 !----------------------------------------------------------------------------
 !                                                           AbstractEngine_
@@ -115,7 +110,7 @@ END INTERFACE
 
 ABSTRACT INTERFACE
   SUBROUTINE DisplayInterface(obj, msg, unitno)
-    IMPORT :: AbstractEngine_, I4B, LGT
+    IMPORT :: AbstractEngine_, I4B
     CLASS(AbstractEngine_), INTENT(IN) :: obj
     !! the engine
     CHARACTER(*), INTENT(IN) :: msg

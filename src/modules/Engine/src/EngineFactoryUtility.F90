@@ -17,9 +17,10 @@
 !
 
 MODULE EngineFactoryUtility
-USE GlobalData, ONLY: LGT, I4B, DFP
 USE AbstractEngine_Class, ONLY: AbstractEngine_
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 
 PRIVATE
@@ -44,7 +45,8 @@ CHARACTER(*), PARAMETER :: modName = "EngineFactoryUtility"
 ! - `"LIS_OMP"` gives a `LisOmpEngine_`.
 !
 ! The name is not case sensitive. The function ignores trailing blanks.
-! Use the names in [[EngineOpt_]].
+! Use `TypeEngineOpt%native_serial` or `TypeEngineOpt%lis_omp`. The
+! other names in [[EngineOpt_]] are reserved for future engines.
 !
 ! @note
 ! The caller owns the pointer. Call `Initiate` before use. Call
@@ -54,6 +56,12 @@ CHARACTER(*), PARAMETER :: modName = "EngineFactoryUtility"
 ! @warning
 ! For any other name, `ans` is not allocated. A debug build raises an
 ! error. A release build gives no error, so check the name yourself.
+! @endwarning
+!
+! @warning
+! `"LIS_OMP"` needs a build with `USE_LIS`. Without it, the engine is a
+! stub that does nothing. A debug build raises an error in this case.
+! A release build gives no error.
 ! @endwarning
 !
 ! Examples

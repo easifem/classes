@@ -23,6 +23,9 @@ IMPLICIT NONE
 
 #include "lisf.h"
 
+INTEGER(I4B), SAVE :: totalActive = 0_I4B
+!! number of initiated engines; Lis runs while it is positive
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -41,11 +44,19 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL lis_initialize(ierr)
+IF (.NOT. obj%isInitiated) THEN
+
+  IF (totalActive .EQ. 0_I4B) THEN
+    CALL lis_initialize(ierr)
 
 #ifdef DEBUG_VER
-CALL CHKERR(ierr)
+    CALL CHKERR(ierr)
 #endif
+  END IF
+
+  totalActive = totalActive + 1_I4B
+  obj%isInitiated = .TRUE.
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -69,11 +80,19 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL lis_finalize(ierr)
+IF (obj%isInitiated) THEN
+
+  obj%isInitiated = .FALSE.
+  totalActive = totalActive - 1_I4B
+
+  IF (totalActive .EQ. 0_I4B) THEN
+    CALL lis_finalize(ierr)
 
 #ifdef DEBUG_VER
-CALL CHKERR(ierr)
+    CALL CHKERR(ierr)
 #endif
+  END IF
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

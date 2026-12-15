@@ -52,17 +52,17 @@ TYPE :: EngineOpt_
   CHARACTER(13) :: native_serial = "NATIVE_SERIAL"
   !! native serial engine
   CHARACTER(10) :: native_omp = "NATIVE_OMP"
-  !! native engine with OpenMP
+  !! native engine with OpenMP; reserved, not available yet
   CHARACTER(10) :: native_mpi = "NATIVE_MPI"
-  !! native engine with MPI
+  !! native engine with MPI; reserved, not available yet
   CHARACTER(7) :: lis_omp = "LIS_OMP"
   !! LIS engine with OpenMP
   CHARACTER(7) :: lis_mpi = "LIS_MPI"
-  !! LIS engine with MPI
+  !! LIS engine with MPI; reserved, not available yet
   CHARACTER(9) :: petsc_omp = "PETSC_OMP"
-  !! PETSc engine with OpenMP
+  !! PETSc engine with OpenMP; reserved, not available yet
   CHARACTER(9) :: petsc_mpi = "PETSC_MPI"
-  !! PETSc engine with MPI
+  !! PETSc engine with MPI; reserved, not available yet
 END TYPE EngineOpt_
 
 TYPE(EngineOpt_), PARAMETER :: TypeEngineOpt = EngineOpt_()
