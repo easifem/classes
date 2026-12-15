@@ -20,6 +20,9 @@
 ! #define _DATA_TYPE_ INTEGER(INT8)
 
 SUBMODULE(TomlUtility) _SUBMODULE_NAME_
+#ifdef DEBUG_VER
+USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: IOSTAT_EOR
+#endif
 USE ReallocateUtility, ONLY: Reallocate
 USE Display_Method, ONLY: ToString, Display
 USE tomlf, ONLY: toml_error, &
@@ -334,7 +337,16 @@ SUBROUTINE GetMatrixValue1(table, key, VALUE, origin, stat, isFound, &
   END IF
 
   ! The following code will be executed when array is associated.
+  ! An empty toml array (key = []) is found and gives nrow = ncol = 0.
+  isFound = math%yes
   nrow = toml_len(array)
+
+#ifdef DEBUG_VER
+  CALL AssertError3(nrow, SIZE(VALUE, 1), myName, &
+                    "VALUE is too small for key "//key// &
+                    ", a=rows in toml array, b=SIZE(VALUE, 1)")
+#endif
+
   DO ii = 1, nrow
     row_array => NULL()
     CALL toml_get(array, ii, row_array)
@@ -351,7 +363,13 @@ SUBROUTINE GetMatrixValue1(table, key, VALUE, origin, stat, isFound, &
 
     IF (ii .EQ. 1) THEN
       ncol = temp_ncol
-      isFound = math%yes
+
+#ifdef DEBUG_VER
+      CALL AssertError3(ncol, SIZE(VALUE, 2), myName, &
+                        "VALUE is too small for key "//key// &
+                        ", a=columns in toml array, b=SIZE(VALUE, 2)")
+#endif
+
     ELSE
 
 #ifdef DEBUG_VER
@@ -396,6 +414,9 @@ SUBROUTINE GetMatrixValue2(table, key, VALUE, origin, stat, isFound, nrow, &
 #endif
 
   _DATA_TYPE_ :: temp
+#ifdef DEBUG_VER
+  LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -419,6 +440,14 @@ SUBROUTINE GetMatrixValue2(table, key, VALUE, origin, stat, isFound, nrow, &
   ! The following code is executed when isok is true
   nrow = 1
   ncol = 1
+
+#ifdef DEBUG_VER
+  isok = (SIZE(VALUE, 1) .GE. 1) .AND. (SIZE(VALUE, 2) .GE. 1)
+  CALL AssertError1(isok, myName, &
+                    "VALUE is too small for key "//key// &
+                    ", it needs at least one row and one column")
+#endif
+
   VALUE(1, 1) = temp
 
 #ifdef DEBUG_VER
@@ -545,11 +574,6 @@ SUBROUTINE GetMatrixValueFromCSV(VALUE, isFound, filename, nrow, ncol)
 
   SELECT CASE (version)
   CASE (1)
-#ifdef DEBUG_VER
-    CALL AssertError2(fileCol, math%two_i, myName, &
-                      "error reading version 1, a=fileCol, b=2")
-#endif
-
     CALL GetMatrixValueFromCSV1(VALUE, isFound, afile, fileRow, fileCol, &
                                 nrow, ncol)
 
@@ -619,6 +643,15 @@ SUBROUTINE GetMatrixValueFromCSV1(VALUE, isFound, afile, fileRow, fileCol, &
   nrow = fileRow
   ncol = fileCol
 
+#ifdef DEBUG_VER
+  CALL AssertError3(nrow, SIZE(VALUE, 1), myName, &
+                    "VALUE is too small, a=nrow in csvfile, "// &
+                    "b=SIZE(VALUE, 1)")
+  CALL AssertError3(ncol, SIZE(VALUE, 2), myName, &
+                    "VALUE is too small, a=ncol in csvfile, "// &
+                    "b=SIZE(VALUE, 2)")
+#endif
+
   DO jj = 1, ncol
     DO ii = 1, nrow
       CALL afile%Get(irow=ii, icol=jj, val=VALUE(ii, jj))
@@ -667,6 +700,16 @@ SUBROUTINE GetMatrixValueFromCSV2(VALUE, isFound, afile, fileRow, fileCol, &
   DO ii = 1, fileRow
     CALL afile%Get(icol=1, irow=ii, val=row_ind1) ! row index
     CALL afile%Get(icol=2, irow=ii, val=column_ind1) ! column index
+
+#ifdef DEBUG_VER
+    CALL AssertError3(row_ind1, SIZE(VALUE, 1), myName, &
+                      "VALUE is too small, a=row index in csvfile, "// &
+                      "b=SIZE(VALUE, 1)")
+    CALL AssertError3(column_ind1, SIZE(VALUE, 2), myName, &
+                      "VALUE is too small, a=column index in csvfile, "// &
+                      "b=SIZE(VALUE, 2)")
+#endif
+
     CALL afile%Get(icol=3, irow=ii, val=VALUE(row_ind1, column_ind1)) ! value
     isok = row_ind1 .GT. nrow
     IF (isok) nrow = row_ind1
@@ -722,6 +765,16 @@ SUBROUTINE GetMatrixValueFromCSV3(VALUE, isFound, afile, fileRow, fileCol, &
     CALL afile%Get(icol=3, irow=ii, val=column_ind1) ! start
     CALL afile%Get(icol=4, irow=ii, val=column_ind2) ! end
     CALL afile%Get(icol=5, irow=ii, val=temp) ! value
+
+#ifdef DEBUG_VER
+    CALL AssertError3(row_ind2, SIZE(VALUE, 1), myName, &
+                      "VALUE is too small, a=end row index in csvfile, "// &
+                      "b=SIZE(VALUE, 1)")
+    CALL AssertError3(column_ind2, SIZE(VALUE, 2), myName, &
+                      "VALUE is too small, a=end column index in "// &
+                      "csvfile, b=SIZE(VALUE, 2)")
+#endif
+
     VALUE(row_ind1:row_ind2, column_ind1:column_ind2) = temp
 
     isok = row_ind2 .GT. nrow
@@ -785,7 +838,8 @@ SUBROUTINE GetMatrixValueFromTXT(VALUE, isFound, filename, nrow, ncol)
     END IF
 
 #ifdef DEBUG_VER
-    isok = (iostat .EQ. 0) .OR. afile%IsEOF()
+    isok = (iostat .EQ. 0) .OR. (iostat .EQ. IOSTAT_EOR) &
+           .OR. afile%IsEOF()
     CALL AssertError1(isok, myName, &
                    "error while reading txtfile, error message "//TRIM(iomsg))
 #endif
@@ -798,6 +852,15 @@ SUBROUTINE GetMatrixValueFromTXT(VALUE, isFound, filename, nrow, ncol)
 #ifdef DEBUG_VER
     CALL AssertError2(fileCol, ncol, myName, &
                       "Staggered matrix not allowed, a=fileCol, b=ncol")
+#endif
+
+#ifdef DEBUG_VER
+    CALL AssertError3(nrow, SIZE(VALUE, 1), myName, &
+                      "VALUE is too small, a=rows in txtfile, "// &
+                      "b=SIZE(VALUE, 1)")
+    CALL AssertError3(ncol, SIZE(VALUE, 2), myName, &
+                      "VALUE is too small, a=columns in txtfile, "// &
+                      "b=SIZE(VALUE, 2)")
 #endif
 
     DO jj = 1, ncol

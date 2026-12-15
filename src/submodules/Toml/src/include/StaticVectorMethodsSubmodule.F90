@@ -20,6 +20,9 @@
 ! #define _DATA_TYPE_ INTEGER(INT8)
 
 SUBMODULE(TomlUtility) _SUBMODULE_NAME_
+#ifdef DEBUG_VER
+USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: IOSTAT_EOR
+#endif
 USE ReallocateUtility, ONLY: Reallocate
 USE Display_Method, ONLY: ToString, Display
 USE tomlf, ONLY: toml_error, &
@@ -343,6 +346,12 @@ SUBROUTINE GetVectorValue1(table, key, VALUE, origin, stat, isFound, &
   tsize = toml_len(array)
   isFound = math%yes
 
+#ifdef DEBUG_VER
+  CALL AssertError3(tsize, SIZE(VALUE), myName, &
+                    "VALUE is too small for key "//key// &
+                    ", a=size of toml array, b=SIZE(VALUE)")
+#endif
+
   DO ii = 1, tsize
     CALL toml_get(array, ii, VALUE(ii))
   END DO
@@ -356,11 +365,11 @@ SUBROUTINE GetVectorValue1(table, key, VALUE, origin, stat, isFound, &
 END SUBROUTINE GetVectorValue1
 
 !----------------------------------------------------------------------------
-!                                                            GetMatrixValue2
+!                                                            GetVectorValue2
 !----------------------------------------------------------------------------
 
-! READ a scalar value from toml
-! In this case shape of matrix is (1,1), this value is given in toml file
+! Read a single value under key from the toml table.
+! It goes in VALUE(1), tsize is 1 and isScalar is true.
 SUBROUTINE GetVectorValue2(table, key, VALUE, origin, stat, isFound, &
                            isScalar, tsize)
   TYPE(toml_table), INTENT(INOUT) :: table
@@ -399,6 +408,12 @@ SUBROUTINE GetVectorValue2(table, key, VALUE, origin, stat, isFound, &
   END IF
 
   ! The following code is executed when isok is true
+#ifdef DEBUG_VER
+  CALL AssertError3(math%one_i, SIZE(VALUE), myName, &
+                    "VALUE is too small for key "//key// &
+                    ", a=1, b=SIZE(VALUE)")
+#endif
+
   VALUE(1) = temp
   isScalar = math%yes
   tsize = 1
@@ -410,15 +425,12 @@ SUBROUTINE GetVectorValue2(table, key, VALUE, origin, stat, isFound, &
 END SUBROUTINE GetVectorValue2
 
 !----------------------------------------------------------------------------
-!                                                            GetMatrixValue3
+!                                                            GetVectorValue3
 !----------------------------------------------------------------------------
 
-! READ from a txt file or csv file
-! try to read from the file
-! the data is given in a txt file
-! the filename is given in the toml file
-! the line beginning with # is treated as comment line and is ignored
-! no header csv file is expected
+! Read VALUE from a file whose name is the string under key.
+! A file with extension .csv is read by GetVectorValueFromCSV.
+! Any other file is read as a txt file by GetVectorValueFromTXT.
 SUBROUTINE GetVectorValue3(table, key, VALUE, origin, stat, isFound, &
                            isScalar, tsize)
   TYPE(toml_table), INTENT(INOUT) :: table
@@ -478,14 +490,15 @@ SUBROUTINE GetVectorValue3(table, key, VALUE, origin, stat, isFound, &
 END SUBROUTINE GetVectorValue3
 
 !----------------------------------------------------------------------------
-!                                                           GetMatrixFromCSV
+!                                                      GetVectorValueFromCSV
 !----------------------------------------------------------------------------
 
-! Read MatrixValue from CSV file
-! first three rows are comments which contains the meta data
-! the first row is just dashes for pretrtifying
-! the second row is version: 1, nrow: xx, ncol: xx
-! the third row is just dashes for prettifying
+! Read VALUE from a csv file.
+! The first three lines are comments that hold the metadata:
+! the first line is dashes,
+! the second line is version: 1, nrow: xx, ncol: xx,
+! the third line is dashes.
+! The version selects GetVectorValueFromCSV1, 2 or 3.
 SUBROUTINE GetVectorValueFromCSV(VALUE, isFound, isScalar, filename, tsize)
   _DATA_TYPE_, INTENT(INOUT) :: VALUE(:)
   LOGICAL(LGT), INTENT(INOUT) :: isFound
@@ -579,7 +592,7 @@ END SUBROUTINE GetVectorValueFromCSV
 !                                                    GetVectorValueFromCSV1
 !----------------------------------------------------------------------------
 
-! Here we are reading version 1
+! Read csv version 1: the first column holds the entries of VALUE.
 SUBROUTINE GetVectorValueFromCSV1(VALUE, isFound, isScalar, afile, &
                                   nrow, ncol, tsize)
   _DATA_TYPE_, INTENT(INOUT) :: VALUE(:)
@@ -607,6 +620,12 @@ SUBROUTINE GetVectorValueFromCSV1(VALUE, isFound, isScalar, afile, &
   ! The following code is executed when ncol is equal to 1
   ! here we are getting the first column
   tsize = nrow
+
+#ifdef DEBUG_VER
+  CALL AssertError3(tsize, SIZE(VALUE), myName, &
+                    "VALUE is too small, a=nrow in csvfile, b=SIZE(VALUE)")
+#endif
+
   DO ii = 1, tsize
     CALL afile%Get(icol=1, irow=ii, val=VALUE(ii))
   END DO
@@ -623,10 +642,9 @@ END SUBROUTINE GetVectorValueFromCSV1
 !                                                     GetVectorValueFromCSV2
 !----------------------------------------------------------------------------
 
-! here we read version 2
-! first column is treated as row index of VALUE
-! second column is treated as column index of VALUE
-! third column is treated as value at this location
+! Read csv version 2, which has two columns.
+! The first column is an index ii of VALUE.
+! The second column is the value of VALUE(ii).
 SUBROUTINE GetVectorValueFromCSV2(VALUE, isFound, isScalar, afile, nrow, &
                                   ncol, tsize)
   _DATA_TYPE_, INTENT(INOUT) :: VALUE(:)
@@ -660,6 +678,12 @@ SUBROUTINE GetVectorValueFromCSV2(VALUE, isFound, isScalar, afile, nrow, &
     CALL afile%Get(icol=1, irow=ii, val=ind1) ! index
     CALL afile%Get(icol=2, irow=ii, val=temp) ! value
 
+#ifdef DEBUG_VER
+    CALL AssertError3(ind1, SIZE(VALUE), myName, &
+                      "VALUE is too small, a=index in csvfile, "// &
+                      "b=SIZE(VALUE)")
+#endif
+
     VALUE(ind1) = temp
 
     isok = ind1 .GT. tsize
@@ -675,15 +699,13 @@ SUBROUTINE GetVectorValueFromCSV2(VALUE, isFound, isScalar, afile, nrow, &
 END SUBROUTINE GetVectorValueFromCSV2
 
 !----------------------------------------------------------------------------
-!                                                      GetVectorValueFromCSV2
+!                                                     GetVectorValueFromCSV3
 !----------------------------------------------------------------------------
 
-! Here we read version 3
-! Version 3 has three columns
-! First and Second column must be integers
-!     first and second integers are treated
-!     as start and end index of VALUE
-! Third column is value for VALUE(start:end)
+! Read csv version 3, which has three columns.
+! The first and second columns are integers: the start and end
+! index of VALUE.
+! The third column is the value of VALUE(start:end).
 SUBROUTINE GetVectorValueFromCSV3(VALUE, isFound, isScalar, afile, &
                                   nrow, ncol, tsize)
   _DATA_TYPE_, INTENT(INOUT) :: VALUE(:)
@@ -716,6 +738,13 @@ SUBROUTINE GetVectorValueFromCSV3(VALUE, isFound, isScalar, afile, &
     CALL afile%Get(icol=1, irow=ii, val=ind1) ! start
     CALL afile%Get(icol=2, irow=ii, val=ind2) ! end
     CALL afile%Get(icol=3, irow=ii, val=temp) ! value
+
+#ifdef DEBUG_VER
+    CALL AssertError3(ind2, SIZE(VALUE), myName, &
+                      "VALUE is too small, a=end index in csvfile, "// &
+                      "b=SIZE(VALUE)")
+#endif
+
     VALUE(ind1:ind2) = temp
 
     isok = ind2 .GT. tsize
@@ -731,7 +760,7 @@ SUBROUTINE GetVectorValueFromCSV3(VALUE, isFound, isScalar, afile, &
 END SUBROUTINE GetVectorValueFromCSV3
 
 !----------------------------------------------------------------------------
-!                                                      GetMatrixValueFromTXT
+!                                                      GetVectorValueFromTXT
 !----------------------------------------------------------------------------
 
 SUBROUTINE GetVectorValueFromTXT(VALUE, isFound, isScalar, filename, tsize)
@@ -747,8 +776,11 @@ SUBROUTINE GetVectorValueFromTXT(VALUE, isFound, isScalar, filename, tsize)
 #endif
   CHARACTER(1024) :: iomsg
   TYPE(TxtFile_) :: afile
-  INTEGER(I4B) :: iostat, ii
+  TYPE(String) :: astr
+  TYPE(String), ALLOCATABLE :: tokens(:)
+  INTEGER(I4B) :: iostat, ii, jj, fileRow, ntoken
   LOGICAL(LGT) :: isok
+  _DATA_TYPE_ :: temp
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -764,24 +796,46 @@ SUBROUTINE GetVectorValueFromTXT(VALUE, isFound, isScalar, filename, tsize)
                       comment="#")
 
   CALL afile%OPEN()
+  fileRow = afile%GetTotalRecords()
 
-  tsize = afile%GetTotalRecords(ignoreComment=math%yes)
+  ! Each valid line may hold several values separated by
+  ! afile%separator. All of them are appended to VALUE.
+  lineLoop: DO ii = 1, fileRow
+    CALL afile%READ(val=astr, iostat=iostat, iomsg=iomsg)
 
-  DO ii = 1, tsize
-    CALL afile%READ(val=VALUE(ii), iostat=iostat, iomsg=iomsg, &
-                    ignoreComment=math%yes)
+    isok = afile%IsValidRecord(aline=astr, ignoreComment=math%yes, &
+                               ignoreBlank=math%yes, commentSymbol="#")
+    IF (.NOT. isok) CYCLE lineLoop
 
 #ifdef DEBUG_VER
-    isok = (iostat .EQ. 0) .OR. (afile%IsEOF())
+    isok = (iostat .EQ. 0) .OR. (iostat .EQ. IOSTAT_EOR) &
+           .OR. afile%IsEOF()
     CALL AssertError1(isok, myName, &
                       'Error while reading txtfile, errmsg= '//TRIM(iomsg))
 #endif
 
-  END DO
+    CALL astr%Split(tokens=tokens, sep=afile%separator)
+    ntoken = SIZE(tokens)
+
+#ifdef DEBUG_VER
+    CALL AssertError3(tsize + ntoken, SIZE(VALUE), myName, &
+                      "VALUE is too small, a=values in txtfile, "// &
+                      "b=SIZE(VALUE)")
+#endif
+
+    DO jj = 1, ntoken
+      VALUE(tsize + jj) = tokens(jj)%to_number(temp)
+    END DO
+
+    tsize = tsize + ntoken
+  END DO lineLoop
 
   isFound = math%yes
 
   CALL afile%DEALLOCATE()
+  astr = ""
+  isok = ALLOCATED(tokens)
+  IF (isok) DEALLOCATE (tokens)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &

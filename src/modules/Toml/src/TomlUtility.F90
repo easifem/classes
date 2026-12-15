@@ -273,7 +273,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -345,6 +346,7 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! In a text file, lines that start with `#` are comments. The remaining
@@ -392,6 +394,7 @@ END INTERFACE GetValue
 !
 ! @note
 ! `VALUE` must be large enough for the data. Allocate it before the call.
+! Debug builds stop with an error if the data does not fit.
 ! @endnote
 !
 ! The routine tries three sources in this order. It stops at the first
@@ -407,7 +410,8 @@ END INTERFACE GetValue
 ! If no source works, the routine sets `isFound` to false. Then `nrow`
 ! and `ncol` are zero.
 !
-! All rows of a toml array must have the same length.
+! All rows of a toml array must have the same length. An empty array,
+! `key = []`, is found and gives `nrow = ncol = 0`.
 !
 ! In a text file, lines that start with `#` are comments. The remaining
 ! lines are the rows of the matrix.
@@ -538,7 +542,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -610,6 +615,7 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! In a text file, lines that start with `#` are comments. The remaining
@@ -624,6 +630,11 @@ END INTERFACE GetValue_
 ! 3. Version 3: each line holds `r1, r2, c1, c2, value`. It sets
 !    `VALUE(r1:r2, c1:c2)`.
 !
+! Examples
+!
+! - [test 6](|classes|Toml/examples/GetValue_test_6.F90)
+!   a missing key leaves `VALUE` unchanged
+!
 ! See also: [[GetValue_Int16_r2_static]]
 
 INTERFACE GetValue
@@ -633,7 +644,7 @@ INTERFACE GetValue
     !! the toml table to read from
     CHARACTER(*), INTENT(IN) :: key
     !! key of the value in `table`
-    INTEGER(INT16), ALLOCATABLE, INTENT(OUT) :: VALUE(:, :)
+    INTEGER(INT16), ALLOCATABLE, INTENT(INOUT) :: VALUE(:, :)
     !! the matrix read
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: origin
     !! position of the value in the toml source
@@ -657,6 +668,7 @@ END INTERFACE GetValue
 !
 ! @note
 ! `VALUE` must be large enough for the data. Allocate it before the call.
+! Debug builds stop with an error if the data does not fit.
 ! @endnote
 !
 ! The routine tries three sources in this order. It stops at the first
@@ -672,7 +684,8 @@ END INTERFACE GetValue
 ! If no source works, the routine sets `isFound` to false. Then `nrow`
 ! and `ncol` are zero.
 !
-! All rows of a toml array must have the same length.
+! All rows of a toml array must have the same length. An empty array,
+! `key = []`, is found and gives `nrow = ncol = 0`.
 !
 ! In a text file, lines that start with `#` are comments. The remaining
 ! lines are the rows of the matrix.
@@ -807,7 +820,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -833,6 +847,10 @@ END INTERFACE GetValue
 ! Examples
 !
 ! - [test 1](|classes|Toml/examples/GetValue__test_1.F90)
+! - [test 4](|classes|Toml/examples/GetValue__test_4.F90)
+!   reads text files
+! - [test 6](|classes|Toml/examples/GetValue__test_6.F90)
+!   reads a text file with several values per line
 !
 ! See also: [[GetValue_Int32_r1]]
 
@@ -883,6 +901,7 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! In a text file, lines that start with `#` are comments. The remaining
@@ -901,6 +920,10 @@ END INTERFACE GetValue_
 !
 ! - [test 3](|classes|Toml/examples/GetValue_test_3.F90)
 !   reads all sources and a missing key
+! - [test 5](|classes|Toml/examples/GetValue_test_5.F90)
+!   reads a csv version 1 file with three columns
+! - [test 7](|classes|Toml/examples/GetValue_test_7.F90)
+!   reads an empty toml array
 !
 ! See also: [[GetValue_Int32_r2_static]]
 
@@ -935,6 +958,7 @@ END INTERFACE GetValue
 !
 ! @note
 ! `VALUE` must be large enough for the data. Allocate it before the call.
+! Debug builds stop with an error if the data does not fit.
 ! @endnote
 !
 ! The routine tries three sources in this order. It stops at the first
@@ -950,7 +974,8 @@ END INTERFACE GetValue
 ! If no source works, the routine sets `isFound` to false. Then `nrow`
 ! and `ncol` are zero.
 !
-! All rows of a toml array must have the same length.
+! All rows of a toml array must have the same length. An empty array,
+! `key = []`, is found and gives `nrow = ncol = 0`.
 !
 ! In a text file, lines that start with `#` are comments. The remaining
 ! lines are the rows of the matrix.
@@ -967,7 +992,13 @@ END INTERFACE GetValue
 ! Examples
 !
 ! - [test 2](|classes|Toml/examples/GetValue__test_2.F90)
-!   reads all sources and a missing key
+!   reads toml arrays, a scalar, csv files and a missing key
+! - [test 4](|classes|Toml/examples/GetValue__test_4.F90)
+!   reads a text file
+! - [test 5](|classes|Toml/examples/GetValue__test_5.F90)
+!   reads a csv version 1 file with three columns
+! - [test 7](|classes|Toml/examples/GetValue_test_7.F90)
+!   reads an empty toml array
 !
 ! See also: [[GetValue_Int32_r2]]
 
@@ -1086,7 +1117,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -1158,6 +1190,7 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! In a text file, lines that start with `#` are comments. The remaining
@@ -1205,6 +1238,7 @@ END INTERFACE GetValue
 !
 ! @note
 ! `VALUE` must be large enough for the data. Allocate it before the call.
+! Debug builds stop with an error if the data does not fit.
 ! @endnote
 !
 ! The routine tries three sources in this order. It stops at the first
@@ -1220,7 +1254,8 @@ END INTERFACE GetValue
 ! If no source works, the routine sets `isFound` to false. Then `nrow`
 ! and `ncol` are zero.
 !
-! All rows of a toml array must have the same length.
+! All rows of a toml array must have the same length. An empty array,
+! `key = []`, is found and gives `nrow = ncol = 0`.
 !
 ! In a text file, lines that start with `#` are comments. The remaining
 ! lines are the rows of the matrix.
@@ -1352,7 +1387,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -1424,6 +1460,7 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! In a text file, lines that start with `#` are comments. The remaining
@@ -1471,6 +1508,7 @@ END INTERFACE GetValue
 !
 ! @note
 ! `VALUE` must be large enough for the data. Allocate it before the call.
+! Debug builds stop with an error if the data does not fit.
 ! @endnote
 !
 ! The routine tries three sources in this order. It stops at the first
@@ -1486,7 +1524,8 @@ END INTERFACE GetValue
 ! If no source works, the routine sets `isFound` to false. Then `nrow`
 ! and `ncol` are zero.
 !
-! All rows of a toml array must have the same length.
+! All rows of a toml array must have the same length. An empty array,
+! `key = []`, is found and gives `nrow = ncol = 0`.
 !
 ! In a text file, lines that start with `#` are comments. The remaining
 ! lines are the rows of the matrix.
@@ -1622,7 +1661,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -1648,6 +1688,8 @@ END INTERFACE GetValue
 ! Examples
 !
 ! - [test 1](|classes|Toml/examples/GetValue__test_1.F90)
+! - [test 4](|classes|Toml/examples/GetValue__test_4.F90)
+!   reads text files
 !
 ! See also: [[GetValue_Real64_r1]]
 
@@ -1698,6 +1740,7 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! In a text file, lines that start with `#` are comments. The remaining
@@ -1747,7 +1790,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a matrix from `table` and stores it in the leading
 ! block of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -1782,7 +1826,7 @@ END INTERFACE GetValue
 ! Examples
 !
 ! - [test 2](|classes|Toml/examples/GetValue__test_2.F90)
-!   reads toml arrays, a scalar, text and csv files, and a missing key
+!   reads toml arrays, a scalar, csv files and a missing key
 !
 ! See also: [[GetValue_Real64_r2]]
 
@@ -1902,7 +1946,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries two sources in this order. It stops at the first
 ! one that works.
@@ -1973,12 +2018,15 @@ END INTERFACE GetValue_
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives a 0 x 0 matrix.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 4](|classes|Toml/examples/GetValue_test_4.F90)
 !   reads a toml array and a single string
+! - [test 7](|classes|Toml/examples/GetValue_test_7.F90)
+!   reads an empty toml array
 !
 ! See also: [[GetValue_String_r2_static]]
 
@@ -2030,12 +2078,15 @@ END INTERFACE GetValue
 !
 ! @note
 ! All rows of a toml array must have the same length.
+! An empty array, `key = []`, is found and gives `nrow = ncol = 0`.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 3](|classes|Toml/examples/GetValue__test_3.F90)
 !   reads a toml array of rows, a single string and a missing key
+! - [test 7](|classes|Toml/examples/GetValue_test_7.F90)
+!   reads an empty toml array
 !
 ! See also: [[GetValue_String_r2]]
 
@@ -2158,7 +2209,8 @@ END INTERFACE GetValue
 !
 ! This routine reads a vector from `table` and stores it in the first
 ! entries of `VALUE`. It does not allocate `VALUE`. The caller passes an
-! array that is large enough.
+! array that is large enough. Debug builds stop with an error if the
+! data does not fit.
 !
 ! The routine tries three sources in this order. It stops at the first
 ! one that works.
@@ -2208,55 +2260,6 @@ INTERFACE GetValue_
     !! true if the data came from a single value
   END SUBROUTINE GetValue_Bool_r1_static
 END INTERFACE GetValue_
-
-!----------------------------------------------------------------------------
-!                                                           GetValue@Methods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2025-05-29
-! summary:  GetValue Integer Vectors
-
-! INTERFACE
-!   MODULE SUBROUTINE GetValue_Bool_r2(table, key, VALUE, origin, stat, &
-!                                      isFound)
-!     TYPE(toml_table), INTENT(INOUT) :: table
-!     CHARACTER(*), INTENT(IN) :: key
-!     LOGICAL(LGT), ALLOCATABLE, INTENT(INOUT) :: VALUE(:, :)
-!     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: origin
-!     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: stat
-!     LOGICAL(LGT), OPTIONAL, INTENT(INOUT) :: isFound
-!   END SUBROUTINE GetValue_Bool_r2
-! END INTERFACE
-
-! INTERFACE GetValue
-!   MODULE PROCEDURE GetValue_Bool_r2
-! END INTERFACE GetValue
-
-!----------------------------------------------------------------------------
-!                                                           GetValue@Methods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2023-11-15
-! summary:  Get the value of vector of Bool without allocation
-
-! INTERFACE
-!   MODULE SUBROUTINE GetValue_Bool_r2_static(table, key, VALUE, nrow, ncol, &
-!                                             origin, stat, isFound)
-!     TYPE(toml_table), INTENT(INOUT) :: table
-!     CHARACTER(*), INTENT(IN) :: key
-!     LOGICAL(LGT), INTENT(INOUT) :: VALUE(:, :)
-!     INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-!     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: origin
-!     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: stat
-!     LOGICAL(LGT), OPTIONAL, INTENT(INOUT) :: isFound
-!   END SUBROUTINE GetValue_Bool_r2_static
-! END INTERFACE
-
-! INTERFACE GetValue_
-!   MODULE PROCEDURE GetValue_Bool_r2_static
-! END INTERFACE GetValue_
 
 !----------------------------------------------------------------------------
 !

@@ -330,7 +330,11 @@ SUBROUTINE GetMatrixValue1(table, key, VALUE, origin, stat, isFound)
   END IF
 
   ! The following code will be executed when array is associated.
+  ! An empty toml array (key = []) is found and gives a 0 x 0 matrix.
+  isFound = math%yes
   nrow = toml_len(array)
+  IF (nrow .EQ. 0) CALL Reallocate(VALUE, 0_I4B, 0_I4B)
+
   DO ii = 1, nrow
     row_array => NULL()
     CALL toml_get(array, ii, row_array)
@@ -348,7 +352,6 @@ SUBROUTINE GetMatrixValue1(table, key, VALUE, origin, stat, isFound)
     IF (ii .EQ. 1) THEN
       ncol = temp_ncol
       CALL Reallocate(VALUE, nrow, ncol)
-      isFound = math%yes
 
     ELSE
 
@@ -533,11 +536,6 @@ SUBROUTINE GetMatrixValueFromCSV(VALUE, isFound, filename)
 
   SELECT CASE (version)
   CASE (1)
-#ifdef DEBUG_VER
-    CALL AssertError2(fileCol, math%two_i, myName, &
-                      "error reading version 1, a=fileCol, b=2")
-#endif
-
     CALL GetMatrixValueFromCSV1(VALUE, isFound, afile, nrow, ncol)
 
   CASE (2)

@@ -69,7 +69,7 @@ IF (.NOT. isFound0) &
 IF (PRESENT(origin)) origin = origin0
 IF (PRESENT(stat)) stat = stat0
 IF (PRESENT(isFound)) isFound = isFound0
-IF (PRESENT(isScalar)) isScalar0 = isScalar0
+IF (PRESENT(isScalar)) isScalar = isScalar0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

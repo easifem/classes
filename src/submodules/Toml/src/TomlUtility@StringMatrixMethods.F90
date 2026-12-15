@@ -122,7 +122,11 @@ SUBROUTINE GetMatrixValue1(table, key, VALUE, origin, stat, isFound)
   END IF
 
   ! The following code will be executed when array is associated.
+  ! An empty toml array (key = []) is found and gives a 0 x 0 matrix.
+  isFound = math%yes
   nrow = toml_len(array)
+  IF (nrow .EQ. 0) CALL StringReallocate(VALUE, 0_I4B, 0_I4B)
+
   DO ii = 1, nrow
     row_array => NULL()
     CALL toml_get(array, ii, row_array)
@@ -140,7 +144,6 @@ SUBROUTINE GetMatrixValue1(table, key, VALUE, origin, stat, isFound)
     IF (ii .EQ. 1) THEN
       ncol = temp_ncol
       CALL StringReallocate(VALUE, nrow, ncol)
-      isFound = math%yes
 
     ELSE
 
