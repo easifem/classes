@@ -938,22 +938,16 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-09-08
-! summary: Prints a tag and its children as XML text.
+! summary: Prints a message, then a tag and its children as XML text.
 !
 ! The routine writes to the unit `unitNo`, or to the screen if `unitNo`
 ! is absent. It writes nothing if the tag has no name.
 !
-! The output depends on the tag.
+! The first line is `msg`. The tag follows on the next lines, in the
+! layout of [[xmlTag_export]] without indent.
 !
-! 1. A tag with children gets a start tag, its children and an end tag.
-! 2. A tag with content gets a start tag, the content and an end tag.
-! 3. Any other tag gets one empty element tag, such as `<a x="1"/>`.
-!
-! Each attribute value is written between double quotes.
-!
-! @note
-! The routine does not print `msg`.
-! @endnote
+! Changes:
+!   - 2026-12-15: prints `msg` on the first line
 !
 ! Examples
 !
@@ -967,7 +961,7 @@ INTERFACE
     CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag to print
     CHARACTER(LEN=*), INTENT(IN) :: msg
-    !! a message; the routine ignores it
+    !! the message to print on the first line
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
     !! the unit to write to; default is the standard output
   END SUBROUTINE xmlTag_Display
