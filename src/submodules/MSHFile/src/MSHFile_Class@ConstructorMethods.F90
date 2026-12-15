@@ -16,9 +16,15 @@
 !
 
 SUBMODULE(MSHFile_Class) Methods
-USE BaseMethod
+USE Display_Method, ONLY: ToString
 USE mshEntity_Class, ONLY: GetIndex
+USE TxtFile_Class, ONLY: TxtFileDeallocate
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "MSHFile_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -35,7 +41,12 @@ END PROCEDURE msh_Final
 
 MODULE PROCEDURE msh_Deallocate
 INTEGER(I4B) :: ii
-CHARACTER(*), PARAMETER :: myName="msh_Deallocate()"
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "msh_Deallocate()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START]')
+#endif
 
 CALL obj%FORMAT%DEALLOCATE()
 CALL obj%PhysicalNames%DEALLOCATE()
@@ -70,18 +81,13 @@ IF (ALLOCATED(obj%VolumeEntities)) THEN
 END IF
 
 obj%nsd = 0
-IF (ASSOCIATED(obj%buffer)) DEALLOCATE (obj%buffer)
-NULLIFY (obj%buffer)
 CALL TxtFileDeallocate(obj, Delete)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END]')
+#endif
 END PROCEDURE msh_Deallocate
-
-!----------------------------------------------------------------------------
-!                                                                        msh4
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE msh_constuctor1
-!   CALL ans%Initiate( Path, FileName, Extension, NSD )
-! END PROCEDURE msh_constuctor1
 
 !----------------------------------------------------------------------------
 !                                                            GetEntityIndex
