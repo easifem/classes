@@ -188,6 +188,82 @@ MODULE PROCEDURE obj_Final
 END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
+!                                                                       Copy
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Copy
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_Copy()"
+#endif
+
+  TYPE(EquationParser_) :: scalarEqParser
+  TYPE(EquationParser_), ALLOCATABLE :: vectorEqParser(:)
+  TYPE(EquationParser_), ALLOCATABLE :: matrixEqParser(:, :)
+  INTEGER(I4B) :: nrow, ncol
+  LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  ! The copy never shares the Lua state of obj2.
+  ! It opens its own state at the first evaluation.
+#ifdef USE_LUA
+  IF (obj%isLuaStateOpen) CALL lua_close(obj%luaState)
+#endif
+  obj%luaState = C_NULL_PTR
+  obj%isLuaStateOpen = math%no
+
+  ! Copy the parsers of obj2 before the parsers of obj are freed
+  scalarEqParser = obj2%scalarEqParser
+
+  isok = ALLOCATED(obj2%vectorEqParser)
+  IF (isok) THEN
+    nrow = SIZE(obj2%vectorEqParser)
+    ALLOCATE (vectorEqParser(nrow))
+    vectorEqParser = obj2%vectorEqParser
+  END IF
+
+  isok = ALLOCATED(obj2%matrixEqParser)
+  IF (isok) THEN
+    nrow = SIZE(obj2%matrixEqParser, 1)
+    ncol = SIZE(obj2%matrixEqParser, 2)
+    ALLOCATE (matrixEqParser(nrow, ncol))
+    matrixEqParser = obj2%matrixEqParser
+  END IF
+
+  obj%isInit = obj2%isInit
+  obj%isExternalFunc = obj2%isExternalFunc
+  obj%isLuaScript = obj2%isLuaScript
+  obj%luaScript = obj2%luaScript
+  obj%luaFunctionName = obj2%luaFunctionName
+  obj%engineID = obj2%engineID
+  obj%returnType = obj2%returnType
+  obj%returnShape = obj2%returnShape
+  obj%argType = obj2%argType
+  obj%numArgs = obj2%numArgs
+  obj%numReturns = obj2%numReturns
+  obj%scalarValue = obj2%scalarValue
+  obj%name = obj2%name
+  obj%vectorValue = obj2%vectorValue
+  obj%matrixValue = obj2%matrixValue
+  obj%scalarFunction => obj2%scalarFunction
+  obj%vectorFunction => obj2%vectorFunction
+  obj%matrixFunction => obj2%matrixFunction
+
+  ! MOVE_ALLOC also frees the old parsers of obj if obj2 has none
+  obj%scalarEqParser = scalarEqParser
+  CALL MOVE_ALLOC(from=vectorEqParser, to=obj%vectorEqParser)
+  CALL MOVE_ALLOC(from=matrixEqParser, to=obj%matrixEqParser)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_Copy
+
+!----------------------------------------------------------------------------
 !                                                                    Initiate
 !----------------------------------------------------------------------------
 

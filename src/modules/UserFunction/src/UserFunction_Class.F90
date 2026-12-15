@@ -105,7 +105,8 @@ PUBLIC :: UserFunctionDisplay
 ! - `scalarEqParser` holds one expression.
 ! - `vectorEqParser` and `matrixEqParser` hold one expression per
 !   component. The object owns them, and an assignment copies them.
-! - Lua uses a script path and a function name.
+! - Lua uses a script path and a function name. Each object opens its own
+!   Lua state.
 !
 ! The flags `isExternalFunc` and `isLuaScript` record the configuration.
 ! `engineID` alone controls the evaluation.
@@ -124,8 +125,9 @@ PUBLIC :: UserFunctionDisplay
 !   - 2026-10-24: Describe storage, backend selection and evaluation.
 !   - 2026-12-15: Store the component parsers as allocatable arrays.
 !   - 2026-12-15: Size the constant storage with the maximum limits.
+!   - 2026-12-15: Add `Copy` and a defined assignment.
 !
-! See also: [[obj_Initiate]], [[obj_Deallocate]]
+! See also: [[obj_Initiate]], [[obj_Copy]], [[obj_Deallocate]]
 
 TYPE :: UserFunction_
   PRIVATE
@@ -192,6 +194,10 @@ CONTAINS
   !! Invoke object cleanup on finalization
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Initiate the user function from the arguments
+  PROCEDURE, PUBLIC, PASS(obj) :: Copy => obj_Copy
+  !! Copy another user function, without its open Lua state
+  GENERIC, PUBLIC :: ASSIGNMENT(=) => Copy
+  !! Assignment calls Copy
 
   ! @SetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: SetScalarFunctionPointer => &
@@ -540,6 +546,60 @@ INTERFACE
     TYPE(UserFunction_), INTENT(INOUT) :: obj
     !! Object to clear
   END SUBROUTINE obj_Final
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    Copy@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Copy a user function into another one
+!
+! Copies `obj2` into `obj`. The assignment `obj = obj2` calls this
+! routine.
+!
+! The routine does these steps:
+!
+! 1. It closes the Lua state of `obj` if one is open.
+! 2. It copies the names, the counts, the shape, the constant values and
+!    the backend.
+! 3. It copies the equation parsers.
+! 4. It points the callbacks of `obj` to the procedures of `obj2`.
+!
+! The copy does not share the Lua state of `obj2`. It opens its own state
+! at the first Lua evaluation. You can clear `obj` and `obj2` in any
+! order.
+!
+! The routine is elemental, so you can also assign arrays of user
+! functions.
+!
+! @note
+! An assignment does not allocate an array on the left side. Allocate it
+! with the right size first.
+! @endnote
+!
+! @warning
+! `ALLOCATE` with `SOURCE=` does not call this routine. Do not use it to
+! copy a user function that has an open Lua state.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|UserFunction/examples/Scalar/Copy_test_1.F90)
+!   with a Lua script
+! - [test 2](|classes|UserFunction/examples/Deallocate_test_2.F90)
+!   with equation parsers
+!
+! See also: [[obj_Initiate]], [[obj_Deallocate]]
+
+INTERFACE
+  MODULE IMPURE ELEMENTAL SUBROUTINE obj_Copy(obj, obj2)
+    CLASS(UserFunction_), INTENT(INOUT) :: obj
+    !! User function to overwrite
+    CLASS(UserFunction_), INTENT(IN) :: obj2
+    !! User function to copy
+  END SUBROUTINE obj_Copy
 END INTERFACE
 
 !----------------------------------------------------------------------------
