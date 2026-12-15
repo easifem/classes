@@ -135,12 +135,9 @@ END IF
 IF (mshFormat%getMajorVersion() .GT. 2) THEN
   READ (mshFile%getUnitNo(), *) obj%numEntityBlocks, obj%numNodes, &
     & obj%minNodeTag, obj%maxNodeTag
-  IF ((obj%maxNodeTag - obj%minNodeTag) &
-    & .EQ. (obj%numNodes - 1)) THEN
-    obj%isSparse = .FALSE.
-  ELSE
-    obj%isSparse = .TRUE.
-  END IF
+  ! A section without nodes has no gaps
+  obj%isSparse = obj%numNodes .GT. 0 .AND. &
+                 obj%maxNodeTag - obj%minNodeTag .NE. obj%numNodes - 1
 ELSE
   READ (mshFile%getUnitNo(), *) obj%numNodes
 END IF
@@ -237,6 +234,14 @@ END PROCEDURE n_getMaxNodeTag
 MODULE PROCEDURE n_getMinNodeTag
 ans = obj%MinNodeTag
 END PROCEDURE n_getMinNodeTag
+
+!----------------------------------------------------------------------------
+!                                                               getIsSparse
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE n_getIsSparse
+ans = obj%isSparse
+END PROCEDURE n_getIsSparse
 
 !----------------------------------------------------------------------------
 !

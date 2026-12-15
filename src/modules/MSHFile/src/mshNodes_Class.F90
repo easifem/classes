@@ -43,8 +43,11 @@ CHARACTER(*), PARAMETER :: modName = "mshNodes_Class"
 ! Use [[mshNodes_:DEALLOCATE]] to reset it.
 !
 ! The components are private.
-! Use the `getNumEntityBlocks`, `getNumNodes`, `getMaxNodeTag` and
-! `getMinNodeTag` bindings to read them.
+! Use the `getNumEntityBlocks`, `getNumNodes`, `getMaxNodeTag`,
+! `getMinNodeTag` and `getIsSparse` bindings to read them.
+!
+! Changes:
+!   - 2026-12-15: Added the binding `getIsSparse`
 
 TYPE :: mshNodes_
   PRIVATE
@@ -62,6 +65,7 @@ TYPE :: mshNodes_
   LOGICAL(LGT) :: isSparse = .FALSE.
     !! `.TRUE.` if the node tags have gaps, that is, if
     !! `maxNodeTag - minNodeTag` is not `numNodes - 1`.
+    !! It is `.FALSE.` if there are no nodes.
     !! It stays `.FALSE.` for mesh files of major version 2 or lower.
 
 CONTAINS
@@ -80,6 +84,8 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(Obj) :: getNumNodes => n_getNumNodes
   PROCEDURE, PUBLIC, PASS(Obj) :: getMaxNodeTag => n_getMaxNodeTag
   PROCEDURE, PUBLIC, PASS(Obj) :: getMinNodeTag => n_getMinNodeTag
+  PROCEDURE, PUBLIC, PASS(obj) :: getIsSparse => n_getIsSparse
+      !! Returns true if the node tags have gaps
 END TYPE mshNodes_
 
 PUBLIC :: mshNodes_
@@ -205,6 +211,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-15: Resets `obj` before it reads the header
+!   - 2026-12-15: `isSparse` is `.FALSE.` for a section without nodes
 !
 ! Examples
 !
@@ -403,6 +410,39 @@ INTERFACE
     INTEGER(I4B) :: ans
     !! smallest node tag
   END FUNCTION n_getMinNodeTag
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                               getIsSparse
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Returns true if the node tags have gaps.
+!
+! The tags have gaps if `maxNodeTag - minNodeTag` is not `numNodes - 1`.
+! An array with the size `maxNodeTag` then has unused entries.
+!
+! The value is `.FALSE.` for a section without nodes. It is also
+! `.FALSE.` for a mesh file of major version 2 or lower, because its
+! header has no tags.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true if the node tags have gaps
+!
+! Examples
+!
+! - [test 1](|classes|MSHFile/examples/mshNodes_GetIsSparse_test_1.F90)
+!
+! See also: [[mshNodes_:getMinNodeTag]], [[mshNodes_:getMaxNodeTag]]
+
+INTERFACE
+  MODULE PURE FUNCTION n_getIsSparse(obj) RESULT(ans)
+    CLASS(mshNodes_), INTENT(IN) :: obj
+    !! the nodes object
+    LOGICAL(LGT) :: ans
+    !! true if the node tags have gaps
+  END FUNCTION n_getIsSparse
 END INTERFACE
 
 !----------------------------------------------------------------------------
