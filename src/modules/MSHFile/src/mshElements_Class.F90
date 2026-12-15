@@ -42,8 +42,7 @@ CHARACTER(*), PARAMETER :: modName = "MSHELEMENT_CLASS"
 ! It does not store the elements themselves.
 !
 ! For format version 2, the header holds `numElements` and nothing else.
-! Reading such a file leaves the other components unchanged.
-! They are zero for a new or deallocated object.
+! Reading such a file resets the other components to their defaults.
 !
 ! The components are:
 !
@@ -193,8 +192,9 @@ END INTERFACE
 ! date: 2021-06-11
 ! summary: Reads the `$Elements` header from a mesh file
 !
-! This routine finds the `$Elements` line in `mshFile`.
-! Then it reads the line that follows it.
+! This routine resets `obj` to its default state.
+! Then it finds the `$Elements` line in `mshFile` and reads the line that
+! follows it.
 !
 ! For major version 3 or later, the line holds four numbers. These are
 ! the number of entity blocks, the number of elements, the smallest
@@ -202,18 +202,23 @@ END INTERFACE
 ! to `.TRUE.` when the tags are not consecutive.
 !
 ! For older versions, the line holds the number of elements alone.
-! The routine sets `numElements` and leaves the other components as
-! they were. They are zero for a new or deallocated object.
+! The routine sets `numElements`. The other counts and tags are zero, and
+! `isSparse` is `.FALSE.`.
 !
 ! @note
 ! If the line is not found, `error` is not zero. The routine still
 ! tries to read the next line, so check `error` before using `obj`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: Resets `obj` before it reads the header
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/el_Read_test_1.F90)
 ! - [test 2](|classes|MSHFile/examples/el_Read_test_2.F90)
+! - [test 3](|classes|MSHFile/examples/el_Read_test_3.F90)
+!   with a version 2 file after a version 4 file
 !
 ! See also: [[mshElements_:GotoTag]]
 
@@ -332,8 +337,8 @@ END INTERFACE
 ! date: 2021-06-11
 ! summary: Returns the number of entity blocks
 !
-! Reading a file of format version 2 does not set this value.
-! It stays as it was, which is zero for a new or deallocated object.
+! The value is zero after reading a file of format version 2, because its
+! header does not have this value.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of entity blocks
@@ -360,8 +365,8 @@ END INTERFACE
 ! date: 2021-06-12
 ! summary: Returns the smallest element tag
 !
-! Reading a file of format version 2 does not set this value.
-! It stays as it was, which is zero for a new or deallocated object.
+! The value is zero after reading a file of format version 2, because its
+! header does not have this value.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - smallest element tag
@@ -388,8 +393,8 @@ END INTERFACE
 ! date: 2021-06-12
 ! summary: Returns the largest element tag
 !
-! Reading a file of format version 2 does not set this value.
-! It stays as it was, which is zero for a new or deallocated object.
+! The value is zero after reading a file of format version 2, because its
+! header does not have this value.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - largest element tag

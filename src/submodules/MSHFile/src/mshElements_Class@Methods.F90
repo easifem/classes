@@ -118,6 +118,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] el_Read()')
 #endif
 
+! The header of a version 2 file does not set all components
+CALL obj%DEALLOCATE()
+
 CALL obj%GotoTag(mshFile, error)
 IF (error .NE. 0) THEN
   CALL e%RaiseError(modName //'::'//myName// ' - '// &
