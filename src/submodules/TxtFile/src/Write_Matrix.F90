@@ -22,7 +22,7 @@ CHARACTER(1) :: orient0
 IF (PRESENT(orient)) THEN
   orient0 = UpperCase(orient(1:1))
 ELSE
-  orient0 = "C"
+  orient0 = "R"
 END IF
 
 SELECT CASE (orient0)

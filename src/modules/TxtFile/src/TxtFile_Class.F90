@@ -2199,7 +2199,7 @@ END INTERFACE TxtFileWrite
 ! `val`. Any other value leaves the line open and writes the separator
 ! of the file after `val`.
 !
-! The array routines use the first letter of `orient`, in any case.
+! The rank-1 routines use the first letter of `orient`, in any case.
 ! With `"ROW"` they write all values on one line, split by the
 ! separator of the file. With `"COL"` or `"TRANSPOSE"` they write one
 ! value for each line. The default is `"COL"`. Any other `orient`
@@ -2228,8 +2228,9 @@ END INTERFACE TxtFileWrite
 ! The matrix routines write each line with the separator of the file
 ! between the values. With `"ROW"` they write row `i` of `val` as line
 ! `i`. With `"COL"` or `"TRANSPOSE"` they write column `j` as line `j`;
-! the file then holds the transpose. The `advance` argument applies to
-! every line.
+! the file then holds the transpose. The default is `"ROW"`, so `Read`
+! gives back the same matrix. The `advance` argument applies to every
+! line.
 !
 ! @note
 ! `obj` must be open with write access. Otherwise the routine raises an
@@ -2241,6 +2242,8 @@ END INTERFACE TxtFileWrite
 ! - 2026-12-15: removed the unused argument `orient` from the routines
 !   for scalars and for arrays of vector objects
 ! - 2026-12-15: the routines for `IntVector_` skip the unused storage
+! - 2026-12-15: the default `orient` of the matrix routines is `"ROW"`;
+!   it was `"COL"`
 !
 ! Examples
 !
@@ -2515,7 +2518,7 @@ INTERFACE TxtFileWrite
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
     !! `"ROW"` writes row `i` as line `i`.
     !! `"COL"` or `"TRANSPOSE"` writes column `j` as line `j`.
-    !! Default is `"COL"`. Any other value writes nothing.
+    !! Default is `"ROW"`. Any other value writes nothing.
   END SUBROUTINE txt_Write_mat_Int8
 
   MODULE SUBROUTINE txt_Write_mat_Int16(obj, val, iostat, iomsg, &
@@ -2533,7 +2536,7 @@ INTERFACE TxtFileWrite
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
     !! `"ROW"` writes row `i` as line `i`.
     !! `"COL"` or `"TRANSPOSE"` writes column `j` as line `j`.
-    !! Default is `"COL"`. Any other value writes nothing.
+    !! Default is `"ROW"`. Any other value writes nothing.
   END SUBROUTINE txt_Write_mat_Int16
 
   MODULE SUBROUTINE txt_Write_mat_Int32(obj, val, iostat, iomsg, &
@@ -2551,7 +2554,7 @@ INTERFACE TxtFileWrite
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
     !! `"ROW"` writes row `i` as line `i`.
     !! `"COL"` or `"TRANSPOSE"` writes column `j` as line `j`.
-    !! Default is `"COL"`. Any other value writes nothing.
+    !! Default is `"ROW"`. Any other value writes nothing.
   END SUBROUTINE txt_Write_mat_Int32
 
   MODULE SUBROUTINE txt_Write_mat_Int64(obj, val, iostat, iomsg, &
@@ -2569,7 +2572,7 @@ INTERFACE TxtFileWrite
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
     !! `"ROW"` writes row `i` as line `i`.
     !! `"COL"` or `"TRANSPOSE"` writes column `j` as line `j`.
-    !! Default is `"COL"`. Any other value writes nothing.
+    !! Default is `"ROW"`. Any other value writes nothing.
   END SUBROUTINE txt_Write_mat_Int64
 
   MODULE SUBROUTINE txt_Write_mat_Real32(obj, val, iostat, iomsg, &
@@ -2587,7 +2590,7 @@ INTERFACE TxtFileWrite
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
     !! `"ROW"` writes row `i` as line `i`.
     !! `"COL"` or `"TRANSPOSE"` writes column `j` as line `j`.
-    !! Default is `"COL"`. Any other value writes nothing.
+    !! Default is `"ROW"`. Any other value writes nothing.
   END SUBROUTINE txt_Write_mat_Real32
 
   MODULE SUBROUTINE txt_Write_mat_Real64(obj, val, iostat, iomsg, &
@@ -2605,7 +2608,7 @@ INTERFACE TxtFileWrite
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: orient
     !! `"ROW"` writes row `i` as line `i`.
     !! `"COL"` or `"TRANSPOSE"` writes column `j` as line `j`.
-    !! Default is `"COL"`. Any other value writes nothing.
+    !! Default is `"ROW"`. Any other value writes nothing.
   END SUBROUTINE txt_Write_mat_Real64
 
 END INTERFACE TxtFileWrite
