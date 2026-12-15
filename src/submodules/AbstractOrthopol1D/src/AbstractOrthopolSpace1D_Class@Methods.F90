@@ -41,6 +41,7 @@ END PROCEDURE Orthopol_SetParam
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_Display
+CALL Display(msg, unitno=unitno)
 CALL Display(obj%domain, "domain=", unitno=unitno)
 END PROCEDURE Orthopol_Display
 

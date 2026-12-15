@@ -268,24 +268,27 @@ END INTERFACE
 ! date: 2022-10-17
 ! summary: Display the contents of the space
 !
-! This subroutine writes the domain of `obj` with the label `domain=`.
-! It is also available as the generic function
+! This subroutine writes the message `msg` on the first line.
+! Then it writes the domain of `obj` with the label `domain=`.
+! It is also available as the generic subroutine
 ! `AbstractOrthopolSpace1DDisplay`.
 !
-! @note
-! The argument `msg` is not used. The output has no title line.
-! @endnote
+! Changes:
+!   - 2026-12-15: Writes `msg`, it was ignored before
+!   - 2026-12-15: `obj` has `INTENT(IN)`
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/SetParam_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/Display_test_2.F90)
+!   with a message
 
 INTERFACE
   MODULE SUBROUTINE Orthopol_Display(obj, msg, unitno)
-    CLASS(AbstractOrthopolSpace1D_), INTENT(INOUT) :: obj
+    CLASS(AbstractOrthopolSpace1D_), INTENT(IN) :: obj
     !! orthogonal polynomial space
     CHARACTER(LEN=*), INTENT(IN) :: msg
-    !! message, not used
+    !! message written before the domain
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number of the output, default is the screen
   END SUBROUTINE Orthopol_Display
