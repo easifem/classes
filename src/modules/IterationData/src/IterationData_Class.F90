@@ -559,11 +559,9 @@ END INTERFACE
 !
 ! Resets `obj`, then reads its components from `table`.
 ! It sets `isInit` to true.
-! A missing numeric key gets the default of `TypeIterationData`.
-! A missing `storeHistory` gets `.FALSE.`.
-! Give `name`, `convergenceType`, `convergenceIn` and `normType`.
-! If one of them is missing, debug builds raise an error.
-! Release builds set the three codes to zero.
+! Every key is optional.
+! A missing key gets the default of `TypeIterationData`.
+! A missing `name` gives an empty string.
 !
 ! The keys are:
 !
@@ -579,9 +577,15 @@ END INTERFACE
 ! If `storeHistory` is true, it allocates `residualHistory` and
 ! `solutionHistory` with bounds `0:maxIter`.
 !
+! Changes:
+!   - 2026-12-15: `name`, `convergenceType`, `convergenceIn` and
+!     `normType` are optional
+!
 ! Examples
 !
 ! - [test 1](|classes|IterationData/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|IterationData/examples/ImportFromToml_test_3.F90)
+!   with missing keys
 !
 ! See also: [[IterationData_:ImportFromToml2]]
 
