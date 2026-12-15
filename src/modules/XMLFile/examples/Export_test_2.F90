@@ -66,7 +66,7 @@ BLOCK
   CALL kids(1)%SetName(String("b"))
   CALL kids(2)%SetName(String("c"))
   CALL obj%SetChildren(kids)
-  NULLIFY (kids)
+  DEALLOCATE (kids)
 
   OPEN (NEWUNIT=unitNo, STATUS="SCRATCH", FORM="FORMATTED", &
         ACTION="READWRITE")

@@ -27,7 +27,7 @@ CALL kids(2)%SetName(String("c"))
 CALL obj%SetChildren(kids)
 
 CALL obj%DEALLOCATE()
-NULLIFY (kids)
+DEALLOCATE (kids)
 
 ! Test 1: name, content and attributes are cleared
 BLOCK

@@ -58,8 +58,8 @@ INTEGER(I4B), PUBLIC :: DECLARATION_TAG = 6
 ! the number of attributes.
 !
 ! @note
-! `parent` and `children` are pointers. The tag does not own the
-! memory they point to, except when `Initiate` allocates the children.
+! `parent` and `children` are pointers. The tag owns its children and
+! frees them in `Deallocate`. It does not own its parent.
 ! @endnote
 !
 ! Examples
@@ -206,8 +206,8 @@ END INTERFACE
 ! 2. `attrName` and `attrValue` add one attribute. Give both.
 ! 3. `attrNames` and `attrValues` add several attributes. Give both.
 ! 4. `parent` sets the parent tag.
-! 5. `children` replaces the child tags. The routine frees the old
-!    children first.
+! 5. `children` replaces the child tags. The tag stores a copy of them,
+!    and the routine frees the old children.
 ! 6. `indent` sets the indent.
 ! 7. `isSelfClosing` sets the self-closing flag.
 ! 8. `content` sets the text content.
@@ -248,8 +248,8 @@ INTERFACE
     !! the values of several attributes, `SIZE(attrValues) = SIZE(attrNames)`
     TYPE(XMLTag_), OPTIONAL, TARGET, INTENT(INOUT) :: parent
     !! the parent tag
-    TYPE(XMLTag_), OPTIONAL, TARGET, INTENT(INOUT) :: children(:)
-    !! the child tags; the tag points to them and does not copy them
+    TYPE(XMLTag_), OPTIONAL, INTENT(IN) :: children(:)
+    !! the child tags; the tag stores a copy of them
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: indent
     !! the indent of the tag
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isSelfClosing
@@ -272,11 +272,10 @@ END INTERFACE
 ! It calls itself for each child tag, then frees the children.
 ! It sets the number of attributes to zero and nullifies `parent`.
 !
-! @warning
-! The routine deallocates the `children` array. Do not use it on a tag
-! whose `children` point to an array you own, for example one set by
-! [[xmlTag_set]]. Nullify those pointers first.
-! @endwarning
+! @note
+! The tag owns its children. An array given to [[xmlTag_setChildren]] or
+! [[xmlTag_set]] is not freed, because the tag holds a copy of it.
+! @endnote
 !
 ! Examples
 !
@@ -817,21 +816,25 @@ END INTERFACE
 ! date: 2021-09-08
 ! summary: Sets the child tags of a tag.
 !
-! 1. If `obj` already has children, the routine frees them.
-! 2. If `children` is not empty, `obj%children` points at it.
-! 3. Each child gets `obj` as its parent.
+! 1. The routine copies `children`, with all the tags below them.
+! 2. If `obj` already has children, the routine frees them.
+! 3. The copies become the children of `obj`.
+! 4. Each copy gets `obj` as its parent.
 !
-! The routine does not copy `children`. If `children` is empty, `obj`
-! has no children afterwards, because step 1 has already freed them.
+! If `children` is empty, `obj` has no children afterwards.
 !
-! @warning
-! Step 1 deallocates the old `children` array. Do not call this routine
-! on a tag whose `children` point to an array you own.
-! @endwarning
+! @note
+! `obj` owns the copies, and `Deallocate` frees them. You still own
+! `children`. A later change to `children` does not change `obj`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: copies `children` instead of pointing to them
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/SetChildren_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/SetChildren_test_2.F90)
 !
 ! See also: [[xmlTag_hasChildren]], [[xmlTag_setParent]]
 
@@ -839,9 +842,8 @@ INTERFACE
   MODULE SUBROUTINE xmlTag_setChildren(obj, children)
     CLASS(XMLTag_), TARGET, INTENT(INOUT) :: obj
     !! the tag whose children to set
-    TYPE(XMLTag_), TARGET, INTENT(INOUT) :: children(:)
-    !! the child tags; `obj` points to them
-    !! and does not copy them
+    TYPE(XMLTag_), INTENT(IN) :: children(:)
+    !! the child tags; `obj` stores a copy of them
   END SUBROUTINE xmlTag_setChildren
 END INTERFACE
 
