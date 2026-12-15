@@ -161,7 +161,9 @@ END PROCEDURE obj_BeginTimeStep
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_EndTimeStep
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_EndTimeStep()"
+#endif
 CHARACTER(:), ALLOCATABLE :: path
 INTEGER(I4B) :: ii, nfill
 INTEGER(I4B), ALLOCATABLE :: fill1(:), fill2(:, :)
