@@ -15,6 +15,7 @@ USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE LinSolverOpt_Class, ONLY: LinSolverOpt_
+USE LinSolverOpt_Class, ONLY: scale_jacobi
 USE LinSolverOpt_Class, ONLY: TypeLinSolverOpt
 USE Test_Method, ONLY: OK
 USE tomlf, ONLY: set_value
@@ -58,8 +59,7 @@ BLOCK
           "ImportFromToml convergenceIn")
   CALL OK(convergenceType .EQ. TypeConvergenceOpt%absolute, &
           "ImportFromToml convergenceType")
-  CALL OK(obj%GetScale() .EQ. TypeLinSolverOpt%scale_jacobi, &
-          "ImportFromToml scale")
+  CALL OK(obj%GetScale() .EQ. scale_jacobi, "ImportFromToml scale")
 END BLOCK
 
 ! Test 3: numbers and flags read from the table

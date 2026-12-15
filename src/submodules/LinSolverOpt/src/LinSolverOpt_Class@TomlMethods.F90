@@ -17,15 +17,22 @@
 !
 
 SUBMODULE(LinSolverOpt_Class) TomlMethods
-USE Display_Method, ONLY: Display, ToString
-USE GlobalData, ONLY: CHAR_LF
-USE GlobalData, ONLY: stdout
 USE String_Class, ONLY: String
-USE StringUtility, ONLY: LowerCase, UpperCase
+USE StringUtility, ONLY: UpperCase
 USE tomlf, ONLY: toml_get => get_value
-USE tomlf, ONLY: toml_serialize
-USE TomlUtility, ONLY: GetValue, GetValue_
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
+
+! Names used when a key is missing in the toml table.
+! They match the default integer codes of LinSolverOpt_.
+CHARACTER(*), PARAMETER :: defaultSolverName = "CG"
+CHARACTER(*), PARAMETER :: defaultPrecondOption = "NO"
+CHARACTER(*), PARAMETER :: defaultPrecondName = "NONE"
+CHARACTER(*), PARAMETER :: defaultConvergenceIn = "RESIDUAL"
+CHARACTER(*), PARAMETER :: defaultConvergenceType = "RELATIVE"
+CHARACTER(*), PARAMETER :: defaultScale = "NONE"
+CHARACTER(*), PARAMETER :: defaultHybridSolver = "SOR"
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -108,9 +115,8 @@ CALL ImportPreconditionOptionFromToml(obj=obj, table=node, &
                                       origin=origin, STAT=STAT)
 
 CALL ImportPreconditionNameFromToml(obj=obj, table=node, &
-                                    origin=origin, STAT=STAT)
+                                    origin=origin, STAT=STAT, name=astr)
 
-astr = TRIM(obj%p_name_char)
 child => NULL()
 CALL toml_get(node, astr, child, origin=origin, STAT=STAT, &
               requested=.FALSE.)
@@ -263,10 +269,9 @@ SUBROUTINE ImportSolverNameFromToml(obj, table, origin, STAT)
 
   CALL GetValue( &
     table=table, key="solverName", VALUE=astr, &
-    default_value=TypeLinSolverOpt%solverName_char, origin=origin, STAT=STAT)
+    default_value=defaultSolverName, origin=origin, STAT=STAT)
 
   obj%solverName = TypeLinSolverOpt%SolverNameToInteger(astr%chars())
-  obj%solverName_char = astr%chars()
 
   astr = ""
 
@@ -298,13 +303,10 @@ SUBROUTINE ImportConvergenceInFromToml(obj, table, origin, STAT)
 
   CALL GetValue( &
     table=table, key="convergenceIn", VALUE=astr, &
-    default_value=TypeLinSolverOpt%convergenceIn_char, &
-    origin=origin, STAT=STAT)
+    default_value=defaultConvergenceIn, origin=origin, STAT=STAT)
 
   obj%convergenceIn = TypeLinSolverOpt%ConvergenceInToInteger( &
                       astr%chars())
-
-  obj%convergenceIn_char = astr%chars()
 
   astr = ""
 
@@ -336,12 +338,10 @@ SUBROUTINE ImportConvergenceTypeFromToml(obj, table, origin, STAT)
 
   CALL GetValue( &
     table=table, key="convergenceType", VALUE=astr, &
-    default_value=TypeLinSolverOpt%convergenceType_char, &
-    origin=origin, STAT=STAT)
+    default_value=defaultConvergenceType, origin=origin, STAT=STAT)
 
   obj%convergenceType = TypeLinSolverOpt%ConvergenceTypeToInteger( &
                         astr%chars())
-  obj%convergenceType_char = astr%chars()
 
   astr = ""
 
@@ -372,11 +372,9 @@ SUBROUTINE ImportScaleFromToml(obj, table, origin, STAT)
 #endif
 
   CALL GetValue(table=table, key="scale", VALUE=astr, &
-                default_value=TypeLinSolverOpt%scale_char, &
-                origin=origin, STAT=STAT)
+                default_value=defaultScale, origin=origin, STAT=STAT)
 
   obj%scale = TypeLinSolverOpt%ScaleToInteger(astr%chars())
-  obj%scale_char = astr%chars()
 
   astr = ""
 
@@ -634,10 +632,8 @@ SUBROUTINE ImportPreconditionOptionFromToml(obj, table, origin, STAT)
 
   CALL GetValue( &
     table=table, key="option", VALUE=astr, &
-    default_value=TypeLinSolverOpt%preconditionOption_char, origin=origin, &
-    STAT=STAT)
+    default_value=defaultPrecondOption, origin=origin, STAT=STAT)
 
-  obj%preconditionOption_char = astr%chars()
   obj%preconditionOption = TypeLinSolverOpt%PrecondOptToInteger(astr%chars())
 
   astr = ""
@@ -652,10 +648,12 @@ END SUBROUTINE ImportPreconditionOptionFromToml
 !                                            ImportPreconditionNameFromToml
 !----------------------------------------------------------------------------
 
-SUBROUTINE ImportPreconditionNameFromToml(obj, table, origin, STAT)
+SUBROUTINE ImportPreconditionNameFromToml(obj, table, origin, STAT, name)
   CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
   INTEGER(I4B), INTENT(INOUT) :: origin, STAT
+  CHARACTER(:), ALLOCATABLE, INTENT(OUT) :: name
+  !! name of the preconditioner as written in the table
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportPreconditionNameFromToml()"
@@ -670,11 +668,10 @@ SUBROUTINE ImportPreconditionNameFromToml(obj, table, origin, STAT)
 
   CALL GetValue( &
     table=table, key="name", VALUE=astr, &
-    default_value=TypeLinSolverOpt%p_name_char, origin=origin, &
-    STAT=STAT)
+    default_value=defaultPrecondName, origin=origin, STAT=STAT)
 
-  obj%p_name_char = astr%chars()
-  obj%p_name = TypeLinSolverOpt%PrecondNameToInteger(astr%chars())
+  name = TRIM(astr%chars())
+  obj%p_name = TypeLinSolverOpt%PrecondNameToInteger(name)
 
   astr = ""
 
@@ -764,7 +761,7 @@ SUBROUTINE hybrid_import_from_toml(obj, table, STAT, origin)
 
   CALL GetValue( &
     table=table, key="name", VALUE=p_hybrid_i_char, &
-    default_value=TypeLinSolverOpt%hybrid_i_char, origin=origin, STAT=STAT)
+    default_value=defaultHybridSolver, origin=origin, STAT=STAT)
 
   p_hybrid_i = obj%SolverNameToInteger(p_hybrid_i_char%chars())
   ! tempint = obj%solverName_ToInteger(p_hybrid_i%chars())

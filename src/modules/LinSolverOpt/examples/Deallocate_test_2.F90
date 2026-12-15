@@ -3,9 +3,8 @@
 ! summary: Testing that Deallocate resets the preconditioner options
 !
 ! After Deallocate every option must have its default value.
-! This test checks the options that obj_Deallocate does not reset
-! today (initx_zeros, bicgstab_ell, sor_omega, p_name and the
-! preconditioner parameters). It fails until that bug is fixed.
+! This test checks initx_zeros, bicgstab_ell, sor_omega, p_name and
+! the preconditioner parameters.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
