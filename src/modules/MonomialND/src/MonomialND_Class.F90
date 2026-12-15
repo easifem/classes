@@ -15,6 +15,16 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
+!> authors: Vikas Sharma, Ph. D.
+! date: 14 May 2022
+! summary: Unused stub of an N-D monomial. It is not built.
+!
+!# Introduction
+!
+! This module is not part of the library. Its procedures have no
+! implementation, and its parent module `AbstractMonomial_Class` does not
+! exist. Use `Monomial1D_`, `Monomial2D_` or `Monomial3D_` instead.
+
 MODULE MonomialND_Class
 USE String_Class, ONLY: String
 USE GlobalData
