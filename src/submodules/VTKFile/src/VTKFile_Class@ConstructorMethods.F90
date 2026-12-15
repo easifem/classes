@@ -62,10 +62,6 @@ IF (isok) obj%origin(1:SIZE(origin)) = origin(:)
 isok = PRESENT(spacing)
 IF (isok) obj%SPACING(1:SIZE(spacing)) = SPACING(:)
 
-isok = PRESENT(isVolatile)
-obj%isVolatile = .FALSE.
-IF (isok) obj%isVolatile = isVolatile
-
 SELECT CASE (obj%dataStructureType)
 
 ! Structured case
@@ -104,13 +100,9 @@ ELSE IF (obj%dataFormat .EQ. VTK_BINARY_APPENDED) THEN
   obj%offset = 0
 END IF
 
-IF (obj%isVolatile) THEN
-  obj%volatileBuffer = ''
-ELSE
-  CALL obj%Initiate(filename=filename, &
-                    mode=Input(option=mode, default="NEW"))
-  CALL obj%OPEN()
-END IF
+CALL obj%Initiate(filename=filename, &
+                  mode=Input(option=mode, default="NEW"))
+CALL obj%OPEN()
 
 CALL obj%WriteRootTag()
 CALL obj%WritedataStructureTag(meshdataFormat=meshdataFormat)
@@ -147,8 +139,6 @@ obj%offset = 0
 obj%encoding4Appended = ""
 obj%scratch = 0
 obj%offset = 0
-obj%isVolatile = .FALSE.
-obj%VolatileBuffer = ''
 obj%origin = 0
 obj%spacing = 1
 
@@ -191,7 +181,7 @@ IF (isok) THEN
   CALL obj%WritedataArray()
   astr = 'VTKFile'
   CALL obj%WriteEndTag(name=astr)
-  IF (.NOT. obj%isVolatile) CALL xmlFile_Close(obj)
+  CALL xmlFile_Close(obj)
   CALL obj%CloseScratchFile()
   astr = ''
 END IF

@@ -134,10 +134,6 @@ TYPE, EXTENDS(XMLFile_) :: VTKFile_
   !! The encoding of the appended data, "raw" or "base64"
   INTEGER(I4B) :: scratch = 0
   !! The unit number of the scratch file for the appended data
-  LOGICAL(LGT) :: isVolatile = .FALSE.
-  !! If true, the output goes to `volatileBuffer` and not to a file
-  TYPE(String) :: volatileBuffer
-  !! The output text of a volatile file
 CONTAINS
   PRIVATE
 
@@ -390,7 +386,7 @@ END TYPE VTKFilePointer_
 ! The routine does the following.
 !
 ! 1. Stores the data format and the data structure type.
-! 2. Initiates and opens the XML file, unless `isVolatile` is true.
+! 2. Initiates and opens the XML file.
 ! 3. Writes the root tag and the data structure tag.
 ! 4. Opens the scratch file for the appended data formats.
 !
@@ -411,6 +407,9 @@ END TYPE VTKFilePointer_
 ! error when it is missing.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: removed the argument `isVolatile`, which never worked
+!
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/InitiateVTKFile_test_1.F90)
@@ -419,11 +418,10 @@ END TYPE VTKFilePointer_
 INTERFACE
   MODULE SUBROUTINE InitiateVTKFile(obj, filename, mode, dataFormat, &
                                     dataStructureType, WholeExtent, &
-                                    isVolatile, meshdataFormat, SPACING, &
-                                    Origin)
+                                    meshdataFormat, SPACING, Origin)
     CLASS(VTKFile_), INTENT(INOUT) :: obj
     CHARACTER(*), INTENT(IN) :: filename
-    !! Name of the file. It is not used when `isVolatile` is true.
+    !! Name of the file
     CHARACTER(*), INTENT(IN), OPTIONAL :: mode
     !! File mode: "READ", "WRITE", "OVERWRITE" or "NEW".
     !! Default is "NEW".
@@ -438,10 +436,6 @@ INTERFACE
     INTEGER(I4B), INTENT(IN), OPTIONAL :: WholeExtent(:)
     !! Extent [x1, x2, y1, y2, z1, z2].
     !! Needed for structured data sets.
-    LOGICAL(LGT), INTENT(IN), OPTIONAL :: isVolatile
-    !! If true, the XML text stays in a buffer and the routine opens no
-    !! file.
-    !! Default is false.
     CHARACTER(*), INTENT(IN), OPTIONAL :: meshdataFormat
     !! Type of the mesh data, "Float32" or "Float64".
     !! Needed for the parallel data set types.
@@ -534,7 +528,7 @@ END INTERFACE
 ! 1. Writes the end tag of the data structure.
 ! 2. Writes the appended data, if any.
 ! 3. Writes the end tag of `VTKFile`.
-! 4. Closes the file, unless `isVolatile` is true.
+! 4. Closes the file.
 ! 5. Closes the scratch file.
 !
 ! If the file is not open, the routine does nothing.
