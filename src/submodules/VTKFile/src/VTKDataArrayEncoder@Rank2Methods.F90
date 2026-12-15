@@ -34,10 +34,9 @@ ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2)
 SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO jj = 1, nn
-    DO ii = 1, mm - 1
+    DO ii = 1, mm
       ans = ans//str(n=x(ii, jj))//' '
     END DO
-    ans = ans//str(n=x(mm, jj))//' '
   END DO
   !>
 CASE ("BINARY")
@@ -62,10 +61,9 @@ ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2)
 SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO jj = 1, nn
-    DO ii = 1, mm - 1
+    DO ii = 1, mm
       ans = ans//str(n=x(ii, jj))//' '
     END DO
-    ans = ans//str(n=x(mm, jj))//' '
   END DO
   !>
 CASE ("BINARY")
@@ -90,10 +88,9 @@ ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2)
 SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO jj = 1, nn
-    DO ii = 1, mm - 1
+    DO ii = 1, mm
       ans = ans//str(n=x(ii, jj))//' '
     END DO
-    ans = ans//str(n=x(mm, jj))//' '
   END DO
   !>
 CASE ("BINARY")
@@ -118,10 +115,9 @@ ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2)
 SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO jj = 1, nn
-    DO ii = 1, mm - 1
+    DO ii = 1, mm
       ans = ans//str(n=x(ii, jj))//' '
     END DO
-    ans = ans//str(n=x(mm, jj))//' '
   END DO
   !>
 CASE ("BINARY")
@@ -146,10 +142,9 @@ ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2)
 SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO jj = 1, nn
-    DO ii = 1, mm - 1
+    DO ii = 1, mm
       ans = ans//str(n=x(ii, jj))//' '
     END DO
-    ans = ans//str(n=x(mm, jj))//' '
   END DO
   !>
 CASE ("BINARY")
@@ -174,10 +169,9 @@ ans = ''; mm = SIZE(x, 1); nn = SIZE(x, 2)
 SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO jj = 1, nn
-    DO ii = 1, mm - 1
+    DO ii = 1, mm
       ans = ans//str(n=x(ii, jj))//' '
     END DO
-    ans = ans//str(n=x(mm, jj))//' '
   END DO
   !>
 CASE ("BINARY")

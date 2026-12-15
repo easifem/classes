@@ -35,10 +35,9 @@ SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO kk = 1, ll
     DO jj = 1, nn
-      DO ii = 1, mm - 1
+      DO ii = 1, mm
         ans = ans//str(n=x(ii, jj, kk))//' '
       END DO
-      ans = ans//str(n=x(mm, jj, kk))//' '
     END DO
   END DO
   !>
@@ -65,10 +64,9 @@ SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO kk = 1, ll
     DO jj = 1, nn
-      DO ii = 1, mm - 1
+      DO ii = 1, mm
         ans = ans//str(n=x(ii, jj, kk))//' '
       END DO
-      ans = ans//str(n=x(mm, jj, kk))//' '
     END DO
   END DO
   !>
@@ -95,10 +93,9 @@ SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO kk = 1, ll
     DO jj = 1, nn
-      DO ii = 1, mm - 1
+      DO ii = 1, mm
         ans = ans//str(n=x(ii, jj, kk))//' '
       END DO
-      ans = ans//str(n=x(mm, jj, kk))//' '
     END DO
   END DO
   !>
@@ -125,10 +122,9 @@ SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO kk = 1, ll
     DO jj = 1, nn
-      DO ii = 1, mm - 1
+      DO ii = 1, mm
         ans = ans//str(n=x(ii, jj, kk))//' '
       END DO
-      ans = ans//str(n=x(mm, jj, kk))//' '
     END DO
   END DO
   !>
@@ -155,10 +151,9 @@ SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO kk = 1, ll
     DO jj = 1, nn
-      DO ii = 1, mm - 1
+      DO ii = 1, mm
         ans = ans//str(n=x(ii, jj, kk))//' '
       END DO
-      ans = ans//str(n=x(mm, jj, kk))//' '
     END DO
   END DO
   !>
@@ -185,10 +180,9 @@ SELECT CASE (TRIM(UpperCase(fmt)))
 CASE ("ASCII")
   DO kk = 1, ll
     DO jj = 1, nn
-      DO ii = 1, mm - 1
+      DO ii = 1, mm
         ans = ans//str(n=x(ii, jj, kk))//' '
       END DO
-      ans = ans//str(n=x(mm, jj, kk))//' '
     END DO
   END DO
   !>
