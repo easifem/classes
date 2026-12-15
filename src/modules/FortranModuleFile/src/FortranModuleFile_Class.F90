@@ -276,14 +276,17 @@ END INTERFACE
 !
 ! 1. The lines up to the first empty comment line are the front
 !    matter. They hold fields such as `author`, `date` and `summary`.
+!    The text after `!>` is the first line of the front matter.
 ! 2. The comment lines after it are the content.
 !
 ! The reading stops at the first line that is not a comment.
+! That line is left unread. `lineLoc` and `numLineRead` do not count it.
 ! If no `!>` block is found, `md` is unchanged.
 !
 ! Examples
 !
 ! - [test 1](|classes|FortranModuleFile/examples/ReadMarkdownData_test_1.F90)
+! - [test 2](|classes|FortranModuleFile/examples/ReadMarkdownData_test_2.F90)
 !
 ! See also: [[FortranModuleFile_:SearchKeywordInCommentAtStart]]
 
