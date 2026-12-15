@@ -396,13 +396,25 @@ END INTERFACE
 ! date: 2022-07-19
 ! summary: Sets the unit that receives the echoed lines
 !
-! The unit number must be positive.
-! It must not be `stdout` or `stderr`.
-! Otherwise, the routine raises an error and leaves the unit unchanged.
+! Open the unit before you call this routine.
+! A unit from `OPEN(NEWUNIT=)` is valid, although its number is negative.
+! The unit must not be `stdout` or `stderr`.
+! The value -1 means there is no echo unit.
+!
+! @note
+! Only debug builds check the unit. For a wrong unit, they raise an error
+! and leave the echo unit unchanged.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-15: accepts any open unit, checks the unit in debug builds only
 !
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/SetEchoUnit_test_1.F90)
+! - [test 2](|classes|TxtFile/examples/SetEchoUnit_test_2.F90)
+!   with a unit from `OPEN(NEWUNIT=)`
 !
 ! See also: [[txt_GetEchoUnit]], [[txt_SetEchoStat]]
 
@@ -411,7 +423,7 @@ INTERFACE
     CLASS(TxtFile_), INTENT(INOUT) :: obj
     !! the text file object
     INTEGER(I4B), INTENT(IN) :: unitno
-    !! unit number of the echo, greater than 0
+    !! unit number of the echo: an open unit, or -1 for no echo unit
   END SUBROUTINE txt_SetEchoUnit
 END INTERFACE
 

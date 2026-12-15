@@ -3,12 +3,12 @@
 ! summary: Set the echo unit and echo the lines read by ReadLine
 !
 ! The echo unit is -1 by default. SetEchoUnit sets it and
-! GetEchoUnit returns it. The unit must be positive and must not
+! GetEchoUnit returns it. The unit must be open and must not
 ! be stdout or stderr. With the echo status true, ReadLine writes
 ! each line it reads to the echo unit.
 !
-! The echo file is opened on the fixed unit 91, because
-! SetEchoUnit refuses the negative units that OPEN(NEWUNIT=) gives.
+! The echo file is opened on the fixed unit 91. See
+! SetEchoUnit_test_2.F90 for a unit from OPEN(NEWUNIT=).
 ! The echo file is deleted at the end.
 
 PROGRAM main
