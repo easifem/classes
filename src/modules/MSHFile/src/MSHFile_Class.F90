@@ -345,6 +345,10 @@ END INTERFACE
 ! It sets `nsd` to the highest dimension that has entities. It also
 ! counts the nodes in each physical group.
 !
+! Gmsh writes only the named groups to the `$PhysicalNames` section. The
+! routine ignores a physical group without a name. The entities keep the
+! tag of that group. The file can also have no `$PhysicalNames` section.
+!
 ! The file must be open with read permission. Otherwise the routine
 ! raises an error and returns.
 !
@@ -355,9 +359,16 @@ END INTERFACE
 !
 ! Call it as `obj%READ()`.
 !
+! Changes:
+!   - 2026-12-15: Reads files that have physical groups without a name
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/Read_test_1.F90)
+! - [test 2](|classes|MSHFile/examples/Read_test_2.F90)
+!   with named and unnamed physical groups
+! - [test 3](|classes|MSHFile/examples/Read_test_3.F90)
+!   without a `$PhysicalNames` section
 
 INTERFACE
   MODULE SUBROUTINE msh_Read(obj, error)
@@ -384,11 +395,14 @@ END INTERFACE
 !    step when `te` is 0.
 ! 3. It reads each entity from the file.
 ! 4. It adds the entity number to each physical group the entity
-!    belongs to.
+!    belongs to. It skips a group that has no name in the file.
 !
 ! @note
 ! `obj%Read` calls this routine. Call `obj%Read` instead.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Skips physical groups without a name
 !
 ! See also: [[MSHFile_:Read]]
 
@@ -417,11 +431,14 @@ END INTERFACE
 !    step when `te` is 0.
 ! 3. It reads each entity from the file.
 ! 4. It adds the entity number to each physical group the entity
-!    belongs to.
+!    belongs to. It skips a group that has no name in the file.
 !
 ! @note
 ! `obj%Read` calls this routine. Call `obj%Read` instead.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Skips physical groups without a name
 !
 ! See also: [[MSHFile_:Read]]
 
@@ -450,11 +467,14 @@ END INTERFACE
 !    step when `te` is 0.
 ! 3. It reads each entity from the file.
 ! 4. It adds the entity number to each physical group the entity
-!    belongs to.
+!    belongs to. It skips a group that has no name in the file.
 !
 ! @note
 ! `obj%Read` calls this routine. Call `obj%Read` instead.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Skips physical groups without a name
 !
 ! See also: [[MSHFile_:Read]]
 
@@ -483,11 +503,14 @@ END INTERFACE
 !    step when `te` is 0.
 ! 3. It reads each entity from the file.
 ! 4. It adds the entity number to each physical group the entity
-!    belongs to.
+!    belongs to. It skips a group that has no name in the file.
 !
 ! @note
 ! `obj%Read` calls this routine. Call `obj%Read` instead.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Skips physical groups without a name
 !
 ! See also: [[MSHFile_:Read]]
 
@@ -549,7 +572,7 @@ END INTERFACE
 ! that owns the block.
 !
 ! It also adds the number of elements in the block to each physical
-! group of that entity.
+! group of that entity. It skips a group that has no name in the file.
 !
 ! The routine raises an error if it fails to read the header. It also
 ! raises an error if a block has no elements or an unknown element type.
@@ -558,6 +581,9 @@ END INTERFACE
 ! Read the entities first, with the `Read*Entities` routines. The
 ! routine needs them to store the elements.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: Skips physical groups without a name
 !
 ! See also: [[MSHFile_:Read]]
 

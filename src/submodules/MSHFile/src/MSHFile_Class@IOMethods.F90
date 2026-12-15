@@ -450,8 +450,10 @@ DO i = 1, te
     DO j = 1, tpt
       ! get index of physical tag
       k = obj%PhysicalNames%getIndex(dim=dim, tag=PhysicalTag0(j))
-      ! append this index to entities
-      CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      ! append this index to entities; k is 0 if the group has no name
+      IF (k .NE. 0) THEN
+        CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      END IF
     END DO
   END IF
 END DO
@@ -497,8 +499,10 @@ DO i = 1, te
     DO j = 1, tpt
       ! get index of physical tag
       k = obj%PhysicalNames%getIndex(dim=dim, tag=PhysicalTag0(j))
-      ! append this index to entities
-      CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      ! append this index to entities; k is 0 if the group has no name
+      IF (k .NE. 0) THEN
+        CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      END IF
     END DO
   END IF
 END DO
@@ -543,8 +547,10 @@ DO i = 1, te
     DO j = 1, tpt
       ! get index of physical tag
       k = obj%PhysicalNames%getIndex(dim=dim, tag=PhysicalTag0(j))
-      ! append this index to entities
-      CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      ! append this index to entities; k is 0 if the group has no name
+      IF (k .NE. 0) THEN
+        CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      END IF
     END DO
   END IF
 END DO
@@ -591,8 +597,10 @@ DO i = 1, te
     DO j = 1, tpt
       ! get index of physical tag
       k = obj%PhysicalNames%getIndex(dim=dim, tag=PhysicalTag0(j))
-      ! append this index to entities
-      CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      ! append this index to entities; k is 0 if the group has no name
+      IF (k .NE. 0) THEN
+        CALL obj%PhysicalNames%AppendEntities(indx=k, EntityTag=[i])
+      END IF
     END DO
   END IF
 END DO
@@ -761,7 +769,11 @@ DO i = 1, obj%Elements%getnumEntityBlocks()
       PhyTag = obj%PointEntities(j)%getPhysicalTag()
       DO k = 1, tpt
         l = obj%PhysicalNames%getIndex(dim=0, tag=PhyTag(k))
-        CALL obj%PhysicalNames%IncNumElements(indx=l, incr=numElementsInBlock)
+        ! l is 0 if the group has no name
+        IF (l .NE. 0) THEN
+          CALL obj%PhysicalNames%IncNumElements(indx=l, &
+                                                incr=numElementsInBlock)
+        END IF
       END DO
     END IF
   CASE (1)
@@ -777,7 +789,11 @@ DO i = 1, obj%Elements%getnumEntityBlocks()
       PhyTag = obj%CurveEntities(j)%getPhysicalTag()
       DO k = 1, tpt
         l = obj%PhysicalNames%getIndex(dim=1, tag=PhyTag(k))
-        CALL obj%PhysicalNames%IncNumElements(indx=l, incr=numElementsInBlock)
+        ! l is 0 if the group has no name
+        IF (l .NE. 0) THEN
+          CALL obj%PhysicalNames%IncNumElements(indx=l, &
+                                                incr=numElementsInBlock)
+        END IF
       END DO
     END IF
   CASE (2)
@@ -793,7 +809,11 @@ DO i = 1, obj%Elements%getnumEntityBlocks()
       PhyTag = obj%SurfaceEntities(j)%getPhysicalTag()
       DO k = 1, tpt
         l = obj%PhysicalNames%getIndex(dim=2, tag=PhyTag(k))
-        CALL obj%PhysicalNames%IncNumElements(indx=l, incr=numElementsInBlock)
+        ! l is 0 if the group has no name
+        IF (l .NE. 0) THEN
+          CALL obj%PhysicalNames%IncNumElements(indx=l, &
+                                                incr=numElementsInBlock)
+        END IF
       END DO
     END IF
   CASE (3)
@@ -809,7 +829,11 @@ DO i = 1, obj%Elements%getnumEntityBlocks()
       PhyTag = obj%VolumeEntities(j)%getPhysicalTag()
       DO k = 1, tpt
         l = obj%PhysicalNames%getIndex(dim=3, tag=PhyTag(k))
-        CALL obj%PhysicalNames%IncNumElements(indx=l, incr=numElementsInBlock)
+        ! l is 0 if the group has no name
+        IF (l .NE. 0) THEN
+          CALL obj%PhysicalNames%IncNumElements(indx=l, &
+                                                incr=numElementsInBlock)
+        END IF
       END DO
     END IF
   END SELECT
