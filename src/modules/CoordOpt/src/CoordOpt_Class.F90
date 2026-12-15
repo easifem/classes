@@ -296,14 +296,13 @@ END FUNCTION GetNSDFromName
 ! The name is a `String` object.
 !
 ! The names are `"1D_H"`, `"1D_V"`, `"2D"`, `"AXISYM"`,
-! `"PLANE_STRESS"`, `"PLANE_STRAIN"`, `"3D"`, `"CARTESTIAN"`,
+! `"PLANE_STRESS"`, `"PLANE_STRAIN"`, `"3D"`, `"CARTESIAN"`,
 ! `"CYLINDRICAL"` and `"SPHERICAL"`.
-! If `uid` is not a valid ID, the function returns `"CARTESTIAN"`.
+! If `uid` is not a valid ID, the function returns `"CARTESIAN"`.
+! [[GetCoordinateSystemID]] accepts all these names.
 !
-! @warning
-! The code spells the Cartesian name `"CARTESTIAN"`.
-! [[GetCoordinateSystemID]] does not accept this spelling.
-! @endwarning
+! Changes:
+!   - 2026-12-15: Fixed the spelling of the name `"CARTESIAN"`
 !
 ! Returns:
 !   ans : TYPE(String) - name of the coordinate system
@@ -343,7 +342,7 @@ FUNCTION GetCoordinateSystemName(uid) RESULT(ans)
     ans = "3D"
 
   CASE (TypeCoordOpt%cartesian)
-    ans = "CARTESTIAN"
+    ans = "CARTESIAN"
 
   CASE (TypeCoordOpt%cylinderical)
     ans = "CYLINDRICAL"
@@ -352,7 +351,7 @@ FUNCTION GetCoordinateSystemName(uid) RESULT(ans)
     ans = "SPHERICAL"
 
   CASE DEFAULT
-    ans = "CARTESTIAN"
+    ans = "CARTESIAN"
   END SELECT
 END FUNCTION GetCoordinateSystemName
 
@@ -377,12 +376,6 @@ END FUNCTION GetCoordinateSystemName
 ! The comparison is case sensitive, so use upper case names.
 ! The function ignores trailing blanks.
 ! @endnote
-!
-! @warning
-! [[GetCoordinateSystemName]] returns `"CARTESTIAN"` for the Cartesian
-! system. That text is not a valid name here, so this function
-! returns the default ID for it.
-! @endwarning
 !
 ! Returns:
 !   ans : INTEGER(I4B) - ID of the coordinate system
