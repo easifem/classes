@@ -91,8 +91,6 @@ CHARACTER(*), PARAMETER :: myName = "obj_SearchKeywordInCommentAtStartBack()"
 #endif
 
 CHARACTER(*), PARAMETER :: commentString = "!"
-INTEGER(I4B) :: iostat
-CHARACTER(1024) :: fixstr
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -103,36 +101,21 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 numLineRead = 0
 isFound = math%no
 
-isok = lineLoc .NE. 0
-IF (isok) THEN
-  lineLoc = lineLoc - 1
-  CALL obj%BACKSPACE()
-END IF
-
 loop1: DO
-  CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=fixstr)
-  numLineRead = numLineRead + 1
+  ! Exit if there is no line before the current position
+  isok = lineLoc .EQ. 0
+  IF (isok) EXIT loop1
 
-  ! Exit if current line location is zero
-  isok = lineLoc .NE. 0
-  IF (.NOT. isok) THEN
-    CALL obj%BACKSPACE()
-    lineLoc = 0
-    EXIT loop1
-  END IF
+  CALL ReadLineBack(obj=obj, aline=aline, lineLoc=lineLoc, &
+                    numLineRead=numLineRead)
 
   ! Exit if the line contains the keyword, we are done here
-  ! Exit if the line is not a comment including a blanklines
   isFound = aline%start_with(prefix=keyword)
-  isok = aline%start_with(prefix=commentString)
-  IF (isFound .OR. (.NOT. isok)) THEN
-    CALL obj%BACKSPACE()
-    EXIT loop1
-  END IF
+  IF (isFound) EXIT loop1
 
-  CALL obj%BACKSPACE()
-  CALL obj%BACKSPACE()
-  lineLoc = lineLoc - 1
+  ! Exit if the line is not a comment including a blanklines
+  isok = aline%start_with(prefix=commentString)
+  IF (.NOT. isok) EXIT loop1
 END DO loop1
 
 #ifdef DEBUG_VER
@@ -150,8 +133,6 @@ MODULE PROCEDURE obj_SkipBlankLinesBack
 CHARACTER(*), PARAMETER :: myName = "obj_SkipBlankLinesBack()"
 #endif
 
-INTEGER(I4B) :: iostat
-CHARACTER(1024) :: fixstr
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -161,35 +142,17 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 numLineRead = 0
 
-isok = lineLoc .NE. 0
-IF (isok) THEN
-  lineLoc = lineLoc - 1
-  CALL obj%BACKSPACE()
-END IF
-
 loop1: DO
-  CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=fixstr)
-  numLineRead = numLineRead + 1
+  ! Exit if there is no line before the current position
+  isok = lineLoc .EQ. 0
+  IF (isok) EXIT loop1
 
-  ! Exit if current line location is zero
-  isok = lineLoc .NE. 0
-  IF (.NOT. isok) THEN
-    CALL obj%BACKSPACE()
-    lineLoc = 0
-    EXIT loop1
-  END IF
+  CALL ReadLineBack(obj=obj, aline=aline, lineLoc=lineLoc, &
+                    numLineRead=numLineRead)
 
-  ! move records back, if the line is blank line
-  ! otherwise exit loop1 as we are done
+  ! Exit if the line is not blank, we are done here
   isok = aline%LEN_TRIM() .EQ. 0
-  IF (isok) THEN
-    CALL obj%BACKSPACE()
-    CALL obj%BACKSPACE()
-    lineLoc = lineLoc - 1
-  ELSE
-    CALL obj%BACKSPACE()
-    EXIT loop1
-  END IF
+  IF (.NOT. isok) EXIT loop1
 END DO loop1
 
 #ifdef DEBUG_VER
@@ -197,6 +160,50 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_SkipBlankLinesBack
+
+!----------------------------------------------------------------------------
+!                                                               ReadLineBack
+!----------------------------------------------------------------------------
+
+! Reads line lineLoc, the line just before the current position.
+! The file is left before that line, so the next read returns it again,
+! and lineLoc decreases by one. Call it only when lineLoc is not 0.
+SUBROUTINE ReadLineBack(obj, aline, lineLoc, numLineRead)
+  CLASS(FortranModuleFile_), INTENT(INOUT) :: obj
+  !! Fortran module file
+  TYPE(String), INTENT(INOUT) :: aline
+  !! the line read, without leading and trailing spaces
+  INTEGER(I4B), INTENT(INOUT) :: lineLoc
+  !! number of the current line, it decreases by one
+  INTEGER(I4B), INTENT(INOUT) :: numLineRead
+  !! number of lines read, it increases by one
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ReadLineBack()"
+#endif
+  INTEGER(I4B) :: iostat
+  CHARACTER(fileopt%fortranLineLen) :: fixstr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  CALL obj%BACKSPACE()
+  CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=fixstr)
+  CALL obj%BACKSPACE()
+
+  ! ReadFortranLine also removes these spaces
+  aline = TRIM(ADJUSTL(aline%chars()))
+
+  lineLoc = lineLoc - 1
+  numLineRead = numLineRead + 1
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ReadLineBack
 
 !----------------------------------------------------------------------------
 !                                               SearchKeywordInSourceAtStart
@@ -268,6 +275,7 @@ keywords(3) = "TYPE, ABSTRACT"
 tkeys = 3
 
 isFound = math%no
+caseType = math%zero_i
 numLineRead = 0
 
 loop1: DO
@@ -308,10 +316,8 @@ MODULE PROCEDURE obj_SearchUserTypesBack
 CHARACTER(*), PARAMETER :: myName = "obj_SearchUserTypesBack()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
 TYPE(String) :: keywords(3)
-INTEGER(I4B) :: iostat, ikey, tkeys
-CHARACTER(1024) :: fixstr
+INTEGER(I4B) :: ikey, tkeys
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -325,46 +331,24 @@ keywords(3) = "TYPE, ABSTRACT"
 tkeys = 3
 
 isFound = math%no
+caseType = math%zero_i
 numLineRead = 0
 
-isok = lineLoc .NE. 0
-IF (isok) THEN
-  lineLoc = lineLoc - 1
-  CALL obj%BACKSPACE()
-END IF
-
 loop1: DO
+  ! Exit if there is no line before the current position
+  isok = lineLoc .EQ. 0
+  IF (isok) EXIT loop1
 
-  !! change it to ReadFortranLine
-  CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=fixstr)
-  numLineRead = numLineRead + 1
-
-  ! Exit if current line location is zero
-  isok = lineLoc .NE. 0
-  IF (.NOT. isok) THEN
-    CALL obj%BACKSPACE()
-    lineLoc = 0
-    EXIT loop1
-  END IF
+  CALL ReadLineBack(obj=obj, aline=aline, lineLoc=lineLoc, &
+                    numLineRead=numLineRead)
 
   loop2: DO ikey = 1, tkeys
     isFound = aline%start_with(prefix=keywords(ikey)%chars())
     IF (isFound) THEN
       caseType = ikey
-      CALL obj%BACKSPACE()
       EXIT loop1
     END IF
   END DO loop2
-
-  ! If line does not contains the keywords then we go back
-  ! decrease the lineLoc. it includes following cases
-  ! ! Skip if the line is blank line
-  ! isok = aline%LEN_TRIM() .EQ. 0
-  ! ! Skip if line is comment
-  ! isok = aline%start_with(prefix=commentString)
-  CALL obj%BACKSPACE()
-  CALL obj%BACKSPACE()
-  lineLoc = lineLoc - 1
 END DO loop1
 
 DO ikey = 1, tkeys
@@ -402,6 +386,7 @@ keywords(1) = "INTERFACE"
 keywords(2) = "ABSTRACT INTERFACE"
 
 isFound = math%no
+caseType = math%zero_i
 numLineRead = 0
 
 loop1: DO
@@ -468,11 +453,9 @@ MODULE PROCEDURE obj_SearchProceduresBack
 CHARACTER(*), PARAMETER :: myName = "obj_SearchProceduresBack()"
 #endif
 
-CHARACTER(*), PARAMETER :: commentString = "!"
 INTEGER(I4B), PARAMETER :: tkeys = 2
 TYPE(String) :: keywords(tkeys)
-INTEGER(I4B) :: iostat, ikey
-CHARACTER(fileopt%fortranLineLen) :: fixstr
+INTEGER(I4B) :: ikey
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -484,46 +467,24 @@ keywords(1) = "INTERFACE"
 keywords(2) = "ABSTRACT INTERFACE"
 
 isFound = math%no
+caseType = math%zero_i
 numLineRead = 0
 
-isok = lineLoc .NE. 0
-IF (isok) THEN
-  lineLoc = lineLoc - 1
-  CALL obj%BACKSPACE()
-END IF
-
 loop1: DO
+  ! Exit if there is no line before the current position
+  isok = lineLoc .EQ. 0
+  IF (isok) EXIT loop1
 
-  !! change it to ReadFortranLine
-  CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=fixstr)
-  numLineRead = numLineRead + 1
-
-  ! Exit if current line location is zero
-  isok = lineLoc .NE. 0
-  IF (.NOT. isok) THEN
-    CALL obj%BACKSPACE()
-    lineLoc = 0
-    EXIT loop1
-  END IF
+  CALL ReadLineBack(obj=obj, aline=aline, lineLoc=lineLoc, &
+                    numLineRead=numLineRead)
 
   loop2: DO ikey = 1, tkeys
     isFound = aline%start_with(prefix=keywords(ikey)%chars())
     IF (isFound) THEN
       caseType = ikey
-      CALL obj%BACKSPACE()
       EXIT loop1
     END IF
   END DO loop2
-
-  ! If line does not contains the keywords then we go back
-  ! decrease the lineLoc. it includes following cases
-  ! ! Skip if the line is blank line
-  ! isok = aline%LEN_TRIM() .EQ. 0
-  ! ! Skip if line is comment
-  ! isok = aline%start_with(prefix=commentString)
-  CALL obj%BACKSPACE()
-  CALL obj%BACKSPACE()
-  lineLoc = lineLoc - 1
 END DO loop1
 
 DO ikey = 1, tkeys

@@ -627,6 +627,11 @@ SUBROUTINE UserTypeDataSetMd(obj, val, lineLoc)
   CALL obj%SkipBlankLinesBack( &
     aline=aline, lineLoc=lineLoc0, numLineRead=numLineRead0)
 
+  ! The file is before the line that is not blank. This line can be the
+  ! docblock, so go over it to include it in the backward search
+  CALL obj%ReadLine(val=aline, iostat=iostat, iomsg=fixstr)
+  lineLoc0 = lineLoc0 + 1
+
   CALL obj%SearchKeywordInCommentAtStartBack( &
     aline=aline, keyword=predocmark_alt, lineLoc=lineLoc0, &
     numLineRead=numLineRead0, isFound=isFound)

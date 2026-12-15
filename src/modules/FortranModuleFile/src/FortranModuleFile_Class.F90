@@ -507,14 +507,23 @@ END INTERFACE
 ! The search stops in one of three cases.
 ! It stops at the first match.
 ! It stops at the first line that is not a comment.
-! It stops at the first line of the file.
+! It stops after it checks the first line of the file.
 ! A blank line is not a comment, so it stops the search.
 !
-! On return, `lineLoc` is smaller than on input.
+! On return, the file is just before the last line checked.
+! So the next read returns that line again, and `lineLoc` does not
+! count it. If `lineLoc` is 0 on input, nothing is read.
+! `aline` has no leading spaces.
+!
+! Changes:
+!
+! - 2026-12-15: checks the first line of the file; ignores leading
+!   spaces (issue #780).
 !
 ! Examples
 !
 ! - [test 1](|classes|FortranModuleFile/examples/SearchKeywordInCommentAtStartBack_test_1.F90)
+! - [test 2](|classes|FortranModuleFile/examples/SearchKeywordInCommentAtStartBack_test_2.F90)
 !
 ! See also: [[FortranModuleFile_:SearchKeywordInCommentAtStart]]
 
@@ -597,9 +606,7 @@ END INTERFACE
 ! When a line matches, `aline` holds that line. The keywords are case
 ! sensitive and need the spacing shown above.
 !
-! @note
-! `caseType` is not set when `isFound` is `.FALSE.`.
-! @endnote
+! If nothing is found, `caseType` is 0.
 !
 ! Examples
 !
@@ -641,17 +648,22 @@ END INTERFACE
 ! - `caseType = 2` for `TYPE, EXTENDS(parent) :: name`
 ! - `caseType = 3` for `TYPE, ABSTRACT :: name`
 !
-! On return, `lineLoc` is smaller than on input. `numLineRead` counts
-! the lines read in backward order. If the search reaches the first
-! line of the file, `lineLoc` is 0.
+! The search ignores leading spaces. It also checks the first line of
+! the file. If nothing is found, `caseType` and `lineLoc` are 0.
 !
-! @note
-! `caseType` is not set when `isFound` is `.FALSE.`.
-! @endnote
+! After a match, the file is just before the matching line.
+! So the next read returns that line again, and `lineLoc` does not
+! count it. `numLineRead` counts the lines read in backward order.
+!
+! Changes:
+!
+! - 2026-12-15: checks the first line of the file; ignores leading
+!   spaces; `caseType` is 0 without a match (issue #780).
 !
 ! Examples
 !
 ! - [test 1](|classes|FortranModuleFile/examples/SearchUserTypesBack_test_1.F90)
+! - [test 2](|classes|FortranModuleFile/examples/SearchUserTypesBack_test_2.F90)
 !
 ! See also: [[FortranModuleFile_:SearchUserTypes]]
 
@@ -695,9 +707,7 @@ END INTERFACE
 ! When a line matches, `aline` holds that line. The keywords are case
 ! sensitive. The next read returns the first statement of the block.
 !
-! @note
-! `caseType` is not set when `isFound` is `.FALSE.`.
-! @endnote
+! If nothing is found, `caseType` is 0.
 !
 ! Examples
 !
@@ -737,14 +747,18 @@ END INTERFACE
 ! interface block. A line matches when it starts with `INTERFACE` or
 ! `ABSTRACT INTERFACE`.
 !
-! The search stops at the first match or at the first line of the file.
-! On return, `lineLoc` is smaller than on input.
-! After a match, the file is positioned so that the next read returns
-! the matching line again.
+! The search is case sensitive and ignores leading spaces. It also
+! checks the first line of the file. If nothing is found, `caseType`
+! and `lineLoc` are 0.
 !
-! @note
-! The search is case sensitive and does not skip comment lines.
-! @endnote
+! After a match, the file is just before the matching line.
+! So the next read returns that line again, and `lineLoc` does not
+! count it.
+!
+! Changes:
+!
+! - 2026-12-15: checks the first line of the file; ignores leading
+!   spaces; `caseType` is 0 without a match (issue #780).
 !
 ! Examples
 !
@@ -767,7 +781,7 @@ INTERFACE
     !! `.TRUE.` when a matching line is found
     INTEGER(I4B), INTENT(OUT) :: caseType
     !! 1 for `INTERFACE`, 2 for `ABSTRACT INTERFACE`;
-    !! not set when `isFound` is `.FALSE.`
+    !! 0 when `isFound` is `.FALSE.`
   END SUBROUTINE obj_SearchProceduresBack
 END INTERFACE
 
@@ -1016,6 +1030,7 @@ END INTERFACE
 ! - [test 1](|classes|FortranModuleFile/examples/ReadUserTypes_test_1.F90)
 ! - [test 2](|classes|FortranModuleFile/examples/ReadUserTypes_test_2.F90)
 ! - [test 3](|classes|FortranModuleFile/examples/ReadUserTypes_test_3.F90)
+! - [test 4](|classes|FortranModuleFile/examples/ReadUserTypes_test_4.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ReadUserTypes(obj, lineLoc, numLineRead)
@@ -1206,6 +1221,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|FortranModuleFile/examples/ReadProcedures_test_1.F90)
 ! - [test 2](|classes|FortranModuleFile/examples/ReadProcedures_test_2.F90)
+! - [test 3](|classes|FortranModuleFile/examples/ReadProcedures_test_3.F90)
 !
 ! See also: [[FortranModuleFile_:GetTotalProcedures]],
 ! [[FortranModuleFile_:ReadArgInProcedure]]
