@@ -326,11 +326,9 @@ TYPE(LinSolverOpt_), PARAMETER :: TypeLinSolverOpt = LinSolverOpt_()
 ! You should pass `solverName`. The routine does not check this.
 ! @endnote
 !
-! @note
-! `Deallocate` does not reset the preconditioner parameters
-! (`p_ilu_*`, `p_hybrid_*` and so on). An option you leave out keeps
-! the value it had before.
-! @endnote
+! Changes:
+!   - 2026-12-15: Options you leave out no longer keep values from an
+!     earlier use of `obj`
 !
 ! Examples
 !
@@ -443,20 +441,12 @@ END INTERFACE
 ! date: 2025-11-18
 ! summary: Resets the linear solver options to their defaults
 !
-! Marks `obj` as not initiated. Then it resets these options to the
-! defaults of `TypeLinSolverOpt`.
+! Sets every component of `obj` to its value in `TypeLinSolverOpt`.
+! This includes the preconditioner parameters and the problem sizes.
+! After the call, `obj` is not initiated.
 !
-! - the engine and the solver name
-! - the preconditioner option and the iteration limit
-! - the tolerances and the convergence settings
-! - the Krylov subspace size and the scaling
-!
-! It also sets the problem sizes to zero.
-!
-! @note
-! The preconditioner parameters (`p_ilu_*`, `p_hybrid_*` and so on)
-! and `initx_zeros` are not reset.
-! @endnote
+! Changes:
+!   - 2026-12-15: Resets every component, not a selection of them
 !
 ! Examples
 !

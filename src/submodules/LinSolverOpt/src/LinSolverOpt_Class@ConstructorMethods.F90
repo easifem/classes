@@ -72,31 +72,42 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-obj%isInit = .FALSE.
-obj%engine = TypeLinSolverOpt%engine
-obj%solverName = TypeLinSolverOpt%solverName
-obj%preconditionOption = TypeLinSolverOpt%preconditionOption
-obj%maxIter = TypeLinSolverOpt%maxIter
-obj%convergenceIn = TypeLinSolverOpt%convergenceIn
-obj%convergenceType = TypeLinSolverOpt%convergenceType
-obj%krylovSubspaceSize = TypeLinSolverOpt%krylovSubspaceSize
-obj%globalNumColumn = 0
-obj%globalNumRow = 0
-obj%localNumColumn = 0
-obj%localNumRow = 0
-obj%comm = 0
-obj%myRank = 0
-obj%numProcs = 1
-obj%scale = TypeLinSolverOpt%scale
-obj%atol = TypeLinSolverOpt%atol
-obj%rtol = TypeLinSolverOpt%rtol
-obj%relativeToRHS = TypeLinSolverOpt%relativeToRHS
+CALL ResetToDefault(obj)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Deallocate
+
+!----------------------------------------------------------------------------
+!                                                             ResetToDefault
+!----------------------------------------------------------------------------
+
+! Sets every component to its value in TypeLinSolverOpt.
+! The dummy argument is TYPE, not CLASS, because Fortran does not allow
+! intrinsic assignment to a polymorphic variable that is not allocatable.
+
+SUBROUTINE ResetToDefault(obj)
+  TYPE(LinSolverOpt_), INTENT(INOUT) :: obj
+  !! Linear solver options
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ResetToDefault()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  obj = TypeLinSolverOpt
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ResetToDefault
 
 !----------------------------------------------------------------------------
 !                                                              Include error
