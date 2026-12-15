@@ -215,9 +215,18 @@ END TYPE
 ! The routine ignores the arguments `access`, `form`, `pad`, `position`
 ! and `recl`. They stay in the interface for compatibility.
 !
+! The write routines use `separator`. The read routines use `comment`
+! and `separator` as default values of their own arguments.
+!
+! Changes:
+!
+! - 2026-12-15: the read routines use `comment` and `separator`
+!
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Initiate_test_1.F90)
+! - [test 2](|classes|TxtFile/examples/Initiate_test_2.F90)
+!   with a separator and a comment symbol
 !
 ! See also: [[txt_Deallocate]]
 
@@ -246,9 +255,9 @@ INTERFACE TxtFileInitiate
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: recl
     !! ignored
     CHARACTER(*), OPTIONAL, INTENT(IN) :: comment
-    !! comment symbol of the file
+    !! comment symbol of the file. Default is `"#"`.
     CHARACTER(*), OPTIONAL, INTENT(IN) :: separator
-    !! separator between data items
+    !! separator between data items, one character. Default is a space.
     CHARACTER(*), OPTIONAL, INTENT(IN) :: delimiter
     !! delimiter of character data
   END SUBROUTINE txt_Initiate
@@ -320,7 +329,12 @@ END INTERFACE
 !    after any leading spaces.
 ! 3. Any other line is valid.
 !
-! The default comment symbol is `"#"`.
+! The default comment symbol is the one given to `Initiate`.
+! Without it, the symbol is `"#"`.
+!
+! Changes:
+!
+! - 2026-12-15: uses the comment symbol given to `Initiate`
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the line is a valid record
@@ -341,7 +355,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, blank lines are not valid. Default is false.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     LOGICAL(LGT) :: ans
     !! true if the line is a valid record
   END FUNCTION txt_IsValidRecord
@@ -459,7 +473,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, blank lines are not counted. Default is false.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     INTEGER(I4B) :: ans
     !! number of valid records
   END FUNCTION txt_GetTotalRecords
@@ -499,9 +513,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
     INTEGER(I4B) :: ans
     !! number of data values
   END FUNCTION txt_GetTotalData
@@ -544,9 +559,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
     INTEGER(I4B) :: ans(2)
     !! number of valid records and largest number of values in a record
   END FUNCTION txt_GetTotalDataBounds
@@ -683,7 +699,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(*), OPTIONAL, INTENT(IN) :: separator
     !! not used
   END SUBROUTINE txt_Read_Lines
@@ -781,7 +797,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
     !! not used
   END SUBROUTINE txt_Read_boolean
@@ -831,7 +847,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
     !! not used
   END SUBROUTINE txt_Read_Int8
@@ -881,7 +897,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
     !! not used
   END SUBROUTINE txt_Read_Int16
@@ -933,7 +949,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
     !! not used
   END SUBROUTINE txt_Read_Int32
@@ -983,7 +999,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
     !! not used
   END SUBROUTINE txt_Read_Int64
@@ -1033,7 +1049,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
     !! not used
   END SUBROUTINE txt_Read_Real32
@@ -1085,7 +1101,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
     !! not used
   END SUBROUTINE txt_Read_Real64
@@ -1131,9 +1147,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_IntVector
 END INTERFACE
 
@@ -1177,9 +1194,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_RealVector
 END INTERFACE
 
@@ -1223,9 +1241,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_boolean
 END INTERFACE
 
@@ -1269,9 +1288,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_Int8
 END INTERFACE
 
@@ -1315,9 +1335,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_Int16
 END INTERFACE
 
@@ -1361,9 +1382,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_Int32
 END INTERFACE
 
@@ -1407,9 +1429,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_Int64
 END INTERFACE
 
@@ -1449,9 +1472,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_Real32
 END INTERFACE
 
@@ -1495,9 +1519,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_Real64
 END INTERFACE
 
@@ -1541,9 +1566,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_IntVector
 END INTERFACE
 
@@ -1587,9 +1613,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_vec_RealVector
 END INTERFACE
 
@@ -1632,9 +1659,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_mat_Int8
 END INTERFACE
 
@@ -1677,9 +1705,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_mat_Int16
 END INTERFACE
 
@@ -1726,9 +1755,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_mat_Int32
 END INTERFACE
 
@@ -1771,9 +1801,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_mat_Int64
 END INTERFACE
 
@@ -1816,9 +1847,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_mat_Real32
 END INTERFACE
 
@@ -1865,9 +1897,10 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreBlank
     !! If true, the routine skips blank lines. Default is false.
     CHARACTER(len=1), OPTIONAL, INTENT(IN) :: commentSymbol
-    !! Symbol that starts a comment. Default is `"#"`.
+    !! Symbol that starts a comment. Default is `obj%comment`.
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: separator
-    !! Text that separates the values in a record. Default is a space.
+    !! Text that separates the values in a record.
+    !! Default is `obj%separator`.
   END SUBROUTINE txt_Read_mat_Real64
 END INTERFACE
 

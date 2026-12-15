@@ -18,6 +18,10 @@ INTEGER(I4B) :: totalData, ii, ioerr, jj, totalTokens, kk
 TYPE(String) :: aline
 LOGICAL(LGT) :: isok, abool
 TYPE(String), ALLOCATABLE :: tokens(:)
+CHARACTER(:), ALLOCATABLE :: sep0
+
+sep0 = obj%separator
+IF (PRESENT(separator)) sep0 = separator
 
 totalData = obj%GetTotalData(ignoreComment=ignoreComment, &
                              ignoreBlank=ignoreBlank, &
@@ -49,7 +53,7 @@ IF (abool) THEN
 
     IF (isok) THEN
 
-      CALL aline%SPLIT(tokens=tokens, sep=separator)
+      CALL aline%SPLIT(tokens=tokens, sep=sep0)
 
       totalTokens = SIZE(tokens)
 

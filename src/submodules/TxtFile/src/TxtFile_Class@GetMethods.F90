@@ -82,6 +82,7 @@ TYPE(String) :: aline
 INTEGER(I4B) :: iostat, totalTokens
 LOGICAL(LGT) :: isok, notok
 TYPE(String), ALLOCATABLE :: tokens(:)
+CHARACTER(:), ALLOCATABLE :: sep0
 
 notok = .NOT. obj%IsInitiated() .OR. .NOT. obj%IsOpen() .OR. &
         .NOT. obj%IsRead()
@@ -89,6 +90,9 @@ notok = .NOT. obj%IsInitiated() .OR. .NOT. obj%IsOpen() .OR. &
 ans = 0
 
 IF (notok) RETURN
+
+sep0 = obj%separator
+IF (PRESENT(separator)) sep0 = separator
 
 CALL obj%REWIND()
 
@@ -104,7 +108,7 @@ readLoop: DO
                            commentSymbol=commentSymbol)
 
   IF (isok) THEN
-    CALL aline%Split(tokens=tokens, sep=separator)
+    CALL aline%Split(tokens=tokens, sep=sep0)
     totalTokens = SIZE(tokens)
     ans = ans + totalTokens
   END IF
@@ -128,6 +132,7 @@ TYPE(String) :: aline
 INTEGER(I4B) :: iostat, totalTokens
 LOGICAL(LGT) :: isok, notok
 TYPE(String), ALLOCATABLE :: tokens(:)
+CHARACTER(:), ALLOCATABLE :: sep0
 
 notok = .NOT. obj%IsInitiated() .OR. .NOT. obj%IsOpen() .OR. &
         .NOT. obj%IsRead()
@@ -135,6 +140,9 @@ notok = .NOT. obj%IsInitiated() .OR. .NOT. obj%IsOpen() .OR. &
 ans = 0
 
 IF (notok) RETURN
+
+sep0 = obj%separator
+IF (PRESENT(separator)) sep0 = separator
 
 CALL obj%REWIND()
 
@@ -150,7 +158,7 @@ readLoop: DO
                            commentSymbol=commentSymbol)
 
   IF (isok) THEN
-    CALL aline%Split(tokens=tokens, sep=separator)
+    CALL aline%Split(tokens=tokens, sep=sep0)
     totalTokens = SIZE(tokens)
     ans(2) = MAX(ans(2), totalTokens)
     ans(1) = ans(1) + 1

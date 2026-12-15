@@ -18,6 +18,10 @@ INTEGER(I4B) :: totalRecords, ioerr, jj
 TYPE(String) :: aline
 LOGICAL( LGT ) :: isok, abool
 TYPE(String), ALLOCATABLE :: tokens(:)
+CHARACTER(:), ALLOCATABLE :: sep0
+
+sep0 = obj%separator
+IF (PRESENT(separator)) sep0 = separator
 
 totalRecords = obj%GetTotalRecords(ignoreComment=ignoreComment, &
                          ignoreBlank=ignoreBlank, commentSymbol=commentSymbol)
@@ -42,7 +46,7 @@ IF (abool) THEN
 
     IF (isok) THEN
     
-      CALL aline%Split(tokens=tokens, sep=separator)
+      CALL aline%Split(tokens=tokens, sep=sep0)
       jj = jj + 1
       val(jj) = tokens%to_number(val_kind)
  

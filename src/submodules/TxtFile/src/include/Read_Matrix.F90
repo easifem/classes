@@ -18,6 +18,10 @@ INTEGER(I4B) :: totalRecords(2), ii, ioerr, ii, mm, kk
 LOGICAL(LGT) :: isok, abool
 TYPE(String) :: aline
 TYPE(String), ALLOCATABLE :: tokens(:)
+CHARACTER(:), ALLOCATABLE :: sep0
+
+sep0 = obj%separator
+IF (PRESENT(separator)) sep0 = separator
 
 totalRecords = obj%GetTotalDataBounds(ignoreComment=ignoreComment, &
     ignoreBlank=ignoreBlank, commentSymbol=commentSymbol, separator=separator)
@@ -42,7 +46,7 @@ IF (abool) THEN
 
     IF (isok) THEN
 
-      CALL aline%Split(tokens=tokens, sep=separator)
+      CALL aline%Split(tokens=tokens, sep=sep0)
       ii = ii + 1
       mm = SIZE(tokens)
 
