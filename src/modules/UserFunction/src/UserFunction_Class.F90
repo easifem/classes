@@ -984,19 +984,24 @@ END INTERFACE
 !
 ! The kind `SolutionDependent` is not supported.
 !
-! @warning
-! A matrix function of `SpaceTime` copies `obj%numArgs` coordinates over
-! the whole argument tuple. This overwrites the time entry. Do not rely
-! on it. Use [[obj_GetMatrixValue_2]] with explicit tuples instead.
-! @endwarning
+! @note
+! For `SpaceTime`, the argument tuple holds the rows of `xij` first. The
+! time fills every entry after them. `obj%numArgs` must be at least
+! `SIZE(xij, 1) + 1`.
+! @endnote
 !
 ! You can call this routine as `Get`.
+!
+! Changes:
+!   - 2026-12-15: Keep the time argument of a matrix `SpaceTime` function.
 !
 ! Examples
 !
 ! - [test 1](|classes|UserFunction/examples/Scalar/GetFEVariable_test_1.F90)
 ! - [test 3](|classes|UserFunction/examples/GetFEVariable_test_3.F90)
 ! - [test 4](|classes|UserFunction/examples/GetFEVariable_test_4.F90)
+! - [test 5](|classes|UserFunction/examples/GetFEVariable_test_5.F90)
+!   matrix function of `SpaceTime`
 !
 ! See also: [[obj_GetFEVariable_]], [[obj_GetScalarValue_2]]
 
@@ -1035,15 +1040,19 @@ END INTERFACE
 ! The routine can still allocate temporary arrays inside.
 !
 ! Pass `xij` for `Space` and `SpaceTime`. Pass `times` for `Time` and
-! `SpaceTime`. A matrix function of `SpaceTime` has the coordinate
-! overwrite problem described in [[obj_GetFEVariable]].
+! `SpaceTime`.
 !
 ! You can call this routine as `Get_`.
+!
+! Changes:
+!   - 2026-12-15: Keep the time argument of a matrix `SpaceTime` function.
 !
 ! Examples
 !
 ! - [test 2](|classes|UserFunction/examples/Scalar/GetFEVariable_test_2.F90)
 ! - [test 4](|classes|UserFunction/examples/GetFEVariable_test_4.F90)
+! - [test 5](|classes|UserFunction/examples/GetFEVariable_test_5.F90)
+!   matrix function of `SpaceTime`
 !
 ! See also: [[obj_GetFEVariable]]
 
