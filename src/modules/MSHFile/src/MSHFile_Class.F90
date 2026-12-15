@@ -69,8 +69,6 @@ CONTAINS
       !! Finalizer
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => msh_Deallocate
       !! deallocate the data
-  PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => msh_Import
-      !! Read the file and initiate the object
   PROCEDURE, PASS(obj) :: Export_hdf5 => msh_Export_hdf5
   PROCEDURE, PASS(obj) :: Export_txtfile => msh_Export_txtfile
       !! Export to the external hdf5 file
@@ -160,31 +158,6 @@ INTERFACE DEALLOCATE
     !! if true, delete the file on disk; default is false
   END SUBROUTINE msh_Deallocate
 END INTERFACE DEALLOCATE
-
-!----------------------------------------------------------------------------
-!                                                           Import@IOMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-06-11
-! summary: Imports a mesh from an HDF5 file (not implemented)
-!
-! This routine is not written yet. Calling it raises an error.
-!
-! @note
-! Use [[MSHFile_:READ]] to read a mesh from a `.msh` file.
-! @endnote
-
-INTERFACE
-  MODULE SUBROUTINE msh_Import(obj, hdf5, group)
-    CLASS(MSHFile_), INTENT(INOUT) :: obj
-    !! the mesh file object
-    CLASS(MSHFile_), INTENT(INOUT) :: hdf5
-    !! the source file; not used yet
-    CHARACTER(*), INTENT(IN) :: group
-    !! the group in the file; not used yet
-  END SUBROUTINE msh_Import
-END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                           Export@IOMethods

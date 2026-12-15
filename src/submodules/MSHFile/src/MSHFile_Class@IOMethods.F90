@@ -25,16 +25,6 @@ CONTAINS
 !
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE msh_Import
-CHARACTER(*), PARAMETER :: myName = "msh_Import"
-CALL e%RaiseError(modName//'::'//myName//" - "// &
-                  '[WIP ERROR] :: This routine is under condtruction')
-END PROCEDURE msh_Import
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
 MODULE PROCEDURE msh_Export_hdf5
 CHARACTER(*), PARAMETER :: myName = "msh_Export_hdf5"
 INTEGER(I4B) :: ii, tsize, tNodes, count_
