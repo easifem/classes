@@ -71,6 +71,9 @@ CHARACTER(*), PARAMETER :: modName = "LinSolverOpt_Class"
 ! The components `comm`, `myRank` and `numProcs` are not needed now.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: Real defaults have full `DFP` precision
+!
 ! Examples
 !
 ! - [test 1](|classes|LinSolverOpt/examples/Initiate_test_1.F90)
@@ -160,9 +163,9 @@ TYPE :: LinSolverOpt_
   INTEGER(I4B) :: adds_iter = 1
   !! number of iterations of the Additive Schwarz preconditioner
 
-  REAL(DFP) :: rtol = 1.0E-8
+  REAL(DFP) :: rtol = 1.0E-8_DFP
   !! relative tolerance
-  REAL(DFP) :: atol = 1.0E-8
+  REAL(DFP) :: atol = 1.0E-8_DFP
   !! absolute tolerance
   REAL(DFP) :: sor_omega = 1.9_DFP
   !! relaxation coefficient of the SOR solver
@@ -174,19 +177,19 @@ TYPE :: LinSolverOpt_
   !! ILU parameter `alpha` of Sparsekit
   REAL(DFP) :: ssor_omega = 1.0_DFP
   !! relaxation coefficient of the SSOR preconditioner
-  REAL(DFP) :: hybrid_tol = 1.0E-3
+  REAL(DFP) :: hybrid_tol = 1.0E-3_DFP
   !! convergence tolerance of the hybrid preconditioner
-  REAL(DFP) :: hybrid_omega = 1.5
+  REAL(DFP) :: hybrid_omega = 1.5_DFP
   !! relaxation coefficient of the hybrid preconditioner
-  REAL(DFP) :: is_alpha = 1.0
+  REAL(DFP) :: is_alpha = 1.0_DFP
   !! parameter `alpha` of the I+S preconditioner
-  REAL(DFP) :: sainv_drop = 0.05
+  REAL(DFP) :: sainv_drop = 0.05_DFP
   !! drop criteria of the SAINV preconditioner
-  REAL(DFP) :: saamg_theta = 0.05
+  REAL(DFP) :: saamg_theta = 0.05_DFP
   !! drop criteria of the SA-AMG preconditioner
-  REAL(DFP) :: iluc_drop = 0.05
+  REAL(DFP) :: iluc_drop = 0.05_DFP
   !! drop criteria of the Crout ILU preconditioner
-  REAL(DFP) :: iluc_rate = 5.0
+  REAL(DFP) :: iluc_rate = 5.0_DFP
   !! ratio of the maximum fill-in of the Crout ILU preconditioner
 
 CONTAINS
@@ -333,6 +336,8 @@ TYPE(LinSolverOpt_), PARAMETER :: TypeLinSolverOpt = LinSolverOpt_()
 ! Examples
 !
 ! - [test 1](|classes|LinSolverOpt/examples/Initiate_test_1.F90)
+! - [test 2](|classes|LinSolverOpt/examples/Initiate_test_2.F90)
+!   default values of the real options
 !
 ! See also: [[LinSolverOpt_:SetParam]], [[LinSolverOpt_:Deallocate]]
 
