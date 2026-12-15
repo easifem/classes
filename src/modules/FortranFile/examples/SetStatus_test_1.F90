@@ -8,8 +8,8 @@
 ! The tests check that:
 !
 ! - OLD gives a file that is not new and not overwritten,
-! - NEW, REPLACE, SCRATCH and UNKNOWN give a new file that is
-!   overwritten,
+! - NEW gives a new file that is not overwritten,
+! - REPLACE, SCRATCH and UNKNOWN give a new file that is overwritten,
 ! - lower case works.
 
 PROGRAM main
@@ -19,8 +19,8 @@ USE FortranFile_Class, ONLY: FortranFile_
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
-CHARACTER(7), PARAMETER :: newStatus(4) = &
-                           ["NEW    ", "REPLACE", "SCRATCH", "UNKNOWN"]
+CHARACTER(7), PARAMETER :: newStatus(3) = &
+                           ["REPLACE", "SCRATCH", "UNKNOWN"]
 TYPE(FortranFile_) :: afile
 INTEGER :: ii
 LOGICAL :: isok
@@ -34,15 +34,17 @@ BLOCK
   CALL OK((.NOT. afile%IsNew()) .AND. (.NOT. afile%IsOverwrite()), "OLD")
 END BLOCK
 
-! Test 2: NEW, REPLACE, SCRATCH and UNKNOWN
+! Test 2: NEW, then REPLACE, SCRATCH and UNKNOWN
 BLOCK
+  CALL afile%SetStatus("NEW")
+  CALL OK(afile%IsNew() .AND. (.NOT. afile%IsOverwrite()), "NEW")
   isok = .TRUE.
   DO ii = 1, SIZE(newStatus)
     CALL afile%SetStatus("OLD")
     CALL afile%SetStatus(TRIM(newStatus(ii)))
     isok = isok .AND. afile%IsNew() .AND. afile%IsOverwrite()
   END DO
-  CALL OK(isok, "NEW, REPLACE, SCRATCH, UNKNOWN")
+  CALL OK(isok, "REPLACE, SCRATCH, UNKNOWN")
 END BLOCK
 
 ! Test 3: lower case
