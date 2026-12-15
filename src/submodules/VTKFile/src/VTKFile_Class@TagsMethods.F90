@@ -25,7 +25,11 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WriteRootTag
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "VTKFile_WriteRootTag()"
+LOGICAL(LGT) :: isok
+#endif
+
 TYPE(String) :: buffer
 CHARACTER(100) :: ioerrmsg
 INTEGER(I4B) :: ierr
@@ -35,20 +39,16 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-IF (.NOT. obj%isInitiated) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-                    ' [INTERNAL ERROR] :: VTKFile is not initiated!')
-END IF
+#ifdef DEBUG_VER
+isok = obj%isInitiated
+CALL AssertError1(isok, myName, 'VTKFile is not initiated!')
 
-IF (.NOT. obj%isOpen()) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-                    '[INTERNAL ERROR] :: VTKFile is not open')
-END IF
+isok = obj%isOpen()
+CALL AssertError1(isok, myName, 'VTKFile is not open')
 
-IF (.NOT. obj%isWrite()) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-                 '[INTERNAL ERROR] :: VTKFile does not have write permission')
-END IF
+isok = obj%isWrite()
+CALL AssertError1(isok, myName, 'VTKFile does not have write permission')
+#endif
 
 buffer = '<?xml version="1.0" encoding="UTF-8"?>'//CHAR_LF
 
@@ -65,17 +65,19 @@ WRITE (obj%unitNo, "(a)", iostat=ierr, iomsg=ioerrmsg) &
 
 obj%indent = 2
 
+#ifdef DEBUG_VER
+! ioerrmsg is defined only after an error
 IF (ierr .NE. 0) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-    & '[INTERNAL ERROR] :: Error has occured while'//  &
-    & 'writing header info in VTKFile iostat = '// &
-    & TRIM(str(ierr, .TRUE.))//' error msg :: '// &
-    & TRIM(ioerrmsg))
+  CALL AssertError1(.FALSE., myName, &
+                    'Error while writing the header, iostat = '// &
+                    TRIM(str(ierr, .TRUE.))// &
+                    ' error msg :: '//TRIM(ioerrmsg))
 END IF
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END] ')
+                        '[END] ')
 #endif
 END PROCEDURE VTKFile_WriteRootTag
 
@@ -84,13 +86,17 @@ END PROCEDURE VTKFile_WriteRootTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WriteDataStructureTag
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "VTKFile_WriteDataStructureTag()"
+LOGICAL(LGT) :: isok
+#endif
+
 INTEGER(I4B) :: tattr
 TYPE(String) :: attrNames(4), attrValues(4)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[START] ')
+                        '[START] ')
 #endif
 
 tattr = 0
@@ -155,12 +161,17 @@ SELECT CASE (obj%DataStructureType)
 ! Parallel RectilinearGrid
 CASE (PARALLEL_VTK_RectilinearGrid)
 
-  IF (.NOT. PRESENT(meshDataFormat)) THEN
-    CALL e%raiseError(modName//'::'//myName//" - "// &
-      & '[INTERNAL ERROR] :: meshDataFormat should be present '//  &
-      & 'for PARALLEL_VTK_RECTILINEAR')
+#ifdef DEBUG_VER
+  isok = PRESENT(meshDataFormat)
+  CALL AssertError1(isok, myName, &
+                    'meshDataFormat should be present for '// &
+                    TRIM(obj%DataStructureName))
+  IF (.NOT. isok) THEN
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
     RETURN
   END IF
+#endif
 
   ! Write <PCoordinates>
   CALL obj%WriteStartTag(name=String('PCoordinates'))
@@ -186,12 +197,17 @@ CASE (PARALLEL_VTK_RectilinearGrid)
 CASE (PARALLEL_VTK_StructuredGrid, PARALLEL_VTK_UnstructuredGrid, &
       PARALLEL_VTK_PolyData)
 
-  IF (.NOT. PRESENT(meshDataFormat)) THEN
-    CALL e%raiseError(modName//'::'//myName//" - "// &
-      & '[INTERNAL ERROR] :: meshDataFormat should be present '//  &
-      & 'for '//TRIM(obj%DataStructureName))
+#ifdef DEBUG_VER
+  isok = PRESENT(meshDataFormat)
+  CALL AssertError1(isok, myName, &
+                    'meshDataFormat should be present for '// &
+                    TRIM(obj%DataStructureName))
+  IF (.NOT. isok) THEN
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
     RETURN
   END IF
+#endif
 
   CALL obj%WriteStartTag(name=String('PPoints'))
   CALL obj%WriteSelfClosingTag(  &
@@ -217,9 +233,21 @@ FUNCTION real3_to_chars(x) RESULT(ans)
   CHARACTER(:), ALLOCATABLE :: ans
   !! text without leading or trailing blanks
 
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "real3_to_chars()"
+
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   ans = TRIM(ADJUSTL(str(x(1), .TRUE.)))//CHAR_SPACE// &
         TRIM(ADJUSTL(str(x(2), .TRUE.)))//CHAR_SPACE// &
         TRIM(ADJUSTL(str(x(3), .TRUE.)))
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END FUNCTION real3_to_chars
 
 END PROCEDURE VTKFile_WriteDataStructureTag
@@ -229,13 +257,28 @@ END PROCEDURE VTKFile_WriteDataStructureTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WriteStartTag
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "VTKFile_WriteStartTag()"
+#endif
+
 TYPE(XMLTag_) :: tag
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL tag%set(name=name, attrNames=attrNames, attrValues=attrValues, &
-  & Indent=obj%Indent)
+             Indent=obj%Indent)
 CALL tag%WRITE(unitNo=obj%unitNo, isIndented=.TRUE., endRecord=CHAR_LF, &
-  & onlyStart=.TRUE.)
+               onlyStart=.TRUE.)
 obj%Indent = obj%Indent + 2
 CALL tag%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WriteStartTag
 
 !----------------------------------------------------------------------------
@@ -243,13 +286,28 @@ END PROCEDURE VTKFile_WriteStartTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WriteEndTag
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "VTKFile_WriteEndTag()"
+#endif
+
 TYPE(XMLTag_) :: tag
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ! WriteStartTag added 2 after it wrote the start tag
 obj%indent = MAX(obj%indent - 2_I4B, 0_I4B)
 CALL tag%set(name=name, indent=obj%indent)
 CALL tag%WRITE(unitNo=obj%unitNo, isIndented=.TRUE., endRecord=CHAR_LF, &
-  & onlyEnd=.TRUE.)
+               onlyEnd=.TRUE.)
 CALL tag%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WriteEndTag
 
 !----------------------------------------------------------------------------
@@ -257,11 +315,26 @@ END PROCEDURE VTKFile_WriteEndTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WriteSelfClosingTag
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "VTKFile_WriteSelfClosingTag()"
+#endif
+
 TYPE(XMLTag_) :: tag
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL tag%set(name=name, attrNames=attrNames, attrValues=attrValues, &
-  & indent=obj%Indent, isSelfClosing=.TRUE.)
+             indent=obj%Indent, isSelfClosing=.TRUE.)
 CALL tag%WRITE(unitNo=obj%unitNo, isIndented=.TRUE., endRecord=CHAR_LF)
 CALL tag%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WriteSelfClosingTag
 
 !----------------------------------------------------------------------------
@@ -269,12 +342,33 @@ END PROCEDURE VTKFile_WriteSelfClosingTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKFile_WriteTag
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "VTKFile_WriteTag()"
+#endif
+
 TYPE(XMLTag_) :: tag
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL tag%set(name=name, attrNames=attrNames, attrValues=attrValues, &
-  & content=content, Indent=obj%Indent)
+             content=content, Indent=obj%Indent)
 CALL tag%WRITE(unitNo=obj%unitNo, isIndented=.TRUE., &
-  & isContentIndented=.TRUE., endRecord=CHAR_LF)
+               isContentIndented=.TRUE., endRecord=CHAR_LF)
 CALL tag%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE VTKFile_WriteTag
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE TagsMethods

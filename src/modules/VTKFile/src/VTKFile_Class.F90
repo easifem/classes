@@ -609,8 +609,14 @@ END INTERFACE
 ! <VTKFile type="UnstructuredGrid" version="1.0" byte_order="LittleEndian">
 ! ```
 !
-! The routine raises an error if the object is not initiated, not open,
-! or not writable.
+! @note
+! Debug builds raise an error if the object is not initiated, not open,
+! or not writable. They also raise an error if the write fails.
+! Release builds do not check this.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: checks for errors only in debug builds
 !
 ! Examples
 !
@@ -649,11 +655,13 @@ END INTERFACE
 ! `InitiateVTKFile` calls this routine. You seldom need to call it.
 !
 ! @note
-! The routine raises an error and returns if `meshdataFormat` is missing
-! for a parallel type other than image data.
+! Parallel types other than image data need `meshdataFormat`.
+! Debug builds raise an error if it is missing. Release builds do not
+! check this.
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-15: checks `meshdataFormat` only in debug builds
 !   - 2026-12-15: writes 0 for `GhostLevel`
 !   - 2026-12-15: supports parallel image data and parallel poly data
 !   - 2026-12-15: writes `WholeExtent` without padding blanks
@@ -3630,9 +3638,11 @@ END INTERFACE
 !
 ! The tag holds the attributes `NumberOfPoints` and `NumberOfCells`.
 ! The data structure type of `obj` must be `VTK_UnstructuredGrid`.
-! For any other type the routine raises an error.
+! Debug builds raise an error for any other type. Release builds do not
+! check this.
 !
 ! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !   - 2026-12-15: writes the numbers without padding blanks
 !
 ! Examples
@@ -3664,9 +3674,11 @@ END INTERFACE
 ! The tag holds the attributes `NumberOfPoints`, `NumberOfVerts`,
 ! `NumberOfLines`, `NumberOfStrips` and `NumberOfPolys`.
 ! The data structure type of `obj` must be `VTK_PolyData`.
-! For any other type the routine raises an error.
+! Debug builds raise an error for any other type. Release builds do not
+! check this.
 !
 ! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !   - 2026-12-15: writes the numbers without padding blanks
 !
 ! Examples
@@ -3733,7 +3745,11 @@ END INTERFACE
 ! `Points` element.
 ! It holds one data array named `Points` with three components per point.
 !
-! For any other data structure type the routine raises an error.
+! For any other data structure type it writes nothing.
+! Debug builds raise an error in this case.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !
 ! Examples
 !
@@ -3769,7 +3785,11 @@ END INTERFACE
 ! `Points` element.
 ! It holds one data array named `Points` with three components per point.
 !
-! For any other data structure type the routine raises an error.
+! For any other data structure type it writes nothing.
+! Debug builds raise an error in this case.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !
 ! Examples
 !
@@ -3806,7 +3826,11 @@ END INTERFACE
 ! `Points` element.
 ! It holds one data array named `Points` with three components per point.
 !
-! For any other data structure type the routine raises an error.
+! For any other data structure type it writes nothing.
+! Debug builds raise an error in this case.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !
 ! Examples
 !
@@ -3839,7 +3863,11 @@ END INTERFACE
 ! `Points` element.
 ! It holds one data array named `Points` with three components per point.
 !
-! For any other data structure type the routine raises an error.
+! For any other data structure type it writes nothing.
+! Debug builds raise an error in this case.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !
 ! See also: [[VTKFile_WritePoints_3]]
 
@@ -3865,8 +3893,11 @@ END INTERFACE
 ! The arrays `x`, `y` and `z` hold the coordinates on a 3D grid of points.
 ! The data structure type of `obj` must be `VTK_StructuredGrid`,
 ! `VTK_UnstructuredGrid` or `VTK_PolyData`.
-! For any other type, including `VTK_RectilinearGrid`, the routine raises
-! an error.
+! For any other type, including `VTK_RectilinearGrid`, it writes nothing.
+! Debug builds raise an error in this case.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !
 ! See also: [[VTKFile_WritePoints_6]]
 
@@ -3896,8 +3927,11 @@ END INTERFACE
 ! The arrays `x`, `y` and `z` hold the coordinates on a 3D grid of points.
 ! The data structure type of `obj` must be `VTK_StructuredGrid`,
 ! `VTK_UnstructuredGrid` or `VTK_PolyData`.
-! For any other type, including `VTK_RectilinearGrid`, the routine raises
-! an error.
+! For any other type, including `VTK_RectilinearGrid`, it writes nothing.
+! Debug builds raise an error in this case.
+!
+! Changes:
+!   - 2026-12-15: checks the type only in debug builds
 !
 ! See also: [[VTKFile_WritePoints_5]]
 
