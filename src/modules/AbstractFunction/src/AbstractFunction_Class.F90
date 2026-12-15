@@ -111,7 +111,7 @@ CONTAINS
   PRIVATE
   PROCEDURE(func_EvalScalar1), DEFERRED, PUBLIC, PASS(Obj) :: EvalScalar
   !! Value of the function at a point, see `func_evalscalar1`
-  GENERIC, PUBLIC :: Eval => EvalScalar !!, EvalVector
+  GENERIC, PUBLIC :: Eval => EvalScalar
   !! Generic name of `EvalScalar`
   PROCEDURE(func_EvalGradient1), DEFERRED, PUBLIC, PASS(Obj) :: &
     & EvalGradient
@@ -174,33 +174,6 @@ ABSTRACT INTERFACE
     REAL(DFP) :: ans
     !! value of the function at `x`
   END FUNCTION func_evalscalar1
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                                      Eval
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-14
-! summary: Interface of the vector evaluation of a one-variable function
-!
-! This is the interface that a child of [[AbstractFunction1D_]] follows
-! to evaluate the function at several points.
-! The function returns one value for each entry of `x`.
-!
-! Returns:
-!   ans : REAL(DFP) - values of the function, `SIZE(ans) = SIZE(x)`
-
-ABSTRACT INTERFACE
-  RECURSIVE PURE FUNCTION func_evalvector1(obj, x) RESULT(ans)
-    IMPORT AbstractFunction1D_, DFP
-    CLASS(AbstractFunction1D_), INTENT(IN) :: obj
-    !! the function object
-    REAL(DFP), INTENT(IN) :: x(:)
-    !! the evaluation points
-    REAL(DFP) :: ans(SIZE(x))
-    !! value of the function at each point, same size as `x`
-  END FUNCTION func_evalvector1
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -313,7 +286,7 @@ CONTAINS
   PRIVATE
   PROCEDURE(func_Eval2), DEFERRED, PUBLIC, PASS(Obj) :: EvalScalar
   !! Value of the function at a point, see `func_Eval2`
-  GENERIC, PUBLIC :: Eval => EvalScalar !!, EvalVector
+  GENERIC, PUBLIC :: Eval => EvalScalar
   !! Generic name of `EvalScalar`
   PROCEDURE(func_EvalGradient2), DEFERRED, PUBLIC, PASS(Obj) :: &
     & EvalGradient
