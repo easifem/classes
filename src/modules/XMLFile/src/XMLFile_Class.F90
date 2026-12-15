@@ -164,15 +164,23 @@ END INTERFACE
 ! If `delete` is `.TRUE.`, it deletes the file from the disk instead.
 ! After the call, the object is no longer initiated.
 !
+! If the object is not initiated, the routine resets the settings too.
+! In this case it does not touch any file.
+!
 ! @warning
 ! Any value of `delete` other than `.TRUE.` keeps the file.
 ! With `delete` set to `.TRUE.`, you lose the file.
 ! @endwarning
 !
+! Changes:
+!   - 2026-12-15: resets `standalone` and `style_sheet` too
+!   - 2026-12-15: resets an object that is not initiated
+!
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/Deallocate_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/Deallocate_test_2.F90)
+! - [test 3](|classes|XMLFile/examples/Deallocate_test_3.F90)
 !
 ! See also: [[xmlFile_Close]], [[xmlFile_Delete]]
 
@@ -341,25 +349,26 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Prints the state and the content of the XML file object.
 !
-! If the object is not initiated, the routine prints that fact alone.
+! The first line holds `msg` and tells whether the object is initiated.
+! If it is not, the routine prints nothing else.
 ! Otherwise it prints the file name, the path, the access flags, the
 ! XML settings and the tag tree below `root`.
 !
-! @note
-! The argument `msg` is not printed at present.
-! @endnote
+! Changes:
+!   - 2026-12-15: prints `msg` at the start of the first line
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/Display_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/Display_test_2.F90)
+! - [test 3](|classes|XMLFile/examples/Display_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE xmlFile_Display(obj, msg, unitNo)
     CLASS(XMLFile_), INTENT(IN) :: obj
     !! the XML file object
     CHARACTER(*), INTENT(IN) :: msg
-    !! message; not used at present
+    !! text printed at the start of the first line
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
     !! unit number to print to; default is the screen
   END SUBROUTINE xmlFile_Display

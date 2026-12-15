@@ -57,9 +57,9 @@ END PROCEDURE xmlFile_Export
 
 MODULE PROCEDURE xmlFile_Display
   IF( obj%isInitiated ) THEN
-    CALL Display( "XMLFile is Initiated", unitNo=unitNo )
+    CALL Display(TRIM(msg)//" XMLFile is Initiated", unitNo=unitNo)
   ELSE
-    CALL Display( "XMLFile is not Initiated", unitNo=unitNo )
+    CALL Display(TRIM(msg)//" XMLFile is not Initiated", unitNo=unitNo)
     RETURN
   END IF
   !>

@@ -138,16 +138,18 @@ IF (obj%isInitiated) THEN
   ELSE
     CALL obj%CLOSE()
   END IF
-  !>
-  obj%isInitiated = .FALSE.
-  obj%newstat = .FALSE.
-  obj%fullname = ''
-  obj%unitno = -1
-  obj%overwriteStat = .FALSE.
-  obj%version = 1.0
-  obj%encoding = 'UTF-8'
-  CALL AbstractFileDeallocate(obj)
 END IF
+! The flags can be set before Initiate, so always reset the components
+obj%isInitiated = .FALSE.
+obj%newstat = .FALSE.
+obj%fullname = ''
+obj%unitno = -1
+obj%overwriteStat = .FALSE.
+obj%version = 1.0_DFP
+obj%encoding = 'UTF-8'
+obj%standalone = .FALSE.
+obj%style_sheet = ''
+CALL AbstractFileDeallocate(obj)
 END PROCEDURE xmlFile_Deallocate
 
 !----------------------------------------------------------------------------
