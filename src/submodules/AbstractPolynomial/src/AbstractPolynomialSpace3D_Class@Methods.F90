@@ -16,8 +16,14 @@
 !
 
 SUBMODULE(AbstractPolynomialSpace3D_Class) Methods
-USE BaseMethod
+USE Display_Method, ONLY: Display
+USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractPolynomialSpace3D_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -25,8 +31,23 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Deallocate
-obj%n = 0
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+obj%n = 0_I4B
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Deallocate
+
 !----------------------------------------------------------------------------
 !                                                                SetParam
 !----------------------------------------------------------------------------
@@ -48,8 +69,22 @@ END PROCEDURE func_GetParam
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Display
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Display()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Display(msg, unitno=unitno)
 CALL Display(obj%n, "order=", unitno=unitno)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Display
 
 END SUBMODULE Methods

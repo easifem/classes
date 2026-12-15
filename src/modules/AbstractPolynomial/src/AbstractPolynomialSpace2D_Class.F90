@@ -21,9 +21,7 @@
 ! summary: Abstract type for a two-dimensional space of polynomials.
 
 MODULE AbstractPolynomialSpace2D_Class
-USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractBasis_Class
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
 
@@ -49,7 +47,7 @@ CONTAINS
   !! resets the order to zero
   PROCEDURE, PUBLIC, PASS(obj) :: Display => func_Display
   !! prints the order of the space
-  PROCEDURE, PUBLIC, PASS(obj) :: setParam => func_setParam
+  PROCEDURE, PUBLIC, PASS(obj) :: SetParam => func_SetParam
   !! sets the order of the space
   PROCEDURE, PUBLIC, PASS(obj) :: GetParam => func_GetParam
   !! gets the order of the space
@@ -74,7 +72,7 @@ END TYPE AbstractPolynomialSpace2DPointer_
 PUBLIC :: AbstractPolynomialSpace2DPointer_
 
 !----------------------------------------------------------------------------
-!                                            Deallocate@ConstructorMethods
+!                                                         Deallocate@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -133,7 +131,7 @@ END INTERFACE AbstractPolynomialSpace2DDisplay
 PUBLIC :: AbstractPolynomialSpace2DDisplay
 
 !----------------------------------------------------------------------------
-!                                                       setParam@SetMethods
+!                                                           SetParam@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -171,7 +169,7 @@ END INTERFACE
 !
 ! - [test 2](|classes|AbstractPolynomial/examples/GetParam_test_2.F90)
 !
-! See also: [[AbstractPolynomialSpace2D_:setParam]]
+! See also: [[AbstractPolynomialSpace2D_:SetParam]]
 
 INTERFACE
   MODULE PURE SUBROUTINE func_GetParam(obj, n)

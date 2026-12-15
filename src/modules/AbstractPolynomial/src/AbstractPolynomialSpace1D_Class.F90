@@ -21,9 +21,7 @@
 ! summary: Abstract type for a one-dimensional space of polynomials.
 
 MODULE AbstractPolynomialSpace1D_Class
-USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractBasis_Class
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
 
@@ -45,7 +43,7 @@ TYPE, ABSTRACT :: AbstractPolynomialSpace1D_
   !! order of the space; default 0
 CONTAINS
   PRIVATE
-  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_Deallocate
+  PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => func_Deallocate
   !! resets the order to zero
   PROCEDURE, PUBLIC, PASS(obj) :: Display => func_Display
   !! prints the order of the space
