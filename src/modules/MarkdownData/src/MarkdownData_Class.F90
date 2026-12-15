@@ -21,8 +21,9 @@
 !          with markdown data
 
 MODULE MarkdownData_Class
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT  ! used by errors.F90 in the submodules
 USE String_Class, ONLY: String
-USE GlobalData, ONLY: I4B, DFP, LGT
 IMPLICIT NONE
 
 PRIVATE
@@ -64,22 +65,6 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Copy => obj_Copy
   !! Copies another `MarkdownData_` into this one
 END TYPE MarkdownData_
-
-!----------------------------------------------------------------------------
-!                                                       MarkdownDataPointer_
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-02-03
-! summary: Holds a pointer to a `MarkdownData_` object
-!
-! Use this type to build arrays of pointers to `MarkdownData_` objects.
-! By default, the pointer points to nothing.
-
-TYPE :: MarkdownDataPointer_
-  TYPE(MarkdownData_), POINTER :: ptr => NULL()
-  !! pointer to a `MarkdownData_` object
-END TYPE MarkdownDataPointer_
 
 !----------------------------------------------------------------------------
 !                                                          Display@IOMethods
