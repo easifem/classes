@@ -353,6 +353,7 @@ SUBROUTINE ResetState(obj)
   obj%isMeshWritten = math%no
   obj%isStepOpen = math%no
   obj%isSkipped = math%no
+  obj%stepTime = 0.0_DFP
   obj%stepCounter = 0
   obj%nSteps = 0
   obj%nPoints = 0

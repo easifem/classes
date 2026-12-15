@@ -116,8 +116,6 @@ MODULE PROCEDURE obj_BeginTimeStep
 CHARACTER(*), PARAMETER :: myName = "obj_BeginTimeStep()"
 #endif
 
-REAL(DFP) :: times(1)
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
@@ -148,10 +146,9 @@ obj%stepCounter = obj%stepCounter + 1
 obj%isStepOpen = math%yes
 obj%isSkipped = MOD(obj%stepCounter - 1, obj%frequency) .NE. 0
 
-IF (.NOT. obj%isSkipped) THEN
-  times(1) = time
-  CALL obj%Append(_STEPS_//"Values", times)
-END IF
+! EndTimeStep writes the time, so that a step which is not finished leaves
+! nothing in the Steps group
+obj%stepTime = time
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -220,7 +217,8 @@ CALL AssertError1(obj%isMeshWritten, myName, &
 
 obj%nSteps = obj%nSteps + 1
 
-! Geometry of the step
+! Time and geometry of the step
+CALL obj%Append(_STEPS_//"Values", [obj%stepTime])
 CALL obj%Append(_STEPS_//"PartOffsets", [obj%partOffset])
 CALL obj%Append(_STEPS_//"NumberOfParts", [1_I4B])
 CALL obj%Append(_STEPS_//"PointOffsets", [obj%pointOffset])

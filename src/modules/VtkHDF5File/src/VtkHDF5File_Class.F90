@@ -255,6 +255,8 @@ TYPE, EXTENDS(HDF5File_) :: VtkHDF5File_
   !! true after `BeginTimeStep` and before `EndTimeStep`
   LOGICAL(LGT) :: isSkipped = math%no
   !! true if `frequency` skips the current step
+  REAL(DFP) :: stepTime = 0.0_DFP
+  !! time of the current step. `EndTimeStep` writes it in the file.
   INTEGER(I4B) :: frequency = 1
   !! write every frequency steps
   INTEGER(I4B) :: stepCounter = 0
@@ -786,7 +788,10 @@ END INTERFACE
 ! 1. The step counter increases by one.
 ! 2. If `MOD(counter - 1, frequency)` is not zero, the step is skipped.
 !    The write methods then do nothing until `EndTimeStep`.
-! 3. Otherwise, `time` is appended to the dataset `Steps/Values`.
+! 3. Otherwise, the routine keeps `time` in `obj`. `EndTimeStep` writes it.
+!
+! If the file is closed before `EndTimeStep`, the file does not contain
+! the step. The completed steps remain readable.
 !
 ! The routine does nothing if the file is not initiated or is not
 ! transient.
@@ -797,12 +802,14 @@ END INTERFACE
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-15: `EndTimeStep` writes the time in `Steps/Values`
 !   - 2026-10-28: example uses WriteUnstructuredGrid
 !
 ! Examples
 !
 ! - [test 1](|classes|VtkHDF5File/examples/BeginTimeStep_test_1.F90)
 ! - [test 2](|classes|VtkHDF5File/examples/BeginTimeStep_test_2.F90)
+! - [test 3](|classes|VtkHDF5File/examples/BeginTimeStep_test_3.F90)
 !
 ! See also: [[obj_EndTimeStep]], [[obj_IsOutputStep]]
 
@@ -811,7 +818,7 @@ INTERFACE
     CLASS(VtkHDF5File_), INTENT(INOUT) :: obj
     !! VTKHDF file
     REAL(DFP), INTENT(IN) :: time
-    !! time value of the step, appended to `Steps/Values`
+    !! time value of the step
   END SUBROUTINE obj_BeginTimeStep
 END INTERFACE
 
@@ -824,8 +831,9 @@ END INTERFACE
 ! summary: Finish a time step
 !
 ! Closes the step opened by [[obj_BeginTimeStep]].
-! It appends the offsets of the current grid and of all data arrays
-! to the `Steps` group, then updates the `NSteps` attribute.
+! It appends the time of the step to the dataset `Steps/Values`.
+! It also appends the offsets of the current grid and of all data arrays
+! to the `Steps` group. At the end, it updates the `NSteps` attribute.
 ! You can therefore read the file after each call.
 !
 ! A data array not written in the step refers to its latest data.
@@ -844,7 +852,8 @@ END INTERFACE
 ! @endwarning
 !
 ! Changes:
-!   - 2026-12-15: debug check of the size of point and cell data
+!   - 2026-12-15: the routine writes the time of the step; debug check of
+!     the size of point and cell data
 !
 ! Examples
 !
