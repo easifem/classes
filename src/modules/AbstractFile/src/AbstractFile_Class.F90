@@ -41,13 +41,12 @@
 
 MODULE AbstractFile_Class
 USE ExceptionHandler_Class, ONLY: e
+! I4B is used by errors.F90, which the submodules include
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE String_Class, ONLY: String
 IMPLICIT NONE
 PRIVATE
-
-INTEGER(I4B), PARAMETER :: maxStrLen = 256
 
 PUBLIC :: AbstractFile_
 PUBLIC :: AbstractFilePointer_
@@ -65,9 +64,7 @@ PUBLIC :: AbstractFileDeallocate
 ! `ext`. The extension starts with a dot, for example `.txt`. The
 ! extended type decides how the parts form the full name. For
 ! example, [[FortranFile_]] uses `path // fileName // ext`. There the
-! path ends with the directory separator, for example `./`. The
-! components `pathlen`, `fnamelen`, and `extlen` hold the lengths of
-! the parts without trailing blanks.
+! path ends with the directory separator, for example `./`.
 !
 ! Four logical components hold the state of the file.
 ! `openstat` is true if the file is open.
@@ -77,7 +74,8 @@ PUBLIC :: AbstractFileDeallocate
 !
 ! In a debug build, some Set methods raise an error for an open file.
 ! These are the methods for the path, name, extension, read status,
-! and write status.
+! and write status. The method for the end of file status raises an
+! error for a closed file.
 !
 ! The type has no initialization method of its own. Extended types
 ! set the components with the Set methods, often in `Initiate`.
@@ -88,15 +86,10 @@ PUBLIC :: AbstractFileDeallocate
 !
 ! Changes:
 !   - 2026-10-27: renamed the procedures to the `obj_` prefix
+!   - 2026-12-15: removed the unused length components
 
 TYPE, ABSTRACT :: AbstractFile_
   PRIVATE
-  INTEGER(I4B) :: pathlen = 0
-  !! length of the path of the file
-  INTEGER(I4B) :: fnamelen = 0
-  !! length of the file name (without extension)
-  INTEGER(I4B) :: extlen = 0
-  !! length of the file name extension
   TYPE(String) :: path
   !! path of the file, the directory part of the full name
   TYPE(String) :: fileName
@@ -199,8 +192,7 @@ END TYPE AbstractFilePointer_
 ! Resets `obj` to its empty state.
 !
 ! 1. The path, name, and extension become empty strings.
-! 2. Their stored lengths become zero.
-! 3. The open, end of file, read, and write statuses become false.
+! 2. The open, end of file, read, and write statuses become false.
 !
 ! The file is not closed or deleted. The argument `Delete` is not
 ! used here.
@@ -236,7 +228,7 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Set the path of the file
 !
-! Stores the path `path` and its length without trailing blanks.
+! Stores the path `path`.
 !
 ! The extended type decides how the path forms the full name. For
 ! example, [[FortranFile_]] uses `path // fileName // ext`. There the
@@ -272,8 +264,8 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Set the name of the file (without extension)
 !
-! Stores the file name `fileName` and its length without trailing
-! blanks. The name holds neither the path nor the extension.
+! Stores the file name `fileName`.
+! The name holds neither the path nor the extension.
 !
 ! In a debug build, the routine raises an error if the file is open.
 !
@@ -303,7 +295,7 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Set the extension of the file
 !
-! Stores the extension `ext` and its length without trailing blanks.
+! Stores the extension `ext`.
 ! The extension includes the dot, for example `.txt`.
 !
 ! In a debug build, the routine raises an error if the file is open.
@@ -338,14 +330,18 @@ END INTERFACE
 ! Sets the end of file status of `obj` to `STAT`.
 ! The file itself is not changed.
 !
+! Open the file before you call this routine. In a debug build, the
+! routine raises an error if the file is not open.
+!
 ! Changes:
 !   - 2026-10-27: renamed the procedures to the `obj_` prefix
+!   - 2026-12-15: debug builds raise an error for a closed file
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractFile/examples/SetEOFStat_test_1.F90)
 !
-! See also: [[obj_IsEOF]]
+! See also: [[obj_IsEOF]], [[obj_IsOpen]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetEOFStat(obj, STAT)
