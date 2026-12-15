@@ -251,7 +251,6 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
   CHARACTER( LEN = * ), PARAMETER :: myName='xmlFile_parseXMLDeclaration'
   INTEGER( I4B ), PARAMETER :: maxbuf=512
   CHARACTER( LEN=1 ) :: tmpChar
-  CHARACTER( LEN=7 ) :: fencoding,curEncoding
   CHARACTER( LEN=maxbuf ) :: ioBuffer
   LOGICAL( LGT ) :: lread
   INTEGER( I4B ) :: i,ierr,ibuf,nattr
@@ -259,7 +258,6 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
   TYPE( String ) :: tagStr,firstTag,fname
   TYPE( String ), ALLOCATABLE :: anames(:), avalues(:)
   !> main program
-  fencoding='DEFAULT'
   !Rewind the file
   REWIND(obj%unitNo)
   !Get the first tag.
@@ -347,7 +345,6 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
               !check if this module can process the encoding
               IF(avalues(i) .EQ. 'UTF-8' .OR. avalues(i) .EQ. 'utf-8') THEN
                 obj%encoding='UTF-8'
-                fencoding='UTF-8'
               ELSE IF(avalues(i) .EQ. 'US-ASCII' &
                 & .OR. avalues(i) .EQ. 'us-ascii') THEN
                 obj%encoding='US-ASCII'
@@ -355,13 +352,6 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
                 CALL e%raiseError(modName//'::'//myName//" - "// &
                   & ' - File encoding "'//avalues(i)%TRIM()//'" is not &
                   & supported!')
-              END IF
-              !Re-open file if it was not opened with the matching encoding
-              INQUIRE(UNIT=obj%unitNo,ENCODING=curEncoding)
-              IF(fencoding .NE. curEncoding) THEN
-                ! Not obj%Close: subclasses write their end tags there
-                CALL xmlFile_Close(obj)
-                CALL obj%open()
               END IF
             ELSE IF(anames(i) .EQ. 'standalone') THEN
               IF(avalues(i) .EQ. 'yes') THEN

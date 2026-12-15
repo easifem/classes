@@ -222,10 +222,12 @@ ELSE IF (.NOT. obj%isRead() .AND. obj%isWrite()) THEN
 ELSE IF (obj%isRead() .AND. obj%isWrite()) THEN
   actionvar = 'READWRITE'
 END IF
+! obj%encoding is the name in the XML declaration. It can be US-ASCII,
+! which ENCODING= does not accept. ASCII is a subset of UTF-8.
 OPEN ( &
   & NEWUNIT=obj%unitNo, FILE=TRIM(obj%fullname%chars()), &
   & STATUS=statusvar, ACCESS=accessvar, &
-  & FORM=formvar, ACTION=actionvar, ENCODING=obj%encoding, &
+  & FORM=formvar, ACTION=actionvar, ENCODING='UTF-8', &
   & IOSTAT=ierr)
 !
 IF (ierr == 0) THEN

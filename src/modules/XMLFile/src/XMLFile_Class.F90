@@ -62,7 +62,7 @@ TYPE, EXTENDS(AbstractFile_) :: XMLFile_
   REAL(DFP) :: version = 1.0_DFP
     !! The XML version
   CHARACTER(32) :: encoding = 'UTF-8'
-    !! The XML file encoding
+    !! The encoding name in the XML declaration: `UTF-8` or `US-ASCII`
   TYPE(String) :: style_sheet
     !! Link to the XSL style sheet; written by `Export` when not empty
   LOGICAL(LGT) :: standalone = .FALSE.
@@ -218,8 +218,8 @@ END INTERFACE
 ! Call `Initiate` first. The routine raises an error if you did not,
 ! or if the file is already open.
 !
-! The routine opens a sequential, formatted file. The access follows
-! the mode given to `Initiate`.
+! The routine opens a sequential, formatted file with `UTF-8` encoding.
+! The access follows the mode given to `Initiate`.
 !
 ! 1. If the file is not new, it must exist.
 ! 2. If the file is new and may be overwritten, the routine creates it
@@ -439,14 +439,18 @@ END INTERFACE
 ! - An attribute is unknown, or the number of attributes is wrong.
 !
 ! @note
-! The file must be open. Suppose the encoding in the declaration differs
-! from the encoding of the open file. Then the routine closes the file
-! and opens it again.
+! The file must be open, and it stays open. [[xmlFile_Open]] reads every
+! file as `UTF-8`. This also works for `US-ASCII`, which is a subset of
+! `UTF-8`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: accepts `US-ASCII` files and never reopens the file
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/ParseXMLDeclaration_test_1.F90)
+! - [test 2](|classes|XMLFile/examples/ParseXMLDeclaration_test_2.F90)
 !
 ! See also: [[xmlFile_Import]], [[xmlFile_Export]]
 
