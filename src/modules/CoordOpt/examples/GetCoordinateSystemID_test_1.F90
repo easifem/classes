@@ -49,14 +49,15 @@ END BLOCK
 
 ! Test 3: name of an id maps back to the same id
 BLOCK
-  INTEGER(I4B) :: ids(9), ii
+  INTEGER(I4B) :: ids(10), ii
   TYPE(String) :: astr
   LOGICAL :: isok
 
   ids = [TypeCoordOpt%oneD_H, TypeCoordOpt%oneD_V, TypeCoordOpt%twoD, &
          TypeCoordOpt%twoD_Axisym, TypeCoordOpt%planeStress, &
          TypeCoordOpt%planeStrain, TypeCoordOpt%threeD, &
-         TypeCoordOpt%cylinderical, TypeCoordOpt%spherical]
+         TypeCoordOpt%cartesian, TypeCoordOpt%cylinderical, &
+         TypeCoordOpt%spherical]
 
   isok = .TRUE.
   DO ii = 1, SIZE(ids)

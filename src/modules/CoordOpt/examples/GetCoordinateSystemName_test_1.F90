@@ -53,6 +53,17 @@ BLOCK
           "GetCoordinateSystemName: spherical")
 END BLOCK
 
+! Test 3: Cartesian option, and the default name for an unknown id
+BLOCK
+  astr = GetCoordinateSystemName(TypeCoordOpt%cartesian)
+  CALL OK(astr%chars() .EQ. "CARTESIAN", &
+          "GetCoordinateSystemName: cartesian")
+
+  astr = GetCoordinateSystemName(-1)
+  CALL OK(astr%chars() .EQ. TypeCoordOpt%default_char, &
+          "GetCoordinateSystemName: unknown id gives default")
+END BLOCK
+
 astr = ""
 
 END PROGRAM main
