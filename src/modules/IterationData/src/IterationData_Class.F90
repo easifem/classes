@@ -174,13 +174,19 @@ END TYPE IterationDataPointer_
 ! An argument you leave out gets its default from `TypeIterationData`.
 ! It also sets `isInit` to true.
 !
+! If `storeHistory` is true, it allocates `residualHistory` and
+! `solutionHistory` with bounds `0:maxIter`.
+!
 ! Changes:
 !   - 2026-12-15: Omitted arguments get the defaults of the type, not zero
+!   - 2026-12-15: Added optional arguments `storeHistory` and `name`
 !
 ! Examples
 !
 ! - [test 1](|classes|IterationData/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|IterationData/examples/Initiate_test_2.F90)
+! - [test 3](|classes|IterationData/examples/Initiate_test_3.F90)
+!   with the error history
 !
 ! See also: [[IterationData_:Deallocate]]
 
@@ -190,7 +196,7 @@ INTERFACE
     residualRelTolerance, residualAbsTolerance, solutionError0, &
     solutionError, solutionRelTolerance, solutionAbsTolerance, &
     convergenceType, convergenceIn, normType, converged, &
-    timeAtStart, timeAtEnd)
+    timeAtStart, timeAtEnd, storeHistory, name)
     CLASS(IterationData_), INTENT(INOUT) :: obj
     !! iteration data to initiate
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: maxIter
@@ -226,6 +232,10 @@ INTERFACE
     !! starting time; default 0
     REAL(DFP), OPTIONAL, INTENT(IN) :: timeAtEnd
     !! end time; default 0
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: storeHistory
+    !! if true, store the error of each iteration; default `.FALSE.`
+    CHARACTER(*), OPTIONAL, INTENT(IN) :: name
+    !! name of the iteration scheme; default is an empty string
   END SUBROUTINE obj_Initiate
 END INTERFACE
 

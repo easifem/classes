@@ -65,6 +65,13 @@ IF (PRESENT(normType)) obj%normType = normType
 IF (PRESENT(converged)) obj%converged = converged
 IF (PRESENT(timeAtStart)) obj%timeAtStart = timeAtStart
 IF (PRESENT(timeAtEnd)) obj%timeAtEnd = timeAtEnd
+IF (PRESENT(storeHistory)) obj%storeHistory = storeHistory
+IF (PRESENT(name)) obj%name = name
+
+IF (obj%storeHistory) THEN
+  ALLOCATE (obj%residualHistory(0:obj%maxIter))
+  ALLOCATE (obj%solutionHistory(0:obj%maxIter))
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
