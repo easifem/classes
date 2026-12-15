@@ -256,6 +256,8 @@ END PROCEDURE VTKFile_WriteStartTag
 
 MODULE PROCEDURE VTKFile_WriteEndTag
 TYPE(XMLTag_) :: tag
+! WriteStartTag added 2 after it wrote the start tag
+obj%indent = MAX(obj%indent - 2_I4B, 0_I4B)
 CALL tag%set(name=name, indent=obj%indent)
 CALL tag%WRITE(unitNo=obj%unitNo, isIndented=.TRUE., endRecord=CHAR_LF, &
   & onlyEnd=.TRUE.)

@@ -689,6 +689,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WriteStartTag_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/WriteStartTag_test_2.F90)
+!   checks the indent
 !
 ! See also: [[VTKFile_WriteEndTag]]
 
@@ -714,12 +716,17 @@ END INTERFACE
 ! date: 2021-09-13
 ! summary: Writes the end tag of an XML element.
 !
-! Writes the end tag at the current indent.
-! Call it after the matching `WriteStartTag`.
+! Decreases the indent by 2. Then it writes the end tag, which lines up
+! with its start tag. Call it after the matching `WriteStartTag`.
+!
+! Changes:
+!   - 2026-12-15: decreases the indent
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKFile/examples/WriteStartTag_test_1.F90)
+! - [test 2](|classes|VTKFile/examples/WriteStartTag_test_2.F90)
+!   checks the indent
 !
 ! See also: [[VTKFile_WriteStartTag]]
 
