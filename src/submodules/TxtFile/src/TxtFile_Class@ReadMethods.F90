@@ -179,6 +179,7 @@ MODULE PROCEDURE txt_Read_boolean
 CHARACTER(*), PARAMETER :: myName = "txt_Read_boolean"
 LOGICAL(LGT) :: val_kind
 #include "./include/Read_Scalar.F90"
+IF (PRESENT(iostat)) iostat = ioerr
 END PROCEDURE txt_Read_boolean
 
 !----------------------------------------------------------------------------
@@ -189,6 +190,7 @@ MODULE PROCEDURE txt_Read_Int8
 CHARACTER(*), PARAMETER :: myName = "txt_Read_Int8"
 INTEGER(INT8) :: val_kind
 #include "./include/Read_Scalar.F90"
+IF (PRESENT(iostat)) iostat = ioerr
 END PROCEDURE txt_Read_Int8
 
 !----------------------------------------------------------------------------
@@ -199,6 +201,7 @@ MODULE PROCEDURE txt_Read_Int16
 CHARACTER(*), PARAMETER :: myName = "txt_Read_Int16"
 INTEGER(INT16) :: val_kind
 #include "./include/Read_Scalar.F90"
+IF (PRESENT(iostat)) iostat = ioerr
 END PROCEDURE txt_Read_Int16
 
 !----------------------------------------------------------------------------
@@ -209,6 +212,7 @@ MODULE PROCEDURE txt_Read_Int32
 CHARACTER(*), PARAMETER :: myName = "txt_Read_Int32"
 INTEGER(INT32) :: val_kind
 #include "./include/Read_Scalar.F90"
+iostat = ioerr
 END PROCEDURE txt_Read_Int32
 
 !----------------------------------------------------------------------------
@@ -219,6 +223,7 @@ MODULE PROCEDURE txt_Read_Int64
 CHARACTER(*), PARAMETER :: myName = "txt_Read_Int64"
 INTEGER(INT64) :: val_kind
 #include "./include/Read_Scalar.F90"
+iostat = ioerr
 END PROCEDURE txt_Read_Int64
 
 !----------------------------------------------------------------------------
@@ -229,6 +234,7 @@ MODULE PROCEDURE txt_Read_Real32
 CHARACTER(*), PARAMETER :: myName = "txt_Read_Real32"
 REAL(REAL32) :: val_kind
 #include "./include/Read_Scalar.F90"
+IF (PRESENT(iostat)) iostat = ioerr
 END PROCEDURE txt_Read_Real32
 
 !----------------------------------------------------------------------------
@@ -239,6 +245,7 @@ MODULE PROCEDURE txt_Read_Real64
 CHARACTER(*), PARAMETER :: myName = "txt_Read_Real64"
 REAL(REAL64) :: val_kind
 #include "./include/Read_Scalar.F90"
+IF (PRESENT(iostat)) iostat = ioerr
 END PROCEDURE txt_Read_Real64
 
 !----------------------------------------------------------------------------

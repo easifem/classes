@@ -90,7 +90,7 @@ CALL obj%DEALLOCATE()
 ! Test 5: read a scalar after a comment line and a blank line
 BLOCK
   CHARACTER(*), PARAMETER :: fname = "./Read_test_6_out.txt"
-  INTEGER(I4B) :: ival, unitno
+  INTEGER(I4B) :: ival, unitno, iostat
 
   OPEN (NEWUNIT=unitno, FILE=fname, STATUS="REPLACE", ACTION="WRITE")
   WRITE (unitno, "(A)") "# one value"
@@ -102,7 +102,7 @@ BLOCK
   CALL obj%OPEN()
 
   ival = 0
-  CALL obj%READ(val=ival)
+  CALL obj%READ(val=ival, iostat=iostat)
   CALL OK(ival .EQ. 42, "Read (scalar): 42")
 
   CALL obj%DEALLOCATE(delete=math%yes)

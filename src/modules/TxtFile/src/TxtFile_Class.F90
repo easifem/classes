@@ -881,7 +881,8 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
+! - [test 5](|classes|TxtFile/examples/Read_test_5.F90)
+!   without `iostat`
 !
 ! See also: [[txt_Read_Int8]], [[txt_Read_Int32]], [[txt_Read_Line]]
 
@@ -923,6 +924,12 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
+! @note
+! `iostat` is not optional here. Child types extend the generic `Read`
+! with a routine that takes one optional integer. The two routines would
+! be ambiguous.
+! @endnote
+!
 ! Changes:
 !
 ! - 2026-12-15: removed the unused argument `separator`
@@ -931,8 +938,6 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|TxtFile/examples/Read_test_1.F90)
-! - [test 5](|classes|TxtFile/examples/Read_test_5.F90)
-!   without `iostat`
 ! - [test 6](|classes|TxtFile/examples/Read_test_6.F90)
 !   with default options
 !
@@ -946,8 +951,8 @@ INTERFACE
     !! the text file object
     INTEGER(INT32), INTENT(INOUT) :: val
     !! the value from the file
-    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
-    !! I/O status code of the last line read
+    INTEGER(I4B), INTENT(OUT) :: iostat
+    !! I/O status code of the last line read, not optional
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment
@@ -976,6 +981,11 @@ END INTERFACE
 ! rewind it. If the file has no valid record left, `val` keeps its
 ! value.
 !
+! @note
+! `iostat` is not optional here, for the reason given in
+! [[txt_Read_Int32]].
+! @endnote
+!
 ! Changes:
 !
 ! - 2026-12-15: removed the unused argument `separator`
@@ -995,8 +1005,8 @@ INTERFACE
     !! the text file object
     INTEGER(INT64), INTENT(INOUT) :: val
     !! the value from the file
-    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: iostat
-    !! I/O status code of the last line read
+    INTEGER(I4B), INTENT(OUT) :: iostat
+    !! I/O status code of the last line read, not optional
     CHARACTER(LEN=*), OPTIONAL, INTENT(OUT) :: iomsg
     !! the I/O message, set if `iostat` is not zero
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: ignoreComment

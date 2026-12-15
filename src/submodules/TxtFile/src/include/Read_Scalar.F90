@@ -59,4 +59,5 @@ IF (ioerr .GT. 0) THEN
 END IF
 #endif
 
-IF (PRESENT(iostat)) iostat = ioerr
+! The caller sets iostat from ioerr, because iostat is not optional in
+! every scalar reader

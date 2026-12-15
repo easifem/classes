@@ -2,15 +2,15 @@
 ! date: 2026-12-15
 ! summary: Read scalar values without the iostat argument
 !
-! The argument iostat of the generic Read is optional for every
-! scalar type. `TxtFile_data_3.txt` has a comment line, then 42,
-! 2.5, true and a line of text.
+! The argument iostat of the generic Read is optional for scalars,
+! except for INT32 and INT64. `TxtFile_data_3.txt` has a comment line,
+! then 42, 2.5, true and a line of text.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
-USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: INT16
 USE GlobalData, ONLY: LGT
 USE Test_Method, ONLY: OK
 USE TxtFile_Class, ONLY: TxtFile_
@@ -26,11 +26,11 @@ CALL obj%OPEN()
 
 ! Test 1: read an integer
 BLOCK
-  INTEGER(I4B) :: ival
+  INTEGER(INT16) :: ival
 
-  ival = 0
+  ival = 0_INT16
   CALL obj%READ(val=ival, ignoreComment=math%yes)
-  CALL OK(ival .EQ. 42, "Read (INTEGER scalar, no iostat): 42")
+  CALL OK(ival .EQ. 42_INT16, "Read (INT16 scalar, no iostat): 42")
 END BLOCK
 
 ! Test 2: read a real number
