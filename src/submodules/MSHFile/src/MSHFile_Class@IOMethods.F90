@@ -143,7 +143,7 @@ SUBROUTINE ExportMeshFormat(obj, hdf5, dSetname)
   CALL hdf5%WRITE(dSetname=dSetname%chars()//"/minorVersion", &
     & vals=obj%FORMAT%getMinorVersion())
   CALL hdf5%WRITE(dSetname=dSetname%chars()//"/engine", &
-    & vals=string("GMSH 4.1 0 8"))
+                  vals=string("GMSH "//TRIM(obj%FORMAT%getMeshFormat())))
 END SUBROUTINE ExportMeshFormat
 
 !----------------------------------------------------------------------------

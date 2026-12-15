@@ -178,6 +178,10 @@ END INTERFACE DEALLOCATE
 !    entity;
 ! 5. the node coordinates, `nodeCoord`, and the map `local_nptrs`.
 !
+! The mesh format has the datasets `version`, `majorVersion`,
+! `minorVersion` and `engine`. The value of `engine` is `GMSH` and the
+! format line of the mesh file, for example `GMSH 4.1 0 8`.
+!
 ! @note
 ! `NSD` is the highest dimension that has entities. It is 2 for a surface
 ! mesh in 3D space. `nodeCoord` always has three rows. [[AbstractDomain_]]
@@ -189,9 +193,14 @@ END INTERFACE DEALLOCATE
 !
 ! Call it as `obj%Export(hdf5=hdf5, group=group)`.
 !
+! Changes:
+!   - 2026-12-15: Writes the format of the mesh file to `engine`
+!
 ! Examples
 !
 ! - [test 1](|classes|MSHFile/examples/Export_test_1.F90)
+! - [test 3](|classes|MSHFile/examples/Export_test_3.F90)
+!   with the mesh format in `engine`
 !
 ! See also: [[MSHFile_:Export_txtfile]]
 
