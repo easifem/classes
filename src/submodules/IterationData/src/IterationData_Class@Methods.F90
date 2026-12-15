@@ -20,7 +20,7 @@ USE Display_Method, ONLY: Display
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "obj_Initiate()"
+CHARACTER(*), PARAMETER :: modName = "IterationData_Class@Methods.F90"
 #endif
 
 CONTAINS
@@ -65,6 +65,13 @@ IF (PRESENT(normType)) obj%normType = normType
 IF (PRESENT(converged)) obj%converged = converged
 IF (PRESENT(timeAtStart)) obj%timeAtStart = timeAtStart
 IF (PRESENT(timeAtEnd)) obj%timeAtEnd = timeAtEnd
+IF (PRESENT(storeHistory)) obj%storeHistory = storeHistory
+IF (PRESENT(name)) obj%name = name
+
+IF (obj%storeHistory) THEN
+  ALLOCATE (obj%residualHistory(0:obj%maxIter))
+  ALLOCATE (obj%solutionHistory(0:obj%maxIter))
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -88,23 +95,25 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-obj%isInit = math%no
-obj%maxIter = 0
-obj%iterationNumber = 0
-obj%residualError = 0.0
-obj%residualError0 = 0.0
-obj%solutionError = 0.0
-obj%solutionError0 = 0.0
-obj%solutionRelTolerance = 1.0E-5_DFP
-obj%solutionAbsTolerance = 1.0E-5_DFP
-obj%residualRelTolerance = 1.0E-5_DFP
-obj%residualAbsTolerance = 1.0E-5_DFP
-obj%convergenceType = 0
-obj%convergenceIn = 0
-obj%normType = 0
-obj%converged = math%no
-obj%timeAtStart = 0.0
-obj%timeAtEnd = 0.0
+obj%isInit = TypeIterationData%isInit
+obj%converged = TypeIterationData%converged
+obj%storeHistory = TypeIterationData%storeHistory
+obj%maxIter = TypeIterationData%maxIter
+obj%iterationNumber = TypeIterationData%iterationNumber
+obj%convergenceType = TypeIterationData%convergenceType
+obj%convergenceIn = TypeIterationData%convergenceIn
+obj%normType = TypeIterationData%normType
+obj%residualError0 = TypeIterationData%residualError0
+obj%residualError = TypeIterationData%residualError
+obj%residualRelTolerance = TypeIterationData%residualRelTolerance
+obj%residualAbsTolerance = TypeIterationData%residualAbsTolerance
+obj%solutionError0 = TypeIterationData%solutionError0
+obj%solutionError = TypeIterationData%solutionError
+obj%solutionRelTolerance = TypeIterationData%solutionRelTolerance
+obj%solutionAbsTolerance = TypeIterationData%solutionAbsTolerance
+obj%timeAtStart = TypeIterationData%timeAtStart
+obj%timeAtEnd = TypeIterationData%timeAtEnd
+obj%name = ""
 
 isok = ALLOCATED(obj%residualHistory)
 IF (isok) DEALLOCATE (obj%residualHistory)
@@ -136,6 +145,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL Display(msg, unitNo=unitNo)
 
+CALL Display(obj%name%Chars(), 'name: ', unitNo=unitNo)
 CALL Display(obj%isInit, 'isInit: ', unitNo=unitNo)
 CALL Display(obj%converged, 'converged: ', unitNo=unitNo)
 CALL Display(obj%storeHistory, 'storeHistory: ', unitNo=unitNo)
@@ -389,6 +399,7 @@ END PROCEDURE obj_SetResidualError0
 MODULE PROCEDURE obj_SetResidualError
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetResidualError()"
+LOGICAL(LGT) :: isok
 #endif
 
 #ifdef DEBUG_VER
@@ -397,6 +408,22 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 obj%residualError = VALUE
+
+#ifdef DEBUG_VER
+IF (obj%storeHistory) THEN
+  isok = IsInHistory(obj%residualHistory, obj%iterationNumber)
+  CALL AssertError1(isok, myName, &
+                    "residualHistory is not allocated, or "// &
+                    "iterationNumber is out of its bounds")
+
+  IF (.NOT. isok) THEN
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+    RETURN
+  END IF
+END IF
+#endif
+
 IF (obj%storeHistory) obj%residualHistory(obj%iterationNumber) = VALUE
 
 #ifdef DEBUG_VER
@@ -434,6 +461,7 @@ END PROCEDURE obj_SetSolutionError0
 MODULE PROCEDURE obj_SetSolutionError
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetSolutionError()"
+LOGICAL(LGT) :: isok
 #endif
 
 #ifdef DEBUG_VER
@@ -442,6 +470,22 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 obj%SolutionError = VALUE
+
+#ifdef DEBUG_VER
+IF (obj%storeHistory) THEN
+  isok = IsInHistory(obj%solutionHistory, obj%iterationNumber)
+  CALL AssertError1(isok, myName, &
+                    "solutionHistory is not allocated, or "// &
+                    "iterationNumber is out of its bounds")
+
+  IF (.NOT. isok) THEN
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+    RETURN
+  END IF
+END IF
+#endif
+
 IF (obj%storeHistory) obj%solutionHistory(obj%iterationNumber) = VALUE
 
 #ifdef DEBUG_VER
@@ -471,6 +515,25 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_SetIterationNumber
+
+!----------------------------------------------------------------------------
+!                                                                IsInHistory
+!----------------------------------------------------------------------------
+
+#ifdef DEBUG_VER
+! True if history is allocated and has an entry for iterationNumber
+PURE FUNCTION IsInHistory(history, iterationNumber) RESULT(ans)
+  REAL(DFP), ALLOCATABLE, INTENT(IN) :: history(:)
+  INTEGER(I4B), INTENT(IN) :: iterationNumber
+  LOGICAL(LGT) :: ans
+
+  ans = ALLOCATED(history)
+  IF (.NOT. ans) RETURN
+
+  ans = iterationNumber .GE. LBOUND(history, 1) .AND. &
+        iterationNumber .LE. UBOUND(history, 1)
+END FUNCTION IsInHistory
+#endif
 
 !----------------------------------------------------------------------------
 !                                                              Include Error

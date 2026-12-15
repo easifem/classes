@@ -16,12 +16,18 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(IterationData_Class) TomlMethods
-USE TomlUtility, ONLY: GetValue
-USE tomlf, ONLY: toml_get => get_value
-USE ConvergenceOptUtility, ONLY: ConvergenceType_ToInt
+USE ConvergenceOptUtility, ONLY: ConvergenceIn_ToChar
 USE ConvergenceOptUtility, ONLY: ConvergenceIn_ToInt
+USE ConvergenceOptUtility, ONLY: ConvergenceType_ToChar
+USE ConvergenceOptUtility, ONLY: ConvergenceType_ToInt
+USE ConvergenceOptUtility, ONLY: NormType_ToChar
 USE ConvergenceOptUtility, ONLY: NormType_ToInt
-USE ReallocateUtility, ONLY: Reallocate
+USE Display_Method, ONLY: Display
+USE GlobalData, ONLY: CHAR_LF
+USE GlobalData, ONLY: stdout
+USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -41,7 +47,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 
 INTEGER(I4B) :: origin, stat
 LOGICAL(LGT) :: isok
-CHARACTER(:), ALLOCATABLE :: key
+CHARACTER(:), ALLOCATABLE :: key, defaultName
 TYPE(String) :: astr
 
 #ifdef DEBUG_VER
@@ -58,13 +64,8 @@ CALL GetValue(table=table, key=key, VALUE=obj%storeHistory, &
               isFound=isok, origin=origin, stat=stat)
 
 key = "name"
-CALL GetValue(table=table, key=key, VALUE=obj%name, default_value="NONE", &
+CALL GetValue(table=table, key=key, VALUE=obj%name, default_value="", &
               isFound=isok, origin=origin, stat=stat)
-
-#ifdef DEBUG_VER
-CALL AssertError1(isok, myName, &
-                  "name key not found in toml table.")
-#endif
 
 key = "maxIter"
 CALL GetValue(table=table, key=key, VALUE=obj%maxIter, &
@@ -97,20 +98,23 @@ CALL GetValue(table=table, key=key, VALUE=obj%solutionAbsTolerance, &
               isFound=isok, origin=origin, stat=stat)
 
 key = "convergenceType"
+defaultName = ConvergenceType_ToChar(TypeIterationData%convergenceType)
 CALL GetValue(table=table, key=key, VALUE=astr, &
-              default_value="NONE", isFound=isok, &
+              default_value=defaultName, isFound=isok, &
               origin=origin, stat=stat)
 obj%convergenceType = ConvergenceType_ToInt(astr%Chars())
 
 key = "convergenceIn"
+defaultName = ConvergenceIn_ToChar(TypeIterationData%convergenceIn)
 CALL GetValue(table=table, key=key, VALUE=astr, &
-              default_value="NONE", isFound=isok, &
+              default_value=defaultName, isFound=isok, &
               origin=origin, stat=stat)
 obj%convergenceIn = ConvergenceIn_ToInt(astr%Chars())
 
 key = "normType"
+defaultName = NormType_ToChar(TypeIterationData%normType)
 CALL GetValue(table=table, key=key, VALUE=astr, &
-              default_value="NONE", isFound=isok, &
+              default_value=defaultName, isFound=isok, &
               origin=origin, stat=stat)
 obj%normType = NormType_ToInt(astr%Chars())
 
@@ -154,6 +158,13 @@ CALL AssertError1(isok, myName, &
 #endif
 
 CALL obj%ImportFromToml(table=node)
+
+isok = math%no
+IF (PRESENT(printToml)) isok = printToml
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF, &
+               unitNo=stdout)
+END IF
 
 node => NULL()
 DEALLOCATE (table)
