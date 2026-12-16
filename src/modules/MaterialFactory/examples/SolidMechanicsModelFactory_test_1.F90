@@ -1,49 +1,47 @@
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: SolidMechanicsModelFactory allocates a LinearElasticModel_
+!> author: Shion Shimizu
+! date: 2026-12-02
+! summary: Create a solid mechanics model from its name
+!
+! The names of the infinitesimal strain models work. An unknown name
+! raises one error and gives a null pointer, not a default model.
 
 PROGRAM main
 USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
+USE AdditiveMohrCoulombModel_Class, ONLY: AdditiveMohrCoulombModel_
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
-USE LinearElasticModel_Class, ONLY: LinearElasticModel_
-USE LinearPoroElasticModel_Class, ONLY: LinearPoroElasticModel_
+USE ExceptionHandler_Class, ONLY: EXCEPTION_ERROR
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE MaterialFactory, ONLY: SolidMechanicsModelFactory
 USE Test_Method, ONLY: OK
+
 IMPLICIT NONE
+
+CLASS(AbstractSolidMechanicsModel_), POINTER :: model
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: nerr
 
 CALL e%SetQuietMode(math%yes)
 
-! Test 1: the name LinearElasticModel gives a LinearElasticModel_
-BLOCK
-  CLASS(AbstractSolidMechanicsModel_), POINTER :: model
-  model => SolidMechanicsModelFactory("LinearElasticModel")
-  CALL OK(ASSOCIATED(model), "LinearElasticModel: associated")
-  CALL OK(IsLinearElastic(model), "LinearElasticModel: dynamic type")
-  DEALLOCATE (model)
-END BLOCK
-
-! Test 2: the name is not case-sensitive
-BLOCK
-  CLASS(AbstractSolidMechanicsModel_), POINTER :: model
-  model => SolidMechanicsModelFactory("linearelasticmodel")
-  CALL OK(IsLinearElastic(model), "lower case name: dynamic type")
-  DEALLOCATE (model)
-END BLOCK
-
-CONTAINS
-
-! Returns true if the dynamic type is exactly LinearElasticModel_
-FUNCTION IsLinearElastic(obj) RESULT(ans)
-  CLASS(AbstractSolidMechanicsModel_), INTENT(IN) :: obj
-  LOGICAL :: ans
-  ans = .FALSE.
-  SELECT TYPE (obj)
-  TYPE IS (LinearElasticModel_)
-    ans = .TRUE.
-  TYPE IS (LinearPoroElasticModel_)
-    ans = .FALSE.
+! Test 1: a model of the infinitesimal strain family
+model => SolidMechanicsModelFactory("mohrCoulomb")
+isok = .FALSE.
+IF (ASSOCIATED(model)) THEN
+  SELECT TYPE (model)
+  TYPE IS (AdditiveMohrCoulombModel_)
+    isok = .TRUE.
   END SELECT
-END FUNCTION IsLinearElastic
+  DEALLOCATE (model)
+END IF
+CALL OK(isok, "SolidMechanicsModelFactory: mohrCoulomb")
 
+! Test 2: unknown name
+CALL e%SetStopOnError(math%no)
+nerr = e%GetCounter(EXCEPTION_ERROR)
+model => SolidMechanicsModelFactory("unknownModel")
+CALL OK(.NOT. ASSOCIATED(model) .AND. &
+        e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + 1, &
+        "SolidMechanicsModelFactory: unknown name")
+CALL e%SetStopOnError(math%yes)
 END PROGRAM main

@@ -1,113 +1,72 @@
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Import one solid material from a toml file
+!> author: Shion Shimizu
+! date: 2026-12-02
+! summary: Import a solid material and its model from toml
 !
-! obj%ImportFromToml(tomlName, filename) parses the file and calls the
-! type-bound ImportFromToml1 (obj_ImportFromToml1) on the table
-! tomlName. It reads the name and the properties. If the key
-! stressStrainModel is present, its value names both the model and
-! the sub-table that holds the model data.
-!
-! ImportFromToml_test_1.toml has two tables:
-!
-! - [steel]: one property and a linear elastic model with
-!   E = 2.6 and nu = 0.3, so G = 1 and lambda = 1.5,
-! - [rubber]: one property and no stressStrainModel key.
+! The key name of the table of the model selects the model; without it the
+! table name does. A missing table is an error, and a material without
+! `stressStrainModel` has no model. A second import replaces the model.
 
 PROGRAM main
 USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
+USE AdditiveVonMisesModel_Class, ONLY: AdditiveVonMisesModel_
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP
+USE ExceptionHandler_Class, ONLY: EXCEPTION_ERROR
 USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE LinearElasticModel_Class, ONLY: LinearElasticModel_
 USE SolidMaterial_Class, ONLY: SolidMaterial_
 USE Test_Method, ONLY: OK
-USE UserFunction_Class, ONLY: UserFunction_
+
 IMPLICIT NONE
 
-CHARACTER(*), PARAMETER :: filename = "./ImportFromToml_test_1.toml"
-REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
+CHARACTER(*), PARAMETER :: filename = "./toml/material.toml"
+TYPE(SolidMaterial_) :: obj
+INTEGER(I4B) :: nerr
 
 CALL e%SetQuietMode(math%yes)
 
-! Test 1: material with a model
-BLOCK
-  TYPE(SolidMaterial_) :: obj
-  CLASS(AbstractSolidMechanicsModel_), POINTER :: model
-  TYPE(UserFunction_), POINTER :: func
-  REAL(DFP) :: val, G, lambda
-  LOGICAL :: isok
+! Test 1: the key name selects von Mises
+CALL obj%ImportFromToml(tomlName="byName", filename=filename)
+CALL OK(ModelKind(obj%GetStressStrainModelPointer()) .EQ. 2 .AND. &
+        obj%IsMaterialPresent("E"), "ImportFromToml: key name")
 
-  CALL obj%ImportFromToml(tomlName="steel", filename=filename)
+! Test 2: the table name selects linear elastic (and replaces the model)
+CALL obj%ImportFromToml(tomlName="byTable", filename=filename)
+CALL OK(ModelKind(obj%GetStressStrainModelPointer()) .EQ. 1, &
+        "ImportFromToml: table name")
 
-  CALL OK(HasLine(obj, "name: steel"), "ImportFromToml1: name")
+! Test 3: a missing table is an error, the material has no model
+CALL e%SetStopOnError(math%no)
+nerr = e%GetCounter(EXCEPTION_ERROR)
+CALL obj%ImportFromToml(tomlName="noTable", filename=filename)
+CALL OK(e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + 1 .AND. &
+        .NOT. ASSOCIATED(obj%GetStressStrainModelPointer()), &
+        "ImportFromToml: missing table")
+CALL e%SetStopOnError(math%yes)
 
-  func => obj%GetMaterialPointer("massDensity")
-  CALL func%Get(val=val)
-  CALL OK(ABS(val - 7850.0_DFP) .LT. tol, &
-          "ImportFromToml1: massDensity = 7850")
+! Test 4: no stressStrainModel
+CALL obj%ImportFromToml(tomlName="noModel", filename=filename)
+CALL OK(.NOT. ASSOCIATED(obj%GetStressStrainModelPointer()), &
+        "ImportFromToml: no model")
 
-  model => obj%GetStressStrainModelPointer()
-  CALL OK(ASSOCIATED(model), "ImportFromToml1: model associated")
-  CALL OK(model%isInitiated(), "ImportFromToml1: model initiated")
-
-  isok = .FALSE.
-  SELECT TYPE (model)
-  TYPE IS (LinearElasticModel_)
-    CALL model%GetParam(G=G, lambda=lambda)
-    isok = ABS(G - 1.0_DFP) .LT. tol .AND. ABS(lambda - 1.5_DFP) .LT. tol
-  END SELECT
-  CALL OK(isok, "ImportFromToml1: G = 1 and lambda = 1.5")
-
-  func => NULL()
-  model => NULL()
-  CALL obj%DEALLOCATE()
-END BLOCK
-
-! Test 2: material without a model
-BLOCK
-  TYPE(SolidMaterial_) :: obj
-  CALL obj%ImportFromToml(tomlName="rubber", filename=filename)
-  CALL OK(HasLine(obj, "name: rubber"), "ImportFromToml1: name rubber")
-  CALL OK(obj%IsMaterialPresent("massDensity"), &
-          "ImportFromToml1: rubber massDensity")
-  CALL OK(.NOT. ASSOCIATED(obj%GetStressStrainModelPointer()), &
-          "ImportFromToml1: no model")
-  CALL obj%DEALLOCATE()
-END BLOCK
-
-! Test 3: a second import replaces the first one
-BLOCK
-  TYPE(SolidMaterial_) :: obj
-  CALL obj%ImportFromToml(tomlName="steel", filename=filename)
-  CALL obj%ImportFromToml(tomlName="rubber", filename=filename)
-  CALL OK(HasLine(obj, "name: rubber"), "ImportFromToml1: reimport name")
-  CALL OK(.NOT. ASSOCIATED(obj%GetStressStrainModelPointer()), &
-          "ImportFromToml1: reimport removes model")
-  CALL obj%DEALLOCATE()
-END BLOCK
+CALL obj%DEALLOCATE()
 
 CONTAINS
 
-! Returns true if Display of mat writes a line equal to text
-FUNCTION HasLine(mat, text) RESULT(ans)
-  TYPE(SolidMaterial_), INTENT(INOUT) :: mat
-  CHARACTER(*), INTENT(IN) :: text
-  LOGICAL :: ans
-  CHARACTER(80) :: line, iomsg
-  INTEGER(I4B) :: iunit, ios
+!> 1 linear elastic, 2 von Mises, 0 otherwise or null
 
-  ans = .FALSE.
-  OPEN (NEWUNIT=iunit, STATUS="SCRATCH", ACTION="READWRITE")
-  CALL mat%Display(msg="material", unitNo=iunit)
-  REWIND (iunit)
-  readLoop: DO
-    READ (iunit, "(A)", IOSTAT=ios, IOMSG=iomsg) line
-    IF (ios .NE. 0) EXIT readLoop
-    IF (line .EQ. text) ans = .TRUE.
-  END DO readLoop
-  CLOSE (iunit)
-END FUNCTION HasLine
+FUNCTION ModelKind(model) RESULT(ans)
+  CLASS(AbstractSolidMechanicsModel_), POINTER, INTENT(IN) :: model
+  INTEGER(I4B) :: ans
 
+  ans = 0
+  IF (.NOT. ASSOCIATED(model)) RETURN
+  SELECT TYPE (model)
+  TYPE IS (LinearElasticModel_)
+    ans = 1
+  TYPE IS (AdditiveVonMisesModel_)
+    ans = 2
+  END SELECT
+END FUNCTION ModelKind
 END PROGRAM main

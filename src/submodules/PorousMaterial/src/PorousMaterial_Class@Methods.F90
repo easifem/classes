@@ -48,17 +48,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-isok = .NOT. ASSOCIATED(obj%stressStrainModel)
-CALL AssertError1(isok, myName, &
-                  "stressStrainModel is already associated..")
-#endif
-
-#ifdef DEBUG_VER
-isok = .NOT. ASSOCIATED(obj%capillaryModel)
-CALL AssertError1(isok, myName, &
-                  "capillaryModel is already associated..")
-#endif
+! the material owns its models: free the old ones
+CALL PorousMaterialFreeModels(obj)
 
 CALL AbstractMaterialInitiate(obj=obj, name=name)
 
@@ -101,32 +92,37 @@ MODULE PROCEDURE obj_Deallocate
 CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
 #endif
 
-LOGICAL(LGT) :: isok
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
 CALL AbstractMaterialDeallocate(obj)
-
-isok = ASSOCIATED(obj%stressStrainModel)
-IF (isok) THEN
-  CALL obj%stressStrainModel%DEALLOCATE()
-  obj%stressStrainModel => NULL()
-END IF
-
-isok = ASSOCIATED(obj%capillaryModel)
-IF (isok) THEN
-  CALL obj%capillaryModel%DEALLOCATE()
-  obj%capillaryModel => NULL()
-END IF
+CALL PorousMaterialFreeModels(obj)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Deallocate
+
+!----------------------------------------------------------------------------
+!                                                   PorousMaterialFreeModels
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE PorousMaterialFreeModels
+IF (ASSOCIATED(obj%stressStrainModel)) THEN
+  CALL obj%stressStrainModel%DEALLOCATE()
+  DEALLOCATE (obj%stressStrainModel)
+END IF
+obj%stressStrainModel => NULL()
+
+IF (ASSOCIATED(obj%capillaryModel)) THEN
+  CALL obj%capillaryModel%DEALLOCATE()
+  DEALLOCATE (obj%capillaryModel)
+END IF
+obj%capillaryModel => NULL()
+END PROCEDURE PorousMaterialFreeModels
 
 !----------------------------------------------------------------------------
 !                                                                    Final

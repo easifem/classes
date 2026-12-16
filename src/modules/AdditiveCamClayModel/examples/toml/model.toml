@@ -1,0 +1,37 @@
+# Tables of AdditiveCamClayModel_ for the tests. A table names the model,
+# its options and the property of the material for each input.
+
+# modified Cam clay, constantPoisson by default, OCR
+[mcc]
+name = "modifiedCamClay"
+compressionIndexName = "lambda"
+swellingIndexName = "kappa"
+criticalStateRatioName = "M"
+voidRatioName = "e0"
+poissonRatioName = "nu"
+referencePressureName = "pRef"
+OCRName = "OCR"
+
+# original Cam clay, hyperelastic, initial preconsolidation pressure
+[occHyper]
+name = "originalCamClay"
+elasticity = "hyperelastic"
+compressionIndexName = "lambda"
+swellingIndexName = "kappa"
+frictionAngleName = "phi"
+voidRatioName = "e0"
+shearModulusName = "mu0"
+couplingCoefficientName = "alpha"
+referencePressureName = "pRef"
+preconsolidationPressureName = "pc0"
+
+# a deprecated model name
+[sekiguchiOhta]
+name = "sekiguchiOhta"
+compressionIndexName = "lambda"
+
+# an unknown elastic law
+[linear]
+name = "MCC"
+elasticity = "linear"
+compressionIndexName = "lambda"

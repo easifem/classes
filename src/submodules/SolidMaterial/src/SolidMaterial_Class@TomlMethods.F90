@@ -39,7 +39,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, stat
-TYPE(String) :: astr
+TYPE(String) :: astr, modelName
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -47,8 +47,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%DEALLOCATE()
-
+! AbstractMaterialImportFromToml calls obj%DEALLOCATE (also the model)
 CALL AbstractMaterialImportFromToml(obj=obj, table=table, region=region, &
                                     dom=dom)
 
@@ -73,20 +72,28 @@ END IF
 
 ! The following code is executed when stressStrainModel is found in
 ! the config file
+! the value of stressStrainModel names the table of the model
 node => NULL()
 CALL toml_get(table, astr%chars(), node, &
               origin=origin, requested=.FALSE., stat=stat)
 
-#ifdef DEBUG_VER
-isok = ASSOCIATED(node)
-CALL AssertError1(isok, myName, &
-                  "stressStrainModel"//'='//astr//', but table '// &
-                  astr//' not found.')
-#endif
+IF (.NOT. ASSOCIATED(node)) THEN
+  CALL e%RaiseError('SolidMaterial_Class::obj_ImportFromToml1() - '// &
+                    '[CONFIG ERROR] :: stressStrainModel = '//astr// &
+                    ', but the material has no table '//astr//'.')
+  astr = ""
+  RETURN
+END IF
 
-obj%stressStrainModel => SolidMechanicsModelFactory(astr%chars())
+! the key name of the table selects the model, the table name otherwise
+CALL GetValue(table=node, key="name", VALUE=modelName, &
+              default_value=astr%chars(), origin=origin, stat=stat)
 
-CALL obj%stressStrainModel%ImportFromToml(table=node)
+obj%stressStrainModel => SolidMechanicsModelFactory(modelName%chars())
+IF (ASSOCIATED(obj%stressStrainModel)) THEN
+  CALL obj%stressStrainModel%ImportFromToml(table=node)
+  CALL obj%CheckModelInputs()
+END IF
 
 node => NULL()
 astr = ""

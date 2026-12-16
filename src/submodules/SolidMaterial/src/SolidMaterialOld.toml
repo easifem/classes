@@ -3,9 +3,8 @@ stressStrainModel = "linearElasticModel"
 
 [solid.linearElasticModel]
 name = "linearElasticModel"
-elasticityType = "ISO"
-poissonRatio = 0.1
-youngsModulus = 1.0
+youngsModulusName = "youngsModulus"
+poissonRatioName = "poissonRatio"
 
 [[solid.property]]
 name = "massDensity"

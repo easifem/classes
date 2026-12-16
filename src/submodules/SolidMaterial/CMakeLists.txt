@@ -23,4 +23,5 @@ target_sources(
           ${src_path}/SolidMaterial_Class@TomlMethods.F90
           ${src_path}/SolidMaterial_Class@HDFMethods.F90
           ${src_path}/SolidMaterial_Class@GetMethods.F90
-          ${src_path}/SolidMaterial_Class@SetMethods.F90)
+          ${src_path}/SolidMaterial_Class@SetMethods.F90
+          ${src_path}/SolidMaterial_Class@ModelMethods.F90)

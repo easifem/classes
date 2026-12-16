@@ -15,8 +15,8 @@
 ! The tests check:
 !
 ! - the material name and property,
-! - the stress-strain model type and its constants (G = 1,
-!   lambda = 1.5),
+! - the stress-strain model type and the names of the properties that
+!   it reads (E for youngsModulus, nu for poissonRatio),
 ! - the capillary model and its five parameters.
 
 PROGRAM main
@@ -56,24 +56,30 @@ END BLOCK
 ! Test 2: stress-strain model
 BLOCK
   CLASS(AbstractSolidMechanicsModel_), POINTER :: sptr
-  REAL(DFP) :: G, lambda
-  LOGICAL :: isok
+  INTEGER(I4B) :: ii
+  LOGICAL :: isok, isE, isNu
 
   isok = .FALSE.
-  G = 0.0_DFP
-  lambda = 0.0_DFP
+  isE = .FALSE.
+  isNu = .FALSE.
   sptr => obj%GetStressStrainModelPointer()
   IF (ASSOCIATED(sptr)) THEN
     SELECT TYPE (sptr)
     TYPE IS (LinearPoroElasticModel_)
       isok = .TRUE.
-      CALL sptr%GetParam(G=G, lambda=lambda)
+      DO ii = 1, sptr%GetTotalInputs()
+        SELECT CASE (sptr%GetInputName(ii))
+        CASE ("youngsModulus")
+          isE = sptr%GetInputPropName(ii) .EQ. "E"
+        CASE ("poissonRatio")
+          isNu = sptr%GetInputPropName(ii) .EQ. "nu"
+        CASE DEFAULT
+        END SELECT
+      END DO
     END SELECT
   END IF
   CALL OK(isok, "ImportFromToml1: stressStrainModel type")
-  CALL OK(ABS(G - 1.0_DFP) .LT. tol .AND. &
-          ABS(lambda - 1.5_DFP) .LT. tol, &
-          "ImportFromToml1: G and lambda")
+  CALL OK(isE .AND. isNu, "ImportFromToml1: E and nu of the model")
   sptr => NULL()
 END BLOCK
 

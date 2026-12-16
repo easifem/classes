@@ -14,36 +14,61 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Defines the class [[SolidMaterial_]] for solid materials
+!> authors: Vikas Sharma, Ph. D.
+! date: 27 Aug 2021
+! summary: This module defines a class called [[SolidMaterial_]]
 !
-! This module defines [[SolidMaterial_]], a material that models the
-! behavior of a solid.
-! A material has a name, material properties and an optional
-! stress-strain model.
+!# Introduction
 !
-! The module also provides these tools for vectors of materials.
+! This module defines a class called [[SolidMaterial_]], which defines a
+! solid material and its behavior. Other than defining the class,
+! this module makes a routine called
+! [[SolidMaterial_Class:SetSolidMaterialParam]] public.
+! This routine can be used for setting the options in [[ParameterList_]]
+! object.
 !
-! - `SolidMaterialPointer_` holds a pointer to a material.
-! - `SolidMaterialDeallocate` and `SolidMaterialReallocate` free and
-!   resize vectors of materials.
-! - `AddSolidMaterial` and `GetSolidMaterialPointer` add a material to a
-!   vector of pointers and get one back.
-! - `SolidMaterialImportFromToml` and `SolidMaterialNamesFromToml` read
-!   materials from a toml file.
+! The material owns its `stressStrainModel`. `Deallocate` and the
+! finalizer free it. `Initiate`, `ImportFromToml` and `IMPORT` free an old
+! model first. `SetStressStrainModel` hands a model created elsewhere over
+! to the material. `GetStressStrainModelPointer` and
+! `GetInfinitesimalStrainModelPointer` give pointers that do not own the
+! model: do not deallocate them.
+!
+! A material has at most one model. The inputs of the model are properties
+! of the same material. `CheckModelInputs` checks this when the model is
+! imported or handed over.
+!
+!@warning
+! Do not copy a material with an intrinsic assignment: the copy would
+! share the model, and both would free it.
+!@endwarning
+!
+! Changes:
+!   - 2026-12-02: the material owns its model (classes#663). `Deallocate`
+!     frees it; new `SetStressStrainModel` and
+!     `GetInfinitesimalStrainModelPointer`. In toml the key `name` of the
+!     table of the model selects the model (classes#664).
+!   - 2026-12-04: `CheckModelInputs`; `ImportFromToml` and
+!     `SetStressStrainModel` call it.
+!   - 2026-12-06: the material evaluates the parameters of its model at
+!     points: `GetModelProps`, `GetTotalModelProps`,
+!     `HasModelInputArgType`. `CheckModelInputs` keeps the function of
+!     each input.
 
 MODULE SolidMaterial_Class
-USE GlobalData, ONLY: I4B, LGT, DFP
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
+USE AbstractDomain_Class, ONLY: AbstractDomain_
+USE AbstractInfinitesimalStrainModel_Class, ONLY: &
+  AbstractInfinitesimalStrainModel_
 USE AbstractMaterial_Class, ONLY: AbstractMaterial_
 USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
-USE MeshSelection_Class, ONLY: MeshSelectionPointer_, MeshSelection_
-USE AbstractDomain_Class, ONLY: AbstractDomain_
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP, I4B, LGT
+USE HDF5File_Class, ONLY: HDF5File_
+USE MeshSelection_Class, ONLY: MeshSelection_, MeshSelectionPointer_
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
+USE UserFunction_Class, ONLY: UserFunctionPointer_
 
 IMPLICIT NONE
 
@@ -67,61 +92,68 @@ PUBLIC :: SolidMaterialNamesFromToml
 !                                                            SolidMaterial_
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-10-01
-! summary: Material that models the behavior of a solid
+!> authors: Vikas Sharma, Ph. D.
+! date: 1 Oct 2021
+! summary: SolidMaterial class for material modeling of solids
 !
-! `SolidMaterial_` extends `AbstractMaterial_`.
-! It adds a pointer to a stress-strain model.
-! The model is an object of a child class of `AbstractSolidMechanicsModel_`.
-! `Deallocate` resets the model and nullifies the pointer.
-!
-! Use `Initiate` to set the name and create the model.
-! Use `ImportFromToml1` or `Import` to read a material from a file.
+! SolidMaterial class is a child of AbstractMaterial_.
+! It is used for modeling the behavior of solids.
 
 TYPE, EXTENDS(AbstractMaterial_) :: SolidMaterial_
   CLASS(AbstractSolidMechanicsModel_), POINTER :: stressStrainModel => NULL()
-    !! Stress-strain model of the solid, not associated if there is none
+    !! stress strain behaviour of the solid; the material owns it
+  TYPE(UserFunctionPointer_), ALLOCATABLE, PRIVATE :: modelInput(:)
+    !! function of the property of each input of the model (not owning;
+    !! null for an input without a property); set by `CheckModelInputs`
+  LOGICAL(LGT), ALLOCATABLE, PRIVATE :: isModelInputGiven(:)
+    !! the input has a property of the material
 CONTAINS
   PRIVATE
 
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-    !! Sets the name and creates the stress-strain model
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-    !! Frees the material and its model
   FINAL :: obj_Final
-    !! Calls `Deallocate` when the compiler finalizes the object
 
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
-    !! Displays the material and its model
 
   ! @HDFMethods
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-    !! Reads the material from an HDF5 file
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-    !! Writes the material to an HDF5 file
 
   ! @TomlMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
-    !! Reads the material from a toml table
 
   ! @GetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetStressStrainModelPointer => &
     obj_GetStressStrainModelPointer
-    !! Returns the pointer to the stress-strain model
+  !! Pointer to the model, not owning
+  PROCEDURE, PUBLIC, PASS(obj) :: GetInfinitesimalStrainModelPointer => &
+    obj_GetInfinitesimalStrainModelPointer
+  !! Pointer to the model as an infinitesimal strain model, not owning
+
+  ! @SetMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: SetStressStrainModel => &
+    obj_SetStressStrainModel
+  !! Hand a model over to the material
+
+  ! @ModelMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: CheckModelInputs => obj_CheckModelInputs
+  !! Check that the inputs of the model are properties of the material
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalModelProps => &
+    obj_GetTotalModelProps
+  !! Number of parameters of the model
+  PROCEDURE, PUBLIC, PASS(obj) :: HasModelInputArgType => &
+    obj_HasModelInputArgType
+  !! Is an input of the model a function of this kind of argument
+  PROCEDURE, PUBLIC, PASS(obj) :: GetModelProps => obj_GetModelProps
+  !! Parameters of the model at points
 END TYPE SolidMaterial_
 
 !----------------------------------------------------------------------------
 !                                                       TypeSolidMaterial
 !----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Constant of type `SolidMaterial_` with default values
-!
-! Use it to get the default value of a `SolidMaterial_` object.
 
 TYPE(SolidMaterial_), PARAMETER :: TypeSolidMaterial = SolidMaterial_()
 
@@ -129,16 +161,8 @@ TYPE(SolidMaterial_), PARAMETER :: TypeSolidMaterial = SolidMaterial_()
 !                                                     SolidMaterialPointer_
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Pointer to a `SolidMaterial_` object
-!
-! Fortran has no arrays of pointers.
-! Use a vector of `SolidMaterialPointer_` to hold several materials.
-
 TYPE :: SolidMaterialPointer_
   CLASS(SolidMaterial_), POINTER :: ptr => NULL()
-    !! Pointer to the material
 END TYPE SolidMaterialPointer_
 
 !----------------------------------------------------------------------------
@@ -147,37 +171,39 @@ END TYPE SolidMaterialPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-24
-! summary: Initiates a `SolidMaterial_` object with a name and a model
+! summary: This routine initiates the instance of `SolidMaterial`
 !
-! Sets the name of the material.
-! If `stressStrainModel` is present, it also creates the stress-strain
-! model object and stores it in `obj%stressStrainModel`.
-! If `stressStrainModel` is absent, it sets the name and nothing else.
+!# Introduction
+! This routine initiates the instance of `SolidMaterial_`.
+! It reads the arguments and sets the options of `SolidMaterial`
 !
-! This routine does not initiate the model.
-! Afterwards, get the model pointer and call `Initiate` on it.
+!- `SolidMaterial/name`
+!- `SolidMaterial/stresStrainModel`
 !
-! @warning
-! Nullify `obj%stressStrainModel` before you call this routine.
-! A debug build raises an error if the pointer still points to a model.
-! @endwarning
+! This routine calls the [[MaterialFactory:SolidMechanicsModelFactory]] to
+! construct the [[SolidMaterial_:stressStrainModel]].
+!
+! The method first deallocates an old [[SolidMaterial_:stressStrainModel]]. An
+! unknown model name raises a `[CONFIG ERROR]` and leaves the material
+! without a model.
+!
+! This method does not initiate the stressStrainModel,
+! after this method call, user should get the pointer of
+! stressStrainModel and call Initiate method on it.
 !
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/Initiate_test_1.F90)
-!
-! See also: [[obj_GetStressStrainModelPointer]]
+! - [test 2](|classes|SolidMaterial/examples/Initiate_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, name, stressStrainModel)
     CLASS(SolidMaterial_), INTENT(INOUT) :: obj
-    !! The material to initiate
     CHARACTER(*), INTENT(IN) :: name
-    !! Name of the material
+    !! It is the name of the material
     CHARACTER(*), OPTIONAL, INTENT(IN) :: stressStrainModel
-    !! Name of the child class of `AbstractSolidMechanicsModel_`.
-    !! For example `LinearElasticModel`.
-    !! If absent, the routine creates no model.
+    !! Name of the child-class of `AbstractSolidMechanicsModel_`
+    !! For example `LinearElasticModel`
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -185,30 +211,47 @@ END INTERFACE
 !                                              Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Deallocates a `SolidMaterial_` object
+!> authors: Vikas Sharma, Ph. D.
+! date: 27 Aug 2021
+! summary: This routine deallocates the instance
 !
-! Frees the data of `obj`.
-! If `obj%stressStrainModel` points to a model, it calls `Deallocate`
-! on the model and nullifies the pointer.
+!# Introduction
 !
-! @warning
-! The routine does not free the model object itself.
-! The model memory stays allocated after the call.
-! @endwarning
+! This routine deallocates the memory allocated to the instance of
+! `SolidMaterial_`.
+!
+! It also deallocates [[SolidMaterial_:stressStrainModel]], which the
+! material owns. A second call does nothing more.
 !
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/Deallocate_test_1.F90)
-!
-! See also: [[Deallocate_Vector]], [[Deallocate_Ptr_Vector]]
+! - [test 3](|classes|SolidMaterial/examples/Deallocate_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(SolidMaterial_), INTENT(INOUT) :: obj
-    !! The material to deallocate
+    !! solid material
   END SUBROUTINE obj_Deallocate
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                    FreeStressStrainModel@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-02
+! summary: Deallocate the model of the material (private)
+!
+! Calls the `Deallocate` of the model, deallocates it, and nullifies the
+! pointer. It also forgets the functions of the inputs of the model. It
+! does nothing if the material has no model.
+
+INTERFACE
+  MODULE SUBROUTINE SolidMaterialFreeModel(obj)
+    CLASS(SolidMaterial_), INTENT(INOUT) :: obj
+    !! solid material
+  END SUBROUTINE SolidMaterialFreeModel
 END INTERFACE
 
 INTERFACE SolidMaterialDeallocate
@@ -221,21 +264,15 @@ END INTERFACE SolidMaterialDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary: Deallocates an allocatable vector of `SolidMaterial_`
-!
-! Deallocates each entry of `obj`, then the vector itself.
-! If `obj` is not allocated, it does nothing.
+! summary:  Deallocate the vector
 !
 ! Examples
 !
 ! - [test 2](|classes|SolidMaterial/examples/Deallocate_test_2.F90)
-!
-! See also: [[obj_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE Deallocate_Vector(obj)
     TYPE(SolidMaterial_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! The vector to deallocate
   END SUBROUTINE Deallocate_Vector
 END INTERFACE
 
@@ -249,28 +286,15 @@ END INTERFACE SolidMaterialDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary: Deallocates an allocatable vector of `SolidMaterialPointer_`
-!
-! For each entry of `obj` with an associated `ptr`, it deallocates the
-! target and nullifies `ptr`.
-! Then it deallocates the vector itself.
-! If `obj` is not allocated, it does nothing.
-!
-! @warning
-! The routine calls `Deallocate` on each target.
-! It does not free the target objects themselves.
-! @endwarning
+! summary:  Deallocate the vector of pointer
 !
 ! Examples
 !
 ! - [test 2](|classes|SolidMaterial/examples/Deallocate_test_2.F90)
-!
-! See also: [[obj_Deallocate]]
 
 INTERFACE
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
     TYPE(SolidMaterialPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! The vector to deallocate
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE
 
@@ -284,29 +308,16 @@ END INTERFACE SolidMaterialDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary: Reallocates a vector of `SolidMaterial_` to size `tsize`
-!
-! If `obj` is not allocated, it allocates `obj` with `tsize` entries.
-! If `obj` already has `tsize` entries, it does nothing.
-! Otherwise, it deallocates `obj` and allocates it again with `tsize`
-! entries.
-!
-! @note
-! The old entries are not kept.
-! @endnote
+! summary:  Reallocate the vector
 !
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/Reallocate_test_1.F90)
-!
-! See also: [[Reallocate_Ptr_Vector]]
 
 INTERFACE
   MODULE SUBROUTINE Reallocate_Vector(obj, tsize)
     TYPE(SolidMaterial_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! The vector to reallocate
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! New size of the vector
   END SUBROUTINE Reallocate_Vector
 END INTERFACE
 
@@ -320,30 +331,16 @@ END INTERFACE SolidMaterialReallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-09-09
-! summary: Reallocates a vector of `SolidMaterialPointer_` to size `tsize`
-!
-! If `obj` is not allocated, it allocates `obj` with `tsize` entries.
-! If `obj` has a different size, it deallocates `obj` and allocates it
-! again with `tsize` entries.
-! In every case, it nullifies the `ptr` of each entry.
-!
-! @warning
-! The targets of the old pointers are not deallocated.
-! Call `SolidMaterialDeallocate` first to avoid a memory leak.
-! @endwarning
+! summary:  Reallocate the vector of pointer
 !
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/Reallocate_test_1.F90)
-!
-! See also: [[Reallocate_Vector]]
 
 INTERFACE
   MODULE SUBROUTINE Reallocate_Ptr_Vector(obj, tsize)
     TYPE(SolidMaterialPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! The vector to reallocate
     INTEGER(I4B), INTENT(IN) :: tsize
-    !! New size of the vector
   END SUBROUTINE Reallocate_Ptr_Vector
 END INTERFACE
 
@@ -355,20 +352,13 @@ END INTERFACE SolidMaterialReallocate
 !                                                   Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Finalizer of `SolidMaterial_`
-!
-! The compiler calls this routine when it destroys a `SolidMaterial_`
-! object.
-! It does the same as `obj%Deallocate()`.
-!
-! See also: [[obj_Deallocate]]
+!> authors: Vikas Sharma, Ph. D.
+! date: 27 Aug 2021
+! summary: This routine deallocates the instance
 
 INTERFACE
   MODULE SUBROUTINE obj_Final(obj)
     TYPE(SolidMaterial_), INTENT(INOUT) :: obj
-    !! The material to finalize
   END SUBROUTINE obj_Final
 END INTERFACE
 
@@ -378,50 +368,43 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-12-24
-! summary: Adds a solid material to a vector of `SolidMaterialPointer_`
+! summary:  Add a solid material to the vector of SolidMaterialPointer_
 !
-! Creates the material named `materialName` and stores its pointer in
-! `obj(materialNo)%ptr`.
-! The material object comes from the solid material factory.
-! If `materialName` is absent, `obj` is not changed.
+!# Introduction
 !
-! If both `region` and `solidMaterialToMesh` are present, it also sets
-! `solidMaterialToMesh(materialNo)` to `region`.
+! This routine adds a solid material to the vector of SolidMaterialPointer_.
+! It uses the [[MaterialFactory:SolidMaterialFactory]] to get the
+! correct SolidMaterial_ pointer and set it to
+! obj(materialNo)%ptr.
+! If region and solidMaterialToMesh are provided,
+! then it sets solidMaterialToMesh(materialNo) = region.
 !
-! This routine does not initiate the new material.
-! Afterwards, call `Initiate` on `obj(materialNo)%ptr`.
-!
-! @note
-! Nullify `obj(materialNo)%ptr` before the call.
-! A debug build raises an error if it still points to a material.
-! @endnote
+! Note that this method will not initiate obj(materialNo)%ptr
+! After this call user has to call Initiate method on it
 !
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/AddSolidMaterial_test_1.F90)
 ! - [test 2](|classes|SolidMaterial/examples/AddSolidMaterial_test_2.F90)
-!
-! See also: [[obj_GetSolidMaterialPointer]]
 
 INTERFACE
   MODULE SUBROUTINE obj_AddSolidMaterial( &
     obj, tMaterials, materialNo, materialName, solidMaterialToMesh, &
     region)
     TYPE(SolidMaterialPointer_), INTENT(INOUT) :: obj(:)
-    !! Vector of material pointers, `SIZE(obj) >= materialNo`
     INTEGER(I4B), INTENT(IN) :: tMaterials
-    !! Total number of materials, `materialNo <= tMaterials`
     INTEGER(I4B), INTENT(IN) :: materialNo
-    !! Index of the entry to set in `obj`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: materialName
-    !! Name of the material, passed to the solid material factory.
-    !! If absent, `obj` is not changed.
+    !! Name of the material
+    !! If it is provided then we call SolidMaterialFactory to
+    !! get a correct SolidMaterial_ pointer and
+    !! set it to obj(materialNo)%ptr
     TYPE(MeshSelection_), OPTIONAL, INTENT(IN) :: region
-    !! Mesh region of the material.
-    !! Used if `solidMaterialToMesh` is also present.
+    !! If region is present then it is set to the solidMaterialToMesh
     TYPE(MeshSelection_), OPTIONAL, INTENT(INOUT) :: solidMaterialToMesh(:)
-    !! Mesh region of each material.
-    !! The routine copies `region` to entry `materialNo`.
+    ! If solidMaterialToMesh is provided, then we check if region is present.
+    ! If both are present, the we set
+    ! solidMaterialToMesh(materialNo) = region
   END SUBROUTINE obj_AddSolidMaterial
 END INTERFACE
 
@@ -435,32 +418,17 @@ END INTERFACE AddSolidMaterial
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-12-08
-! summary: Returns the pointer to the material number `materialNo`
-!
-! Returns `obj(materialNo)%ptr`.
-! The result points to the stored material. It is not a copy.
-!
-! @note
-! `materialNo` must not exceed `SIZE(obj)`. A debug build checks this.
-! @endnote
-!
-! Returns:
-!   ans : `CLASS(SolidMaterial_), POINTER` - the material pointer
+! summary:  Get a solid material pointer
 !
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/GetSolidMaterialPointer_test_1.F90)
-!
-! See also: [[obj_AddSolidMaterial]]
 
 INTERFACE
   MODULE FUNCTION obj_GetSolidMaterialPointer(obj, materialNo) RESULT(ans)
     TYPE(SolidMaterialPointer_), INTENT(INOUT) :: obj(:)
-    !! Vector of material pointers
     INTEGER(I4B), INTENT(IN) :: materialNo
-    !! Index of the entry, `1 <= materialNo <= SIZE(obj)`
     CLASS(SolidMaterial_), POINTER :: ans
-    !! Pointer to `obj(materialNo)%ptr`
   END FUNCTION obj_GetSolidMaterialPointer
 END INTERFACE
 
@@ -474,58 +442,229 @@ END INTERFACE GetSolidMaterialPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-02-10
-! summary: Returns the pointer to the stress-strain model of the material
+! summary: Get stressStrainModel pointer
 !
-! Returns `obj%stressStrainModel`.
-! The result points to the stored model. It is not a copy.
-! It is not associated if the material has no model.
-!
-! Returns:
-!   ans : `CLASS(AbstractSolidMechanicsModel_), POINTER` - the model
+! The result points to [[SolidMaterial_:stressStrainModel]], or is null if
+! the material has no model. The material keeps owning the model: do not
+! deallocate the result.
 !
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/GetStressStrainModelPointer_test_1.F90)
-!
-! See also: [[obj_Initiate]]
+! - [test 2](|classes|SolidMaterial/examples/GetStressStrainModelPointer_test_2.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetStressStrainModelPointer(obj) RESULT(ans)
     CLASS(SolidMaterial_), INTENT(IN) :: obj
-    !! The material
+    !! solid material
     CLASS(AbstractSolidMechanicsModel_), POINTER :: ans
-    !! Pointer to `obj%stressStrainModel`
+    !! the model, or null
   END FUNCTION obj_GetStressStrainModelPointer
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                              GetInfinitesimalStrainModelPointer@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-02
+! summary: Pointer to the model as an infinitesimal strain model
+!
+! The result points to [[SolidMaterial_:stressStrainModel]] if it is an
+! `AbstractInfinitesimalStrainModel_`, otherwise it is null. The material
+! keeps owning the model: do not deallocate the result.
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/GetInfinitesimalStrainModelPointer_test_1.F90)
+
+INTERFACE
+  MODULE FUNCTION obj_GetInfinitesimalStrainModelPointer(obj) RESULT(ans)
+    CLASS(SolidMaterial_), INTENT(IN) :: obj
+    !! solid material
+    CLASS(AbstractInfinitesimalStrainModel_), POINTER :: ans
+    !! the model, or null
+  END FUNCTION obj_GetInfinitesimalStrainModelPointer
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                          SetStressStrainModel@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-02
+! summary: Hand a model over to the material
+!
+! The material deallocates its old model and takes `model`: from now on the
+! material owns it and frees it in `Deallocate`. On return `model` is null.
+! A kernel uses it for a model that it creates and configures itself, for
+! example with `InfinitesimalStrainModelFactory` and the model's
+! `ImportFromToml`.
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/SetStressStrainModel_test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetStressStrainModel(obj, model)
+    CLASS(SolidMaterial_), INTENT(INOUT) :: obj
+    !! solid material
+    CLASS(AbstractSolidMechanicsModel_), POINTER, INTENT(INOUT) :: model
+    !! model to hand over; null on return
+  END SUBROUTINE obj_SetStressStrainModel
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                            CheckModelInputs@ModelMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-04
+! summary: Check that the inputs of the model are properties of the material
+!
+! The model names a property of the material for each of its inputs. An
+! example is `youngsModulusName = "E"` in the toml table of the model. For
+! each input of the model the method checks that:
+!
+! - a required input has a property name;
+! - the material has a property with this name;
+! - the property gives as many values as the input needs: 1 for a
+!   `Scalar`, `numReturns` for a `Vector`, the product of `returnShape`
+!   for a `Matrix`.
+!
+! Each failure is a `[CONFIG ERROR]`, also in Release builds. A given input
+! that the model does not use gives a warning. The method keeps the
+! function of each input that passes; `GetModelProps` evaluates them. The method does nothing if
+! the material has no model or a model outside the infinitesimal strain
+! family. `ImportFromToml` and `SetStressStrainModel` call it. The rules of
+! a kernel, for example the kinds of properties it accepts, stay in the
+! kernel.
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/CheckModelInputs_test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_CheckModelInputs(obj)
+    CLASS(SolidMaterial_), INTENT(INOUT) :: obj
+    !! solid material with its model
+  END SUBROUTINE obj_CheckModelInputs
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                          GetTotalModelProps@ModelMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-06
+! summary: Number of parameters of the model
+!
+! Returns `GetTotalProps` of the model, the size of `props`. It is 0 if the
+! material has no model or a model outside the infinitesimal strain
+! family.
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/GetTotalModelProps_test_1.F90)
+
+INTERFACE
+  MODULE FUNCTION obj_GetTotalModelProps(obj) RESULT(ans)
+    CLASS(SolidMaterial_), INTENT(IN) :: obj
+    !! solid material
+    INTEGER(I4B) :: ans
+    !! number of parameters of the model
+  END FUNCTION obj_GetTotalModelProps
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                        HasModelInputArgType@ModelMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-06
+! summary: Is an input of the model a function of this kind of argument
+!
+! True if a property that the model takes as an input is a function with
+! this `argType`, for example `TypeFieldOpt%space`. A kernel uses it to
+! know whether the parameters vary in space. It also uses it to refuse
+! kinds of functions that it does not support. False before `CheckModelInputs` and
+! for a material without a model.
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/HasModelInputArgType_test_1.F90)
+
+INTERFACE
+  MODULE FUNCTION obj_HasModelInputArgType(obj, argType) RESULT(ans)
+    CLASS(SolidMaterial_), INTENT(IN) :: obj
+    !! solid material
+    INTEGER(I4B), INTENT(IN) :: argType
+    !! kind of argument, a value of `TypeFieldOpt`
+    LOGICAL(LGT) :: ans
+    !! true if an input property has this kind of argument
+  END FUNCTION obj_HasModelInputArgType
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                               GetModelProps@ModelMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-06
+! summary: Parameters of the model at points
+!
+! For each point `xij(:, ip)` the method evaluates the properties of the
+! inputs of the model. It converts them with `PropsFromInput` of the model
+! and checks them with `ValidateProps`. The parameters of point `ip` are
+! `ans(1:nrow, ip)`, with `nrow = GetTotalModelProps()` and `ncol` the
+! number of points.
+!
+! The method raises no error. `nbad` counts the points whose values the
+! model refuses, and `msg` gives the reason at the first of them. The
+! caller decides how to report them. Without a model, or before
+! `CheckModelInputs`, `nrow` is 0.
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/GetModelProps_test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetModelProps(obj, xij, ans, nrow, ncol, nbad, msg)
+    CLASS(SolidMaterial_), INTENT(IN) :: obj
+    !! solid material with its model
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! coordinates of the points, one column per point
+    REAL(DFP), INTENT(INOUT) :: ans(:, :)
+    !! parameters, one column per point; at least nrow x ncol
+    INTEGER(I4B), INTENT(OUT) :: nrow
+    !! number of parameters
+    INTEGER(I4B), INTENT(OUT) :: ncol
+    !! number of points
+    INTEGER(I4B), INTENT(OUT) :: nbad
+    !! number of points whose values the model refuses
+    CHARACTER(:), ALLOCATABLE, INTENT(OUT) :: msg
+    !! reason at the first refused point, empty if none
+  END SUBROUTINE obj_GetModelProps
 END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                           Import@HDFMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Reads a `SolidMaterial_` object from an HDF5 file
+!> authors: Vikas Sharma, Ph. D.
+! date: 27 Aug 2021
+! summary: This routine initiates the instance from hdf5 file
 !
-! Reads the common material data from `group`.
-! If the file has the subgroup `group/stressStrainModel`, it creates the
-! model named in `group/stressStrainModel/name` and reads it.
-! Otherwise `obj` has no model.
+!# Introduction
+! This routine also deallocates the data associated
+! summary: This routine initiates the instance from hdf5 file
 !
-! @warning
-! The parent routine `AbstractMaterialImport` is work in progress.
-! In debug builds it raises an error at the start.
-! @endwarning
-!
-! See also: [[obj_Export]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group)
     CLASS(SolidMaterial_), INTENT(INOUT) :: obj
-    !! The material to read
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
-    !! The HDF5 file, it must be open for reading
     CHARACTER(*), INTENT(IN) :: group
-    !! Path of the group to read from
   END SUBROUTINE obj_Import
 END INTERFACE
 
@@ -533,29 +672,15 @@ END INTERFACE
 !                                                           Export@HDFMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Writes a `SolidMaterial_` object to an HDF5 file
-!
-! Writes the common material data into `group`.
-! If `obj%stressStrainModel` points to a model, it writes the model into
-! the subgroup `group/stressStrainModel`.
-!
-! @warning
-! The parent routine `AbstractMaterialExport` is work in progress.
-! In debug builds it raises an error at the start.
-! @endwarning
-!
-! See also: [[obj_Import]]
+!> authors: Vikas Sharma, Ph. D.
+! date: 27 Aug 2021
+! summary: This routine exports the information to external hdf5 file
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(SolidMaterial_), INTENT(IN) :: obj
-    !! The material to write
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
-    !! The HDF5 file, it must be open for writing
     CHARACTER(*), INTENT(IN) :: group
-    !! Path of the group to write into
   END SUBROUTINE obj_Export
 END INTERFACE
 
@@ -563,13 +688,9 @@ END INTERFACE
 !                                                          Display@IOMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-08-27
-! summary: Displays the content of a `SolidMaterial_` object
-!
-! Displays the common material data.
-! Then it displays whether `obj%stressStrainModel` points to a model.
-! If so, it also displays the model.
+!> authors: Vikas Sharma, Ph. D.
+! date: 27 Aug 2021
+! summary: This routine displays the content of the instance
 !
 ! Examples
 !
@@ -578,11 +699,8 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(SolidMaterial_), INTENT(INOUT) :: obj
-    !! The material to display
     CHARACTER(*), INTENT(IN) :: msg
-    !! Message printed before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
-    !! Unit number of the output, default is the screen
   END SUBROUTINE obj_Display
 END INTERFACE
 
@@ -592,35 +710,37 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary: Reads a `SolidMaterial_` object from a toml table
+! summary:  Initiate SolidMaterial_ from the toml table
 !
-! Deallocates `obj`, then reads the common material data from `table`.
-! If `table` has the key `stressStrainModel`, its value names a
-! sub-table.
-! The routine creates the model of that name and reads it from the
-! sub-table.
-! If the key is absent, `obj` has no model.
+! The value of `stressStrainModel` names a table inside the table of the
+! material. Its key `name` selects the model (default: the name of the
+! table), and the model reads the table. Without `stressStrainModel` the
+! material has no model. After the import `CheckModelInputs` checks that
+! the inputs of the model are properties of the material.
 !
-! @note
-! In a debug build, a missing sub-table raises an error.
-! @endnote
+!```toml
+![solid1]
+!name = "steel"
+!propNames = ["E", "nu"]
+!stressStrainModel = "model1"
+!
+![solid1.model1]
+!name = "vonMises"
+!youngsModulusName = "E"
+!poissonRatioName = "nu"
+!```
 !
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/ImportFromToml_test_1.F90)
-!
-! See also: [[obj_ImportFromToml2]]
+! - [test 4](|classes|SolidMaterial/examples/ImportFromToml_test_4.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, region, dom)
     CLASS(SolidMaterial_), INTENT(INOUT) :: obj
-    !! The material to read
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! Toml table of the material
     TYPE(MeshSelection_), OPTIONAL, INTENT(INOUT) :: region
-    !! Mesh region of the material
     CLASS(AbstractDomain_), OPTIONAL, INTENT(IN) :: dom
-    !! Domain to which the material belongs
   END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
@@ -630,47 +750,39 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary: Reads a vector of materials from a toml table
+! summary:  Initiate param from the toml table
 !
-! Reads one material for each name in `materialNames`.
-! The table must hold a sub-table with the same name as each material.
+!# Introduction
 !
-! For entry `ii`, it does the following.
-!
-! 1. Allocates `obj(ii)%ptr` if it is not associated.
-! 2. Allocates `region(ii)%ptr` if `region` is present and not associated.
-! 3. Reads the material from the sub-table.
-! 4. Sets the name of the material to `materialNames(ii)`.
-!
-! The output `tsize` counts the names found in the table.
-!
-! @note
-! In a debug build, a missing sub-table raises an error.
-! @endnote
+!  This routine initiates several SolidMaterialPointer_ objects
+!  from the array of toml table
+!  If the array of toml is not found then the size of obj will be set to 0
 !
 ! Examples
 !
 ! - [test 2](|classes|SolidMaterial/examples/ImportFromToml_test_2.F90)
-!
-! See also: [[SolidMaterialNamesFromToml]], [[obj_ImportFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, table, materialNames, tsize, &
                                         region, dom)
     TYPE(SolidMaterialPointer_), INTENT(INOUT) :: obj(:)
-    !! Materials to read, `SIZE(obj) >= SIZE(materialNames)`
+    !! Should be allocated outside
+    !! The size should be atleast size of materialNames
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! Toml table that holds one sub-table for each material
+    !! Toml table to returned
     TYPE(String), INTENT(IN) :: materialNames(:)
-    !! Names of the materials to read.
-    !! The table has a sub-table with each of these names.
+    !! Material names that will be read from the toml table
+    !! It should be provided by the user
+    !! In the table we will look for nodes with these names
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Number of names found in the table.
-    !! If `tsize` is less than `SIZE(materialNames)`, some names
-    !! were not found.
+    !! How many material read from the toml table
+    !! If tSize equals to the size of materialNames, then
+    !! all the materials are read from the toml table
+    !! Otherwise size(materialNames) - tsize materials are not
+    !! read successfully from the toml table
     TYPE(MeshSelectionPointer_), OPTIONAL, INTENT(INOUT) :: region(:)
-    !! Mesh region of each material,
-    !! `SIZE(region) >= SIZE(materialNames)`
+    !! It should be allocated outside
+    !! The size of regions should be alteast size of materialNames
     CLASS(AbstractDomain_), OPTIONAL, INTENT(IN) :: dom
     !! Domain to which the materials belong
   END SUBROUTINE obj_ImportFromToml2
@@ -686,42 +798,29 @@ END INTERFACE SolidMaterialImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2023-11-08
-! summary: Reads a vector of materials from a table in a toml file
-!
-! Parses a toml file and finds the table named `tomlName`.
-! It reads `solidMaterialNames` from that table.
-! It then sizes `obj` to the number of names and reads each material.
-! If `region` is present, it also reallocates `region` to that size.
-!
-! The toml source is `afile` if present, otherwise the file `filename`.
-! The argument `printToml` is not used.
-!
-! See [[obj_ImportFromToml2]] for how it reads each material.
+! summary:  Initiate kernel from the toml file
 !
 ! Examples
 !
 ! - [test 3](|classes|SolidMaterial/examples/ImportFromToml_test_3.F90)
-!
-! See also: [[SolidMaterialNamesFromToml]], [[obj_ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml3(obj, tomlName, afile, filename, &
                                         printToml, tsize, region, dom)
     TYPE(SolidMaterialPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-    !! Materials read from the table, `SIZE(obj) = tsize`
     CHARACTER(*), INTENT(IN) :: tomlName
-    !! Name of the table that holds `solidMaterialNames`
+    !! tomlName
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! Text file that holds the toml data
+    !! Text file to read the toml file
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! Name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! Not used
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Number of materials, see [[obj_ImportFromToml2]]
+    !! See docs of `obj_ImportFromToml2`
     TYPE(MeshSelectionPointer_), OPTIONAL, ALLOCATABLE, INTENT(INOUT) :: &
       region(:)
-    !! Mesh region of each material, `SIZE(region) = tsize`
+    !! It should be allocated outside
+    !! The size of region should be alteast size of materialNames
     CLASS(AbstractDomain_), OPTIONAL, INTENT(IN) :: dom
     !! Domain to which the materials belong
   END SUBROUTINE obj_ImportFromToml3
@@ -737,43 +836,43 @@ END INTERFACE SolidMaterialImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-30
-! summary: Reads the list of material names from a toml table
+! summary:  Read solidMaterialNames from the toml table
 !
-! Reads the key `solidMaterialNames` from `table`.
-! It allocates `materialNames` and returns its size in `tsize`.
-! It clears any old content of `materialNames` first.
+!# Introduction
 !
-! The key holds an array of strings:
+! This routine reads the solidMaterialNames (a String) from the toml table
+! It will reallocate materialNames and return the size of it in tsize.
+!
+! Then you can allocate a vector of SolidMaterialPointer_ with tsize
+! Then you can call SolidMaterialImportFromToml to read the materials
+!
+! Your toml table looks something like the following (For details
+! see SolidMaterial2.toml):
 !
 ! ```toml
 ! solidMaterialNames = ['solid1', 'solid2', 'solid3']
+! # other data
 ! ```
 !
-! To read a set of materials, do the following.
+! To read SolidMaterial2.toml you will do the following tasks:
 !
-! 1. Call `SolidMaterialNamesFromToml` to get `materialNames` and `tsize`.
-! 2. Allocate a vector of `SolidMaterialPointer_` of size `tsize`.
-! 3. Call `SolidMaterialImportFromToml` to read the materials.
-!
-! @note
-! In a debug build, a missing `solidMaterialNames` key raises an error.
-! @endnote
+! 1. CALL ReadSolidMaterialNamesFromToml(table, materialNames, tsize)
+! 2. ALLOCATE(obj(tsize), region(tsize))
+! 3. CALL SolidMaterialImportFromToml(obj,table,materialNames,tsize,&
+!                                     region,dom)
 !
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/SolidMaterialNamesFromToml_test_1.F90)
-!
-! See also: [[obj_ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE SolidMaterialNamesFromToml(table, materialNames, &
                                                tsize)
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! Toml table that holds `solidMaterialNames`
     TYPE(String), ALLOCATABLE, INTENT(INOUT) :: materialNames(:)
-    !! Names of the materials read from the table
+    !! materialNames to be read from the toml table
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Size of `materialNames`
+    !! Size of the materialNames
   END SUBROUTINE SolidMaterialNamesFromToml
 END INTERFACE
 

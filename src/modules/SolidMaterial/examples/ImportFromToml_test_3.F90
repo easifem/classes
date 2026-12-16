@@ -8,7 +8,8 @@
 ! tsize entries, and reads each material.
 !
 ! The table [kernel] of SolidMaterial.toml has "steel" (with a linear
-! elastic model) and "rubber" (no model).
+! elastic model that reads E and nu from the material) and "rubber"
+! (no model).
 
 PROGRAM main
 USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
@@ -49,7 +50,9 @@ END BLOCK
 ! Test 3: model of steel
 BLOCK
   CLASS(AbstractSolidMechanicsModel_), POINTER :: model
-  REAL(DFP) :: G, lambda
+  REAL(DFP) :: G, lambda, xij(3, 1), props(2, 1)
+  INTEGER(I4B) :: nrow, ncol, nbad
+  CHARACTER(:), ALLOCATABLE :: msg
   LOGICAL :: isok
 
   model => obj(1)%ptr%GetStressStrainModelPointer()
@@ -57,12 +60,20 @@ BLOCK
   IF (ASSOCIATED(model)) THEN
     SELECT TYPE (model)
     TYPE IS (LinearElasticModel_)
-      CALL model%GetParam(G=G, lambda=lambda)
-      isok = ABS(G - 1.0_DFP) .LT. 1.0E-10_DFP .AND. &
-             ABS(lambda - 1.5_DFP) .LT. 1.0E-10_DFP
+      isok = .TRUE.
     END SELECT
   END IF
-  CALL OK(isok, "ImportFromToml3: steel G = 1 and lambda = 1.5")
+  CALL OK(isok, "ImportFromToml3: steel model is LinearElasticModel_")
+
+  ! the parameters of the model at one point are [K, G]
+  xij = 0.0_DFP
+  CALL obj(1)%ptr%GetModelProps(xij=xij, ans=props, nrow=nrow, &
+                                ncol=ncol, nbad=nbad, msg=msg)
+  G = props(2, 1)
+  lambda = props(1, 1) - 2.0_DFP * G / 3.0_DFP
+  CALL OK(nbad .EQ. 0 .AND. ABS(G - 1.0_DFP) .LT. 1.0E-10_DFP .AND. &
+          ABS(lambda - 1.5_DFP) .LT. 1.0E-10_DFP, &
+          "ImportFromToml3: steel G = 1 and lambda = 1.5")
   model => NULL()
 END BLOCK
 

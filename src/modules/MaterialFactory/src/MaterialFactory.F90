@@ -14,25 +14,44 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
-
-!> authors: Vikas Sharma, Ph. D.
-! date:         25 Aug 2021
-! summary: This module is a factory modules for the material module
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-25
+! summary: Factories of material models and materials
+!
+!# Introduction
+!
+! The factories create a material model or a material from its name. The
+! name is not case sensitive. Each factory raises a `[CONFIG ERROR]` for an
+! unknown name and returns a null pointer. The caller owns the result: it
+! hands it to a material (for example
+! `SolidMaterial_%SetStressStrainModel`), or deallocates it.
+!
+! - [[InfinitesimalStrainModelFactory]] creates every model of
+!   `AbstractInfinitesimalStrainModel_`: linear elastic, von Mises,
+!   Drucker-Prager, Mohr-Coulomb, Cam clay and linear poroelastic.
+! - [[SolidMechanicsModelFactory]] creates the same models as solid
+!   mechanics models, for `SolidMaterial_`.
+! - The other factories create fluid and poromechanics models, and solid,
+!   fluid and porous materials.
+!
+! Changes:
+!   - 2026-12-02: `InfinitesimalStrainModelFactory`, and all infinitesimal
+!     strain models in `SolidMechanicsModelFactory` (classes#664). An
+!     unknown name returns a null pointer instead of a default object.
 
 MODULE MaterialFactory
-USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
 USE AbstractFluidMechanicsModel_Class, ONLY: AbstractFluidMechanicsModel_
-USE SolidMaterial_Class, ONLY: SolidMaterial_
+USE AbstractInfinitesimalStrainModel_Class, ONLY: &
+  AbstractInfinitesimalStrainModel_
+USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
 USE FluidMaterial_Class, ONLY: FluidMaterial_
 USE PorousMaterial_Class, ONLY: PorousMaterial_
-USE ExceptionHandler_Class, ONLY: e
+USE SolidMaterial_Class, ONLY: SolidMaterial_
 
 IMPLICIT NONE
-
 PRIVATE
 
-CHARACTER(*), PARAMETER :: modName = "MaterialFactory"
-
+PUBLIC :: InfinitesimalStrainModelFactory
 PUBLIC :: SolidMechanicsModelFactory
 PUBLIC :: FluidMechanicsModelFactory
 PUBLIC :: PoroMechanicsModelFactory
@@ -41,178 +60,167 @@ PUBLIC :: FluidMaterialFactory
 PUBLIC :: PorousMaterialFactory
 
 !----------------------------------------------------------------------------
-!                                               SolidMechanicsModelFactory
+!                                            InfinitesimalStrainModelFactory
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Returns a new solid mechanics model chosen by name
+!> author: Shion Shimizu
+! date: 2026-12-02
+! summary: Create an infinitesimal strain model from its name
 !
-! Allocates a solid mechanics model and returns a pointer to it.
-! The name is not case sensitive.
-! The only name available now is `"LinearElasticModel"`.
+! The names, in any case:
 !
-! @note
-! An unknown name raises an error.
-! By default this error stops the program. If stop on error is off,
-! the function returns a `LinearElasticModel_`.
-! @endnote
+! - `linearElastic`, `linearElasticModel`: `LinearElasticModel_`;
+! - `vonMises`, `vonMisesModel`, `J2`: `AdditiveVonMisesModel_`;
+! - `druckerPrager`, `druckerPragerModel`: `AdditiveDruckerPragerModel_`;
+! - `mohrCoulomb`, `mohrCoulombModel`, `MC`: `AdditiveMohrCoulombModel_`;
+! - `modifiedCamClay`, `MCC`, `originalCamClay`, `OCC`, `camClay`:
+!   `AdditiveCamClayModel_`;
+! - `linearPoroElastic`, `linearPoroElasticModel`:
+!   `LinearPoroElasticModel_`.
 !
-! The caller owns the returned pointer.
+! The model is not initiated: its `ImportFromToml` or `SetParam` reads the
+! options and the parameters. The Cam clay variant comes from the key
+! `name` of the table of the model. An unknown name raises a
+! `[CONFIG ERROR]`, and the result is a null pointer.
 !
 ! Examples
 !
-! - [test 1](|classes|MaterialFactory/examples/SolidMechanicsModelFactory_test_1.F90)
-!
-! See also: [[PoroMechanicsModelFactory]], [[SolidMaterialFactory]]
-
-INTERFACE
-  MODULE FUNCTION SolidMechanicsModelFactory(name) RESULT(Ans)
-    CHARACTER(*), INTENT(IN) :: name
-    !! name of the model, for example `"LinearElasticModel"`
-    CLASS(AbstractSolidMechanicsModel_), POINTER :: ans
-    !! newly allocated model
-  END FUNCTION SolidMechanicsModelFactory
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                               FluidMechanicsModelFactory
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Returns a new fluid mechanics model chosen by name
-!
-! Allocates a fluid mechanics model and returns a pointer to it.
-! The name is not case sensitive.
-! The names available now are `"NewtonianFluidModel"` and
-! `"NewtonianFluid"`.
-!
-! @note
-! An unknown name raises an error.
-! By default this error stops the program. If stop on error is off,
-! the function returns a `NewtonianFluidModel_`.
-! @endnote
-!
-! The caller owns the returned pointer.
-!
-! Examples
-!
-! - [test 1](|classes|MaterialFactory/examples/FluidMechanicsModelFactory_test_1.F90)
-!
-! See also: [[FluidMaterialFactory]]
-
-INTERFACE
-  MODULE FUNCTION FluidMechanicsModelFactory(name) RESULT(Ans)
-    CHARACTER(*), INTENT(IN) :: name
-    !! name of the model, for example `"NewtonianFluidModel"`
-    CLASS(AbstractFluidMechanicsModel_), POINTER :: ans
-    !! newly allocated model
-  END FUNCTION FluidMechanicsModelFactory
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                               PoroMechanicsModelFactory
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Returns a new poro-mechanics model chosen by name
-!
-! Allocates a poro-mechanics model and returns a pointer to it.
-! The name is not case sensitive.
-! The only name available now is `"LinearPoroElasticModel"`.
-!
-! @note
-! An unknown name raises an error.
-! By default this error stops the program. If stop on error is off,
-! the function returns a `LinearPoroElasticModel_`.
-! @endnote
-!
-! The caller owns the returned pointer.
-!
-! Examples
-!
-! - [test 1](|classes|MaterialFactory/examples/PoroMechanicsModelFactory_test_1.F90)
-!
-! See also: [[SolidMechanicsModelFactory]], [[PorousMaterialFactory]]
-
-INTERFACE
-  MODULE FUNCTION PoroMechanicsModelFactory(name) RESULT(Ans)
-    CHARACTER(*), INTENT(IN) :: name
-    !! name of the model, for example `"LinearPoroElasticModel"`
-    CLASS(AbstractSolidMechanicsModel_), POINTER :: ans
-    !! newly allocated model
-  END FUNCTION PoroMechanicsModelFactory
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                      SolidMaterialFactory
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Returns a new solid material chosen by name
-!
-! Allocates a solid material and returns a pointer to it.
-! The name is not case sensitive.
-! The names available now are `"Solid"` and `"SolidMaterial"`.
-!
-! @note
-! An unknown name raises an error.
-! By default this error stops the program. If stop on error is off,
-! the function returns a `SolidMaterial_`.
-! @endnote
-!
-! The caller owns the returned pointer.
-!
-! Examples
-!
-! - [test 1](|classes|MaterialFactory/examples/SolidMaterialFactory_test_1.F90)
+! - [test 1](|classes|MaterialFactory/examples/InfinitesimalStrainModelFactory_test_1.F90)
 !
 ! See also: [[SolidMechanicsModelFactory]]
 
 INTERFACE
-  MODULE FUNCTION SolidMaterialFactory(name) RESULT(Ans)
+  MODULE FUNCTION InfinitesimalStrainModelFactory(name) RESULT(ans)
     CHARACTER(*), INTENT(IN) :: name
-    !! name of the material, for example `"SolidMaterial"`
+    !! name of the model
+    CLASS(AbstractInfinitesimalStrainModel_), POINTER :: ans
+    !! new model; null for an unknown name; the caller owns it
+  END FUNCTION InfinitesimalStrainModelFactory
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                 SolidMechanicsModelFactory
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-25
+! summary: Create a solid mechanics model from its name
+!
+! It knows the names of [[InfinitesimalStrainModelFactory]] and returns the
+! model as an `AbstractSolidMechanicsModel_`. An unknown name raises a
+! `[CONFIG ERROR]`, and the result is a null pointer.
+!
+! Examples
+!
+! - [test 1](|classes|MaterialFactory/examples/SolidMechanicsModelFactory_test_1.F90)
+! - [test 2](|classes|MaterialFactory/examples/SolidMechanicsModelFactory_test_2.F90)
+
+INTERFACE
+  MODULE FUNCTION SolidMechanicsModelFactory(name) RESULT(ans)
+    CHARACTER(*), INTENT(IN) :: name
+    !! name of the model
+    CLASS(AbstractSolidMechanicsModel_), POINTER :: ans
+    !! new model; null for an unknown name; the caller owns it
+  END FUNCTION SolidMechanicsModelFactory
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                 FluidMechanicsModelFactory
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-25
+! summary: Create a fluid mechanics model from its name
+!
+! Names: `newtonianFluidModel`, `newtonianFluid`. An unknown name raises a
+! `[CONFIG ERROR]`, and the result is a null pointer.
+!
+! Examples
+!
+! - [test 1](|classes|MaterialFactory/examples/FluidMechanicsModelFactory_test_1.F90)
+! - [test 2](|classes|MaterialFactory/examples/FluidMechanicsModelFactory_test_2.F90)
+
+INTERFACE
+  MODULE FUNCTION FluidMechanicsModelFactory(name) RESULT(ans)
+    CHARACTER(*), INTENT(IN) :: name
+    !! name of the model
+    CLASS(AbstractFluidMechanicsModel_), POINTER :: ans
+    !! new model; null for an unknown name; the caller owns it
+  END FUNCTION FluidMechanicsModelFactory
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                  PoroMechanicsModelFactory
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-25
+! summary: Create a poromechanics model from its name
+!
+! Names: `linearPoroElasticModel`, `linearPoroElastic`. An unknown name
+! raises a `[CONFIG ERROR]`, and the result is a null pointer.
+!
+! Examples
+!
+! - [test 1](|classes|MaterialFactory/examples/PoroMechanicsModelFactory_test_1.F90)
+! - [test 2](|classes|MaterialFactory/examples/PoroMechanicsModelFactory_test_2.F90)
+
+INTERFACE
+  MODULE FUNCTION PoroMechanicsModelFactory(name) RESULT(ans)
+    CHARACTER(*), INTENT(IN) :: name
+    !! name of the model
+    CLASS(AbstractSolidMechanicsModel_), POINTER :: ans
+    !! new model; null for an unknown name; the caller owns it
+  END FUNCTION PoroMechanicsModelFactory
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                       SolidMaterialFactory
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-25
+! summary: Create a solid material from its name
+!
+! Names: `solid`, `solidMaterial`. An unknown name raises a
+! `[CONFIG ERROR]`, and the result is a null pointer.
+!
+! Examples
+!
+! - [test 1](|classes|MaterialFactory/examples/SolidMaterialFactory_test_1.F90)
+! - [test 2](|classes|MaterialFactory/examples/SolidMaterialFactory_test_2.F90)
+
+INTERFACE
+  MODULE FUNCTION SolidMaterialFactory(name) RESULT(ans)
+    CHARACTER(*), INTENT(IN) :: name
+    !! name of the material type
     CLASS(SolidMaterial_), POINTER :: ans
-    !! newly allocated material
+    !! new material; null for an unknown name; the caller owns it
   END FUNCTION SolidMaterialFactory
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                      FluidMaterialFactory
+!                                                       FluidMaterialFactory
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Returns a new fluid material chosen by name
+! date: 2021-08-25
+! summary: Create a fluid material from its name
 !
-! Allocates a fluid material and returns a pointer to it.
-! The name is not case sensitive.
-! The only name available now is `"FluidMaterial"`.
-!
-! @note
-! An unknown name raises an error.
-! By default this error stops the program. If stop on error is off,
-! the function returns a `FluidMaterial_`.
-! @endnote
-!
-! The caller owns the returned pointer.
+! Names: `fluidMaterial`, `fluid`. An unknown name raises a
+! `[CONFIG ERROR]`, and the result is a null pointer.
 !
 ! Examples
 !
 ! - [test 1](|classes|MaterialFactory/examples/FluidMaterialFactory_test_1.F90)
-!
-! See also: [[FluidMechanicsModelFactory]]
+! - [test 1](|classes|MaterialFactory/examples/SolidMaterialFactory_test_1.F90)
 
 INTERFACE
-  MODULE FUNCTION FluidMaterialFactory(name) RESULT(Ans)
+  MODULE FUNCTION FluidMaterialFactory(name) RESULT(ans)
     CHARACTER(*), INTENT(IN) :: name
-    !! name of the material, for example `"FluidMaterial"`
+    !! name of the material type
     CLASS(FluidMaterial_), POINTER :: ans
-    !! newly allocated material
+    !! new material; null for an unknown name; the caller owns it
   END FUNCTION FluidMaterialFactory
 END INTERFACE
 
@@ -221,38 +229,24 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Returns a new porous material chosen by name
+! date: 2021-08-25
+! summary: Create a porous material from its name
 !
-! Allocates a porous material and returns a pointer to it.
-! The name is not case sensitive.
-! The only name available now is `"PorousMaterial"`.
-!
-! @note
-! An unknown name raises an error.
-! By default this error stops the program. If stop on error is off,
-! the function returns a `PorousMaterial_`.
-! @endnote
-!
-! The caller owns the returned pointer.
+! Names: `porousMaterial`, `porous`. An unknown name raises a
+! `[CONFIG ERROR]`, and the result is a null pointer.
 !
 ! Examples
 !
 ! - [test 1](|classes|MaterialFactory/examples/PorousMaterialFactory_test_1.F90)
-!
-! See also: [[PoroMechanicsModelFactory]]
+! - [test 1](|classes|MaterialFactory/examples/SolidMaterialFactory_test_1.F90)
 
 INTERFACE
-  MODULE FUNCTION PorousMaterialFactory(name) RESULT(Ans)
+  MODULE FUNCTION PorousMaterialFactory(name) RESULT(ans)
     CHARACTER(*), INTENT(IN) :: name
-    !! name of the material, for example `"PorousMaterial"`
+    !! name of the material type
     CLASS(PorousMaterial_), POINTER :: ans
-    !! newly allocated material
+    !! new material; null for an unknown name; the caller owns it
   END FUNCTION PorousMaterialFactory
 END INTERFACE
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
 
 END MODULE MaterialFactory

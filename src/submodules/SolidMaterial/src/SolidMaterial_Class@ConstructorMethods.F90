@@ -38,11 +38,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-isok = .NOT. ASSOCIATED(obj%stressStrainModel)
-CALL AssertError1(isok, myName, &
-                 "stressStrainModel is already associated, nullify it first.")
-#endif
+! the material owns its model: free an old one
+CALL SolidMaterialFreeModel(obj)
 
 CALL AbstractMaterialInitiate(obj=obj, name=name)
 
@@ -83,20 +80,13 @@ MODULE PROCEDURE obj_Deallocate
 CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
 #endif
 
-LOGICAL(LGT) :: isok
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
 CALL AbstractMaterialDeallocate(obj)
-
-isok = ASSOCIATED(obj%stressStrainModel)
-IF (isok) THEN
-  CALL obj%stressStrainModel%DEALLOCATE()
-  obj%stressStrainModel => NULL()
-END IF
+CALL SolidMaterialFreeModel(obj)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -111,6 +101,29 @@ END PROCEDURE obj_Deallocate
 MODULE PROCEDURE obj_Final
 CALL obj%DEALLOCATE()
 END PROCEDURE obj_Final
+
+!----------------------------------------------------------------------------
+!                                                     SolidMaterialFreeModel
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE SolidMaterialFreeModel
+INTEGER(I4B) :: ii
+
+IF (ASSOCIATED(obj%stressStrainModel)) THEN
+  CALL obj%stressStrainModel%DEALLOCATE()
+  DEALLOCATE (obj%stressStrainModel)
+END IF
+obj%stressStrainModel => NULL()
+
+! the functions of the inputs belong to the material, only the links go
+IF (ALLOCATED(obj%modelInput)) THEN
+  input_loop: DO ii = 1, SIZE(obj%modelInput)
+    obj%modelInput(ii)%ptr => NULL()
+  END DO input_loop
+  DEALLOCATE (obj%modelInput)
+END IF
+IF (ALLOCATED(obj%isModelInputGiven)) DEALLOCATE (obj%isModelInputGiven)
+END PROCEDURE SolidMaterialFreeModel
 
 !----------------------------------------------------------------------------
 !                                                             Deallocate

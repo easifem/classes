@@ -78,6 +78,20 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetStressStrainModelPointer
 
 !----------------------------------------------------------------------------
+!                                          GetInfinitesimalStrainModelPointer
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetInfinitesimalStrainModelPointer
+ans => NULL()
+IF (.NOT. ASSOCIATED(obj%stressStrainModel)) RETURN
+
+SELECT TYPE (model => obj%stressStrainModel)
+CLASS IS (AbstractInfinitesimalStrainModel_)
+  ans => model
+END SELECT
+END PROCEDURE obj_GetInfinitesimalStrainModelPointer
+
+!----------------------------------------------------------------------------
 !                                                            Include Error
 !----------------------------------------------------------------------------
 

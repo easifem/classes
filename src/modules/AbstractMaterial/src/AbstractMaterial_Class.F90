@@ -141,6 +141,8 @@ CONTAINS
   !! Get a pointer to a property
   PROCEDURE, PUBLIC, PASS(obj) :: IsMaterialPresent => obj_IsMaterialPresent
   !! Check if a property is present
+  PROCEDURE, PUBLIC, PASS(obj) :: GetName => obj_GetName
+  !! Get the name of the material
 
   ! @SetMethods
   PROCEDURE, PASS(obj) :: AddMaterial1 => obj_AddMaterial1
@@ -384,6 +386,30 @@ INTERFACE
     CHARACTER(*), INTENT(IN) :: name
     !! new name of the material
   END SUBROUTINE obj_SetName
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                         GetName@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-04
+! summary: Get the name of the material
+!
+! Returns the name given by `SetName`, `Initiate` or the key `name` of the
+! toml table; an empty string if the material has no name.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMaterial/examples/GetName_test_1.F90)
+
+INTERFACE
+  MODULE PURE FUNCTION obj_GetName(obj) RESULT(ans)
+    CLASS(AbstractMaterial_), INTENT(IN) :: obj
+    !! abstract material
+    CHARACTER(:), ALLOCATABLE :: ans
+    !! name of the material
+  END FUNCTION obj_GetName
 END INTERFACE
 
 !----------------------------------------------------------------------------

@@ -20,9 +20,8 @@ value = 3.0
 
 [solid.linearElasticModel]
 name = "linearElasticModel"
-elasticityType = "ISO"
-poissonRatio = 0.1
-youngsModulus = 1.0
+youngsModulusName = "youngsModulus"
+poissonRatioName = "poissonRatio"
 
 [solid.region]
 # This is same as meshSelection.toml

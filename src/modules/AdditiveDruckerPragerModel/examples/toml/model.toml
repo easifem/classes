@@ -1,0 +1,29 @@
+# Tables of AdditiveDruckerPragerModel_ for the tests. A table names the
+# model, its options and the property of the material for each input.
+
+# the cone from the angles, outer cone by default
+[outer]
+name = "druckerPrager"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+cohesionName = "c"
+frictionAngleName = "phi"
+
+# the cone parameters given directly
+[none]
+name = "druckerPrager"
+mohrCoulombMatch = "none"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+cohesionName = "c"
+etaName = "eta"
+xiName = "xi"
+
+# a match that the model does not know
+[unknown]
+name = "druckerPrager"
+mohrCoulombMatch = "cap"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+cohesionName = "c"
+frictionAngleName = "phi"
