@@ -18,10 +18,7 @@
 SUBMODULE(BasisOpt_Class) ConstructorMethods
 USE BasisOptUtility, ONLY: SetIntegerType
 USE BasisOptUtility, ONLY: SetRealType
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
 USE InterpolationUtility, ONLY: RefElemDomain
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_Copy => Copy
 USE ReferenceElement_Method, ONLY: ElementTopology
 USE ReferenceElement_Method, ONLY: GetElementIndex
 USE ReferenceElement_Method, ONLY: RefCoord_
@@ -223,39 +220,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Deallocate
-
-!----------------------------------------------------------------------------
-!                                                                Deallocate
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE Deallocate_Ptr_Vector
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "Deallocate_Ptr_Vector()"
-#endif
-
-INTEGER(I4B) :: ii
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-IF (ALLOCATED(obj)) THEN
-  DO ii = 1, SIZE(obj)
-    IF (ASSOCIATED(obj(ii)%ptr)) THEN
-      CALL obj(ii)%ptr%DEALLOCATE()
-      obj(ii)%ptr => NULL()
-    END IF
-  END DO
-  DEALLOCATE (obj)
-END IF
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-END PROCEDURE Deallocate_Ptr_Vector
 
 !----------------------------------------------------------------------------
 !                                                                      Error

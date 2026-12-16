@@ -21,7 +21,6 @@ USE BaseInterpolation_Method, ONLY: BaseType_ToChar
 USE BaseInterpolation_Method, ONLY: BaseType_ToInteger
 USE BaseInterpolation_Method, ONLY: InterpolationPoint_ToInteger
 USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
 USE FEVariable_Method, ONLY: FEVariable_ToInteger
 USE GlobalData, ONLY: CHAR_LF
 USE InterpolationUtility, ONLY: RefElemDomain

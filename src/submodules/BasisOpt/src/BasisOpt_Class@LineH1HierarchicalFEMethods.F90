@@ -16,19 +16,13 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(BasisOpt_Class) LineH1HierarchicalFEMethods
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
 USE ElemshapeData_Method, ONLY: Elemsd_Allocate => ALLOCATE
 USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
-USE ElemshapeData_Method, ONLY: HierarchicalElemShapeData
-USE ElemshapeData_Method, ONLY: HierarchicalFacetElemShapeData
 USE LineInterpolationUtility, ONLY: HeirarchicalBasis_Line_
 USE LineInterpolationUtility, ONLY: HeirarchicalBasisGradient_Line_
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
-USE ReverseUtility, ONLY: Reverse
-USE SwapUtility, ONLY: SWAP
 USE SwapUtility, ONLY: SWAP_
 IMPLICIT NONE
 
@@ -100,7 +94,7 @@ END PROCEDURE LineH1HieFE_GetLocalElemShapeData
 
 MODULE PROCEDURE LineH1HieFE_GetGlobalElemShapeData
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalElemShapeData()"
+CHARACTER(*), PARAMETER :: myName = "LineH1HieFE_GetGlobalElemShapeData()"
 #endif
 
 INTEGER(I4B) :: nns, nips, nsd, xidim

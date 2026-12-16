@@ -16,13 +16,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(BasisOpt_Class) TriangleH1LagrangeFEMethods
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
 USE ElemshapeData_Method, ONLY: Elemsd_Allocate => ALLOCATE
 USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
 USE ElemshapeData_Method, ONLY: Elemsd_SetNormal => SetNormal
-USE ElemshapeData_Method, ONLY: LagrangeElemShapeData
-USE ElemshapeData_Method, ONLY: LagrangeFacetElemShapeData
 USE LineInterpolationUtility, ONLY: InterpolationPoint_Line_
 USE LineInterpolationUtility, ONLY: LagrangeEvalAll_Line_
 USE LineInterpolationUtility, ONLY: LagrangeGradientEvalAll_Line_
@@ -33,7 +29,6 @@ USE ReverseUtility, ONLY: Reverse
 USE SwapUtility, ONLY: SWAP_
 USE TriangleInterpolationUtility, ONLY: FacetConnectivity_Triangle
 USE TriangleInterpolationUtility, ONLY: InterpolationPoint_Triangle_
-USE TriangleInterpolationUtility, ONLY: LagrangeDOF_Triangle
 USE TriangleInterpolationUtility, ONLY: LagrangeEvalAll_Triangle_
 USE TriangleInterpolationUtility, ONLY: LagrangeGradientEvalAll_Triangle_
 IMPLICIT NONE
@@ -195,7 +190,7 @@ END PROCEDURE TriangleH1LagFE_GetLocalFacetElemShapeData
 
 MODULE PROCEDURE TriangleH1LagFE_GetGlobalElemShapeData
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalElemShapeData()"
+CHARACTER(*), PARAMETER :: myName = "TriangleH1LagFE_GetGlobalElemShapeData()"
 #endif
 
 INTEGER(I4B) :: nns, nips, nsd, xidim, n1, n2, order

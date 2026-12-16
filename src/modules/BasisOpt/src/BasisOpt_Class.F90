@@ -26,7 +26,6 @@ MODULE BasisOpt_Class
 USE BaseType, ONLY: ipopt => TypeInterpolationOpt
 USE BaseType, ONLY: polyopt => TypePolynomialOpt
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
-USE BaseType, ONLY: elemnameopt => TypeElemNameOpt
 USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: ElemShapeData_
 USE BaseType, ONLY: eleminfo => TypeRefelemOpt
@@ -428,45 +427,6 @@ TYPE(BasisOpt_), PARAMETER :: TypeBasisOpt = BasisOpt_( &
                               xij=NULL(), temp=NULL(), coeff=NULL())
 
 !----------------------------------------------------------------------------
-!                                                           BasisOptPointer_
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2025-07-09
-! summary: Private pointer wrapper for BasisOpt_
-!
-! This type is not exported. Its pointer has no default initialization.
-! Set the association status of `ptr` before you call the private
-! cleanup helper.
-
-TYPE :: BasisOptPointer_
-  CLASS(BasisOpt_), POINTER :: ptr
-  !! Pointer to a `BasisOpt_` object. It starts undefined.
-END TYPE BasisOptPointer_
-
-!----------------------------------------------------------------------------
-!                                  CheckErrorHierarchical@ConstructorMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2025-07-09
-! summary: Reserved interface to validate a hierarchical basis
-!
-! This interface is private and has no implementation in the active
-! submodules. It is not bound to `BasisOpt_`. Callers cannot use it.
-! The legacy `ParameterConstructorMethods` file is not part of the
-! build.
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_CheckErrorHierarchical(obj)
-    CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! The basis options object.
-  END SUBROUTINE obj_CheckErrorHierarchical
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                                   Initiate
 !----------------------------------------------------------------------------
 
@@ -659,35 +619,6 @@ INTERFACE
     !! The basis options object.
   END SUBROUTINE obj_Deallocate
 END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                                Deallocate
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-10-29
-! summary: Reset and detach a vector of pointer wrappers
-!
-! Releases a vector of `BasisOptPointer_` wrappers. This is a private
-! helper. It extends the private generic `DEALLOCATE`.
-!
-! If `obj` is allocated, then for each wrapper whose pointer is associated,
-! it:
-!
-! 1. restores the target to its defaults with `DEALLOCATE`;
-! 2. nullifies the pointer.
-!
-! Then it deallocates the vector. It does not free the targets
-! themselves. Neither `BasisOptPointer_` nor this generic is exported.
-!
-! See also: [[obj_Deallocate]]
-
-INTERFACE DEALLOCATE
-  MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
-    TYPE(BasisOptPointer_), ALLOCATABLE :: obj(:)
-    !! The vector of pointer wrappers. It is allocatable.
-  END SUBROUTINE Deallocate_Ptr_Vector
-END INTERFACE DEALLOCATE
 
 !----------------------------------------------------------------------------
 !                                                                   Display

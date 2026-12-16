@@ -16,21 +16,15 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(BasisOpt_Class) QuadrangleH1LagrangeFEMethods
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
 USE ElemshapeData_Method, ONLY: Elemsd_Allocate => ALLOCATE
 USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
 USE ElemshapeData_Method, ONLY: Elemsd_SetNormal => SetNormal
-USE ElemshapeData_Method, ONLY: LagrangeElemShapeData
-USE ElemshapeData_Method, ONLY: LagrangeFacetElemShapeData
 USE LineInterpolationUtility, ONLY: InterpolationPoint_Line_
-USE LineInterpolationUtility, ONLY: LagrangeDOF_Line
 USE LineInterpolationUtility, ONLY: LagrangeEvalAll_Line_
 USE LineInterpolationUtility, ONLY: LagrangeGradientEvalAll_Line_
 USE QuadrangleInterpolationUtility, ONLY: FacetConnectivity_Quadrangle
 USE QuadrangleInterpolationUtility, ONLY: IJ2VEFC_Quadrangle_AntiClockwise
 USE QuadrangleInterpolationUtility, ONLY: InterpolationPoint_Quadrangle_
-USE QuadrangleInterpolationUtility, ONLY: LagrangeDOF_Quadrangle
 USE QuadrangleInterpolationUtility, ONLY: LagrangeEvalAll_Quadrangle_
 USE QuadrangleInterpolationUtility, ONLY: LagrangeGradientEvalAll_Quadrangle_
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
@@ -115,10 +109,6 @@ CALL LagrangeEvalAll_Quadrangle_( &
   coeff=obj%coeff(1:tdof, 1:tdof), firstCall=.TRUE., &
   basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
   lambda=obj%lambda(1))
-
-! LagrangeEvalAll_Line3_( &
-!   order, x, xij, ans, nrow, ncol, coeff, xx, firstCall, basisType, alpha, &
-!   beta, lambda)
 
 DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
   elemsd%N(ii, jj) = obj%temp(jj, ii, 1)
@@ -239,7 +229,8 @@ END SUBROUTINE GetAnisotropicShapes
 
 MODULE PROCEDURE QuadrangleH1LagFE_GetGlobalElemShapeData
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalElemShapeData()"
+CHARACTER(*), PARAMETER :: myName = &
+                           "QuadrangleH1LagFE_GetGlobalElemShapeData()"
 #endif
 
 INTEGER(I4B) :: nns, nips, nsd, xidim, n1, n2, p, q
@@ -455,7 +446,7 @@ isok = obj%isFaceOrient &
        .AND. (obj%faceOrient(1, localFaceNumber) .EQ. -1_I4B) &
        .AND. n2 .GT. n1
 
-! We reverse end points too
+! Reverse the interior functions; the two end points keep their places
 IF (isok) THEN
   CALL Reverse(ans=facetElemsd%N, r1=n1, r2=n2, c1=1, c2=facetElemsd%nips, &
                dim=1)

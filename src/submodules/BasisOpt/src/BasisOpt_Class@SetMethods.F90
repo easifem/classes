@@ -18,13 +18,10 @@
 
 SUBMODULE(BasisOpt_Class) SetMethods
 USE BasisOptUtility, ONLY: SetIntegerType
-USE Display_Method, ONLY: Display, ToString
-USE ElemshapeData_Method, ONLY: LagrangeElemShapeData
-USE ElemshapeData_Method, ONLY: HierarchicalElemShapeData
+USE Display_Method, ONLY: ToString
 USE HierarchicalPolynomialUtility, ONLY: HierarchicalDOF
 USE InputUtility, ONLY: Input
 USE LagrangePolynomialUtility, ONLY: LagrangeDOF
-USE ReallocateUtility, ONLY: Reallocate
 USE ReverseUtility, ONLY: Reverse
 IMPLICIT NONE
 

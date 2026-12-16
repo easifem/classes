@@ -24,7 +24,6 @@ USE MdEncode_Method, ONLY: MdEncode
 USE MdEncode_Method, ONLY: React_EndTabItem
 USE MdEncode_Method, ONLY: React_StartTabItem
 USE MdEncode_Method, ONLY: React_StartTabs
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_Display => Display
 USE ReferenceElement_Method, ONLY: ElementName
 IMPLICIT NONE
 

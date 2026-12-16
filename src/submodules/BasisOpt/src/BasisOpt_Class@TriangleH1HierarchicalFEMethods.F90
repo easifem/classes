@@ -16,27 +16,18 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(BasisOpt_Class) TriangleH1HierarchicalFEMethods
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
 USE ElemshapeData_Method, ONLY: Elemsd_Allocate => ALLOCATE
 USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
 USE ElemshapeData_Method, ONLY: Elemsd_SetNormal => SetNormal
-USE ElemshapeData_Method, ONLY: HierarchicalElemShapeData
-USE ElemshapeData_Method, ONLY: HierarchicalFacetElemShapeData
 USE LineInterpolationUtility, ONLY: HeirarchicalBasis_Line_
 USE LineInterpolationUtility, ONLY: HeirarchicalBasisGradient_Line_
-USE LineInterpolationUtility, ONLY: InterpolationPoint_Line_
-USE LineInterpolationUtility, ONLY: LagrangeDOF_Line
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
-USE ReverseUtility, ONLY: Reverse
 USE SwapUtility, ONLY: SWAP_
 USE TriangleInterpolationUtility, ONLY: FacetConnectivity_Triangle
 USE TriangleInterpolationUtility, ONLY: HeirarchicalBasis_Triangle_
 USE TriangleInterpolationUtility, ONLY: HeirarchicalBasisGradient_Triangle_
-USE TriangleInterpolationUtility, ONLY: InterpolationPoint_Triangle_
-USE TriangleInterpolationUtility, ONLY: LagrangeDOF_Triangle
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -125,7 +116,7 @@ END PROCEDURE TriangleH1HieFE_GetLocalElemShapeData
 
 MODULE PROCEDURE TriangleH1HieFE_GetGlobalElemShapeData
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalElemShapeData()"
+CHARACTER(*), PARAMETER :: myName = "TriangleH1HieFE_GetGlobalElemShapeData()"
 #endif
 
 INTEGER(I4B) :: nns, nips, nsd, xidim
@@ -161,7 +152,6 @@ CHARACTER(*), PARAMETER :: myName = &
 #endif
 
 INTEGER(I4B) :: nips, tdof, indx(10), ii, jj, xidim
-REAL(DFP), PARAMETER :: lineCoord(1, 2) = RESHAPE([-1.0_DFP, 1.0_DFP], [1, 2])
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
