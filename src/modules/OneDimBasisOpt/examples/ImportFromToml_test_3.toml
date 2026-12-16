@@ -1,0 +1,47 @@
+# Sample input of OneDimBasisOpt_%ImportFromToml
+# Read it with tomlName = "basis".
+# Every key is optional. The comments give the default values.
+
+[basis]
+baseInterpolation = "Lagrange"
+# default is "LAGR"
+baseContinuity = "H1"
+# default is "H1"
+ipType = "Equidistance"
+# used when baseInterpolation is Lagrange, default is "Equidistance"
+basisType = "Monomial"
+# used when baseInterpolation is Lagrange, default is "Monomial"
+alpha = 0.0
+# Jacobi parameter, default is 0.0
+beta = 0.0
+# Jacobi parameter, default is 0.0
+lambda = 0.5
+# Ultraspherical parameter, default is 0.5
+order = 1
+# default is 0
+feType = "Scalar"
+# default is "Scalar"
+isSpectral = false
+# default is false
+# If true, the quadrature points are the interpolation points:
+# the quadOpt table is not read, and ipType must be a Gauss type.
+quadOptName = "quadOpt"
+# name of the table with the quadrature options, default is "quadOpt"
+
+[basis.quadOpt]
+quadratureType = "GaussLegendre"
+# default is "GaussLegendre"
+order = 2
+# order of the quadrature rule
+# Give order or nips, not both. To set the number of points, replace
+# the order key by, for example, nips = 2
+alpha = 0.0
+# Jacobi parameter, default is 0.0
+beta = 0.0
+# Jacobi parameter, default is 0.0
+lambda = 0.5
+# Ultraspherical parameter, default is 0.5
+refelemDomain = "Biunit"
+# default is "B" (biunit)
+refelemCoord = [[-1.0, 1.0]]
+# end points of the reference line, default is [[-1.0, 1.0]]

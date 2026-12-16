@@ -1225,6 +1225,8 @@ END INTERFACE
 !
 ! - [test 2](|classes|OneDimBasisOpt/examples/ImportFromToml_test_2.F90)
 !   reads the table `basis` of `ImportFromToml_test_2.toml`
+! - [test 3](|classes|OneDimBasisOpt/examples/ImportFromToml_test_3.F90)
+!   reads a sample file that lists every key
 !
 ! See also: [[obj_ImportFromToml1]]
 
