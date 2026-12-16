@@ -2,12 +2,10 @@
 ! date: 2026-12-13
 ! summary: Display a 1D Lagrange space
 !
-! obj%Display(msg, unitno) of LagrangeSpace1D_ writes the order, the
-! number of basis functions, and then one line N(i)= per basis
-! function. The order comes first. The test writes to a scratch unit
+! obj%Display(msg, unitno) of LagrangeSpace1D_ writes msg, the order,
+! the number of basis functions, and then one line N(i)= per basis
+! function. The message comes first. The test writes to a scratch unit
 ! and reads the text back.
-!
-! Display does not write msg at present; the test does not check it.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -54,6 +52,18 @@ BLOCK
   CALL OK(INDEX(txt, "N(4)=") .EQ. 0, "no N(4)")
 END BLOCK
 
+! Test 3: the message comes before the order
+BLOCK
+  CHARACTER(:), ALLOCATABLE :: txt
+  INTEGER(I4B) :: kmsg
+
+  txt = DisplayText(obj)
+  kmsg = INDEX(txt, "my space")
+  CALL OK(kmsg .GT. 0, "the message is shown")
+  CALL OK(kmsg .GT. 0 .AND. kmsg .LT. INDEX(txt, "order="), &
+          "the message comes before the order")
+END BLOCK
+
 CALL obj%DEALLOCATE()
 
 CONTAINS
@@ -67,7 +77,7 @@ FUNCTION DisplayText(space) RESULT(ans)
 
   OPEN (NEWUNIT=unitno, STATUS="SCRATCH", FORM="FORMATTED", &
         ACTION="READWRITE")
-  CALL space%Display("space", unitno=unitno)
+  CALL space%Display("my space", unitno=unitno)
   REWIND (unitno)
   ans = ""
   readloop: DO
