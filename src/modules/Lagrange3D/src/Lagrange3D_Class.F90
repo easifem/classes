@@ -112,11 +112,17 @@ END INTERFACE
 ! The routine builds the Vandermonde matrix of the points and solves
 ! a linear system for the coefficients.
 !
+! @note
+! `SIZE(xij, 2)` must equal the number of points that `elemType` has at
+! the given `order`. A debug build raises an error if it does not.
+! @endnote
+!
 ! See also: [[Lagrange3D_:Initiate2]], [[Lagrange3D_:Initiate3]]
 !
 ! Examples
 !
 ! - [test 1](|classes|Lagrange3D/examples/Initiate1_test_1.F90)
+! - [test 2](|classes|Lagrange3D/examples/Initiate1_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE Initiate1(obj, i, xij, order, varname1, varname2, &
@@ -241,6 +247,11 @@ END INTERFACE
 !
 ! Sets `obj(j)` to the Lagrange polynomial that is 1 at point `j` and
 ! 0 at the other points. It does this for every point of `xij`.
+!
+! @note
+! `SIZE(xij, 2)` must equal the number of points that `elemType` has at
+! the given `order`. A debug build raises an error if it does not.
+! @endnote
 !
 ! See also: [[Lagrange3D_:Initiate1]]
 

@@ -18,7 +18,15 @@
 SUBMODULE(LagrangeSpace3D_Class) Methods
 USE BaseMethod
 USE PolynomialFactory
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "LagrangeSpace3D_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -54,9 +62,21 @@ INTEGER(I4B) :: ii, n, nsd
 REAL(DFP), ALLOCATABLE :: V(:, :)
 INTEGER(I4B), ALLOCATABLE :: ipiv(:), degree(:, :)
 INTEGER(I4B) :: info
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Initiate()"
+INTEGER(I4B) :: nterms
+#endif
+!!
+n = SIZE(x, 2)
+!!
+#ifdef DEBUG_VER
+nterms = SIZE(LagrangeDegree(order=order, elemType=elemType), 1)
+CALL AssertError2(n, nterms, myName, &
+                  "a=SIZE(x, 2), b=number of terms of order, elemType")
+IF (n .NE. nterms) RETURN
+#endif
 !!
 CALL obj%Deallocate()
-n = SIZE(x, 2)
 ALLOCATE (V(n, n), ipiv(n), degree(n, 3))
 ipiv = 0_I4B
 degree = LagrangeDegree(order=order, elemType=elemType)
@@ -127,5 +147,11 @@ IF (ALLOCATED(obj%x)) THEN
   END DO
 END IF
 END PROCEDURE func_Display
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE Methods

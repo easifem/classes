@@ -22,7 +22,15 @@
 SUBMODULE(Lagrange3D_Class) ConstructorMethods
 USE BaseMethod
 ! USE PolynomialFactory
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Lagrange3D_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -40,6 +48,18 @@ END PROCEDURE func_Final
 MODULE PROCEDURE Initiate1
 REAL(DFP) :: coeff(SIZE(xij, 2))
 INTEGER(I4B) :: degree(SIZE(xij, 2), 3)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Initiate1()"
+INTEGER(I4B) :: npts, nterms
+#endif
+!!
+#ifdef DEBUG_VER
+npts = SIZE(xij, 2)
+nterms = SIZE(LagrangeDegree(order=order, elemType=elemType), 1)
+CALL AssertError2(npts, nterms, myName, &
+                  "a=SIZE(xij, 2), b=number of terms of order, elemType")
+IF (npts .NE. nterms) RETURN
+#endif
 !!
 degree = LagrangeDegree(order=order, elemType=elemType)
 coeff = LagrangeCoeff(order=order, elemType=elemType, i=i, xij=xij)
@@ -99,8 +119,20 @@ END PROCEDURE Initiate3
 MODULE PROCEDURE Initiate4
 REAL(DFP) :: coeff(SIZE(xij, 2), SIZE(xij, 2))
 INTEGER(I4B) :: degree(SIZE(xij, 2), 3), n, ii
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Initiate4()"
+INTEGER(I4B) :: nterms
+#endif
 !!
 n = SIZE(xij, 2)
+!!
+#ifdef DEBUG_VER
+nterms = SIZE(LagrangeDegree(order=order, elemType=elemType), 1)
+CALL AssertError2(n, nterms, myName, &
+                  "a=SIZE(xij, 2), b=number of terms of order, elemType")
+IF (n .NE. nterms) RETURN
+#endif
+!!
 degree = LagrangeDegree(order=order, elemType=elemType)
 coeff = LagrangeCoeff(order=order, elemType=elemType, xij=xij)
 !!
@@ -225,4 +257,11 @@ CALL ans%Initiate3( &
   & varname3=varname3, &
   & elemType=elemType)
 END PROCEDURE func_Lagrange3P3
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
+
 END SUBMODULE ConstructorMethods

@@ -96,13 +96,14 @@ PUBLIC :: LagrangeSpace3DPointer_
 !
 ! @note
 ! `SIZE(x, 2)` must equal the number of points that `elemType` has at
-! the given `order`.
+! the given `order`. A debug build raises an error if it does not.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|Lagrange3D/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|Lagrange3D/examples/Initiate_test_2.F90)
+! - [test 3](|classes|Lagrange3D/examples/Initiate_test_3.F90)
 !
 ! See also: [[LagrangeSpace3D_:Deallocate]]
 
