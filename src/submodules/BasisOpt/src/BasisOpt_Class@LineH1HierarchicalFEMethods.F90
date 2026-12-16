@@ -135,15 +135,23 @@ MODULE PROCEDURE LineH1HieFE_GetLocalFacetElemShapeData
 CHARACTER(*), PARAMETER :: myName = "LineH1HieFE_GetLocalFacetElemShapeData()"
 #endif
 
+TYPE(QuadraturePoint_) :: pointQuad, pointFacetQuad
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
+! The facet is one end point, so localFaceNumber fixes the quadrature
+CALL obj%Line_GetFacetQuadraturePoints( &
+  quad=pointQuad, facetQuad=pointFacetQuad, localFaceNumber=localFaceNumber)
+
+CALL obj%LineH1HieFE_GetLocalElemShapeData(elemsd=elemsd, quad=pointQuad)
+
+CALL Elemsd_Allocate(obj=facetElemsd, nsd=obj%nsd, xidim=obj%xidim - 1_I4B, &
+                     nns=1_I4B, nips=1_I4B)
+facetElemsd%N(1, 1) = 1.0_DFP
+facetElemsd%ws(1) = 1.0_DFP
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

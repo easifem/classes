@@ -2053,14 +2053,16 @@ END INTERFACE
 ! date: 2023-09-05
 ! summary: Get Facet Quadrature Points for a line
 !
-! Is meant to give the quadrature points on one end point of a line.
-! The call goes to the quadrature options stored in `obj`.
+! The facet of a line is one of its two end points.
+! The routine returns one quadrature point of weight 1 at this end point.
+! The quadrature options stored in `obj` have no effect.
 !
-! @warning
-! This routine is not implemented yet.
-! It leaves `quad` and `facetQuad` unchanged.
-! Debug builds report an error.
-! @endwarning
+! Changes:
+!   - 2026-12-16: Implement the routine
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Line/GetQuadraturePoints_test_1.F90)
 !
 ! See also: [[Triangle_GetFacetQuadraturePoints]],
 ! [[Quadrangle_GetFacetQuadraturePoints]]
@@ -2071,11 +2073,13 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Would hold the points on the face in the cell coordinates.
+    !! The end point in the cell coordinates.
+    !! The first row holds the coordinate and the second row the weight 1.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
-    !! Would hold the points in the face coordinates.
+    !! One point with coordinate 0 and weight 1, in the same layout.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! Local face number of the line.
+    !! Local face number of the line: 1 for the first vertex, 2 for the
+    !! second vertex.
   END SUBROUTINE Line_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -2756,13 +2760,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-09
-! summary: Evaluate local facet shapes for Line H1 Lagrange (not done)
+! summary: Evaluate local facet shapes for Line H1 Lagrange
 !
-! This routine is not implemented yet.
-! It leaves all output arguments unchanged.
-! In debug builds it raises a work-in-progress error.
+! The facet of a line is one of its two end points.
+! The routine evaluates the cell functions at this end point.
+! The facet itself has one function, with value 1.
 !
-! See also: [[LineH1LagFE_GetLocalElemShapeData]]
+! @note
+! `localFaceNumber` fixes the point, so the routine does not read `quad`
+! and `facetQuad`. It uses the point of [[Line_GetFacetQuadraturePoints]].
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: Implement the routine
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Line/GetLocalFacetElemShapeData_test_2.F90)
+!
+! See also: [[LineH1LagFE_GetLocalElemShapeData]],
+! [[Line_GetFacetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE LineH1LagFE_GetLocalFacetElemShapeData( &
@@ -2770,15 +2787,17 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Unused. Left unchanged.
+    !! Shape data of the line cell at the end point.
+    !! It holds `obj%GetTotalDOF()` functions at one point of weight 1.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Unused. Left unchanged.
+    !! Shape data of the end point: one function at one point.
+    !! Its `xidim` is 0, so `dNdXi` has zero size.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Unused.
+    !! Quadrature point in the cell coordinates. Not read.
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
-    !! Unused.
+    !! Quadrature point in the facet coordinates. Not read.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! Unused.
+    !! Local face number of the line, 1 or 2.
   END SUBROUTINE LineH1LagFE_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -3345,17 +3364,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-09
-! summary: Evaluate local facet shapes for Line H1 hierarchical (not done)
+! summary: Evaluate local facet shapes for Line H1 hierarchical
 !
-! This routine is not implemented yet.
-! It leaves all output arguments unchanged.
-! In debug builds it raises a work-in-progress error.
+! The facet of a line is one of its two end points.
+! The routine evaluates the cell functions at this end point.
+! The facet itself has one function, with value 1.
+!
+! @note
+! `localFaceNumber` fixes the point, so the routine does not read `quad`
+! and `facetQuad`. It uses the point of [[Line_GetFacetQuadraturePoints]].
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: Implement the routine
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Line/GetLocalFacetElemShapeData_test_1.F90)
 !
-! See also: [[LineH1HieFE_GetLocalElemShapeData]]
+! See also: [[LineH1HieFE_GetLocalElemShapeData]],
+! [[Line_GetFacetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE LineH1HieFE_GetLocalFacetElemShapeData( &
@@ -3363,15 +3391,17 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Unused. Left unchanged.
+    !! Shape data of the line cell at the end point.
+    !! It holds `obj%GetTotalDOF()` functions at one point of weight 1.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Unused. Left unchanged.
+    !! Shape data of the end point: one function at one point.
+    !! Its `xidim` is 0, so `dNdXi` has zero size.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Unused.
+    !! Quadrature point in the cell coordinates. Not read.
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
-    !! Unused.
+    !! Quadrature point in the facet coordinates. Not read.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! Unused.
+    !! Local face number of the line, 1 or 2.
   END SUBROUTINE LineH1HieFE_GetLocalFacetElemShapeData
 END INTERFACE
 
