@@ -49,6 +49,16 @@ MODULE PROCEDURE func_AssignObjObj
       obj%x(ii) = obj2%x(ii)
     END DO
     !!
+  ELSE
+    !!
+    ! obj2 has no terms. This procedure is elemental, so it cannot call
+    ! the impure obj%Deallocate
+    IF (ALLOCATED(obj%degree)) DEALLOCATE (obj%degree)
+    IF (ALLOCATED(obj%coeff)) DEALLOCATE (obj%coeff)
+    IF (ALLOCATED(obj%x)) DEALLOCATE (obj%x)
+    ! Assigning a String that is not set does nothing, chars gives ""
+    obj%varname = obj2%varname%chars()
+    !!
   END IF
   !!
 END PROCEDURE func_AssignObjObj
