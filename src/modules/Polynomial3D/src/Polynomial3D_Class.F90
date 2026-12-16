@@ -504,15 +504,11 @@ END INTERFACE
 ! one variable, evaluated at the point `(x, y, z)`.
 ! The argument `dim` selects the variable: 1 for `x`, 2 for `y` and
 ! 3 for `z`.
+! It sums the derivative of every term, including its coefficient.
 ! If `obj` is not initiated, the result is zero.
 !
 ! The function is elemental, so the arguments can be arrays of the
 ! same shape.
-!
-! @bug
-! The sum does not multiply the derivative of each term by its
-! coefficient. The result is wrong when a coefficient is not 1.
-! @endbug
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the partial derivative at `(x, y, z)`
