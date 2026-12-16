@@ -38,9 +38,18 @@ PRIVATE
 ! Jacobi weight. Both must be greater than -1. They default to 0, which
 ! gives the Legendre polynomial.
 !
-! Use [[Jacobi1D1]] or [[Jacobi1D_Pointer1]] to create an object.
+! Use [[Jacobi1D_Pointer1]] to create an object.
 ! The type also provides the zeros and the Gauss, Gauss-Radau and
 ! Gauss-Lobatto quadrature rules of the polynomial.
+!
+! @warning
+! Do not copy an object with `=`. The copy shares the polynomials of
+! lower order with the original, and both objects free them.
+! @endwarning
+!
+! Changes:
+!   - 2026-12-16: Removed the function `Jacobi1D`; its result shared
+!     freed memory. Use `Jacobi1D_Pointer`
 !
 ! See also: [[AbstractOrthopol1D_]]
 
@@ -106,54 +115,6 @@ END TYPE Jacobi1DPointer_
 PUBLIC :: Jacobi1DPointer_
 
 !----------------------------------------------------------------------------
-!                                     Jacobi1D@ConstructorMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-08-02
-! summary: Creates a Jacobi polynomial of order `n`
-!
-! Returns a `Jacobi1D_` object of order `n` with parameters `alpha`
-! and `beta`. The object also holds the polynomials of lower order
-! that its recurrence needs.
-!
-! By default the polynomial is neither monic nor orthonormal.
-! Set `isMonic` to get a leading coefficient of one.
-! Set `isOrthonormal` to get unit norm.
-!
-! Examples
-!
-! - [test 1](|classes|Jacobi1D/examples/Jacobi1D_test_1.F90)
-!
-! See also: [[Jacobi1D_Pointer1]]
-
-INTERFACE
-  MODULE FUNCTION Jacobi1D1(varname, n, alpha, beta, &
-    & isMonic, isOrthonormal) RESULT(ans)
-    CHARACTER(LEN=*), INTENT(IN) :: varname
-    !! name of the variable of the polynomial
-    INTEGER(I4B), INTENT(IN) :: n
-    !! order of the polynomial
-    REAL(DFP), INTENT(IN) :: alpha
-    !! first Jacobi parameter, `1 + alpha > 0`
-    REAL(DFP), INTENT(IN) :: beta
-    !! second Jacobi parameter, `1 + beta > 0`
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isMonic
-    !! if true, the polynomial is monic; default is `.FALSE.`
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isOrthonormal
-    !! if true, the polynomial has unit norm; default is `.FALSE.`
-    TYPE(Jacobi1D_) :: ans
-    !! the Jacobi polynomial
-  END FUNCTION Jacobi1D1
-END INTERFACE
-
-INTERFACE Jacobi1D
-  MODULE PROCEDURE Jacobi1D1
-END INTERFACE Jacobi1D
-
-PUBLIC :: Jacobi1D
-
-!----------------------------------------------------------------------------
 !                              Jacobi1D_Pointer@ConstructorMethods
 !----------------------------------------------------------------------------
 
@@ -177,8 +138,10 @@ PUBLIC :: Jacobi1D
 ! Examples
 !
 ! - [test 1](|classes|Jacobi1D/examples/Jacobi1D_Pointer_test_1.F90)
+! - [test 2](|classes|Jacobi1D/examples/Jacobi1D_Pointer_test_2.F90)
+!   with a Legendre polynomial
 !
-! See also: [[Jacobi1D1]]
+! See also: [[Jacobi1D_]]
 
 INTERFACE
   MODULE FUNCTION Jacobi1D_Pointer1(varname, n, alpha, beta, &
