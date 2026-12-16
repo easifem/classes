@@ -891,9 +891,14 @@ END INTERFACE
 ! quadrature types, for the topology `topoType`.
 !
 ! @note
-! Either `isOrder` or `isNips` must be true.
-! Otherwise the result is not defined.
+! Either `isOrder` or `isNips` must be true, but not both.
+! If none is true, the result is not defined.
+! Debug builds report an error in both cases.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Debug builds report an error if both flags are true
+!   - 2026-12-16: `obj` is `INTENT(IN)`
 !
 ! Returns:
 !   ans : INTEGER(I4B) - total number of quadrature points
@@ -901,10 +906,12 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/GetTotalQuadraturePoints_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/GetTotalQuadraturePoints_test_2.F90)
+!   with both flags true, and with an `INTENT(IN)` object
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalQuadraturePoints(obj) RESULT(ans)
-    CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    CLASS(QuadratureOpt_), INTENT(IN) :: obj
     !! the quadrature options
     INTEGER(I4B) :: ans
     !! total number of quadrature points

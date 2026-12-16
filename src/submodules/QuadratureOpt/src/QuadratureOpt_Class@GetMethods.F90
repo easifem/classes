@@ -468,8 +468,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #ifdef DEBUG_VER
 abool = obj%isOrder .AND. obj%isNips
 IF (abool) THEN
-  CALL AssertError1(.TRUE., myName, &
-                    "Both isOrder and isNips is set, I am confuse what to do")
+  CALL AssertError1(math%no, myName, &
+                    "Both isOrder and isNips is set.")
 END IF
 #endif
 
