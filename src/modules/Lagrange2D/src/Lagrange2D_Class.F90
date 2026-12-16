@@ -36,20 +36,37 @@ PRIVATE
 ! The `i`th polynomial is 1 at the `i`th interpolation point and 0 at
 ! the other points.
 !
-! The type-bound procedures `Initiate1`, `Initiate2` and `Initiate3`
-! are private. Create an object with the generic function `Lagrange2D`
-! instead. All other methods come from `Polynomial2D_`.
+! Call `Initiate1`, `Initiate2` or `Initiate3` to build the polynomial in
+! place. The function `Lagrange2D` returns a new polynomial instead. All
+! other methods come from `Polynomial2D_`.
+!
+! @note
+! `Initiate` comes from `Polynomial2D_`. It takes coefficients and
+! degrees, and it does not build a Lagrange polynomial.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: `Initiate1`, `Initiate2` and `Initiate3` are public
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Initiate1_test_1.F90)
+!   `Initiate1`
+! - [test 2](|classes|Lagrange2D/examples/Initiate2_test_1.F90)
+!   `Initiate2`
+! - [test 3](|classes|Lagrange2D/examples/Initiate3_test_1.F90)
+!   `Initiate3`
 !
 ! See also: [[Polynomial2D_]], [[Lagrange2D]]
 
 TYPE, EXTENDS(Polynomial2D_) :: Lagrange2D_
 CONTAINS
   PRIVATE
-  PROCEDURE, PASS(obj) :: Initiate1
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate1
   !! Initiate from the interpolation points
-  PROCEDURE, PASS(obj) :: Initiate2
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate2
   !! Initiate from the Vandermonde matrix
-  PROCEDURE, PASS(obj) :: Initiate3
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate3
   !! Initiate from the LU decomposition of the Vandermonde matrix
   FINAL :: func_Final
   !! Finalizer, it deallocates the object
@@ -112,6 +129,13 @@ END INTERFACE
 ! polynomial space of `order` on `elemType`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: The type-bound procedure is public
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Initiate1_test_1.F90)
+!
 ! See also: [[Lagrange2D]]
 
 INTERFACE
@@ -154,6 +178,13 @@ END INTERFACE
 ! routine ignores its value.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: The type-bound procedure is public
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Initiate2_test_1.F90)
+!
 ! See also: [[Lagrange2D]]
 
 INTERFACE
@@ -192,6 +223,13 @@ END INTERFACE
 !
 ! Use this routine to build several polynomials on the same points. Compute
 ! the decomposition once and reuse it.
+!
+! Changes:
+!   - 2026-12-16: The type-bound procedure is public
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/Initiate3_test_1.F90)
 !
 ! See also: [[Lagrange2D]]
 
