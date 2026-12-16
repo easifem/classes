@@ -17,11 +17,8 @@
 !
 
 SUBMODULE(BasisOpt_Class) GetMethods
-USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
-USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
-USE ElemshapeData_Method, ONLY: HierarchicalFacetElemShapeData
-USE ElemshapeData_Method, ONLY: LagrangeFacetElemShapeData
+USE QuadraturePoint_Method, ONLY: QuadraturePoint_Initiate => Initiate
 USE ReferenceElement_Method, ONLY: GetTotalFaces
 USE ReferenceElement_Method, ONLY: GetTotalNodes
 IMPLICIT NONE
@@ -175,16 +172,31 @@ END PROCEDURE obj_GetParam
 
 MODULE PROCEDURE Line_GetFacetQuadraturePoints
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "Line_GetFacetQuadraturePoints1()"
+CHARACTER(*), PARAMETER :: myName = "Line_GetFacetQuadraturePoints()"
+LOGICAL(LGT) :: isok
 #endif
+
+REAL(DFP) :: points(2, 1)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%quadOpt%Line_GetFacetQuadraturePoints( &
-  quad=quad, facetQuad=facetQuad, localFaceNumber=localFaceNumber)
+#ifdef DEBUG_VER
+isok = (localFaceNumber .GE. 1_I4B) .AND. (localFaceNumber .LE. 2_I4B)
+CALL AssertError1(isok, myName, &
+                  "localFaceNumber of a line should be 1 or 2, but it is "// &
+                  ToString(localFaceNumber))
+#endif
+
+! The facet is an end point: one point of weight 1
+points(1, 1) = obj%refelemCoord(1, localFaceNumber)
+points(2, 1) = 1.0_DFP
+CALL QuadraturePoint_Initiate(obj=quad, points=points)
+
+points(1, 1) = 0.0_DFP
+CALL QuadraturePoint_Initiate(obj=facetQuad, points=points)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -198,7 +210,7 @@ END PROCEDURE Line_GetFacetQuadraturePoints
 
 MODULE PROCEDURE Triangle_GetFacetQuadraturePoints
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "Triangle_GetFacetQuadraturePoints1()"
+CHARACTER(*), PARAMETER :: myName = "Triangle_GetFacetQuadraturePoints()"
 #endif
 
 #ifdef DEBUG_VER
@@ -221,7 +233,7 @@ END PROCEDURE Triangle_GetFacetQuadraturePoints
 
 MODULE PROCEDURE Quadrangle_GetFacetQuadraturePoints
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "Quadrangle_GetFacetQuadraturePoints1()"
+CHARACTER(*), PARAMETER :: myName = "Quadrangle_GetFacetQuadraturePoints()"
 #endif
 
 #ifdef DEBUG_VER
@@ -244,7 +256,7 @@ END PROCEDURE Quadrangle_GetFacetQuadraturePoints
 
 MODULE PROCEDURE obj_GetTotalQuadraturePoints
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTotalQuadraturePoints1()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetTotalQuadraturePoints()"
 #endif
 
 #ifdef DEBUG_VER
@@ -266,7 +278,7 @@ END PROCEDURE obj_GetTotalQuadraturePoints
 
 MODULE PROCEDURE obj_GetTopologyType
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTopologyName()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetTopologyType()"
 #endif
 
 #ifdef DEBUG_VER

@@ -26,7 +26,6 @@ MODULE BasisOpt_Class
 USE BaseType, ONLY: ipopt => TypeInterpolationOpt
 USE BaseType, ONLY: polyopt => TypePolynomialOpt
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
-USE BaseType, ONLY: elemnameopt => TypeElemNameOpt
 USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: ElemShapeData_
 USE BaseType, ONLY: eleminfo => TypeRefelemOpt
@@ -87,9 +86,13 @@ PUBLIC :: TypeBasisOpt
 ! The low-level setters do not recompute the derived values.
 ! @endnote
 !
-! The shape-function methods can resize the work arrays and change
-! `firstCall`. Call `DEALLOCATE` to restore the defaults and release the
-! work arrays.
+! The shape-function methods can resize the work arrays.
+! Call `DEALLOCATE` to restore the defaults and release the work arrays.
+!
+! The local cell routines of the Lagrange basis compute the polynomial
+! coefficients in the first call and reuse them in the next calls. The
+! setters make the next call compute them again if they change the order,
+! or another option on which the coefficients depend.
 !
 ! Examples
 !
@@ -101,7 +104,7 @@ PUBLIC :: TypeBasisOpt
 TYPE :: BasisOpt_
   PRIVATE
   LOGICAL(LGT) :: firstCall = math%yes
-  !! True if the next Lagrange evaluation must build its coefficients.
+  !! True if the next Lagrange cell evaluation must compute `coeff`.
   LOGICAL(LGT) :: isInit = math%no
   !! True after `Initiate` has run.
   LOGICAL(LGT) :: isIsotropicOrder = math%no
@@ -203,8 +206,12 @@ TYPE :: BasisOpt_
   !! Quadrature options.
   REAL(DFP), ALLOCATABLE :: coeff(:, :), xx(:, :)
   !! Work arrays of the Lagrange interpolation.
-  !! `coeff` holds the polynomial coefficients. It saves computation time.
+  !! `coeff` holds the polynomial coefficients of the cell. It is reused
+  !! while `firstCall` is false.
   !! `xx` holds the evaluation of the basis points.
+  REAL(DFP), ALLOCATABLE :: facetCoeff(:, :)
+  !! Polynomial coefficients of the facet. The facet routines compute them
+  !! in each call.
   REAL(DFP), ALLOCATABLE :: xij(:, :)
   !! Interpolation points of the Lagrange interpolation.
   REAL(DFP), ALLOCATABLE :: temp(:, :, :)
@@ -429,45 +436,6 @@ TYPE(BasisOpt_), PARAMETER :: TypeBasisOpt = BasisOpt_( &
                               xij=NULL(), temp=NULL(), coeff=NULL())
 
 !----------------------------------------------------------------------------
-!                                                           BasisOptPointer_
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2025-07-09
-! summary: Private pointer wrapper for BasisOpt_
-!
-! This type is not exported. Its pointer has no default initialization.
-! Set the association status of `ptr` before you call the private
-! cleanup helper.
-
-TYPE :: BasisOptPointer_
-  CLASS(BasisOpt_), POINTER :: ptr
-  !! Pointer to a `BasisOpt_` object. It starts undefined.
-END TYPE BasisOptPointer_
-
-!----------------------------------------------------------------------------
-!                                  CheckErrorHierarchical@ConstructorMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2025-07-09
-! summary: Reserved interface to validate a hierarchical basis
-!
-! This interface is private and has no implementation in the active
-! submodules. It is not bound to `BasisOpt_`. Callers cannot use it.
-! The legacy `ParameterConstructorMethods` file is not part of the
-! build.
-!
-! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_CheckErrorHierarchical(obj)
-    CLASS(BasisOpt_), INTENT(INOUT) :: obj
-    !! The basis options object.
-  END SUBROUTINE obj_CheckErrorHierarchical
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                                   Initiate
 !----------------------------------------------------------------------------
 
@@ -491,8 +459,11 @@ END INTERFACE
 ! 6. It initiates `quadOpt`.
 !
 ! In step 4, an array of one entry is copied to every direction of the
-! reference element. How the order arguments are used depends on the
-! basis family. See `SetOrder`.
+! reference element. If an array has fewer entries than directions, the
+! other directions keep their default values.
+!
+! How the order arguments are used depends on the basis family.
+! See `SetOrder`.
 !
 ! @note
 ! `dofType` and `transformType` are accepted but not used yet.
@@ -502,6 +473,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|BasisOpt/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|BasisOpt/examples/Initiate_test_2.F90)
+! - [test 3](|classes|BasisOpt/examples/Initiate_test_3.F90)
 !
 ! See also: [[obj_SetOrder]], [[obj_GetParam]], [[obj_Deallocate]]
 
@@ -638,7 +610,8 @@ END INTERFACE
 ! summary: Restore default settings and release working arrays
 !
 ! Restores all settings of `obj` to the defaults of [[TypeBasisOpt]]
-! and releases the work arrays `coeff`, `xx`, `xij` and `temp`.
+! and releases the work arrays `coeff`, `facetCoeff`, `xx`, `xij` and
+! `temp`.
 !
 ! This sets the dimensions and the DOF count to zero, clears the flags and
 ! restores the basis and quadrature defaults. The object can be used
@@ -656,35 +629,6 @@ INTERFACE
     !! The basis options object.
   END SUBROUTINE obj_Deallocate
 END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                                Deallocate
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-10-29
-! summary: Reset and detach a vector of pointer wrappers
-!
-! Releases a vector of `BasisOptPointer_` wrappers. This is a private
-! helper. It extends the private generic `DEALLOCATE`.
-!
-! If `obj` is allocated, then for each wrapper whose pointer is associated,
-! it:
-!
-! 1. restores the target to its defaults with `DEALLOCATE`;
-! 2. nullifies the pointer.
-!
-! Then it deallocates the vector. It does not free the targets
-! themselves. Neither `BasisOptPointer_` nor this generic is exported.
-!
-! See also: [[obj_Deallocate]]
-
-INTERFACE DEALLOCATE
-  MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
-    TYPE(BasisOptPointer_), ALLOCATABLE :: obj(:)
-    !! The vector of pointer wrappers. It is allocatable.
-  END SUBROUTINE Deallocate_Ptr_Vector
-END INTERFACE DEALLOCATE
 
 !----------------------------------------------------------------------------
 !                                                                   Display
@@ -738,13 +682,11 @@ END INTERFACE
 ! 21 rows. Each row has the name of a setting and its value.
 !
 ! The rows cover the dimension, element type, polynomial parameters,
-! the basis family and the order flags. The rows for the edge and cell
-! orders are blank unless those orders are set.
+! the basis family and the order flags.
 !
-! @note
-! The row for the face orders is always blank, even when the face orders
-! are set.
-! @endnote
+! The last three rows show the active edge, face and cell orders.
+! The face row has one group for each face, for example
+! `(2, 2, 2), (3, 3, 3)`. A row is blank if its orders are not set.
 !
 ! Returns:
 !   ans : TYPE(String) - Markdown table of the selected basis settings
@@ -752,6 +694,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/MdEncode_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/MdEncode_test_2.F90)
 !
 ! See also: [[obj_ReactEncode]], [[obj_Display]]
 
@@ -777,17 +720,13 @@ END INTERFACE
 !
 ! The table has the same 21 rows as the Markdown table.
 !
-! @note
-! The row for the face orders is always blank, even when the face orders
-! are set.
-! @endnote
-!
 ! Returns:
 !   ans : TYPE(String) - React markup with the table of basis settings
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/ReactEncode_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/ReactEncode_test_2.F90)
 !
 ! See also: [[obj_MdEncode]], [[obj_Display]]
 
@@ -817,14 +756,19 @@ END INTERFACE
 ! activity flags, the DOF count or the shape workspaces.
 ! Pass values that agree with each other.
 !
+! If you pass an option on which the Lagrange coefficients depend, the next
+! evaluation computes them again. These options are the orders, `ipType`,
+! `basisType`, `alpha`, `beta`, `lambda` and the reference element.
+!
 ! Array arguments are assigned as they are. They are not broadcast.
 ! `anisoOrder`, `basisType`, `alpha`, `beta` and `lambda` need three
 ! entries. `dofType` needs four.
 !
-! @warning
-! Do not pass `faceOrder`. The copy uses `SIZE(faceOrder)` as the column
-! bound. That counts all entries, so the shapes do not match.
-! @endwarning
+! `faceOrder` needs three rows. Its columns go into the first columns of
+! `obj%faceOrder`. Set the number of active columns with `tFaceOrder`.
+!
+! Changes:
+!   - 2026-12-16: Fixed the number of columns copied from `faceOrder`
 !
 ! Examples
 !
@@ -864,7 +808,8 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
     !! Edge orders. Copied into the first `SIZE(edgeOrder)` entries.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
-    !! Face orders. Do not use; see the warning in the description.
+    !! Face orders, with three rows and one column per face. Copied into the
+    !! first `SIZE(faceOrder, 2)` columns.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
     !! Cell orders. Copied into the first `SIZE(cellOrder)` entries.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fetype
@@ -986,6 +931,8 @@ END INTERFACE
 !
 ! Copies `cellOrient` into `obj` and sets `obj%isCellOrient` to true.
 ! A single entry is copied to every active position.
+! If `cellOrient` has fewer entries than active positions, the other
+! positions keep their values.
 !
 ! If `cellOrient` is absent, it sets `obj%isCellOrient` to false.
 ! The stored values and the active size stay as they are.
@@ -1077,6 +1024,8 @@ END INTERFACE
 !
 ! Copies `edgeOrient` into `obj` and sets `obj%isEdgeOrient` to true.
 ! A single entry is copied to every active position.
+! If `edgeOrient` has fewer entries than active positions, the other
+! positions keep their values.
 !
 ! If `edgeOrient` is absent, it sets `obj%isEdgeOrient` to false.
 ! The stored values and the active size stay as they are.
@@ -1147,10 +1096,13 @@ END INTERFACE
 ! Edge `i` is reversed if `obj%faceOrient(1, i)` is `-1`.
 !
 ! The array `nptrs` holds 4 vertices, then the nodes inside each edge,
-! then the nodes inside the element. Each edge has `obj%order - 1`
-! interior nodes. Only these edge blocks change.
+! then the nodes inside the element. Only the edge blocks change.
+! Edges 1 and 3 have `p - 1` interior nodes. Edges 2 and 4 have `q - 1`.
+! Here `p` and `q` are the orders in x and y. Both are `obj%order` if the
+! order is isotropic. Otherwise they come from `obj%anisoOrder`.
 !
-! Nothing changes if `obj%order` is not greater than 2.
+! Nothing changes if neither `p` nor `q` is greater than 2.
+! Nothing changes if `p` or `q` is zero.
 ! Nothing changes if the face orientation is not active.
 !
 ! @note
@@ -1158,9 +1110,13 @@ END INTERFACE
 ! stays as it is.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Use the anisotropic orders
+!
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Quadrangle/Quadrangle_FixOrientOfNptrs_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Quadrangle/Quadrangle_FixOrientOfNptrs_test_2.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_SetFaceOrientation]]
 
@@ -1187,16 +1143,21 @@ END INTERFACE
 ! Edge `i` is reversed if `obj%faceOrient(1, i)` is `-1`.
 !
 ! The array `nptrs` holds 3 vertices, then the nodes inside each edge,
-! then the nodes inside the element. Each edge has `obj%order - 1`
-! interior nodes. Only these edge blocks change.
+! then the nodes inside the element. Each edge has one interior node less
+! than the order. Only these edge blocks change.
+! The order is `obj%order`. It is `obj%anisoOrder(1)` if the anisotropic
+! order is set.
 !
-! Nothing changes if `obj%order` is not greater than 2.
+! Nothing changes if the order is not greater than 2.
 ! Nothing changes if the face orientation is not active.
 !
 ! @note
 ! In a broken space the face orientation is never active, so `nptrs`
 ! stays as it is.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Use the anisotropic order
 !
 ! Examples
 !
@@ -1309,6 +1270,8 @@ END INTERFACE
 !
 ! Copies `cellOrder` into `obj` and sets `obj%isCellOrder` to true.
 ! A single entry is copied to every active position.
+! If `cellOrder` has fewer entries than active positions, the other
+! positions keep their values.
 !
 ! If `cellOrder` is absent, it sets `obj%isCellOrder` to false.
 ! The stored values and the active size stay as they are.
@@ -1321,6 +1284,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/SetCellOrder_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/SetCellOrder_test_2.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
 
@@ -1395,6 +1359,8 @@ END INTERFACE
 ! If `tEdge` is present, it becomes the number of active edge orders.
 ! If `edgeOrder` is present, its values are copied into `obj`.
 ! A single entry is copied to all `tEdge` edges.
+! If `edgeOrder` has fewer than `tEdge` entries, the other edges keep
+! their orders.
 !
 ! The routine does not compute the DOF count.
 !
@@ -1417,7 +1383,7 @@ INTERFACE
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
     !! Polynomial order of each edge.
-    !! It has one entry or at least `tEdge` entries.
+    !! Pass one entry for all edges, or one entry for each edge.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
     !! Number of active edge orders. It sets `obj%tEdgeOrder`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
@@ -1442,6 +1408,8 @@ END INTERFACE
 ! 1. It resets the anisotropic order.
 ! 2. It stores `order`.
 ! 3. It computes the DOF count from `order` and the element topology.
+!
+! The Lagrange coefficients are computed again only if the order changes.
 !
 ! @note
 ! `errCheck` is not used.
@@ -1481,8 +1449,12 @@ END INTERFACE
 ! 1. It resets the isotropic order.
 ! 2. It stores the first `obj%xidim` entries of `anisoOrder`.
 !    A single entry is copied to every direction.
+!    If `anisoOrder` has fewer entries, the other directions keep their
+!    orders.
 ! 3. It computes the DOF count from the stored orders and the element
 !    topology.
+!
+! The Lagrange coefficients are computed again only if an order changes.
 !
 ! @note
 ! `errCheck` is not used.
@@ -1500,7 +1472,7 @@ INTERFACE
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
     !! Polynomial order in each direction.
-    !! It has one entry or at least `obj%xidim` entries.
+    !! Pass one entry for all directions, or one for each direction.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
     !! Not used.
   END SUBROUTINE obj_SetAnisotropicOrder
@@ -2039,14 +2011,16 @@ END INTERFACE
 ! date: 2023-09-05
 ! summary: Get Facet Quadrature Points for a line
 !
-! Is meant to give the quadrature points on one end point of a line.
-! The call goes to the quadrature options stored in `obj`.
+! The facet of a line is one of its two end points.
+! The routine returns one quadrature point of weight 1 at this end point.
+! The quadrature options stored in `obj` have no effect.
 !
-! @warning
-! This routine is not implemented yet.
-! It leaves `quad` and `facetQuad` unchanged.
-! Debug builds report an error.
-! @endwarning
+! Changes:
+!   - 2026-12-16: Implement the routine
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Line/GetQuadraturePoints_test_1.F90)
 !
 ! See also: [[Triangle_GetFacetQuadraturePoints]],
 ! [[Quadrangle_GetFacetQuadraturePoints]]
@@ -2057,11 +2031,13 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Would hold the points on the face in the cell coordinates.
+    !! The end point in the cell coordinates.
+    !! The first row holds the coordinate and the second row the weight 1.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
-    !! Would hold the points in the face coordinates.
+    !! One point with coordinate 0 and weight 1, in the same layout.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! Local face number of the line.
+    !! Local face number of the line: 1 for the first vertex, 2 for the
+    !! second vertex.
   END SUBROUTINE Line_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -2270,15 +2246,42 @@ END INTERFACE
 ! If `nsd` is present, it sets the number of spatial dimensions.
 ! If the table has the quadrature sub-table, the routine reads it too.
 !
+! The table can also hold the approximation orders.
+! The routine passes them to [[obj_SetOrder]], which sets the DOF count.
+!
+! - `order`: the isotropic order of a Lagrange basis, one integer.
+! - `anisoOrder`: the order of a Lagrange basis in each direction.
+!   It replaces `order`.
+! - `cellOrder`: the cell orders of a hierarchical basis.
+! - `faceOrder`: the face orders of a hierarchical basis, with one inner
+!   array for each face, for example `[[2], [3], [2]]`.
+!   In 2D the faces are the edges of the cell.
+! - `edgeOrder`: the edge orders of a hierarchical basis in 3D.
+! - `cellOrient`, `faceOrient` and `edgeOrient`: the orientations, in the
+!   same form as the orders.
+!
+! A single value is used for all directions, faces or edges.
+!
 ! @note
-! The routine does not read approximation orders, orientations or the
-! DOF count.
-! Set them after the import, for example with `SetOrder`.
+! The orders need an element type, from the argument or from the table.
+! If the table has no order for its basis family, the DOF count stays zero.
+! The routine then also ignores the orientations.
+! In this case, call [[obj_SetOrder]] after the import.
 ! @endnote
+!
+! @note
+! The routine ignores an `order` that is an array or a file name.
+! The table of [[FEDOF_]] uses this form for the order of each element.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: Read the orders and orientations
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|BasisOpt/examples/ImportFromToml_test_3.F90)
+!   reads the orders and orientations
 !
 ! See also: [[obj_ImportFromToml2]], [[obj_SetOrder]]
 
@@ -2314,18 +2317,19 @@ END INTERFACE
 ! That version resets `obj` and sets `elemType` and `nsd`.
 ! Read [[obj_ImportFromToml1]] for the keys it reads.
 !
+! If `printToml` is `.TRUE.`, the routine prints the table before it
+! reads the keys. The output goes to the current unit of `Display`,
+! which is the screen by default.
+!
 ! @note
 ! In debug builds, the routine reports an error when the file has no
 ! table named `tomlName`.
 ! @endnote
 !
-! @note
-! The argument `printToml` is not used. It has no effect.
-! @endnote
-!
 ! Examples
 !
 ! - [test 2](|classes|BasisOpt/examples/ImportFromToml_test_2.F90)
+! - [test 4](|classes|BasisOpt/examples/ImportFromToml_test_4.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -2343,7 +2347,7 @@ INTERFACE
     !! Name of the TOML file.
     !! Use it instead of `afile`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! Not used. The routine ignores it.
+    !! If `.TRUE.`, print the TOML table. The default is `.FALSE.`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: elemType
     !! Element type code from `TypeElemNameOpt`.
     !! If present, it replaces the `elemType` key of the table.
@@ -2702,10 +2706,16 @@ END INTERFACE
 ! The routine does not compute physical coordinates or derivatives.
 ! Use [[LineH1LagFE_GetGlobalElemShapeData]] for them.
 !
+! The order is `obj%order`. It is `obj%anisoOrder(1)` if the anisotropic
+! order is set.
+!
 ! @note
-! The element must have one isotropic order. The number of functions is
-! `obj%GetTotalDOF()`, which must be positive.
+! The number of functions is `obj%GetTotalDOF()`, which must be positive.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Use the anisotropic order
+!   - 2026-12-16: Reuse the coefficients of the previous call
 !
 ! Formula:
 !   $$ N_{iq} = N_i(\xi_q), \qquad
@@ -2715,6 +2725,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|BasisOpt/examples/LineH1LagFE_GetLocalElemShapeData_test_1.F90)
 ! - [test 2](|classes|BasisOpt/examples/Line/GetLocalElemShapeData_test_2.F90)
+! - [test 3](|classes|BasisOpt/examples/Line/GetLocalElemShapeData_test_3.F90)
 !
 ! See also: [[Line_GetQuadraturePoints]],
 ! [[LineH1LagFE_GetGlobalElemShapeData]]
@@ -2737,13 +2748,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-09
-! summary: Evaluate local facet shapes for Line H1 Lagrange (not done)
+! summary: Evaluate local facet shapes for Line H1 Lagrange
 !
-! This routine is not implemented yet.
-! It leaves all output arguments unchanged.
-! In debug builds it raises a work-in-progress error.
+! The facet of a line is one of its two end points.
+! The routine evaluates the cell functions at this end point.
+! The facet itself has one function, with value 1.
 !
-! See also: [[LineH1LagFE_GetLocalElemShapeData]]
+! @note
+! `localFaceNumber` fixes the point, so the routine does not read `quad`
+! and `facetQuad`. It uses the point of [[Line_GetFacetQuadraturePoints]].
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: Implement the routine
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Line/GetLocalFacetElemShapeData_test_2.F90)
+!
+! See also: [[LineH1LagFE_GetLocalElemShapeData]],
+! [[Line_GetFacetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE LineH1LagFE_GetLocalFacetElemShapeData( &
@@ -2751,15 +2775,17 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Unused. Left unchanged.
+    !! Shape data of the line cell at the end point.
+    !! It holds `obj%GetTotalDOF()` functions at one point of weight 1.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Unused. Left unchanged.
+    !! Shape data of the end point: one function at one point.
+    !! Its `xidim` is 0, so `dNdXi` has zero size.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Unused.
+    !! Quadrature point in the cell coordinates. Not read.
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
-    !! Unused.
+    !! Quadrature point in the facet coordinates. Not read.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! Unused.
+    !! Local face number of the line, 1 or 2.
   END SUBROUTINE LineH1LagFE_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -2835,11 +2861,14 @@ END INTERFACE
 ! Use [[TriangleH1LagFE_GetGlobalElemShapeData]] for them.
 !
 ! @note
-! The element must have one isotropic order.
+! A triangle has one order. It is `obj%order`, or `obj%anisoOrder(1)` if
+! the anisotropic order is set. The other anisotropic orders are ignored.
 ! @endnote
 !
 ! Changes:
 !   - 2026-10-30: Evaluate degree-zero cells directly.
+!   - 2026-12-16: Use the first anisotropic order
+!   - 2026-12-16: Reuse the coefficients of the previous call
 !
 ! Formula:
 !   $$ N_{iq} = N_i(\xi_q), \qquad
@@ -2848,6 +2877,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_2.F90)
+! - [test 3](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_3.F90)
 !
 ! See also: [[Triangle_GetQuadraturePoints]],
 ! [[TriangleH1LagFE_GetGlobalElemShapeData]],
@@ -2881,7 +2912,8 @@ END INTERFACE
 ! 2. It fills `facetElemsd` with the line shape functions of the edge at
 !    the points of `facetQuad`.
 !
-! The facet has `obj%order + 1` functions.
+! The facet has `obj%order + 1` functions. It has
+! `obj%anisoOrder(1) + 1` functions if the anisotropic order is set.
 ! The routine copies the facet quadrature weights into `facetElemsd`.
 !
 ! @note
@@ -2890,9 +2922,13 @@ END INTERFACE
 ! [[Triangle_GetFacetQuadraturePoints]].
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Use the first anisotropic order
+!
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_2.F90)
 !
 ! See also: [[TriangleH1LagFE_GetLocalElemShapeData]],
 ! [[Triangle_GetFacetQuadraturePoints]]
@@ -3052,12 +3088,15 @@ END INTERFACE
 ! The routine does not compute physical coordinates or derivatives.
 ! Use [[QuadrangleH1LagFE_GetGlobalElemShapeData]] for them.
 !
-! @note
-! The element must have one isotropic order.
-! @endnote
+! The order is `obj%order` in both directions. If the anisotropic order
+! is set, it is `obj%anisoOrder(1)` in x and `obj%anisoOrder(2)` in y.
+! The functions follow the nodes. The 4 vertices come first, then the
+! nodes inside each edge, then the nodes inside the cell.
 !
 ! Changes:
 !   - 2026-10-30: Evaluate degree-zero cells directly.
+!   - 2026-12-16: Support a different order in each direction
+!   - 2026-12-16: Reuse the coefficients of the previous call
 !
 ! Formula:
 !   $$ N_{iq} = N_i(\xi_q), \qquad
@@ -3066,6 +3105,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_2.F90)
+! - [test 3](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_3.F90)
 !
 ! See also: [[Quadrangle_GetQuadraturePoints]],
 ! [[QuadrangleH1LagFE_GetGlobalElemShapeData]],
@@ -3099,18 +3140,24 @@ END INTERFACE
 ! 2. It fills `facetElemsd` with the line shape functions of the edge at
 !    the points of `facetQuad`.
 !
-! The facet has `obj%order + 1` functions.
+! The facet has `obj%order + 1` functions. If the anisotropic order is
+! set, edges 1 and 3 have `obj%anisoOrder(1) + 1` functions, and edges 2
+! and 4 have `obj%anisoOrder(2) + 1`.
 ! The routine copies the facet quadrature weights into `facetElemsd`.
 !
 ! @note
-! The routine does not use `localFaceNumber`. The caller must build
-! `quad` and `facetQuad` for the same edge, for example with
+! The caller must build `quad` and `facetQuad` for the edge
+! `localFaceNumber`, for example with
 ! [[Quadrangle_GetFacetQuadraturePoints]].
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Use the anisotropic order of the edge
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_2.F90)
 !
 ! See also: [[QuadrangleH1LagFE_GetLocalElemShapeData]],
 ! [[Quadrangle_GetFacetQuadraturePoints]]
@@ -3129,7 +3176,8 @@ INTERFACE
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
     !! Quadrature points on the edge in its own reference coordinates.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local number of the edge. Not used by this routine.
+    !! One-based local number of the edge, from 1 to 4.
+    !! It selects the order of the edge if the anisotropic order is set.
   END SUBROUTINE QuadrangleH1LagFE_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -3150,7 +3198,8 @@ END INTERFACE
 ! when all three conditions hold.
 !
 ! 1. `elemsd` and `geoelemsd` have different numbers of functions.
-! 2. The order of `obj` is above 2.
+! 2. The order of `obj` is above 2. If the anisotropic order is set, one
+!    direction must be above 2 and none may be zero.
 ! 3. The edge orientation is active for `obj`.
 !
 ! Then, for each edge with orientation `-1`, it reverses the order of the
@@ -3162,9 +3211,13 @@ END INTERFACE
 ! and for the geometry. Both must use the same quadrature points.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Use the anisotropic orders
+!
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_2.F90)
 !
 ! See also: [[QuadrangleH1LagFE_GetLocalElemShapeData]],
 ! [[QuadrangleH1LagFE_GetGlobalFacetElemShapeData]]
@@ -3303,17 +3356,26 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-09
-! summary: Evaluate local facet shapes for Line H1 hierarchical (not done)
+! summary: Evaluate local facet shapes for Line H1 hierarchical
 !
-! This routine is not implemented yet.
-! It leaves all output arguments unchanged.
-! In debug builds it raises a work-in-progress error.
+! The facet of a line is one of its two end points.
+! The routine evaluates the cell functions at this end point.
+! The facet itself has one function, with value 1.
+!
+! @note
+! `localFaceNumber` fixes the point, so the routine does not read `quad`
+! and `facetQuad`. It uses the point of [[Line_GetFacetQuadraturePoints]].
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: Implement the routine
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Line/GetLocalFacetElemShapeData_test_1.F90)
 !
-! See also: [[LineH1HieFE_GetLocalElemShapeData]]
+! See also: [[LineH1HieFE_GetLocalElemShapeData]],
+! [[Line_GetFacetQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE LineH1HieFE_GetLocalFacetElemShapeData( &
@@ -3321,15 +3383,17 @@ INTERFACE
     CLASS(BasisOpt_), INTENT(INOUT) :: obj
     !! Basis options object.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Unused. Left unchanged.
+    !! Shape data of the line cell at the end point.
+    !! It holds `obj%GetTotalDOF()` functions at one point of weight 1.
     TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
-    !! Unused. Left unchanged.
+    !! Shape data of the end point: one function at one point.
+    !! Its `xidim` is 0, so `dNdXi` has zero size.
     TYPE(QuadraturePoint_), INTENT(IN) :: quad
-    !! Unused.
+    !! Quadrature point in the cell coordinates. Not read.
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
-    !! Unused.
+    !! Quadrature point in the facet coordinates. Not read.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! Unused.
+    !! Local face number of the line, 1 or 2.
   END SUBROUTINE LineH1HieFE_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -3446,15 +3510,19 @@ END INTERFACE
 ! `facetQuad` holds the points of the face in its own reference coordinates.
 ! Use [[Triangle_GetFacetQuadraturePoints]] to get both.
 !
-! @note
-! This routine evaluates the line basis without a face orientation.
-! `obj%faceOrient` does not change `facetElemsd`.
-! @endnote
+! The line basis uses the face orientation
+! `obj%faceOrient(1, localFaceNumber)`. The functions in `facetElemsd`
+! thus equal the cell functions of the face at the same points.
+!
+! Changes:
+!   - 2026-12-16: Use the face orientation
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1HieFE_GetLocalElemShapeData_test_1.F90)
 !   calls the local and global, cell and facet routines in turn
+! - [test 2](|classes|BasisOpt/examples/Triangle/TriangleH1HieFE_GetLocalFacetElemShapeData_test_1.F90)
+!   compares the facet and cell functions for both orientations
 !
 ! See also: [[TriangleH1HieFE_GetLocalElemShapeData]],
 ! [[TriangleH1HieFE_GetGlobalFacetElemShapeData]]

@@ -16,21 +16,15 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(BasisOpt_Class) LineH1LagrangeFEMethods
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
 USE ElemshapeData_Method, ONLY: Elemsd_Allocate => ALLOCATE
 USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
-USE ElemshapeData_Method, ONLY: LagrangeElemShapeData
-USE ElemshapeData_Method, ONLY: LagrangeFacetElemShapeData
 USE LineInterpolationUtility, ONLY: InterpolationPoint_Line_
-USE LineInterpolationUtility, ONLY: LagrangeDOF_Line
 USE LineInterpolationUtility, ONLY: LagrangeEvalAll_Line_
 USE LineInterpolationUtility, ONLY: LagrangeGradientEvalAll_Line_
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
 USE ReverseUtility, ONLY: Reverse
-USE SwapUtility, ONLY: SWAP
 USE SwapUtility, ONLY: SWAP_
 IMPLICIT NONE
 
@@ -51,7 +45,7 @@ CHARACTER(*), PARAMETER :: myName = "LineH1LagFE_GetLocalElemShapeData()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: nips, tdof, indx(10), ii, jj
+INTEGER(I4B) :: nips, tdof, indx(10), ii, jj, order
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -60,6 +54,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 nips = GetTotalQuadraturePoints(obj=quad)
 tdof = obj%GetTotalDOF()
+order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
 
 #ifdef DEBUG_VER
 isok = tdof .GT. 0
@@ -72,17 +67,28 @@ CALL Elemsd_Allocate(obj=elemsd, nsd=obj%nsd, xidim=obj%xidim, &
 CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
 
 CALL Reallocate(obj%xij, 3, tdof, isExpand=.TRUE., expandFactor=2_I4B)
-CALL Reallocate(obj%coeff, tdof, tdof, isExpand=.TRUE., expandFactor=2_I4B)
+! coeff does not depend on quad. Reallocate would set it to zero.
+IF (obj%firstCall) THEN
+  CALL Reallocate(obj%coeff, tdof, tdof, isExpand=.TRUE., &
+                  expandFactor=2_I4B)
+END IF
+
+#ifdef DEBUG_VER
+isok = ALL(SHAPE(obj%coeff) .GE. tdof)
+CALL AssertError1(isok, myName, &
+                  "firstCall is false, but coeff is smaller than tdof.")
+#endif
+
 CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 
 CALL InterpolationPoint_Line_( &
-  order=obj%order, ipType=obj%ipType, layout="VEFC", &
+  order=order, ipType=obj%ipType, layout="VEFC", &
   xij=obj%refelemCoord(1:obj%xidim, 1:2), &
   alpha=obj%alpha(1), beta=obj%beta(1), &
   lambda=obj%lambda(1), ans=obj%xij, nrow=indx(1), ncol=indx(2))
 
 CALL LagrangeEvalAll_Line_( &
-  order=obj%order, xij=obj%xij(1:indx(1), 1:indx(2)), &
+  order=order, xij=obj%xij(1:indx(1), 1:indx(2)), &
   x=quad%points(1:quad%txi, 1:nips), &
   coeff=obj%coeff(1:tdof, 1:tdof), firstCall=obj%firstCall, &
   basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
@@ -93,7 +99,7 @@ DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
 END DO
 
 CALL LagrangeGradientEvalAll_Line_( &
-  order=obj%order, x=quad%points(1:quad%txi, 1:nips), &
+  order=order, x=quad%points(1:quad%txi, 1:nips), &
   xij=obj%xij(1:indx(1), 1:indx(2)), &
   ans=obj%temp, dim1=indx(5), dim2=indx(6), dim3=indx(7), &
   coeff=obj%coeff(1:tdof, 1:tdof), firstCall=.FALSE., &
@@ -102,6 +108,9 @@ CALL LagrangeGradientEvalAll_Line_( &
 
 CALL SWAP_(a=elemsd%dNdXi, b=obj%temp(1:indx(5), 1:indx(6), 1:indx(7)), &
            i1=2, i2=3, i3=1)
+
+! The next call reuses coeff
+obj%firstCall = .FALSE.
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -115,7 +124,7 @@ END PROCEDURE LineH1LagFE_GetLocalElemShapeData
 
 MODULE PROCEDURE LineH1LagFE_GetGlobalElemShapeData
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalElemShapeData()"
+CHARACTER(*), PARAMETER :: myName = "LineH1LagFE_GetGlobalElemShapeData()"
 #endif
 
 INTEGER(I4B) :: nns, nips, nsd, xidim, n1, n2
@@ -140,7 +149,7 @@ isok = (nns .NE. elemsd%nns) .AND. obj%isCellOrient .AND. &
        (elemsd%nns .GT. 3_I4B)
 
 n1 = 3
-n2 = obj%order + 1
+n2 = 1 + MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
 IF (isok) THEN
   CALL Reverse(ans=elemsd%N, r1=n1, r2=n2, c1=1, c2=elemsd%nips, dim=1)
   CALL Reverse(ans=elemsd%dNdXi, r1=n1, r2=n2, c1=1, c2=elemsd%xidim, &
@@ -165,15 +174,23 @@ MODULE PROCEDURE LineH1LagFE_GetLocalFacetElemShapeData
 CHARACTER(*), PARAMETER :: myName = "LineH1LagFE_GetLocalFacetElemShapeData()"
 #endif
 
+TYPE(QuadraturePoint_) :: pointQuad, pointFacetQuad
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
+! The facet is one end point, so localFaceNumber fixes the quadrature
+CALL obj%Line_GetFacetQuadraturePoints( &
+  quad=pointQuad, facetQuad=pointFacetQuad, localFaceNumber=localFaceNumber)
+
+CALL obj%LineH1LagFE_GetLocalElemShapeData(elemsd=elemsd, quad=pointQuad)
+
+CALL Elemsd_Allocate(obj=facetElemsd, nsd=obj%nsd, xidim=obj%xidim - 1_I4B, &
+                     nns=1_I4B, nips=1_I4B)
+facetElemsd%N(1, 1) = 1.0_DFP
+facetElemsd%ws(1) = 1.0_DFP
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -18,13 +18,10 @@
 
 SUBMODULE(BasisOpt_Class) SetMethods
 USE BasisOptUtility, ONLY: SetIntegerType
-USE Display_Method, ONLY: Display, ToString
-USE ElemshapeData_Method, ONLY: LagrangeElemShapeData
-USE ElemshapeData_Method, ONLY: HierarchicalElemShapeData
+USE Display_Method, ONLY: ToString
 USE HierarchicalPolynomialUtility, ONLY: HierarchicalDOF
 USE InputUtility, ONLY: Input
 USE LagrangePolynomialUtility, ONLY: LagrangeDOF
-USE ReallocateUtility, ONLY: Reallocate
 USE ReverseUtility, ONLY: Reverse
 IMPLICIT NONE
 
@@ -67,10 +64,20 @@ MODULE PROCEDURE obj_SetParam
 CHARACTER(*), PARAMETER :: myName = "obj_SetParam()"
 #endif
 
+LOGICAL(LGT) :: isok
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
+
+! The Lagrange coefficients depend on these options
+isok = PRESENT(order) .OR. PRESENT(anisoOrder) .OR. &
+       PRESENT(isAnisotropicOrder) .OR. PRESENT(ipType) .OR. &
+       PRESENT(basisType) .OR. PRESENT(alpha) .OR. PRESENT(beta) .OR. &
+       PRESENT(lambda) .OR. PRESENT(xidim) .OR. PRESENT(topoType) .OR. &
+       PRESENT(refElemDomain) .OR. PRESENT(refelemCoord)
+IF (isok) obj%firstCall = math%yes
 
 IF (PRESENT(nsd)) obj%nsd = nsd
 IF (PRESENT(xidim)) obj%xidim = xidim
@@ -79,7 +86,7 @@ IF (PRESENT(order)) obj%order = order
 IF (PRESENT(anisoOrder)) obj%anisoOrder = anisoOrder
 IF (PRESENT(edgeOrder)) obj%edgeOrder(1:SIZE(edgeOrder)) = edgeOrder
 IF (PRESENT(faceOrder)) THEN
-  obj%faceOrder(1:3, 1:SIZE(faceOrder)) = faceOrder(1:3, :)
+  obj%faceOrder(1:3, 1:SIZE(faceOrder, 2)) = faceOrder(1:3, :)
 END IF
 IF (PRESENT(cellOrder)) obj%cellOrder(1:SIZE(cellOrder)) = cellOrder
 IF (PRESENT(feType)) obj%feType = feType
@@ -498,6 +505,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 obj%isIsotropicOrder = PRESENT(order)
 IF (obj%isIsotropicOrder) THEN
   CALL obj%ResetAnisotropicOrder()
+  ! Element loops set the same order again, so keep coeff in that case
+  IF (obj%order .NE. order) obj%firstCall = math%yes
   obj%order = order
   obj%tdof = LagrangeDOF(order=obj%order, elemType=obj%topoType)
 END IF
@@ -517,15 +526,23 @@ MODULE PROCEDURE obj_SetAnisotropicOrder
 CHARACTER(*), PARAMETER :: myName = "obj_SetAnisotropicOrder()"
 #endif
 
+INTEGER(I4B) :: oldOrder(3)
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+IF (obj%isAnisotropicOrder .NEQV. PRESENT(anisoOrder)) THEN
+  obj%firstCall = math%yes
+END IF
+
 obj%isAnisotropicOrder = PRESENT(anisoOrder)
 IF (obj%isAnisotropicOrder) THEN
   CALL obj%ResetIsotropicOrder()
+  oldOrder = obj%anisoOrder
   CALL SetIntegerType(a=obj%anisoOrder, b=anisoOrder, n=obj%xidim)
+  IF (ANY(obj%anisoOrder .NE. oldOrder)) obj%firstCall = math%yes
   obj%tdof = LagrangeDOF( &
              p=obj%anisoOrder(1), q=obj%anisoOrder(2), r=obj%anisoOrder(3), &
              elemType=obj%topoType)
@@ -614,6 +631,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+IF (obj%order .NE. TypeBasisOpt%order) obj%firstCall = math%yes
 obj%isIsotropicOrder = TypeBasisOpt%isIsotropicOrder
 obj%order = TypeBasisOpt%order
 
@@ -638,6 +656,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+IF (obj%isAnisotropicOrder) obj%firstCall = math%yes
 obj%isAnisotropicOrder = TypeBasisOpt%isAnisotropicOrder
 obj%anisoOrder = TypeBasisOpt%anisoOrder
 
@@ -793,14 +812,19 @@ CHARACTER(*), PARAMETER :: myName = "Quadrangle_FixOrientOfNptrs()"
 #endif
 
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: n1, n2
+INTEGER(I4B) :: n1, n2, p, q
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-isok = (obj%order .GT. math%two_i) .AND. obj%isFaceOrient
+p = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
+q = MERGE(obj%anisoOrder(2), obj%order, obj%isAnisotropicOrder)
+
+! If p or q is zero, there are no vertex and edge nodes
+isok = (MAX(p, q) .GT. math%two_i) .AND. (MIN(p, q) .GT. math%zero_i) &
+       .AND. obj%isFaceOrient
 
 IF (.NOT. isok) THEN
 #ifdef DEBUG_VER
@@ -820,7 +844,7 @@ n2 = 4
 
 ! Edge-1: 1 --> 2
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + p - 1
 isok = obj%faceOrient(1, 1) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
@@ -828,7 +852,7 @@ END IF
 
 ! Edge-2: 2 --> 3
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + q - 1
 isok = obj%faceOrient(1, 2) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
@@ -836,7 +860,7 @@ END IF
 
 ! Edge-3: 3 --> 4
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + p - 1
 isok = obj%faceOrient(1, 3) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
@@ -844,7 +868,7 @@ END IF
 
 ! Edge-4: 4 --> 1
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + q - 1
 isok = obj%faceOrient(1, 4) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
@@ -866,14 +890,15 @@ CHARACTER(*), PARAMETER :: myName = "Triangle_FixOrientOfNptrs()"
 #endif
 
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: n1, n2
+INTEGER(I4B) :: n1, n2, order
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-isok = (obj%order .GT. math%two_i) .AND. obj%isFaceOrient
+order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
+isok = (order .GT. math%two_i) .AND. obj%isFaceOrient
 
 IF (.NOT. isok) THEN
 #ifdef DEBUG_VER
@@ -893,7 +918,7 @@ n2 = 3
 
 ! Edge-1: 1 --> 2
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + order - 1
 isok = obj%faceOrient(1, 1) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
@@ -901,7 +926,7 @@ END IF
 
 ! Edge-2: 2 --> 3
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + order - 1
 isok = obj%faceOrient(1, 2) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
@@ -909,7 +934,7 @@ END IF
 
 ! Edge-3: 3 --> 1
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + order - 1
 isok = obj%faceOrient(1, 3) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)

@@ -18,10 +18,7 @@
 SUBMODULE(BasisOpt_Class) ConstructorMethods
 USE BasisOptUtility, ONLY: SetIntegerType
 USE BasisOptUtility, ONLY: SetRealType
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
 USE InterpolationUtility, ONLY: RefElemDomain
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_Copy => Copy
 USE ReferenceElement_Method, ONLY: ElementTopology
 USE ReferenceElement_Method, ONLY: GetElementIndex
 USE ReferenceElement_Method, ONLY: RefCoord_
@@ -183,6 +180,9 @@ CALL obj%quadOpt%Copy(obj2%quadOpt)
 isok = ALLOCATED(obj2%coeff)
 IF (isok) obj%coeff = obj2%coeff
 
+isok = ALLOCATED(obj2%facetCoeff)
+IF (isok) obj%facetCoeff = obj2%facetCoeff
+
 isok = ALLOCATED(obj2%xx)
 IF (isok) obj%xx = obj2%xx
 
@@ -215,6 +215,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL obj%Copy(TypeBasisOpt)
 IF (ALLOCATED(obj%coeff)) DEALLOCATE (obj%coeff)
+IF (ALLOCATED(obj%facetCoeff)) DEALLOCATE (obj%facetCoeff)
 IF (ALLOCATED(obj%xx)) DEALLOCATE (obj%xx)
 IF (ALLOCATED(obj%xij)) DEALLOCATE (obj%xij)
 IF (ALLOCATED(obj%temp)) DEALLOCATE (obj%temp)
@@ -224,39 +225,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Deallocate
-
-!----------------------------------------------------------------------------
-!                                                                Deallocate
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE Deallocate_Ptr_Vector
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "Deallocate_Ptr_Vector()"
-#endif
-
-INTEGER(I4B) :: ii
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-IF (ALLOCATED(obj)) THEN
-  DO ii = 1, SIZE(obj)
-    IF (ASSOCIATED(obj(ii)%ptr)) THEN
-      CALL obj(ii)%ptr%DEALLOCATE()
-      obj(ii)%ptr => NULL()
-    END IF
-  END DO
-  DEALLOCATE (obj)
-END IF
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-END PROCEDURE Deallocate_Ptr_Vector
 
 !----------------------------------------------------------------------------
 !                                                                      Error

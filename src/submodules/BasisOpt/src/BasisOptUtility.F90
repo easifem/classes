@@ -86,7 +86,8 @@ SUBROUTINE SetIntegerType1(a, n, b)
     RETURN
   END IF
 
-  DO ii = 1, n
+  tsize = MIN(n, tsize)
+  DO ii = 1, tsize
     a(ii) = b(ii)
   END DO
 
@@ -200,7 +201,8 @@ SUBROUTINE SetRealType1(a, n, b)
     RETURN
   END IF
 
-  DO ii = 1, n
+  tsize = MIN(n, tsize)
+  DO ii = 1, tsize
     a(ii) = b(ii)
   END DO
 
