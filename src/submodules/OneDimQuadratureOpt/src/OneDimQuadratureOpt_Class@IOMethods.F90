@@ -19,6 +19,11 @@ SUBMODULE(OneDimQuadratureOpt_Class) IOMethods
 USE Display_Method, ONLY: Display
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "OneDimQuadratureOpt_Class@IOMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -30,12 +35,16 @@ MODULE PROCEDURE obj_Display
 CHARACTER(*), PARAMETER :: myName = "obj_Display()"
 #endif
 
+LOGICAL(LGT) :: isok
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL Display(msg, unitno=unitno)
+isok = PRESENT(msg)
+IF (isok) CALL Display(msg, unitNo=unitNo)
+
 CALL Display(obj%isOrder, "isOrder: ", unitNo=unitNo)
 CALL Display(obj%isNips, "isNips: ", unitNo=unitNo)
 CALL Display(obj%quadratureType, "quadratureType: ", unitNo=unitNo)

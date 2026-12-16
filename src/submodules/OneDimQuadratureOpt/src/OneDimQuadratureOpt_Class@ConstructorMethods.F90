@@ -19,6 +19,11 @@ SUBMODULE(OneDimQuadratureOpt_Class) ConstructorMethods
 USE QuadraturePoint_Method, ONLY: QuadraturePoint_ToChar
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "OneDimQuadratureOpt_Class@ConstructorMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -48,11 +53,20 @@ CALL obj%SetParam( &
 obj%quadratureType_char = QuadraturePoint_ToChar( &
                           obj%quadratureType, isUpper=.TRUE.)
 
+obj%isOrder = PRESENT(order)
 isok = PRESENT(isOrder)
 IF (isok) obj%isOrder = isOrder
 
+obj%isNips = PRESENT(nips)
 isok = PRESENT(isNips)
 IF (isok) obj%isNips = isNips
+
+! Only one flag can be true: nips wins, unless isOrder alone is given
+isok = obj%isOrder .AND. obj%isNips
+IF (isok) THEN
+  obj%isNips = PRESENT(isNips) .OR. (.NOT. PRESENT(isOrder))
+  obj%isOrder = .NOT. obj%isNips
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

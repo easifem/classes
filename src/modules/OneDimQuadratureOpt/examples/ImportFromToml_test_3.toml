@@ -1,0 +1,5 @@
+[quadOpt]
+quadratureType = "GaussLegendre"
+order = 3
+refelemDomain = "Unit"
+refelemCoord = [[0.0, 2.0]]
