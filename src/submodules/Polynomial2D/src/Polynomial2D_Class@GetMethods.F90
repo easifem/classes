@@ -30,8 +30,11 @@ CONTAINS
 
 MODULE PROCEDURE func_EvalScalar
   REAL( DFP ), ALLOCATABLE :: avar( : )
-  avar = x**(obj%degree(:,1)) * y**(obj%degree(:,2))
-  ans = DOT_PRODUCT( obj%coeff, avar )
+  ans = 0.0_DFP
+  IF (ALLOCATED(obj%degree)) THEN
+    avar = x**(obj%degree(:,1)) * y**(obj%degree(:,2))
+    ans = DOT_PRODUCT(obj%coeff, avar)
+  END IF
 END PROCEDURE func_EvalScalar
 
 !----------------------------------------------------------------------------
@@ -107,7 +110,7 @@ MODULE PROCEDURE func_GetDegree
   IF( ALLOCATED( obj%degree ) ) THEN
     ans = obj%degree
   ELSE
-    ALLOCATE( ans( 0, 0 ) )
+    ALLOCATE (ans(0, 2))
   END IF
 END PROCEDURE func_GetDegree
 

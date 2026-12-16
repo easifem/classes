@@ -22,6 +22,12 @@
 SUBMODULE(Polynomial2D_Class) ConstructorMethods
 USE BaseMethod
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "Polynomial2D_Class@ConstructorMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -55,13 +61,34 @@ END PROCEDURE func_Final
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Initiate
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "func_Initiate()"
+#endif
   INTEGER(I4B) :: ii, tsize, n1, n2, n3, low
   LOGICAL(LGT) :: isBlockEnd
   REAL( DFP ), ALLOCATABLE :: coeff0( : ), c( : )
   INTEGER( I4B ), ALLOCATABLE :: d1( : ), d2( : )
   INTEGER( I4B ), ALLOCATABLE :: b1( : ), b2( : )
-  !!
-  d1= degree( :, 1 )
+
+#ifdef DEBUG_VER
+  ! A pure procedure cannot call e%RaiseError
+  IF (SIZE(coeff) .NE. SIZE(degree, 1)) THEN
+    ERROR STOP modName//'::'//myName//' - '// &
+      '[INTERNAL ERROR] :: size of coeff and rows of degree differ'
+  END IF
+#endif
+
+  ! No terms: leave obj empty, the code below needs at least one term
+  IF (SIZE(coeff) .EQ. 0) THEN
+    IF (ALLOCATED(obj%degree)) DEALLOCATE (obj%degree)
+    IF (ALLOCATED(obj%coeff)) DEALLOCATE (obj%coeff)
+    IF (ALLOCATED(obj%x)) DEALLOCATE (obj%x)
+    obj%varname(1) = TRIM(varname1)
+    obj%varname(2) = TRIM(varname2)
+    RETURN
+  END IF
+
+  d1 = degree(:, 1)
   d2= degree( :, 2 )
   coeff0 = coeff
   !!

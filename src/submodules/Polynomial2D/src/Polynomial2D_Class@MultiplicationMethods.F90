@@ -37,8 +37,11 @@ MODULE PROCEDURE func_Multiplication_obj_obj
   !!
   varname = obj1%GetVarname( )
   !!
-  n1 = SIZE( obj1%coeff )
-  n2 = SIZE( obj2%coeff )
+  ! coeff is not allocated in an empty polynomial
+  n1 = 0
+  n2 = 0
+  IF (ALLOCATED(obj1%coeff)) n1 = SIZE(obj1%coeff)
+  IF (ALLOCATED(obj2%coeff)) n2 = SIZE(obj2%coeff)
   CALL REALLOCATE( coeff, n1*n2 )
   CALL REALLOCATE( degree, n1*n2, 2 )
   !!
@@ -73,7 +76,7 @@ MODULE PROCEDURE func_Multiplication_mono_obj
   INTEGER( I4B ) :: d0( 2 )
   TYPE( String ) :: varname( 2 )
   !!
-  coeff = obj2%coeff
+  coeff = obj2%GetCoeff()
   !!
   d0=obj1%GetDegree()
   degree=obj2%GetDegree()
@@ -104,7 +107,7 @@ MODULE PROCEDURE func_Multiplication_obj_mono
   INTEGER( I4B ) :: d0( 2 )
   TYPE( String ) :: varname( 2 )
   !!
-  coeff = obj1%coeff
+  coeff = obj1%GetCoeff()
   !!
   d0=obj2%GetDegree()
   degree=obj1%GetDegree()

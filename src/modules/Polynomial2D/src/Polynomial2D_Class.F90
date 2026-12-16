@@ -337,17 +337,23 @@ PUBLIC :: Polynomial2DPointer_
 ! It sorts terms with the same power of `x` by the power of `y`.
 ! It adds the coefficients of terms that have equal powers.
 !
+! If `coeff` has size 0, the polynomial has no terms.
+! The routine still sets the variable names.
+!
 ! @note
-! The routine does not check the sizes of `coeff` and `degree`.
-! They must have the same number of terms.
+! `coeff` and `degree` must have the same number of terms.
+! A debug build stops the program if they differ.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-16: Sorted by both powers to merge all equal terms
+!   - 2026-12-16: Accepted an empty `coeff`, checked sizes in debug builds
 !
 ! Examples
 !
 ! - [test 1](|classes|Polynomial2D/examples/Initiate_test_1.F90)
+! - [test 2](|classes|Polynomial2D/examples/Initiate_test_2.F90)
+!   without terms
 !
 ! See also: [[Polynomial2D_:Deallocate]]
 
@@ -518,13 +524,13 @@ END INTERFACE
 !
 ! Computes the sum of `coeff(i) * x**degree(i, 1) * y**degree(i, 2)`
 ! over all terms.
+! An empty polynomial gives 0.
 !
 ! The function is elemental. `x` and `y` can be arrays of the same
 ! shape.
 !
-! @note
-! Call `Initiate` on `obj` first.
-! @endnote
+! Changes:
+!   - 2026-12-16: Returned 0 for an empty polynomial
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the polynomial
@@ -708,7 +714,10 @@ END INTERFACE
 ! Returns a matrix with one row per term. Column 1 holds the power of
 ! `x`. Column 2 holds the power of `y`.
 !
-! If the polynomial has no terms, the matrix has size 0 by 0.
+! If the polynomial has no terms, the matrix has size 0 by 2.
+!
+! Changes:
+!   - 2026-12-16: Returned 0 by 2 instead of 0 by 0 without terms
 !
 ! Returns:
 !   ans : INTEGER(I4B) - powers, shape is (number of terms, 2)
