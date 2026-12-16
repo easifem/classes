@@ -28,23 +28,6 @@ CONTAINS
 !                                                            Multiplication
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Multiplication_mono_mono
-  !!
-  REAL( DFP ) :: coeff( 1 )
-  INTEGER( I4B ) :: degree( 1 )
-  !!
-  coeff = 1.0_DFP
-  degree = obj1%getdegree()+obj2%getdegree()
-  !!
-  ans = Polynomial1D(coeff=coeff, degree=degree, &
-    & varname=obj1%varname%chars())
-  !!
-END PROCEDURE func_Multiplication_mono_mono
-
-!----------------------------------------------------------------------------
-!                                                            Multiplication
-!----------------------------------------------------------------------------
-
 MODULE PROCEDURE func_Multiplication_mono_Int8
 #include "./inc/Monomial1D_Class_Multiplication_obj_scalar.inc"
 END PROCEDURE func_Multiplication_mono_Int8
