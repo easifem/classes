@@ -491,8 +491,11 @@ END INTERFACE
 ! 6. It initiates `quadOpt`.
 !
 ! In step 4, an array of one entry is copied to every direction of the
-! reference element. How the order arguments are used depends on the
-! basis family. See `SetOrder`.
+! reference element. If an array has fewer entries than directions, the
+! other directions keep their default values.
+!
+! How the order arguments are used depends on the basis family.
+! See `SetOrder`.
 !
 ! @note
 ! `dofType` and `transformType` are accepted but not used yet.
@@ -502,6 +505,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|BasisOpt/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|BasisOpt/examples/Initiate_test_2.F90)
+! - [test 3](|classes|BasisOpt/examples/Initiate_test_3.F90)
 !
 ! See also: [[obj_SetOrder]], [[obj_GetParam]], [[obj_Deallocate]]
 
@@ -988,6 +992,8 @@ END INTERFACE
 !
 ! Copies `cellOrient` into `obj` and sets `obj%isCellOrient` to true.
 ! A single entry is copied to every active position.
+! If `cellOrient` has fewer entries than active positions, the other
+! positions keep their values.
 !
 ! If `cellOrient` is absent, it sets `obj%isCellOrient` to false.
 ! The stored values and the active size stay as they are.
@@ -1079,6 +1085,8 @@ END INTERFACE
 !
 ! Copies `edgeOrient` into `obj` and sets `obj%isEdgeOrient` to true.
 ! A single entry is copied to every active position.
+! If `edgeOrient` has fewer entries than active positions, the other
+! positions keep their values.
 !
 ! If `edgeOrient` is absent, it sets `obj%isEdgeOrient` to false.
 ! The stored values and the active size stay as they are.
@@ -1323,6 +1331,8 @@ END INTERFACE
 !
 ! Copies `cellOrder` into `obj` and sets `obj%isCellOrder` to true.
 ! A single entry is copied to every active position.
+! If `cellOrder` has fewer entries than active positions, the other
+! positions keep their values.
 !
 ! If `cellOrder` is absent, it sets `obj%isCellOrder` to false.
 ! The stored values and the active size stay as they are.
@@ -1335,6 +1345,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/SetCellOrder_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/SetCellOrder_test_2.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_GetParam]], [[obj_Deallocate]]
 
@@ -1409,6 +1420,8 @@ END INTERFACE
 ! If `tEdge` is present, it becomes the number of active edge orders.
 ! If `edgeOrder` is present, its values are copied into `obj`.
 ! A single entry is copied to all `tEdge` edges.
+! If `edgeOrder` has fewer than `tEdge` entries, the other edges keep
+! their orders.
 !
 ! The routine does not compute the DOF count.
 !
@@ -1431,7 +1444,7 @@ INTERFACE
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
     !! Polynomial order of each edge.
-    !! It has one entry or at least `tEdge` entries.
+    !! Pass one entry for all edges, or one entry for each edge.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
     !! Number of active edge orders. It sets `obj%tEdgeOrder`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
@@ -1495,6 +1508,8 @@ END INTERFACE
 ! 1. It resets the isotropic order.
 ! 2. It stores the first `obj%xidim` entries of `anisoOrder`.
 !    A single entry is copied to every direction.
+!    If `anisoOrder` has fewer entries, the other directions keep their
+!    orders.
 ! 3. It computes the DOF count from the stored orders and the element
 !    topology.
 !
@@ -1514,7 +1529,7 @@ INTERFACE
     !! Basis options object.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
     !! Polynomial order in each direction.
-    !! It has one entry or at least `obj%xidim` entries.
+    !! Pass one entry for all directions, or one for each direction.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
     !! Not used.
   END SUBROUTINE obj_SetAnisotropicOrder
