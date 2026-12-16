@@ -21,7 +21,15 @@
 
 SUBMODULE(Lagrange1D_Class) Methods
 USE BaseMethod
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Lagrange1D_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -107,7 +115,23 @@ END PROCEDURE Initiate4
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Lagrange1D1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Lagrange1D1()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+CALL AssertError2(order, SIZE(x) - 1_I4B, myName, &
+                  'order must be SIZE(x) - 1')
+#endif
+
 CALL ans%Initiate(i=i, x=x, varname=varname)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Lagrange1D1
 
 !----------------------------------------------------------------------------
@@ -115,7 +139,23 @@ END PROCEDURE func_Lagrange1D1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Lagrange1D2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Lagrange1D2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+CALL AssertError2(order, SIZE(v, 1) - 1_I4B, myName, &
+                  'order must be SIZE(v, 1) - 1')
+#endif
+
 CALL ans%Initiate(i=i, v=v, varname=varname)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Lagrange1D2
 
 !----------------------------------------------------------------------------
@@ -123,7 +163,23 @@ END PROCEDURE func_Lagrange1D2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Lagrange1D3
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Lagrange1D3()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+CALL AssertError2(order, SIZE(v, 1) - 1_I4B, myName, &
+                  'order must be SIZE(v, 1) - 1')
+#endif
+
 CALL ans%Initiate(i=i, v=v, ipiv=ipiv, varname=varname)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Lagrange1D3
 
 !----------------------------------------------------------------------------
@@ -131,7 +187,23 @@ END PROCEDURE func_Lagrange1D3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Lagrange1D4
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Lagrange1D4()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+CALL AssertError2(order, SIZE(x) - 1_I4B, myName, &
+                  'order must be SIZE(x) - 1')
+#endif
+
 CALL Initiate4(obj=ans, x=x, varname=varname)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Lagrange1D4
 
 !----------------------------------------------------------------------------
@@ -139,8 +211,24 @@ END PROCEDURE func_Lagrange1D4
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Lagrange1D_P1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Lagrange1D_P1()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+CALL AssertError2(order, SIZE(x) - 1_I4B, myName, &
+                  'order must be SIZE(x) - 1')
+#endif
+
 ALLOCATE (ans)
 CALL ans%Initiate(i=i, x=x, varname=varname)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Lagrange1D_P1
 
 !----------------------------------------------------------------------------
@@ -148,8 +236,24 @@ END PROCEDURE func_Lagrange1D_P1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Lagrange1D_P2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Lagrange1D_P2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+CALL AssertError2(order, SIZE(v, 1) - 1_I4B, myName, &
+                  'order must be SIZE(v, 1) - 1')
+#endif
+
 ALLOCATE (ans)
 CALL ans%Initiate(i=i, v=v, varname=varname)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Lagrange1D_P2
 
 !----------------------------------------------------------------------------
@@ -157,12 +261,30 @@ END PROCEDURE func_Lagrange1D_P2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Lagrange1D_P3
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Lagrange1D_P3()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+CALL AssertError2(order, SIZE(v, 1) - 1_I4B, myName, &
+                  'order must be SIZE(v, 1) - 1')
+#endif
+
 ALLOCATE (ans)
 CALL ans%Initiate(i=i, v=v, ipiv=ipiv, varname=varname)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Lagrange1D_P3
 
 !----------------------------------------------------------------------------
-!
+!                                                              Include error
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE Methods

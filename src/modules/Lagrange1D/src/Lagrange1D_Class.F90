@@ -261,8 +261,11 @@ END INTERFACE
 ! `Lagrange1D`.
 !
 ! @note
-! The routine ignores `order`. The order is always `SIZE(x) - 1`.
+! `order` must equal `SIZE(x) - 1`. Debug builds check it.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Debug builds check `order`
 !
 ! Returns:
 !   ans : `Lagrange1D_` - the i-th Lagrange polynomial
@@ -270,6 +273,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Lagrange1D/examples/Lagrange1D_test_1.F90)
+! - [test 2](|classes|Lagrange1D/examples/Lagrange1D_test_3.F90)
 !
 ! See also: [[Lagrange1D_:Initiate1]]
 
@@ -280,7 +284,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: x(:)
     !! interpolation points
     INTEGER(I4B), INTENT(IN) :: order
-    !! order of the polynomial, not used
+    !! order of the polynomial, number of points minus 1
     CHARACTER(*), INTENT(IN) :: varname
     !! name of the variable of the polynomial, for example "x"
     TYPE(Lagrange1D_) :: ans
@@ -307,8 +311,11 @@ PUBLIC :: Lagrange1D
 ! `Lagrange1D`.
 !
 ! @note
-! The routine ignores `order`. The order is always `SIZE(v, 1) - 1`.
+! `order` must equal `SIZE(v, 1) - 1`. Debug builds check it.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Debug builds check `order`
 !
 ! Returns:
 !   ans : `Lagrange1D_` - the i-th Lagrange polynomial
@@ -316,6 +323,7 @@ PUBLIC :: Lagrange1D
 ! Examples
 !
 ! - [test 1](|classes|Lagrange1D/examples/Lagrange1D_test_1.F90)
+! - [test 2](|classes|Lagrange1D/examples/Lagrange1D_test_3.F90)
 !
 ! See also: [[Lagrange1D_:Initiate2]]
 
@@ -326,7 +334,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: v(:, :)
     !! Vandermonde matrix of the interpolation points, square
     INTEGER(I4B), INTENT(IN) :: order
-    !! order of the polynomial, not used
+    !! order of the polynomial, number of points minus 1
     CHARACTER(*), INTENT(IN) :: varname
     !! name of the variable of the polynomial, for example "x"
     TYPE(Lagrange1D_) :: ans
@@ -351,7 +359,7 @@ END INTERFACE Lagrange1D
 ! through the generic name `Lagrange1D`.
 !
 ! @note
-! The routine ignores `order`. The order is always `SIZE(v, 1) - 1`.
+! `order` must equal `SIZE(v, 1) - 1`. Debug builds check it.
 ! @endnote
 !
 ! @note
@@ -359,12 +367,16 @@ END INTERFACE Lagrange1D
 ! `GetLU` method to get them.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Debug builds check `order`
+!
 ! Returns:
 !   ans : `Lagrange1D_` - the i-th Lagrange polynomial
 !
 ! Examples
 !
 ! - [test 1](|classes|Lagrange1D/examples/Lagrange1D_test_1.F90)
+! - [test 2](|classes|Lagrange1D/examples/Lagrange1D_test_3.F90)
 !
 ! See also: [[Lagrange1D_:Initiate3]]
 
@@ -376,7 +388,7 @@ INTERFACE
     REAL(DFP), INTENT(INOUT) :: v(:, :)
     !! LU decomposition of the Vandermonde matrix, square
     INTEGER(I4B), INTENT(IN) :: order
-    !! order of the polynomial, not used
+    !! order of the polynomial, number of points minus 1
     INTEGER(I4B), INTENT(IN) :: ipiv(:)
     !! pivot indices of the LU decomposition, SIZE(ipiv) = SIZE(v, 1)
     CHARACTER(*), INTENT(IN) :: varname
@@ -403,8 +415,11 @@ END INTERFACE Lagrange1D
 ! the generic name `Lagrange1D`.
 !
 ! @note
-! The routine ignores `order`. The order is always `SIZE(x) - 1`.
+! `order` must equal `SIZE(x) - 1`. Debug builds check it.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Debug builds check `order`
 !
 ! Returns:
 !   ans : `Lagrange1D_` array of size `SIZE(x)` - the Lagrange polynomials
@@ -412,6 +427,7 @@ END INTERFACE Lagrange1D
 ! Examples
 !
 ! - [test 1](|classes|Lagrange1D/examples/Lagrange1D_test_2.F90)
+! - [test 2](|classes|Lagrange1D/examples/Lagrange1D_test_3.F90)
 !
 ! See also: [[Lagrange1D_:Initiate4]]
 
@@ -420,7 +436,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: x(:)
     !! interpolation points
     INTEGER(I4B), INTENT(IN) :: order
-    !! order of the polynomials, not used
+    !! order of the polynomials, number of points minus 1
     CHARACTER(*), INTENT(IN) :: varname
     !! name of the variable of the polynomials, for example "x"
     TYPE(Lagrange1D_) :: ans(SIZE(x))
@@ -446,12 +462,15 @@ END INTERFACE Lagrange1D
 ! `Lagrange1D_Pointer`.
 !
 ! @note
-! The routine ignores `order`. The order is always `SIZE(x) - 1`.
+! `order` must equal `SIZE(x) - 1`. Debug builds check it.
 ! @endnote
 !
 ! @note
 ! The caller owns the pointer and must deallocate it.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Debug builds check `order`
 !
 ! Returns:
 !   ans : `Lagrange1D_` pointer - the i-th Lagrange polynomial
@@ -459,6 +478,7 @@ END INTERFACE Lagrange1D
 ! Examples
 !
 ! - [test 1](|classes|Lagrange1D/examples/Lagrange1D_Pointer_test_1.F90)
+! - [test 2](|classes|Lagrange1D/examples/Lagrange1D_Pointer_test_2.F90)
 !
 ! See also: [[Lagrange1D_:Initiate1]]
 
@@ -469,7 +489,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: x(:)
     !! interpolation points
     INTEGER(I4B), INTENT(IN) :: order
-    !! order of the polynomial, not used
+    !! order of the polynomial, number of points minus 1
     CHARACTER(*), INTENT(IN) :: varname
     !! name of the variable of the polynomial, for example "x"
     CLASS(Lagrange1D_), POINTER :: ans
@@ -498,12 +518,15 @@ PUBLIC :: Lagrange1D_Pointer
 ! name `Lagrange1D_Pointer`.
 !
 ! @note
-! The routine ignores `order`. The order is always `SIZE(v, 1) - 1`.
+! `order` must equal `SIZE(v, 1) - 1`. Debug builds check it.
 ! @endnote
 !
 ! @note
 ! The caller owns the pointer and must deallocate it.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Debug builds check `order`
 !
 ! Returns:
 !   ans : `Lagrange1D_` pointer - the i-th Lagrange polynomial
@@ -511,6 +534,7 @@ PUBLIC :: Lagrange1D_Pointer
 ! Examples
 !
 ! - [test 1](|classes|Lagrange1D/examples/Lagrange1D_Pointer_test_1.F90)
+! - [test 2](|classes|Lagrange1D/examples/Lagrange1D_Pointer_test_2.F90)
 !
 ! See also: [[Lagrange1D_:Initiate2]]
 
@@ -521,7 +545,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: v(:, :)
     !! Vandermonde matrix of the interpolation points, square
     INTEGER(I4B), INTENT(IN) :: order
-    !! order of the polynomial, not used
+    !! order of the polynomial, number of points minus 1
     CHARACTER(*), INTENT(IN) :: varname
     !! name of the variable of the polynomial, for example "x"
     CLASS(Lagrange1D_), POINTER :: ans
@@ -547,7 +571,7 @@ END INTERFACE Lagrange1D_Pointer
 ! Call it through the generic name `Lagrange1D_Pointer`.
 !
 ! @note
-! The routine ignores `order`. The order is always `SIZE(v, 1) - 1`.
+! `order` must equal `SIZE(v, 1) - 1`. Debug builds check it.
 ! @endnote
 !
 ! @note
@@ -559,12 +583,16 @@ END INTERFACE Lagrange1D_Pointer
 ! The caller owns the pointer and must deallocate it.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Debug builds check `order`
+!
 ! Returns:
 !   ans : `Lagrange1D_` pointer - the i-th Lagrange polynomial
 !
 ! Examples
 !
 ! - [test 1](|classes|Lagrange1D/examples/Lagrange1D_Pointer_test_1.F90)
+! - [test 2](|classes|Lagrange1D/examples/Lagrange1D_Pointer_test_2.F90)
 !
 ! See also: [[Lagrange1D_:Initiate3]]
 
@@ -576,7 +604,7 @@ INTERFACE
     REAL(DFP), INTENT(INOUT) :: v(:, :)
     !! LU decomposition of the Vandermonde matrix, square
     INTEGER(I4B), INTENT(IN) :: order
-    !! order of the polynomial, not used
+    !! order of the polynomial, number of points minus 1
     INTEGER(I4B), INTENT(IN) :: ipiv(:)
     !! pivot indices of the LU decomposition, SIZE(ipiv) = SIZE(v, 1)
     CHARACTER(*), INTENT(IN) :: varname
