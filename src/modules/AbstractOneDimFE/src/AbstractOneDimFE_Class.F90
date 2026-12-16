@@ -106,6 +106,9 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetQuadratureOrder => &
     obj_SetQuadratureOrder
   !! Set the quadrature order
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetQuadratureType => &
+    obj_SetQuadratureType
+  !! Set the quadrature type
 
   ! @GetMethods
   PROCEDURE, PASS(obj) :: GetTimeDOFValueFromSTFunction => &
@@ -608,7 +611,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                              GetQuadratureOrder@SetMethods
+!                                              SetQuadratureOrder@SetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -635,7 +638,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                              GetQuadratureOrder@SetMethods
+!                                               SetQuadratureType@SetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -644,13 +647,17 @@ END INTERFACE
 !
 ! Sets the type of the quadrature rule in `obj%opt`.
 ! You can also set the Jacobi or ultraspherical parameters of the rule.
-! The rule for a spectral Lagrange element may ignore `quadratureType`.
 !
-! @note
-! The type `AbstractOneDimFE_` has no binding for this routine, and the
-! module does not make it public. So no code outside the module can
-! call it yet.
-! @endnote
+! The quadrature type of a spectral Lagrange element is its interpolation
+! point type.
+! The routine ignores `quadratureType` for such an element.
+!
+! Changes:
+!   - 2026-12-17: Added the binding `SetQuadratureType`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/SetQuadratureType_test_1.F90)
 !
 ! See also: [[obj_SetQuadratureOrder]], [[obj_SetParam]],
 ! [[OneDimBasisOpt_]]
