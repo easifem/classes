@@ -66,19 +66,18 @@ MODULE PROCEDURE func_Grad
   INTEGER( I4B ), ALLOCATABLE :: degree( : )
   REAL( DFP ), ALLOCATABLE :: coeff( : )
   !!
-  IF( ALLOCATED( obj%x ) ) THEN
-    coeff = obj%coeff * obj%degree
-    !!
-    degree = obj%degree
-    DO ii = 1, SIZE( degree )
-      degree( ii ) = MAX( 0_I4B, degree( ii ) - 1_I4B )
-    END DO
-    !!
-    ans = Polynomial1D(coeff=coeff, degree=degree, &
-      & varname=obj%x(1)%varname%chars())
-    !!
-    DEALLOCATE( coeff, degree )
-  END IF
+  ! The getters return arrays of size 0 if obj has no terms
+  degree = obj%GetDegree()
+  coeff = obj%GetCoeff()
+  !!
+  DO ii = 1, SIZE(degree)
+    coeff(ii) = coeff(ii) * degree(ii)
+    ! A constant term keeps degree 0, its coefficient is now 0
+    IF (degree(ii) .NE. 0_I4B) degree(ii) = degree(ii) - 1_I4B
+  END DO
+  !!
+  ans = Polynomial1D(coeff=coeff, degree=degree, &
+                     varname=obj%varname%chars())
 END PROCEDURE func_Grad
 
 !----------------------------------------------------------------------------

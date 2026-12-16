@@ -105,9 +105,9 @@ MODULE PROCEDURE func_Multiplication_mono_obj
   !!
   INTEGER( I4B ), ALLOCATABLE :: degree( : )
   !!
-  degree= obj2%degree + obj1%getdegree()
+  degree = obj2%GetDegree() + obj1%GetDegree()
   !!
-  ans = Polynomial1D(coeff=obj2%coeff, degree=degree, &
+  ans = Polynomial1D(coeff=obj2%GetCoeff(), degree=degree, &
     & varname=obj1%varname%chars())
   !!
   DEALLOCATE( degree )
@@ -130,22 +130,29 @@ MODULE PROCEDURE func_Multiplication_obj_obj
   !!
   REAL( DFP ), ALLOCATABLE :: coeff( : )
   INTEGER( I4B ), ALLOCATABLE :: degree( : )
-  INTEGER( I4B ) :: ii, jj, kk
+  INTEGER( I4B ) :: ii, jj, kk, n1, n2
+  TYPE(String) :: varname
   !!
-  CALL REALLOCATE( coeff, SIZE( obj1%coeff )*SIZE( obj2%coeff ) )
-  CALL REALLOCATE( degree, SIZE( obj1%degree )*SIZE( obj2%degree ) )
+  ! If an operand has no terms, the arrays have size 0
+  n1 = 0
+  n2 = 0
+  IF (ALLOCATED(obj1%x)) n1 = SIZE(obj1%x)
+  IF (ALLOCATED(obj2%x)) n2 = SIZE(obj2%x)
+  ALLOCATE (coeff(n1 * n2), degree(n1 * n2))
   !!
   kk = 0
-  DO ii = 1, SIZE( obj1%degree )
-    DO jj = 1, SIZE( obj2%degree )
+  DO ii = 1, n1
+    DO jj = 1, n2
       kk = kk + 1
-      degree( kk ) =obj1%degree( ii ) + obj2%degree( jj )
-      coeff( kk ) = obj1%coeff( ii ) * obj2%coeff( jj )
+      degree(kk) = obj1%degree(ii) + obj2%degree(jj)
+      coeff(kk) = obj1%coeff(ii) * obj2%coeff(jj)
     END DO
   END DO
   !!
-  ans = Polynomial1D(coeff=coeff, degree=degree, &
-    & varname=obj1%x(1)%varname%chars())
+  varname = obj1%varname
+  IF (.NOT. ALLOCATED(obj1%x)) varname = obj2%varname
+  !!
+  ans = Polynomial1D(coeff=coeff, degree=degree, varname=varname%chars())
   !!
   IF( ALLOCATED( coeff ) ) DEALLOCATE( coeff )
   IF( ALLOCATED( degree ) ) DEALLOCATE( degree )

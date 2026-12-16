@@ -91,6 +91,11 @@ END INTERFACE
 ! Use it as `obj1 + obj2`.
 ! The result has the terms of `obj1` followed by the terms of `obj2`.
 ! The variable name comes from `obj1`.
+! An operand without terms counts as zero.
+! If `obj1` has no terms, the variable name comes from `obj2`.
+!
+! Changes:
+!   - 2026-12-16: The operands can be empty polynomials
 !
 ! Returns:
 !   ans : `Polynomial1D_` - the sum of `obj1` and `obj2`
@@ -98,6 +103,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/Add_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/Add_test_2.F90)
 !
 ! See also: [[func_Add_mono_obj]]
 
@@ -131,10 +137,10 @@ END INTERFACE
 ! `func_Add_obj_Int64` do the same for other integer kinds.
 ! `func_Add_obj_Real32` and `func_Add_obj_Real64` take reals.
 !
-! @note
-! `obj1` must hold at least one term. An empty polynomial has no
-! variable name to copy.
-! @endnote
+! If `obj1` has no terms, the result is the constant `obj2`.
+!
+! Changes:
+!   - 2026-12-16: `obj1` can be an empty polynomial
 !
 ! Returns:
 !   ans : `Polynomial1D_` - the sum of `obj1` and `obj2`
@@ -142,6 +148,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/Add_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/Add_test_2.F90)
 !
 ! See also: [[func_Add_Int8_obj]]
 
@@ -330,10 +337,10 @@ END INTERFACE
 ! `func_Add_Int64_obj` do the same for other integer kinds.
 ! `func_Add_Real32_obj` and `func_Add_Real64_obj` take reals.
 !
-! @note
-! `obj2` must hold at least one term. An empty polynomial has no
-! variable name to copy.
-! @endnote
+! If `obj2` has no terms, the result is the constant `obj1`.
+!
+! Changes:
+!   - 2026-12-16: `obj2` can be an empty polynomial
 !
 ! Returns:
 !   ans : `Polynomial1D_` - the sum of `obj1` and `obj2`
@@ -341,6 +348,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/Add_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/Add_test_2.F90)
 !
 ! See also: [[func_Add_obj_Int8]]
 

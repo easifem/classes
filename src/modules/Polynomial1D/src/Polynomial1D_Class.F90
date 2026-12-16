@@ -254,10 +254,15 @@ PUBLIC :: Polynomial1DPointer_
 !
 ! The function sorts the terms by increasing degree.
 ! If a degree appears more than once, it adds the matching coefficients.
+! If `degree` has size 0, the result is the zero polynomial.
 !
 ! @note
-! `coeff` and `degree` must have the same size, and at least one entry.
+! `coeff` and `degree` must have the same size.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Arrays of size 0 give the zero polynomial
+!   - 2026-12-16: The result stores the variable name
 !
 ! Returns:
 !   ans : [[Polynomial1D_]] - the polynomial
@@ -301,11 +306,16 @@ PUBLIC :: Polynomial1D
 !
 ! The function sorts the terms by increasing degree.
 ! If a degree appears more than once, it adds the matching coefficients.
+! If `degree` has size 0, the result is the zero polynomial.
 !
 ! @note
 ! The caller owns the pointer and must deallocate it.
-! `coeff` and `degree` must have the same size, and at least one entry.
+! `coeff` and `degree` must have the same size.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Arrays of size 0 give the zero polynomial
+!   - 2026-12-16: The result stores the variable name
 !
 ! Returns:
 !   ans : pointer to the new [[Polynomial1D_]]
@@ -502,9 +512,11 @@ END INTERFACE
 !
 ! Use `obj%Grad()` or `.Grad. obj`.
 !
-! @note
-! If `obj` has no terms, the result is not set and has no terms either.
-! @endnote
+! If `obj` has no terms, the result is the zero polynomial.
+!
+! Changes:
+!   - 2026-12-16: Terms with a negative degree get the right derivative
+!   - 2026-12-16: An empty `obj` gives the zero polynomial
 !
 ! Returns:
 !   ans : [[Polynomial1D_]] - the derivative
@@ -512,6 +524,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/Grad_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/Grad_test_2.F90)
 !
 ! See also: [[func_EvalGradient]]
 

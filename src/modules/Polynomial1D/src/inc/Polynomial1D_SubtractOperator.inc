@@ -89,6 +89,11 @@ END INTERFACE
 ! The result has the terms of `obj1`, followed by the terms of `obj2`
 ! with their coefficients negated.
 ! The result takes the variable name of `obj1`.
+! An operand without terms counts as zero.
+! If `obj1` has no terms, the variable name comes from `obj2`.
+!
+! Changes:
+!   - 2026-12-16: The operands can be empty polynomials
 !
 ! Returns:
 !   ans : `Polynomial1D_` - the difference of `obj1` and `obj2`
@@ -96,6 +101,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 2](|classes|Polynomial1D/examples/Subtract_test_2.F90)
+! - [test 4](|classes|Polynomial1D/examples/Subtract_test_4.F90)
 
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Subtract_obj_obj( obj1, obj2 ) RESULT( Ans )
@@ -127,12 +133,18 @@ END INTERFACE
 ! and `func_Subtract_obj_Int64` do the same for other integer kinds.
 ! `func_Subtract_obj_Real32` and `func_Subtract_obj_Real64` take reals.
 !
+! If `obj1` has no terms, the result is the constant `-obj2`.
+!
+! Changes:
+!   - 2026-12-16: `obj1` can be an empty polynomial
+!
 ! Returns:
 !   ans : `Polynomial1D_` - the difference of `obj1` and `obj2`
 !
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/Subtract_test_1.F90)
+! - [test 4](|classes|Polynomial1D/examples/Subtract_test_4.F90)
 
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Subtract_obj_Int8( obj1, obj2 ) RESULT( Ans )
@@ -321,8 +333,11 @@ END INTERFACE
 ! and `func_Subtract_Int64_obj` do the same for other integer kinds.
 ! `func_Subtract_Real32_obj` and `func_Subtract_Real64_obj` take reals.
 !
+! If `obj2` has no terms, the result is the constant `obj1`.
+!
 ! Changes:
 !   - 2026-12-16: The result negates every coefficient of `obj2`
+!   - 2026-12-16: `obj2` can be an empty polynomial
 !
 ! Returns:
 !   ans : `Polynomial1D_` - the difference of `obj1` and `obj2`
@@ -330,6 +345,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 3](|classes|Polynomial1D/examples/Subtract_test_3.F90)
+! - [test 4](|classes|Polynomial1D/examples/Subtract_test_4.F90)
 
 INTERFACE
 MODULE ELEMENTAL FUNCTION func_Subtract_Int8_obj( obj1, obj2 ) RESULT( Ans )

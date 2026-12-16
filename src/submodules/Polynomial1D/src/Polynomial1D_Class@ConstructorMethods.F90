@@ -52,12 +52,20 @@ MODULE PROCEDURE func_Polynomial1D1
   REAL( DFP ), ALLOCATABLE :: coeff0( : )
   INTEGER( I4B ), ALLOCATABLE :: degree0( : )
   !!
-  degree0 = degree
-  coeff0 = coeff
+  ans%varname = TRIM(varname)
+  !!
+  IF (SIZE(degree) .EQ. 0) THEN
+    ! No terms: the zero polynomial
+    degree0 = [0_I4B]
+    coeff0 = [0.0_DFP]
+  ELSE
+    degree0 = degree
+    coeff0 = coeff
+  END IF
   !!
   CALL QUICKSORT( degree0, coeff0, 1_I4B, SIZE(degree0, KIND=I4B ) )
   !!
-  tsize = SIZE( degree )
+  tsize = SIZE(degree0)
   ans%degree= [degree0(1)]
   ans%coeff= [coeff0(1)]
   n1 = 1
@@ -107,13 +115,20 @@ MODULE PROCEDURE func_Polynomial1D_Pointer1
   INTEGER( I4B ), ALLOCATABLE :: degree0( : )
   !!
   ALLOCATE( Polynomial1D_ :: ans )
+  ans%varname = TRIM(varname)
   !!
-  degree0 = degree
-  coeff0 = coeff
+  IF (SIZE(degree) .EQ. 0) THEN
+    ! No terms: the zero polynomial
+    degree0 = [0_I4B]
+    coeff0 = [0.0_DFP]
+  ELSE
+    degree0 = degree
+    coeff0 = coeff
+  END IF
   !!
   CALL QUICKSORT( degree0, coeff0, 1_I4B, SIZE(degree0, KIND=I4B ) )
   !!
-  tsize = SIZE( degree )
+  tsize = SIZE(degree0)
   ans%degree= [degree0(1)]
   ans%coeff= [coeff0(1)]
   n1 = 1
