@@ -101,16 +101,18 @@ PUBLIC :: LagrangeSpace1DPointer_
 ! replaces the old one.
 !
 ! @note
-! `SIZE(x)` must equal `order + 1`.
+! `SIZE(x)` must equal `order + 1`. Debug builds check it.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-16: A second call replaces the old basis
+!   - 2026-12-16: Debug builds check that `SIZE(x)` is `order + 1`
 !
 ! Examples
 !
 ! - [test 1](|classes|Lagrange1D/examples/Initiate_test_4.F90)
 ! - [test 2](|classes|Lagrange1D/examples/Initiate_test_5.F90)
+! - [test 3](|classes|Lagrange1D/examples/Initiate_test_6.F90)
 !
 ! See also: [[LagrangeSpace1D_:Deallocate]]
 
@@ -139,7 +141,7 @@ END INTERFACE
 ! the generic name `LagrangeSpace1D`.
 !
 ! @note
-! `SIZE(x)` must equal `order + 1`.
+! `SIZE(x)` must equal `order + 1`. Debug builds check it.
 ! @endnote
 !
 ! Returns:
@@ -183,7 +185,7 @@ PUBLIC :: LagrangeSpace1D
 ! `LagrangeSpace1D_Pointer`.
 !
 ! @note
-! `SIZE(x)` must equal `order + 1`.
+! `SIZE(x)` must equal `order + 1`. Debug builds check it.
 ! @endnote
 !
 ! @note

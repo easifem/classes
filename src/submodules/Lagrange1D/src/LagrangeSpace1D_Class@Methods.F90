@@ -18,7 +18,15 @@
 SUBMODULE(LagrangeSpace1D_Class) Methods
 USE BaseMethod
 USE PolynomialFactory
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "LagrangeSpace1D_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -50,15 +58,37 @@ END PROCEDURE func_Final
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Initiate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Initiate()"
+#endif
+
 INTEGER(I4B) :: ii, n
 REAL(DFP), ALLOCATABLE :: V(:, :)
 INTEGER(I4B), ALLOCATABLE :: ipiv(:), degree(:)
 INTEGER(I4B) :: info
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ! Free the old basis, so that Initiate can be called again
 CALL obj%DEALLOCATE()
 
 n = SIZE(x)
+
+#ifdef DEBUG_VER
+CALL AssertError2(n, order + 1_I4B, myName, &
+                  'SIZE(x) must be order + 1')
+
+! The Vandermonde matrix is not square, so leave the space empty
+IF (n .NE. order + 1_I4B) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
 ALLOCATE (V(n, n), ipiv(n), degree(n))
 degree = arange(0_I4B, order, 1_I4B)
 ipiv = 0_I4B
@@ -79,6 +109,11 @@ END DO
 IF (ALLOCATED(V)) DEALLOCATE (V)
 IF (ALLOCATED(ipiv)) DEALLOCATE (ipiv)
 IF (ALLOCATED(degree)) DEALLOCATE (degree)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Initiate
 
 !----------------------------------------------------------------------------
@@ -116,5 +151,11 @@ IF (ALLOCATED(obj%x)) THEN
   END DO
 END IF
 END PROCEDURE func_Display
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE Methods
