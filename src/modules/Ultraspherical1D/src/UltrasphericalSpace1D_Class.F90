@@ -21,10 +21,10 @@
 ! summary: Space of Ultraspherical polynomial is defined
 
 MODULE UltrasphericalSpace1D_Class
+USE AbstractOrthopolSpace1D_Class, ONLY: AbstractOrthopolSpace1D_
 USE BaseType, ONLY: iface_1DFunction
-USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractOrthopolSpace1D_Class
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
 

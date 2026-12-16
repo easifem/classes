@@ -16,9 +16,33 @@
 !
 
 SUBMODULE(UltrasphericalSpace1D_Class) Methods
-USE BaseMethod
+USE AbstractOrthopolSpace1D_Class, ONLY: AbstractOrthopolSpace1DDeallocate
+USE AbstractOrthopolSpace1D_Class, ONLY: AbstractOrthopolSpace1DDisplay
+USE Display_Method, ONLY: Display
+USE UltrasphericalPolynomialUtility, ONLY: GetUltrasphericalRecurrenceCoeff
+USE UltrasphericalPolynomialUtility, ONLY: GetUltrasphericalRecurrenceCoeff2
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalAlpha
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalBeta
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalDMatrix
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalEval
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalEvalAll
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalEvalSum
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalGradientCoeff
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalGradientEval
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalGradientEvalAll
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalGradientEvalSum
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalInvTransform
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalLeadingCoeff
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalLeadingCoeffRatio
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalNormSqr
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalNormSqr2
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalNormSqrRatio
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalQuadrature
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalTransform
+USE UltrasphericalPolynomialUtility, ONLY: UltrasphericalZeros
 #ifdef DEBUG_VER
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: LGT
 #endif
 IMPLICIT NONE
 
@@ -113,8 +137,22 @@ END PROCEDURE UltrasphericalSpace1D_Pointer1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_Deallocate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Orthopol_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL AbstractOrthopolSpace1DDeallocate(obj)
 obj%lambda = 0.5_DFP
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE Orthopol_Deallocate
 
 !----------------------------------------------------------------------------
@@ -122,7 +160,21 @@ END PROCEDURE Orthopol_Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_Final
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Orthopol_Final()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE Orthopol_Final
 
 !----------------------------------------------------------------------------
@@ -138,8 +190,22 @@ END PROCEDURE Orthopol_GetParam
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_Display
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Orthopol_Display()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL AbstractOrthopolSpace1DDisplay(obj=obj, msg=msg, unitno=unitno)
 CALL Display(obj%lambda, "lambda=", unitno=unitno)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE Orthopol_Display
 
 !----------------------------------------------------------------------------
@@ -221,7 +287,21 @@ END PROCEDURE Orthopol_GetNormSqrRatio
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_GetZeros
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Orthopol_GetZeros()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = UltrasphericalZeros(n=n, lambda=obj%lambda)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE Orthopol_GetZeros
 
 !----------------------------------------------------------------------------
@@ -229,8 +309,22 @@ END PROCEDURE Orthopol_GetZeros
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_GetQuadrature
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Orthopol_GetQuadrature()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL UltrasphericalQuadrature(n=n, lambda=obj%lambda, pt=ans(:, 1), &
   & wt=ans(:, 2), quadType=quadType)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE Orthopol_GetQuadrature
 
 !----------------------------------------------------------------------------
@@ -363,8 +457,22 @@ END PROCEDURE Orthopol_Transform1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_Transform2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Orthopol_Transform2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = UltrasphericalTransform(n=n, lambda=obj%lambda, &
                               f=f, quadType=quadType, x1=x1, x2=x2)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE Orthopol_Transform2
 
 !----------------------------------------------------------------------------
