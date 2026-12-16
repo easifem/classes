@@ -1661,15 +1661,18 @@ END INTERFACE
 ! the element from it.
 ! Give the document as a file name `filename` or as an open file `afile`.
 !
-! @note
-! `printToml` is not used.
-! @endnote
+! If `printToml` is true, the routine also prints the table.
 !
 ! In DEBUG mode, the routine raises an error if the table is missing.
+!
+! Changes:
+!   - 2026-12-17: `printToml` now prints the table
 !
 ! Examples
 !
 ! - [test 2](|classes|AbstractFE/examples/ImportFromToml_test_2.F90)
+! - [test 3](|classes|AbstractFE/examples/ImportFromToml_test_3.F90)
+!   with `printToml`
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -1685,7 +1688,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! Name of the TOML file.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! Not used.
+    !! If true, print the table. The default is false.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: elemType
     !! Element type code from `TypeElemNameOpt`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nsd

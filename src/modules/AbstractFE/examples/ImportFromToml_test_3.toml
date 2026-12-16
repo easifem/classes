@@ -1,0 +1,3 @@
+[finite_element]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"

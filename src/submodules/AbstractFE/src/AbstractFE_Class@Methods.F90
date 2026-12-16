@@ -18,8 +18,10 @@ SUBMODULE(AbstractFE_Class) Methods
 USE BaseType, ONLY: TypeFEVariableOpt
 USE BaseType, ONLY: math => TypeMathOpt
 USE Display_Method, ONLY: Display, ToString
+USE GlobalData, ONLY: CHAR_LF
 USE InputUtility, ONLY: Input
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue, GetValue_
 IMPLICIT NONE
 
@@ -266,7 +268,10 @@ END PROCEDURE obj_ImportFromToml1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_ImportFromToml2
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
+#endif
+
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, STAT
@@ -290,6 +295,12 @@ CALL AssertError1(isok, myName, &
                   'the toml file :: cannot find [' &
                   //tomlName//"] table in config.")
 #endif
+
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
 
 CALL obj%ImportFromToml(table=node, elemType=elemType, nsd=nsd)
 
