@@ -174,7 +174,10 @@ END PROCEDURE Line_GetQuadraturePoints
 MODULE PROCEDURE Line_GetFacetQuadraturePoints
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "Line_GetFacetQuadraturePoints()"
+LOGICAL(LGT) :: isok
 #endif
+
+INTEGER(I4B) :: nrow
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -182,9 +185,27 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+isok = obj%xidim .NE. 0
+CALL AssertError1(isok, myName, &
+                  "obj%xidim is zero.")
+
+isok = (localFaceNumber .EQ. 1) .OR. (localFaceNumber .EQ. 2)
+CALL AssertError1(isok, myName, &
+                  "localFaceNumber should be 1 or 2.")
 #endif
+
+nrow = obj%xidim + 1
+CALL Reallocate(quad%points, nrow, 1)
+CALL Reallocate(facetQuad%points, 2, 1)
+quad%txi = obj%xidim
+facetQuad%txi = 1
+
+! The facet is an end point of the line, so the rule has one point
+quad%points(1:obj%xidim, 1) = obj%refelemCoord(1:obj%xidim, localFaceNumber)
+quad%points(nrow, 1) = 1.0_DFP
+
+facetQuad%points(1, 1) = 0.0_DFP
+facetQuad%points(2, 1) = 1.0_DFP
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

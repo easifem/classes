@@ -756,13 +756,24 @@ END INTERFACE
 ! date: 2025-07-15
 ! summary: Get the quadrature points on a face of a line element
 !
-! Intended to give the quadrature points on a local face of a line.
+! Returns the quadrature point on one end of a line.
+! A face of a line is a vertex, and the rule has one point of weight 1.
+! The order, the number of points and the quadrature type have no effect.
 !
-! @warning
-! This routine is not implemented yet.
-! It leaves `quad` and `facetQuad` unchanged.
-! Debug builds report an error.
-! @endwarning
+! Face 1 is the first column of `refelemCoord`.
+! Face 2 is the second column.
+!
+! @note
+! `xidim` must be nonzero, and `localFaceNumber` must be 1 or 2.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: First implementation
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Line_GetFacetQuadraturePoints_test_1.F90)
 !
 ! See also: [[QuadratureOpt_:Triangle_GetFacetQuadraturePoints]],
 ! [[QuadratureOpt_:Quadrangle_GetFacetQuadraturePoints]]
@@ -773,10 +784,12 @@ INTERFACE
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
     !! the quadrature options
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad, facetQuad
-    !! `quad` holds the points on the face in the cell coordinates.
-    !! `facetQuad` holds them in the face coordinates.
+    !! `quad` holds the end point in the cell coordinates.
+    !! Its first `xidim` rows are the coordinates and its last row is the
+    !! weight 1.
+    !! `facetQuad` holds one point with the coordinate 0 and the weight 1.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! local face number of the cell
+    !! local face number of the line, 1 or 2
   END SUBROUTINE Line_GetFacetQuadraturePoints
 END INTERFACE
 
