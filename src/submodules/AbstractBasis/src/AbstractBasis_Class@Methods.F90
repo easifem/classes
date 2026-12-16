@@ -20,46 +20,111 @@
 !----------------------------------------------------------------------------
 
 SUBMODULE(AbstractBasis_Class) Methods
-USE BaseMethod
+USE AbstractFunction_Class, ONLY: AbstractFunction1DDeallocate
+USE AbstractFunction_Class, ONLY: AbstractFunction2DDeallocate
+USE AbstractFunction_Class, ONLY: AbstractFunction3DDeallocate
+USE AbstractFunction_Class, ONLY: AbstractFunctionNDDeallocate
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractBasis_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                              Deallocate
+!                                                                Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Deallocate1
-  CALL AbstractFunction1DDeallocate(obj)
-  obj%uid=0
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Deallocate1()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL AbstractFunction1DDeallocate(obj)
+obj%uid = 0_I4B
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Deallocate1
 
-
 !----------------------------------------------------------------------------
-!                                                              Deallocate
+!                                                                Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Deallocate2
-  CALL AbstractFunction2DDeallocate(obj)
-  obj%uid=0
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Deallocate2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL AbstractFunction2DDeallocate(obj)
+obj%uid = 0_I4B
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Deallocate2
 
-
 !----------------------------------------------------------------------------
-!                                                              Deallocate
+!                                                                Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Deallocate3
-  CALL AbstractFunction3DDeallocate(obj)
-  obj%uid=0
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Deallocate3()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL AbstractFunction3DDeallocate(obj)
+obj%uid = 0_I4B
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Deallocate3
 
 !----------------------------------------------------------------------------
-!                                                              Deallocate
+!                                                                Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_DeallocateN
-  CALL AbstractFunctionNDDeallocate(obj)
-  obj%uid=0
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_DeallocateN()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL AbstractFunctionNDDeallocate(obj)
+obj%uid = 0_I4B
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_DeallocateN
 
 END SUBMODULE Methods
