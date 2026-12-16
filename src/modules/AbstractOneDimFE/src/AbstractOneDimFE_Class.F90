@@ -17,7 +17,6 @@
 MODULE AbstractOneDimFE_Class
 USE GlobalData, ONLY: I4B, DFP, LGT
 USE BaseType, ONLY: ElemShapeData_, QuadraturePoint_
-USE String_Class, ONLY: String
 USE ExceptionHandler_Class, ONLY: e
 USE OneDimBasisOpt_Class, ONLY: OneDimBasisOpt_
 USE TxtFile_Class, ONLY: TxtFile_
@@ -81,11 +80,6 @@ CONTAINS
   !@IOMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Displays the content of a finite element
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: MdEncode => obj_MdEncode
-  !! Encodes the contents in markdown format
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: ReactEncode => &
-    obj_ReactEncode
-  !! Encodes the contents in react components
 
   !IO:
   !@TomlMethods
@@ -446,52 +440,6 @@ INTERFACE AbstractOneDimFEDisplay
     !! Reserved, not used
   END SUBROUTINE obj_Display
 END INTERFACE AbstractOneDimFEDisplay
-
-!----------------------------------------------------------------------------
-!                                                          MdEncode@IOMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-20
-! summary: Display the contents in markdown format
-!
-! Should return the contents of `obj` as a markdown string.
-!
-! @warning
-! This routine is not finished. It raises an error when called.
-! @endwarning
-
-INTERFACE
-  MODULE FUNCTION obj_MdEncode(obj) RESULT(ans)
-    CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
-    !! The element to encode
-    TYPE(String) :: ans
-    !! The markdown text
-  END FUNCTION obj_MdEncode
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                      ReactEncode@IOMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-20
-! summary: Display the reference elements in react components
-!
-! Should return the contents of `obj` as react components.
-!
-! @warning
-! This routine is not finished. It raises an error when called.
-! @endwarning
-
-INTERFACE
-  MODULE FUNCTION obj_ReactEncode(obj) RESULT(ans)
-    CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
-    !! The element to encode
-    TYPE(String) :: ans
-    !! The react text
-  END FUNCTION obj_ReactEncode
-END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                        SetParam@SetMethods
