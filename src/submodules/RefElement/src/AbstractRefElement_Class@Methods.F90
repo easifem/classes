@@ -25,9 +25,9 @@ CONTAINS
 
 MODULE PROCEDURE refelem_Initiate
 CHARACTER(*), PARAMETER :: myName = "refelem_Initiate()"
-INTEGER(I4B) :: name, aint
+INTEGER(I4B) :: aint
 REAL(DFP), ALLOCATABLE :: xij0(:, :)
-LOGICAL(LGT) :: isok, problem
+LOGICAL(LGT) :: problem
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -48,7 +48,8 @@ IF (PRESENT(xij)) THEN
       & ' NSD which is '//tostring(nsd))
     RETURN
   END IF
-  xij0 = xij
+
+  CALL SetRefElem(obj=obj, nsd=nsd, xij=xij)
 
 ELSE
 
@@ -64,39 +65,14 @@ ELSE
     RETURN
   END IF
 
-  xij0 = obj%RefCoord(baseInterpolation=baseInterpolation,  &
-    & baseContinuity=baseContinuity)
+  xij0 = obj%RefCoord(baseInterpolation=baseInterpolation, &
+                      baseContinuity=baseContinuity)
+  CALL SetRefElem(obj=obj, nsd=nsd, xij=xij0)
 
 END IF
 
-name = obj%GetName()
-
-SELECT CASE (name)
-CASE (Point)
-  obj%refelem = ReferencePoint(nsd=nsd, xij=xij0)
-CASE (Line)
-  obj%refelem = ReferenceLine(nsd=nsd, xij=xij0)
-CASE (Triangle)
-  obj%refelem = ReferenceTriangle(nsd=nsd, xij=xij0)
-CASE (Quadrangle)
-  obj%refelem = ReferenceQuadrangle(nsd=nsd, xij=xij0)
-CASE (Tetrahedron)
-  obj%refelem = ReferenceTetrahedron(nsd=nsd, xij=xij0)
-CASE (Hexahedron)
-  obj%refelem = ReferenceHexahedron(nsd=nsd, xij=xij0)
-CASE (Prism)
-  obj%refelem = ReferencePrism(nsd=nsd, xij=xij0)
-CASE (Pyramid)
-  obj%refelem = ReferencePyramid(nsd=nsd, xij=xij0)
-CASE DEFAULT
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & '[NO CASE FOUND] no case found for given refelem name')
-END SELECT
-
-CALL obj%SetParam( &
-  & nameStr=ElementName(name),  &
-  & baseContinuity=baseContinuity,  &
-  & baseInterpolation=baseInterpolation)
+CALL obj%SetParam(baseContinuity=baseContinuity, &
+                  baseInterpolation=baseInterpolation)
 
 ! CALL obj%GenerateTopology()
 
@@ -126,8 +102,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 topo = obj%GetTopology(xidim=obj%refelem%xidimension - 1_I4B)
 
 DO ii = 1, SIZE(ans)
-  CALL InitiateFacetFromNodes(facet=ans(ii)%ptr, nsd=obj%refelem%nsd, &
-                              xij=obj%refelem%xij(:, topo(ii)%nptrs))
+  CALL ans(ii)%ptr%DEALLOCATE()
+  CALL SetRefElem(obj=ans(ii)%ptr, nsd=obj%refelem%nsd, &
+                  xij=obj%refelem%xij(:, topo(ii)%nptrs))
 
   IF (ALLOCATED(obj%baseContinuity)) THEN
     ALLOCATE (ans(ii)%ptr%baseContinuity, source=obj%baseContinuity)
@@ -146,53 +123,69 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE refelem_InitiateFacetElements
 
 !----------------------------------------------------------------------------
-!                                                     InitiateFacetFromNodes
+!                                                                 SetRefElem
 !----------------------------------------------------------------------------
 
-! Initiates a facet from the coordinates of its nodes.
-! The base constructors keep only the first xidimension rows of xij, which
-! loses the place of a facet, so this routine sets the coordinates itself.
+! Sets refelem and nameStr of obj from the coordinates of the nodes.
+! The coordinates in obj get nsd rows, or 3 rows for a point. The rows that
+! xij does not have are zero.
+! The base constructors keep only the first xidimension rows of xij, so this
+! routine stores the coordinates itself.
 
-SUBROUTINE InitiateFacetFromNodes(facet, nsd, xij)
-  CLASS(AbstractRefElement_), INTENT(INOUT) :: facet
-  !! point, line, triangle or quadrangle element
+SUBROUTINE SetRefElem(obj, nsd, xij)
+  CLASS(AbstractRefElement_), INTENT(INOUT) :: obj
+  !! reference element, without data
   INTEGER(I4B), INTENT(IN) :: nsd
   !! spatial dimension
   REAL(DFP), INTENT(IN) :: xij(:, :)
-  !! coordinates of the nodes of the facet, one node per column
+  !! coordinates of the nodes, one node per column
 
-  INTEGER(I4B) :: name
+  CHARACTER(*), PARAMETER :: myName = "SetRefElem()"
+  INTEGER(I4B) :: name, nrow, xidim, tnodes
+  REAL(DFP), ALLOCATABLE :: xij0(:, :)
 
-  CALL facet%DEALLOCATE()
-  name = facet%GetName()
+  name = obj%GetName()
+
+  nrow = MAX(nsd, SIZE(xij, 1))
+  IF (name .EQ. Point) nrow = 3
+
+  ALLOCATE (xij0(nrow, SIZE(xij, 2)))
+  xij0 = 0.0_DFP
+  xij0(1:SIZE(xij, 1), :) = xij
 
   SELECT CASE (name)
   CASE (Point)
-    facet%refelem = ReferencePoint(nsd=nsd)
-    ! a point always has 3 rows
-    facet%refelem%xij = 0.0_DFP
-    facet%refelem%xij(1:SIZE(xij, 1), :) = xij
+    obj%refelem = ReferencePoint(nsd=nsd, xij=xij0)
   CASE (Line)
-    facet%refelem = ReferenceLine(nsd=nsd)
-    facet%refelem%xij = xij
+    obj%refelem = ReferenceLine(nsd=nsd, xij=xij0)
   CASE (Triangle)
-    facet%refelem = ReferenceTriangle(nsd=nsd)
-    facet%refelem%xij = xij
+    obj%refelem = ReferenceTriangle(nsd=nsd, xij=xij0)
   CASE (Quadrangle)
-    facet%refelem = ReferenceQuadrangle(nsd=nsd)
-    facet%refelem%xij = xij
+    obj%refelem = ReferenceQuadrangle(nsd=nsd, xij=xij0)
+  CASE (Tetrahedron)
+    obj%refelem = ReferenceTetrahedron(nsd=nsd, xij=xij0)
+  CASE (Hexahedron)
+    obj%refelem = ReferenceHexahedron(nsd=nsd, xij=xij0)
+  CASE (Prism)
+    obj%refelem = ReferencePrism(nsd=nsd, xij=xij0)
+  CASE (Pyramid)
+    obj%refelem = ReferencePyramid(nsd=nsd, xij=xij0)
   CASE DEFAULT
-#ifdef DEBUG_VER
-    CALL e%RaiseError(modName//'::InitiateFacetFromNodes() - '// &
-                      '[INTERNAL ERROR] :: no case found for the facet '// &
-                      ElementName(name))
-#endif
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[NO CASE FOUND] no case found for given refelem name')
     RETURN
   END SELECT
 
-  facet%refelem%domainName = "GENERAL"
-  facet%nameStr = ElementName(name)
-END SUBROUTINE InitiateFacetFromNodes
+  tnodes = obj%refelem%entityCounts(1)
+  obj%refelem%xij = xij0(:, 1:tnodes)
+  obj%nameStr = ElementName(name)
+
+  ! base finds the domain from the first xidimension rows only
+  xidim = obj%refelem%xidimension
+  IF (ANY(ABS(xij0(xidim + 1:, 1:tnodes)) .GT. 0.0_DFP)) THEN
+    obj%refelem%domainName = "GENERAL"
+  END IF
+END SUBROUTINE SetRefElem
 
 !----------------------------------------------------------------------------
 !                                                               GetTopology

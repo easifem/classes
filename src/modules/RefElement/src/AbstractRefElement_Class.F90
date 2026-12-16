@@ -276,15 +276,25 @@ END INTERFACE
 !
 ! The element type comes from `GetName` of the child type.
 !
+! In both cases `obj` stores the coordinates with `nsd` rows.
+! `RefCoord` can return fewer rows, for example for a triangle in 3D.
+! The routine then fills the other rows with zeros.
+! A point always has three rows.
+!
 ! @note
 ! If `SIZE(xij, 1)` is not `nsd`, the routine raises an error and returns.
 ! It also raises an error if `xij` is absent and `baseContinuity` or
 ! `baseInterpolation` is absent.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: `obj` keeps all rows of `xij`
+!
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/Initiate_test_1.F90)
+! - [test 3](|classes|RefElement/examples/Initiate_test_3.F90)
+!   for elements with `nsd` larger than the xi dimension
 
 INTERFACE
   MODULE SUBROUTINE refelem_Initiate(obj, nsd, baseContinuity,  &
@@ -710,6 +720,7 @@ END INTERFACE
 ! This function returns a copy of the nodal coordinates of the
 ! reference element.
 ! Each column holds one node.
+! After `Initiate` there are `nsd` rows, or three rows for a point.
 ! If the coordinates are not set, the result has shape `(0, 0)`.
 !
 ! Examples
