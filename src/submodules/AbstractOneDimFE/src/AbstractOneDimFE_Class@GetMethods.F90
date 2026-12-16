@@ -56,6 +56,9 @@ CALL obj%opt%GetParam( &
 
 IF (PRESENT(isInitiated)) isInitiated = obj%isInit
 
+! The number stored in opt is not set when the order defines the rule
+IF (PRESENT(quadratureNips)) quadratureNips = obj%GetTotalQuadraturePoints()
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')

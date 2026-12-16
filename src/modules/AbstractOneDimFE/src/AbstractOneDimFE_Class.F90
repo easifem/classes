@@ -975,15 +975,22 @@ END INTERFACE
 ! The routine fills the arguments you pass and leaves the rest alone.
 ! Most values come from `obj%opt`.
 !
+! `quadratureNips` is the value of [[obj_GetTotalQuadraturePoints]].
+! It is right whether the order or the number of points defines the rule.
+!
 ! @note
-! The routine accepts `quadratureNips` but never sets it.
+! Initiate the element before you ask for `quadratureNips`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-17: sets `quadratureNips`.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/GetParam_test_1.F90)
 !
-! See also: [[obj_SetParam]], [[OneDimBasisOpt_]]
+! See also: [[obj_SetParam]], [[obj_GetTotalQuadraturePoints]],
+! [[OneDimBasisOpt_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetParam( &
