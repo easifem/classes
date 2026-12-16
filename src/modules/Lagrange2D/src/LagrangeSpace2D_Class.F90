@@ -21,9 +21,9 @@
 ! summary: Space of Lagrange polynomial is defined
 
 MODULE LagrangeSpace2D_Class
-USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractPolynomialSpace2D_Class
+USE AbstractPolynomialSpace2D_Class, ONLY: AbstractPolynomialSpace2D_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 USE Lagrange2D_Class, ONLY: Lagrange2D_
 IMPLICIT NONE
 PRIVATE
@@ -55,13 +55,13 @@ TYPE, EXTENDS(AbstractPolynomialSpace2D_) :: LagrangeSpace2D_
   !! the Lagrange polynomials, one for each interpolation point
 CONTAINS
   PRIVATE
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => func_Initiate
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! builds the Lagrange basis from the interpolation points
-  PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => func_Deallocate
+  PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => obj_Deallocate
   !! frees the basis and resets the order
-  PROCEDURE, PUBLIC, PASS(obj) :: Display => func_Display
+  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! prints the space
-  FINAL :: func_Final
+  FINAL :: obj_Final
 END TYPE LagrangeSpace2D_
 
 PUBLIC :: LagrangeSpace2D_
@@ -126,7 +126,7 @@ PUBLIC :: LagrangeSpace2DPointer_
 ! See also: [[LagrangeSpace2D]], [[LagrangeSpace2D_Pointer]]
 
 INTERFACE
-  MODULE SUBROUTINE func_Initiate(obj, x, order, varname1, varname2, elemType)
+  MODULE SUBROUTINE obj_Initiate(obj, x, order, varname1, varname2, elemType)
     CLASS(LagrangeSpace2D_), INTENT(INOUT) :: obj
     !! the Lagrange space to build
     REAL(DFP), INTENT(IN) :: x(:, :)
@@ -139,7 +139,7 @@ INTERFACE
     !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, `Triangle` or `Quadrangle`
-  END SUBROUTINE func_Initiate
+  END SUBROUTINE obj_Initiate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -160,8 +160,8 @@ END INTERFACE
 ! See also: [[LagrangeSpace2D_:Initiate]]
 
 INTERFACE
-  MODULE FUNCTION LagrangeSpace2D1(x, order, varname1, varname2, elemType) &
-    & RESULT(ans)
+  MODULE FUNCTION obj_LagrangeSpace2D1(x, order, varname1, varname2, &
+    & elemType) RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:, :)
     !! interpolation points, one point per column
     INTEGER(I4B), INTENT(IN) :: order
@@ -174,11 +174,11 @@ INTERFACE
     !! element type, `Triangle` or `Quadrangle`
     TYPE(LagrangeSpace2D_) :: ans
     !! the Lagrange space
-  END FUNCTION LagrangeSpace2D1
+  END FUNCTION obj_LagrangeSpace2D1
 END INTERFACE
 
 INTERFACE LagrangeSpace2D
-  MODULE PROCEDURE LagrangeSpace2D1
+  MODULE PROCEDURE obj_LagrangeSpace2D1
 END INTERFACE LagrangeSpace2D
 
 PUBLIC :: LagrangeSpace2D
@@ -205,7 +205,7 @@ PUBLIC :: LagrangeSpace2D
 ! See also: [[LagrangeSpace2D_:Initiate]]
 
 INTERFACE
-  MODULE FUNCTION LagrangeSpace2D_Pointer1(x, order, varname1, varname2, &
+  MODULE FUNCTION obj_LagrangeSpace2D_Pointer1(x, order, varname1, varname2, &
     & elemType) RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:, :)
     !! interpolation points, one point per column
@@ -219,11 +219,11 @@ INTERFACE
     !! element type, `Triangle` or `Quadrangle`
     CLASS(LagrangeSpace2D_), POINTER :: ans
     !! pointer to the Lagrange space
-  END FUNCTION LagrangeSpace2D_Pointer1
+  END FUNCTION obj_LagrangeSpace2D_Pointer1
 END INTERFACE
 
 INTERFACE LagrangeSpace2D_Pointer
-  MODULE PROCEDURE LagrangeSpace2D_Pointer1
+  MODULE PROCEDURE obj_LagrangeSpace2D_Pointer1
 END INTERFACE LagrangeSpace2D_Pointer
 
 PUBLIC :: LagrangeSpace2D_Pointer
@@ -246,10 +246,10 @@ PUBLIC :: LagrangeSpace2D_Pointer
 ! See also: [[LagrangeSpace2D_:Initiate]]
 
 INTERFACE
-  MODULE SUBROUTINE func_Deallocate(obj)
+  MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(LagrangeSpace2D_), INTENT(INOUT) :: obj
     !! the Lagrange space to free
-  END SUBROUTINE func_Deallocate
+  END SUBROUTINE obj_Deallocate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -266,10 +266,10 @@ END INTERFACE
 ! See also: [[LagrangeSpace2D_:Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE func_Final(obj)
+  MODULE SUBROUTINE obj_Final(obj)
     TYPE(LagrangeSpace2D_), INTENT(INOUT) :: obj
     !! the Lagrange space to finalize
-  END SUBROUTINE func_Final
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -293,7 +293,7 @@ END INTERFACE
 ! - [test 1](|classes|Lagrange2D/examples/Display_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE func_Display(obj, msg, unitno)
+  MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(LagrangeSpace2D_), INTENT(IN) :: obj
     !! the Lagrange space to display
     CHARACTER(LEN=*), INTENT(IN) :: msg
@@ -301,7 +301,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number of the output; if absent, the routine writes to
     !! the screen
-  END SUBROUTINE func_Display
+  END SUBROUTINE obj_Display
 END INTERFACE
 
 !----------------------------------------------------------------------------

@@ -16,8 +16,10 @@
 !
 
 MODULE Lagrange2D_Class
-USE GlobalData
-USE Polynomial2D_Class
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE Polynomial2D_Class, ONLY: Polynomial2D_
 IMPLICIT NONE
 PRIVATE
 
@@ -62,13 +64,13 @@ PRIVATE
 TYPE, EXTENDS(Polynomial2D_) :: Lagrange2D_
 CONTAINS
   PRIVATE
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate1
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate1 => obj_Initiate1
   !! Initiate from the interpolation points
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate2
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate2 => obj_Initiate2
   !! Initiate from the Vandermonde matrix
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate3
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate3 => obj_Initiate3
   !! Initiate from the LU decomposition of the Vandermonde matrix
-  FINAL :: func_Final
+  FINAL :: obj_Final
   !! Finalizer, it deallocates the object
 END TYPE Lagrange2D_
 
@@ -92,7 +94,7 @@ END TYPE Lagrange2DPointer_
 PUBLIC :: Lagrange2DPointer_
 
 !----------------------------------------------------------------------------
-!                                                  Final@ConstructorMethods
+!                                                             Final@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -103,14 +105,14 @@ PUBLIC :: Lagrange2DPointer_
 ! It deallocates the object.
 
 INTERFACE
-  MODULE SUBROUTINE func_final(obj)
+  MODULE SUBROUTINE obj_Final(obj)
     TYPE(Lagrange2D_), INTENT(INOUT) :: obj
     !! The object to finalize
-  END SUBROUTINE func_final
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                             Lagrange2D@ConstructorMethods
+!                                                        Lagrange2D@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -142,7 +144,7 @@ END INTERFACE
 ! See also: [[Lagrange2D]]
 
 INTERFACE
-  MODULE SUBROUTINE Initiate1(obj, i, xij, order, &
+  MODULE SUBROUTINE obj_Initiate1(obj, i, xij, order, &
     & varname1, varname2, elemType)
     CLASS(Lagrange2D_), INTENT(INOUT) :: obj
     !! the Lagrange polynomial to initiate
@@ -158,11 +160,11 @@ INTERFACE
     !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, `Triangle` or `Quadrangle`
-  END SUBROUTINE Initiate1
+  END SUBROUTINE obj_Initiate1
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                             Lagrange2D@ConstructorMethods
+!                                                        Lagrange2D@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -192,7 +194,7 @@ END INTERFACE
 ! See also: [[Lagrange2D]]
 
 INTERFACE
-  MODULE SUBROUTINE Initiate2(obj, i, v, order, varname1, varname2, &
+  MODULE SUBROUTINE obj_Initiate2(obj, i, v, order, varname1, varname2, &
     & elemType, isVandermonde)
     CLASS(Lagrange2D_), INTENT(INOUT) :: obj
     !! the Lagrange polynomial to initiate
@@ -210,11 +212,11 @@ INTERFACE
     !! element type, `Triangle` or `Quadrangle`
     LOGICAL(LGT), INTENT(IN) :: isVandermonde
     !! tells the overloads apart; the routine ignores its value
-  END SUBROUTINE Initiate2
+  END SUBROUTINE obj_Initiate2
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                             Lagrange2D@ConstructorMethods
+!                                                        Lagrange2D@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -238,7 +240,7 @@ END INTERFACE
 ! See also: [[Lagrange2D]]
 
 INTERFACE
-  MODULE SUBROUTINE Initiate3(obj, i, v, ipiv, order, varname1, &
+  MODULE SUBROUTINE obj_Initiate3(obj, i, v, ipiv, order, varname1, &
     & varname2, elemType)
     CLASS(Lagrange2D_), INTENT(INOUT) :: obj
     !! the Lagrange polynomial to initiate
@@ -256,7 +258,7 @@ INTERFACE
     !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, `Triangle` or `Quadrangle`
-  END SUBROUTINE Initiate3
+  END SUBROUTINE obj_Initiate3
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -289,7 +291,8 @@ END INTERFACE
 ! See also: [[Lagrange2D]]
 
 INTERFACE
-  MODULE SUBROUTINE Initiate4(obj, xij, order, varname1, varname2, elemType)
+  MODULE SUBROUTINE obj_Initiate4(obj, xij, order, varname1, varname2, &
+    & elemType)
     REAL(DFP), INTENT(IN) :: xij(:, :)
     !! interpolation points, one point per column
     TYPE(Lagrange2D_), INTENT(INOUT) :: obj(:)
@@ -302,11 +305,11 @@ INTERFACE
     !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, `Triangle` or `Quadrangle`
-  END SUBROUTINE Initiate4
+  END SUBROUTINE obj_Initiate4
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                             Lagrange2D@ConstructorMethods
+!                                                        Lagrange2D@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -326,7 +329,7 @@ END INTERFACE
 ! See also: [[Lagrange2D_:Initiate1]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange2D1(i, xij, order, varname1, varname2, &
+  MODULE FUNCTION obj_Lagrange2D1(i, xij, order, varname1, varname2, &
     & elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the polynomial, `1 <= i <= SIZE(xij, 2)`
@@ -342,17 +345,17 @@ INTERFACE
     !! element type, `Triangle` or `Quadrangle`
     TYPE(Lagrange2D_) :: ans
     !! the `i`th Lagrange polynomial
-  END FUNCTION func_Lagrange2D1
+  END FUNCTION obj_Lagrange2D1
 END INTERFACE
 
 INTERFACE Lagrange2D
-  MODULE PROCEDURE func_Lagrange2D1
+  MODULE PROCEDURE obj_Lagrange2D1
 END INTERFACE Lagrange2D
 
 PUBLIC :: Lagrange2D
 
 !----------------------------------------------------------------------------
-!                                              Lagrange2D@ConstructorMethods
+!                                                         Lagrange2D@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -366,7 +369,7 @@ PUBLIC :: Lagrange2D
 ! of `v`, so `v` does not change.
 !
 ! @note
-! `isVandermonde` tells this function apart from `func_Lagrange2D1`.
+! `isVandermonde` tells this function apart from `obj_Lagrange2D1`.
 ! The function ignores its value. It always reads `v` as a Vandermonde
 ! matrix, also when you pass `.FALSE.`.
 ! @endnote
@@ -378,7 +381,7 @@ PUBLIC :: Lagrange2D
 ! See also: [[Lagrange2D_:Initiate2]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange2D2(i, v, order, varname1, varname2, &
+  MODULE FUNCTION obj_Lagrange2D2(i, v, order, varname1, varname2, &
     & elemType, isVandermonde) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the polynomial, `1 <= i <= SIZE(v, 1)`
@@ -396,15 +399,15 @@ INTERFACE
     !! tells the overloads apart; the routine ignores its value
     TYPE(Lagrange2D_) :: ans
     !! the `i`th Lagrange polynomial
-  END FUNCTION func_Lagrange2D2
+  END FUNCTION obj_Lagrange2D2
 END INTERFACE
 
 INTERFACE Lagrange2D
-  MODULE PROCEDURE func_Lagrange2D2
+  MODULE PROCEDURE obj_Lagrange2D2
 END INTERFACE Lagrange2D
 
 !----------------------------------------------------------------------------
-!                                              Lagrange2D@ConstructorMethods
+!                                                         Lagrange2D@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -425,7 +428,7 @@ END INTERFACE Lagrange2D
 ! See also: [[Lagrange2D_:Initiate3]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange2D3(i, v, order, ipiv, varname1, &
+  MODULE FUNCTION obj_Lagrange2D3(i, v, order, ipiv, varname1, &
     & varname2, elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the polynomial, `1 <= i <= SIZE(v, 1)`
@@ -443,15 +446,15 @@ INTERFACE
     !! element type, `Triangle` or `Quadrangle`
     TYPE(Lagrange2D_) :: ans
     !! the `i`th Lagrange polynomial
-  END FUNCTION func_Lagrange2D3
+  END FUNCTION obj_Lagrange2D3
 END INTERFACE
 
 INTERFACE Lagrange2D
-  MODULE PROCEDURE func_Lagrange2D3
+  MODULE PROCEDURE obj_Lagrange2D3
 END INTERFACE Lagrange2D
 
 !----------------------------------------------------------------------------
-!                                             Lagrange2D@ConstructorMethods
+!                                                        Lagrange2D@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -479,10 +482,10 @@ END INTERFACE Lagrange2D
 ! - [test 2](|classes|Lagrange2D/examples/Lagrange2D_test_2.F90)
 ! - [test 3](|classes|Lagrange2D/examples/Lagrange2D_test_3.F90)
 !
-! See also: [[func_Lagrange2D1]]
+! See also: [[obj_Lagrange2D1]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange2D4(xij, order, varname1, varname2, elemType) &
+  MODULE FUNCTION obj_Lagrange2D4(xij, order, varname1, varname2, elemType) &
     & RESULT(ans)
     REAL(DFP), INTENT(IN) :: xij(:, :)
     !! interpolation points, one point per column
@@ -496,11 +499,11 @@ INTERFACE
     !! element type, `Triangle` or `Quadrangle`
     TYPE(Lagrange2D_), ALLOCATABLE :: ans(:)
     !! the Lagrange polynomials, one per point, `SIZE(ans) = SIZE(xij, 2)`
-  END FUNCTION func_Lagrange2D4
+  END FUNCTION obj_Lagrange2D4
 END INTERFACE
 
 INTERFACE Lagrange2D
-  MODULE PROCEDURE func_Lagrange2D4
+  MODULE PROCEDURE obj_Lagrange2D4
 END INTERFACE Lagrange2D
 
 !----------------------------------------------------------------------------
@@ -525,10 +528,10 @@ END INTERFACE Lagrange2D
 !
 ! - [test 1](|classes|Lagrange2D/examples/Lagrange2D_Pointer_test_1.F90)
 !
-! See also: [[func_Lagrange2D1]]
+! See also: [[obj_Lagrange2D1]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange2P1(i, xij, order, varname1, varname2, &
+  MODULE FUNCTION obj_Lagrange2D_Pointer1(i, xij, order, varname1, varname2, &
     & elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the polynomial, `1 <= i <= SIZE(xij, 2)`
@@ -544,11 +547,11 @@ INTERFACE
     !! element type, `Triangle` or `Quadrangle`
     CLASS(Lagrange2D_), POINTER :: ans
     !! pointer to the `i`th Lagrange polynomial
-  END FUNCTION func_Lagrange2P1
+  END FUNCTION obj_Lagrange2D_Pointer1
 END INTERFACE
 
 INTERFACE Lagrange2D_Pointer
-  MODULE PROCEDURE func_Lagrange2P1
+  MODULE PROCEDURE obj_Lagrange2D_Pointer1
 END INTERFACE Lagrange2D_Pointer
 
 PUBLIC :: Lagrange2D_Pointer
@@ -567,7 +570,7 @@ PUBLIC :: Lagrange2D_Pointer
 ! The function copies `v` and solves a linear system with LAPACK.
 !
 ! @note
-! `isVandermonde` tells this function apart from `func_Lagrange2P1`.
+! `isVandermonde` tells this function apart from `obj_Lagrange2D_Pointer1`.
 ! The function ignores its value. It always reads `v` as a Vandermonde
 ! matrix, also when you pass `.FALSE.`.
 ! @endnote
@@ -580,10 +583,10 @@ PUBLIC :: Lagrange2D_Pointer
 !
 ! - [test 1](|classes|Lagrange2D/examples/Lagrange2D_Pointer_test_1.F90)
 !
-! See also: [[func_Lagrange2P1]]
+! See also: [[obj_Lagrange2D_Pointer1]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange2P2(i, v, order, varname1, varname2, &
+  MODULE FUNCTION obj_Lagrange2D_Pointer2(i, v, order, varname1, varname2, &
     & elemType, isVandermonde) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the polynomial, `1 <= i <= SIZE(v, 1)`
@@ -601,11 +604,11 @@ INTERFACE
     !! tells the overloads apart; the routine ignores its value
     CLASS(Lagrange2D_), POINTER :: ans
     !! pointer to the `i`th Lagrange polynomial
-  END FUNCTION func_Lagrange2P2
+  END FUNCTION obj_Lagrange2D_Pointer2
 END INTERFACE
 
 INTERFACE Lagrange2D_Pointer
-  MODULE PROCEDURE func_Lagrange2P2
+  MODULE PROCEDURE obj_Lagrange2D_Pointer2
 END INTERFACE Lagrange2D_Pointer
 
 !----------------------------------------------------------------------------
@@ -631,10 +634,10 @@ END INTERFACE Lagrange2D_Pointer
 !
 ! - [test 1](|classes|Lagrange2D/examples/Lagrange2D_Pointer_test_1.F90)
 !
-! See also: [[func_Lagrange2P1]]
+! See also: [[obj_Lagrange2D_Pointer1]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange2P3(i, v, order, ipiv, varname1, &
+  MODULE FUNCTION obj_Lagrange2D_Pointer3(i, v, order, ipiv, varname1, &
     & varname2, elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the polynomial, `1 <= i <= SIZE(v, 1)`
@@ -652,11 +655,11 @@ INTERFACE
     !! element type, `Triangle` or `Quadrangle`
     CLASS(Lagrange2D_), POINTER :: ans
     !! pointer to the `i`th Lagrange polynomial
-  END FUNCTION func_Lagrange2P3
+  END FUNCTION obj_Lagrange2D_Pointer3
 END INTERFACE
 
 INTERFACE Lagrange2D_Pointer
-  MODULE PROCEDURE func_Lagrange2P3
+  MODULE PROCEDURE obj_Lagrange2D_Pointer3
 END INTERFACE Lagrange2D_Pointer
 
 END MODULE Lagrange2D_Class
