@@ -254,6 +254,7 @@ PUBLIC :: Polynomial1DPointer_
 !
 ! The function sorts the terms by increasing degree.
 ! If a degree appears more than once, it adds the matching coefficients.
+! It keeps terms with a zero coefficient.
 ! If `degree` has size 0, the result is the zero polynomial.
 !
 ! @note
@@ -308,6 +309,7 @@ PUBLIC :: Polynomial1D
 !
 ! The function sorts the terms by increasing degree.
 ! If a degree appears more than once, it adds the matching coefficients.
+! It keeps terms with a zero coefficient.
 ! If `degree` has size 0, the result is the zero polynomial.
 !
 ! @note
@@ -582,6 +584,7 @@ END INTERFACE
 ! summary: Returns the degrees of the monomials in the polynomial
 !
 ! Returns one degree for each term of `obj`.
+! This includes terms with a zero coefficient.
 ! If `obj` has no terms, it returns an array of size 0.
 !
 ! Returns:
@@ -642,6 +645,7 @@ END INTERFACE
 ! summary: Returns the coefficients of the polynomial
 !
 ! Returns one coefficient for each term of `obj`.
+! This includes zero coefficients.
 ! The order matches [[func_GetDegree]].
 ! If `obj` has no terms, it returns an array of size 0.
 !
@@ -671,15 +675,26 @@ END INTERFACE
 ! date: 2022-07-27
 ! summary: Returns the order of the polynomial
 !
-! The order is the largest degree among the terms of `obj`.
-! If `obj` has no terms, the order is 0.
+! The order is the largest degree among the terms of `obj` with a nonzero
+! coefficient.
+! The order of the zero polynomial is 0.
+! If `obj` has no terms, the order is also 0.
+!
+! @note
+! The check for zero uses no tolerance.
+! A term with a small coefficient from round-off still counts.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: Terms with a zero coefficient no longer count
 !
 ! Returns:
-!   ans : INTEGER(I4B) - the largest degree
+!   ans : INTEGER(I4B) - the largest degree with a nonzero coefficient
 !
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/GetOrder_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/GetOrder_test_2.F90)
 !
 ! See also: [[func_GetDegree]]
 
@@ -688,7 +703,7 @@ INTERFACE
     CLASS(Polynomial1D_), INTENT(IN) :: obj
     !! the polynomial
     INTEGER(I4B) :: ans
-    !! the largest degree
+    !! the largest degree with a nonzero coefficient
   END FUNCTION func_GetOrder
 END INTERFACE
 

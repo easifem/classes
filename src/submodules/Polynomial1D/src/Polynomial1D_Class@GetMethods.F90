@@ -153,11 +153,18 @@ END PROCEDURE func_GetCoeff
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_GetOrder
-  IF( ALLOCATED( obj%degree ) ) THEN
-    ans = MAXVAL( obj%degree )
-  ELSE
-    ans = 0_I4B
-  END IF
+  INTEGER(I4B) :: ii
+  !!
+  ans = 0_I4B
+  IF (.NOT. ALLOCATED(obj%degree)) RETURN
+  !!
+  ! The degrees are sorted: the last nonzero term has the largest degree
+  DO ii = SIZE(obj%degree), 1, -1
+    IF (ABS(obj%coeff(ii)) .GT. 0.0_DFP) THEN
+      ans = obj%degree(ii)
+      RETURN
+    END IF
+  END DO
 END PROCEDURE func_GetOrder
 
 END SUBMODULE GetMethods
