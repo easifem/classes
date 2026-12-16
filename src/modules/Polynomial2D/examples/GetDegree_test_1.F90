@@ -4,7 +4,7 @@
 !
 ! GetDegree returns an array of shape (n, 2), where n is the number of
 ! terms. Row i holds the powers of x and y of term i. The rows are
-! sorted by the power of x. An empty polynomial gives shape (0, 0).
+! sorted by the power of x. An empty polynomial gives shape (0, 2).
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -38,6 +38,7 @@ BLOCK
   INTEGER(I4B), ALLOCATABLE :: d(:, :)
   d = obj%GetDegree()
   CALL OK(SIZE(d) .EQ. 0, "empty")
+  CALL OK(ALL(SHAPE(d) .EQ. [0, 2]), "empty: shape")
 END BLOCK
 
 END PROGRAM main

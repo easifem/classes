@@ -2,8 +2,9 @@
 ! date: 2026-12-13
 ! summary: Identifier string of a 2D polynomial
 !
-! GetStringForUID joins the identifier strings of the monomials, in the
-! order of the terms. Each monomial gives "<x>^<n1>*<y>^<n2>".
+! GetStringForUID joins the strings of the terms with "+", in the order
+! of the terms. Each term gives "<coeff>*<x>^<n1>*<y>^<n2>", where the
+! coefficient has 17 significant digits.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -27,7 +28,8 @@ BLOCK
   CALL obj%Initiate(coeff=[1.0_DFP, 2.0_DFP], degree=degree, &
                     varname1="x", varname2="y")
   astr = obj%GetStringForUID()
-  CALL OK(astr%chars() .EQ. "x^0*y^0x^1*y^3", "1 + 2 x y^3")
+  CALL OK(astr%chars() .EQ. "1.0000000000000000E+000*x^0*y^0"// &
+          "+2.0000000000000000E+000*x^1*y^3", "1 + 2 x y^3")
 END BLOCK
 
 ! Test 2: empty polynomial

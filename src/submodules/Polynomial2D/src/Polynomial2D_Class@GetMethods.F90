@@ -30,8 +30,11 @@ CONTAINS
 
 MODULE PROCEDURE func_EvalScalar
   REAL( DFP ), ALLOCATABLE :: avar( : )
-  avar = x**(obj%degree(:,1)) * y**(obj%degree(:,2))
-  ans = DOT_PRODUCT( obj%coeff, avar )
+  ans = 0.0_DFP
+  IF (ALLOCATED(obj%degree)) THEN
+    avar = x**(obj%degree(:,1)) * y**(obj%degree(:,2))
+    ans = DOT_PRODUCT(obj%coeff, avar)
+  END IF
 END PROCEDURE func_EvalScalar
 
 !----------------------------------------------------------------------------
@@ -43,7 +46,7 @@ MODULE PROCEDURE func_EvalGradient
   ans = 0.0_DFP
   IF( ALLOCATED( obj%x ) ) THEN
     DO ii = 1, SIZE( obj%x )
-      ans = ans + (obj%x( ii )%EvalGradient( x=x, y=y, dim=dim ))
+      ans = ans + obj%coeff(ii) * obj%x(ii)%EvalGradient(x=x, y=y, dim=dim)
     END DO
   END IF
 END PROCEDURE func_EvalGradient
@@ -84,11 +87,16 @@ END PROCEDURE func_Grad
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_GetStringForUID
-  INTEGER( I4B ) :: ii
+  INTEGER(I4B) :: ii
+  CHARACTER(24) :: coeffStr
   ans = ""
   IF( ALLOCATED( obj%x ) ) THEN
     DO ii = 1, SIZE( obj%x )
-      ans = TRIM(ans) // TRIM(obj%x(ii)%GetStringForUID())
+      ! 17 significant digits: different coefficients give different strings
+      WRITE (coeffStr, "(ES24.16E3)") obj%coeff(ii)
+      IF (ii .GT. 1) ans = TRIM(ans)//"+"
+      ans = TRIM(ans)//TRIM(ADJUSTL(coeffStr))//"*"// &
+            TRIM(obj%x(ii)%GetStringForUID())
     END DO
   END IF
 END PROCEDURE func_GetStringForUID
@@ -102,7 +110,7 @@ MODULE PROCEDURE func_GetDegree
   IF( ALLOCATED( obj%degree ) ) THEN
     ans = obj%degree
   ELSE
-    ALLOCATE( ans( 0, 0 ) )
+    ALLOCATE (ans(0, 2))
   END IF
 END PROCEDURE func_GetDegree
 

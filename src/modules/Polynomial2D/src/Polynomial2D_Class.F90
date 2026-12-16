@@ -333,17 +333,27 @@ PUBLIC :: Polynomial2DPointer_
 ! `coeff(i) * x**degree(i, 1) * y**degree(i, 2)`.
 !
 ! Row `i` of `degree` holds the powers of the two variables in term `i`.
-! The routine sorts the terms by their powers.
+! The routine sorts the terms by the power of `x`.
+! It sorts terms with the same power of `x` by the power of `y`.
 ! It adds the coefficients of terms that have equal powers.
 !
+! If `coeff` has size 0, the polynomial has no terms.
+! The routine still sets the variable names.
+!
 ! @note
-! The routine does not check the sizes of `coeff` and `degree`.
-! They must have the same number of terms.
+! `coeff` and `degree` must have the same number of terms.
+! A debug build stops the program if they differ.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Sorted by both powers to merge all equal terms
+!   - 2026-12-16: Accepted an empty `coeff`, checked sizes in debug builds
 !
 ! Examples
 !
 ! - [test 1](|classes|Polynomial2D/examples/Initiate_test_1.F90)
+! - [test 2](|classes|Polynomial2D/examples/Initiate_test_2.F90)
+!   without terms
 !
 ! See also: [[Polynomial2D_:Deallocate]]
 
@@ -514,13 +524,13 @@ END INTERFACE
 !
 ! Computes the sum of `coeff(i) * x**degree(i, 1) * y**degree(i, 2)`
 ! over all terms.
+! An empty polynomial gives 0.
 !
 ! The function is elemental. `x` and `y` can be arrays of the same
 ! shape.
 !
-! @note
-! Call `Initiate` on `obj` first.
-! @endnote
+! Changes:
+!   - 2026-12-16: Returned 0 for an empty polynomial
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the polynomial
@@ -545,34 +555,6 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                            Eval@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-14
-! summary: Declared interface for evaluating at a vector of points
-!
-! This interface has no implementation in the submodule.
-! No binding or generic name refers to it.
-!
-! @note
-! Use `EvalScalar` instead. It is elemental and accepts arrays.
-! @endnote
-!
-! See also: [[Polynomial2D_:EvalScalar]]
-
-INTERFACE
-  MODULE PURE FUNCTION func_evalvector(obj, x) RESULT(ans)
-    CLASS(Polynomial2D_), INTENT(IN) :: obj
-    !! the polynomial
-    REAL(DFP), INTENT(IN) :: x(:)
-    !! points
-    REAL(DFP) :: ans(SIZE(x))
-    !! values at the points
-  END FUNCTION func_evalvector
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                   EvalGradient@GetMethods
 !----------------------------------------------------------------------------
 
@@ -583,17 +565,15 @@ END INTERFACE
 ! Returns the derivative with respect to `x` if `dim` is 1.
 ! If `dim` is 2, it returns the derivative with respect to `y`.
 ! A debug build stops the program for any other `dim`.
-! The result is the sum of the derivatives of all monomials.
+! The function multiplies the derivative of each monomial by its
+! coefficient and returns the sum.
 ! An empty polynomial gives 0.
 !
 ! The function is elemental. `x`, `y` and `dim` can be arrays of the
 ! same shape.
 !
-! @bug
-! The code does not multiply the derivative of each monomial by its
-! coefficient. The result is wrong when a coefficient is not 1.
-! Until a fix lands, call `Grad` and then `EvalScalar`.
-! @endbug
+! Changes:
+!   - 2026-12-16: Multiplied each term by its coefficient
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the partial derivative
@@ -665,8 +645,15 @@ END INTERFACE
 ! date: 2022-05-14
 ! summary: Get a string that identifies the polynomial
 !
-! Joins the identifier strings of the monomials of all terms into one
-! string. If the polynomial has no terms, the string is empty.
+! Joins the strings of all terms with `+`. The string of a term is its
+! coefficient, `*` and the identifier string of its monomial. If the
+! polynomial has no terms, the string is empty.
+!
+! The coefficient has 17 significant digits. Polynomials with different
+! coefficients have different strings.
+!
+! Changes:
+!   - 2026-12-16: Added the coefficients to the string
 !
 ! Returns:
 !   ans : String - identifier string
@@ -674,6 +661,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Polynomial2D/examples/GetStringForUID_test_1.F90)
+! - [test 2](|classes|Polynomial2D/examples/GetStringForUID_test_2.F90)
+!   different coefficients
 !
 ! See also: [[Monomial2D_:GetStringForUID]]
 
@@ -697,7 +686,10 @@ END INTERFACE
 ! Returns a matrix with one row per term. Column 1 holds the power of
 ! `x`. Column 2 holds the power of `y`.
 !
-! If the polynomial has no terms, the matrix has size 0 by 0.
+! If the polynomial has no terms, the matrix has size 0 by 2.
+!
+! Changes:
+!   - 2026-12-16: Returned 0 by 2 instead of 0 by 0 without terms
 !
 ! Returns:
 !   ans : INTEGER(I4B) - powers, shape is (number of terms, 2)

@@ -36,10 +36,10 @@ MODULE PROCEDURE func_Add_obj_obj
   !!
   varname = obj1%GetVarname( )
   !!
-  coeff = obj1%coeff
-  CALL APPEND( coeff, obj2%coeff )
+  coeff = obj1%GetCoeff()
+  CALL APPEND(coeff, obj2%GetCoeff())
   !!
-  degree = obj1%degree .ROWCONCAT. obj2%degree
+  degree = obj1%GetDegree() .ROWCONCAT. obj2%GetDegree()
   !!
   CALL ans%Initiate( &
     & coeff=coeff, &
@@ -84,9 +84,9 @@ MODULE PROCEDURE func_Add_mono_obj
   INTEGER( I4B ), ALLOCATABLE :: degree( :, : )
   TYPE( String ) :: varname( 2 )
   !!
-  coeff = obj2%coeff
+  coeff = obj2%GetCoeff()
   CALL APPEND( coeff, 1.0_DFP )
-  degree= obj2%degree .ROWCONCAT. obj1%GetDegree()
+  degree= obj2%GetDegree() .ROWCONCAT. obj1%GetDegree()
   varname = obj1%GetVarname()
   !!
   CALL ans%Initiate( &
@@ -110,9 +110,9 @@ MODULE PROCEDURE func_Add_obj_mono
   INTEGER( I4B ), ALLOCATABLE :: degree( :, : )
   TYPE( String ) :: varname( 2 )
   !!
-  coeff = obj1%coeff
+  coeff = obj1%GetCoeff()
   CALL APPEND( coeff, 1.0_DFP )
-  degree= obj1%degree .ROWCONCAT. obj2%GetDegree()
+  degree= obj1%GetDegree() .ROWCONCAT. obj2%GetDegree()
   varname = obj1%GetVarname()
   !!
   CALL ans%Initiate( &
