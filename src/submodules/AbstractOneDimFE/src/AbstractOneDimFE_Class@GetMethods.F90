@@ -513,18 +513,12 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetDOFValueFromSpaceFunction()"
 #endif
 
 INTEGER(I4B) :: ii
-REAL(DFP) :: args(1), scale, vertexInterpol, vertexValue(2)
+REAL(DFP) :: args(1), vertexInterpol, vertexValue(2)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
-
-IF (onlyFaceBubble) THEN
-  scale = math%one
-ELSE
-  scale = math%zero
-END IF
 
 ! make vertex values
 DO ii = 1, 2
@@ -532,11 +526,13 @@ DO ii = 1, 2
   CALL func%Get(args=args, val=vertexValue(ii))
 END DO
 
+! The bubble functions represent what the vertex functions leave over,
+! so the vertex part is subtracted whether or not ans holds the vertices
 DO ii = 1, elemsd%nips
   args(1) = elemsd%coord(1, ii)
   CALL func%Get(args=args, val=funcValue(ii))
   vertexInterpol = DOT_PRODUCT(elemsd%N(1:2, ii), vertexValue(1:2))
-  funcValue(ii) = funcValue(ii) - scale * vertexInterpol
+  funcValue(ii) = funcValue(ii) - vertexInterpol
 END DO
 
 IF (onlyFaceBubble) THEN
