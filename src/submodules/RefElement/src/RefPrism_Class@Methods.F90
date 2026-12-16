@@ -100,22 +100,30 @@ MODULE PROCEDURE refelem_GetFacetElements
 CHARACTER(*), PARAMETER :: myName = "refelem_GetFacetElements()"
 INTEGER(I4B), PARAMETER :: n = 5_I4B
 INTEGER(I4B) :: ii
+TYPE(String) :: baseContinuity0, baseInterpolation0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] ')
 #endif DEBUG_VER
 
+CALL obj%GetParam(baseInterpolation=baseInterpolation0, &
+                  baseContinuity=baseContinuity0)
+
 ALLOCATE (ans(n))
 
+! Same face order as the topology of the prism: bottom triangle,
+! three quadrangles, top triangle
 ALLOCATE (RefTriangle_ :: ans(1)%ptr)
-CALL ans(1)%ptr%Initiate(nsd=obj%getNSD())
-ALLOCATE (RefTriangle_ :: ans(5)%ptr)
-CALL ans(5)%ptr%Initiate(nsd=obj%getNSD())
-
 DO ii = 2, 4
   ALLOCATE (RefQuadrangle_ :: ans(ii)%ptr)
-  CALL ans(ii)%ptr%Initiate(nsd=obj%getNSD())
+END DO
+ALLOCATE (RefTriangle_ :: ans(5)%ptr)
+
+DO ii = 1, n
+  CALL ans(ii)%ptr%Initiate(nsd=obj%GetNSD(), &
+                            baseContinuity=baseContinuity0%chars(), &
+                            baseInterpolation=baseInterpolation0%chars())
 END DO
 
 #ifdef DEBUG_VER
