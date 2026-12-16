@@ -44,7 +44,6 @@ MODULE PROCEDURE refelem_GetFacetElements
 CHARACTER(*), PARAMETER :: myName = "refelem_GetFacetElements()"
 INTEGER(I4B), PARAMETER :: tFacet = 2_I4B
 INTEGER(I4B) :: ii
-TYPE(string) :: baseContinuity0, baseInterpolation0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -53,16 +52,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 ALLOCATE (ans(tFacet))
 
-CALL obj%GetParam(baseInterpolation=baseInterpolation0, &
-  & baseContinuity=baseContinuity0)
-
 DO ii = 1, tFacet
   ALLOCATE (RefPoint_ :: ans(ii)%ptr)
-  CALL ans(ii)%ptr%Initiate( &
-  & nsd=obj%GetNSD(),  &
-  & baseContinuity=baseContinuity0%chars(),  &
-  & baseInterpolation=baseInterpolation0%chars())
 END DO
+
+CALL obj%InitiateFacetElements(ans)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

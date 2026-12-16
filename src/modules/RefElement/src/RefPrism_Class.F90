@@ -157,6 +157,8 @@ END INTERFACE
 ! `GetTopology` with `xidim=2` returns the faces in the same order.
 ! Each facet gets the space dimension, `baseContinuity` and
 ! `baseInterpolation` of `obj`.
+! If `obj` has no basis, each facet gets the coordinates of its nodes in
+! `obj` instead.
 !
 ! @note
 ! Call `Initiate` on `obj` first.
@@ -165,10 +167,15 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-16: The facets get the basis of `obj`
+!   - 2026-12-16: `obj` can be initiated from `xij` without a basis
 !
 ! Examples
 !
 ! - [test 2](|classes|RefElement/examples/GetFacetElements_test_2.F90)
+! - [test 4](|classes|RefElement/examples/GetFacetElements_test_4.F90)
+!   for elements initiated from `xij`
+!
+! See also: [[refelem_InitiateFacetElements]]
 
 INTERFACE
   MODULE SUBROUTINE refelem_GetFacetElements(obj, ans)

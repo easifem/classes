@@ -91,6 +91,9 @@ CONTAINS
   !! returns the facet elements
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => refelem_Initiate
   !! Initiate an instance
+  PROCEDURE, PUBLIC, PASS(obj) :: InitiateFacetElements => &
+    refelem_InitiateFacetElements
+  !! Initiate the facet elements; GetFacetElements of a child calls it
   PROCEDURE, PUBLIC, PASS(obj) :: GetTopology => refelem_GetTopology
   !! Get the vector of topology of reference element
   PROCEDURE, PUBLIC, PASS(obj) :: Copy => refelem_Copy
@@ -231,6 +234,10 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/GetFacetElements_test_1.F90)
+! - [test 4](|classes|RefElement/examples/GetFacetElements_test_4.F90)
+!   for elements initiated from `xij`
+!
+! See also: [[refelem_InitiateFacetElements]]
 
 ABSTRACT INTERFACE
   SUBROUTINE refelem_GetFacetElements(obj, ans)
@@ -304,6 +311,47 @@ INTERFACE
       !! If `xij` is present, the routine ignores `baseContinuity`
       !! and `baseInterpolation`.
   END SUBROUTINE refelem_Initiate
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                             InitiateFacetElements@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Initiates the facet elements of the reference element
+!
+! This routine initiates every facet in `ans`.
+! Each facet gets the space dimension of `obj`.
+! `GetFacetElements` of a child type allocates the facets, then calls
+! this routine.
+!
+! The other data of the facets depend on how you initiated `obj`.
+!
+! 1. If `obj` has a basis, each facet gets its `baseContinuity` and
+!    `baseInterpolation`. The coordinates come from `RefCoord` of the
+!    facet.
+! 2. If `obj` has no basis, each facet gets the coordinates of its nodes
+!    in `obj`. The facet then has no basis.
+!
+! @note
+! Allocate every `ans(ii)%ptr` before the call.
+! The facets must be in the order of `GetTopology` of `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 4](|classes|RefElement/examples/GetFacetElements_test_4.F90)
+!
+! See also: [[refelem_GetFacetElements]], [[refelem_GetTopology]]
+
+INTERFACE
+  MODULE SUBROUTINE refelem_InitiateFacetElements(obj, ans)
+    CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element, already initiated
+    TYPE(AbstractRefElementPointer_), INTENT(INOUT) :: ans(:)
+    !! facets of `obj`, one allocated pointer for each facet
+  END SUBROUTINE refelem_InitiateFacetElements
 END INTERFACE
 
 !----------------------------------------------------------------------------

@@ -108,6 +108,103 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE refelem_Initiate
 
 !----------------------------------------------------------------------------
+!                                                      InitiateFacetElements
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE refelem_InitiateFacetElements
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "refelem_InitiateFacetElements()"
+#endif
+TYPE(ReferenceTopology_), ALLOCATABLE :: topo(:)
+TYPE(String) :: baseContinuity0, baseInterpolation0
+INTEGER(I4B) :: ii, nsd
+LOGICAL(LGT) :: hasBasis
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+nsd = obj%refelem%nsd
+hasBasis = ALLOCATED(obj%baseContinuity) .AND. &
+           ALLOCATED(obj%baseInterpolation)
+
+IF (hasBasis) THEN
+  baseContinuity0 = BaseContinuity_ToString(obj%baseContinuity)
+  baseInterpolation0 = BaseInterpolation_ToString(obj%baseInterpolation)
+
+  DO ii = 1, SIZE(ans)
+    CALL ans(ii)%ptr%Initiate(nsd=nsd, &
+                              baseContinuity=baseContinuity0%chars(), &
+                              baseInterpolation=baseInterpolation0%chars())
+  END DO
+
+ELSE
+  topo = obj%GetTopology(xidim=obj%refelem%xidimension - 1_I4B)
+
+  DO ii = 1, SIZE(ans)
+    CALL InitiateFacetFromNodes(facet=ans(ii)%ptr, nsd=nsd, &
+                                xij=obj%refelem%xij(:, topo(ii)%nptrs))
+  END DO
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+END PROCEDURE refelem_InitiateFacetElements
+
+!----------------------------------------------------------------------------
+!                                                     InitiateFacetFromNodes
+!----------------------------------------------------------------------------
+
+! Initiates a facet from the coordinates of its nodes.
+! The base constructors keep only the first xidimension rows of xij, which
+! loses the place of a facet, so this routine sets the coordinates itself.
+
+SUBROUTINE InitiateFacetFromNodes(facet, nsd, xij)
+  CLASS(AbstractRefElement_), INTENT(INOUT) :: facet
+  !! point, line, triangle or quadrangle element
+  INTEGER(I4B), INTENT(IN) :: nsd
+  !! spatial dimension
+  REAL(DFP), INTENT(IN) :: xij(:, :)
+  !! coordinates of the nodes of the facet, one node per column
+
+  INTEGER(I4B) :: name
+
+  CALL facet%DEALLOCATE()
+  name = facet%GetName()
+
+  SELECT CASE (name)
+  CASE (Point)
+    facet%refelem = ReferencePoint(nsd=nsd)
+    ! a point always has 3 rows
+    facet%refelem%xij = 0.0_DFP
+    facet%refelem%xij(1:SIZE(xij, 1), :) = xij
+  CASE (Line)
+    facet%refelem = ReferenceLine(nsd=nsd)
+    facet%refelem%xij = xij
+  CASE (Triangle)
+    facet%refelem = ReferenceTriangle(nsd=nsd)
+    facet%refelem%xij = xij
+  CASE (Quadrangle)
+    facet%refelem = ReferenceQuadrangle(nsd=nsd)
+    facet%refelem%xij = xij
+  CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL e%RaiseError(modName//'::InitiateFacetFromNodes() - '// &
+                      '[INTERNAL ERROR] :: no case found for the facet '// &
+                      ElementName(name))
+#endif
+    RETURN
+  END SELECT
+
+  facet%refelem%domainName = "GENERAL"
+  facet%nameStr = ElementName(name)
+END SUBROUTINE InitiateFacetFromNodes
+
+!----------------------------------------------------------------------------
 !                                                               GetTopology
 !----------------------------------------------------------------------------
 

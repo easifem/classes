@@ -99,16 +99,12 @@ END PROCEDURE refelem_GetName
 MODULE PROCEDURE refelem_GetFacetElements
 INTEGER(I4B), PARAMETER :: n = 5_I4B
 INTEGER(I4B) :: ii
-TYPE(String) :: baseContinuity0, baseInterpolation0
 CHARACTER(*), PARAMETER :: myName = "refelem_GetFacetElements()"
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] ')
 #endif DEBUG_VER
-
-CALL obj%GetParam(baseInterpolation=baseInterpolation0, &
-                  baseContinuity=baseContinuity0)
 
 ALLOCATE (ans(n))
 
@@ -119,11 +115,7 @@ DO ii = 2, n
   ALLOCATE (RefTriangle_ :: ans(ii)%ptr)
 END DO
 
-DO ii = 1, n
-  CALL ans(ii)%ptr%Initiate(nsd=obj%GetNSD(), &
-                            baseContinuity=baseContinuity0%chars(), &
-                            baseInterpolation=baseInterpolation0%chars())
-END DO
+CALL obj%InitiateFacetElements(ans)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

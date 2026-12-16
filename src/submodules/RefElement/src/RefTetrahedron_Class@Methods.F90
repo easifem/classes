@@ -100,28 +100,19 @@ MODULE PROCEDURE refelem_GetFacetElements
 CHARACTER(*), PARAMETER :: myName = "refelem_GetFacetElements()"
 INTEGER(I4B), PARAMETER :: tface = 4_I4B
 INTEGER(I4B) :: ii
-TYPE(string) :: baseContinuity0, baseInterpolation0
-INTEGER(I4B) :: faceCon(3, tface)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] ')
 #endif DEBUG_VER
 
-CALL obj%getParam(baseInterpolation=baseInterpolation0, &
-  & baseContinuity=baseContinuity0)
-
-faceCon = FacetConnectivity_Tetrahedron( &
-  & baseInterpolation0%chars(), &
-  & baseContinuity0%chars())
-
 ALLOCATE (ans(tface))
+
 DO ii = 1, tface
   ALLOCATE (RefTriangle_ :: ans(ii)%ptr)
-  CALL ans(ii)%ptr%Initiate(nsd=obj%getNSD(),  &
-    & baseContinuity=baseContinuity0%chars(),  &
-    & baseInterpolation=baseInterpolation0%chars())
 END DO
+
+CALL obj%InitiateFacetElements(ans)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
