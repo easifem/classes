@@ -54,7 +54,10 @@ INTEGER(I4B) :: ii, n
 REAL(DFP), ALLOCATABLE :: V(:, :)
 INTEGER(I4B), ALLOCATABLE :: ipiv(:), degree(:)
 INTEGER(I4B) :: info
-!!
+
+! Free the old basis, so that Initiate can be called again
+CALL obj%DEALLOCATE()
+
 n = SIZE(x)
 ALLOCATE (V(n, n), ipiv(n), degree(n))
 degree = arange(0_I4B, order, 1_I4B)

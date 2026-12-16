@@ -97,13 +97,20 @@ PUBLIC :: LagrangeSpace1DPointer_
 ! polynomial is 1 at `x(i)` and 0 at every other point. The routine
 ! also sets the order of the space to `order`.
 !
+! You can call `Initiate` again on the same object. The new basis
+! replaces the old one.
+!
 ! @note
 ! `SIZE(x)` must equal `order + 1`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: A second call replaces the old basis
+!
 ! Examples
 !
 ! - [test 1](|classes|Lagrange1D/examples/Initiate_test_4.F90)
+! - [test 2](|classes|Lagrange1D/examples/Initiate_test_5.F90)
 !
 ! See also: [[LagrangeSpace1D_:Deallocate]]
 
@@ -219,8 +226,8 @@ PUBLIC :: LagrangeSpace1D_Pointer
 ! date: 2022-08-04
 ! summary: Deallocates the data of the Lagrange space
 !
-! Frees the basis polynomials and the data of the parent space. You can
-! call `Initiate` again afterwards.
+! Frees the basis polynomials and the data of the parent space.
+! `Initiate` calls this routine first.
 !
 ! Examples
 !
