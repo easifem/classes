@@ -16,11 +16,13 @@
 !
 
 MODULE AbstractBasis_Class
-USE GlobalData
-USE AbstractFunction_Class
+USE AbstractFunction_Class, ONLY: AbstractFunction1D_
+USE AbstractFunction_Class, ONLY: AbstractFunction2D_
+USE AbstractFunction_Class, ONLY: AbstractFunction3D_
+USE AbstractFunction_Class, ONLY: AbstractFunctionND_
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
-CHARACTER(*), PARAMETER :: modName = "AbstractBasis_Class"
 
 !----------------------------------------------------------------------------
 !                                                          AbstractBasis1D_
