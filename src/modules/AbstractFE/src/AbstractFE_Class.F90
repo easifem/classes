@@ -1985,6 +1985,9 @@ END INTERFACE
 ! `localFaceNumber`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-17: Changed the intent of `func` to `INTENT(IN)`
+!
 ! Formula:
 ! $$ M_{ij} = \int N_i N_j \, d\Omega, \qquad
 ! b_i = \int N_i f \, d\Omega, \qquad M c = b. $$
@@ -1994,6 +1997,8 @@ END INTERFACE
 ! - [test 1](|classes|AbstractFE/examples/GetFacetDOFValue_test_1.F90)
 ! - [test 3](|classes|AbstractFE/examples/GetFacetDOFValue_test_3.F90)
 !   linear data on a cubic facet
+! - [test 4](|classes|AbstractFE/examples/GetFacetDOFValue_test_4.F90)
+!   with an expression as `func`
 !
 ! See also: [[obj_GetDOFValueFromQuadrature]]
 
@@ -2016,7 +2021,7 @@ INTERFACE
     !! Vertex coordinates. Not used.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! Local number of the facet. Not used.
-    REAL(DFP), INTENT(INOUT) :: func(:)
+    REAL(DFP), INTENT(IN) :: func(:)
     !! Nodal values on the geometry of the facet,
     !! `SIZE(func) >= geoFacetElemsd%nns`.
     REAL(DFP), INTENT(INOUT) :: ans(:)

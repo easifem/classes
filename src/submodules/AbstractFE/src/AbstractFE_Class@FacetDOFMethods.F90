@@ -63,7 +63,6 @@ CALL AssertError1(isok, myName, &
 
 ! Now we will perform interpolation from vertex to quadrature points
 ! The result will be stored in funcValue
-! Here why are not we using geoFacetElemsd instead of facetElemsd?
 DO ii = 1, nips
   funcValue(ii) = DOT_PRODUCT(geoFacetElemsd%N(1:nns, ii), func(1:nns))
 END DO
