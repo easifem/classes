@@ -84,11 +84,16 @@ END PROCEDURE func_Grad
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_GetStringForUID
-  INTEGER( I4B ) :: ii
+  INTEGER(I4B) :: ii
+  CHARACTER(24) :: coeffStr
   ans = ""
   IF( ALLOCATED( obj%x ) ) THEN
     DO ii = 1, SIZE( obj%x )
-      ans = TRIM(ans) // TRIM(obj%x(ii)%GetStringForUID())
+      ! 17 significant digits: different coefficients give different strings
+      WRITE (coeffStr, "(ES24.16E3)") obj%coeff(ii)
+      IF (ii .GT. 1) ans = TRIM(ans)//"+"
+      ans = TRIM(ans)//TRIM(ADJUSTL(coeffStr))//"*"// &
+            TRIM(obj%x(ii)%GetStringForUID())
     END DO
   END IF
 END PROCEDURE func_GetStringForUID

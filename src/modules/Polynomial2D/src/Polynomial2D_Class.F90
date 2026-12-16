@@ -667,8 +667,15 @@ END INTERFACE
 ! date: 2022-05-14
 ! summary: Get a string that identifies the polynomial
 !
-! Joins the identifier strings of the monomials of all terms into one
-! string. If the polynomial has no terms, the string is empty.
+! Joins the strings of all terms with `+`. The string of a term is its
+! coefficient, `*` and the identifier string of its monomial. If the
+! polynomial has no terms, the string is empty.
+!
+! The coefficient has 17 significant digits. Polynomials with different
+! coefficients have different strings.
+!
+! Changes:
+!   - 2026-12-16: Added the coefficients to the string
 !
 ! Returns:
 !   ans : String - identifier string
@@ -676,6 +683,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Polynomial2D/examples/GetStringForUID_test_1.F90)
+! - [test 2](|classes|Polynomial2D/examples/GetStringForUID_test_2.F90)
+!   different coefficients
 !
 ! See also: [[Monomial2D_:GetStringForUID]]
 
