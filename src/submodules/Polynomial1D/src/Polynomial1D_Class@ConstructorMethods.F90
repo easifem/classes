@@ -21,7 +21,14 @@
 
 SUBMODULE(Polynomial1D_Class) ConstructorMethods
 USE BaseMethod
+USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+  "Polynomial1D_Class@ConstructorMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -48,9 +55,20 @@ END PROCEDURE func_Final
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Polynomial1D1
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "func_Polynomial1D1()"
+#endif
   INTEGER( I4B ) :: ii, tsize, n1, n2
   REAL( DFP ), ALLOCATABLE :: coeff0( : )
   INTEGER( I4B ), ALLOCATABLE :: degree0( : )
+  !!
+#ifdef DEBUG_VER
+  ! A pure procedure cannot call e%RaiseError
+  IF (SIZE(coeff) .NE. SIZE(degree)) THEN
+    ERROR STOP modName//'::'//myName//' - '// &
+      '[INTERNAL ERROR] :: coeff and degree should have the same size'
+  END IF
+#endif
   !!
   ans%varname = TRIM(varname)
   !!
@@ -110,12 +128,23 @@ END PROCEDURE func_Polynomial1D1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Polynomial1D_Pointer1
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "func_Polynomial1D_Pointer1()"
+#endif
   INTEGER( I4B ) :: ii, tsize, n1, n2
   REAL( DFP ), ALLOCATABLE :: coeff0( : )
   INTEGER( I4B ), ALLOCATABLE :: degree0( : )
   !!
   ALLOCATE( Polynomial1D_ :: ans )
   ans%varname = TRIM(varname)
+  !!
+#ifdef DEBUG_VER
+  IF (SIZE(coeff) .NE. SIZE(degree)) THEN
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+      '[INTERNAL ERROR] :: coeff and degree should have the same size')
+    RETURN
+  END IF
+#endif
   !!
   IF (SIZE(degree) .EQ. 0) THEN
     ! No terms: the zero polynomial

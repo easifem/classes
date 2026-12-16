@@ -258,9 +258,11 @@ PUBLIC :: Polynomial1DPointer_
 !
 ! @note
 ! `coeff` and `degree` must have the same size.
+! In debug builds, the program stops if the sizes differ.
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-16: Debug builds check the sizes of `coeff` and `degree`
 !   - 2026-12-16: Arrays of size 0 give the zero polynomial
 !   - 2026-12-16: The result stores the variable name
 !
@@ -311,9 +313,11 @@ PUBLIC :: Polynomial1D
 ! @note
 ! The caller owns the pointer and must deallocate it.
 ! `coeff` and `degree` must have the same size.
+! Debug builds raise an error if the sizes differ.
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-16: Debug builds check the sizes of `coeff` and `degree`
 !   - 2026-12-16: Arrays of size 0 give the zero polynomial
 !   - 2026-12-16: The result stores the variable name
 !
@@ -323,6 +327,7 @@ PUBLIC :: Polynomial1D
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/Polynomial1D_Pointer_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/Polynomial1D_Pointer_test_2.F90)
 !
 ! See also: [[Polynomial1D]]
 
