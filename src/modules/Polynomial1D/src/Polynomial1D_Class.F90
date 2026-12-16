@@ -463,10 +463,14 @@ END INTERFACE
 ! The function is elemental, so `x` can be an array.
 !
 ! Changes:
+!   - 2026-12-16: The result includes the coefficients of the terms
 !   - 2026-12-15: The function is elemental, it was recursive and pure
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the derivative at `x`
+!
+! Formula:
+!   $$ ans = \sum_{i=1, d_i \neq 0}^{n} c_i d_i x^{d_i - 1} $$
 !
 ! Examples
 !
