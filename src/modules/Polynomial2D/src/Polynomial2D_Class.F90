@@ -555,34 +555,6 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                            Eval@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-14
-! summary: Declared interface for evaluating at a vector of points
-!
-! This interface has no implementation in the submodule.
-! No binding or generic name refers to it.
-!
-! @note
-! Use `EvalScalar` instead. It is elemental and accepts arrays.
-! @endnote
-!
-! See also: [[Polynomial2D_:EvalScalar]]
-
-INTERFACE
-  MODULE PURE FUNCTION func_evalvector(obj, x) RESULT(ans)
-    CLASS(Polynomial2D_), INTENT(IN) :: obj
-    !! the polynomial
-    REAL(DFP), INTENT(IN) :: x(:)
-    !! points
-    REAL(DFP) :: ans(SIZE(x))
-    !! values at the points
-  END FUNCTION func_evalvector
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                   EvalGradient@GetMethods
 !----------------------------------------------------------------------------
 
