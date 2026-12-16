@@ -522,21 +522,26 @@ END INTERFACE AbstractRefElementDeallocate
 ! This routine prints `msg`, then the reference element data.
 ! It then prints the basis continuity and the basis interpolation.
 ! It prints "NOT ALLOCATED" for a basis setting that is not allocated.
+! All lines go to `unitno`.
+!
+! Changes:
+!   - 2026-12-16: The "NOT ALLOCATED" lines also go to `unitno`
+!   - 2026-12-16: Removed the argument `notFull`, which had no effect
 !
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/Display_test_1.F90)
+! - [test 4](|classes|RefElement/examples/Display_test_4.F90)
+!   for an element without a basis
 
 INTERFACE AbstractRefElementDisplay
-  MODULE SUBROUTINE refelem_Display(obj, msg, unitno, notFull)
+  MODULE SUBROUTINE refelem_Display(obj, msg, unitno)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
     !! reference element
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the element
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitno
     !! unit number of the output file. Default: the standard output
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: notFull
-    !! if present and true, the routine prints a summary
   END SUBROUTINE refelem_Display
 END INTERFACE AbstractRefElementDisplay
 

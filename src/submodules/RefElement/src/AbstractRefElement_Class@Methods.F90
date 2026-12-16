@@ -334,11 +334,6 @@ END PROCEDURE refelem_Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE refelem_Display
-!! Define internal variable
-LOGICAL(LGT) :: notFull0
-CHARACTER(*), PARAMETER :: myName = "refelem_Display()"
-
-notFull0 = INPUT(option=notFull, default=.FALSE.)
 CALL Display(msg, unitno=unitno)
 CALL Display(obj%refelem, "refelem: ", unitno=unitno)
 !! baseContinuity
@@ -347,7 +342,7 @@ IF (ALLOCATED(obj%baseContinuity)) THEN
   & "baseContinuity: "//BaseContinuity_toString(obj%baseContinuity), &
   & unitno=unitno)
 ELSE
-  CALL Display("baseContinuity: NOT ALLOCATED")
+  CALL Display("baseContinuity: NOT ALLOCATED", unitno=unitno)
 END IF
 !! baseInterpolation
 IF (ALLOCATED(obj%baseInterpolation)) THEN
@@ -355,7 +350,7 @@ IF (ALLOCATED(obj%baseInterpolation)) THEN
  & "baseInterpolation: "//BaseInterpolation_toString(obj%baseInterpolation), &
   & unitno=unitno)
 ELSE
-  CALL Display("baseInterpolation: NOT ALLOCATED")
+  CALL Display("baseInterpolation: NOT ALLOCATED", unitno=unitno)
 END IF
 
 END PROCEDURE refelem_Display
