@@ -178,7 +178,8 @@ END INTERFACE
 !
 ! @note
 ! `isVandermonde` tells this routine apart from `Initiate1`. The
-! routine ignores its value.
+! routine ignores its value. It always reads `v` as a Vandermonde
+! matrix, also when you pass `.FALSE.`.
 ! @endnote
 !
 ! Changes:
@@ -366,7 +367,8 @@ PUBLIC :: Lagrange2D
 !
 ! @note
 ! `isVandermonde` tells this function apart from `func_Lagrange2D1`.
-! The function ignores its value.
+! The function ignores its value. It always reads `v` as a Vandermonde
+! matrix, also when you pass `.FALSE.`.
 ! @endnote
 !
 ! Examples
@@ -563,6 +565,12 @@ PUBLIC :: Lagrange2D_Pointer
 ! This function allocates a new `Lagrange2D_` and returns a pointer to
 ! it. You pass the Vandermonde matrix of the interpolation points in `v`.
 ! The function copies `v` and solves a linear system with LAPACK.
+!
+! @note
+! `isVandermonde` tells this function apart from `func_Lagrange2P1`.
+! The function ignores its value. It always reads `v` as a Vandermonde
+! matrix, also when you pass `.FALSE.`.
+! @endnote
 !
 ! @note
 ! The caller owns the returned pointer. Deallocate it when done.
