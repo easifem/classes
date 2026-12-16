@@ -150,10 +150,10 @@ END INTERFACE
 ! The facets of a triangle are its three edges.
 ! This routine allocates `ans` with three entries.
 ! Each entry points to a new `RefLine_`.
-! Each line gets the space dimension, `baseContinuity` and
-! `baseInterpolation` of `obj`.
-! If `obj` has no basis, each line gets the coordinates of its nodes in
-! `obj` instead.
+! Each line gets the coordinates of its nodes in `obj`.
+! It also gets the space dimension of `obj`.
+! If `obj` has `baseContinuity` and `baseInterpolation`, each line gets
+! them too.
 !
 ! @note
 ! Call `Initiate` on `obj` first.
@@ -162,6 +162,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-16: `obj` can be initiated from `xij` without a basis
+!   - 2026-12-16: The facets have the coordinates of their nodes in `obj`
 !
 ! Examples
 !

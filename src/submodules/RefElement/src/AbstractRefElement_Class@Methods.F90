@@ -116,37 +116,27 @@ MODULE PROCEDURE refelem_InitiateFacetElements
 CHARACTER(*), PARAMETER :: myName = "refelem_InitiateFacetElements()"
 #endif
 TYPE(ReferenceTopology_), ALLOCATABLE :: topo(:)
-TYPE(String) :: baseContinuity0, baseInterpolation0
-INTEGER(I4B) :: ii, nsd
-LOGICAL(LGT) :: hasBasis
+INTEGER(I4B) :: ii
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-nsd = obj%refelem%nsd
-hasBasis = ALLOCATED(obj%baseContinuity) .AND. &
-           ALLOCATED(obj%baseInterpolation)
+topo = obj%GetTopology(xidim=obj%refelem%xidimension - 1_I4B)
 
-IF (hasBasis) THEN
-  baseContinuity0 = BaseContinuity_ToString(obj%baseContinuity)
-  baseInterpolation0 = BaseInterpolation_ToString(obj%baseInterpolation)
+DO ii = 1, SIZE(ans)
+  CALL InitiateFacetFromNodes(facet=ans(ii)%ptr, nsd=obj%refelem%nsd, &
+                              xij=obj%refelem%xij(:, topo(ii)%nptrs))
 
-  DO ii = 1, SIZE(ans)
-    CALL ans(ii)%ptr%Initiate(nsd=nsd, &
-                              baseContinuity=baseContinuity0%chars(), &
-                              baseInterpolation=baseInterpolation0%chars())
-  END DO
+  IF (ALLOCATED(obj%baseContinuity)) THEN
+    ALLOCATE (ans(ii)%ptr%baseContinuity, source=obj%baseContinuity)
+  END IF
 
-ELSE
-  topo = obj%GetTopology(xidim=obj%refelem%xidimension - 1_I4B)
-
-  DO ii = 1, SIZE(ans)
-    CALL InitiateFacetFromNodes(facet=ans(ii)%ptr, nsd=nsd, &
-                                xij=obj%refelem%xij(:, topo(ii)%nptrs))
-  END DO
-END IF
+  IF (ALLOCATED(obj%baseInterpolation)) THEN
+    ALLOCATE (ans(ii)%ptr%baseInterpolation, source=obj%baseInterpolation)
+  END IF
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

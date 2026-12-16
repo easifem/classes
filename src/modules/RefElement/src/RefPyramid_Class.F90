@@ -153,10 +153,10 @@ END INTERFACE
 ! Entry 1 points to a new `RefQuadrangle_`.
 ! Entries 2 to 5 point to a new `RefTriangle_`.
 ! `GetTopology` with `xidim=2` returns the faces in the same order.
-! Each facet gets the space dimension, `baseContinuity` and
-! `baseInterpolation` of `obj`.
-! If `obj` has no basis, each facet gets the coordinates of its nodes in
-! `obj` instead.
+! Each facet gets the coordinates of its nodes in `obj`.
+! It also gets the space dimension of `obj`.
+! If `obj` has `baseContinuity` and `baseInterpolation`, each facet gets
+! them too.
 !
 ! @note
 ! Call `Initiate` on `obj` first.
@@ -166,6 +166,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-16: The facets get the basis of `obj`
 !   - 2026-12-16: `obj` can be initiated from `xij` without a basis
+!   - 2026-12-16: The facets have the coordinates of their nodes in `obj`
 !
 ! Examples
 !

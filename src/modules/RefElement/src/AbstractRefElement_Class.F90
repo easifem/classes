@@ -229,13 +229,19 @@ END INTERFACE
 !
 ! This deferred method returns the facets of the element.
 ! Each facet is itself a reference element.
+! Its nodes are the nodes of that facet in `obj`.
 ! A child type must implement it.
+!
+! Changes:
+!   - 2026-12-16: The facets have the coordinates of their nodes in `obj`
 !
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/GetFacetElements_test_1.F90)
 ! - [test 4](|classes|RefElement/examples/GetFacetElements_test_4.F90)
 !   for elements initiated from `xij`
+! - [test 5](|classes|RefElement/examples/GetFacetElements_test_5.F90)
+!   shows the place of the facets
 !
 ! See also: [[refelem_InitiateFacetElements]]
 
@@ -322,17 +328,20 @@ END INTERFACE
 ! summary: Initiates the facet elements of the reference element
 !
 ! This routine initiates every facet in `ans`.
-! Each facet gets the space dimension of `obj`.
 ! `GetFacetElements` of a child type allocates the facets, then calls
 ! this routine.
 !
-! The other data of the facets depend on how you initiated `obj`.
+! Each facet gets these data from `obj`:
 !
-! 1. If `obj` has a basis, each facet gets its `baseContinuity` and
-!    `baseInterpolation`. The coordinates come from `RefCoord` of the
-!    facet.
-! 2. If `obj` has no basis, each facet gets the coordinates of its nodes
-!    in `obj`. The facet then has no basis.
+! 1. the space dimension
+! 2. the coordinates of the nodes of the facet
+! 3. `baseContinuity` and `baseInterpolation`, if `obj` has them
+!
+! The facets lie on the boundary of `obj`.
+! Their nodes have the order that `GetTopology` of `obj` gives.
+!
+! The coordinates of a facet have as many rows as those of `obj`.
+! A point facet always has three rows. The unused rows are zero.
 !
 ! @note
 ! Allocate every `ans(ii)%ptr` before the call.
@@ -342,6 +351,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 4](|classes|RefElement/examples/GetFacetElements_test_4.F90)
+! - [test 5](|classes|RefElement/examples/GetFacetElements_test_5.F90)
 !
 ! See also: [[refelem_GetFacetElements]], [[refelem_GetTopology]]
 

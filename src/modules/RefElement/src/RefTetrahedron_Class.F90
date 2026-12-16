@@ -153,10 +153,10 @@ END INTERFACE
 ! The facets of a tetrahedron are its four faces.
 ! This routine allocates `ans` with four entries.
 ! Each entry points to a new `RefTriangle_`.
-! Each triangle gets the space dimension, `baseContinuity` and
-! `baseInterpolation` of `obj`.
-! If `obj` has no basis, each triangle gets the coordinates of its nodes
-! in `obj` instead.
+! Each triangle gets the coordinates of its nodes in `obj`.
+! It also gets the space dimension of `obj`.
+! If `obj` has `baseContinuity` and `baseInterpolation`, each triangle
+! gets them too.
 !
 ! @note
 ! Call `Initiate` on `obj` first.
@@ -165,6 +165,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-16: `obj` can be initiated from `xij` without a basis
+!   - 2026-12-16: The facets have the coordinates of their nodes in `obj`
 !
 ! Examples
 !

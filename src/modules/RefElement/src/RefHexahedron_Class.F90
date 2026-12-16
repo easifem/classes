@@ -144,10 +144,10 @@ END INTERFACE
 ! The facets of a hexahedron are its six faces.
 ! This routine allocates `ans` with six entries.
 ! Each entry points to a new `RefQuadrangle_`.
-! Each quadrangle gets the space dimension, `baseContinuity` and
-! `baseInterpolation` of `obj`.
-! If `obj` has no basis, each quadrangle gets the coordinates of its
-! nodes in `obj` instead.
+! Each quadrangle gets the coordinates of its nodes in `obj`.
+! It also gets the space dimension of `obj`.
+! If `obj` has `baseContinuity` and `baseInterpolation`, each quadrangle
+! gets them too.
 !
 ! @note
 ! Call `Initiate` on `obj` first.
@@ -156,6 +156,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-16: `obj` can be initiated from `xij` without a basis
+!   - 2026-12-16: The facets have the coordinates of their nodes in `obj`
 !
 ! Examples
 !

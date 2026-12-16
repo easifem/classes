@@ -144,10 +144,11 @@ END INTERFACE
 ! The facets of a line are its two end points.
 ! This routine allocates `ans` with two entries.
 ! Each entry points to a new `RefPoint_`.
-! Each point gets the space dimension, `baseContinuity` and
-! `baseInterpolation` of `obj`.
-! If `obj` has no basis, each point gets the coordinates of its node
-! in `obj` instead.
+! Each point gets the coordinates of its node in `obj`.
+! The coordinates have three rows. The unused rows are zero.
+! Each point also gets the space dimension of `obj`.
+! If `obj` has `baseContinuity` and `baseInterpolation`, each point gets
+! them too.
 !
 ! @note
 ! Call `Initiate` on `obj` first.
@@ -156,6 +157,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-16: `obj` can be initiated from `xij` without a basis
+!   - 2026-12-16: The facets have the coordinates of their nodes in `obj`
 !
 ! Examples
 !
