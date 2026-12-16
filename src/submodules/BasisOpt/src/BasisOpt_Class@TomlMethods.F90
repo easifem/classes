@@ -17,6 +17,7 @@
 !
 
 SUBMODULE(BasisOpt_Class) TomlMethods
+USE BaseInterpolation_Method, ONLY: BaseType_ToChar
 USE BaseInterpolation_Method, ONLY: BaseType_ToInteger
 USE BaseInterpolation_Method, ONLY: InterpolationPoint_ToInteger
 USE Display_Method, ONLY: Display
@@ -26,6 +27,7 @@ USE InterpolationUtility, ONLY: RefElemDomain
 USE ReferenceElement_Method, ONLY: ElementTopology
 USE ReferenceElement_Method, ONLY: ElementType
 USE ReferenceElement_Method, ONLY: GetElementIndex
+USE ReferenceElement_Method, ONLY: GetTotalEdges
 USE ReferenceElement_Method, ONLY: RefCoord_
 USE ReferenceElement_Method, ONLY: XiDimension
 USE StringUtility, ONLY: UpperCase
@@ -93,6 +95,9 @@ IF (isok) THEN
   obj%elemIndx = GetElementIndex(obj%topoType)
 END IF
 
+! The orders need the topology and the broken-space flag
+CALL ImportOrderFromToml(obj=obj, table=table, origin=origin, STAT=STAT)
+
 CALL ImportQuadOptFromToml(obj=obj, table=table, origin=origin, STAT=STAT)
 
 astr = ""
@@ -102,6 +107,188 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_ImportFromToml1
+
+!----------------------------------------------------------------------------
+!                                                         ImportOrderFromToml
+!----------------------------------------------------------------------------
+
+! Reads the order and orientation keys and calls SetOrder.
+! A key that is missing leaves its variable unallocated, so SetOrder sees
+! an absent argument.
+SUBROUTINE ImportOrderFromToml(obj, table, origin, STAT)
+  CLASS(BasisOpt_), INTENT(INOUT) :: obj
+  TYPE(toml_table), INTENT(INOUT) :: table
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
+
+  ! internal variables
+  INTEGER(I4B), ALLOCATABLE :: order, anisoOrder(:), cellOrder(:), &
+                               faceOrder(:, :), edgeOrder(:), &
+                               cellOrient(:), faceOrient(:, :), edgeOrient(:)
+  INTEGER(I4B) :: temp, tOrder(3), tOrient(3), tAniso, tFace, tEdge
+  LOGICAL(LGT) :: isFound, isok
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportOrderFromToml()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  ! FEDOF passes its own table, in which order can also be an array or a
+  ! file name with one order for each element. The scalar version of
+  ! GetValue does not find such a value.
+  CALL GetValue(table=table, key="order", VALUE=temp, default_value=0_I4B, &
+                origin=origin, STAT=STAT, isFound=isFound)
+  IF (isFound) order = temp
+
+  tFace = obj%GetTotalFace()
+  tEdge = GetTotalEdges(obj%topoType)
+
+  CALL GetEntityVector(table=table, key="anisoOrder", VALUE=anisoOrder, &
+                       maxSize=3_I4B, tEntity=obj%xidim, fill=0_I4B, &
+                       tsize=tAniso, origin=origin, STAT=STAT)
+
+  CALL GetEntityVector(table=table, key="cellOrder", VALUE=cellOrder, &
+                       maxSize=3_I4B, tEntity=obj%xidim, fill=0_I4B, &
+                       tsize=tOrder(1), origin=origin, STAT=STAT)
+  CALL GetEntityMatrix(table=table, key="faceOrder", VALUE=faceOrder, &
+                       maxSize=eleminfo%maxFaces, tEntity=tFace, fill=0_I4B, &
+                       tsize=tOrder(2), origin=origin, STAT=STAT)
+  CALL GetEntityVector(table=table, key="edgeOrder", VALUE=edgeOrder, &
+                       maxSize=eleminfo%maxEdges, tEntity=tEdge, fill=0_I4B, &
+                       tsize=tOrder(3), origin=origin, STAT=STAT)
+
+  CALL GetEntityVector(table=table, key="cellOrient", VALUE=cellOrient, &
+                       maxSize=3_I4B, tEntity=obj%xidim, fill=1_I4B, &
+                       tsize=tOrient(1), origin=origin, STAT=STAT)
+  CALL GetEntityMatrix(table=table, key="faceOrient", VALUE=faceOrient, &
+                       maxSize=eleminfo%maxFaces, tEntity=tFace, fill=1_I4B, &
+                       tsize=tOrient(2), origin=origin, STAT=STAT)
+  CALL GetEntityVector(table=table, key="edgeOrient", VALUE=edgeOrient, &
+                       maxSize=eleminfo%maxEdges, tEntity=tEdge, fill=1_I4B, &
+                       tsize=tOrient(3), origin=origin, STAT=STAT)
+
+  ! Without an order for its family, the object keeps zero orders
+  SELECT CASE (obj%baseInterpolation(1:1))
+  CASE ("L")
+    isok = ALLOCATED(order) .OR. ALLOCATED(anisoOrder)
+  CASE ("H")
+    isok = ALLOCATED(cellOrder) .OR. ALLOCATED(faceOrder) .OR. &
+           ALLOCATED(edgeOrder)
+  CASE DEFAULT
+    isok = math%no
+  END SELECT
+
+  ! The number of DOFs depends on the topology
+  isok = isok .AND. (obj%topoType .NE. 0_I4B)
+
+  IF (isok) THEN
+    ! Orders and orientations share one size, GetEntityVector and
+    ! GetEntityMatrix fill the entries up to maxSize
+    tOrder = MAX(tOrder, tOrient)
+    CALL obj%SetOrder( &
+      order=order, anisoOrder=anisoOrder, cellOrder=cellOrder, &
+      faceOrder=faceOrder, edgeOrder=edgeOrder, cellOrient=cellOrient, &
+      faceOrient=faceOrient, edgeOrient=edgeOrient, tcell=tOrder(1), &
+      tface=tOrder(2), tedge=tOrder(3))
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ImportOrderFromToml
+
+!----------------------------------------------------------------------------
+!                                                             GetEntityVector
+!----------------------------------------------------------------------------
+
+! Reads an integer vector with one entry for each entity.
+! A single value goes to all maxSize entries, and tsize is then tEntity.
+! Otherwise tsize is the number of values, and fill goes to the rest.
+! VALUE stays unallocated and tsize is 0 if the key is missing.
+SUBROUTINE GetEntityVector(table, key, VALUE, maxSize, tEntity, fill, &
+                           tsize, origin, STAT)
+  TYPE(toml_table), INTENT(INOUT) :: table
+  CHARACTER(*), INTENT(IN) :: key
+  INTEGER(I4B), ALLOCATABLE, INTENT(OUT) :: VALUE(:)
+  INTEGER(I4B), INTENT(IN) :: maxSize, tEntity, fill
+  INTEGER(I4B), INTENT(OUT) :: tsize
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
+
+  ! internal variables
+  INTEGER(I4B), ALLOCATABLE :: temp(:)
+  LOGICAL(LGT) :: isFound
+
+  tsize = 0
+  CALL GetValue(table=table, key=key, VALUE=temp, origin=origin, &
+                STAT=STAT, isFound=isFound)
+  IF (.NOT. isFound) RETURN
+  IF (SIZE(temp) .EQ. 0) RETURN
+
+  ALLOCATE (VALUE(maxSize))
+
+  IF (SIZE(temp) .EQ. 1) THEN
+    VALUE = temp(1)
+    tsize = MIN(tEntity, maxSize)
+    RETURN
+  END IF
+
+  VALUE = fill
+  tsize = MIN(SIZE(temp), maxSize)
+  VALUE(1:tsize) = temp(1:tsize)
+END SUBROUTINE GetEntityVector
+
+!----------------------------------------------------------------------------
+!                                                             GetEntityMatrix
+!----------------------------------------------------------------------------
+
+! Reads an integer matrix with one inner TOML array for each entity.
+! The entity is the column of VALUE, which has the shape (3, maxSize).
+! A single value goes to all entries, and tsize is then tEntity.
+! An inner array of one value gives all three rows of its column.
+! VALUE stays unallocated and tsize is 0 if the key is missing.
+SUBROUTINE GetEntityMatrix(table, key, VALUE, maxSize, tEntity, fill, &
+                           tsize, origin, STAT)
+  TYPE(toml_table), INTENT(INOUT) :: table
+  CHARACTER(*), INTENT(IN) :: key
+  INTEGER(I4B), ALLOCATABLE, INTENT(OUT) :: VALUE(:, :)
+  INTEGER(I4B), INTENT(IN) :: maxSize, tEntity, fill
+  INTEGER(I4B), INTENT(OUT) :: tsize
+  INTEGER(I4B), INTENT(INOUT) :: origin, STAT
+
+  ! internal variables
+  INTEGER(I4B), ALLOCATABLE :: temp(:, :)
+  INTEGER(I4B) :: ii, nrow
+  LOGICAL(LGT) :: isFound
+
+  tsize = 0
+  CALL GetValue(table=table, key=key, VALUE=temp, origin=origin, &
+                STAT=STAT, isFound=isFound)
+  IF (.NOT. isFound) RETURN
+  IF (SIZE(temp) .EQ. 0) RETURN
+
+  ALLOCATE (VALUE(3, maxSize))
+
+  IF (SIZE(temp) .EQ. 1) THEN
+    VALUE = temp(1, 1)
+    tsize = MIN(tEntity, maxSize)
+    RETURN
+  END IF
+
+  VALUE = fill
+  tsize = MIN(SIZE(temp, 1), maxSize)
+  nrow = MIN(SIZE(temp, 2), 3)
+  DO ii = 1, tsize
+    IF (nrow .EQ. 1) THEN
+      VALUE(1:3, ii) = temp(ii, 1)
+    ELSE
+      VALUE(1:nrow, ii) = temp(ii, 1:nrow)
+    END IF
+  END DO
+END SUBROUTINE GetEntityMatrix
 
 !----------------------------------------------------------------------------
 !                                                           ElemTypeFromToml
@@ -328,6 +515,7 @@ SUBROUTINE ImportIpTypeFromToml(obj, table, origin, STAT)
                 origin=origin, STAT=STAT, isFound=isFound)
   obj%ipType_char = astr%chars()
   obj%ipType = InterpolationPoint_ToInteger(astr%chars())
+  obj%isIpType = isFound
 
   astr = ""
 
@@ -420,6 +608,8 @@ SUBROUTINE ImportBasisTypeFromToml(obj, table, origin, STAT)
   END IF
 
   DO ii = 1, 3
+    obj%basisType_char(ii) = BaseType_ToChar(obj%basisType(ii), &
+                                             isUpper=math%yes)
     astr(ii) = ""
   END DO
 

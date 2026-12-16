@@ -2288,15 +2288,42 @@ END INTERFACE
 ! If `nsd` is present, it sets the number of spatial dimensions.
 ! If the table has the quadrature sub-table, the routine reads it too.
 !
+! The table can also hold the approximation orders.
+! The routine passes them to [[obj_SetOrder]], which sets the DOF count.
+!
+! - `order`: the isotropic order of a Lagrange basis, one integer.
+! - `anisoOrder`: the order of a Lagrange basis in each direction.
+!   It replaces `order`.
+! - `cellOrder`: the cell orders of a hierarchical basis.
+! - `faceOrder`: the face orders of a hierarchical basis, with one inner
+!   array for each face, for example `[[2], [3], [2]]`.
+!   In 2D the faces are the edges of the cell.
+! - `edgeOrder`: the edge orders of a hierarchical basis in 3D.
+! - `cellOrient`, `faceOrient` and `edgeOrient`: the orientations, in the
+!   same form as the orders.
+!
+! A single value is used for all directions, faces or edges.
+!
 ! @note
-! The routine does not read approximation orders, orientations or the
-! DOF count.
-! Set them after the import, for example with `SetOrder`.
+! The orders need an element type, from the argument or from the table.
+! If the table has no order for its basis family, the DOF count stays zero.
+! The routine then also ignores the orientations.
+! In this case, call [[obj_SetOrder]] after the import.
 ! @endnote
+!
+! @note
+! The routine ignores an `order` that is an array or a file name.
+! The table of [[FEDOF_]] uses this form for the order of each element.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: Read the orders and orientations
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|BasisOpt/examples/ImportFromToml_test_3.F90)
+!   reads the orders and orientations
 !
 ! See also: [[obj_ImportFromToml2]], [[obj_SetOrder]]
 
