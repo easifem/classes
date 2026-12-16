@@ -305,9 +305,16 @@ END INTERFACE
 ! 2. Otherwise, if `isMonic` is true, all scale factors are one.
 ! 3. Otherwise, the scale gives the standard Jacobi polynomial.
 !
+! If `n` is less than 1, the routine does not set `coeff` and `scale`.
+!
+! Changes:
+!   - 2026-12-16: Fixed a write out of bounds for `n = 0`
+!
 ! Examples
 !
 ! - [test 1](|classes|Jacobi1D/examples/GetCoeffScale_test_1.F90)
+! - [test 2](|classes|Jacobi1D/examples/GetCoeffScale_test_2.F90)
+!   with `n = 0`
 
 INTERFACE
   MODULE PURE SUBROUTINE Orthopol_GetCoeffScale(obj, n, coeff, scale, &

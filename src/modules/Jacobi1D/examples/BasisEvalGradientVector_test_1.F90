@@ -15,7 +15,7 @@ IMPLICIT NONE
 CLASS(Jacobi1D_), POINTER :: obj
 REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
 INTEGER(I4B), PARAMETER :: n = 3
-REAL(DFP) :: coeff(0:n, 2), scale(0:n, 2)
+REAL(DFP) :: coeff(0:n - 1, 2), scale(0:n - 1, 2)
 
 CALL e%SetQuietMode(math%yes)
 
@@ -23,8 +23,8 @@ CALL e%SetQuietMode(math%yes)
 obj => Jacobi1D_Pointer(varname="x", n=n, alpha=0.0_DFP, &
                         beta=0.0_DFP)
 
-! The method reads coeff(0:n, 2), so get n+1 rows of coefficients
-CALL obj%GetCoeffScale(n=n + 1, coeff=coeff, scale=scale)
+! The method reads only rows 0 to n-1 of coeff and scale
+CALL obj%GetCoeffScale(n=n, coeff=coeff, scale=scale)
 
 ! Test 1: two points inside the interval
 ! P0' = 0, P1' = 1, P2' = 3x, P3' = (15x^2 - 3)/2
