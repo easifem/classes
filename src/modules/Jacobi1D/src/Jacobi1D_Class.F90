@@ -38,9 +38,31 @@ PRIVATE
 ! Jacobi weight. Both must be greater than -1. They default to 0, which
 ! gives the Legendre polynomial.
 !
-! Use [[Jacobi1D1]] or [[Jacobi1D_Pointer1]] to create an object.
+! Use [[Jacobi1D_Pointer1]] to create an object.
 ! The type also provides the zeros and the Gauss, Gauss-Radau and
 ! Gauss-Lobatto quadrature rules of the polynomial.
+!
+! @warning
+! Do not copy an object with `=`. The copy shares the polynomials of
+! lower order with the original, and both objects free them.
+! @endwarning
+!
+! Changes:
+!   - 2026-12-16: Removed the function `Jacobi1D`; its result shared
+!     freed memory. Use `Jacobi1D_Pointer`
+!   - 2026-12-16: `BasisEvalGradient` comes from the parent type. It now
+!     follows the monic and orthonormal scaling at `x = 1` and `x = -1`
+!
+! Examples
+!
+! - [test 1](|classes|Jacobi1D/examples/BasisEvalGradientScalar_test_1.F90)
+!   gradient of all basis at one point
+! - [test 2](|classes|Jacobi1D/examples/BasisEvalGradientScalar_test_2.F90)
+!   with monic and orthonormal polynomials
+! - [test 3](|classes|Jacobi1D/examples/BasisEvalGradientVector_test_1.F90)
+!   gradient of all basis at several points
+! - [test 4](|classes|Jacobi1D/examples/BasisEvalGradientVector_test_2.F90)
+!   with monic polynomials
 !
 ! See also: [[AbstractOrthopol1D_]]
 
@@ -50,6 +72,8 @@ TYPE, EXTENDS(AbstractOrthopol1D_) :: Jacobi1D_
     !! First Jacobi parameter, `alpha + 1 > 0`
   REAL(DFP) :: beta = 0.0_DFP
     !! Second Jacobi parameter, `beta + 1 > 0`
+  REAL(DFP) :: valP0 = 1.0_DFP
+    !! Value of the polynomial of order 0, not 1 if orthonormal
 CONTAINS
   !!
   !! @ConstructorMethods
@@ -64,6 +88,8 @@ CONTAINS
   !! Get string for creating UID
   PROCEDURE, PUBLIC, PASS(obj) :: Weight => Orthopol_Weight
   !! Weight of orthogonal polynomials
+  PROCEDURE, PUBLIC, PASS(obj) :: P0 => Orthopol_P0
+  !! Evaluate the polynomial of order 0
   PROCEDURE, PUBLIC, PASS(obj) :: GetRecurrenceCoeff => &
     & Orthopol_GetRecurrenceCoeff
   !! Get the recurrence coefficients
@@ -80,12 +106,7 @@ CONTAINS
   !! Gauss-Radau quadrature points
   PROCEDURE, PUBLIC, PASS(obj) :: GaussLobattoQuadrature => &
     & Orthopol_GaussLobattoQuadrature
-  PROCEDURE, PUBLIC, PASS(obj) :: BasisEvalGradientScalar => &
-    & Orthopol_BasisEvalGradientScalar
-  !! Evaluate grad of all the basis (n=0,1,...,n) at a given point
-  PROCEDURE, PUBLIC, PASS(obj) :: BasisEvalGradientVector => &
-    & Orthopol_BasisEvalGradientVector
-  !! Evaluate grad of all the basis (n=0,1,...,n) at several points
+  !! Gauss-Lobatto quadrature points and weights
   !!
   !! @SetMethods
   !!
@@ -104,54 +125,6 @@ TYPE :: Jacobi1DPointer_
 END TYPE Jacobi1DPointer_
 
 PUBLIC :: Jacobi1DPointer_
-
-!----------------------------------------------------------------------------
-!                                     Jacobi1D@ConstructorMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-08-02
-! summary: Creates a Jacobi polynomial of order `n`
-!
-! Returns a `Jacobi1D_` object of order `n` with parameters `alpha`
-! and `beta`. The object also holds the polynomials of lower order
-! that its recurrence needs.
-!
-! By default the polynomial is neither monic nor orthonormal.
-! Set `isMonic` to get a leading coefficient of one.
-! Set `isOrthonormal` to get unit norm.
-!
-! Examples
-!
-! - [test 1](|classes|Jacobi1D/examples/Jacobi1D_test_1.F90)
-!
-! See also: [[Jacobi1D_Pointer1]]
-
-INTERFACE
-  MODULE FUNCTION Jacobi1D1(varname, n, alpha, beta, &
-    & isMonic, isOrthonormal) RESULT(ans)
-    CHARACTER(LEN=*), INTENT(IN) :: varname
-    !! name of the variable of the polynomial
-    INTEGER(I4B), INTENT(IN) :: n
-    !! order of the polynomial
-    REAL(DFP), INTENT(IN) :: alpha
-    !! first Jacobi parameter, `1 + alpha > 0`
-    REAL(DFP), INTENT(IN) :: beta
-    !! second Jacobi parameter, `1 + beta > 0`
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isMonic
-    !! if true, the polynomial is monic; default is `.FALSE.`
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isOrthonormal
-    !! if true, the polynomial has unit norm; default is `.FALSE.`
-    TYPE(Jacobi1D_) :: ans
-    !! the Jacobi polynomial
-  END FUNCTION Jacobi1D1
-END INTERFACE
-
-INTERFACE Jacobi1D
-  MODULE PROCEDURE Jacobi1D1
-END INTERFACE Jacobi1D
-
-PUBLIC :: Jacobi1D
 
 !----------------------------------------------------------------------------
 !                              Jacobi1D_Pointer@ConstructorMethods
@@ -174,11 +147,19 @@ PUBLIC :: Jacobi1D
 ! `DEALLOCATE` the pointer when you no longer need it.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Fixed the norm of orthonormal polynomials. The
+!     polynomial of order 0 is no longer 1 for them
+!
 ! Examples
 !
 ! - [test 1](|classes|Jacobi1D/examples/Jacobi1D_Pointer_test_1.F90)
+! - [test 2](|classes|Jacobi1D/examples/Jacobi1D_Pointer_test_2.F90)
+!   with a Legendre polynomial
+! - [test 3](|classes|Jacobi1D/examples/Jacobi1D_Pointer_test_3.F90)
+!   with orthonormal polynomials
 !
-! See also: [[Jacobi1D1]]
+! See also: [[Jacobi1D_]]
 
 INTERFACE
   MODULE FUNCTION Jacobi1D_Pointer1(varname, n, alpha, beta, &
@@ -260,6 +241,15 @@ END INTERFACE
 ! The polynomials are orthogonal with respect to this weight on
 ! `[-1, 1]`.
 !
+! Changes:
+!   - 2026-12-16: Fixed the weight; it multiplies the two factors
+!
+! Returns:
+!   ans : REAL(DFP) - value of the weight at `x`
+!
+! Formula:
+!   $$ w(x) = (1-x)^{\alpha} (1+x)^{\beta} $$
+!
 ! Examples
 !
 ! - [test 1](|classes|Jacobi1D/examples/Weight_test_1.F90)
@@ -273,6 +263,42 @@ INTERFACE
     REAL(DFP) :: ans
     !! value of the weight at `x`
   END FUNCTION Orthopol_Weight
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                             P0@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Evaluates the polynomial of order 0 at `x`
+!
+! The recurrence starts from this value. It is the same for every `x`.
+! The value is 1, unless the constructor got `isOrthonormal=.TRUE.`.
+! An orthonormal polynomial of order 0 has the value below.
+!
+! Returns:
+!   ans : REAL(DFP) - value of the polynomial of order 0
+!
+! Formula:
+!   $$ p_0 = \left( \int_{-1}^{1} (1-x)^{\alpha} (1+x)^{\beta} dx
+!   \right)^{-1/2} $$
+!
+! Examples
+!
+! - [test 1](|classes|Jacobi1D/examples/Jacobi1D_Pointer_test_3.F90)
+!
+! See also: [[Jacobi1D_Pointer1]]
+
+INTERFACE
+  MODULE ELEMENTAL FUNCTION Orthopol_P0(obj, x) RESULT(ans)
+    CLASS(Jacobi1D_), INTENT(IN) :: obj
+    !! the Jacobi polynomial
+    REAL(DFP), INTENT(IN) :: x
+    !! point of evaluation
+    REAL(DFP) :: ans
+    !! value of the polynomial of order 0
+  END FUNCTION Orthopol_P0
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -325,9 +351,22 @@ END INTERFACE
 ! 2. Otherwise, if `isMonic` is true, all scale factors are one.
 ! 3. Otherwise, the scale gives the standard Jacobi polynomial.
 !
+! If `n` is less than 1, the routine does not set `coeff` and `scale`.
+!
+! @note
+! The orthonormal scale needs the orthonormal polynomial of order 0 as
+! start value. To get it from `P0`, pass `isOrthonormal=.TRUE.` to the
+! constructor too.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: Fixed a write out of bounds for `n = 0`
+!
 ! Examples
 !
 ! - [test 1](|classes|Jacobi1D/examples/GetCoeffScale_test_1.F90)
+! - [test 2](|classes|Jacobi1D/examples/GetCoeffScale_test_2.F90)
+!   with `n = 0`
 
 INTERFACE
   MODULE PURE SUBROUTINE Orthopol_GetCoeffScale(obj, n, coeff, scale, &
@@ -466,87 +505,6 @@ INTERFACE
     !! size `n + 2` by 2, column 1 holds the points and column 2
     !! holds the weights
   END FUNCTION Orthopol_GaussLobattoQuadrature
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                              BasisEvalGradient@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-14
-! summary: Evaluates the gradient of all basis at one point
-!
-! Returns the derivatives of the Jacobi polynomials of order 0 to `n`
-! at the point `x`. Here `n` is the order of `obj`.
-!
-! At `x = 1` and `x = -1` the routine uses closed formulas.
-! At other points it uses the recurrence data in `coeff` and `scale`.
-!
-! Get `coeff` and `scale` from [[Orthopol_GetCoeffScale]].
-!
-! Changes:
-!   - 2026-12-15: Removed the argument `n`; the order of `obj` is used
-!
-! Examples
-!
-! - [test 1](|classes|Jacobi1D/examples/BasisEvalGradientScalar_test_1.F90)
-!
-! See also: [[Orthopol_BasisEvalGradientVector]]
-
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_BasisEvalGradientScalar(obj, x, &
-    & coeff, scale) RESULT(ans)
-    CLASS(Jacobi1D_), INTENT(IN) :: obj
-    !! the Jacobi polynomial; its order is `n`
-    REAL(DFP), INTENT(IN) :: x
-    !! the point at which to evaluate the gradient
-    REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients from `GetCoeffScale`, rows `0:n`
-    REAL(DFP), INTENT(IN) :: scale(0:, 1:)
-    !! scale factors from `GetCoeffScale`
-    REAL(DFP), ALLOCATABLE :: ans(:)
-    !! size `n + 1`; `ans(i)` is the derivative of the polynomial of
-    !! order `i - 1`
-  END FUNCTION Orthopol_BasisEvalGradientScalar
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                             BasisEvalGradient@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-14
-! summary: Evaluates the gradient of all basis at several points
-!
-! Returns the derivatives of the Jacobi polynomials of order 0 to `n`
-! at each point of `x`. Here `n` is the order of `obj`.
-!
-! Get `coeff` and `scale` from [[Orthopol_GetCoeffScale]].
-!
-! Changes:
-!   - 2026-12-15: Removed the argument `n`; the order of `obj` is used
-!
-! Examples
-!
-! - [test 1](|classes|Jacobi1D/examples/BasisEvalGradientVector_test_1.F90)
-!
-! See also: [[Orthopol_BasisEvalGradientScalar]]
-
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_BasisEvalGradientVector(obj, x, &
-    & coeff, scale) RESULT(ans)
-    CLASS(Jacobi1D_), INTENT(IN) :: obj
-    !! the Jacobi polynomial; its order is `n`
-    REAL(DFP), INTENT(IN) :: x(:)
-    !! the points at which to evaluate the gradient
-    REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients from `GetCoeffScale`, rows `0:n`
-    REAL(DFP), INTENT(IN) :: scale(0:, 1:)
-    !! scale factors from `GetCoeffScale`
-    REAL(DFP), ALLOCATABLE :: ans(:, :)
-    !! size `SIZE(x)` by `n + 1`; `ans(i, j)` is the derivative of the
-    !! polynomial of order `j - 1` at `x(i)`
-  END FUNCTION Orthopol_BasisEvalGradientVector
 END INTERFACE
 
 !----------------------------------------------------------------------------

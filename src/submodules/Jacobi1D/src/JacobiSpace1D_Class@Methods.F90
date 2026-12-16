@@ -201,7 +201,12 @@ MODULE PROCEDURE Orthopol_EvalAll1
 ans = JacobiEvalAll(n=n, alpha=obj%alpha, beta=obj%beta, x=x)
 END PROCEDURE Orthopol_EvalAll1
 
+!----------------------------------------------------------------------------
+!                                                                     EvalAll
+!----------------------------------------------------------------------------
+
 MODULE PROCEDURE Orthopol_EvalAll2
+ans = JacobiEvalAll(n=n, alpha=obj%alpha, beta=obj%beta, x=x)
 END PROCEDURE Orthopol_EvalAll2
 
 !----------------------------------------------------------------------------

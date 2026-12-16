@@ -21,58 +21,27 @@ IMPLICIT NONE
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                       Jacobi1D
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE Jacobi1D1
-  !!
-  REAL( DFP ) :: coeff( 0:n-1, 2 ), scale( 0:n-1, 2 )
-  CLASS( AbstractOrthopol1D_ ), POINTER :: ptr => NULL()
-  !!
-  ans%alpha = alpha
-  ans%beta = beta
-  !!
-  CALL ans%GetCoeffScale( n=n, coeff=coeff, scale=scale, &
-    & isMonic=isMonic, isOrthonormal=isOrthonormal )
-  !!
-  CALL ans%Initiate( &
-    & varname=varname, &
-    & n=n, &
-    & coeff=coeff, &
-    & scale=scale )
-  !!
-  ptr => ans%GetJn1Pointer()
-  !!
-  DO
-    !!
-    IF( ASSOCIATED( ptr ) ) THEN
-      SELECT TYPE( ptr ); TYPE IS( Jacobi1D_ )
-        CALL ptr%SetJacobiParam( alpha=alpha, beta=beta )
-      END SELECT
-      ptr => ptr%GetJn1Pointer()
-    ELSE
-      EXIT
-    END IF
-  END DO
-  !!
-  NULLIFY( ptr )
-  !!
-END PROCEDURE Jacobi1D1
-
-!----------------------------------------------------------------------------
 !                                                Jacobi1D_Pointer1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Jacobi1D_Pointer1
   !!
   REAL( DFP ) :: coeff( 0:n-1, 2 ), scale( 0:n-1, 2 )
+  REAL(DFP) :: coeff0(0:0, 2)
   CLASS( AbstractOrthopol1D_ ), POINTER :: ptr => NULL()
   !!
   ALLOCATE( Jacobi1D_:: ans )
   !!
   ans%alpha = alpha
   ans%beta = beta
-  !!
+
+  ! beta_0 is the integral of the weight, so 1/sqrt(beta_0) has unit norm.
+  ! Initiate copies valP0 to the polynomials of lower order.
+  IF (INPUT(option=isOrthonormal, default=.FALSE.)) THEN
+    coeff0 = ans%GetRecurrenceCoeff(n=1_I4B)
+    ans%valP0 = 1.0_DFP / SQRT(coeff0(0, 2))
+  END IF
+
   CALL ans%GetCoeffScale( n=n, coeff=coeff, scale=scale, &
     & isMonic=isMonic, isOrthonormal=isOrthonormal )
   !!

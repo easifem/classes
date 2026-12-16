@@ -724,10 +724,8 @@ END INTERFACE
 ! of `x`. Entry `ans(i, j+1)` holds the value of the polynomial of
 ! degree `j` at the point `x(i)`.
 !
-! @warning
-! The implementation of this function is empty at present. It does
-! not set `ans`.
-! @endwarning
+! Changes:
+!   - 2026-12-16: Added the missing code; `ans` was not set before
 !
 ! Examples
 !

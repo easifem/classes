@@ -21,6 +21,5 @@ TARGET_SOURCES(
   ${src_path}/Jacobi1D_Class@ConstructorMethods.F90
   ${src_path}/Jacobi1D_Class@GetMethods.F90
   ${src_path}/Jacobi1D_Class@SetMethods.F90
-  ${src_path}/Jacobi1D_Class@IOMethods.F90
   ${src_path}/JacobiSpace1D_Class@Methods.F90
 )
