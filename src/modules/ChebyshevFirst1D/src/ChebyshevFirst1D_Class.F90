@@ -355,9 +355,16 @@ END INTERFACE
 ! row 0 equals row 0 of column 1. Each later row is the product of two
 ! consecutive entries of column 1.
 !
+! If `n` is less than 1, the routine sets no values. Then `coeff` and
+! `scale` can have zero rows.
+!
+! Changes:
+!   - 2026-12-16: Fixed an out-of-bounds write for `n = 0`.
+!
 ! Examples
 !
 ! - [test 1](|classes|ChebyshevFirst1D/examples/GetCoeffScale_test_1.F90)
+! - [test 2](|classes|ChebyshevFirst1D/examples/GetCoeffScale_test_2.F90)
 !
 ! See also: [[Orthopol_GetRecurrenceCoeff]]
 

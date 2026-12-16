@@ -59,7 +59,10 @@ MODULE PROCEDURE Orthopol_GetCoeffScale
   REAL( DFP ) :: coeff0( 0:n, 1:2 )
   LOGICAL( LGT ) :: isMonic0, isOrthonomal0
   INTEGER( I4B ) :: ii
-  !!
+
+  ! Order 0 needs no recurrence, so coeff and scale have no rows to fill
+  IF (n .LT. 1_I4B) RETURN
+
   coeff0 = obj%GetRecurrenceCoeff( n = n+1 )
   coeff = coeff0(0:n-1, 1:2)
   !!
