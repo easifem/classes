@@ -578,17 +578,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2022-05-20
-! summary: Returns the reference element as React components (not active)
+! summary: Returns the reference element as React components
 !
-! This function should encode the reference element as React
-! components.
-! The code of the function sits in a comment.
-! The function does not set `ans`, so do not use the result.
+! This function encodes the reference element for a React (MDX) page.
+! The text has tables for the element data and the nodal coordinates.
+! The topologies are in tabs.
 !
-! @warning
-! The result of this function has no defined value until someone
-! restores the implementation.
-! @endwarning
+! The last table has the basis continuity and the basis interpolation.
+! It shows "NOT ALLOCATED" for a basis setting that is not allocated.
+!
+! Changes:
+!   - 2026-12-16: The function returns the text of the element
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/ReactEncode_test_1.F90)
 !
 ! See also: [[refelem_MdEncode]]
 
@@ -597,7 +601,7 @@ INTERFACE
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
     !! reference element
     TYPE(String) :: ans
-    !! React text, not set
+    !! React (MDX) text
   END FUNCTION refelem_ReactEncode
 END INTERFACE
 

@@ -361,33 +361,13 @@ END PROCEDURE refelem_Display
 
 MODULE PROCEDURE refelem_MdEncode
 CHARACTER(*), PARAMETER :: myName = "refelem_MdEncode()"
-TYPE(String) :: astr(2)
-TYPE(String) :: rowTitle(2), colTitle(1)
-colTitle(1) = ""
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif DEBUG_VER
 
-rowTitle(1) = "BaseContinuity"
-!! baseContinuity
-IF (ALLOCATED(obj%baseContinuity)) THEN
-  astr(1) = BaseContinuity_toString(obj%baseContinuity)
-ELSE
-  astr(1) = "NOT ALLOCATED"
-END IF
-
-rowTitle(2) = "BaseInterpolation"
-!! baseContinuity
-IF (ALLOCATED(obj%baseInterpolation)) THEN
-  astr(2) = BaseInterpolation_toString(obj%baseInterpolation)
-ELSE
-  astr(2) = "NOT ALLOCATED"
-END IF
-
-ans = MdEncode(obj%refelem)  &
-  & //MdEncode(val=astr(1:2), rh=rowTitle(1:2), ch=colTitle)
+ans = MdEncode(obj%refelem)//BasisMdEncode(obj)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -401,108 +381,55 @@ END PROCEDURE refelem_MdEncode
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE refelem_ReactEncode
-! !! Define internal variable
-! INTEGER(I4B) :: j, tsize
-! LOGICAL(LGT) :: notFull0
-! TYPE(String) :: rowTitle(20), colTitle(1)
-! TYPE(String) :: astr(20)
-! CHARACTER(1), PARAMETER, DIMENSION(3) :: xyz = ["x", "y", "z"]
-!
-! colTitle(1) = ""
-! rowTitle(1) = "Element type"; astr(1) = ElementName(obj%name)
-! rowTitle(2) = "Xidimension"; astr(2) = tostring(obj%xiDimension)
-! rowTitle(3) = "NSD"; astr(3) = tostring(obj%nsd)
-! rowTitle(4) = "tPoints"; astr(4) = tostring(obj%entityCounts(1))
-! rowTitle(5) = "tLines"; astr(5) = tostring(obj%entityCounts(2))
-! rowTitle(6) = "tSurfaces"; astr(6) = tostring(obj%entityCounts(3))
-! rowTitle(7) = "tVolumes"; astr(7) = tostring(obj%entityCounts(4))
-!
-! rowTitle(8) = "BaseContinuity"
-! !! baseContinuity
-! IF (ALLOCATED(obj%baseContinuity)) THEN
-!   astr(8) = BaseContinuity_toString(obj%baseContinuity)
-! ELSE
-!   astr(8) = "NOT ALLOCATED"
-! END IF
-!
-! rowTitle(9) = "BaseInterpolation"
-! !! baseContinuity
-! IF (ALLOCATED(obj%baseInterpolation)) THEN
-!   astr(9) = BaseInterpolation_toString(obj%baseInterpolation)
-! ELSE
-!   astr(9) = "NOT ALLOCATED"
-! END IF
-!
-! tsize = SIZE(obj%xij, 1)
-! DO j = 1, tsize
-!   rowTitle(9 + j) = xyz(j)
-! END DO
-!
-! ans = MdEncode(val=astr(1:9), rh=rowTitle(1:9), ch=colTitle)// &
-!     & char_lf//"Nodal Coordinates:"//char_lf//char_lf// &
-!     & MdEncode(obj%xij, rh=rowTitle(10:9 + tsize), ch=colTitle)
-!
-! IF (obj%entityCounts(1) .GT. 0_I4B) THEN
-!   ans = ans//React_StartTabs()//char_lf
-!
-!   !! pointTopology
-!   DO j = 1, obj%entityCounts(1)
-!     ans = ans//React_StartTabItem( &
-!     & VALUE=tostring(j), &
-!     & label="PointTopology( "//tostring(j)//" ) : ")//char_lf//  &
-!     & obj%pointTopology(j)%MdEncode()//char_lf  &
-!     & //React_EndTabItem()//char_lf
-!   END DO
-!
-!   ans = ans//React_EndTabs()//char_lf
-! END IF
-!
-! IF (obj%entityCounts(2) .GT. 0_I4B) THEN
-!   ans = ans//React_StartTabs()//char_lf
-!
-!   !! pointTopology
-!   DO j = 1, obj%entityCounts(2)
-!     ans = ans//React_StartTabItem( &
-!     & VALUE=tostring(j), &
-!     & label="EdgeTopology( "//tostring(j)//" ) : ")//char_lf//  &
-!     & obj%EdgeTopology(j)%MdEncode()//char_lf  &
-!     & //React_EndTabItem()//char_lf
-!   END DO
-!
-!   ans = ans//React_EndTabs()//char_lf
-! END IF
-!
-! IF (obj%entityCounts(3) .GT. 0_I4B) THEN
-!   ans = ans//React_StartTabs()//char_lf
-!
-!   !! pointTopology
-!   DO j = 1, obj%entityCounts(3)
-!     ans = ans//React_StartTabItem( &
-!     & VALUE=tostring(j), &
-!     & label="FaceTopology( "//tostring(j)//" ) : ")//char_lf//  &
-!     & obj%FaceTopology(j)%MdEncode()//char_lf &
-!     & //React_EndTabItem()//char_lf
-!   END DO
-!
-!   ans = ans//React_EndTabs()//char_lf
-! END IF
-!
-! IF (obj%entityCounts(4) .GT. 0_I4B) THEN
-!   ans = ans//React_StartTabs()//char_lf
-!
-!   !! pointTopology
-!   DO j = 1, obj%entityCounts(4)
-!     ans = ans//React_StartTabItem( &
-!     & VALUE=tostring(j), &
-!     & label="CellTopology( "//tostring(j)//" ) : ")//char_lf//  &
-!     & obj%CellTopology(j)%MdEncode()//char_lf  &
-!     & //React_EndTabItem()//char_lf
-!   END DO
-!
-!   ans = ans//React_EndTabs()//char_lf
-! END IF
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "refelem_ReactEncode()"
+
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! The blank line ends the tabs of refelem before the table starts
+ans = ReactEncode(obj%refelem)//char_lf//BasisMdEncode(obj)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 
 END PROCEDURE refelem_ReactEncode
+
+!----------------------------------------------------------------------------
+!                                                              BasisMdEncode
+!----------------------------------------------------------------------------
+
+! Returns a markdown table with the basis continuity and interpolation
+
+FUNCTION BasisMdEncode(obj) RESULT(ans)
+  CLASS(AbstractRefElement_), INTENT(IN) :: obj
+  !! reference element
+  TYPE(String) :: ans
+  !! markdown table
+
+  TYPE(String) :: astr(2), rowTitle(2), colTitle(1)
+
+  colTitle(1) = ""
+
+  rowTitle(1) = "BaseContinuity"
+  IF (ALLOCATED(obj%baseContinuity)) THEN
+    astr(1) = BaseContinuity_toString(obj%baseContinuity)
+  ELSE
+    astr(1) = "NOT ALLOCATED"
+  END IF
+
+  rowTitle(2) = "BaseInterpolation"
+  IF (ALLOCATED(obj%baseInterpolation)) THEN
+    astr(2) = BaseInterpolation_toString(obj%baseInterpolation)
+  ELSE
+    astr(2) = "NOT ALLOCATED"
+  END IF
+
+  ans = MdEncode(val=astr, rh=rowTitle, ch=colTitle)
+END FUNCTION BasisMdEncode
 
 !----------------------------------------------------------------------------
 !                                                                     GetNNE
