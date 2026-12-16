@@ -18,7 +18,16 @@
 SUBMODULE(LagrangeSpace2D_Class) Methods
 USE BaseMethod
 USE PolynomialFactory
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+USE LagrangePolynomialUtility, ONLY: LagrangeDOF
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "LagrangeSpace2D_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -54,10 +63,23 @@ INTEGER(I4B) :: ii, n, nsd
 REAL(DFP), ALLOCATABLE :: V(:, :)
 INTEGER(I4B), ALLOCATABLE :: ipiv(:), degree(:, :)
 INTEGER(I4B) :: info
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Initiate()"
+INTEGER(I4B) :: ndof
+#endif
 !!
 CALL obj%Deallocate()
-nsd =SIZE(x, 1)
+nsd = SIZE(x, 1)
 n = SIZE(x, 2)
+
+#ifdef DEBUG_VER
+ndof = LagrangeDOF(order=order, elemType=elemType)
+CALL AssertError2(n, ndof, myName, &
+                  "a=number of points in x, "// &
+                  "b=LagrangeDOF(order, elemType)")
+IF (n .NE. ndof) RETURN
+#endif
+
 ALLOCATE (V(n, n), ipiv(n), degree(n, 2))
 ipiv = 0_I4B
 degree = LagrangeDegree(order=order, elemType=elemType)
@@ -124,5 +146,11 @@ IF (ALLOCATED(obj%x)) THEN
   END DO
 END IF
 END PROCEDURE func_Display
+
+!----------------------------------------------------------------------------
+!
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE Methods

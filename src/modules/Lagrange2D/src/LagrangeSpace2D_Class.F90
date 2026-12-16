@@ -107,13 +107,21 @@ PUBLIC :: LagrangeSpace2DPointer_
 ! You can call `Initiate` again on the same object. The new basis
 ! replaces the old one.
 !
+! @note
+! The number of columns of `x` must equal the number of terms of the
+! polynomial space of `order` on `elemType`. The debug build raises an
+! error if it does not.
+! @endnote
+!
 ! Changes:
 !   - 2026-12-16: Free the old basis first, so a second call works
+!   - 2026-12-16: The debug build checks the number of points
 !
 ! Examples
 !
 ! - [test 1](|classes|Lagrange2D/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|Lagrange2D/examples/Initiate_test_2.F90)
+! - [test 3](|classes|Lagrange2D/examples/Initiate_test_3.F90)
 !
 ! See also: [[LagrangeSpace2D]], [[LagrangeSpace2D_Pointer]]
 

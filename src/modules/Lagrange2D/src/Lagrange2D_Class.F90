@@ -126,15 +126,18 @@ END INTERFACE
 !
 ! @note
 ! The number of columns of `xij` must equal the number of terms of the
-! polynomial space of `order` on `elemType`.
+! polynomial space of `order` on `elemType`. The debug build raises an
+! error if it does not.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-16: The type-bound procedure is public
+!   - 2026-12-16: The debug build checks the number of points
 !
 ! Examples
 !
 ! - [test 1](|classes|Lagrange2D/examples/Initiate1_test_1.F90)
+! - [test 2](|classes|Lagrange2D/examples/Initiate1_test_2.F90)
 !
 ! See also: [[Lagrange2D]]
 
@@ -272,8 +275,15 @@ END INTERFACE
 ! `obj` must have `SIZE(xij, 2)` entries.
 ! @endnote
 !
+! @note
+! The number of columns of `xij` must equal the number of terms of the
+! polynomial space of `order` on `elemType`. The debug build raises an
+! error if it does not.
+! @endnote
+!
 ! Changes:
 !   - 2026-12-16: `obj` is an assumed-shape array
+!   - 2026-12-16: The debug build checks the number of points
 !
 ! See also: [[Lagrange2D]]
 
@@ -452,12 +462,20 @@ END INTERFACE Lagrange2D
 ! The function builds the Vandermonde matrix of the points and solves a
 ! linear system with LAPACK.
 !
+! @note
+! The number of columns of `xij` must equal the number of terms of the
+! polynomial space of `order` on `elemType`. The debug build raises an
+! error if it does not.
+! @endnote
+!
 ! Changes:
 !   - 2026-12-16: The result is an allocatable array
+!   - 2026-12-16: The debug build checks the number of points
 !
 ! Examples
 !
 ! - [test 2](|classes|Lagrange2D/examples/Lagrange2D_test_2.F90)
+! - [test 3](|classes|Lagrange2D/examples/Lagrange2D_test_3.F90)
 !
 ! See also: [[func_Lagrange2D1]]
 

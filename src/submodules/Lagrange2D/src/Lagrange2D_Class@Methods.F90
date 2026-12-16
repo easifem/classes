@@ -21,7 +21,16 @@
 
 SUBMODULE(Lagrange2D_Class) ConstructorMethods
 USE BaseMethod
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+USE LagrangePolynomialUtility, ONLY: LagrangeDOF
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Lagrange2D_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -39,6 +48,17 @@ END PROCEDURE func_Final
 MODULE PROCEDURE Initiate1
 REAL(DFP) :: coeff(SIZE(xij, 2))
 INTEGER(I4B) :: degree(SIZE(xij, 2), 2)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Initiate1()"
+INTEGER(I4B) :: npoints, ndof
+
+npoints = SIZE(xij, 2)
+ndof = LagrangeDOF(order=order, elemType=elemType)
+CALL AssertError2(npoints, ndof, myName, &
+                  "a=number of points in xij, "// &
+                  "b=LagrangeDOF(order, elemType)")
+IF (npoints .NE. ndof) RETURN
+#endif
 !!
 degree = LagrangeDegree(order=order, elemType=elemType)
 coeff = LagrangeCoeff(order=order, elemType=elemType, i=i, xij=xij)
@@ -93,8 +113,21 @@ END PROCEDURE Initiate3
 MODULE PROCEDURE Initiate4
 REAL(DFP) :: coeff(SIZE(xij, 2), SIZE(xij, 2))
 INTEGER(I4B) :: degree(SIZE(xij, 2), 2), n, ii
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Initiate4()"
+INTEGER(I4B) :: ndof
+#endif
 !!
 n = SIZE(xij, 2)
+
+#ifdef DEBUG_VER
+ndof = LagrangeDOF(order=order, elemType=elemType)
+CALL AssertError2(n, ndof, myName, &
+                  "a=number of points in xij, "// &
+                  "b=LagrangeDOF(order, elemType)")
+IF (n .NE. ndof) RETURN
+#endif
+
 degree = LagrangeDegree(order=order, elemType=elemType)
 coeff = LagrangeCoeff(order=order, elemType=elemType, xij=xij)
 !!
@@ -178,5 +211,7 @@ END PROCEDURE func_Lagrange2P3
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE ConstructorMethods
