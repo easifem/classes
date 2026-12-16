@@ -183,11 +183,16 @@ END INTERFACE
 ! date: 2023-06-27
 ! summary: Display the content of the object
 !
-! Prints `msg`, then one line for each option of the object.
+! Prints `msg`, then the options of the object.
+! If `msg` is absent, it prints the options without a header.
+!
+! Changes:
+!   - 2026-12-16: `msg` can be absent
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimQuadratureOpt/examples/Display_test_1.F90)
+! - [test 2](|classes|OneDimQuadratureOpt/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
