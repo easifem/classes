@@ -50,6 +50,19 @@ PRIVATE
 ! Changes:
 !   - 2026-12-16: Removed the function `Jacobi1D`; its result shared
 !     freed memory. Use `Jacobi1D_Pointer`
+!   - 2026-12-16: `BasisEvalGradient` comes from the parent type. It now
+!     follows the monic and orthonormal scaling at `x = 1` and `x = -1`
+!
+! Examples
+!
+! - [test 1](|classes|Jacobi1D/examples/BasisEvalGradientScalar_test_1.F90)
+!   gradient of all basis at one point
+! - [test 2](|classes|Jacobi1D/examples/BasisEvalGradientScalar_test_2.F90)
+!   with monic and orthonormal polynomials
+! - [test 3](|classes|Jacobi1D/examples/BasisEvalGradientVector_test_1.F90)
+!   gradient of all basis at several points
+! - [test 4](|classes|Jacobi1D/examples/BasisEvalGradientVector_test_2.F90)
+!   with monic polynomials
 !
 ! See also: [[AbstractOrthopol1D_]]
 
@@ -89,12 +102,7 @@ CONTAINS
   !! Gauss-Radau quadrature points
   PROCEDURE, PUBLIC, PASS(obj) :: GaussLobattoQuadrature => &
     & Orthopol_GaussLobattoQuadrature
-  PROCEDURE, PUBLIC, PASS(obj) :: BasisEvalGradientScalar => &
-    & Orthopol_BasisEvalGradientScalar
-  !! Evaluate grad of all the basis (n=0,1,...,n) at a given point
-  PROCEDURE, PUBLIC, PASS(obj) :: BasisEvalGradientVector => &
-    & Orthopol_BasisEvalGradientVector
-  !! Evaluate grad of all the basis (n=0,1,...,n) at several points
+  !! Gauss-Lobatto quadrature points and weights
   !!
   !! @SetMethods
   !!
@@ -438,91 +446,6 @@ INTERFACE
     !! size `n + 2` by 2, column 1 holds the points and column 2
     !! holds the weights
   END FUNCTION Orthopol_GaussLobattoQuadrature
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                              BasisEvalGradient@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-14
-! summary: Evaluates the gradient of all basis at one point
-!
-! Returns the derivatives of the Jacobi polynomials of order 0 to `n`
-! at the point `x`. Here `n` is the order of `obj`.
-!
-! At `x = 1` and `x = -1` the routine uses closed formulas.
-! At other points it uses the recurrence data in `coeff` and `scale`.
-!
-! Get `coeff` and `scale` from [[Orthopol_GetCoeffScale]].
-!
-! Changes:
-!   - 2026-12-15: Removed the argument `n`; the order of `obj` is used
-!
-! Examples
-!
-! - [test 1](|classes|Jacobi1D/examples/BasisEvalGradientScalar_test_1.F90)
-!
-! See also: [[Orthopol_BasisEvalGradientVector]]
-
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_BasisEvalGradientScalar(obj, x, &
-    & coeff, scale) RESULT(ans)
-    CLASS(Jacobi1D_), INTENT(IN) :: obj
-    !! the Jacobi polynomial; its order is `n`
-    REAL(DFP), INTENT(IN) :: x
-    !! the point at which to evaluate the gradient
-    REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients from `GetCoeffScale`, rows `0:n`
-    REAL(DFP), INTENT(IN) :: scale(0:, 1:)
-    !! scale factors from `GetCoeffScale`
-    REAL(DFP), ALLOCATABLE :: ans(:)
-    !! size `n + 1`; `ans(i)` is the derivative of the polynomial of
-    !! order `i - 1`
-  END FUNCTION Orthopol_BasisEvalGradientScalar
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                             BasisEvalGradient@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-14
-! summary: Evaluates the gradient of all basis at several points
-!
-! Returns the derivatives of the Jacobi polynomials of order 0 to `n`
-! at each point of `x`. Here `n` is the order of `obj`.
-!
-! The routine calls [[Orthopol_BasisEvalGradientScalar]] for each point.
-! The points can include the end points `x = 1` and `x = -1`.
-!
-! Get `coeff` and `scale` from [[Orthopol_GetCoeffScale]].
-!
-! Changes:
-!   - 2026-12-15: Removed the argument `n`; the order of `obj` is used
-!   - 2026-12-16: Fixed the result when `x` contains an end point
-!
-! Examples
-!
-! - [test 1](|classes|Jacobi1D/examples/BasisEvalGradientVector_test_1.F90)
-!
-! See also: [[Orthopol_BasisEvalGradientScalar]]
-
-INTERFACE
-  MODULE PURE FUNCTION Orthopol_BasisEvalGradientVector(obj, x, &
-    & coeff, scale) RESULT(ans)
-    CLASS(Jacobi1D_), INTENT(IN) :: obj
-    !! the Jacobi polynomial; its order is `n`
-    REAL(DFP), INTENT(IN) :: x(:)
-    !! the points at which to evaluate the gradient
-    REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients from `GetCoeffScale`, rows `0:n`
-    REAL(DFP), INTENT(IN) :: scale(0:, 1:)
-    !! scale factors from `GetCoeffScale`
-    REAL(DFP), ALLOCATABLE :: ans(:, :)
-    !! size `SIZE(x)` by `n + 1`; `ans(i, j)` is the derivative of the
-    !! polynomial of order `j - 1` at `x(i)`
-  END FUNCTION Orthopol_BasisEvalGradientVector
 END INTERFACE
 
 !----------------------------------------------------------------------------
