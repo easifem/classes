@@ -65,7 +65,8 @@ TYPE :: OneDimBasisOpt_
   !! `.TRUE.` after `Initiate` runs
 
   LOGICAL(LGT) :: firstCall = .TRUE.
-  !! `.TRUE.` until the first build of the shape functions
+  !! `.TRUE.` until the first build of the Lagrange shape functions.
+  !! If `.FALSE.`, the next build reuses `coeff`.
 
   LOGICAL(LGT) :: isSpectral = .FALSE.
   !! If `.TRUE.`, the quadrature points equal the interpolation points.
@@ -453,12 +454,18 @@ END INTERFACE
 ! date: 2025-06-17
 ! summary:  Display the contents of the object
 !
-! Prints the message `msg`, then the main parameters of the object and
-! its quadrature options.
+! Prints the message `msg`, then the options of the object and its
+! quadrature options.
+!
+! Changes:
+!   - 2026-12-16: Print `isSpectral`, `dofType`, `transformType`,
+!     `cellOrient` and `feType_char`
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/Display_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/Display_test_2.F90)
+!   with a file unit
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
@@ -490,13 +497,26 @@ END INTERFACE
 ! object.
 !
 ! If you pass `order`, the routine also sets `tdof` to `order + 1`.
-! It sets `firstCall` to `.TRUE.`, unless you pass `firstCall`.
 ! If `isSpectral` is true and the interpolation is `"LAGR"`, the
 ! quadrature rule then gets `tdof` points.
+!
+! The object keeps the coefficients of the Lagrange polynomials.
+! They depend on `order`, `ipType`, `basisType`, `alpha`, `beta` and
+! `lambda`.
+! If you pass one of these, the routine sets `firstCall` to `.TRUE.`.
+! The next evaluation then computes the coefficients again.
+! If you also pass `firstCall`, its value wins.
+!
+! @warning
+! Do not pass `firstCall=.FALSE.` together with one of these options.
+! The object then keeps coefficients that do not match the options.
+! @endwarning
 !
 ! Changes:
 !   - 2026-12-16: Update `tdof`, `firstCall` and the spectral quadrature
 !     rule when `order` is present
+!   - 2026-12-16: Set `firstCall` when `ipType`, `basisType`, `alpha`,
+!     `beta` or `lambda` is present
 !
 ! Examples
 !
@@ -535,7 +555,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: refElemDomain
     !! Domain of reference element
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: firstCall
-    !! If true, the routine builds the shape functions from scratch
+    !! If true, the next call builds the shape functions from scratch
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType
     !! Quadrature type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
@@ -796,15 +816,20 @@ END INTERFACE
 ! Builds the quadrature points from the quadrature options of the
 ! object and returns them in `quad`.
 !
+! Changes:
+!   - 2026-12-16: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/GetQuadraturePoints_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/GetQuadraturePoints_test_2.F90)
+!   with an `INTENT(IN)` object
 !
 ! See also: [[obj_GetQuadratureOrder]], [[obj_GetTotalQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetQuadraturePoints(obj, quad)
-    CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
     !! Basis options object
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
     !! Quadrature points
@@ -821,6 +846,9 @@ END INTERFACE
 !
 ! Returns the order of the quadrature rule of the object.
 !
+! Changes:
+!   - 2026-12-16: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/GetQuadratureOrder_test_1.F90)
@@ -829,7 +857,7 @@ END INTERFACE
 
 INTERFACE
   MODULE FUNCTION obj_GetQuadratureOrder(obj) RESULT(ans)
-    CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
     !! Basis options object
     INTEGER(I4B) :: ans
     !! Order of the quadrature rule
@@ -895,6 +923,9 @@ END INTERFACE
 ! Before that call, the object holds no points.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/GetInterpolationPoint_test_1.F90)
@@ -903,7 +934,7 @@ END INTERFACE
 
 INTERFACE
   MODULE FUNCTION obj_GetInterpolationPoint(obj, indx) RESULT(ans)
-    CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
     !! Basis options object
     INTEGER(I4B), INTENT(IN) :: indx
     !! Index of the interpolation point.
@@ -1034,14 +1065,24 @@ END INTERFACE
 ! The interpolation points are also stored in `obj`.
 ! You can read them with [[obj_GetInterpolationPoints]].
 !
+! The first call computes the coefficients of the Lagrange polynomials
+! and stores them in `obj`.
+! Later calls reuse them, also with other points in `quad`.
+! [[obj_SetOrder]] and [[obj_SetParam]] mark them for a new computation.
+!
 ! @note
 ! The routine gives `elemsd` one node per degree of freedom of `obj`.
 ! The call needs `obj` to hold a positive `tdof`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Reuse the stored coefficients after the first call
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/Lagrange_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/Lagrange_GetLocalElemShapeData_test_2.F90)
+!   with repeated calls and changed options
 !
 ! See also: [[obj_GetInterpolationPoints]], [[obj_GetQuadraturePoints]]
 
@@ -1220,6 +1261,10 @@ END INTERFACE
 ! `obj` from it.
 ! Give the file as `afile` or as `filename`.
 ! The keys are the same as for [[obj_ImportFromToml1]].
+! If `printToml` is true, it also prints the table on the screen.
+!
+! Changes:
+!   - 2026-12-16: `printToml` prints the table; before, it had no effect
 !
 ! Examples
 !
@@ -1227,6 +1272,8 @@ END INTERFACE
 !   reads the table `basis` of `ImportFromToml_test_2.toml`
 ! - [test 3](|classes|OneDimBasisOpt/examples/ImportFromToml_test_3.F90)
 !   reads a sample file that lists every key
+! - [test 4](|classes|OneDimBasisOpt/examples/ImportFromToml_test_4.F90)
+!   with `printToml`
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -1242,7 +1289,8 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! Name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! Not used by this routine
+    !! If true, print the table on the screen.
+    !! The default is false.
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

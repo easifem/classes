@@ -41,9 +41,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL Display(msg=msg, unitno=unitno)
 CALL Display(obj%firstCall, msg="firstCall: ", unitno=unitno)
+CALL Display(obj%isSpectral, msg="isSpectral: ", unitno=unitno)
 CALL Display(obj%tdof, msg="tdof: ", unitno=unitno)
 CALL Display(obj%order, msg="order: ", unitno=unitno)
 CALL Display(obj%feType, msg="feType: ", unitno=unitno)
+CALL Display(obj%dofType, msg="dofType: ", unitno=unitno)
+CALL Display(obj%transformType, msg="transformType: ", unitno=unitno)
+CALL Display(obj%cellOrient, msg="cellOrient: ", unitno=unitno)
 CALL Display(obj%ipType, msg="ipType: ", unitno=unitno)
 CALL Display(obj%basisType, msg="basisType: ", unitno=unitno)
 CALL Display(obj%alpha, msg="alpha: ", unitno=unitno)
@@ -57,6 +61,8 @@ CALL Display(obj%refelemCoord, msg="refelemCoord: ", unitno=unitno)
 CALL Display(TRIM(obj%basisType_char), msg="basisType_char: ", &
              unitno=unitno)
 CALL Display(TRIM(obj%ipType_char), msg="ipType_char: ", &
+             unitno=unitno)
+CALL Display(TRIM(obj%feType_char), msg="feType_char: ", &
              unitno=unitno)
 
 CALL obj%quadOpt%Display(msg="QuadratureOpt: ", unitno=unitno)

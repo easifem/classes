@@ -328,9 +328,24 @@ CALL e%RaiseDebug(modName//'::'//myName//' - '// &
 
 CALL Reallocate(obj%xij, math%three_i, tdof, isExpand=math%yes, &
                 expandFactor=math%two_i)
-CALL Reallocate(obj%coeff, tdof, tdof, isExpand=math%yes, &
-                expandFactor=math%two_i)
-CALL Reallocate(obj%xx, nips, tdof, isExpand=math%yes, &
+
+! Reallocate sets the array to zero, so do not call it when coeff is reused
+IF (obj%firstCall) THEN
+  CALL Reallocate(obj%coeff, tdof, tdof, isExpand=math%yes, &
+                  expandFactor=math%two_i)
+END IF
+
+#ifdef DEBUG_VER
+isok = ALLOCATED(obj%coeff)
+CALL AssertError1(isok, myName, &
+                  "firstCall is false, but coeff is not ALLOCATED.")
+
+isok = ALL(SHAPE(obj%coeff) .GE. tdof)
+CALL AssertError1(isok, myName, &
+                  "firstCall is false, but coeff is smaller than tdof.")
+#endif
+
+CALL Reallocate(obj%xx,nips, tdof, isExpand=math%yes, &
                 expandFactor=math%two_i)
 CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=math%yes, &
                 expandFactor=math%two_i)
@@ -405,6 +420,9 @@ CALL LagrangeLaplacianEvalAll_Line_( &
 DO CONCURRENT(ii=1:indx(9), jj=1:indx(8))
   elemsd%NLaplacian(ii, jj) = obj%temp(jj, ii, 1)
 END DO
+
+! coeff is ready, the next call reuses it
+obj%firstCall = math%no
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

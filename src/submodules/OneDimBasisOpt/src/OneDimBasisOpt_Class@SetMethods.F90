@@ -41,11 +41,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! The coefficients of the Lagrange polynomials depend on these options.
 ! The argument firstCall is read below, so it overrides this value.
+isok = PRESENT(order) .OR. PRESENT(ipType) .OR. PRESENT(basisType) .OR. &
+       PRESENT(alpha) .OR. PRESENT(beta) .OR. PRESENT(lambda)
+IF (isok) obj%firstCall = .TRUE.
+
 IF (PRESENT(order)) THEN
   obj%order = order
   obj%tdof = order + 1
-  obj%firstCall = .TRUE.
 END IF
 
 IF (PRESENT(feType)) obj%feType = feType
