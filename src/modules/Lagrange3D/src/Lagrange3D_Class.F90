@@ -39,7 +39,13 @@ PRIVATE
 ! They differ in the data that defines the interpolation points.
 ! The function `Lagrange3D` returns a polynomial directly.
 !
-! See also: [[Polynomial3D_]]
+! @warning
+! Do not use `Initiate` to build a Lagrange polynomial. The type inherits
+! it from `Polynomial3D_`. It takes coefficients and degrees, not
+! interpolation points.
+! @endwarning
+!
+! See also: [[Polynomial3D_]], [[Lagrange3D_:Initiate1]]
 
 TYPE, EXTENDS(Polynomial3D_) :: Lagrange3D_
 CONTAINS
