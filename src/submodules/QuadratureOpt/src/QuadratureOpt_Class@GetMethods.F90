@@ -59,6 +59,8 @@ MODULE PROCEDURE obj_GetParam
 CHARACTER(*), PARAMETER :: myName = "obj_GetParam()"
 #endif
 
+INTEGER(I4B) :: nrow, ncol
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
@@ -99,6 +101,15 @@ IF (PRESENT(lambda)) lambda(1:3) = obj%lambda
 IF (PRESENT(lambda1)) lambda1 = obj%lambda(1)
 IF (PRESENT(lambda2)) lambda2 = obj%lambda(2)
 IF (PRESENT(lambda3)) lambda3 = obj%lambda(3)
+
+IF (PRESENT(xidim)) xidim = obj%xidim
+IF (PRESENT(refelemDomain)) refelemDomain = obj%refelemDomain
+
+IF (PRESENT(refelemCoord)) THEN
+  nrow = MIN(SIZE(refelemCoord, 1), 3)
+  ncol = MIN(SIZE(refelemCoord, 2), 8)
+  refelemCoord(1:nrow, 1:ncol) = obj%refelemCoord(1:nrow, 1:ncol)
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

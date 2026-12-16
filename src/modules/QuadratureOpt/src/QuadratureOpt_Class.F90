@@ -388,14 +388,23 @@ END INTERFACE
 ! has a vector form with 3 entries and three scalar forms, for example
 ! `order`, `order1`, `order2` and `order3`.
 !
+! The array `refelemCoord` can be smaller than 3 by 8.
+! The routine then returns the rows and columns that fit.
+!
 ! @note
 ! The vector arguments must have at least 3 entries.
 ! The routine writes all 3 directions, whatever `isHomogeneous` is.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: `nips1`, `nips2` and `nips3` are integers
+!   - 2026-12-16: Added `xidim`, `refelemDomain` and `refelemCoord`
+!
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/GetParam_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/GetParam_test_2.F90)
+!   with the number of points and the reference element
 !
 ! See also: [[QuadratureOpt_:SetParam]]
 
@@ -404,7 +413,8 @@ INTERFACE
     obj, isHomogeneous, quadratureType, quadratureType1, quadratureType2, &
     quadratureType3, order, order1, order2, order3, nips, nips1, nips2, &
     nips3, alpha, alpha1, alpha2, alpha3, beta, beta1, beta2, beta3, lambda, &
-    lambda1, lambda2, lambda3, nsd, topoType, isOrder, isNips)
+    lambda1, lambda2, lambda3, nsd, topoType, isOrder, isNips, xidim, &
+    refelemDomain, refelemCoord)
     CLASS(QuadratureOpt_), INTENT(IN) :: obj
     !! the object to read
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isHomogeneous
@@ -427,11 +437,11 @@ INTERFACE
     !! order of accuracy in direction 3
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: nips(:)
     !! number of integration points in each direction, size at least 3
-    REAL(DFP), OPTIONAL, INTENT(OUT) :: nips1
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nips1
     !! number of integration points in direction 1
-    REAL(DFP), OPTIONAL, INTENT(OUT) :: nips2
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nips2
     !! number of integration points in direction 2
-    REAL(DFP), OPTIONAL, INTENT(OUT) :: nips3
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nips3
     !! number of integration points in direction 3
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: alpha(:)
     !! alpha parameter in each direction, size at least 3
@@ -465,6 +475,13 @@ INTERFACE
     !! true if the points follow from the order of accuracy
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isNips
     !! true if the points follow from the number of integration points
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: xidim
+    !! xi dimension of the element
+    CHARACTER(1), OPTIONAL, INTENT(OUT) :: refelemDomain
+    !! reference element domain, "U" for unit or "B" for biunit
+    REAL(DFP), OPTIONAL, INTENT(INOUT) :: refelemCoord(:, :)
+    !! coordinates of the reference element, one column per vertex.
+    !! The routine writes at most 3 rows and 8 columns.
   END SUBROUTINE obj_GetParam
 END INTERFACE
 
