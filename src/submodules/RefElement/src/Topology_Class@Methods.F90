@@ -50,7 +50,12 @@ CALL Display("Element type : "//TRIM(ElementName(obj%name)), &
   & unitno=unitno)
 CALL Display("xidimension : "//TRIM(ToString(obj%xiDimension)), &
   & unitno=unitno)
-CALL Display(obj%nptrs, "nptrs : ", unitno=unitno, orient="ROW")
+
+IF (ALLOCATED(obj%nptrs)) THEN
+  CALL Display(obj%nptrs, "nptrs : ", unitno=unitno, orient="ROW")
+ELSE
+  CALL Display("nptrs : NOT ALLOCATED", unitno=unitno)
+END IF
 END PROCEDURE obj_Display
 
 !----------------------------------------------------------------------------

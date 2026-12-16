@@ -160,16 +160,16 @@ END INTERFACE
 ! This routine prints `msg`, then the element type name, the
 ! dimension and the node numbers.
 ! The node numbers go on one row.
+! If `nptrs` is not allocated, that row reads `NOT ALLOCATED`.
 !
-! @warning
-! The topology must hold node numbers before you call this routine.
-! The routine does not check this. An empty topology gives an undefined
-! result.
-! @endwarning
+! Changes:
+!   - 2026-12-16: You can print an empty topology
 !
 ! Examples
 !
-! - [test 1](|classes|RefElement/examples/Display_test_2.F90)
+! - [test 2](|classes|RefElement/examples/Display_test_2.F90)
+! - [test 3](|classes|RefElement/examples/Display_test_3.F90)
+!   for an empty topology
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
