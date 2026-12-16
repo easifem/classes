@@ -66,27 +66,6 @@ END PROCEDURE func_Multiplication_obj_obj
 !                                                             Multiplication
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Multiplication_mono_mono
-  !!
-  REAL( DFP ), PARAMETER :: coeff( 1 ) = 1.0_DFP
-  INTEGER( I4B ) :: degree( 1, 2 )
-  TYPE( String ) :: varname( 2 )
-  !!
-  degree( 1, : ) = obj1%GetDegree() + obj2%GetDegree()
-  varname = obj1%GetVarname()
-  !!
-  CALL ans%Initiate( &
-    & coeff=coeff, &
-    & degree=degree, &
-    & varname1=varname(1)%chars(), &
-    & varname2=varname(2)%chars() )
-  !!
-END PROCEDURE func_Multiplication_mono_mono
-
-!----------------------------------------------------------------------------
-!                                                             Multiplication
-!----------------------------------------------------------------------------
-
 MODULE PROCEDURE func_Multiplication_mono_obj
   !!
   REAL( DFP ), ALLOCATABLE :: coeff( : )

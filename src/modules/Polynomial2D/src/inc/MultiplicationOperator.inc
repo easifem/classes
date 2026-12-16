@@ -15,9 +15,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
+! monomial * monomial is not here: Monomial2D_ binds OPERATOR(*) for it
 INTERFACE OPERATOR(*)
-  MODULE PROCEDURE func_Multiplication_mono_mono, &
-    & func_Multiplication_mono_obj, &
+  MODULE PROCEDURE func_Multiplication_mono_obj, &
     & func_Multiplication_mono_Int8, func_Multiplication_mono_Int16, &
     & func_Multiplication_mono_Int32, func_Multiplication_mono_Int64, &
     & func_Multiplication_mono_Real32, func_Multiplication_mono_Real64, &
@@ -119,36 +119,6 @@ MODULE ELEMENTAL FUNCTION func_Multiplication_mono_obj( obj1, obj2 ) &
   TYPE( Polynomial2D_ ) :: ans
   !! the product `obj1 * obj2`
 END FUNCTION func_Multiplication_mono_obj
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                             Multiplication@OperatorMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-08-12
-! summary: Multiply two monomials
-!
-! Returns the product `obj1 * obj2`. The result has one term with
-! coefficient 1. Its degrees are the sums of the degrees of `obj1` and
-! `obj2`. The variable names come from `obj1`.
-!
-! Examples
-!
-! - [test 1](|classes|Polynomial2D/examples/Multiplication_test_1.F90)
-!
-! See also: [[Polynomial2D_:Initiate]]
-
-INTERFACE
-MODULE ELEMENTAL FUNCTION func_Multiplication_mono_mono( obj1, obj2 ) &
-  & RESULT( ans )
-  CLASS( Monomial2D_ ), INTENT( IN ) :: obj1
-  !! the first monomial
-  CLASS( Monomial2D_ ), INTENT( IN ) :: obj2
-  !! the second monomial
-  TYPE( Polynomial2D_ ) :: ans
-  !! the product `obj1 * obj2`
-END FUNCTION func_Multiplication_mono_mono
 END INTERFACE
 
 !----------------------------------------------------------------------------
