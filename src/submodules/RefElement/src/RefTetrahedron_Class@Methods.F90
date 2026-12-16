@@ -25,7 +25,6 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE refelem_RefCoord
-TYPE(String) :: baseContinuity0, baseInterpolation0
 CHARACTER(*), PARAMETER :: myName = "refelem_RefCoord()"
 
 #ifdef DEBUG_VER
@@ -33,49 +32,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] ')
 #endif DEBUG_VER
 
-baseContinuity0 = UpperCase(baseContinuity)
-baseInterpolation0 = UpperCase(baseInterpolation)
-
-SELECT CASE (baseContinuity0%chars())
-CASE ("H1")
-  SELECT CASE (baseInterpolation0%chars())
-  CASE (  &
-    & "LAGRANGEPOLYNOMIAL", &
-    & "LAGRANGE", &
-    & "LAGRANGEINTERPOLATION", &
-    & "SERENDIPITYPOLYNOMIAL", &
-    & "SERENDIPITY", &
-    & "SERENDIPITYINTERPOLATION")
-
-    ans = RefCoord_Tetrahedron("UNIT")
-
-  CASE ("HERMITPOLYNOMIAL", "HERMIT", "HERMITINTERPOLATION")
-
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'NOT IMPLEMETED! WIP! baseInterpolation='//baseInterpolation0)
-
-  CASE ( &
-    & "HIERARCHYPOLYNOMIAL", &
-    & "HEIRARCHYPOLYNOMIAL", &
-    & "HIERARCHY", &
-    & "HEIRARCHY", &
-    & "HIERARCHYINTERPOLATION", &
-    & "HEIRARCHYINTERPOLATION", &
-    & "ORTHOGONALPOLYNOMIAL", &
-    & "ORTHOGONAL", &
-    & "ORTHOGONALINTERPOLATION")
-
-    ans = RefCoord_Tetrahedron("BIUNIT")
-
-  CASE DEFAULT
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'NO CASE FOUND! for baseContinuity='//baseContinuity0)
-  END SELECT
-
-CASE DEFAULT
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Currently, only baseContinuity=H1 allowed!')
-END SELECT
+ans = RefCoord_Tetrahedron( &
+      obj%GetRefDomain(baseInterpolation=baseInterpolation, &
+                       baseContinuity=baseContinuity))
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -94,15 +94,19 @@ END TYPE RefPrismPointer_
 ! 2. For hierarchy and orthogonal interpolation, the prism is the biunit
 !    prism.
 !
+! The first four letters of `baseInterpolation` select the case.
 ! The names ignore case.
 ! A `baseContinuity` other than `"H1"` raises an error.
 ! Hermit interpolation also raises an error.
 !
-! @warning
-! The base routine `RefCoord_Prism` has no body yet.
-! It returns a 3 by 6 array of zeros for both domains.
-! The nodes of a prism from `Initiate` are all at the origin.
-! @endwarning
+! Changes:
+!   - 2026-12-16: All shapes accept the same interpolation names
+!
+! Examples
+!
+! - [test 2](|classes|RefElement/examples/RefCoord_test_2.F90)
+!
+! See also: [[refelem_GetRefDomain]]
 
 INTERFACE
   MODULE FUNCTION refelem_RefCoord(obj, baseInterpolation, baseContinuity) &

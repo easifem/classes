@@ -26,7 +26,6 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE refelem_RefCoord
-TYPE(String) :: baseContinuity0, baseInterpolation0
 CHARACTER(*), PARAMETER :: myName = "refelem_RefCoord"
 
 #ifdef DEBUG_VER
@@ -34,52 +33,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] ')
 #endif DEBUG_VER
 
-baseContinuity0 = UpperCase(baseContinuity)
-baseInterpolation0 = UpperCase(baseInterpolation)
+ans = RefCoord_Triangle( &
+      obj%GetRefDomain(baseInterpolation=baseInterpolation, &
+                       baseContinuity=baseContinuity))
 
-SELECT CASE (baseContinuity0%chars())
-CASE ("H1")
-  SELECT CASE (baseInterpolation0%chars())
-  CASE (  &
-    & "LAGRANGEPOLYNOMIAL", &
-    & "LAGRANGE", &
-    & "LAGRANGEINTERPOLATION", &
-    & "SERENDIPITYPOLYNOMIAL", &
-    & "SERENDIPITY", &
-    & "SERENDIPITYINTERPOLATION")
-
-    ans = RefCoord_Triangle("UNIT")
-
-  CASE ("HERMITPOLYNOMIAL", "HERMIT", "HERMITINTERPOLATION")
-
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-      & 'NOT IMPLEMETED! WIP! baseInterpolation='//baseInterpolation0)
-
-  CASE ( &
-    & "HIERARCHYPOLYNOMIAL", &
-    & "HIERARCHY", &
-    & "HEIRARCHYPOLYNOMIAL", &
-    & "HEIRARCHY", &
-    & "HIERARCHYINTERPOLATION", &
-    & "HEIRARCHYINTERPOLATION", &
-    & "ORTHOGONALPOLYNOMIAL", &
-    & "ORTHOGONAL", &
-    & "ORTHOGONALINTERPOLATION")
-
-    ans = RefCoord_Triangle("BIUNIT")
-
-  CASE DEFAULT
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-      & '[INTERNAL ERROR] :: NO CASE FOUND! for baseContinuity=' &
-      & //baseContinuity0)
-    RETURN
-  END SELECT
-
-CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-    & '[INTERNAL ERROR] :: Currently, only baseContinuity=H1 allowed!')
-  RETURN
-END SELECT
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 
 END PROCEDURE refelem_RefCoord
 

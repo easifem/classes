@@ -94,13 +94,20 @@ END TYPE RefPyramidPointer_
 ! 2. For hierarchy and orthogonal interpolation, you get the biunit
 !    pyramid. Its apex is at (0, 0, 1).
 !
+! The first four letters of `baseInterpolation` select the case.
 ! The names ignore case.
 ! Any `baseContinuity` other than `"H1"` raises an error.
 ! Hermit interpolation also raises an error.
 !
+! Changes:
+!   - 2026-12-16: All shapes accept the same interpolation names
+!
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/RefCoord_test_1.F90)
+! - [test 2](|classes|RefElement/examples/RefCoord_test_2.F90)
+!
+! See also: [[refelem_GetRefDomain]]
 
 INTERFACE
   MODULE FUNCTION refelem_RefCoord(obj, baseInterpolation, baseContinuity)  &

@@ -25,7 +25,6 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE refelem_RefCoord
-TYPE(String) :: baseContinuity0, baseInterpolation0
 CHARACTER(*), PARAMETER :: myName = "refelem_RefCoord()"
 
 #ifdef DEBUG_VER
@@ -33,8 +32,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] ')
 #endif DEBUG_VER
 
-baseContinuity0 = UpperCase(baseContinuity)
-baseInterpolation0 = UpperCase(baseInterpolation)
 ans = RefCoord_Hexahedron("BIUNIT")
 
 #ifdef DEBUG_VER

@@ -123,6 +123,62 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE refelem_InitiateFacetElements
 
 !----------------------------------------------------------------------------
+!                                                               GetRefDomain
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE refelem_GetRefDomain
+CHARACTER(*), PARAMETER :: myName = "refelem_GetRefDomain()"
+CHARACTER(4) :: astr
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = "UNIT"
+
+IF (UpperCase(baseContinuity) .NE. "H1") THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: only baseContinuity=H1 is '// &
+                    'allowed, but baseContinuity='//baseContinuity)
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+! Same rule as BaseInterpolation_FromString of base: the first four letters
+! select the type. The assignment pads a short name with blanks.
+astr = ADJUSTL(baseInterpolation)
+astr = UpperCase(astr)
+
+SELECT CASE (astr)
+CASE ("LAGR", "SERE")
+  ans = "UNIT"
+
+CASE ("HIER", "HEIR", "ORTH")
+  ans = "BIUNIT"
+
+CASE ("HERM")
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[WIP ERROR] :: not implemented for '// &
+                    'baseInterpolation='//baseInterpolation)
+
+CASE DEFAULT
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: no case found for '// &
+                    'baseInterpolation='//baseInterpolation)
+END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+END PROCEDURE refelem_GetRefDomain
+
+!----------------------------------------------------------------------------
 !                                                                 SetRefElem
 !----------------------------------------------------------------------------
 

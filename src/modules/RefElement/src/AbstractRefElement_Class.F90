@@ -94,6 +94,8 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: InitiateFacetElements => &
     refelem_InitiateFacetElements
   !! Initiate the facet elements; GetFacetElements of a child calls it
+  PROCEDURE, PUBLIC, PASS(obj) :: GetRefDomain => refelem_GetRefDomain
+  !! Returns the reference domain of a basis; RefCoord of a child calls it
   PROCEDURE, PUBLIC, PASS(obj) :: GetTopology => refelem_GetTopology
   !! Get the vector of topology of reference element
   PROCEDURE, PUBLIC, PASS(obj) :: Copy => refelem_Copy
@@ -169,6 +171,8 @@ END TYPE AbstractRefElementPointer_
 ! The coordinates depend on the basis interpolation and the basis
 ! continuity.
 ! A child type must implement it.
+! The shapes that depend on the basis call `GetRefDomain`, so all shapes
+! accept the same names.
 !
 ! The result `ans` has one row per spatial direction.
 ! It has one column per node.
@@ -176,6 +180,9 @@ END TYPE AbstractRefElementPointer_
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/RefCoord_test_1.F90)
+! - [test 2](|classes|RefElement/examples/RefCoord_test_2.F90)
+!
+! See also: [[refelem_GetRefDomain]]
 
 ABSTRACT INTERFACE
   FUNCTION refelem_RefCoord(obj, baseInterpolation, baseContinuity) &
@@ -372,6 +379,54 @@ INTERFACE
     TYPE(AbstractRefElementPointer_), INTENT(INOUT) :: ans(:)
     !! facets of `obj`, one allocated pointer for each facet
   END SUBROUTINE refelem_InitiateFacetElements
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                       GetRefDomain@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Returns the name of the reference domain of a basis
+!
+! This function returns `"UNIT"` or `"BIUNIT"`.
+! `RefCoord` of a triangle, tetrahedron, prism or pyramid uses it to
+! select the reference coordinates.
+!
+! The first four letters of `baseInterpolation` select the domain.
+! The match ignores case and leading blanks.
+!
+! | First four letters | Domain |
+! |---|---|
+! | `LAGR` | `"UNIT"` |
+! | `SERE` | `"UNIT"` |
+! | `HIER` or `HEIR` | `"BIUNIT"` |
+! | `ORTH` | `"BIUNIT"` |
+!
+! @note
+! The routine raises an error for `HERM`, for any other name, and for a
+! `baseContinuity` other than `"H1"`.
+! If the program does not stop on errors, the result is then `"UNIT"`.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|RefElement/examples/RefCoord_test_2.F90)
+!
+! See also: [[refelem_RefCoord]]
+
+INTERFACE
+  MODULE FUNCTION refelem_GetRefDomain(obj, baseInterpolation, &
+                                       baseContinuity) RESULT(ans)
+    CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element, not used
+    CHARACTER(*), INTENT(IN) :: baseInterpolation
+    !! basis interpolation type, for example `"HierarchyPolynomial"`
+    CHARACTER(*), INTENT(IN) :: baseContinuity
+    !! basis continuity, must be `"H1"`
+    CHARACTER(6) :: ans
+    !! name of the domain, `"UNIT"` or `"BIUNIT"`
+  END FUNCTION refelem_GetRefDomain
 END INTERFACE
 
 !----------------------------------------------------------------------------
