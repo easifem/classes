@@ -15,46 +15,56 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
+! Only func_GetDisplayString raises the [START] and [END] debug messages.
+! The other procedures of this submodule are pure.
 
 SUBMODULE(Polynomial1D_Class) GetMethods
-USE BaseMethod
+USE ApproxUtility, ONLY: OPERATOR(.APPROXEQ.)
+USE Display_Method, ONLY: ToString
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Polynomial1D_Class@GetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                      Eval
+!                                                                EvalScalar
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_EvalScalar
-  ans = DOT_PRODUCT( obj%coeff, x**(obj%degree) )
+ans = DOT_PRODUCT(obj%coeff, x**(obj%degree))
 END PROCEDURE func_EvalScalar
 
 !----------------------------------------------------------------------------
-!                                                                      Eval
+!                                                                EvalVector
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_EvalVector
-  INTEGER( I4B ) :: ii
-  DO ii = 1, SIZE( ans )
-    ans( ii ) = DOT_PRODUCT( obj%coeff, x(ii)**(obj%degree) )
-  END DO
+INTEGER(I4B) :: ii
+
+DO ii = 1, SIZE(ans)
+  ans(ii) = DOT_PRODUCT(obj%coeff, x(ii)**(obj%degree))
+END DO
 END PROCEDURE func_EvalVector
 
 !----------------------------------------------------------------------------
-!                                                                      Grad
+!                                                              EvalGradient
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_EvalGradient
-  INTEGER( I4B ) :: ii
-  ans = 0.0_DFP
-  IF( ALLOCATED( obj%x ) ) THEN
-    DO ii = 1, SIZE( obj%x )
-      ans = ans + (obj%x( ii )%EvalGradient( x ))
-    END DO
-  END IF
+INTEGER(I4B) :: ii
+
+ans = 0.0_DFP
+IF (ALLOCATED(obj%x)) THEN
+  DO ii = 1, SIZE(obj%x)
+    ans = ans + obj%coeff(ii) * obj%x(ii)%EvalGradient(x)
+  END DO
+END IF
 END PROCEDURE func_EvalGradient
 
 !----------------------------------------------------------------------------
@@ -62,23 +72,22 @@ END PROCEDURE func_EvalGradient
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Grad
-  INTEGER( I4B ) :: ii
-  INTEGER( I4B ), ALLOCATABLE :: degree( : )
-  REAL( DFP ), ALLOCATABLE :: coeff( : )
-  !!
-  IF( ALLOCATED( obj%x ) ) THEN
-    coeff = obj%coeff * obj%degree
-    !!
-    degree = obj%degree
-    DO ii = 1, SIZE( degree )
-      degree( ii ) = MAX( 0_I4B, degree( ii ) - 1_I4B )
-    END DO
-    !!
-    ans = Polynomial1D(coeff=coeff, degree=degree, &
-      & varname=obj%x(1)%varname%chars())
-    !!
-    DEALLOCATE( coeff, degree )
-  END IF
+INTEGER(I4B) :: ii
+INTEGER(I4B), ALLOCATABLE :: degree(:)
+REAL(DFP), ALLOCATABLE :: coeff(:)
+
+! The getters return arrays of size 0 if obj has no terms
+degree = obj%GetDegree()
+coeff = obj%GetCoeff()
+
+DO ii = 1, SIZE(degree)
+  coeff(ii) = coeff(ii) * degree(ii)
+  ! A constant term keeps degree 0, its coefficient is now 0
+  IF (degree(ii) .NE. 0_I4B) degree(ii) = degree(ii) - 1_I4B
+END DO
+
+ans = Polynomial1D(coeff=coeff, degree=degree, &
+                   varname=obj%varname%chars())
 END PROCEDURE func_Grad
 
 !----------------------------------------------------------------------------
@@ -86,13 +95,14 @@ END PROCEDURE func_Grad
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_GetStringForUID
-  INTEGER( I4B ) :: ii
-  ans = ""
-  IF( ALLOCATED( obj%x ) ) THEN
-    DO ii = 1, SIZE( obj%x )
-      ans = TRIM(ans) // TRIM(obj%x(ii)%GetStringForUID())
-    END DO
-  END IF
+INTEGER(I4B) :: ii
+
+ans = ""
+IF (ALLOCATED(obj%x)) THEN
+  DO ii = 1, SIZE(obj%x)
+    ans = ans%chars()//obj%x(ii)%GetStringForUID()
+  END DO
+END IF
 END PROCEDURE func_GetStringForUID
 
 !----------------------------------------------------------------------------
@@ -100,12 +110,11 @@ END PROCEDURE func_GetStringForUID
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_GetDegree
-  !!
-  IF( ALLOCATED( obj%x ) ) THEN
-    ans = obj%degree
-  ELSE
-    ALLOCATE( ans( 0 ) )
-  END IF
+IF (ALLOCATED(obj%x)) THEN
+  ans = obj%degree
+ELSE
+  ALLOCATE (ans(0))
+END IF
 END PROCEDURE func_GetDegree
 
 !----------------------------------------------------------------------------
@@ -113,52 +122,69 @@ END PROCEDURE func_GetDegree
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_GetDisplayString
-  INTEGER( I4B ) :: ii
-  !!
-  ans=""
-  !!
-  IF( ALLOCATED( obj%x ) ) THEN
-    !!
-    DO ii = 1, SIZE( obj%x )
-      IF( obj%coeff( ii ) .APPROXEQ. 0.0_DFP ) THEN
-        CYCLE
-      ELSEIF( obj%coeff( ii ) .GT. 0.0_DFP ) THEN
-        ans = TRIM( ans ) // "+" // &
-          & TOSTRING(obj%coeff(ii)) // &
-          & TRIM( obj%x(ii)%GetDisplayString() )
-      ELSE
-        ans = TRIM( ans ) // &
-          & TOSTRING(obj%coeff(ii)) // &
-          & TRIM( obj%x(ii)%GetDisplayString() )
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_GetDisplayString()"
+#endif
+INTEGER(I4B) :: ii
+CHARACTER(:), ALLOCATABLE :: astr
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+astr = ""
+
+IF (ALLOCATED(obj%x)) THEN
+  DO ii = 1, SIZE(obj%x)
+    IF (.NOT. (obj%coeff(ii) .APPROXEQ. 0.0_DFP)) THEN
+      ! The first term gets no plus sign
+      IF (obj%coeff(ii) .GT. 0.0_DFP .AND. LEN(astr) .GT. 0) THEN
+        astr = astr//"+"
       END IF
-    END DO
-    !!
-  END IF
-  !!
+      astr = astr//ToString(obj%coeff(ii))// &
+             obj%x(ii)%GetDisplayString()
+    END IF
+  END DO
+END IF
+
+ans = astr
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_GetDisplayString
 
 !----------------------------------------------------------------------------
-!
+!                                                                  GetCoeff
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_GetCoeff
-  IF( ALLOCATED( obj%x ) ) THEN
-    ans = obj%coeff
-  ELSE
-    ALLOCATE( ans( 0 ) )
-  END IF
+IF (ALLOCATED(obj%x)) THEN
+  ans = obj%coeff
+ELSE
+  ALLOCATE (ans(0))
+END IF
 END PROCEDURE func_GetCoeff
 
 !----------------------------------------------------------------------------
-!                                                                 GetOrder
+!                                                                  GetOrder
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_GetOrder
-  IF( ALLOCATED( obj%degree ) ) THEN
-    ans = MAXVAL( obj%degree )
-  ELSE
-    ans = 0_I4B
+INTEGER(I4B) :: ii
+
+ans = 0_I4B
+IF (.NOT. ALLOCATED(obj%degree)) RETURN
+
+! The degrees are sorted: the last nonzero term has the largest degree
+DO ii = SIZE(obj%degree), 1, -1
+  IF (ABS(obj%coeff(ii)) .GT. 0.0_DFP) THEN
+    ans = obj%degree(ii)
+    RETURN
   END IF
+END DO
 END PROCEDURE func_GetOrder
 
 END SUBMODULE GetMethods

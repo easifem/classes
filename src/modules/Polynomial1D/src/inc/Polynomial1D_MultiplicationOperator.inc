@@ -98,9 +98,11 @@ END INTERFACE
 ! The coefficients multiply and the degrees add.
 ! The variable name comes from `obj1`.
 !
-! @note
-! Initialize both polynomials before you call it.
-! @endnote
+! If an operand has no terms, the result is the zero polynomial.
+! If `obj1` has no terms, the variable name comes from `obj2`.
+!
+! Changes:
+!   - 2026-12-16: The operands can be empty polynomials
 !
 ! Returns:
 !   ans : `Polynomial1D_` - the product
@@ -108,6 +110,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/Multiplication_test_2.F90)
 !
 ! See also: [[func_Multiplication_obj_mono]]
 
@@ -135,6 +138,10 @@ END INTERFACE
 ! The code converts `obj2` to `REAL(DFP)` and multiplies each
 ! coefficient of `obj1` by it.
 ! The degrees and the variable name do not change.
+! If `obj1` has no terms, the result is the zero polynomial.
+!
+! Changes:
+!   - 2026-12-16: `obj1` can be an empty polynomial
 !
 ! Returns:
 !   ans : `Polynomial1D_` - the scaled polynomial
@@ -142,6 +149,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/Multiplication_test_2.F90)
 !
 ! See also: [[func_Multiplication_obj_obj]]
 
@@ -335,6 +343,10 @@ END INTERFACE
 ! The code converts `obj1` to `REAL(DFP)` and multiplies each
 ! coefficient of `obj2` by it.
 ! The degrees and the variable name do not change.
+! If `obj2` has no terms, the result is the zero polynomial.
+!
+! Changes:
+!   - 2026-12-16: `obj2` can be an empty polynomial
 !
 ! Returns:
 !   ans : `Polynomial1D_` - the scaled polynomial
@@ -342,6 +354,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/Multiplication_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/Multiplication_test_2.F90)
 !
 ! See also: [[func_Multiplication_obj_Int8]]
 

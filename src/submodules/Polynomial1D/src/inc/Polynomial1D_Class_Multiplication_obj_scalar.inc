@@ -30,12 +30,12 @@ IF( ALLOCATED( obj1%x ) ) THEN
 ELSE
   !!
   degree = [0_I4B]
-  coeff = [REAL( obj2, KIND=DFP )]
+  coeff = [0.0_DFP]
   !!
 END IF
 !!
-ans = Polynomial1D( coeff=coeff, degree=degree, &
-  & varname=obj1%x(1)%varname%chars())
+ans = Polynomial1D(coeff=coeff, degree=degree, &
+  & varname=obj1%varname%chars())
 !!
 IF( ALLOCATED( coeff ) ) DEALLOCATE( coeff )
 IF( ALLOCATED( degree ) ) DEALLOCATE( degree )

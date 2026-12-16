@@ -15,6 +15,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
+! The procedures of this submodule are pure, so they cannot raise the
+! [START] and [END] debug messages.
+
 SUBMODULE(Polynomial1D_Class) AssignMethods
 IMPLICIT NONE
 CONTAINS
@@ -48,6 +51,16 @@ MODULE PROCEDURE func_AssignObjObj
     DO ii = 1, row
       obj%x(ii) = obj2%x(ii)
     END DO
+    !!
+  ELSE
+    !!
+    ! obj2 has no terms. This procedure is elemental, so it cannot call
+    ! the impure obj%Deallocate
+    IF (ALLOCATED(obj%degree)) DEALLOCATE (obj%degree)
+    IF (ALLOCATED(obj%coeff)) DEALLOCATE (obj%coeff)
+    IF (ALLOCATED(obj%x)) DEALLOCATE (obj%x)
+    ! Assigning a String that is not set does nothing, chars gives ""
+    obj%varname = obj2%varname%chars()
     !!
   END IF
   !!

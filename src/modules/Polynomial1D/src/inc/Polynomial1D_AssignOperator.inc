@@ -28,13 +28,15 @@
 ! It copies the degrees, coefficients, variable name and monomials of
 ! `obj2` into `obj`.
 !
-! @note
-! If `obj2` has no terms, `obj` is not changed.
-! @endnote
+! If `obj2` has no terms, `obj` has no terms afterwards.
+!
+! Changes:
+!   - 2026-12-16: An empty `obj2` clears `obj`
 !
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/Assign_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/Assign_test_2.F90)
 !
 ! See also: [[func_AssignObjMono]]
 

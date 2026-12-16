@@ -17,7 +17,6 @@
 
 INTERFACE OPERATOR(*)
   MODULE PROCEDURE &
-    ! & func_Multiplication_mono_mono, &
     & func_Multiplication_mono_Int8, &
     & func_Multiplication_mono_Int16, &
     & func_Multiplication_mono_Int32, &
@@ -33,43 +32,6 @@ INTERFACE OPERATOR(*)
 END INTERFACE OPERATOR(*)
 
 PUBLIC :: OPERATOR(*)
-
-!----------------------------------------------------------------------------
-!                                            Multiplication@OperatorMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-14
-! summary: Multiplies two monomials and returns a polynomial
-!
-! Each monomial counts with coefficient 1.
-! The result has one term with coefficient 1.
-! Its degree is the sum of the two degrees.
-! The variable name comes from `obj1`.
-!
-! @note
-! This function is not part of the generic `OPERATOR(*)`.
-! The module does not make it public, so user code cannot call it.
-! For `x^m * x^n`, use the operator `*` of `Monomial1D_` instead.
-! It returns a `Monomial1D_`.
-! @endnote
-!
-! Returns:
-!   ans : `Polynomial1D_` - the product of the two monomials
-!
-! See also: [[func_Multiplication_mono_Int8]]
-
-INTERFACE
-  MODULE ELEMENTAL FUNCTION func_Multiplication_mono_mono(obj1, obj2) &
-      & RESULT(Ans)
-    CLASS(Monomial1D_), INTENT(IN) :: obj1
-    !! the first monomial
-    CLASS(Monomial1D_), INTENT(IN) :: obj2
-    !! the second monomial
-    TYPE(Polynomial1D_) :: ans
-    !! the product
-  END FUNCTION func_Multiplication_mono_mono
-END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                             Multiplication@OperatorMethods

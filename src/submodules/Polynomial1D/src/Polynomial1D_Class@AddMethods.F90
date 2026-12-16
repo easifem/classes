@@ -19,8 +19,11 @@
 !
 !----------------------------------------------------------------------------
 
+! The procedures of this submodule are pure, so they cannot raise the
+! [START] and [END] debug messages.
+
 SUBMODULE(Polynomial1D_Class) AddMethods
-USE BaseMethod
+USE AppendUtility, ONLY: Append
 IMPLICIT NONE
 CONTAINS
 
@@ -106,10 +109,8 @@ MODULE PROCEDURE func_Add_mono_obj
   REAL( DFP ), ALLOCATABLE :: coeff( : )
   INTEGER( I4B ), ALLOCATABLE :: degree( : )
   !!
-  coeff = obj2%coeff
-  degree= obj2%degree
-  CALL APPEND( coeff, 1.0_DFP )
-  CALL APPEND( degree, obj1%getDegree() )
+  coeff = [obj2%GetCoeff(), 1.0_DFP]
+  degree = [obj2%GetDegree(), obj1%GetDegree()]
   !!
   ans = Polynomial1D(coeff=coeff, degree=degree, &
     & varname=obj1%varname%chars())
@@ -135,14 +136,15 @@ MODULE PROCEDURE func_Add_obj_obj
   !!
   REAL( DFP ), ALLOCATABLE :: coeff( : )
   INTEGER( I4B ), ALLOCATABLE :: degree( : )
+  TYPE(String) :: varname
   !!
-  coeff = obj1%coeff
-  degree= obj1%degree
-  CALL APPEND( coeff, obj2%coeff )
-  CALL APPEND( degree, obj2%degree )
+  coeff = [obj1%GetCoeff(), obj2%GetCoeff()]
+  degree = [obj1%GetDegree(), obj2%GetDegree()]
   !!
-  ans = Polynomial1D(coeff=coeff, degree=degree, &
-    & varname=obj1%x(1)%varname%chars())
+  varname = obj1%varname
+  IF (.NOT. ALLOCATED(obj1%x)) varname = obj2%varname
+  !!
+  ans = Polynomial1D(coeff=coeff, degree=degree, varname=varname%chars())
   !!
   IF( ALLOCATED( coeff ) ) DEALLOCATE( coeff )
   IF( ALLOCATED( degree ) ) DEALLOCATE( degree )

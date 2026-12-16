@@ -16,10 +16,18 @@
 !
 
 MODULE Polynomial1D_Class
+USE AbstractFunction_Class, ONLY: AbstractFunction1D_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: INT16
+USE GlobalData, ONLY: INT32
+USE GlobalData, ONLY: INT64
+USE GlobalData, ONLY: INT8
+USE GlobalData, ONLY: REAL32
+USE GlobalData, ONLY: REAL64
+USE Monomial1D_Class, ONLY: Monomial1D
+USE Monomial1D_Class, ONLY: Monomial1D_
 USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractFunction_Class
-USE Monomial1D_Class
 IMPLICIT NONE
 PRIVATE
 
@@ -254,10 +262,18 @@ PUBLIC :: Polynomial1DPointer_
 !
 ! The function sorts the terms by increasing degree.
 ! If a degree appears more than once, it adds the matching coefficients.
+! It keeps terms with a zero coefficient.
+! If `degree` has size 0, the result is the zero polynomial.
 !
 ! @note
-! `coeff` and `degree` must have the same size, and at least one entry.
+! `coeff` and `degree` must have the same size.
+! In debug builds, the program stops if the sizes differ.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Debug builds check the sizes of `coeff` and `degree`
+!   - 2026-12-16: Arrays of size 0 give the zero polynomial
+!   - 2026-12-16: The result stores the variable name
 !
 ! Returns:
 !   ans : [[Polynomial1D_]] - the polynomial
@@ -301,11 +317,19 @@ PUBLIC :: Polynomial1D
 !
 ! The function sorts the terms by increasing degree.
 ! If a degree appears more than once, it adds the matching coefficients.
+! It keeps terms with a zero coefficient.
+! If `degree` has size 0, the result is the zero polynomial.
 !
 ! @note
 ! The caller owns the pointer and must deallocate it.
-! `coeff` and `degree` must have the same size, and at least one entry.
+! `coeff` and `degree` must have the same size.
+! Debug builds raise an error if the sizes differ.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Debug builds check the sizes of `coeff` and `degree`
+!   - 2026-12-16: Arrays of size 0 give the zero polynomial
+!   - 2026-12-16: The result stores the variable name
 !
 ! Returns:
 !   ans : pointer to the new [[Polynomial1D_]]
@@ -313,6 +337,7 @@ PUBLIC :: Polynomial1D
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/Polynomial1D_Pointer_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/Polynomial1D_Pointer_test_2.F90)
 !
 ! See also: [[Polynomial1D]]
 
@@ -463,10 +488,14 @@ END INTERFACE
 ! The function is elemental, so `x` can be an array.
 !
 ! Changes:
+!   - 2026-12-16: The result includes the coefficients of the terms
 !   - 2026-12-15: The function is elemental, it was recursive and pure
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the derivative at `x`
+!
+! Formula:
+!   $$ ans = \sum_{i=1, d_i \neq 0}^{n} c_i d_i x^{d_i - 1} $$
 !
 ! Examples
 !
@@ -498,9 +527,11 @@ END INTERFACE
 !
 ! Use `obj%Grad()` or `.Grad. obj`.
 !
-! @note
-! If `obj` has no terms, the result is not set and has no terms either.
-! @endnote
+! If `obj` has no terms, the result is the zero polynomial.
+!
+! Changes:
+!   - 2026-12-16: Terms with a negative degree get the right derivative
+!   - 2026-12-16: An empty `obj` gives the zero polynomial
 !
 ! Returns:
 !   ans : [[Polynomial1D_]] - the derivative
@@ -508,6 +539,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/Grad_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/Grad_test_2.F90)
 !
 ! See also: [[func_EvalGradient]]
 
@@ -560,6 +592,7 @@ END INTERFACE
 ! summary: Returns the degrees of the monomials in the polynomial
 !
 ! Returns one degree for each term of `obj`.
+! This includes terms with a zero coefficient.
 ! If `obj` has no terms, it returns an array of size 0.
 !
 ! Returns:
@@ -589,9 +622,12 @@ END INTERFACE
 ! summary: Returns the polynomial as a printable string
 !
 ! Writes each term as its coefficient followed by its monomial.
-! Positive coefficients get a leading `+`.
+! A `+` separates a positive coefficient from the term before it.
 ! The string omits terms with a zero coefficient.
 ! If `obj` has no terms, the string is empty.
+!
+! Changes:
+!   - 2026-12-16: The string no longer starts with `+`
 !
 ! Returns:
 !   ans : String - the printable form of `obj`
@@ -599,6 +635,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/GetDisplayString_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/GetDisplayString_test_2.F90)
 !
 ! See also: [[func_Display]], [[func_GetStringForUID]]
 
@@ -620,6 +657,7 @@ END INTERFACE
 ! summary: Returns the coefficients of the polynomial
 !
 ! Returns one coefficient for each term of `obj`.
+! This includes zero coefficients.
 ! The order matches [[func_GetDegree]].
 ! If `obj` has no terms, it returns an array of size 0.
 !
@@ -649,15 +687,26 @@ END INTERFACE
 ! date: 2022-07-27
 ! summary: Returns the order of the polynomial
 !
-! The order is the largest degree among the terms of `obj`.
-! If `obj` has no terms, the order is 0.
+! The order is the largest degree among the terms of `obj` with a nonzero
+! coefficient.
+! The order of the zero polynomial is 0.
+! If `obj` has no terms, the order is also 0.
+!
+! @note
+! The check for zero uses no tolerance.
+! A term with a small coefficient from round-off still counts.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: Terms with a zero coefficient no longer count
 !
 ! Returns:
-!   ans : INTEGER(I4B) - the largest degree
+!   ans : INTEGER(I4B) - the largest degree with a nonzero coefficient
 !
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/GetOrder_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/GetOrder_test_2.F90)
 !
 ! See also: [[func_GetDegree]]
 
@@ -666,7 +715,7 @@ INTERFACE
     CLASS(Polynomial1D_), INTENT(IN) :: obj
     !! the polynomial
     INTEGER(I4B) :: ans
-    !! the largest degree
+    !! the largest degree with a nonzero coefficient
   END FUNCTION func_GetOrder
 END INTERFACE
 
