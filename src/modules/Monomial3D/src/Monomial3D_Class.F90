@@ -464,20 +464,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2022-08-18
-! summary: Returns the derivative of the monomial in one variable.
+! summary: Returns the monomial with one power lowered by one.
 !
 ! Returns a monomial whose power in the variable `dim` is one less than
 ! in `obj`. The other powers and the variable names stay the same.
 ! The power never goes below zero.
 !
+! Use `obj%Grad(dim)` or `obj .Grad. dim`.
+!
+! @warning
+! The result is not the partial derivative. A monomial always has
+! coefficient 1, so the result differs in two cases:
+!
+! - The result has no factor `n`. For `x**3`, it is `x**2`, not
+!   `3*x**2`.
+! - A power of 0 stays 0. For `y**2` and `dim = 1`, the result is
+!   `y**2`, but the derivative is 0.
+!
+! Use [[func_EvalGradient]] to get the value of the derivative.
+! @endwarning
+!
 ! @note
 ! `dim = 1` selects `x` and `dim = 2` selects `y`. Any other value
 ! selects `z`. The routine does not check `dim`.
-! @endnote
-!
-! @note
-! The result has no factor `n`. For `x**3`, it returns `x**2`, not
-! `3*x**2`. A monomial always has coefficient 1.
 ! @endnote
 !
 ! Returns:
@@ -494,7 +503,7 @@ INTERFACE
     CLASS(Monomial3D_), INTENT(IN) :: obj
     !! the monomial
     INTEGER(I4B), INTENT(IN) :: dim
-    !! variable to differentiate, 1 for `x`, 2 for `y`, 3 for `z`
+    !! variable whose power drops, 1 for `x`, 2 for `y`, 3 for `z`
     TYPE(Monomial3D_) :: ans
     !! the monomial with the lowered power
   END FUNCTION func_Grad
@@ -539,9 +548,9 @@ END INTERFACE
 ! summary: Returns a short readable string of the monomial.
 !
 ! The string lists each variable name with its power, separated by
-! spaces. For `x**2 * y**0 * z**1`, it is `x^2 z^1`.
+! one space. For `x**2 * y**0 * z**1`, it is `x^2 z^1`.
 ! Variables with power zero do not appear.
-! If all powers are zero, the string is empty.
+! If all powers are zero, the string is `1`.
 !
 ! Returns:
 !   ans : String - the display string
@@ -549,6 +558,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Monomial3D/examples/GetDisplayString_test_1.F90)
+! - [test 2](|classes|Monomial3D/examples/GetDisplayString_test_2.F90)
 !
 ! See also: [[func_GetStringForUID]], [[func_Display]]
 
@@ -647,8 +657,11 @@ END INTERFACE
 !
 ! Adds the powers of `obj1` and `obj2` variable by variable.
 ! The result takes the variable names of `obj1`.
-! Both monomials must use the same names in the same order. The
-! routine does not check this.
+!
+! @note
+! Both monomials must use the same names in the same order. A debug
+! build raises an error if the names differ.
+! @endnote
 !
 ! Returns:
 !   ans : `Monomial3D_` - the product monomial
@@ -656,10 +669,11 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Monomial3D/examples/Multiplication_test_1.F90)
+! - [test 2](|classes|Monomial3D/examples/Multiplication_test_2.F90)
 
 INTERFACE
-  MODULE ELEMENTAL FUNCTION func_Multiplication_obj_obj(obj1, obj2) &
-    & RESULT(ans)
+  MODULE IMPURE ELEMENTAL FUNCTION func_Multiplication_obj_obj( &
+    & obj1, obj2) RESULT(ans)
     CLASS(Monomial3D_), INTENT(IN) :: obj1
     !! first factor
     CLASS(Monomial3D_), INTENT(IN) :: obj2

@@ -131,13 +131,13 @@ IF (ALLOCATED(obj%x)) THEN
     IF (SOFTEQ(obj%coeff(ii), 0.0_DFP, tol)) THEN
       CYCLE
     ELSEIF (obj%coeff(ii) .GT. 0.0_DFP) THEN
-      ans = TRIM(ans)//"+"// &
-        & TOSTRING(obj%coeff(ii))// &
-        & TRIM(obj%x(ii)%GetDisplayString())
+      ans = TRIM(ans)//"+"//TOSTRING(obj%coeff(ii))
     ELSE
-      ans = TRIM(ans)// &
-        & TOSTRING(obj%coeff(ii))// &
-        & TRIM(obj%x(ii)%GetDisplayString())
+      ans = TRIM(ans)//TOSTRING(obj%coeff(ii))
+    END IF
+    ! The string of a constant monomial is "1"; do not append it to coeff
+    IF (ANY(obj%x(ii)%GetDegree() .NE. 0_I4B)) THEN
+      ans = TRIM(ans)//TRIM(obj%x(ii)%GetDisplayString())
     END IF
   END DO
     !!

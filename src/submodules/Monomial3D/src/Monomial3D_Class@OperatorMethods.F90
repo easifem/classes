@@ -21,7 +21,15 @@
 
 SUBMODULE(Monomial3D_Class) OperatorMethods
 USE BaseMethod
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Monomial3D_Class@OperatorMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -31,13 +39,25 @@ CONTAINS
 MODULE PROCEDURE func_Multiplication_obj_obj
   INTEGER( I4B ) :: n1, n2, n3
   TYPE( String ) :: varname( 3 )
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "func_Multiplication_obj_obj()"
+  TYPE(String) :: varname2(3)
+  LOGICAL(LGT) :: isok
+#endif
+  !!
+  varname = obj1%GetVarname()
+  !!
+#ifdef DEBUG_VER
+  varname2 = obj2%GetVarname()
+  isok = ALL(varname .EQ. varname2)
+  CALL AssertError1(isok, myName, &
+                    "variable names of obj1 and obj2 are different")
+#endif
   !!
   n1 = obj1%n1 + obj2%n1
   n2 = obj1%n2 + obj2%n2
   n3 = obj1%n3 + obj2%n3
   !!
-  varname = obj1%GetVarname()
-  !! fs
   CALL ans%Initiate( &
     & n1=n1, &
     & n2=n2, &
@@ -51,5 +71,7 @@ END PROCEDURE func_Multiplication_obj_obj
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE OperatorMethods
