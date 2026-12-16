@@ -276,14 +276,10 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Displays a Lagrange space
 !
-! Writes the data of the parent type first, such as the order.
+! Writes `msg` first, then the order of the space.
 ! If the space holds basis functions, it then writes their number.
 ! After that it writes each basis function as `N(i)=`.
-! For an empty space it writes the data of the parent type and stops.
-!
-! @note
-! The text in `msg` is not written at present.
-! @endnote
+! For an empty space it writes `msg` and the order, and stops.
 !
 ! Examples
 !
@@ -294,7 +290,7 @@ INTERFACE
     CLASS(LagrangeSpace3D_), INTENT(IN) :: obj
     !! the Lagrange space to display
     CHARACTER(LEN=*), INTENT(IN) :: msg
-    !! message for the output; it is not written at present
+    !! message to write before the data of the space
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number of the output
   END SUBROUTINE func_Display
