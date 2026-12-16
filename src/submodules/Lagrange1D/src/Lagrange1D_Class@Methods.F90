@@ -83,6 +83,8 @@ order = SIZE(x) - 1_I4B
 degree = Arange(0_I4B, order, 1_I4B)
 coeff = LagrangeCoeff(order=order, i=i, elemType=Line, xij=xij)
 obj = Polynomial1D(coeff=coeff, degree=degree, varname=varname)
+! Polynomial1D sets the name of its monomials only
+obj%varname = TRIM(varname)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -113,6 +115,8 @@ degree = Arange(0_I4B, order, 1_I4B)
 coeff = LagrangeCoeff_Line(order=order, i=i, v=v, &
                            isVandermonde=.TRUE.)
 obj = Polynomial1D(coeff=coeff, degree=degree, varname=varname)
+! Polynomial1D sets the name of its monomials only
+obj%varname = TRIM(varname)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -142,6 +146,8 @@ order = SIZE(v, 1) - 1_I4B
 degree = Arange(0_I4B, order, 1_I4B)
 coeff = LagrangeCoeff_Line(order=order, i=i, v=v, ipiv=ipiv)
 obj = Polynomial1D(coeff=coeff, degree=degree, varname=varname)
+! Polynomial1D sets the name of its monomials only
+obj%varname = TRIM(varname)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -175,6 +181,8 @@ coeff = LagrangeCoeff(order=order, elemType=Line, xij=xij)
 DO ii = 1, SIZE(x)
   obj(ii) = Polynomial1D(coeff=coeff(:, ii), degree=degree, &
                          varname=varname)
+  ! Polynomial1D sets the name of its monomials only
+  obj(ii)%varname = TRIM(varname)
 END DO
 
 #ifdef DEBUG_VER

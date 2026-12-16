@@ -140,6 +140,8 @@ ALLOCATE (obj%x(n))
 DO ii = 1, n
   obj%x(ii) = Polynomial1D(coeff=V(:, ii), degree=degree, &
                            varname=varname)
+  ! Polynomial1D sets the name of its monomials only
+  obj%x(ii)%varname = TRIM(varname)
 END DO
 
 IF (ALLOCATED(V)) DEALLOCATE (V)
