@@ -462,15 +462,11 @@ END INTERFACE
 !
 ! Returns the value of the polynomial at the point `(x, y, z)`.
 ! It sums the value of every term.
+! The value of a term is its coefficient times its monomial.
 ! If `obj` is not initiated, the result is zero.
 !
 ! The function is elemental, so the arguments can be arrays of the
 ! same shape.
-!
-! @bug
-! The sum does not multiply the value of each term by its coefficient.
-! The result is wrong when a coefficient is not 1.
-! @endbug
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the polynomial at `(x, y, z)`

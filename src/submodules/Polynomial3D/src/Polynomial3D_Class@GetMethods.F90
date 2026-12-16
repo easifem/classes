@@ -35,7 +35,7 @@ ans = 0.0_DFP
 IF (ALLOCATED(obj%x)) THEN
   DO ii = 1, SIZE(obj%x)
     temp = obj%x(ii)%Eval(x=x, y=y, z=z)
-    ans = ans + temp
+    ans = ans + obj%coeff(ii) * temp
   END DO
 END IF
 END PROCEDURE func_EvalScalar
