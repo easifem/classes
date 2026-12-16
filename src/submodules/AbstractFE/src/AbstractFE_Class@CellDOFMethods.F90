@@ -17,14 +17,12 @@
 SUBMODULE(AbstractFE_Class) CellDOFMethods
 USE BaseType, ONLY: TypeFEVariableOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: ToString, Display
-USE TomlUtility, ONLY: GetValue, GetValue_
-USE tomlf, ONLY: toml_get => get_value
-USE MassMatrix_Method, ONLY: MassMatrix_
+USE Display_Method, ONLY: ToString
 USE ForceVector_Method, ONLY: ForceVector_
-USE Lapack_Method, ONLY: GetLU, LUSolve, GetInvMat
 USE InputUtility, ONLY: Input
-USE Projection_Method, ONLY: GetL2ProjectionDOFValueFromQuadrature
+USE Lapack_Method, ONLY: GetLU
+USE Lapack_Method, ONLY: LUSolve
+USE MassMatrix_Method, ONLY: MassMatrix_
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: modName = "AbstractFE_Class@CellDOFMethods.F90"

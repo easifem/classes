@@ -15,14 +15,13 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractFE_Class) Methods
-USE BaseType, ONLY: TypeFEVariableOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: Display, ToString
+USE Display_Method, ONLY: Display
 USE GlobalData, ONLY: CHAR_LF
 USE InputUtility, ONLY: Input
 USE tomlf, ONLY: toml_get => get_value
 USE tomlf, ONLY: toml_serialize
-USE TomlUtility, ONLY: GetValue, GetValue_
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: modName = "AbstractFE_Class@Methods.F90"
