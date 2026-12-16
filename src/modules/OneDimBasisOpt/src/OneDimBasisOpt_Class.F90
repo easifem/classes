@@ -297,6 +297,8 @@ TYPE(OneDimBasisOpt_), PARAMETER :: TypeOneDimBasisOpt = OneDimBasisOpt_()
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|OneDimBasisOpt/examples/Initiate_test_2.F90)
+! - [test 3](|classes|OneDimBasisOpt/examples/Initiate_test_3.F90)
+!   with a second call on the same object
 !
 ! See also: [[obj_Deallocate]], [[obj_SetParam]]
 
@@ -372,13 +374,19 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Reset the object to its default state
 !
-! Resets the parameters of `obj` to their default values.
-! The quadrature options are reset too.
-! The flag `isInit` is not reset.
+! Resets every parameter of `obj` to its default value.
+! It resets the quadrature options too.
+! It also deallocates the work arrays, such as the interpolation points.
+!
+! Changes:
+!   - 2026-12-16: Reset `isInit`, `dofType`, `transformType` and
+!     `cellOrient`, and deallocate the work arrays
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/Deallocate_test_2.F90)
+!   with `dofType` and `transformType`
 !
 ! See also: [[obj_Copy]], [[obj_Initiate]]
 
@@ -397,17 +405,22 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Copy one OneDimBasisOpt object into another
 !
-! Copies the parameters of `obj2` into `obj`.
+! Copies every parameter of `obj2` into `obj`.
 ! It copies the quadrature options too.
 !
-! @note
-! The copy does not include `isInit`, `dofType`, `transformType`,
-! `cellOrient` and the work arrays.
-! @endnote
+! It also copies the work arrays, such as the interpolation points.
+! If a work array of `obj2` is not allocated, the routine deallocates
+! that array in `obj`.
+!
+! Changes:
+!   - 2026-12-16: Copy `isInit`, `dofType`, `transformType`,
+!     `cellOrient` and the work arrays
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/Copy_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/Copy_test_2.F90)
+!   with the interpolation points
 !
 ! See also: [[obj_Deallocate]]
 
