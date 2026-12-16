@@ -56,6 +56,10 @@ TYPE :: QuadratureOpt_
   LOGICAL(LGT) :: isNips = .FALSE.
   !! is number of integration points specified?
 
+  LOGICAL(LGT) :: isRefelemCoord = .FALSE.
+  !! is `refelemCoord` specified?
+  !! If not, the vertices follow from `refelemDomain`
+
   INTEGER(I4B) :: topoType = 0_I4B
   !! Element topology name
   !! Line, Triangle, Quadrangle, Tetrahedron, Hexahedron, Prism, Pyramid
@@ -396,6 +400,7 @@ END INTERFACE
 !
 ! The array `refelemCoord` can be smaller than 3 by 8.
 ! The routine then returns the rows and columns that fit.
+! It returns zeros if the caller never set the coordinates.
 !
 ! @note
 ! The vector arguments must have at least 3 entries.
@@ -636,17 +641,26 @@ END INTERFACE
 ! 2. Otherwise, the number of points is `nips(1)`.
 !
 ! The line ends are the first two columns of `refelemCoord`.
+! If `refelemCoord` was never set, they follow from `refelemDomain`:
+! `[0, 1]` for `"U"` and `[-1, 1]` for `"B"`.
 ! The routine uses `alpha(1)`, `beta(1)` and `lambda(1)` for the
 ! quadrature types that need them.
 !
 ! @note
+! `xidim` must be nonzero.
 ! `isOrder` and `isNips` must not both be true.
-! Debug builds report an error then.
+! Debug builds report an error otherwise.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Uses `refelemDomain` if `refelemCoord` was never set
+!   - 2026-12-16: Debug builds report an error if `xidim` is zero
 !
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Line_GetQuadraturePoints_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Line_GetQuadraturePoints_test_2.F90)
+!   without `refelemCoord`
 !
 ! See also: [[QuadratureOpt_:Triangle_GetQuadraturePoints]],
 ! [[QuadratureOpt_:Quadrangle_GetQuadraturePoints]]
@@ -678,7 +692,8 @@ END INTERFACE
 ! 2. Otherwise, the number of points is `nips(1)`.
 !
 ! The triangle vertices are the first three columns of `refelemCoord`.
-! The reference triangle is `refelemDomain`.
+! If `refelemCoord` was never set, they are the vertices of the reference
+! triangle `refelemDomain`.
 !
 ! @note
 ! `xidim` must be nonzero.
@@ -686,9 +701,14 @@ END INTERFACE
 ! Debug builds report an error otherwise.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Uses `refelemDomain` if `refelemCoord` was never set
+!
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Triangle_GetQuadraturePoints_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Triangle_GetQuadraturePoints_test_2.F90)
+!   without `refelemCoord`
 !
 ! See also: [[QuadratureOpt_:Line_GetQuadraturePoints]],
 ! [[QuadratureOpt_:Quadrangle_GetQuadraturePoints]]
@@ -721,7 +741,8 @@ END INTERFACE
 !
 ! The total number of points is the product of the two numbers.
 ! The quadrangle vertices are the first four columns of `refelemCoord`.
-! The reference quadrangle is `refelemDomain`.
+! If `refelemCoord` was never set, they are the vertices of the reference
+! quadrangle `refelemDomain`.
 !
 ! @note
 ! `xidim` must be nonzero.
@@ -729,9 +750,14 @@ END INTERFACE
 ! Debug builds report an error otherwise.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Uses `refelemDomain` if `refelemCoord` was never set
+!
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Quadrangle_GetQuadraturePoints_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Quadrangle_GetQuadraturePoints_test_2.F90)
+!   without `refelemCoord`
 !
 ! See also: [[QuadratureOpt_:Line_GetQuadraturePoints]],
 ! [[QuadratureOpt_:Triangle_GetQuadraturePoints]]
@@ -762,6 +788,7 @@ END INTERFACE
 !
 ! Face 1 is the first column of `refelemCoord`.
 ! Face 2 is the second column.
+! If `refelemCoord` was never set, the ends follow from `refelemDomain`.
 !
 ! @note
 ! `xidim` must be nonzero, and `localFaceNumber` must be 1 or 2.
@@ -770,6 +797,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-16: First implementation
+!   - 2026-12-16: Uses `refelemDomain` if `refelemCoord` was never set
 !
 ! Examples
 !
@@ -812,11 +840,17 @@ END INTERFACE
 ! 4. It maps them onto the edge `localFaceNumber` of the triangle.
 !    The result is in `quad`.
 !
+! The triangle vertices are the first three columns of `refelemCoord`.
+! If `refelemCoord` was never set, they follow from `refelemDomain`.
+!
 ! @note
 ! `xidim` must be nonzero.
 ! `isOrder` and `isNips` must not both be true.
 ! Debug builds report an error otherwise.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Uses `refelemDomain` if `refelemCoord` was never set
 !
 ! Examples
 !
@@ -860,11 +894,17 @@ END INTERFACE
 ! 4. It maps them onto the edge `localFaceNumber` of the quadrangle.
 !    The result is in `quad`.
 !
+! The quadrangle vertices are the first four columns of `refelemCoord`.
+! If `refelemCoord` was never set, they follow from `refelemDomain`.
+!
 ! @note
 ! `xidim` must be nonzero.
 ! `isOrder` and `isNips` must not both be true.
 ! Debug builds report an error otherwise.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Uses `refelemDomain` if `refelemCoord` was never set
 !
 ! Examples
 !
@@ -951,6 +991,13 @@ END INTERFACE
 ! It drops extra rows and columns.
 ! Other entries keep their values.
 ! If `refelemCoord` is absent, nothing changes.
+!
+! These coordinates take priority over `refelemDomain`.
+! A later change of `refelemDomain` does not move them.
+! To return to `refelemDomain`, call `Initiate` or `Deallocate`.
+!
+! Changes:
+!   - 2026-12-16: `refelemDomain` gives the vertices until the first call
 !
 ! Examples
 !

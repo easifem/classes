@@ -44,11 +44,42 @@ USE QuadrangleInterpolationUtility, ONLY: FacetConnectivity_Quadrangle
 
 USE ReallocateUtility, ONLY: Reallocate
 
+USE ReferenceElement_Method, ONLY: RefCoord_
+
 USE MappingUtility, ONLY: FromBiUnitLine2Segment_
 
 IMPLICIT NONE
 
 CONTAINS
+
+!----------------------------------------------------------------------------
+!                                                            GetVertexCoord
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Get the vertices of the element that holds the points
+!
+! Returns `refelemCoord` if the caller set it.
+! Otherwise returns the vertices of the reference element of type
+! `topoType` in the domain `refelemDomain`. Unused entries are zero.
+
+PURE FUNCTION GetVertexCoord(obj, topoType) RESULT(ans)
+  CLASS(QuadratureOpt_), INTENT(IN) :: obj
+  !! the quadrature options
+  INTEGER(I4B), INTENT(IN) :: topoType
+  !! topology of the element
+  REAL(DFP) :: ans(3, 8)
+  !! coordinates, one column per vertex
+
+  INTEGER(I4B) :: nrow, ncol
+
+  ans = obj%refelemCoord
+  IF (obj%isRefelemCoord) RETURN
+
+  CALL RefCoord_(elemType=topoType, refElem=obj%refelemDomain, ans=ans, &
+                 nrow=nrow, ncol=ncol)
+END FUNCTION GetVertexCoord
 
 !----------------------------------------------------------------------------
 !                                                                   GetParam
@@ -129,6 +160,7 @@ LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: nips(1), nrow, ncol
+REAL(DFP) :: xij(3, 8)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -150,12 +182,20 @@ ELSE
   nips(1) = obj%nips(1)
 END IF
 
+#ifdef DEBUG_VER
+isok = obj%xidim .NE. 0
+CALL AssertError1(isok, myName, &
+                  "obj%xidim is zero.")
+#endif
+
 nrow = obj%xidim + 1
 CALL Reallocate(quad%points, nrow, nips(1))
 
+xij = GetVertexCoord(obj, TypeElemNameOpt%line)
+
 CALL QuadraturePoint_Line_( &
   nips=nips, quadType=obj%quadratureType(1), layout="INCREASING", &
-  xij=obj%refelemCoord(1:obj%xidim, 1:2), alpha=obj%alpha(1), &
+  xij=xij(1:obj%xidim, 1:2), alpha=obj%alpha(1), &
   beta=obj%beta(1), lambda=obj%lambda(1), ans=quad%points, &
   nrow=nrow, ncol=ncol)
 
@@ -178,6 +218,7 @@ LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: nrow
+REAL(DFP) :: xij(3, 8)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -201,7 +242,8 @@ quad%txi = obj%xidim
 facetQuad%txi = 1
 
 ! The facet is an end point of the line, so the rule has one point
-quad%points(1:obj%xidim, 1) = obj%refelemCoord(1:obj%xidim, localFaceNumber)
+xij = GetVertexCoord(obj, TypeElemNameOpt%line)
+quad%points(1:obj%xidim, 1) = xij(1:obj%xidim, localFaceNumber)
 quad%points(nrow, 1) = 1.0_DFP
 
 facetQuad%points(1, 1) = 0.0_DFP
@@ -224,6 +266,7 @@ LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: nips(1), nrow, ncol
+REAL(DFP) :: xij(3, 8)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -254,11 +297,12 @@ CALL AssertError1(isok, myName, &
 nrow = obj%xidim + 1
 CALL Reallocate(quad%points, nrow, nips(1))
 
+xij = GetVertexCoord(obj, TypeElemNameOpt%triangle)
+
 ! nips, quadType, refTriangle, xij, ans, nrow, ncol
 CALL QuadraturePoint_Triangle_( &
   nips=nips, quadType=obj%quadratureType(1), refTriangle=obj%refelemDomain, &
-  xij=obj%refelemCoord(1:obj%xidim, 1:3), ans=quad%points, nrow=nrow, &
-  ncol=ncol)
+  xij=xij(1:obj%xidim, 1:3), ans=quad%points, nrow=nrow, ncol=ncol)
 
 quad%txi = obj%xidim
 
@@ -279,7 +323,7 @@ LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: nips(1), nrow, ncol, faceCon(2, 3)
-REAL(DFP) :: x1(3), x2(3)
+REAL(DFP) :: x1(3), x2(3), xij(3, 8)
 REAL(DFP), PARAMETER :: reflineCoord(1, 2) = &
                         RESHAPE([-1.0_DFP, 1.0_DFP], [1, 2])
 
@@ -320,9 +364,10 @@ CALL QuadraturePoint_Line_( &
   xij=reflineCoord, alpha=obj%alpha(1), beta=obj%beta(1), &
   lambda=obj%lambda(1), ans=facetQuad%points, nrow=nrow, ncol=ncol)
 
+xij = GetVertexCoord(obj, TypeElemNameOpt%triangle)
 facecon(1:2, 1:3) = FacetConnectivity_Triangle()
-x1(1:obj%xidim) = obj%refelemCoord(1:obj%xidim, facecon(1, localFaceNumber))
-x2(1:obj%xidim) = obj%refelemCoord(1:obj%xidim, facecon(2, localFaceNumber))
+x1(1:obj%xidim) = xij(1:obj%xidim, facecon(1, localFaceNumber))
+x2(1:obj%xidim) = xij(1:obj%xidim, facecon(2, localFaceNumber))
 
 ! Map quadrature points from[-1, 1] to the face of quadrangle
 CALL FromBiUnitLine2Segment_( &
@@ -352,7 +397,7 @@ LOGICAL(LGT) :: isok
 REAL(DFP), PARAMETER :: reflineCoord(1, 2) = &
                         RESHAPE([-1.0_DFP, 1.0_DFP], [1, 2])
 INTEGER(I4B) :: nips(1), nrow, ncol, faceCon(2, 4)
-REAL(DFP) :: x1(3), x2(3)
+REAL(DFP) :: x1(3), x2(3), xij(3, 8)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -391,9 +436,10 @@ CALL QuadraturePoint_Line_( &
   xij=reflineCoord, alpha=obj%alpha(1), beta=obj%beta(1), &
   lambda=obj%lambda(1), ans=facetQuad%points, nrow=nrow, ncol=ncol)
 
+xij = GetVertexCoord(obj, TypeElemNameOpt%quadrangle)
 facecon(1:2, 1:4) = FacetConnectivity_Quadrangle()
-x1(1:obj%xidim) = obj%refelemCoord(1:obj%xidim, facecon(1, localFaceNumber))
-x2(1:obj%xidim) = obj%refelemCoord(1:obj%xidim, facecon(2, localFaceNumber))
+x1(1:obj%xidim) = xij(1:obj%xidim, facecon(1, localFaceNumber))
+x2(1:obj%xidim) = xij(1:obj%xidim, facecon(2, localFaceNumber))
 
 ! Map quadrature points from[-1, 1] to the face of quadrangle
 CALL FromBiUnitLine2Segment_( &
@@ -421,6 +467,7 @@ LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: nips(2), nrow, ncol
+REAL(DFP) :: xij(3, 8)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -452,12 +499,14 @@ CALL AssertError1(isok, myName, &
 nrow = obj%xidim + 1
 CALL Reallocate(quad%points, nrow, nips(1) * nips(2))
 
+xij = GetVertexCoord(obj, TypeElemNameOpt%quadrangle)
+
 ! nipsx, nipsy, quadType1, quadType2, refQuadrangle, xij, alpha1, beta1, &
 ! lambda1, alpha2, beta2, lambda2, ans, nrow, ncol)
 CALL QuadraturePoint_Quadrangle_( &
   nipsx=nips(1:1), nipsy=nips(2:2), quadType1=obj%quadratureType(1), &
   quadType2=obj%quadratureType(2), refQuadrangle=obj%refelemDomain, &
-  xij=obj%refelemCoord(1:obj%xidim, 1:4), alpha1=obj%alpha(1), &
+  xij=xij(1:obj%xidim, 1:4), alpha1=obj%alpha(1), &
   beta1=obj%beta(1), lambda1=obj%lambda(1), alpha2=obj%alpha(2), &
   beta2=obj%beta(2), lambda2=obj%lambda(2), ans=quad%points, &
   nrow=nrow, ncol=ncol)

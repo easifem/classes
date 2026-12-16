@@ -52,6 +52,7 @@ obj%isInit = obj2%isInit
 obj%isHomogeneous = obj2%isHomogeneous
 obj%isOrder = obj2%isOrder
 obj%isNips = obj2%isNips
+obj%isRefelemCoord = obj2%isRefelemCoord
 obj%topoType = obj2%topoType
 obj%nsd = obj2%nsd
 obj%xidim = obj2%xidim

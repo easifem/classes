@@ -92,6 +92,7 @@ DO ii = 1, 3
                unitNo=unitNo)
 END DO
 
+CALL Display(obj%isRefelemCoord, "isRefelemCoord: ", unitNo=unitNo)
 CALL Display(obj%refelemCoord, "refelemCoord: ", unitNo=unitNo)
 
 CALL Display(obj%refelemDomain, "refelemDomain: ", unitNo=unitNo)

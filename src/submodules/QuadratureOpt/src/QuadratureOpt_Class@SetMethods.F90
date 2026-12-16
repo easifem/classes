@@ -117,6 +117,7 @@ s = SHAPE(refelemCoord)
 nrow = MIN(s(1), 3)
 ncol = MIN(s(2), 8)
 obj%refelemCoord(1:nrow, 1:ncol) = refelemCoord(1:nrow, 1:ncol)
+obj%isRefelemCoord = .TRUE.
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
