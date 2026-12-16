@@ -16,10 +16,18 @@
 !
 
 MODULE Polynomial1D_Class
+USE AbstractFunction_Class, ONLY: AbstractFunction1D_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: INT16
+USE GlobalData, ONLY: INT32
+USE GlobalData, ONLY: INT64
+USE GlobalData, ONLY: INT8
+USE GlobalData, ONLY: REAL32
+USE GlobalData, ONLY: REAL64
+USE Monomial1D_Class, ONLY: Monomial1D
+USE Monomial1D_Class, ONLY: Monomial1D_
 USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractFunction_Class
-USE Monomial1D_Class
 IMPLICIT NONE
 PRIVATE
 
@@ -614,9 +622,12 @@ END INTERFACE
 ! summary: Returns the polynomial as a printable string
 !
 ! Writes each term as its coefficient followed by its monomial.
-! Positive coefficients get a leading `+`.
+! A `+` separates a positive coefficient from the term before it.
 ! The string omits terms with a zero coefficient.
 ! If `obj` has no terms, the string is empty.
+!
+! Changes:
+!   - 2026-12-16: The string no longer starts with `+`
 !
 ! Returns:
 !   ans : String - the printable form of `obj`
@@ -624,6 +635,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Polynomial1D/examples/GetDisplayString_test_1.F90)
+! - [test 2](|classes|Polynomial1D/examples/GetDisplayString_test_2.F90)
 !
 ! See also: [[func_Display]], [[func_GetStringForUID]]
 

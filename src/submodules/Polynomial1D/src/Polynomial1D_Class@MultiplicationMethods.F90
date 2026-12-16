@@ -19,8 +19,10 @@
 !
 !----------------------------------------------------------------------------
 
+! The procedures of this submodule are pure, so they cannot raise the
+! [START] and [END] debug messages.
+
 SUBMODULE(Polynomial1D_Class) MultiplicationMethods
-USE BaseMethod
 IMPLICIT NONE
 CONTAINS
 

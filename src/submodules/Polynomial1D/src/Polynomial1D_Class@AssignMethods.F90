@@ -15,6 +15,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
+! The procedures of this submodule are pure, so they cannot raise the
+! [START] and [END] debug messages.
+
 SUBMODULE(Polynomial1D_Class) AssignMethods
 IMPLICIT NONE
 CONTAINS
