@@ -44,15 +44,15 @@ BLOCK
   DEALLOCATE (obj)
 END BLOCK
 
-! Test 2: orthonormal scaling of the recurrence, which starts from P0 = 1
-! P1 = sqrt(3) x, P2 = sqrt(5) (3x^2 - 1)/2
-! P1' = sqrt(3), P2' = 3 sqrt(5) x
+! Test 2: orthonormal Legendre
+! P1 = sqrt(3/2) x, P2 = sqrt(5/2) (3x^2 - 1)/2
+! P1' = sqrt(3/2), P2' = 3 sqrt(5/2) x
 BLOCK
   CLASS(Jacobi1D_), POINTER :: obj
   REAL(DFP) :: coeff(0:n, 2), scale(0:n, 2), ans(n + 1), s3, s5
 
-  s3 = SQRT(3.0_DFP)
-  s5 = SQRT(5.0_DFP)
+  s3 = SQRT(1.5_DFP)
+  s5 = SQRT(2.5_DFP)
 
   obj => Jacobi1D_Pointer(varname="x", n=n, alpha=0.0_DFP, &
                           beta=0.0_DFP, isOrthonormal=math%yes)

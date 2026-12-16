@@ -72,6 +72,8 @@ TYPE, EXTENDS(AbstractOrthopol1D_) :: Jacobi1D_
     !! First Jacobi parameter, `alpha + 1 > 0`
   REAL(DFP) :: beta = 0.0_DFP
     !! Second Jacobi parameter, `beta + 1 > 0`
+  REAL(DFP) :: valP0 = 1.0_DFP
+    !! Value of the polynomial of order 0, not 1 if orthonormal
 CONTAINS
   !!
   !! @ConstructorMethods
@@ -86,6 +88,8 @@ CONTAINS
   !! Get string for creating UID
   PROCEDURE, PUBLIC, PASS(obj) :: Weight => Orthopol_Weight
   !! Weight of orthogonal polynomials
+  PROCEDURE, PUBLIC, PASS(obj) :: P0 => Orthopol_P0
+  !! Evaluate the polynomial of order 0
   PROCEDURE, PUBLIC, PASS(obj) :: GetRecurrenceCoeff => &
     & Orthopol_GetRecurrenceCoeff
   !! Get the recurrence coefficients
@@ -143,11 +147,17 @@ PUBLIC :: Jacobi1DPointer_
 ! `DEALLOCATE` the pointer when you no longer need it.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Fixed the norm of orthonormal polynomials. The
+!     polynomial of order 0 is no longer 1 for them
+!
 ! Examples
 !
 ! - [test 1](|classes|Jacobi1D/examples/Jacobi1D_Pointer_test_1.F90)
 ! - [test 2](|classes|Jacobi1D/examples/Jacobi1D_Pointer_test_2.F90)
 !   with a Legendre polynomial
+! - [test 3](|classes|Jacobi1D/examples/Jacobi1D_Pointer_test_3.F90)
+!   with orthonormal polynomials
 !
 ! See also: [[Jacobi1D_]]
 
@@ -256,6 +266,42 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                             P0@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Evaluates the polynomial of order 0 at `x`
+!
+! The recurrence starts from this value. It is the same for every `x`.
+! The value is 1, unless the constructor got `isOrthonormal=.TRUE.`.
+! An orthonormal polynomial of order 0 has the value below.
+!
+! Returns:
+!   ans : REAL(DFP) - value of the polynomial of order 0
+!
+! Formula:
+!   $$ p_0 = \left( \int_{-1}^{1} (1-x)^{\alpha} (1+x)^{\beta} dx
+!   \right)^{-1/2} $$
+!
+! Examples
+!
+! - [test 1](|classes|Jacobi1D/examples/Jacobi1D_Pointer_test_3.F90)
+!
+! See also: [[Jacobi1D_Pointer1]]
+
+INTERFACE
+  MODULE ELEMENTAL FUNCTION Orthopol_P0(obj, x) RESULT(ans)
+    CLASS(Jacobi1D_), INTENT(IN) :: obj
+    !! the Jacobi polynomial
+    REAL(DFP), INTENT(IN) :: x
+    !! point of evaluation
+    REAL(DFP) :: ans
+    !! value of the polynomial of order 0
+  END FUNCTION Orthopol_P0
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                               GetRecurrenceCoeff@GetMethod
 !----------------------------------------------------------------------------
 
@@ -306,6 +352,12 @@ END INTERFACE
 ! 3. Otherwise, the scale gives the standard Jacobi polynomial.
 !
 ! If `n` is less than 1, the routine does not set `coeff` and `scale`.
+!
+! @note
+! The orthonormal scale needs the orthonormal polynomial of order 0 as
+! start value. To get it from `P0`, pass `isOrthonormal=.TRUE.` to the
+! constructor too.
+! @endnote
 !
 ! Changes:
 !   - 2026-12-16: Fixed a write out of bounds for `n = 0`
