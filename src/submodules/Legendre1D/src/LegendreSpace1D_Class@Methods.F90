@@ -143,7 +143,12 @@ MODULE PROCEDURE Orthopol_EvalAll1
 ans = LegendreEvalAll(n=n, x=x)
 END PROCEDURE Orthopol_EvalAll1
 
+!----------------------------------------------------------------------------
+!                                                                     EvalAll
+!----------------------------------------------------------------------------
+
 MODULE PROCEDURE Orthopol_EvalAll2
+ans = LegendreEvalAll(n=n, x=x)
 END PROCEDURE Orthopol_EvalAll2
 
 !----------------------------------------------------------------------------
