@@ -2412,15 +2412,17 @@ END INTERFACE
 ! beyond the dimension of the cell are zero.
 !
 ! For a vector function, `icompo` selects the component. The default is 1.
+! It must not exceed the number of values that `func` returns.
 !
-! @note
-! A vector function may return at most 10 values.
-! @endnote
+! Changes:
+!   - 2026-12-17: Removed the limit of 10 values for a vector function
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractFE/examples/GetVertexDOFValue_test_1.F90)
 ! - [test 2](|classes|AbstractFE/examples/GetVertexDOFValue_test_2.F90)
+! - [test 3](|classes|AbstractFE/examples/GetVertexDOFValue_test_3.F90)
+!   with a vector function of 12 components
 !
 ! See also: [[obj_GetDOFValueFromSTFunc]]
 
@@ -2466,10 +2468,16 @@ END INTERFACE
 ! 4. Stores the result in `ans(offset+1:offset+tsize)`.
 !
 ! For a vector function, `icompo` selects the component. The default is 1.
+! It must not exceed the number of values that `func` returns.
+!
+! Changes:
+!   - 2026-12-17: Removed the limit of 10 values for a vector function
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractFE/examples/GetInCellDOFValue_test_1.F90)
+! - [test 2](|classes|AbstractFE/examples/GetInCellDOFValue_test_2.F90)
+!   with a vector function of 12 components
 ! - [test 2](|classes|AbstractFE/examples/GetDOFValue_test_2.F90)
 !   as the last step of `GetDOFValue`
 !

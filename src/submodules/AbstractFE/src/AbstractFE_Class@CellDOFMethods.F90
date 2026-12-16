@@ -206,9 +206,9 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetVertexDOFValueFromSTFunc()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B), PARAMETER :: temp_ans_size = 10
 INTEGER(I4B) :: ii, nsd, returnType, icompo0, tReturns, tArgs
-REAL(DFP) :: args(4), temp_ans(temp_ans_size)
+REAL(DFP) :: args(4)
+REAL(DFP), ALLOCATABLE :: temp_ans(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -256,6 +256,8 @@ CASE (TypeFEVariableOpt%vector)
                     //ToString(icompo0)//" values")
 #endif
 
+  ALLOCATE (temp_ans(tReturns))
+
   DO ii = 1, tsize
     args(1:nsd) = xij(1:nsd, ii)
     CALL func%Get_(args=args, val=temp_ans, tsize=tReturns)
@@ -287,7 +289,8 @@ INTEGER(I4B) :: mysize
 #endif
 
 INTEGER(I4B) :: ii, nips, nsd, returnType, icompo0, tReturns
-REAL(DFP) :: args(4), ainterpol, temp_ans(10)
+REAL(DFP) :: args(4), ainterpol
+REAL(DFP), ALLOCATABLE :: temp_ans(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -325,6 +328,16 @@ CASE (TypeFEVariableOpt%scalar)
 CASE (TypeFEVariableOpt%vector)
   icompo0 = Input(default=1_I4B, option=icompo)
   tReturns = func%GetNumReturns()
+
+#ifdef DEBUG_VER
+  isok = tReturns .GE. icompo0
+  CALL AssertError1(isok, myName, &
+                    "The user function must return at least "// &
+                    ToString(icompo0)//" values")
+#endif
+
+  ALLOCATE (temp_ans(tReturns))
+
   DO ii = 1, nips
     args(1:nsd) = cellElemsd%coord(1:nsd, ii)
     CALL func%Get_(args=args, val=temp_ans, tsize=tReturns)
