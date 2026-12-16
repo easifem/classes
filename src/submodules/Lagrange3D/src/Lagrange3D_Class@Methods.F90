@@ -166,6 +166,7 @@ END PROCEDURE func_Lagrange3D3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Lagrange3D4
+ALLOCATE (ans(SIZE(xij, 2)))
 CALL Initiate4( &
   & obj=ans, &
   & xij=xij, &

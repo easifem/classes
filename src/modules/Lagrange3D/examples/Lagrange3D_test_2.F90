@@ -5,10 +5,6 @@
 ! Lagrange3D(xij, order, varname1, varname2, varname3, elemType)
 ! returns one Lagrange polynomial per point. Entry i is 1 at point i
 ! and 0 at the other points. The polynomials sum to 1 everywhere.
-!
-! Known bug: func_Lagrange3D4 does not allocate its ALLOCATABLE result
-! before it fills it, so this test is expected to crash until that is
-! fixed.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
