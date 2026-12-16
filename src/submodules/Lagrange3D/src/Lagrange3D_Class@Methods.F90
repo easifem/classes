@@ -264,7 +264,8 @@ CALL ans%Initiate2( &
   & varname1=varname1, &
   & varname2=varname2, &
   & varname3=varname3, &
-  & elemType=elemType)
+  & elemType=elemType, &
+  & isVandermonde=.TRUE.)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -384,7 +385,8 @@ CALL ans%Initiate2( &
   & varname1=varname1, &
   & varname2=varname2, &
   & varname3=varname3, &
-  & elemType=elemType)
+  & elemType=elemType, &
+  & isVandermonde=.TRUE.)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

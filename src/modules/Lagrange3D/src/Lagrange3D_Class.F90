@@ -37,15 +37,23 @@ PRIVATE
 !
 ! The type adds no components. It stores its coefficients, degrees and
 ! variable names in the components of `Polynomial3D_`.
-! Use `Initiate1`, `Initiate2` or `Initiate3` to build a polynomial.
-! They differ in the data that defines the interpolation points.
+! Use `Initiate` to build a polynomial from the points, the Vandermonde
+! matrix or its LU decomposition.
 ! The function `Lagrange3D` returns a polynomial directly.
 !
-! @warning
-! Do not use `Initiate` to build a Lagrange polynomial. The type inherits
-! it from `Polynomial3D_`. It takes coefficients and degrees, not
-! interpolation points.
-! @endwarning
+! @note
+! `Initiate` of `Polynomial3D_` is available too. It takes coefficients
+! and degrees, and it does not build a Lagrange polynomial.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: the generic `Initiate` includes `Initiate1`, `Initiate2`
+!     and `Initiate3`
+!   - 2026-12-16: `Initiate2` takes `isVandermonde`
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/Initiate_test_4.F90)
 !
 ! See also: [[Polynomial3D_]], [[Lagrange3D_:Initiate1]]
 
@@ -57,6 +65,8 @@ CONTAINS
   !! Initiate from the Vandermonde matrix
   PROCEDURE, PASS(obj) :: Initiate3 => obj_Initiate3
   !! Initiate from the LU decomposition of the Vandermonde matrix
+  GENERIC, PUBLIC :: Initiate => Initiate1, Initiate2, Initiate3
+  !! Initiate a Lagrange polynomial
   FINAL :: obj_Final
   !! Finalizer
 END TYPE Lagrange3D_
@@ -170,7 +180,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate2(obj, i, v, order, varname1, varname2, &
-    & varname3, elemType)
+    & varname3, elemType, isVandermonde)
     CLASS(Lagrange3D_), INTENT(INOUT) :: obj
     !! the polynomial to set
     INTEGER(I4B), INTENT(IN) :: i
@@ -188,6 +198,9 @@ INTERFACE
     !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, for example `Tetrahedron` or `Hexahedron`
+    LOGICAL(LGT), INTENT(IN) :: isVandermonde
+    !! has no effect on the result, it tells this routine from
+    !! `Initiate1` in the generic `Initiate`
   END SUBROUTINE obj_Initiate2
 END INTERFACE
 

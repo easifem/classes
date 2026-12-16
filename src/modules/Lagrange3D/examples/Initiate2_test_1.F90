@@ -2,10 +2,11 @@
 ! date: 2026-12-13
 ! summary: Initiate a 3D Lagrange polynomial from a Vandermonde matrix
 !
-! obj%Initiate2(i, v, order, varname1, varname2, varname3, elemType)
-! sets obj to the i-th Lagrange polynomial. v is the Vandermonde matrix
-! of the points, for example from LagrangeVandermonde. The result
-! equals the polynomial made by Initiate1 from the points.
+! obj%Initiate2(i, v, order, varname1, varname2, varname3, elemType,
+! isVandermonde) sets obj to the i-th Lagrange polynomial. v is the
+! Vandermonde matrix of the points, for example from
+! LagrangeVandermonde. The result equals the polynomial made by
+! Initiate1 from the points.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -39,7 +40,8 @@ BLOCK
   isok = .TRUE.
   DO ii = 1, 4
     CALL obj%Initiate2(i=ii, v=v, order=1_I4B, varname1="x", &
-                       varname2="y", varname3="z", elemType=Tetrahedron)
+                       varname2="y", varname3="z", elemType=Tetrahedron, &
+                       isVandermonde=.TRUE.)
     DO jj = 1, 4
       val = obj%EvalScalar(xij(1, jj), xij(2, jj), xij(3, jj))
       IF (ii .EQ. jj) THEN
@@ -57,7 +59,8 @@ BLOCK
   TYPE(Lagrange3D_) :: ref
 
   CALL obj%Initiate2(i=1_I4B, v=v, order=1_I4B, varname1="x", &
-                     varname2="y", varname3="z", elemType=Tetrahedron)
+                     varname2="y", varname3="z", elemType=Tetrahedron, &
+                     isVandermonde=.TRUE.)
   CALL ref%Initiate1(i=1_I4B, xij=xij, order=1_I4B, varname1="x", &
                      varname2="y", varname3="z", elemType=Tetrahedron)
   CALL OK(ALL(ABS(obj%GetCoeff() - ref%GetCoeff()) .LT. tol), &

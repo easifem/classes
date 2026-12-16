@@ -38,17 +38,19 @@ PRIVATE
 ! The `i`th polynomial is 1 at the `i`th interpolation point and 0 at
 ! the other points.
 !
-! Call `Initiate1`, `Initiate2` or `Initiate3` to build the polynomial in
-! place. The function `Lagrange2D` returns a new polynomial instead. All
-! other methods come from `Polynomial2D_`.
+! Call `Initiate` to build the polynomial in place from the points, the
+! Vandermonde matrix or its LU decomposition. The function `Lagrange2D`
+! returns a new polynomial instead. All other methods come from
+! `Polynomial2D_`.
 !
 ! @note
-! `Initiate` comes from `Polynomial2D_`. It takes coefficients and
-! degrees, and it does not build a Lagrange polynomial.
+! `Initiate` of `Polynomial2D_` is available too. It takes coefficients
+! and degrees, and it does not build a Lagrange polynomial.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-16: `Initiate1`, `Initiate2` and `Initiate3` are public
+!   - 2026-12-16: the generic `Initiate` includes these three routines
 !
 ! Examples
 !
@@ -58,6 +60,8 @@ PRIVATE
 !   `Initiate2`
 ! - [test 3](|classes|Lagrange2D/examples/Initiate3_test_1.F90)
 !   `Initiate3`
+! - [test 4](|classes|Lagrange2D/examples/Initiate_test_4.F90)
+!   the generic `Initiate`
 !
 ! See also: [[Polynomial2D_]], [[Lagrange2D]]
 
@@ -70,6 +74,8 @@ CONTAINS
   !! Initiate from the Vandermonde matrix
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate3 => obj_Initiate3
   !! Initiate from the LU decomposition of the Vandermonde matrix
+  GENERIC, PUBLIC :: Initiate => Initiate1, Initiate2, Initiate3
+  !! Initiate a Lagrange polynomial
   FINAL :: obj_Final
   !! Finalizer, it deallocates the object
 END TYPE Lagrange2D_

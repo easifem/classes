@@ -50,6 +50,9 @@ PRIVATE
 !
 ! - [test 1](|classes|Polynomial3D/examples/Polynomial3D_test_1.F90)
 !
+! Changes:
+!   - 2026-12-16: `Initiate` is a generic name
+!
 ! See also: [[Polynomial3D_:Initiate]], [[Polynomial3D_:GetDegree]]
 
 TYPE, EXTENDS(AbstractFunction3D_) :: Polynomial3D_
@@ -64,7 +67,10 @@ CONTAINS
     !!
     !! @ConstructorMethods
     !!
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => func_Initiate
+  PROCEDURE, PUBLIC, PASS(obj) :: InitiateFromCoeff => func_Initiate
+    !! Build the polynomial from coefficients and degrees
+  GENERIC, PUBLIC :: Initiate => InitiateFromCoeff
+    !! Build the polynomial, child types add their own routines
   PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => func_Deallocate
   FINAL :: func_Final
     !!
