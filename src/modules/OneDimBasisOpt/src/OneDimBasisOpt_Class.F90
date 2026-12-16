@@ -293,12 +293,24 @@ TYPE(OneDimBasisOpt_), PARAMETER :: TypeOneDimBasisOpt = OneDimBasisOpt_()
 ! It still reads `quadratureAlpha`, `quadratureBeta` and
 ! `quadratureLambda`.
 !
+! @note
+! Give a Gauss type in `ipType` when `isSpectral` is true.
+! The default `Equidistance` has no quadrature rule.
+! [[obj_GetQuadraturePoints]] then stops the program.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: If `isSpectral` is true and `ipType` is absent, the
+!     quadrature type is the default `ipType`
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|OneDimBasisOpt/examples/Initiate_test_2.F90)
 ! - [test 3](|classes|OneDimBasisOpt/examples/Initiate_test_3.F90)
 !   with a second call on the same object
+! - [test 4](|classes|OneDimBasisOpt/examples/Initiate_test_4.F90)
+!   with `isSpectral` and no `ipType`
 !
 ! See also: [[obj_Deallocate]], [[obj_SetParam]]
 

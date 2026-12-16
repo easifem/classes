@@ -69,8 +69,9 @@ obj%refelemCoord(1:1, 1:2) = RefCoord_Line(obj%refelemDomain)
 
 IF (obj%isSpectral .AND. (obj%baseInterpolation .EQ. "LAGR")) THEN
 
+  ! Use obj%ipType, because the argument ipType can be absent
   CALL obj%quadOpt%Initiate( &
-    quadratureType=ipType, nips=obj%tdof, &
+    quadratureType=obj%ipType, nips=obj%tdof, &
     alpha=quadratureAlpha, beta=quadratureBeta, &
     lambda=quadratureLambda, isOrder=math%no, &
     isNips=math%yes, refelemCoord=obj%refelemCoord, &
