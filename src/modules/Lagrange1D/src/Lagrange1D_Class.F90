@@ -16,8 +16,9 @@
 !
 
 MODULE Lagrange1D_Class
-USE GlobalData
-USE Polynomial1D_Class
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE Polynomial1D_Class, ONLY: Polynomial1D_
 IMPLICIT NONE
 PRIVATE
 
@@ -51,16 +52,16 @@ TYPE, EXTENDS(Polynomial1D_) :: Lagrange1D_
   PRIVATE
 CONTAINS
   PRIVATE
-  PROCEDURE, PASS(obj) :: Initiate1
+  PROCEDURE, PASS(obj) :: Initiate1 => obj_Initiate1
   !! Initiate the i-th polynomial from the points
-  PROCEDURE, PASS(obj) :: Initiate2
+  PROCEDURE, PASS(obj) :: Initiate2 => obj_Initiate2
   !! Initiate the i-th polynomial from a Vandermonde matrix
-  PROCEDURE, PASS(obj) :: Initiate3
+  PROCEDURE, PASS(obj) :: Initiate3 => obj_Initiate3
   !! Initiate the i-th polynomial from the LU factors of a
   !! Vandermonde matrix
   GENERIC, PUBLIC :: Initiate => Initiate1, Initiate2, Initiate3
   !! Initiate a Lagrange polynomial
-  FINAL :: func_Final
+  FINAL :: obj_Final
   !! Finalizer
 END TYPE Lagrange1D_
 
@@ -96,10 +97,10 @@ PUBLIC :: Lagrange1DPointer_
 ! of scope. It frees the memory held by `obj`.
 
 INTERFACE
-  MODULE SUBROUTINE func_final(obj)
+  MODULE SUBROUTINE obj_Final(obj)
     TYPE(Lagrange1D_), INTENT(INOUT) :: obj
     !! the polynomial to finalize
-  END SUBROUTINE func_final
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -124,7 +125,7 @@ END INTERFACE
 ! See also: [[Lagrange1D_:Initiate2]], [[Lagrange1D_:Initiate3]]
 
 INTERFACE
-  MODULE SUBROUTINE Initiate1(obj, i, x, varname)
+  MODULE SUBROUTINE obj_Initiate1(obj, i, x, varname)
     CLASS(Lagrange1D_), INTENT(INOUT) :: obj
     !! the Lagrange polynomial
     INTEGER(I4B), INTENT(IN) :: i
@@ -133,7 +134,7 @@ INTERFACE
     !! interpolation points, order = SIZE(x) - 1
     CHARACTER(*), INTENT(IN) :: varname
     !! name of the variable of the polynomial, for example "x"
-  END SUBROUTINE Initiate1
+  END SUBROUTINE obj_Initiate1
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -158,7 +159,7 @@ END INTERFACE
 ! See also: [[Lagrange1D_:Initiate1]], [[Lagrange1D_:Initiate3]]
 
 INTERFACE
-  MODULE SUBROUTINE Initiate2(obj, i, v, varname)
+  MODULE SUBROUTINE obj_Initiate2(obj, i, v, varname)
     CLASS(Lagrange1D_), INTENT(INOUT) :: obj
     !! the Lagrange polynomial
     INTEGER(I4B), INTENT(IN) :: i
@@ -167,7 +168,7 @@ INTERFACE
     !! Vandermonde matrix of the interpolation points, square
     CHARACTER(*), INTENT(IN) :: varname
     !! name of the variable of the polynomial, for example "x"
-  END SUBROUTINE Initiate2
+  END SUBROUTINE obj_Initiate2
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -198,7 +199,7 @@ END INTERFACE
 ! See also: [[Lagrange1D_:Initiate1]], [[Lagrange1D_:Initiate2]]
 
 INTERFACE
-  MODULE SUBROUTINE Initiate3(obj, i, v, ipiv, varname)
+  MODULE SUBROUTINE obj_Initiate3(obj, i, v, ipiv, varname)
     CLASS(Lagrange1D_), INTENT(INOUT) :: obj
     !! the Lagrange polynomial
     INTEGER(I4B), INTENT(IN) :: i
@@ -209,7 +210,7 @@ INTERFACE
     !! pivot indices of the LU decomposition, SIZE(ipiv) = SIZE(v, 1)
     CHARACTER(*), INTENT(IN) :: varname
     !! name of the variable of the polynomial, for example "x"
-  END SUBROUTINE Initiate3
+  END SUBROUTINE obj_Initiate3
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -224,7 +225,7 @@ END INTERFACE
 ! is 1 at `x(i)` and 0 at every other point. The order is `SIZE(x) - 1`.
 !
 ! This routine is not a type-bound procedure. The function
-! [[func_Lagrange1D4]] calls it.
+! [[obj_Lagrange1D4]] calls it.
 !
 ! @note
 ! `obj` must have `SIZE(x)` entries.
@@ -238,14 +239,14 @@ END INTERFACE
 ! See also: [[Lagrange1D_:Initiate1]]
 
 INTERFACE
-  MODULE SUBROUTINE Initiate4(obj, x, varname)
+  MODULE SUBROUTINE obj_Initiate4(obj, x, varname)
     CLASS(Lagrange1D_), INTENT(OUT) :: obj(:)
     !! the Lagrange polynomials, SIZE(obj) = SIZE(x)
     REAL(DFP), INTENT(IN) :: x(:)
     !! interpolation points, order = SIZE(x) - 1
     CHARACTER(*), INTENT(IN) :: varname
     !! name of the variable of the polynomials, for example "x"
-  END SUBROUTINE Initiate4
+  END SUBROUTINE obj_Initiate4
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -278,7 +279,7 @@ END INTERFACE
 ! See also: [[Lagrange1D_:Initiate1]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange1D1(i, x, order, varname) RESULT(ans)
+  MODULE FUNCTION obj_Lagrange1D1(i, x, order, varname) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the Lagrange polynomial, 1 <= i <= SIZE(x)
     REAL(DFP), INTENT(IN) :: x(:)
@@ -289,11 +290,11 @@ INTERFACE
     !! name of the variable of the polynomial, for example "x"
     TYPE(Lagrange1D_) :: ans
     !! the i-th Lagrange polynomial
-  END FUNCTION func_Lagrange1D1
+  END FUNCTION obj_Lagrange1D1
 END INTERFACE
 
 INTERFACE Lagrange1D
-  MODULE PROCEDURE func_Lagrange1D1
+  MODULE PROCEDURE obj_Lagrange1D1
 END INTERFACE Lagrange1D
 
 PUBLIC :: Lagrange1D
@@ -328,7 +329,7 @@ PUBLIC :: Lagrange1D
 ! See also: [[Lagrange1D_:Initiate2]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange1D2(i, v, order, varname) RESULT(ans)
+  MODULE FUNCTION obj_Lagrange1D2(i, v, order, varname) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the Lagrange polynomial, 1 <= i <= SIZE(v, 1)
     REAL(DFP), INTENT(IN) :: v(:, :)
@@ -339,11 +340,11 @@ INTERFACE
     !! name of the variable of the polynomial, for example "x"
     TYPE(Lagrange1D_) :: ans
     !! the i-th Lagrange polynomial
-  END FUNCTION func_Lagrange1D2
+  END FUNCTION obj_Lagrange1D2
 END INTERFACE
 
 INTERFACE Lagrange1D
-  MODULE PROCEDURE func_Lagrange1D2
+  MODULE PROCEDURE obj_Lagrange1D2
 END INTERFACE Lagrange1D
 
 !----------------------------------------------------------------------------
@@ -381,7 +382,7 @@ END INTERFACE Lagrange1D
 ! See also: [[Lagrange1D_:Initiate3]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange1D3(i, v, order, ipiv, varname) &
+  MODULE FUNCTION obj_Lagrange1D3(i, v, order, ipiv, varname) &
     & RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the Lagrange polynomial, 1 <= i <= SIZE(v, 1)
@@ -395,11 +396,11 @@ INTERFACE
     !! name of the variable of the polynomial, for example "x"
     TYPE(Lagrange1D_) :: ans
     !! the i-th Lagrange polynomial
-  END FUNCTION func_Lagrange1D3
+  END FUNCTION obj_Lagrange1D3
 END INTERFACE
 
 INTERFACE Lagrange1D
-  MODULE PROCEDURE func_Lagrange1D3
+  MODULE PROCEDURE obj_Lagrange1D3
 END INTERFACE Lagrange1D
 
 !----------------------------------------------------------------------------
@@ -429,10 +430,10 @@ END INTERFACE Lagrange1D
 ! - [test 1](|classes|Lagrange1D/examples/Lagrange1D_test_2.F90)
 ! - [test 2](|classes|Lagrange1D/examples/Lagrange1D_test_3.F90)
 !
-! See also: [[Lagrange1D_:Initiate4]]
+! See also: [[obj_Initiate4]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange1D4(x, order, varname) RESULT(ans)
+  MODULE FUNCTION obj_Lagrange1D4(x, order, varname) RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:)
     !! interpolation points
     INTEGER(I4B), INTENT(IN) :: order
@@ -441,11 +442,11 @@ INTERFACE
     !! name of the variable of the polynomials, for example "x"
     TYPE(Lagrange1D_) :: ans(SIZE(x))
     !! the Lagrange polynomials, one for each point
-  END FUNCTION func_Lagrange1D4
+  END FUNCTION obj_Lagrange1D4
 END INTERFACE
 
 INTERFACE Lagrange1D
-  MODULE PROCEDURE func_Lagrange1D4
+  MODULE PROCEDURE obj_Lagrange1D4
 END INTERFACE Lagrange1D
 
 !----------------------------------------------------------------------------
@@ -483,7 +484,7 @@ END INTERFACE Lagrange1D
 ! See also: [[Lagrange1D_:Initiate1]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange1D_P1(i, x, order, varname) RESULT(ans)
+  MODULE FUNCTION obj_Lagrange1D_Pointer1(i, x, order, varname) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the Lagrange polynomial, 1 <= i <= SIZE(x)
     REAL(DFP), INTENT(IN) :: x(:)
@@ -494,11 +495,11 @@ INTERFACE
     !! name of the variable of the polynomial, for example "x"
     CLASS(Lagrange1D_), POINTER :: ans
     !! pointer to the new i-th Lagrange polynomial
-  END FUNCTION func_Lagrange1D_P1
+  END FUNCTION obj_Lagrange1D_Pointer1
 END INTERFACE
 
 INTERFACE Lagrange1D_Pointer
-  MODULE PROCEDURE func_Lagrange1D_P1
+  MODULE PROCEDURE obj_Lagrange1D_Pointer1
 END INTERFACE Lagrange1D_Pointer
 
 PUBLIC :: Lagrange1D_Pointer
@@ -539,7 +540,7 @@ PUBLIC :: Lagrange1D_Pointer
 ! See also: [[Lagrange1D_:Initiate2]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange1D_P2(i, v, order, varname) RESULT(ans)
+  MODULE FUNCTION obj_Lagrange1D_Pointer2(i, v, order, varname) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the Lagrange polynomial, 1 <= i <= SIZE(v, 1)
     REAL(DFP), INTENT(IN) :: v(:, :)
@@ -550,11 +551,11 @@ INTERFACE
     !! name of the variable of the polynomial, for example "x"
     CLASS(Lagrange1D_), POINTER :: ans
     !! pointer to the new i-th Lagrange polynomial
-  END FUNCTION func_Lagrange1D_P2
+  END FUNCTION obj_Lagrange1D_Pointer2
 END INTERFACE
 
 INTERFACE Lagrange1D_Pointer
-  MODULE PROCEDURE func_Lagrange1D_P2
+  MODULE PROCEDURE obj_Lagrange1D_Pointer2
 END INTERFACE Lagrange1D_Pointer
 
 !----------------------------------------------------------------------------
@@ -597,7 +598,7 @@ END INTERFACE Lagrange1D_Pointer
 ! See also: [[Lagrange1D_:Initiate3]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange1D_P3(i, v, order, ipiv, varname) &
+  MODULE FUNCTION obj_Lagrange1D_Pointer3(i, v, order, ipiv, varname) &
     & RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the Lagrange polynomial, 1 <= i <= SIZE(v, 1)
@@ -611,11 +612,11 @@ INTERFACE
     !! name of the variable of the polynomial, for example "x"
     CLASS(Lagrange1D_), POINTER :: ans
     !! pointer to the new i-th Lagrange polynomial
-  END FUNCTION func_Lagrange1D_P3
+  END FUNCTION obj_Lagrange1D_Pointer3
 END INTERFACE
 
 INTERFACE Lagrange1D_Pointer
-  MODULE PROCEDURE func_Lagrange1D_P3
+  MODULE PROCEDURE obj_Lagrange1D_Pointer3
 END INTERFACE Lagrange1D_Pointer
 
 END MODULE Lagrange1D_Class

@@ -21,9 +21,9 @@
 ! summary: Space of Lagrange polynomial is defined
 
 MODULE LagrangeSpace1D_Class
-USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractPolynomialSpace1D_Class
+USE AbstractPolynomialSpace1D_Class, ONLY: AbstractPolynomialSpace1D_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 USE Lagrange1D_Class, ONLY: Lagrange1D_
 IMPLICIT NONE
 PRIVATE
@@ -57,13 +57,14 @@ TYPE, EXTENDS(AbstractPolynomialSpace1D_) :: LagrangeSpace1D_
   !! basis polynomials, one for each point
 CONTAINS
   PRIVATE
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => func_Initiate
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Initiates the space from a set of points
-  PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => func_Deallocate
+  PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => obj_Deallocate
   !! Deallocates the data of the space
-  PROCEDURE, PUBLIC, PASS(obj) :: Display => func_Display
+  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Displays the space
-  FINAL :: func_Final
+  FINAL :: obj_Final
+  !! Finalizer
 END TYPE LagrangeSpace1D_
 
 PUBLIC :: LagrangeSpace1D_
@@ -117,7 +118,7 @@ PUBLIC :: LagrangeSpace1DPointer_
 ! See also: [[LagrangeSpace1D_:Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE func_Initiate(obj, x, order, varname)
+  MODULE SUBROUTINE obj_Initiate(obj, x, order, varname)
     CLASS(LagrangeSpace1D_), INTENT(INOUT) :: obj
     !! the Lagrange space
     REAL(DFP), INTENT(IN) :: x(:)
@@ -126,7 +127,7 @@ INTERFACE
     !! order of the space
     CHARACTER(LEN=*), INTENT(IN) :: varname
     !! name of the variable of the polynomials, for example "x"
-  END SUBROUTINE func_Initiate
+  END SUBROUTINE obj_Initiate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -154,7 +155,7 @@ END INTERFACE
 ! See also: [[LagrangeSpace1D_:Initiate]]
 
 INTERFACE
-  MODULE FUNCTION LagrangeSpace1D1(x, order, varname) RESULT(ans)
+  MODULE FUNCTION obj_LagrangeSpace1D1(x, order, varname) RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:)
     !! interpolation points, `SIZE(x) = order + 1`
     INTEGER(I4B), INTENT(IN) :: order
@@ -163,11 +164,11 @@ INTERFACE
     !! name of the variable of the polynomials, for example "x"
     TYPE(LagrangeSpace1D_) :: ans
     !! the Lagrange space
-  END FUNCTION LagrangeSpace1D1
+  END FUNCTION obj_LagrangeSpace1D1
 END INTERFACE
 
 INTERFACE LagrangeSpace1D
-  MODULE PROCEDURE LagrangeSpace1D1
+  MODULE PROCEDURE obj_LagrangeSpace1D1
 END INTERFACE LagrangeSpace1D
 
 PUBLIC :: LagrangeSpace1D
@@ -202,7 +203,8 @@ PUBLIC :: LagrangeSpace1D
 ! See also: [[LagrangeSpace1D_:Initiate]]
 
 INTERFACE
-  MODULE FUNCTION LagrangeSpace1D_Pointer1(x, order, varname) RESULT(ans)
+  MODULE FUNCTION obj_LagrangeSpace1D_Pointer1(x, order, varname) &
+    RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:)
     !! interpolation points, `SIZE(x) = order + 1`
     INTEGER(I4B), INTENT(IN) :: order
@@ -211,11 +213,11 @@ INTERFACE
     !! name of the variable of the polynomials, for example "x"
     CLASS(LagrangeSpace1D_), POINTER :: ans
     !! pointer to the new Lagrange space
-  END FUNCTION LagrangeSpace1D_Pointer1
+  END FUNCTION obj_LagrangeSpace1D_Pointer1
 END INTERFACE
 
 INTERFACE LagrangeSpace1D_Pointer
-  MODULE PROCEDURE LagrangeSpace1D_Pointer1
+  MODULE PROCEDURE obj_LagrangeSpace1D_Pointer1
 END INTERFACE LagrangeSpace1D_Pointer
 
 PUBLIC :: LagrangeSpace1D_Pointer
@@ -238,10 +240,10 @@ PUBLIC :: LagrangeSpace1D_Pointer
 ! See also: [[LagrangeSpace1D_:Initiate]]
 
 INTERFACE
-  MODULE SUBROUTINE func_Deallocate(obj)
+  MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(LagrangeSpace1D_), INTENT(INOUT) :: obj
     !! the Lagrange space
-  END SUBROUTINE func_Deallocate
+  END SUBROUTINE obj_Deallocate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -258,10 +260,10 @@ END INTERFACE
 ! See also: [[LagrangeSpace1D_:Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE func_Final(obj)
+  MODULE SUBROUTINE obj_Final(obj)
     TYPE(LagrangeSpace1D_), INTENT(INOUT) :: obj
     !! the Lagrange space
-  END SUBROUTINE func_Final
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -286,14 +288,14 @@ END INTERFACE
 ! See also: [[LagrangeSpace1D_:Initiate]]
 
 INTERFACE
-  MODULE SUBROUTINE func_Display(obj, msg, unitno)
+  MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(LagrangeSpace1D_), INTENT(IN) :: obj
     !! the Lagrange space
     CHARACTER(LEN=*), INTENT(IN) :: msg
     !! message, written before the data
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number of the output file
-  END SUBROUTINE func_Display
+  END SUBROUTINE obj_Display
 END INTERFACE
 
 !----------------------------------------------------------------------------
