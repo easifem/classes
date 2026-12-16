@@ -40,11 +40,6 @@ PUBLIC :: OPERATOR(-)
 ! their coefficients negated.
 ! The result takes the variable names of `obj1`.
 !
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
-!
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
 !
@@ -77,11 +72,6 @@ END INTERFACE
 ! The monomial `obj2` counts as one term with coefficient 1.
 ! The result holds the terms of `obj1` and the term `-obj2`.
 ! The result takes the variable names of `obj1`.
-!
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
 !
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
@@ -116,11 +106,6 @@ END INTERFACE
 ! The result holds the terms of `obj2` with their coefficients negated,
 ! and the term `obj1`.
 ! The result takes the variable names of `obj1`.
-!
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
 !
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
@@ -587,11 +572,6 @@ END INTERFACE
 ! The result holds the terms of `obj1` and the constant term `-obj2`.
 ! The result takes the variable names of `obj1`.
 !
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
-!
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
 !
@@ -623,11 +603,6 @@ END INTERFACE
 ! Returns the difference `obj1 - obj2` as a new polynomial.
 ! The result holds the terms of `obj1` and the constant term `-obj2`.
 ! The result takes the variable names of `obj1`.
-!
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
 !
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
@@ -661,11 +636,6 @@ END INTERFACE
 ! The result holds the terms of `obj1` and the constant term `-obj2`.
 ! The result takes the variable names of `obj1`.
 !
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
-!
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
 !
@@ -697,11 +667,6 @@ END INTERFACE
 ! Returns the difference `obj1 - obj2` as a new polynomial.
 ! The result holds the terms of `obj1` and the constant term `-obj2`.
 ! The result takes the variable names of `obj1`.
-!
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
 !
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
@@ -735,11 +700,6 @@ END INTERFACE
 ! The result holds the terms of `obj1` and the constant term `-obj2`.
 ! The result takes the variable names of `obj1`.
 !
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
-!
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
 !
@@ -771,11 +731,6 @@ END INTERFACE
 ! Returns the difference `obj1 - obj2` as a new polynomial.
 ! The result holds the terms of `obj1` and the constant term `-obj2`.
 ! The result takes the variable names of `obj1`.
-!
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
 !
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
@@ -810,11 +765,6 @@ END INTERFACE
 ! It also holds the constant term `obj1`.
 ! The result takes the variable names of `obj2`.
 !
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
-!
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
 !
@@ -847,11 +797,6 @@ END INTERFACE
 ! The result holds the terms of `obj2` with their coefficients negated.
 ! It also holds the constant term `obj1`.
 ! The result takes the variable names of `obj2`.
-!
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
 !
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
@@ -886,11 +831,6 @@ END INTERFACE
 ! It also holds the constant term `obj1`.
 ! The result takes the variable names of `obj2`.
 !
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
-!
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
 !
@@ -923,11 +863,6 @@ END INTERFACE
 ! The result holds the terms of `obj2` with their coefficients negated.
 ! It also holds the constant term `obj1`.
 ! The result takes the variable names of `obj2`.
-!
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
 !
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
@@ -962,11 +897,6 @@ END INTERFACE
 ! It also holds the constant term `obj1`.
 ! The result takes the variable names of `obj2`.
 !
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
-!
 ! Returns:
 !   ans : `Polynomial3D_` - the difference
 !
@@ -1000,11 +930,6 @@ END INTERFACE
 ! The result holds the terms of `obj2` with their coefficients negated.
 ! It also holds the constant term `obj1`.
 ! The result takes the variable names of `obj2`.
-!
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The result can hold unmerged like terms.
-! @endbug
 !
 ! Returns:
 !   ans : `Polynomial3D_` - the difference

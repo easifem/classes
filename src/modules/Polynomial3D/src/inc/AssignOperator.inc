@@ -26,18 +26,16 @@
 ! Copies the terms and the variable names of `obj2` into `obj`.
 ! This is the specific procedure behind `obj = obj2`.
 !
-! The routine copies the degrees, the coefficients and the internal
-! data `x` when `obj2` holds them, and skips them otherwise.
-!
-! @bug
-! Assigning an empty polynomial to an initiated one leaves the old
-! terms in `obj`. The routine skips the empty parts of `obj2`.
-! @endbug
+! The old content of `obj` is replaced.
+! If `obj2` is empty, `obj` becomes empty too.
+! A polynomial is empty before `Initiate` and after `Deallocate`.
 !
 ! Examples
 !
 ! - [test 1](|classes|Polynomial3D/examples/Assign_test_1.F90)
 !   copy of a polynomial, its coefficients and names
+! - [test 2](|classes|Polynomial3D/examples/Assign_test_2.F90)
+!   assignment of an empty polynomial
 !
 ! See also: [[Polynomial3D_:Initiate]]
 

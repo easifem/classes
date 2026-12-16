@@ -15,9 +15,10 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
+! The product of two monomials is the type-bound operator of Monomial3D_.
+! Do not add it here: the two would have the same argument types.
 INTERFACE OPERATOR(*)
-  MODULE PROCEDURE func_Multiplication_mono_mono, &
-    & func_Multiplication_mono_obj, &
+  MODULE PROCEDURE func_Multiplication_mono_obj, &
     & func_Multiplication_mono_Int8, func_Multiplication_mono_Int16, &
     & func_Multiplication_mono_Int32, func_Multiplication_mono_Int64, &
     & func_Multiplication_mono_Real32, func_Multiplication_mono_Real64, &
@@ -39,13 +40,6 @@ PUBLIC :: OPERATOR(*)
 ! Returns the product `obj1 * obj2` as a new polynomial.
 ! It multiplies every term of `obj1` by every term of `obj2`.
 ! The result takes the variable names of `obj1`.
-!
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort. The sort uses the power of `x` alone. The product can hold
-! unmerged like terms. For example, `(x + y) * (x + y)` can keep two
-! separate `x y` terms.
-! @endbug
 !
 ! Returns:
 !   ans : `Polynomial3D_` - the product
@@ -134,40 +128,6 @@ MODULE ELEMENTAL FUNCTION func_Multiplication_mono_obj( obj1, obj2 ) &
   TYPE( Polynomial3D_ ) :: ans
   !! the product
 END FUNCTION func_Multiplication_mono_obj
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                             Multiplication@OperatorMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-08-12
-! summary: Multiplies two monomials
-!
-! Returns the product `obj1 * obj2` as a new polynomial.
-! The result has one term with coefficient 1.
-! Its degree is the sum of the degrees of `obj1` and `obj2`.
-! The result takes the variable names of `obj1`.
-!
-! Returns:
-!   ans : `Polynomial3D_` - the product
-!
-! Examples
-!
-! - [test 1](|classes|Polynomial3D/examples/Multiplication_test_1.F90)
-!
-! See also: [[Polynomial3D_:Initiate]]
-
-INTERFACE
-MODULE ELEMENTAL FUNCTION func_Multiplication_mono_mono( obj1, obj2 ) &
-  & RESULT( ans )
-  CLASS( Monomial3D_ ), INTENT( IN ) :: obj1
-  !! the first monomial
-  CLASS( Monomial3D_ ), INTENT( IN ) :: obj2
-  !! the second monomial
-  TYPE( Polynomial3D_ ) :: ans
-  !! the product
-END FUNCTION func_Multiplication_mono_mono
 END INTERFACE
 
 !----------------------------------------------------------------------------

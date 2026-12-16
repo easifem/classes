@@ -38,11 +38,6 @@ PUBLIC :: OPERATOR(+)
 ! Returns the sum `obj1 + obj2` as a new polynomial.
 ! The result takes the variable names of `obj1`.
 !
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The sum can hold unmerged like terms.
-! @endbug
-!
 ! Returns:
 !   ans : `Polynomial3D_` - the sum
 !
@@ -75,11 +70,6 @@ END INTERFACE
 ! The monomial `obj2` counts as one term with coefficient 1.
 ! The result takes the variable names of `obj1`.
 !
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The sum can hold unmerged like terms.
-! @endbug
-!
 ! Returns:
 !   ans : `Polynomial3D_` - the sum
 !
@@ -111,11 +101,6 @@ END INTERFACE
 ! Returns the sum `obj1 + obj2` as a new polynomial.
 ! The monomial `obj1` counts as one term with coefficient 1.
 ! The result takes the variable names of `obj1`.
-!
-! @bug
-! `Initiate` merges like terms when they are neighbours after its
-! sort, and misses the others. The sum can hold unmerged like terms.
-! @endbug
 !
 ! Returns:
 !   ans : `Polynomial3D_` - the sum

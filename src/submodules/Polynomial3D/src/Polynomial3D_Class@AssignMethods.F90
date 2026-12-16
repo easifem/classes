@@ -30,15 +30,21 @@ MODULE PROCEDURE func_AssignObjObj
   !!
   IF( ALLOCATED( obj2%degree ) ) THEN
     obj%degree=obj2%degree
+  ELSE IF (ALLOCATED(obj%degree)) THEN
+    DEALLOCATE (obj%degree)
   END IF
   !!
   IF( ALLOCATED(obj2%coeff) ) THEN
     obj%coeff=obj2%coeff
+  ELSE IF (ALLOCATED(obj%coeff)) THEN
+    DEALLOCATE (obj%coeff)
   END IF
   !!
-  obj%varname(1) = obj2%varname(1)
-  obj%varname(2) = obj2%varname(2)
-  obj%varname(3) = obj2%varname(3)
+  ! Assigning an unset String does nothing, so copy the characters:
+  ! the names of an empty obj2 then clear those of obj.
+  obj%varname(1) = obj2%varname(1)%chars()
+  obj%varname(2) = obj2%varname(2)%chars()
+  obj%varname(3) = obj2%varname(3)%chars()
   !!
   IF( ALLOCATED( obj2%x ) ) THEN
     !!
@@ -57,6 +63,8 @@ MODULE PROCEDURE func_AssignObjObj
       obj%x(ii) = obj2%x(ii)
     END DO
     !!
+  ELSE IF (ALLOCATED(obj%x)) THEN
+    DEALLOCATE (obj%x)
   END IF
   !!
 END PROCEDURE func_AssignObjObj

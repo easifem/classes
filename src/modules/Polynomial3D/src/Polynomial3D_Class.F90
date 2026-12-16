@@ -260,19 +260,14 @@ PUBLIC :: Polynomial3DPointer_
 ! The arguments `varname1`, `varname2` and `varname3` give the names
 ! of the variables `x`, `y` and `z`.
 !
-! The routine sorts the terms.
-! It then adds the coefficients of neighbouring terms that have the
-! same three degrees.
+! The routine sorts the terms by the power of `x`, then `y`, then `z`.
+! It adds the coefficients of terms that have the same three degrees.
+! The result holds one term for each triple of degrees.
+! The input order of the terms does not matter.
 !
 ! @note
 ! The arrays `coeff` and `degree` must hold at least one term.
 ! @endnote
-!
-! @bug
-! The sort key is the power of `x` alone. Like terms can end up
-! apart, so they stay unmerged. The result then holds more than one
-! term for the same triple of degrees.
-! @endbug
 !
 ! Examples
 !
@@ -462,15 +457,11 @@ END INTERFACE
 !
 ! Returns the value of the polynomial at the point `(x, y, z)`.
 ! It sums the value of every term.
+! The value of a term is its coefficient times its monomial.
 ! If `obj` is not initiated, the result is zero.
 !
 ! The function is elemental, so the arguments can be arrays of the
 ! same shape.
-!
-! @bug
-! The sum does not multiply the value of each term by its coefficient.
-! The result is wrong when a coefficient is not 1.
-! @endbug
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the polynomial at `(x, y, z)`
@@ -508,15 +499,11 @@ END INTERFACE
 ! one variable, evaluated at the point `(x, y, z)`.
 ! The argument `dim` selects the variable: 1 for `x`, 2 for `y` and
 ! 3 for `z`.
+! It sums the derivative of every term, including its coefficient.
 ! If `obj` is not initiated, the result is zero.
 !
 ! The function is elemental, so the arguments can be arrays of the
 ! same shape.
-!
-! @bug
-! The sum does not multiply the derivative of each term by its
-! coefficient. The result is wrong when a coefficient is not 1.
-! @endbug
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the partial derivative at `(x, y, z)`
