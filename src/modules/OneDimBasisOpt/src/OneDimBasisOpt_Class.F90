@@ -489,14 +489,20 @@ END INTERFACE
 ! It hands the quadrature arguments to the quadrature options of the
 ! object.
 !
-! @note
-! This routine does not update `tdof` when you change `order`.
-! Use [[obj_SetOrder]] to change the order.
-! @endnote
+! If you pass `order`, the routine also sets `tdof` to `order + 1`.
+! It sets `firstCall` to `.TRUE.`, unless you pass `firstCall`.
+! If `isSpectral` is true and the interpolation is `"LAGR"`, the
+! quadrature rule then gets `tdof` points.
+!
+! Changes:
+!   - 2026-12-16: Update `tdof`, `firstCall` and the spectral quadrature
+!     rule when `order` is present
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/SetParam_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/SetParam_test_2.F90)
+!   with `order`
 !
 ! See also: [[obj_GetParam]], [[obj_SetOrder]]
 
@@ -508,7 +514,8 @@ INTERFACE
     quadratureBeta, quadratureLambda, dofType, transformType, isSpectral)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! order of element (isotropic order)
+    !! order of element (isotropic order).
+    !! It also sets `tdof` to `order + 1`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fetype
     !! finite element type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ipType
@@ -563,14 +570,22 @@ END INTERFACE
 ! `order + 1`.
 ! It sets `firstCall` to `.TRUE.`, so the next evaluation starts afresh.
 !
+! If `isSpectral` is true and the interpolation is `"LAGR"`, the
+! quadrature rule gets `tdof` points.
+!
 ! @note
-! This routine does not change the quadrature rule.
+! In all other cases, this routine does not change the quadrature rule.
 ! Call [[obj_SetQuadratureOrder]] if the rule must follow the new order.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Update the quadrature rule of a spectral object
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/SetOrder_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/SetOrder_test_2.F90)
+!   with `isSpectral`
 !
 ! See also: [[obj_SetParam]]
 
