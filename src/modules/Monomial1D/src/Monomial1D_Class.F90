@@ -34,6 +34,20 @@ PRIVATE
 ! `Monomial1D_` stores a monomial of one variable. It extends
 ! `AbstractBasis1D_`, which holds the variable name.
 ! Its one own component is the degree `n`, which is 0 by default.
+!
+! @note
+! The derivative of a monomial has a coefficient, so this type cannot
+! hold it. To get the derivative as a function, assign the monomial to
+! a `Polynomial1D_` and call its `Grad` method.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-16: removed `Grad` and `.Grad.`, which lost the coefficient
+!
+! Examples
+!
+! - [test 1](|classes|Monomial1D/examples/Grad_test_1.F90)
 
 TYPE, EXTENDS(AbstractBasis1D_) :: Monomial1D_
   PRIVATE
@@ -53,8 +67,6 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: EvalScalar => func_EvalScalar
   PROCEDURE, PUBLIC, PASS(obj) :: EvalVector => func_EvalVector
   PROCEDURE, PUBLIC, PASS(obj) :: EvalGradient => func_EvalGradient
-  PROCEDURE, PUBLIC, PASS(obj) :: Grad => func_Grad
-  GENERIC, PUBLIC :: OPERATOR(.Grad.) => Grad
   PROCEDURE, PUBLIC, PASS(obj) :: GetStringForUID => func_GetStringForUID
   PROCEDURE, PUBLIC, PASS(obj) :: GetDegree => func_GetDegree
   PROCEDURE, PUBLIC, PASS(obj) :: GetDisplayString => &
@@ -326,7 +338,7 @@ END INTERFACE
 ! - [test 1](|classes|Monomial1D/examples/EvalGradient_test_1.F90)
 ! - [test 2](|classes|Monomial1D/examples/EvalGradient_test_2.F90)
 !
-! See also: [[Monomial1D_:EvalScalar]], [[Monomial1D_:Grad]]
+! See also: [[Monomial1D_:EvalScalar]]
 
 INTERFACE
   MODULE ELEMENTAL FUNCTION func_EvalGradient(obj, x) RESULT(ans)
@@ -337,47 +349,6 @@ INTERFACE
     REAL(DFP) :: ans
     !! value of the derivative at `x`
   END FUNCTION func_EvalGradient
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                            Grad@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-14
-! summary: Returns the derivative of the monomial as a monomial
-!
-! The derivative of $x^n$ is $n x^{n-1}$.
-! This function returns the monomial $x^{n-1}$ and drops the factor
-! `n`.
-! If the degree is zero, it returns $x^0$.
-! The result keeps the variable name of `obj`.
-!
-! Use `obj%Grad()` or `.Grad. obj`.
-!
-! @note
-! Use [[Monomial1D_:EvalGradient]] to get the value of the derivative,
-! including the factor `n`.
-! @endnote
-!
-! Changes:
-!   - 2026-12-15: It returns $x^{n-1}$ for a negative degree, it
-!     returned $x^0$
-!
-! Examples
-!
-! - [test 1](|classes|Monomial1D/examples/Grad_test_1.F90)
-! - [test 2](|classes|Monomial1D/examples/Grad_test_2.F90)
-!
-! See also: [[Monomial1D_:EvalGradient]]
-
-INTERFACE
-  MODULE ELEMENTAL FUNCTION func_Grad(obj) RESULT(ans)
-    CLASS(Monomial1D_), INTENT(IN) :: obj
-    !! the monomial
-    TYPE(Monomial1D_) :: ans
-    !! the monomial $x^{n-1}$, or $x^0$ if `n` is zero
-  END FUNCTION func_Grad
 END INTERFACE
 
 !----------------------------------------------------------------------------

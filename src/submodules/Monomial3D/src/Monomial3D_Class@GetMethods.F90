@@ -33,7 +33,7 @@ MODULE PROCEDURE func_Eval
 END PROCEDURE func_Eval
 
 !----------------------------------------------------------------------------
-!                                                                       Grad
+!                                                               EvalGradient
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_EvalGradient
@@ -49,40 +49,6 @@ MODULE PROCEDURE func_EvalGradient
     ans = obj%n3*(z**n) * (x**obj%n1) * (y**obj%n2)
   END IF
 END PROCEDURE func_EvalGradient
-
-!----------------------------------------------------------------------------
-!                                                                       Grad
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE func_Grad
-  INTEGER( I4B ) :: n1, n2, n3
-  TYPE(String) :: varname(3)
-  !!
-  IF( dim .EQ. 1_I4B ) THEN
-    n1 = MAX( 0_I4B, obj%n1-1_I4B )
-    n2 = obj%n2
-    n3 = obj%n3
-  ELSEIF( dim .EQ. 2_I4B ) THEN
-    n1 = obj%n1
-    n2 = MAX( 0_I4B, obj%n2-1_I4B )
-    n3 = obj%n3
-  ELSE
-    n1 = obj%n1
-    n2 = obj%n2
-    n3 = MAX( 0_I4B, obj%n3-1_I4B )
-  END IF
-  !!
-  varname = obj%GetVarname()
-  !!
-  CALL ans%Initiate( &
-    & n1=n1, &
-    & n2=n2, &
-    & n3=n3, &
-    & varname1=varname(1)%chars(), &
-    & varname2=varname(2)%chars(), &
-    & varname3=varname(3)%chars() )
-  !!
-END PROCEDURE func_Grad
 
 !----------------------------------------------------------------------------
 !                                                            GetStringForUID
