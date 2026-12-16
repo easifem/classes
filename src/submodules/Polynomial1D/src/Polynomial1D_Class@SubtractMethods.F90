@@ -161,12 +161,6 @@ MODULE PROCEDURE func_Subtract_obj_obj
   IF( ALLOCATED( coeff ) ) DEALLOCATE( coeff )
   IF( ALLOCATED( degree ) ) DEALLOCATE( degree )
   !!
-  ans = Polynomial1D(coeff=coeff, degree=degree, &
-    & varname=obj1%x(1)%varname%chars())
-  !!
-  IF( ALLOCATED( coeff ) ) DEALLOCATE( coeff )
-  IF( ALLOCATED( degree ) ) DEALLOCATE( degree )
-  !!
 END PROCEDURE func_Subtract_obj_obj
 
 !----------------------------------------------------------------------------
