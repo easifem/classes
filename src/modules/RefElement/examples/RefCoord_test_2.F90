@@ -96,16 +96,34 @@ END BLOCK
 ! Test 4: none of the names above raises an error
 CALL OK(e%GetCounter(EXCEPTION_ERROR) .EQ. 0, "valid names: no error")
 
-! Test 5: the error for an unknown name shows the interpolation name
+! Test 5: the error for an unknown name shows the interpolation name.
+! The messages go to a scratch file, because in a debug build the [END]
+! message of GetRefDomain replaces the error in GetLastMessage.
 BLOCK
   CHARACTER(:), ALLOCATABLE :: domain
+  CHARACTER(512) :: line, msg
+  INTEGER(I4B) :: logUnit, ios
+  LOGICAL(LGT) :: found
 
+  OPEN (NEWUNIT=logUnit, STATUS="SCRATCH", ACTION="READWRITE")
+  CALL e%SetLogFileUnit(logUnit)
+  CALL e%SetLogActive(math%yes)
   CALL e%InitCounter()
   domain = prism%GetRefDomain(baseInterpolation="Unknown", &
                               baseContinuity="H1")
   CALL OK(e%GetCounter(EXCEPTION_ERROR) .EQ. 1, "unknown name: one error")
-  CALL OK(INDEX(e%GetLastMessage(), "baseInterpolation=Unknown") .GT. 0, &
-          "unknown name: the message names baseInterpolation")
+  CALL e%SetLogActive(math%no)
+
+  found = math%no
+  REWIND (logUnit)
+  readLoop: DO
+    READ (logUnit, "(A)", IOSTAT=ios, IOMSG=msg) line
+    IF (ios .NE. 0) EXIT readLoop
+    IF (INDEX(line, "[ERROR]") .GT. 0 .AND. &
+        INDEX(line, "baseInterpolation=Unknown") .GT. 0) found = math%yes
+  END DO readLoop
+  CLOSE (logUnit)
+  CALL OK(found, "unknown name: the message names baseInterpolation")
   CALL OK(domain .EQ. "UNIT", "unknown name: the domain is UNIT")
 END BLOCK
 
