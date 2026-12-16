@@ -34,23 +34,15 @@ END PROCEDURE func_AssignObjObj
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_AssignObjVecObjVec
-  INTEGER( I4B ) :: n1, n2, ii
-  !!
-  n2 = SIZE( obj2 )
-  !!
-  IF( ALLOCATED( obj ) ) THEN
-    n1 = SIZE( obj )
-    IF( n1 .EQ. n2 ) THEN
-      obj = obj2
-    ELSE
-      DEALLOCATE( obj )
-      ALLOCATE( obj( n2 ) )
-      obj = obj2
-    END IF
-  ELSE
-    ALLOCATE( obj( n2 ) )
-    obj = obj2
-  END IF
+CLASS(Monomial1D_), ALLOCATABLE :: temp(:)
+
+! Do not write obj = obj2 here, it resolves to this procedure.
+! The copy is made before obj is freed, because obj2 can be a part of obj.
+ALLOCATE (temp(SIZE(obj2)), source=obj2)
+! Free obj explicitly: when obj and obj2 have different dynamic types,
+! gfortran 16 frees obj in MOVE_ALLOC with the type of temp and crashes.
+IF (ALLOCATED(obj)) DEALLOCATE (obj)
+CALL MOVE_ALLOC(from=temp, to=obj)
 END PROCEDURE func_AssignObjVecObjVec
 
 END SUBMODULE AssignMethods

@@ -16,10 +16,10 @@
 !
 
 MODULE Monomial1D_Class
+USE AbstractBasis_Class, ONLY: AbstractBasis1D_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractFunction_Class
-USE AbstractBasis_Class
 IMPLICIT NONE
 PRIVATE
 
@@ -309,11 +309,14 @@ END INTERFACE
 ! summary: Evaluates the derivative of the monomial at a scalar point
 !
 ! Returns the derivative $df/dx$ of the monomial at the point `x`.
-! If the degree is zero or negative, the result is 0.
+! If the degree is zero, the result is 0.
+! The degree can be negative, then `x` must not be zero.
 ! The function is elemental, so `x` can be an array.
 !
 ! Changes:
 !   - 2026-12-15: The function is elemental, it was recursive and pure
+!   - 2026-12-15: It returns the derivative for a negative degree, it
+!     returned 0
 !
 ! Formula:
 !   $$ \frac{d}{dx} x^n = n x^{n-1} $$
@@ -321,6 +324,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Monomial1D/examples/EvalGradient_test_1.F90)
+! - [test 2](|classes|Monomial1D/examples/EvalGradient_test_2.F90)
 !
 ! See also: [[Monomial1D_:EvalScalar]], [[Monomial1D_:Grad]]
 
@@ -346,7 +350,7 @@ END INTERFACE
 ! The derivative of $x^n$ is $n x^{n-1}$.
 ! This function returns the monomial $x^{n-1}$ and drops the factor
 ! `n`.
-! If the degree is zero or negative, it returns $x^0$.
+! If the degree is zero, it returns $x^0$.
 ! The result keeps the variable name of `obj`.
 !
 ! Use `obj%Grad()` or `.Grad. obj`.
@@ -356,9 +360,14 @@ END INTERFACE
 ! including the factor `n`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: It returns $x^{n-1}$ for a negative degree, it
+!     returned $x^0$
+!
 ! Examples
 !
 ! - [test 1](|classes|Monomial1D/examples/Grad_test_1.F90)
+! - [test 2](|classes|Monomial1D/examples/Grad_test_2.F90)
 !
 ! See also: [[Monomial1D_:EvalGradient]]
 
@@ -367,7 +376,7 @@ INTERFACE
     CLASS(Monomial1D_), INTENT(IN) :: obj
     !! the monomial
     TYPE(Monomial1D_) :: ans
-    !! the monomial $x^{n-1}$, or $x^0$ if `n` is not positive
+    !! the monomial $x^{n-1}$, or $x^0$ if `n` is zero
   END FUNCTION func_Grad
 END INTERFACE
 
@@ -506,6 +515,16 @@ END INTERFACE
 ! Use it as `obj1 * obj2`.
 ! The result is a monomial whose degree is the sum of the two degrees.
 ! It takes the variable name of `obj1`.
+! The function is elemental, so the operands can be arrays.
+!
+! @note
+! Both monomials must have the same variable name.
+! A debug build raises an error when the names differ.
+! @endnote
+!
+! Changes:
+!   - 2026-12-15: A debug build checks the variable names
+!   - 2026-12-15: The function is impure, it was pure
 !
 ! Formula:
 !   $$ x^m x^n = x^{m+n} $$
@@ -513,9 +532,10 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|Monomial1D/examples/Multiplication_test_1.F90)
+! - [test 2](|classes|Monomial1D/examples/Multiplication_test_2.F90)
 
 INTERFACE
-  MODULE ELEMENTAL FUNCTION func_Multiplication_obj_obj(obj1, obj2) &
+  MODULE IMPURE ELEMENTAL FUNCTION func_Multiplication_obj_obj(obj1, obj2) &
     & RESULT(ans)
     CLASS(Monomial1D_), INTENT(IN) :: obj1
     !! the first monomial
@@ -560,21 +580,23 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Copies a vector of monomials into another vector
 !
-! The intended use is `obj = obj2`.
-! It allocates `obj` with the size of `obj2` when `obj` is empty.
-! It deallocates and allocates `obj` again when the sizes differ.
-! Then it copies the entries of `obj2` into `obj`.
+! Use it as `obj = obj2`, where `obj` is a `CLASS` allocatable vector.
+! On return, `obj` has the size and the dynamic type of `obj2`.
+! The old content of `obj` is lost.
 !
-! @warning
-! Do not use this routine. The statement `obj = obj2` inside it
-! resolves to the same `ASSIGNMENT(=)`, so the routine calls itself
-! without end. The copy does not work. No test covers it.
-! @endwarning
+! Changes:
+!   - 2026-12-15: The routine copies the vector, it called itself
+!     without end
+!   - 2026-12-15: `obj` gets the dynamic type of `obj2`
+!
+! Examples
+!
+! - [test 1](|classes|Monomial1D/examples/AssignObjVecObjVec_test_1.F90)
 !
 ! See also: [[func_AssignObjObj]]
 
 INTERFACE
-  MODULE RECURSIVE PURE SUBROUTINE func_AssignObjVecObjVec(obj, obj2)
+  MODULE PURE SUBROUTINE func_AssignObjVecObjVec(obj, obj2)
     CLASS(Monomial1D_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! the copy, it has the size of `obj2` on return
     CLASS(Monomial1D_), INTENT(IN) :: obj2(:)

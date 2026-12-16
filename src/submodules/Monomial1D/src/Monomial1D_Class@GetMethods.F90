@@ -20,7 +20,7 @@
 !----------------------------------------------------------------------------
 
 SUBMODULE(Monomial1D_Class) GetMethods
-USE BaseMethod
+USE PENF, ONLY: STR
 IMPLICIT NONE
 CONTAINS
 
@@ -45,13 +45,11 @@ END PROCEDURE func_EvalVector
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_EvalGradient
-  ! Define internal values
-  IF( obj%degree .LE. 0_I4B ) THEN
-    ans = 0.0_DFP
-  ELSE
-    ans = obj%degree*( x**(obj%degree-1) )
-  END IF
-  !!
+IF (obj%degree .EQ. 0_I4B) THEN
+  ans = 0.0_DFP
+ELSE
+  ans = obj%degree * (x**(obj%degree - 1))
+END IF
 END PROCEDURE func_EvalGradient
 
 !----------------------------------------------------------------------------
@@ -59,7 +57,7 @@ END PROCEDURE func_EvalGradient
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Grad
-  IF( obj%degree .LE. 0_I4B ) THEN
+  IF (obj%degree .EQ. 0_I4B) THEN
     ans = Monomial1D( &
       & degree=0_I4B, &
       & varname=obj%varname%chars())
@@ -75,7 +73,7 @@ END PROCEDURE func_Grad
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_GetStringForUID
-  ans = obj%varname%chars() // "^" // TRIM(STR( obj%degree ))
+ans = obj%varname%chars()//"^"//TRIM(STR(obj%degree))
 END PROCEDURE func_GetStringForUID
 
 !----------------------------------------------------------------------------
@@ -91,9 +89,7 @@ END PROCEDURE func_GetDegree
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_GetDisplayString
-  !!
-  ans = obj%varname%chars()// "^" // TRIM(STR( obj%degree ))
-  !!
+ans = obj%GetStringForUID()
 END PROCEDURE func_GetDisplayString
 
 !----------------------------------------------------------------------------
