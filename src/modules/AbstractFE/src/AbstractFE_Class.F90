@@ -2470,14 +2470,23 @@ END INTERFACE
 ! For a vector function, `icompo` selects the component. The default is 1.
 ! It must not exceed the number of values that `func` returns.
 !
+! @note
+! The routine does not support matrix functions. A debug build raises an
+! error for them.
+! @endnote
+!
 ! Changes:
 !   - 2026-12-17: Removed the limit of 10 values for a vector function
+!   - 2026-12-17: Added debug checks of the return type and arguments of
+!     `func`
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractFE/examples/GetInCellDOFValue_test_1.F90)
 ! - [test 2](|classes|AbstractFE/examples/GetInCellDOFValue_test_2.F90)
 !   with a vector function of 12 components
+! - [test 3](|classes|AbstractFE/examples/GetInCellDOFValue_test_3.F90)
+!   with functions that raise an error in a debug build
 ! - [test 2](|classes|AbstractFE/examples/GetDOFValue_test_2.F90)
 !   as the last step of `GetDOFValue`
 !
@@ -2494,6 +2503,7 @@ INTERFACE
     !! Shape data of the cell, mapped to physical coordinates.
     TYPE(UserFunction_), INTENT(INOUT) :: func
     !! Scalar or vector function of `(x, y, z, t)`.
+    !! It must accept at least four arguments.
     REAL(DFP), INTENT(IN) :: times
     !! Time at which `func` is evaluated.
     REAL(DFP), INTENT(INOUT) :: ans(:)

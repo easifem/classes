@@ -303,6 +303,10 @@ isok = ii .GE. cellElemsd%nips
 CALL AssertError1(isok, myName, &
     'Size of funcValue='//ToString(ii)//' is lesser than cellElemsd%nips='// &
                   ToString(cellElemsd%nips))
+
+isok = func%GetNumArgs() .GE. 4_I4B
+CALL AssertError1(isok, myName, &
+                  "func must have at least 4 arguments, (x,y,z,t)")
 #endif
 
 tsize = 0
@@ -349,7 +353,10 @@ CASE (TypeFEVariableOpt%vector)
   END DO
 
 CASE DEFAULT
-
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "Return type of user function must be scalar or vector")
+#endif
 END SELECT
 
 #ifdef DEBUG_VER
