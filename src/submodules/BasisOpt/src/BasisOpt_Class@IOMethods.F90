@@ -54,6 +54,7 @@ CALL Display(msg, unitno=unitno)
 CALL Display(obj%isInit, msg="isInit: ", unitno=unitno)
 IF (.NOT. obj%isInit) RETURN
 
+CALL Display(obj%firstCall, msg="firstCall: ", unitno=unitno)
 CALL Display(obj%isIsotropicOrder, msg="isIsotropicOrder: ", unitno=unitno)
 CALL Display(obj%isAnisotropicOrder, msg="isAnisotropicOrder: ", &
              unitno=unitno)
@@ -133,6 +134,13 @@ isok = ALLOCATED(obj%coeff)
 CALL Display(isok, msg="obj%coeff allocated: ", unitno=unitno)
 IF (isok) THEN
   CALL Display(SHAPE(obj%coeff), msg="obj%coeff shape: ", unitno=unitno)
+END IF
+
+isok = ALLOCATED(obj%facetCoeff)
+CALL Display(isok, msg="obj%facetCoeff allocated: ", unitno=unitno)
+IF (isok) THEN
+  CALL Display(SHAPE(obj%facetCoeff), msg="obj%facetCoeff shape: ", &
+               unitno=unitno)
 END IF
 
 isok = ALLOCATED(obj%xij)

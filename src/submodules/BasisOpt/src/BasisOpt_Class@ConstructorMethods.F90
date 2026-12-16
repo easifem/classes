@@ -120,6 +120,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+obj%firstCall = obj2%firstCall
 obj%isInit = obj2%isInit
 obj%nsd = obj2%nsd
 obj%order = obj2%order
@@ -179,6 +180,9 @@ CALL obj%quadOpt%Copy(obj2%quadOpt)
 isok = ALLOCATED(obj2%coeff)
 IF (isok) obj%coeff = obj2%coeff
 
+isok = ALLOCATED(obj2%facetCoeff)
+IF (isok) obj%facetCoeff = obj2%facetCoeff
+
 isok = ALLOCATED(obj2%xx)
 IF (isok) obj%xx = obj2%xx
 
@@ -211,6 +215,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL obj%Copy(TypeBasisOpt)
 IF (ALLOCATED(obj%coeff)) DEALLOCATE (obj%coeff)
+IF (ALLOCATED(obj%facetCoeff)) DEALLOCATE (obj%facetCoeff)
 IF (ALLOCATED(obj%xx)) DEALLOCATE (obj%xx)
 IF (ALLOCATED(obj%xij)) DEALLOCATE (obj%xij)
 IF (ALLOCATED(obj%temp)) DEALLOCATE (obj%temp)

@@ -86,9 +86,13 @@ PUBLIC :: TypeBasisOpt
 ! The low-level setters do not recompute the derived values.
 ! @endnote
 !
-! The shape-function methods can resize the work arrays. They compute the
-! Lagrange coefficients again in each call.
+! The shape-function methods can resize the work arrays.
 ! Call `DEALLOCATE` to restore the defaults and release the work arrays.
+!
+! The local cell routines of the Lagrange basis compute the polynomial
+! coefficients in the first call and reuse them in the next calls. The
+! setters make the next call compute them again if they change the order,
+! or another option on which the coefficients depend.
 !
 ! Examples
 !
@@ -99,6 +103,8 @@ PUBLIC :: TypeBasisOpt
 
 TYPE :: BasisOpt_
   PRIVATE
+  LOGICAL(LGT) :: firstCall = math%yes
+  !! True if the next Lagrange cell evaluation must compute `coeff`.
   LOGICAL(LGT) :: isInit = math%no
   !! True after `Initiate` has run.
   LOGICAL(LGT) :: isIsotropicOrder = math%no
@@ -200,9 +206,12 @@ TYPE :: BasisOpt_
   !! Quadrature options.
   REAL(DFP), ALLOCATABLE :: coeff(:, :), xx(:, :)
   !! Work arrays of the Lagrange interpolation.
-  !! `coeff` holds the polynomial coefficients. The gradient evaluation
-  !! reuses the coefficients of the function evaluation before it.
+  !! `coeff` holds the polynomial coefficients of the cell. It is reused
+  !! while `firstCall` is false.
   !! `xx` holds the evaluation of the basis points.
+  REAL(DFP), ALLOCATABLE :: facetCoeff(:, :)
+  !! Polynomial coefficients of the facet. The facet routines compute them
+  !! in each call.
   REAL(DFP), ALLOCATABLE :: xij(:, :)
   !! Interpolation points of the Lagrange interpolation.
   REAL(DFP), ALLOCATABLE :: temp(:, :, :)
@@ -601,7 +610,8 @@ END INTERFACE
 ! summary: Restore default settings and release working arrays
 !
 ! Restores all settings of `obj` to the defaults of [[TypeBasisOpt]]
-! and releases the work arrays `coeff`, `xx`, `xij` and `temp`.
+! and releases the work arrays `coeff`, `facetCoeff`, `xx`, `xij` and
+! `temp`.
 !
 ! This sets the dimensions and the DOF count to zero, clears the flags and
 ! restores the basis and quadrature defaults. The object can be used
@@ -745,6 +755,10 @@ END INTERFACE
 ! It does not derive the topology, the reference coordinates, the
 ! activity flags, the DOF count or the shape workspaces.
 ! Pass values that agree with each other.
+!
+! If you pass an option on which the Lagrange coefficients depend, the next
+! evaluation computes them again. These options are the orders, `ipType`,
+! `basisType`, `alpha`, `beta`, `lambda` and the reference element.
 !
 ! Array arguments are assigned as they are. They are not broadcast.
 ! `anisoOrder`, `basisType`, `alpha`, `beta` and `lambda` need three
@@ -1395,6 +1409,8 @@ END INTERFACE
 ! 2. It stores `order`.
 ! 3. It computes the DOF count from `order` and the element topology.
 !
+! The Lagrange coefficients are computed again only if the order changes.
+!
 ! @note
 ! `errCheck` is not used.
 ! @endnote
@@ -1437,6 +1453,8 @@ END INTERFACE
 !    orders.
 ! 3. It computes the DOF count from the stored orders and the element
 !    topology.
+!
+! The Lagrange coefficients are computed again only if an order changes.
 !
 ! @note
 ! `errCheck` is not used.
@@ -2697,6 +2715,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-16: Use the anisotropic order
+!   - 2026-12-16: Reuse the coefficients of the previous call
 !
 ! Formula:
 !   $$ N_{iq} = N_i(\xi_q), \qquad
@@ -2706,6 +2725,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|BasisOpt/examples/LineH1LagFE_GetLocalElemShapeData_test_1.F90)
 ! - [test 2](|classes|BasisOpt/examples/Line/GetLocalElemShapeData_test_2.F90)
+! - [test 3](|classes|BasisOpt/examples/Line/GetLocalElemShapeData_test_3.F90)
 !
 ! See also: [[Line_GetQuadraturePoints]],
 ! [[LineH1LagFE_GetGlobalElemShapeData]]
@@ -2848,6 +2868,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-10-30: Evaluate degree-zero cells directly.
 !   - 2026-12-16: Use the first anisotropic order
+!   - 2026-12-16: Reuse the coefficients of the previous call
 !
 ! Formula:
 !   $$ N_{iq} = N_i(\xi_q), \qquad
@@ -2857,6 +2878,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_1.F90)
 ! - [test 2](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_2.F90)
+! - [test 3](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_3.F90)
 !
 ! See also: [[Triangle_GetQuadraturePoints]],
 ! [[TriangleH1LagFE_GetGlobalElemShapeData]],
@@ -3074,6 +3096,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-10-30: Evaluate degree-zero cells directly.
 !   - 2026-12-16: Support a different order in each direction
+!   - 2026-12-16: Reuse the coefficients of the previous call
 !
 ! Formula:
 !   $$ N_{iq} = N_i(\xi_q), \qquad
@@ -3083,6 +3106,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_1.F90)
 ! - [test 2](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_2.F90)
+! - [test 3](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_3.F90)
 !
 ! See also: [[Quadrangle_GetQuadraturePoints]],
 ! [[QuadrangleH1LagFE_GetGlobalElemShapeData]],

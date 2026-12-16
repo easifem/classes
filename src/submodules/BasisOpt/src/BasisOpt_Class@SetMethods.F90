@@ -64,10 +64,20 @@ MODULE PROCEDURE obj_SetParam
 CHARACTER(*), PARAMETER :: myName = "obj_SetParam()"
 #endif
 
+LOGICAL(LGT) :: isok
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
+
+! The Lagrange coefficients depend on these options
+isok = PRESENT(order) .OR. PRESENT(anisoOrder) .OR. &
+       PRESENT(isAnisotropicOrder) .OR. PRESENT(ipType) .OR. &
+       PRESENT(basisType) .OR. PRESENT(alpha) .OR. PRESENT(beta) .OR. &
+       PRESENT(lambda) .OR. PRESENT(xidim) .OR. PRESENT(topoType) .OR. &
+       PRESENT(refElemDomain) .OR. PRESENT(refelemCoord)
+IF (isok) obj%firstCall = math%yes
 
 IF (PRESENT(nsd)) obj%nsd = nsd
 IF (PRESENT(xidim)) obj%xidim = xidim
@@ -495,6 +505,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 obj%isIsotropicOrder = PRESENT(order)
 IF (obj%isIsotropicOrder) THEN
   CALL obj%ResetAnisotropicOrder()
+  ! Element loops set the same order again, so keep coeff in that case
+  IF (obj%order .NE. order) obj%firstCall = math%yes
   obj%order = order
   obj%tdof = LagrangeDOF(order=obj%order, elemType=obj%topoType)
 END IF
@@ -514,15 +526,23 @@ MODULE PROCEDURE obj_SetAnisotropicOrder
 CHARACTER(*), PARAMETER :: myName = "obj_SetAnisotropicOrder()"
 #endif
 
+INTEGER(I4B) :: oldOrder(3)
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+IF (obj%isAnisotropicOrder .NEQV. PRESENT(anisoOrder)) THEN
+  obj%firstCall = math%yes
+END IF
+
 obj%isAnisotropicOrder = PRESENT(anisoOrder)
 IF (obj%isAnisotropicOrder) THEN
   CALL obj%ResetIsotropicOrder()
+  oldOrder = obj%anisoOrder
   CALL SetIntegerType(a=obj%anisoOrder, b=anisoOrder, n=obj%xidim)
+  IF (ANY(obj%anisoOrder .NE. oldOrder)) obj%firstCall = math%yes
   obj%tdof = LagrangeDOF( &
              p=obj%anisoOrder(1), q=obj%anisoOrder(2), r=obj%anisoOrder(3), &
              elemType=obj%topoType)
@@ -611,6 +631,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+IF (obj%order .NE. TypeBasisOpt%order) obj%firstCall = math%yes
 obj%isIsotropicOrder = TypeBasisOpt%isIsotropicOrder
 obj%order = TypeBasisOpt%order
 
@@ -635,6 +656,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+IF (obj%isAnisotropicOrder) obj%firstCall = math%yes
 obj%isAnisotropicOrder = TypeBasisOpt%isAnisotropicOrder
 obj%anisoOrder = TypeBasisOpt%anisoOrder
 

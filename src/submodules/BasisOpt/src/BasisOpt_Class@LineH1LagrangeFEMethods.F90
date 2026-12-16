@@ -67,7 +67,18 @@ CALL Elemsd_Allocate(obj=elemsd, nsd=obj%nsd, xidim=obj%xidim, &
 CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
 
 CALL Reallocate(obj%xij, 3, tdof, isExpand=.TRUE., expandFactor=2_I4B)
-CALL Reallocate(obj%coeff, tdof, tdof, isExpand=.TRUE., expandFactor=2_I4B)
+! coeff does not depend on quad. Reallocate would set it to zero.
+IF (obj%firstCall) THEN
+  CALL Reallocate(obj%coeff, tdof, tdof, isExpand=.TRUE., &
+                  expandFactor=2_I4B)
+END IF
+
+#ifdef DEBUG_VER
+isok = ALL(SHAPE(obj%coeff) .GE. tdof)
+CALL AssertError1(isok, myName, &
+                  "firstCall is false, but coeff is smaller than tdof.")
+#endif
+
 CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 
 CALL InterpolationPoint_Line_( &
@@ -79,7 +90,7 @@ CALL InterpolationPoint_Line_( &
 CALL LagrangeEvalAll_Line_( &
   order=order, xij=obj%xij(1:indx(1), 1:indx(2)), &
   x=quad%points(1:quad%txi, 1:nips), &
-  coeff=obj%coeff(1:tdof, 1:tdof), firstCall=.TRUE., &
+  coeff=obj%coeff(1:tdof, 1:tdof), firstCall=obj%firstCall, &
   basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
   lambda=obj%lambda(1), ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4))
 
@@ -97,6 +108,9 @@ CALL LagrangeGradientEvalAll_Line_( &
 
 CALL SWAP_(a=elemsd%dNdXi, b=obj%temp(1:indx(5), 1:indx(6), 1:indx(7)), &
            i1=2, i2=3, i3=1)
+
+! The next call reuses coeff
+obj%firstCall = .FALSE.
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
