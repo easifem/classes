@@ -485,7 +485,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 vertexValue = math%one
 
 scale = math%zero
-IF (onlyFaceBubble) scale = math%zero
+IF (onlyFaceBubble) scale = math%one
 
 DO ipt = 1, elemsd%nips
   funcValue(ipt) = math%one

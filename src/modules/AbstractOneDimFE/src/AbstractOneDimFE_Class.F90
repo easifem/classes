@@ -773,18 +773,18 @@ END INTERFACE
 ! The routine projects the function onto the basis functions of the
 ! element in the L2 sense.
 !
-! If `onlyFaceBubble` is true, the routine returns the dofs of the
-! interior (bubble) functions alone.
+! If `onlyFaceBubble` is true, the routine subtracts the interpolation
+! of the vertex values first.
+! It then returns the dofs of the interior (bubble) functions alone.
 ! Otherwise it returns the dofs of all basis functions.
 !
 ! @note
 ! The routine does not use `times` and `icompo`.
 ! @endnote
 !
-! @note
-! The routine never subtracts the vertex interpolation.
-! This differs from [[obj_GetTimeDOFValueFromConstant]].
-! @endnote
+! Changes:
+!   - 2026-12-17: subtracts the vertex interpolation when
+!     `onlyFaceBubble` is true.
 !
 ! Examples
 !
