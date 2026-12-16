@@ -123,7 +123,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-obj%firstCall = obj2%firstCall
 obj%isInit = obj2%isInit
 obj%nsd = obj2%nsd
 obj%order = obj2%order

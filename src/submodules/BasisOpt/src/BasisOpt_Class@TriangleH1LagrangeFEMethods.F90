@@ -96,7 +96,7 @@ CALL LagrangeEvalAll_Triangle_( &
   order=order, x=quad%points(1:quad%txi, 1:nips), &
   xij=obj%xij(1:indx(1), 1:indx(2)), refTriangle=obj%refelemDomain, &
   ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4), &
-  coeff=obj%coeff(1:tdof, 1:tdof), firstCall=obj%firstCall, &
+  coeff=obj%coeff(1:tdof, 1:tdof), firstCall=.TRUE., &
   basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
   lambda=obj%lambda(1))
 

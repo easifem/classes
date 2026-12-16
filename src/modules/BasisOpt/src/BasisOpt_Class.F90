@@ -87,9 +87,9 @@ PUBLIC :: TypeBasisOpt
 ! The low-level setters do not recompute the derived values.
 ! @endnote
 !
-! The shape-function methods can resize the work arrays and change
-! `firstCall`. Call `DEALLOCATE` to restore the defaults and release the
-! work arrays.
+! The shape-function methods can resize the work arrays. They compute the
+! Lagrange coefficients again in each call.
+! Call `DEALLOCATE` to restore the defaults and release the work arrays.
 !
 ! Examples
 !
@@ -100,8 +100,6 @@ PUBLIC :: TypeBasisOpt
 
 TYPE :: BasisOpt_
   PRIVATE
-  LOGICAL(LGT) :: firstCall = math%yes
-  !! True if the next Lagrange evaluation must build its coefficients.
   LOGICAL(LGT) :: isInit = math%no
   !! True after `Initiate` has run.
   LOGICAL(LGT) :: isIsotropicOrder = math%no
@@ -203,7 +201,8 @@ TYPE :: BasisOpt_
   !! Quadrature options.
   REAL(DFP), ALLOCATABLE :: coeff(:, :), xx(:, :)
   !! Work arrays of the Lagrange interpolation.
-  !! `coeff` holds the polynomial coefficients. It saves computation time.
+  !! `coeff` holds the polynomial coefficients. The gradient evaluation
+  !! reuses the coefficients of the function evaluation before it.
   !! `xx` holds the evaluation of the basis points.
   REAL(DFP), ALLOCATABLE :: xij(:, :)
   !! Interpolation points of the Lagrange interpolation.

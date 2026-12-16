@@ -55,7 +55,6 @@ CALL Display(msg, unitno=unitno)
 CALL Display(obj%isInit, msg="isInit: ", unitno=unitno)
 IF (.NOT. obj%isInit) RETURN
 
-CALL Display(obj%firstCall, msg="firstCall: ", unitno=unitno)
 CALL Display(obj%isIsotropicOrder, msg="isIsotropicOrder: ", unitno=unitno)
 CALL Display(obj%isAnisotropicOrder, msg="isAnisotropicOrder: ", &
              unitno=unitno)
