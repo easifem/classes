@@ -75,7 +75,8 @@ MODULE PROCEDURE Orthopol_GetCoeffScale
     scale( :, 1 ) = 2.0_DFP
     !!
     IF( isOrthonomal0 ) THEN
-      scale( 0, 1 ) = 1.0_DFP / SQRT( 2.0_DFP )
+      ! P_0 = 1 is fixed, so P_k = SQRT(2) T_k has the same norm as P_0
+      scale(0, 1) = SQRT(2.0_DFP)
     ELSE
       scale( 0, 1 ) = 1.0_DFP
     END IF
