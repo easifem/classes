@@ -17,22 +17,21 @@
 !
 
 MODULE QuadratureOpt_Class
-USE GlobalData, ONLY: I4B, DFP, LGT, stdout, CHAR_LF
-USE String_Class, ONLY: String
-USE BaseType, ONLY: ipopt => TypeInterpolationOpt, &
-                    QuadraturePoint_
+USE BaseType, ONLY: ipopt => TypeInterpolationOpt
+USE BaseType, ONLY: QuadraturePoint_
 USE ExceptionHandler_Class, ONLY: e
-USE TxtFile_Class, ONLY: TxtFile_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE tomlf, ONLY: toml_table
+USE TxtFile_Class, ONLY: TxtFile_
 
 IMPLICIT NONE
 
 PRIVATE
 
 PUBLIC :: QuadratureOpt_
-PUBLIC :: TypeQuadratureOpt
-
-CHARACTER(*), PARAMETER :: modName = "QuadratureOpt_Class"
+PUBLIC :: DefaultQuadratureOpt
 
 !----------------------------------------------------------------------------
 !                                                       QuadratureOpt_
@@ -55,6 +54,10 @@ TYPE :: QuadratureOpt_
 
   LOGICAL(LGT) :: isNips = .FALSE.
   !! is number of integration points specified?
+
+  LOGICAL(LGT) :: isRefelemCoord = .FALSE.
+  !! is `refelemCoord` specified?
+  !! If not, the vertices follow from `refelemDomain`
 
   INTEGER(I4B) :: topoType = 0_I4B
   !! Element topology name
@@ -178,10 +181,30 @@ CONTAINS
 END TYPE QuadratureOpt_
 
 !----------------------------------------------------------------------------
-!                                                           TypeQuadratureOpt
+!                                                        DefaultQuadratureOpt
 !----------------------------------------------------------------------------
 
-TYPE(QuadratureOpt_) :: TypeQuadratureOpt = QuadratureOpt_()
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Constant that holds the default values of `QuadratureOpt_`
+!
+! Every component has its default value.
+! `Deallocate` copies this constant into the object.
+! The toml import uses these values for keys that are missing.
+!
+! `TypeQuadratureOpt` of `BaseType` is a different constant.
+! It holds the codes of the quadrature types.
+!
+! Changes:
+!   - 2026-12-16: Renamed from `TypeQuadratureOpt` and made a constant
+!
+! Examples
+!
+! - [test 2](|classes|QuadratureOpt/examples/Deallocate_test_2.F90)
+!
+! See also: [[QuadratureOpt_:Deallocate]]
+
+TYPE(QuadratureOpt_), PARAMETER :: DefaultQuadratureOpt = QuadratureOpt_()
 
 !----------------------------------------------------------------------------
 !                                                                Copy@Methods
@@ -217,13 +240,19 @@ END INTERFACE
 ! date: 2023-06-27
 ! summary: Display the content of the object
 !
-! Prints the message `msg` and then the value of `isInit`.
+! Prints the value of `isInit`.
+! If `msg` is present, the routine prints it once, on the first line.
 ! If the object is not initiated, it prints nothing more.
 ! Otherwise it prints all options, one per line.
+!
+! Changes:
+!   - 2026-12-16: `msg` can be absent, and the routine prints it once
 !
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Display_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Display_test_2.F90)
+!   with and without a message
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
@@ -388,14 +417,24 @@ END INTERFACE
 ! has a vector form with 3 entries and three scalar forms, for example
 ! `order`, `order1`, `order2` and `order3`.
 !
+! The array `refelemCoord` can be smaller than 3 by 8.
+! The routine then returns the rows and columns that fit.
+! It returns zeros if the caller never set the coordinates.
+!
 ! @note
 ! The vector arguments must have at least 3 entries.
 ! The routine writes all 3 directions, whatever `isHomogeneous` is.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: `nips1`, `nips2` and `nips3` are integers
+!   - 2026-12-16: Added `xidim`, `refelemDomain` and `refelemCoord`
+!
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/GetParam_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/GetParam_test_2.F90)
+!   with the number of points and the reference element
 !
 ! See also: [[QuadratureOpt_:SetParam]]
 
@@ -404,7 +443,8 @@ INTERFACE
     obj, isHomogeneous, quadratureType, quadratureType1, quadratureType2, &
     quadratureType3, order, order1, order2, order3, nips, nips1, nips2, &
     nips3, alpha, alpha1, alpha2, alpha3, beta, beta1, beta2, beta3, lambda, &
-    lambda1, lambda2, lambda3, nsd, topoType, isOrder, isNips)
+    lambda1, lambda2, lambda3, nsd, topoType, isOrder, isNips, xidim, &
+    refelemDomain, refelemCoord)
     CLASS(QuadratureOpt_), INTENT(IN) :: obj
     !! the object to read
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isHomogeneous
@@ -427,11 +467,11 @@ INTERFACE
     !! order of accuracy in direction 3
     INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: nips(:)
     !! number of integration points in each direction, size at least 3
-    REAL(DFP), OPTIONAL, INTENT(OUT) :: nips1
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nips1
     !! number of integration points in direction 1
-    REAL(DFP), OPTIONAL, INTENT(OUT) :: nips2
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nips2
     !! number of integration points in direction 2
-    REAL(DFP), OPTIONAL, INTENT(OUT) :: nips3
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: nips3
     !! number of integration points in direction 3
     REAL(DFP), OPTIONAL, INTENT(INOUT) :: alpha(:)
     !! alpha parameter in each direction, size at least 3
@@ -465,6 +505,13 @@ INTERFACE
     !! true if the points follow from the order of accuracy
     LOGICAL(LGT), OPTIONAL, INTENT(OUT) :: isNips
     !! true if the points follow from the number of integration points
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: xidim
+    !! xi dimension of the element
+    CHARACTER(1), OPTIONAL, INTENT(OUT) :: refelemDomain
+    !! reference element domain, "U" for unit or "B" for biunit
+    REAL(DFP), OPTIONAL, INTENT(INOUT) :: refelemCoord(:, :)
+    !! coordinates of the reference element, one column per vertex.
+    !! The routine writes at most 3 rows and 8 columns.
   END SUBROUTINE obj_GetParam
 END INTERFACE
 
@@ -492,14 +539,21 @@ END INTERFACE
 !
 ! A single value applies to all three directions.
 ! The key `order` sets `isOrder` and the key `nips` sets `isNips`.
+! The names in `quadratureType` can be in any case.
+! The object stores them in upper case.
 !
 ! The optional arguments `topoType`, `nsd`, `xidim`, `refelemDomain` and
 ! `refelemCoord` take effect after the table.
 ! They overwrite the values read from the table.
 !
+! Changes:
+!   - 2026-12-16: Stores the names of the quadrature types in upper case
+!
 ! Examples
 !
-! - [test 1](|classes|QuadratureOpt/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/ImportFromToml_test_2.F90)
+! - [test 3](|classes|QuadratureOpt/examples/ImportFromToml_test_3.F90)
+!   with the stored names
 !
 ! See also: [[QuadratureOpt_:ImportFromToml2]]
 
@@ -535,15 +589,23 @@ END INTERFACE
 ! options from it.
 ! Give the file either as the open file `afile` or by its name `filename`.
 !
+! If `printToml` is true, the routine prints the table to the screen.
+!
 ! See [[QuadratureOpt_:ImportFromToml1]] for the keys of the table.
 !
 ! @note
 ! In release builds a missing table is not reported.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Uses the value of `printToml`, in debug and release
+!     builds
+!
 ! Examples
 !
-! - [test 2](|classes|QuadratureOpt/examples/ImportFromToml_test_2.F90)
+! - [test 1](|classes|QuadratureOpt/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|QuadratureOpt/examples/ImportFromToml_test_3.F90)
+!   with `printToml`
 !
 ! See also: [[QuadratureOpt_:ImportFromToml1]]
 
@@ -560,7 +622,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if present, debug builds print the table to the screen
+    !! if true, print the table to the screen; default is `.FALSE.`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: topoType
     !! element topology name, overwrites the table value
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nsd
@@ -588,6 +650,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Deallocate_test_2.F90)
+!   with the constant `DefaultQuadratureOpt`
 !
 ! See also: [[QuadratureOpt_:Initiate]]
 
@@ -613,17 +677,26 @@ END INTERFACE
 ! 2. Otherwise, the number of points is `nips(1)`.
 !
 ! The line ends are the first two columns of `refelemCoord`.
+! If `refelemCoord` was never set, they follow from `refelemDomain`:
+! `[0, 1]` for `"U"` and `[-1, 1]` for `"B"`.
 ! The routine uses `alpha(1)`, `beta(1)` and `lambda(1)` for the
 ! quadrature types that need them.
 !
 ! @note
+! `xidim` must be nonzero.
 ! `isOrder` and `isNips` must not both be true.
-! Debug builds report an error then.
+! Debug builds report an error otherwise.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Uses `refelemDomain` if `refelemCoord` was never set
+!   - 2026-12-16: Debug builds report an error if `xidim` is zero
 !
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Line_GetQuadraturePoints_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Line_GetQuadraturePoints_test_2.F90)
+!   without `refelemCoord`
 !
 ! See also: [[QuadratureOpt_:Triangle_GetQuadraturePoints]],
 ! [[QuadratureOpt_:Quadrangle_GetQuadraturePoints]]
@@ -655,7 +728,8 @@ END INTERFACE
 ! 2. Otherwise, the number of points is `nips(1)`.
 !
 ! The triangle vertices are the first three columns of `refelemCoord`.
-! The reference triangle is `refelemDomain`.
+! If `refelemCoord` was never set, they are the vertices of the reference
+! triangle `refelemDomain`.
 !
 ! @note
 ! `xidim` must be nonzero.
@@ -663,9 +737,14 @@ END INTERFACE
 ! Debug builds report an error otherwise.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Uses `refelemDomain` if `refelemCoord` was never set
+!
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Triangle_GetQuadraturePoints_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Triangle_GetQuadraturePoints_test_2.F90)
+!   without `refelemCoord`
 !
 ! See also: [[QuadratureOpt_:Line_GetQuadraturePoints]],
 ! [[QuadratureOpt_:Quadrangle_GetQuadraturePoints]]
@@ -698,7 +777,8 @@ END INTERFACE
 !
 ! The total number of points is the product of the two numbers.
 ! The quadrangle vertices are the first four columns of `refelemCoord`.
-! The reference quadrangle is `refelemDomain`.
+! If `refelemCoord` was never set, they are the vertices of the reference
+! quadrangle `refelemDomain`.
 !
 ! @note
 ! `xidim` must be nonzero.
@@ -706,9 +786,14 @@ END INTERFACE
 ! Debug builds report an error otherwise.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Uses `refelemDomain` if `refelemCoord` was never set
+!
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Quadrangle_GetQuadraturePoints_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Quadrangle_GetQuadraturePoints_test_2.F90)
+!   without `refelemCoord`
 !
 ! See also: [[QuadratureOpt_:Line_GetQuadraturePoints]],
 ! [[QuadratureOpt_:Triangle_GetQuadraturePoints]]
@@ -733,13 +818,26 @@ END INTERFACE
 ! date: 2025-07-15
 ! summary: Get the quadrature points on a face of a line element
 !
-! Intended to give the quadrature points on a local face of a line.
+! Returns the quadrature point on one end of a line.
+! A face of a line is a vertex, and the rule has one point of weight 1.
+! The order, the number of points and the quadrature type have no effect.
 !
-! @warning
-! This routine is not implemented yet.
-! It leaves `quad` and `facetQuad` unchanged.
-! Debug builds report an error.
-! @endwarning
+! Face 1 is the first column of `refelemCoord`.
+! Face 2 is the second column.
+! If `refelemCoord` was never set, the ends follow from `refelemDomain`.
+!
+! @note
+! `xidim` must be nonzero, and `localFaceNumber` must be 1 or 2.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: First implementation
+!   - 2026-12-16: Uses `refelemDomain` if `refelemCoord` was never set
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Line_GetFacetQuadraturePoints_test_1.F90)
 !
 ! See also: [[QuadratureOpt_:Triangle_GetFacetQuadraturePoints]],
 ! [[QuadratureOpt_:Quadrangle_GetFacetQuadraturePoints]]
@@ -750,10 +848,12 @@ INTERFACE
     CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
     !! the quadrature options
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad, facetQuad
-    !! `quad` holds the points on the face in the cell coordinates.
-    !! `facetQuad` holds them in the face coordinates.
+    !! `quad` holds the end point in the cell coordinates.
+    !! Its first `xidim` rows are the coordinates and its last row is the
+    !! weight 1.
+    !! `facetQuad` holds one point with the coordinate 0 and the weight 1.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! local face number of the cell
+    !! local face number of the line, 1 or 2
   END SUBROUTINE Line_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -776,11 +876,17 @@ END INTERFACE
 ! 4. It maps them onto the edge `localFaceNumber` of the triangle.
 !    The result is in `quad`.
 !
+! The triangle vertices are the first three columns of `refelemCoord`.
+! If `refelemCoord` was never set, they follow from `refelemDomain`.
+!
 ! @note
 ! `xidim` must be nonzero.
 ! `isOrder` and `isNips` must not both be true.
 ! Debug builds report an error otherwise.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Uses `refelemDomain` if `refelemCoord` was never set
 !
 ! Examples
 !
@@ -824,11 +930,17 @@ END INTERFACE
 ! 4. It maps them onto the edge `localFaceNumber` of the quadrangle.
 !    The result is in `quad`.
 !
+! The quadrangle vertices are the first four columns of `refelemCoord`.
+! If `refelemCoord` was never set, they follow from `refelemDomain`.
+!
 ! @note
 ! `xidim` must be nonzero.
 ! `isOrder` and `isNips` must not both be true.
 ! Debug builds report an error otherwise.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Uses `refelemDomain` if `refelemCoord` was never set
 !
 ! Examples
 !
@@ -874,9 +986,14 @@ END INTERFACE
 ! quadrature types, for the topology `topoType`.
 !
 ! @note
-! Either `isOrder` or `isNips` must be true.
-! Otherwise the result is not defined.
+! Either `isOrder` or `isNips` must be true, but not both.
+! If none is true, the result is not defined.
+! Debug builds report an error in both cases.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Debug builds report an error if both flags are true
+!   - 2026-12-16: `obj` is `INTENT(IN)`
 !
 ! Returns:
 !   ans : INTEGER(I4B) - total number of quadrature points
@@ -884,10 +1001,12 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/GetTotalQuadraturePoints_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/GetTotalQuadraturePoints_test_2.F90)
+!   with both flags true, and with an `INTENT(IN)` object
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalQuadraturePoints(obj) RESULT(ans)
-    CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    CLASS(QuadratureOpt_), INTENT(IN) :: obj
     !! the quadrature options
     INTEGER(I4B) :: ans
     !! total number of quadrature points
@@ -908,6 +1027,13 @@ END INTERFACE
 ! It drops extra rows and columns.
 ! Other entries keep their values.
 ! If `refelemCoord` is absent, nothing changes.
+!
+! These coordinates take priority over `refelemDomain`.
+! A later change of `refelemDomain` does not move them.
+! To return to `refelemDomain`, call `Initiate` or `Deallocate`.
+!
+! Changes:
+!   - 2026-12-16: `refelemDomain` gives the vertices until the first call
 !
 ! Examples
 !
@@ -1044,14 +1170,17 @@ END INTERFACE
 ! 5. If one of them is present and `isHomogeneous` is false, its own
 !    direction changes and the other keeps its value.
 !
-! @note
-! Pass at least one of `order`, `order1` and `order2`.
-! If you pass none, the order of accuracy is not defined.
-! @endnote
+! If no argument is present, nothing changes.
+! An empty `order` counts as absent.
+!
+! Changes:
+!   - 2026-12-16: A call without arguments changes nothing
 !
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Quadrangle_SetOrder_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Quadrangle_SetOrder_test_2.F90)
+!   without arguments
 !
 ! See also: [[QuadratureOpt_:SetOrder]]
 
@@ -1179,6 +1308,7 @@ END INTERFACE
 ! summary: Set type of quadrature on Quadrangle
 !
 ! Sets the quadrature type in the two directions of a quadrangle.
+! It also stores the matching upper-case name of the type.
 !
 ! 1. If `quadratureType` has one entry, every direction gets it.
 !    `isHomogeneous` becomes true.
@@ -1191,13 +1321,18 @@ END INTERFACE
 ! 5. If one of them is present and `isHomogeneous` is false, its own
 !    direction changes. The other directions keep their values.
 !
-! @note
-! This routine does not update the stored upper-case name of the type.
-! @endnote
+! If no argument is present, nothing changes.
+! An empty `quadratureType` counts as absent.
+!
+! Changes:
+!   - 2026-12-16: A call without arguments changes nothing
+!   - 2026-12-16: Updates the stored upper-case name of the type
 !
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Quadrangle_SetQuadratureType_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Quadrangle_SetQuadratureType_test_2.F90)
+!   without arguments, and the stored name
 !
 ! See also: [[QuadratureOpt_:SetQuadratureType]]
 

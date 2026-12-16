@@ -18,17 +18,24 @@
 
 SUBMODULE(QuadratureOpt_Class) TomlMethods
 USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: CHAR_LF
+USE GlobalData, ONLY: stdout
 USE InputUtility, ONLY: Input
 USE QuadraturePoint_Method, ONLY: QuadraturePoint_ToChar
 USE QuadraturePoint_Method, ONLY: QuadraturePoint_ToInteger
 USE ReferenceElement_Method, ONLY: ElementTopology
 USE ReferenceElement_Method, ONLY: ElementType
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_get => get_value
 USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 USE TomlUtility, ONLY: GetValue_
+
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "QuadratureOpt_Class@TomlMethods.F90"
+#endif
 
 CONTAINS
 
@@ -98,7 +105,7 @@ SUBROUTINE IsHomogeneousFromToml(obj, table)
 #endif
 
   CALL GetValue(table=table, key="isHomogeneous", VALUE=obj%isHomogeneous, &
-                default_value=TypeQuadratureOpt%isHomogeneous, &
+                default_value=DefaultQuadratureOpt%isHomogeneous, &
                 origin=origin, STAT=STAT, isFound=isFound)
 
 #ifdef DEBUG_VER
@@ -129,7 +136,7 @@ SUBROUTINE NSDFromToml(obj, table)
 #endif
 
   CALL GetValue(table=table, key="nsd", VALUE=obj%nsd, &
-                default_value=TypeQuadratureOpt%nsd, &
+                default_value=DefaultQuadratureOpt%nsd, &
                 origin=origin, STAT=STAT, isFound=isFound)
 
 #ifdef DEBUG_VER
@@ -221,14 +228,14 @@ SUBROUTINE QuadratureTypeFromToml(obj, table)
 
   IF (isScalar) THEN
     obj%quadratureType = QuadraturePoint_ToInteger(astr(1)%chars())
-    DO ii = 1, 3
-      obj%quadratureType_char(ii) = astr(1)%chars()
-    END DO
+    obj%quadratureType_char = QuadraturePoint_ToChar( &
+                              obj%quadratureType(1), isUpper=.TRUE.)
   ELSE
     tsize = MIN(tsize, 3)
     DO ii = 1, tsize
       obj%quadratureType(ii) = QuadraturePoint_ToInteger(astr(ii)%chars())
-      obj%quadratureType_char(ii) = astr(ii)%chars()
+      obj%quadratureType_char(ii) = QuadraturePoint_ToChar( &
+                                    obj%quadratureType(ii), isUpper=.TRUE.)
     END DO
   END IF
 
@@ -490,19 +497,16 @@ END SUBROUTINE LambdaFromToml
 !                                                   ImportFromToml@IOMethods
 !----------------------------------------------------------------------------
 
-!> author: Vikas Sharma, Ph. D.
-! date: 2025-07-01
-! summary:  Import TimeOpt from toml file
-
 MODULE PROCEDURE obj_ImportFromToml2
 ! internal variables
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
+LOGICAL(LGT) :: isok
 #endif
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, STAT
-LOGICAL(LGT) :: isok
+LOGICAL(LGT) :: printToml0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -526,12 +530,11 @@ CALL obj%ImportFromToml(table=node, topoType=topoType, nsd=nsd, xidim=xidim, &
                         refelemdomain=refelemDomain, &
                         refelemCoord=refelemCoord)
 
-#ifdef DEBUG_VER
-IF (PRESENT(printToml)) THEN
+printToml0 = Input(option=printToml, default=.FALSE.)
+IF (printToml0) THEN
   CALL Display(toml_serialize(node), "toml config = "//CHAR_LF, &
                unitNo=stdout)
 END IF
-#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

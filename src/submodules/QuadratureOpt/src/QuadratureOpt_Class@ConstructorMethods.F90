@@ -17,16 +17,12 @@
 !
 
 SUBMODULE(QuadratureOpt_Class) ConstructorMethods
-USE Display_Method, ONLY: ToString
-USE InputUtility, ONLY: Input
-USE BaseType, ONLY: TypeElemNameOpt
-
-USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_, &
-                                    QuadratureNumber_Line
-
-USE ReallocateUtility, ONLY: Reallocate
-
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "QuadratureOpt_Class@ConstructorMethods.F90"
+#endif
 
 CONTAINS
 
@@ -52,6 +48,7 @@ obj%isInit = obj2%isInit
 obj%isHomogeneous = obj2%isHomogeneous
 obj%isOrder = obj2%isOrder
 obj%isNips = obj2%isNips
+obj%isRefelemCoord = obj2%isRefelemCoord
 obj%topoType = obj2%topoType
 obj%nsd = obj2%nsd
 obj%xidim = obj2%xidim
@@ -106,7 +103,21 @@ END PROCEDURE obj_Initiate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Deallocate
-CALL obj%Copy(TypeQuadratureOpt)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%Copy(DefaultQuadratureOpt)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------

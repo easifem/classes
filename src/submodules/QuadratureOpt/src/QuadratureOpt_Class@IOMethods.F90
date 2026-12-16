@@ -17,21 +17,14 @@
 !
 
 SUBMODULE(QuadratureOpt_Class) IOMethods
-USE Display_Method, ONLY: Display, ToString
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_ToChar, &
-                                  QuadraturePoint_ToInteger, &
-                                  QuadraturePoint_Initiate => Initiate, &
-                                  GetTotalQuadraturePoints, &
-                                  InitiateFacetQuadrature
-USE InputUtility, ONLY: Input
-USE BaseType, ONLY: TypeElemNameOpt
-
-USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_, &
-                                    QuadratureNumber_Line
-
-USE ReallocateUtility, ONLY: Reallocate
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "QuadratureOpt_Class@IOMethods.F90"
+#endif
 
 CONTAINS
 
@@ -51,7 +44,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL Display(msg, unitNo=unitNo)
+IF (PRESENT(msg)) CALL Display(msg, unitNo=unitNo)
 CALL Display(obj%isInit, "isInit: ", unitNo=unitNo)
 
 IF (.NOT. obj%isInit) THEN
@@ -62,7 +55,6 @@ IF (.NOT. obj%isInit) THEN
   RETURN
 END IF
 
-CALL Display(msg, unitNo=unitNo)
 CALL Display(obj%isHomogeneous, "isHomogeneous: ", unitNo=unitNo)
 CALL Display(obj%isOrder, "isOrder: ", unitNo=unitNo)
 CALL Display(obj%isNips, "isNips: ", unitNo=unitNo)
@@ -89,10 +81,11 @@ DO ii = 1, 3
   CALL Display(obj%order(ii), "order("//ToString(ii)//"): ", &
                unitNo=unitNo)
 
-  CALL Display(obj%nips(ii), "nips("//ToString(ii)//', 1): ', &
+  CALL Display(obj%nips(ii), "nips("//ToString(ii)//"): ", &
                unitNo=unitNo)
 END DO
 
+CALL Display(obj%isRefelemCoord, "isRefelemCoord: ", unitNo=unitNo)
 CALL Display(obj%refelemCoord, "refelemCoord: ", unitNo=unitNo)
 
 CALL Display(obj%refelemDomain, "refelemDomain: ", unitNo=unitNo)
