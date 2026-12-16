@@ -172,7 +172,12 @@ MODULE PROCEDURE Orthopol_EvalAll1
 ans = UltrasphericalEvalAll(n=n, lambda=obj%lambda, x=x)
 END PROCEDURE Orthopol_EvalAll1
 
+!----------------------------------------------------------------------------
+!                                                                     EvalAll
+!----------------------------------------------------------------------------
+
 MODULE PROCEDURE Orthopol_EvalAll2
+ans = UltrasphericalEvalAll(n=n, lambda=obj%lambda, x=x)
 END PROCEDURE Orthopol_EvalAll2
 
 !----------------------------------------------------------------------------

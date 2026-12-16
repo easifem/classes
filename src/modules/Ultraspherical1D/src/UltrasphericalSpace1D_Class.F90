@@ -763,10 +763,8 @@ END INTERFACE
 ! at each point of `x`.
 ! Call it through the generic name `EvalAll` with an array `x`.
 !
-! @warning
-! The current implementation does not assign `ans`. Do not rely on
-! the returned values.
-! @endwarning
+! Changes:
+!   - 2026-12-16: The function now sets the returned values
 !
 ! Formula:
 !   $$ ans_{i,j+1} = C_j^{\lambda}(x_i), \quad 0 \le j \le n $$
