@@ -43,9 +43,17 @@ PRIVATE
 ! The type extends `AbstractPolynomialSpace2D_`, which stores the order of
 ! the space. Call `Initiate` to build the basis and `Deallocate` to free it.
 !
+! Call `GetTotalBasis` to get the number of polynomials. Call `GetBasis`
+! to get one of them, for example to evaluate it at a point.
+!
+! Changes:
+!   - 2026-12-16: Add `GetTotalBasis` and `GetBasis`
+!
 ! Examples
 !
 ! - [test 1](|classes|Lagrange2D/examples/LagrangeSpace2D_test_1.F90)
+! - [test 2](|classes|Lagrange2D/examples/GetBasis_test_1.F90)
+!   `GetBasis`
 !
 ! See also: [[LagrangeSpace2D_:Initiate]], [[LagrangeSpace2D]]
 
@@ -61,6 +69,10 @@ CONTAINS
   !! frees the basis and resets the order
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! prints the space
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalBasis => obj_GetTotalBasis
+  !! gets the number of basis polynomials
+  PROCEDURE, PUBLIC, PASS(obj) :: GetBasis => obj_GetBasis
+  !! gets a copy of one basis polynomial
   FINAL :: obj_Final
 END TYPE LagrangeSpace2D_
 
@@ -302,6 +314,77 @@ INTERFACE
     !! unit number of the output; if absent, the routine writes to
     !! the screen
   END SUBROUTINE obj_Display
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                      GetTotalBasis@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Get the number of basis polynomials of the Lagrange space
+!
+! This function returns the number of Lagrange polynomials in the space.
+! It equals the number of interpolation points.
+!
+! If the space is not initiated, the function returns 0.
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of basis polynomials
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/GetTotalBasis_test_1.F90)
+!
+! See also: [[LagrangeSpace2D_:GetBasis]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetTotalBasis(obj) RESULT(ans)
+    CLASS(LagrangeSpace2D_), INTENT(IN) :: obj
+    !! the Lagrange space
+    INTEGER(I4B) :: ans
+    !! number of basis polynomials
+  END FUNCTION obj_GetTotalBasis
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           GetBasis@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Get one basis polynomial of the Lagrange space
+!
+! This function returns the `i`th Lagrange polynomial of the space. It is
+! 1 at the `i`th interpolation point and 0 at the other points.
+!
+! The result is a copy. It stays valid after you deallocate the space.
+! Call its `EvalScalar` method to evaluate it at a point.
+!
+! @note
+! Call `Initiate` first. The index `i` must be between 1 and
+! `GetTotalBasis()`. The debug build raises an error if it is not.
+! @endnote
+!
+! Returns:
+!   ans : `Lagrange2D_` - copy of the `i`th basis polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange2D/examples/GetBasis_test_1.F90)
+! - [test 2](|classes|Lagrange2D/examples/GetBasis_test_2.F90)
+!
+! See also: [[LagrangeSpace2D_:GetTotalBasis]], [[Lagrange2D_]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetBasis(obj, i) RESULT(ans)
+    CLASS(LagrangeSpace2D_), INTENT(IN) :: obj
+    !! the Lagrange space
+    INTEGER(I4B), INTENT(IN) :: i
+    !! index of the polynomial, `1 <= i <= GetTotalBasis()`
+    TYPE(Lagrange2D_) :: ans
+    !! copy of the `i`th basis polynomial
+  END FUNCTION obj_GetBasis
 END INTERFACE
 
 !----------------------------------------------------------------------------

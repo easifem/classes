@@ -4,9 +4,9 @@
 !
 ! obj%Initiate(x, order, varname1, varname2, elemType) of
 ! LagrangeSpace2D_ builds one Lagrange polynomial per point and sets
-! the order of the space. x holds one point per column. The space has
-! no getters, so the test reads the output of Display: the order, the
-! number of basis functions and one entry N(i)= per basis function.
+! the order of the space. x holds one point per column. The test reads
+! the output of Display: the order, the number of basis functions and
+! one entry N(i)= per basis function.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

@@ -4,7 +4,7 @@
 !
 ! obj%Initiate(...) of LagrangeSpace2D_ can be called again on the same
 ! object, without Deallocate in between. The new basis replaces the old
-! one. The space has no getters, so the test reads the output of Display.
+! one. The test reads the output of Display.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
