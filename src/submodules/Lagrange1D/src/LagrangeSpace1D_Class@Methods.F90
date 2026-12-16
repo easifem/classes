@@ -138,9 +138,18 @@ END PROCEDURE LagrangeSpace1D_Pointer1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Display
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "func_Display()"
+#endif
+
 INTEGER(I4B) :: n, ii
-  !!
-CALL AbstractPolynomialSpace1DDisplay(obj=obj, msg="", unitno=unitno)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL AbstractPolynomialSpace1DDisplay(obj=obj, msg=msg, unitno=unitno)
 IF (ALLOCATED(obj%x)) THEN
   n = SIZE(obj%x)
   CALL Display(n, "Total Basis=", unitno=unitno)
@@ -150,6 +159,11 @@ IF (ALLOCATED(obj%x)) THEN
       & unitno=unitno)
   END DO
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE func_Display
 
 !----------------------------------------------------------------------------

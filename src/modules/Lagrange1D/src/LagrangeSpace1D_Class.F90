@@ -272,13 +272,12 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Displays the Lagrange space
 !
-! Writes the data of the parent space first.
+! Writes `msg` first, then the data of the parent space.
 ! If the basis polynomials exist, it then writes their number.
 ! After that it writes each basis polynomial, labelled `N(i)=`.
 !
-! @note
-! The routine does not write `msg` at present.
-! @endnote
+! Changes:
+!   - 2026-12-16: Writes `msg`
 !
 ! Examples
 !
@@ -291,7 +290,7 @@ INTERFACE
     CLASS(LagrangeSpace1D_), INTENT(IN) :: obj
     !! the Lagrange space
     CHARACTER(LEN=*), INTENT(IN) :: msg
-    !! message; not written at present
+    !! message, written before the data
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number of the output file
   END SUBROUTINE func_Display
