@@ -98,7 +98,7 @@ SUBROUTINE IsHomogeneousFromToml(obj, table)
 #endif
 
   CALL GetValue(table=table, key="isHomogeneous", VALUE=obj%isHomogeneous, &
-                default_value=TypeQuadratureOpt%isHomogeneous, &
+                default_value=DefaultQuadratureOpt%isHomogeneous, &
                 origin=origin, STAT=STAT, isFound=isFound)
 
 #ifdef DEBUG_VER
@@ -129,7 +129,7 @@ SUBROUTINE NSDFromToml(obj, table)
 #endif
 
   CALL GetValue(table=table, key="nsd", VALUE=obj%nsd, &
-                default_value=TypeQuadratureOpt%nsd, &
+                default_value=DefaultQuadratureOpt%nsd, &
                 origin=origin, STAT=STAT, isFound=isFound)
 
 #ifdef DEBUG_VER

@@ -30,7 +30,7 @@ IMPLICIT NONE
 PRIVATE
 
 PUBLIC :: QuadratureOpt_
-PUBLIC :: TypeQuadratureOpt
+PUBLIC :: DefaultQuadratureOpt
 
 CHARACTER(*), PARAMETER :: modName = "QuadratureOpt_Class"
 
@@ -182,10 +182,30 @@ CONTAINS
 END TYPE QuadratureOpt_
 
 !----------------------------------------------------------------------------
-!                                                           TypeQuadratureOpt
+!                                                        DefaultQuadratureOpt
 !----------------------------------------------------------------------------
 
-TYPE(QuadratureOpt_) :: TypeQuadratureOpt = QuadratureOpt_()
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Constant that holds the default values of `QuadratureOpt_`
+!
+! Every component has its default value.
+! `Deallocate` copies this constant into the object.
+! The toml import uses these values for keys that are missing.
+!
+! `TypeQuadratureOpt` of `BaseType` is a different constant.
+! It holds the codes of the quadrature types.
+!
+! Changes:
+!   - 2026-12-16: Renamed from `TypeQuadratureOpt` and made a constant
+!
+! Examples
+!
+! - [test 2](|classes|QuadratureOpt/examples/Deallocate_test_2.F90)
+!
+! See also: [[QuadratureOpt_:Deallocate]]
+
+TYPE(QuadratureOpt_), PARAMETER :: DefaultQuadratureOpt = QuadratureOpt_()
 
 !----------------------------------------------------------------------------
 !                                                                Copy@Methods
@@ -616,6 +636,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Deallocate_test_2.F90)
+!   with the constant `DefaultQuadratureOpt`
 !
 ! See also: [[QuadratureOpt_:Initiate]]
 
