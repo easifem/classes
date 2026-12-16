@@ -15,7 +15,47 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractRefElement_Class) Methods
-USE BaseMethod
+USE BaseContinuity_Method, ONLY: BaseContinuity_FromString
+USE BaseContinuity_Method, ONLY: BaseContinuity_ToString
+USE BaseInterpolation_Method, ONLY: BaseInterpolation_FromString
+USE BaseInterpolation_Method, ONLY: BaseInterpolation_ToString
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: CHAR_LF
+USE GlobalData, ONLY: Hexahedron
+USE GlobalData, ONLY: LGT
+USE GlobalData, ONLY: Line
+USE GlobalData, ONLY: Point
+USE GlobalData, ONLY: Prism
+USE GlobalData, ONLY: Pyramid
+USE GlobalData, ONLY: Quadrangle
+USE GlobalData, ONLY: Tetrahedron
+USE GlobalData, ONLY: Triangle
+USE LagrangePolynomialUtility, ONLY: InterpolationPoint
+USE MdEncode_Method, ONLY: MdEncode
+USE ReallocateUtility, ONLY: Reallocate
+! ASSIGNMENT(=) copies the shapes of base, e.g. ReferenceLine_, to refelem
+USE ReferenceElement_Method, ONLY: ASSIGNMENT(=)
+USE ReferenceElement_Method, ONLY: DEALLOCATE
+USE ReferenceElement_Method, ONLY: Display
+USE ReferenceElement_Method, ONLY: ElementName
+USE ReferenceElement_Method, ONLY: ElementTopology
+USE ReferenceElement_Method, ONLY: FacetMatrix
+USE ReferenceElement_Method, ONLY: GetConnectivity
+USE ReferenceElement_Method, ONLY: IsPoint
+USE ReferenceElement_Method, ONLY: LocalNodeCoord
+USE ReferenceElement_Method, ONLY: MdEncode
+USE ReferenceElement_Method, ONLY: OPERATOR(.NNE.)
+USE ReferenceElement_Method, ONLY: ReactEncode
+USE ReferenceHexahedron_Method, ONLY: ReferenceHexahedron
+USE ReferenceLine_Method, ONLY: ReferenceLine
+USE ReferencePoint_Method, ONLY: ReferencePoint
+USE ReferencePrism_Method, ONLY: ReferencePrism
+USE ReferencePyramid_Method, ONLY: ReferencePyramid
+USE ReferenceQuadrangle_Method, ONLY: ReferenceQuadrangle
+USE ReferenceTetrahedron_Method, ONLY: ReferenceTetrahedron
+USE ReferenceTriangle_Method, ONLY: ReferenceTriangle
+USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 CONTAINS
 

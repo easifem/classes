@@ -20,10 +20,11 @@
 ! summary:         Reference element for point is implemented
 
 MODULE RefLine_Class
-USE GlobalData
-USE Topology_Class
-USE AbstractRefElement_Class
+USE AbstractRefElement_Class, ONLY: AbstractRefElement_
+USE AbstractRefElement_Class, ONLY: AbstractRefElementPointer_
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
 CHARACTER(*), PARAMETER :: modName = "RefLine_Class"

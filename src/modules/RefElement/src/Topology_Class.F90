@@ -20,7 +20,7 @@
 ! summary: Topology class is defined
 
 MODULE Topology_Class
-USE GlobalData
+USE GlobalData, ONLY: I4B
 USE String_Class, ONLY: String
 IMPLICIT NONE
 PRIVATE

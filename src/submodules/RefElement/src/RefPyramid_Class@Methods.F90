@@ -15,8 +15,10 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(RefPyramid_Class) Methods
-USE BaseMethod
-USE RefElementFactory
+USE GlobalData, ONLY: Pyramid5
+USE ReferencePyramid_Method, ONLY: RefCoord_Pyramid
+USE RefQuadrangle_Class, ONLY: RefQuadrangle_
+USE RefTriangle_Class, ONLY: RefTriangle_
 IMPLICIT NONE
 CONTAINS
 

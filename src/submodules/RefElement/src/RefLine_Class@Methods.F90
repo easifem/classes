@@ -15,8 +15,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(RefLine_Class) Methods
-USE BaseMethod
-USE RefPoint_Class
+USE GlobalData, ONLY: Line2
+USE ReferenceLine_Method, ONLY: RefCoord_Line
+USE RefPoint_Class, ONLY: RefPoint_
 IMPLICIT NONE
 CONTAINS
 

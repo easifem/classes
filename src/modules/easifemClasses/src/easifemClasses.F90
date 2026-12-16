@@ -83,7 +83,19 @@ USE PolynomialFactory
 USE UserFunction_Class
 
 USE FiniteElementFactory
+
+USE AbstractRefElement_Class
+USE BaseMethod
 USE RefElementFactory
+USE RefHexahedron_Class
+USE RefLine_Class
+USE RefPoint_Class
+USE RefPrism_Class
+USE RefPyramid_Class
+USE RefQuadrangle_Class
+USE RefTetrahedron_Class
+USE RefTriangle_Class
+USE Topology_Class
 
 USE Tree3R_Class
 

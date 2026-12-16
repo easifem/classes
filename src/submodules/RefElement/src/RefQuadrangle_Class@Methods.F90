@@ -15,9 +15,10 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(RefQuadrangle_Class) Methods
-USE BaseMethod
-USE RefElementFactory
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: Quadrangle4
+USE ReferenceQuadrangle_Method, ONLY: RefCoord_Quadrangle
+USE RefLine_Class, ONLY: RefLine_
 IMPLICIT NONE
 CONTAINS
 

@@ -15,8 +15,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(RefHexahedron_Class) Methods
-USE BaseMethod
-USE RefElementFactory
+USE GlobalData, ONLY: Hexahedron8
+USE ReferenceHexahedron_Method, ONLY: RefCoord_Hexahedron
+USE RefQuadrangle_Class, ONLY: RefQuadrangle_
 IMPLICIT NONE
 CONTAINS
 

@@ -16,8 +16,47 @@
 !
 
 SUBMODULE(Topology_Class) Methods
-USE BaseMethod
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: Hexahedron
+USE GlobalData, ONLY: Hexahedron20
+USE GlobalData, ONLY: Hexahedron27
+USE GlobalData, ONLY: Hexahedron8
+USE GlobalData, ONLY: Line
+USE GlobalData, ONLY: Line2
+USE GlobalData, ONLY: Line3
+USE GlobalData, ONLY: Line4
+USE GlobalData, ONLY: Line5
+USE GlobalData, ONLY: Line6
+USE GlobalData, ONLY: Point
+USE GlobalData, ONLY: Prism
+USE GlobalData, ONLY: Prism15
+USE GlobalData, ONLY: Prism18
+USE GlobalData, ONLY: Prism6
+USE GlobalData, ONLY: Pyramid
+USE GlobalData, ONLY: Pyramid13
+USE GlobalData, ONLY: Pyramid14
+USE GlobalData, ONLY: Pyramid5
+USE GlobalData, ONLY: Quadrangle
+USE GlobalData, ONLY: Quadrangle16
+USE GlobalData, ONLY: Quadrangle4
+USE GlobalData, ONLY: Quadrangle8
+USE GlobalData, ONLY: Quadrangle9
+USE GlobalData, ONLY: Tetrahedron
+USE GlobalData, ONLY: Tetrahedron10
+USE GlobalData, ONLY: Tetrahedron4
+USE GlobalData, ONLY: Triangle
+USE GlobalData, ONLY: Triangle10
+USE GlobalData, ONLY: Triangle12
+USE GlobalData, ONLY: Triangle15a
+USE GlobalData, ONLY: Triangle3
+USE GlobalData, ONLY: Triangle6
+USE GlobalData, ONLY: Triangle9
+USE MdEncode_Method, ONLY: MdEncode
+USE ReferenceElement_Method, ONLY: ElementName
+USE ReferenceElement_Method, ONLY: ElementTopology
+USE String_Class, ONLY: Reallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER

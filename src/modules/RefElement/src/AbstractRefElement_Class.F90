@@ -20,10 +20,13 @@
 ! summary: AbstractRefElement Class is implemented
 
 MODULE AbstractRefElement_Class
-USE BaseType, ONLY: BaseContinuity_, BaseInterpolation_, ReferenceElement_, &
-                    ReferenceTopology_
+USE BaseType, ONLY: BaseContinuity_
+USE BaseType, ONLY: BaseInterpolation_
+USE BaseType, ONLY: ReferenceElement_
+USE BaseType, ONLY: ReferenceTopology_
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 USE String_Class, ONLY: String
 IMPLICIT NONE
 PRIVATE

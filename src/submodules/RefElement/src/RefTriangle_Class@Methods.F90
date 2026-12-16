@@ -15,9 +15,10 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(RefTriangle_Class) Methods
-USE BaseMethod
-USE RefElementFactory
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: Triangle3
+USE ReferenceTriangle_Method, ONLY: RefCoord_Triangle
+USE RefLine_Class, ONLY: RefLine_
 IMPLICIT NONE
 CONTAINS
 

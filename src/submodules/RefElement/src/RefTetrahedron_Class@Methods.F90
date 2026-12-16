@@ -15,8 +15,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(RefTetrahedron_Class) Methods
-USE BaseMethod
-USE RefElementFactory
+USE GlobalData, ONLY: Tetrahedron4
+USE ReferenceTetrahedron_Method, ONLY: RefCoord_Tetrahedron
+USE RefTriangle_Class, ONLY: RefTriangle_
 IMPLICIT NONE
 CONTAINS
 

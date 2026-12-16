@@ -15,8 +15,10 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(RefPrism_Class) Methods
-USE BaseMethod
-USE RefElementFactory
+USE GlobalData, ONLY: Prism6
+USE ReferencePrism_Method, ONLY: RefCoord_Prism
+USE RefQuadrangle_Class, ONLY: RefQuadrangle_
+USE RefTriangle_Class, ONLY: RefTriangle_
 IMPLICIT NONE
 CONTAINS
 

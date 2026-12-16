@@ -20,9 +20,10 @@
 ! summary:         Reference element for quadrangle
 
 MODULE RefQuadrangle_Class
-USE GlobalData
-USE Topology_Class
-USE AbstractRefElement_Class
+USE AbstractRefElement_Class, ONLY: AbstractRefElement_
+USE AbstractRefElement_Class, ONLY: AbstractRefElementPointer_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
 CHARACTER(*), PARAMETER :: modName = "RefQuadrangle_Class"
