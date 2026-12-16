@@ -217,13 +217,19 @@ END INTERFACE
 ! date: 2023-06-27
 ! summary: Display the content of the object
 !
-! Prints the message `msg` and then the value of `isInit`.
+! Prints the value of `isInit`.
+! If `msg` is present, the routine prints it once, on the first line.
 ! If the object is not initiated, it prints nothing more.
 ! Otherwise it prints all options, one per line.
+!
+! Changes:
+!   - 2026-12-16: `msg` can be absent, and the routine prints it once
 !
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Display_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Display_test_2.F90)
+!   with and without a message
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
