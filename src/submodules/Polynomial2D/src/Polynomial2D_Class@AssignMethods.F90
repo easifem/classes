@@ -30,10 +30,14 @@ MODULE PROCEDURE func_AssignObjObj
   !!
   IF( ALLOCATED( obj2%degree ) ) THEN
     obj%degree=obj2%degree
+  ELSE
+    IF (ALLOCATED(obj%degree)) DEALLOCATE (obj%degree)
   END IF
   !!
   IF( ALLOCATED(obj2%coeff) ) THEN
     obj%coeff=obj2%coeff
+  ELSE
+    IF (ALLOCATED(obj%coeff)) DEALLOCATE (obj%coeff)
   END IF
   !!
   obj%varname(1) = obj2%varname(1)
@@ -56,6 +60,8 @@ MODULE PROCEDURE func_AssignObjObj
       obj%x(ii) = obj2%x(ii)
     END DO
     !!
+  ELSE
+    IF (ALLOCATED(obj%x)) DEALLOCATE (obj%x)
   END IF
   !!
 END PROCEDURE func_AssignObjObj

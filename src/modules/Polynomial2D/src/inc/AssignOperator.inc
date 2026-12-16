@@ -26,9 +26,10 @@
 ! Copies the degrees, coefficients, variable names and monomials of
 ! `obj2` into `obj`. This is the `obj = obj2` assignment.
 !
-! @note
-! If `obj2` holds no terms, the terms of `obj` stay unchanged.
-! @endnote
+! If `obj2` holds no terms, `obj` also holds no terms after the call.
+!
+! Changes:
+!   - 2026-12-16: An empty `obj2` empties `obj`
 !
 ! Examples
 !
