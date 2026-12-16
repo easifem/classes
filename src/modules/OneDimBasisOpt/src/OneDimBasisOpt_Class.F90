@@ -65,7 +65,8 @@ TYPE :: OneDimBasisOpt_
   !! `.TRUE.` after `Initiate` runs
 
   LOGICAL(LGT) :: firstCall = .TRUE.
-  !! `.TRUE.` until the first build of the shape functions
+  !! `.TRUE.` until the first build of the Lagrange shape functions.
+  !! If `.FALSE.`, the next build reuses `coeff`.
 
   LOGICAL(LGT) :: isSpectral = .FALSE.
   !! If `.TRUE.`, the quadrature points equal the interpolation points.
@@ -293,10 +294,24 @@ TYPE(OneDimBasisOpt_), PARAMETER :: TypeOneDimBasisOpt = OneDimBasisOpt_()
 ! It still reads `quadratureAlpha`, `quadratureBeta` and
 ! `quadratureLambda`.
 !
+! @note
+! Give a Gauss type in `ipType` when `isSpectral` is true.
+! The default `Equidistance` has no quadrature rule.
+! [[obj_GetQuadraturePoints]] then stops the program.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: If `isSpectral` is true and `ipType` is absent, the
+!     quadrature type is the default `ipType`
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|OneDimBasisOpt/examples/Initiate_test_2.F90)
+! - [test 3](|classes|OneDimBasisOpt/examples/Initiate_test_3.F90)
+!   with a second call on the same object
+! - [test 4](|classes|OneDimBasisOpt/examples/Initiate_test_4.F90)
+!   with `isSpectral` and no `ipType`
 !
 ! See also: [[obj_Deallocate]], [[obj_SetParam]]
 
@@ -372,13 +387,19 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Reset the object to its default state
 !
-! Resets the parameters of `obj` to their default values.
-! The quadrature options are reset too.
-! The flag `isInit` is not reset.
+! Resets every parameter of `obj` to its default value.
+! It resets the quadrature options too.
+! It also deallocates the work arrays, such as the interpolation points.
+!
+! Changes:
+!   - 2026-12-16: Reset `isInit`, `dofType`, `transformType` and
+!     `cellOrient`, and deallocate the work arrays
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/Deallocate_test_2.F90)
+!   with `dofType` and `transformType`
 !
 ! See also: [[obj_Copy]], [[obj_Initiate]]
 
@@ -397,17 +418,22 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Copy one OneDimBasisOpt object into another
 !
-! Copies the parameters of `obj2` into `obj`.
+! Copies every parameter of `obj2` into `obj`.
 ! It copies the quadrature options too.
 !
-! @note
-! The copy does not include `isInit`, `dofType`, `transformType`,
-! `cellOrient` and the work arrays.
-! @endnote
+! It also copies the work arrays, such as the interpolation points.
+! If a work array of `obj2` is not allocated, the routine deallocates
+! that array in `obj`.
+!
+! Changes:
+!   - 2026-12-16: Copy `isInit`, `dofType`, `transformType`,
+!     `cellOrient` and the work arrays
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/Copy_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/Copy_test_2.F90)
+!   with the interpolation points
 !
 ! See also: [[obj_Deallocate]]
 
@@ -428,12 +454,18 @@ END INTERFACE
 ! date: 2025-06-17
 ! summary:  Display the contents of the object
 !
-! Prints the message `msg`, then the main parameters of the object and
-! its quadrature options.
+! Prints the message `msg`, then the options of the object and its
+! quadrature options.
+!
+! Changes:
+!   - 2026-12-16: Print `isSpectral`, `dofType`, `transformType`,
+!     `cellOrient` and `feType_char`
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/Display_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/Display_test_2.F90)
+!   with a file unit
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
@@ -464,14 +496,33 @@ END INTERFACE
 ! It hands the quadrature arguments to the quadrature options of the
 ! object.
 !
-! @note
-! This routine does not update `tdof` when you change `order`.
-! Use [[obj_SetOrder]] to change the order.
-! @endnote
+! If you pass `order`, the routine also sets `tdof` to `order + 1`.
+! If `isSpectral` is true and the interpolation is `"LAGR"`, the
+! quadrature rule then gets `tdof` points.
+!
+! The object keeps the coefficients of the Lagrange polynomials.
+! They depend on `order`, `ipType`, `basisType`, `alpha`, `beta` and
+! `lambda`.
+! If you pass one of these, the routine sets `firstCall` to `.TRUE.`.
+! The next evaluation then computes the coefficients again.
+! If you also pass `firstCall`, its value wins.
+!
+! @warning
+! Do not pass `firstCall=.FALSE.` together with one of these options.
+! The object then keeps coefficients that do not match the options.
+! @endwarning
+!
+! Changes:
+!   - 2026-12-16: Update `tdof`, `firstCall` and the spectral quadrature
+!     rule when `order` is present
+!   - 2026-12-16: Set `firstCall` when `ipType`, `basisType`, `alpha`,
+!     `beta` or `lambda` is present
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/SetParam_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/SetParam_test_2.F90)
+!   with `order`
 !
 ! See also: [[obj_GetParam]], [[obj_SetOrder]]
 
@@ -483,7 +534,8 @@ INTERFACE
     quadratureBeta, quadratureLambda, dofType, transformType, isSpectral)
     CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! order of element (isotropic order)
+    !! order of element (isotropic order).
+    !! It also sets `tdof` to `order + 1`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fetype
     !! finite element type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ipType
@@ -503,7 +555,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: refElemDomain
     !! Domain of reference element
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: firstCall
-    !! If true, the routine builds the shape functions from scratch
+    !! If true, the next call builds the shape functions from scratch
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType
     !! Quadrature type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
@@ -538,14 +590,22 @@ END INTERFACE
 ! `order + 1`.
 ! It sets `firstCall` to `.TRUE.`, so the next evaluation starts afresh.
 !
+! If `isSpectral` is true and the interpolation is `"LAGR"`, the
+! quadrature rule gets `tdof` points.
+!
 ! @note
-! This routine does not change the quadrature rule.
+! In all other cases, this routine does not change the quadrature rule.
 ! Call [[obj_SetQuadratureOrder]] if the rule must follow the new order.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Update the quadrature rule of a spectral object
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/SetOrder_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/SetOrder_test_2.F90)
+!   with `isSpectral`
 !
 ! See also: [[obj_SetParam]]
 
@@ -756,15 +816,20 @@ END INTERFACE
 ! Builds the quadrature points from the quadrature options of the
 ! object and returns them in `quad`.
 !
+! Changes:
+!   - 2026-12-16: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/GetQuadraturePoints_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/GetQuadraturePoints_test_2.F90)
+!   with an `INTENT(IN)` object
 !
 ! See also: [[obj_GetQuadratureOrder]], [[obj_GetTotalQuadraturePoints]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetQuadraturePoints(obj, quad)
-    CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
     !! Basis options object
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
     !! Quadrature points
@@ -781,6 +846,9 @@ END INTERFACE
 !
 ! Returns the order of the quadrature rule of the object.
 !
+! Changes:
+!   - 2026-12-16: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/GetQuadratureOrder_test_1.F90)
@@ -789,7 +857,7 @@ END INTERFACE
 
 INTERFACE
   MODULE FUNCTION obj_GetQuadratureOrder(obj) RESULT(ans)
-    CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
     !! Basis options object
     INTEGER(I4B) :: ans
     !! Order of the quadrature rule
@@ -807,27 +875,36 @@ END INTERFACE
 ! Copies the interpolation points of the object into `xij`.
 ! Each column holds one point.
 ! The points are in the order vertices first, then internal points.
+! The routine writes one row and `tdof` columns.
 !
 ! @note
 ! Call [[Lagrange_GetLocalElemShapeData]] first.
 ! Before that call, the object holds no points.
+! Call it again after you change the order.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Return the number of points in `nrow` and `ncol`,
+!     not the size of the work array
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/GetInterpolationPoints_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/GetInterpolationPoints_test_2.F90)
+!   with a lower order
 !
 ! See also: [[obj_GetInterpolationPoint]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetInterpolationPoints(obj, xij, nrow, ncol)
-    CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
     !! Basis options object
     REAL(DFP), INTENT(INOUT) :: xij(:, :)
     !! Interpolation points.
     !! It must hold at least `nrow` rows and `ncol` columns.
-    INTEGER(I4B), INTENT(INOUT) :: nrow, ncol
-    !! Number of rows and columns written to `xij`
+    INTEGER(I4B), INTENT(OUT) :: nrow, ncol
+    !! Number of rows and columns written to `xij`.
+    !! `nrow` is 1 and `ncol` is `tdof`.
   END SUBROUTINE obj_GetInterpolationPoints
 END INTERFACE
 
@@ -846,6 +923,9 @@ END INTERFACE
 ! Before that call, the object holds no points.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/GetInterpolationPoint_test_1.F90)
@@ -854,7 +934,7 @@ END INTERFACE
 
 INTERFACE
   MODULE FUNCTION obj_GetInterpolationPoint(obj, indx) RESULT(ans)
-    CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
     !! Basis options object
     INTEGER(I4B), INTENT(IN) :: indx
     !! Index of the interpolation point.
@@ -985,14 +1065,24 @@ END INTERFACE
 ! The interpolation points are also stored in `obj`.
 ! You can read them with [[obj_GetInterpolationPoints]].
 !
+! The first call computes the coefficients of the Lagrange polynomials
+! and stores them in `obj`.
+! Later calls reuse them, also with other points in `quad`.
+! [[obj_SetOrder]] and [[obj_SetParam]] mark them for a new computation.
+!
 ! @note
 ! The routine gives `elemsd` one node per degree of freedom of `obj`.
 ! The call needs `obj` to hold a positive `tdof`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Reuse the stored coefficients after the first call
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/Lagrange_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/Lagrange_GetLocalElemShapeData_test_2.F90)
+!   with repeated calls and changed options
 !
 ! See also: [[obj_GetInterpolationPoints]], [[obj_GetQuadraturePoints]]
 
@@ -1171,11 +1261,19 @@ END INTERFACE
 ! `obj` from it.
 ! Give the file as `afile` or as `filename`.
 ! The keys are the same as for [[obj_ImportFromToml1]].
+! If `printToml` is true, it also prints the table on the screen.
+!
+! Changes:
+!   - 2026-12-16: `printToml` prints the table; before, it had no effect
 !
 ! Examples
 !
 ! - [test 2](|classes|OneDimBasisOpt/examples/ImportFromToml_test_2.F90)
 !   reads the table `basis` of `ImportFromToml_test_2.toml`
+! - [test 3](|classes|OneDimBasisOpt/examples/ImportFromToml_test_3.F90)
+!   reads a sample file that lists every key
+! - [test 4](|classes|OneDimBasisOpt/examples/ImportFromToml_test_4.F90)
+!   with `printToml`
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -1191,7 +1289,8 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! Name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! Not used by this routine
+    !! If true, print the table on the screen.
+    !! The default is false.
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

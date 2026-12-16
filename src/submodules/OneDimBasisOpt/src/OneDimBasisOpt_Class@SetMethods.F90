@@ -34,12 +34,24 @@ MODULE PROCEDURE obj_SetParam
 CHARACTER(*), PARAMETER :: myName = "obj_SetParam()"
 #endif
 
+LOGICAL(LGT) :: isok
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-IF (PRESENT(order)) obj%order = order
+! The coefficients of the Lagrange polynomials depend on these options.
+! The argument firstCall is read below, so it overrides this value.
+isok = PRESENT(order) .OR. PRESENT(ipType) .OR. PRESENT(basisType) .OR. &
+       PRESENT(alpha) .OR. PRESENT(beta) .OR. PRESENT(lambda)
+IF (isok) obj%firstCall = .TRUE.
+
+IF (PRESENT(order)) THEN
+  obj%order = order
+  obj%tdof = order + 1
+END IF
+
 IF (PRESENT(feType)) obj%feType = feType
 IF (PRESENT(ipType)) obj%ipType = ipType
 IF (PRESENT(baseContinuity)) obj%baseContinuity = &
@@ -62,6 +74,11 @@ CALL obj%quadOpt%SetParam( &
   nips=quadratureNips, alpha=quadratureAlpha, beta=quadratureBeta, &
   lambda=quadratureLambda)
 
+! A spectral object has one quadrature point per degree of freedom
+isok = PRESENT(order) .AND. obj%isSpectral .AND. &
+       (obj%baseInterpolation .EQ. "LAGR")
+IF (isok) CALL obj%quadOpt%SetNips(nips=obj%tdof)
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
@@ -78,6 +95,8 @@ MODULE PROCEDURE obj_SetOrder
 CHARACTER(*), PARAMETER :: myName = "obj_SetOrder()"
 #endif
 
+LOGICAL(LGT) :: isok
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
@@ -86,6 +105,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 obj%order = order
 obj%tdof = order + 1
 obj%firstCall = .TRUE.
+
+! A spectral object has one quadrature point per degree of freedom
+isok = obj%isSpectral .AND. (obj%baseInterpolation .EQ. "LAGR")
+IF (isok) CALL obj%quadOpt%SetNips(nips=obj%tdof)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

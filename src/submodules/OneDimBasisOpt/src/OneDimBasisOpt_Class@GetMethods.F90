@@ -178,9 +178,8 @@ END PROCEDURE obj_GetQuadratureOrder
 MODULE PROCEDURE obj_GetInterpolationPoints
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetInterpolationPoints()"
-#endif
-
 LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -190,18 +189,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #ifdef DEBUG_VER
 isok = ALLOCATED(obj%xij)
 CALL AssertError1(isok, myName, "xij is not ALLOCATED.")
+
+isok = SIZE(obj%xij, 2) .GE. obj%tdof
+CALL AssertError1(isok, myName, "xij has fewer than tdof columns.")
 #endif
 
-! IF (.NOT. isok) THEN
-!   CALL InterpolationPoint_Line_( &
-!     order=obj%order, ipType=obj%ipType, layout="VEFC", &
-!     xij=obj%refelemCoord(1:1, 1:2), alpha=obj%alpha, &
-!     beta=obj%beta, lambda=obj%lambda, ans=obj%xij, &
-!     nrow=nrow, ncol=ncol)
-! ELSE
-nrow = SIZE(obj%xij, 1)
-ncol = SIZE(obj%xij, 2)
-! END IF
+! obj%xij is a work array, it can be larger than the points it holds.
+nrow = 1
+ncol = obj%tdof
 
 xij(1:nrow, 1:ncol) = obj%xij(1:nrow, 1:ncol)
 
@@ -333,9 +328,24 @@ CALL e%RaiseDebug(modName//'::'//myName//' - '// &
 
 CALL Reallocate(obj%xij, math%three_i, tdof, isExpand=math%yes, &
                 expandFactor=math%two_i)
-CALL Reallocate(obj%coeff, tdof, tdof, isExpand=math%yes, &
-                expandFactor=math%two_i)
-CALL Reallocate(obj%xx, nips, tdof, isExpand=math%yes, &
+
+! Reallocate sets the array to zero, so do not call it when coeff is reused
+IF (obj%firstCall) THEN
+  CALL Reallocate(obj%coeff, tdof, tdof, isExpand=math%yes, &
+                  expandFactor=math%two_i)
+END IF
+
+#ifdef DEBUG_VER
+isok = ALLOCATED(obj%coeff)
+CALL AssertError1(isok, myName, &
+                  "firstCall is false, but coeff is not ALLOCATED.")
+
+isok = ALL(SHAPE(obj%coeff) .GE. tdof)
+CALL AssertError1(isok, myName, &
+                  "firstCall is false, but coeff is smaller than tdof.")
+#endif
+
+CALL Reallocate(obj%xx,nips, tdof, isExpand=math%yes, &
                 expandFactor=math%two_i)
 CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=math%yes, &
                 expandFactor=math%two_i)
@@ -410,6 +420,9 @@ CALL LagrangeLaplacianEvalAll_Line_( &
 DO CONCURRENT(ii=1:indx(9), jj=1:indx(8))
   elemsd%NLaplacian(ii, jj) = obj%temp(jj, ii, 1)
 END DO
+
+! coeff is ready, the next call reuses it
+obj%firstCall = math%no
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

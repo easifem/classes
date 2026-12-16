@@ -20,8 +20,11 @@ USE BaseInterpolation_Method, ONLY: BaseType_ToInteger
 USE BaseInterpolation_Method, ONLY: InterpolationPoint_ToInteger
 USE Display_Method, ONLY: Display
 USE FEVariable_Method, ONLY: FEVariable_ToInteger
+USE GlobalData, ONLY: CHAR_LF
+USE GlobalData, ONLY: stdout
 USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
@@ -123,12 +126,12 @@ END PROCEDURE obj_ImportFromToml1
 MODULE PROCEDURE obj_ImportFromToml2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
-LOGICAL(LGT) :: isok
 #endif
 
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, STAT
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -150,6 +153,13 @@ CALL AssertError1(isok, myName, &
 #endif
 
 CALL obj%ImportFromToml(table=node)
+
+isok = math%no
+IF (PRESENT(printToml)) isok = printToml
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF, &
+               unitno=stdout)
+END IF
 
 node => NULL()
 DEALLOCATE (table)
