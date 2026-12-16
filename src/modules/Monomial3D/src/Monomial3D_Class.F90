@@ -32,6 +32,20 @@ CHARACTER(LEN=*), PARAMETER :: modName = "Monomial3D_Class"
 !> authors: Vikas Sharma, Ph. D.
 ! date: 18 Aug 2022
 ! summary: Monomial3D class is defined
+!
+! @note
+! The derivative of a monomial has a coefficient, so this type cannot
+! hold it. To get the derivative as a function, assign the monomial to
+! a `Polynomial3D_` and call its `Grad` method.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-16: removed `Grad` and `.Grad.`, which lost the coefficient
+!
+! Examples
+!
+! - [test 1](|classes|Monomial3D/examples/Grad_test_1.F90)
 
 TYPE, EXTENDS(AbstractBasis3D_) :: Monomial3D_
   PRIVATE
@@ -52,8 +66,6 @@ CONTAINS
     !!
   PROCEDURE, PUBLIC, PASS(obj) :: EvalScalar => func_Eval
   PROCEDURE, PUBLIC, PASS(obj) :: EvalGradient => func_EvalGradient
-  PROCEDURE, PUBLIC, PASS(obj) :: Grad => func_Grad
-  GENERIC, PUBLIC :: OPERATOR(.Grad.) => Grad
   PROCEDURE, PUBLIC, PASS(obj) :: GetStringForUID => &
     & func_GetStringForUID
   PROCEDURE, PUBLIC, PASS(obj) :: GetDisplayString =>  &
@@ -456,57 +468,6 @@ INTERFACE
     REAL(DFP) :: ans
     !! value of the partial derivative
   END FUNCTION func_EvalGradient
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                            Grad@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-08-18
-! summary: Returns the monomial with one power lowered by one.
-!
-! Returns a monomial whose power in the variable `dim` is one less than
-! in `obj`. The other powers and the variable names stay the same.
-! The power never goes below zero.
-!
-! Use `obj%Grad(dim)` or `obj .Grad. dim`.
-!
-! @warning
-! The result is not the partial derivative. A monomial always has
-! coefficient 1, so the result differs in two cases:
-!
-! - The result has no factor `n`. For `x**3`, it is `x**2`, not
-!   `3*x**2`.
-! - A power of 0 stays 0. For `y**2` and `dim = 1`, the result is
-!   `y**2`, but the derivative is 0.
-!
-! Use [[func_EvalGradient]] to get the value of the derivative.
-! @endwarning
-!
-! @note
-! `dim = 1` selects `x` and `dim = 2` selects `y`. Any other value
-! selects `z`. The routine does not check `dim`.
-! @endnote
-!
-! Returns:
-!   ans : `Monomial3D_` - the monomial with the lowered power
-!
-! Examples
-!
-! - [test 1](|classes|Monomial3D/examples/Grad_test_1.F90)
-!
-! See also: [[func_EvalGradient]]
-
-INTERFACE
-  MODULE ELEMENTAL FUNCTION func_Grad(obj, dim) RESULT(ans)
-    CLASS(Monomial3D_), INTENT(IN) :: obj
-    !! the monomial
-    INTEGER(I4B), INTENT(IN) :: dim
-    !! variable whose power drops, 1 for `x`, 2 for `y`, 3 for `z`
-    TYPE(Monomial3D_) :: ans
-    !! the monomial with the lowered power
-  END FUNCTION func_Grad
 END INTERFACE
 
 !----------------------------------------------------------------------------

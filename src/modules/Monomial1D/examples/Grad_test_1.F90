@@ -1,50 +1,66 @@
 !> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Monomial of the derivative of a 1D monomial
+! date: 2026-12-16
+! summary: Derivative of a 1D monomial as a polynomial
 !
-! Grad (and the operator .Grad.) returns the monomial x^(n-1) for
-! x^n with n > 0, and x^0 for n = 0. It drops the factor n, because a
-! Monomial1D_ has no coefficient. Use EvalGradient for the value of
-! the derivative.
+! The derivative of x^n is n x^(n-1). It has a coefficient, so a
+! Monomial1D_ cannot hold it. Assign the monomial to a Polynomial1D_
+! and call Grad, or use the operator .Grad.
+!
+! The result agrees with EvalGradient of the monomial.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE Monomial1D_Class, ONLY: Monomial1D
 USE Monomial1D_Class, ONLY: Monomial1D_
+USE Polynomial1D_Class, ONLY: Polynomial1D_
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
+REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
+REAL(DFP), PARAMETER :: x0 = 2.0_DFP
+
 CALL e%SetQuietMode(math%yes)
 
-! Test 1: Grad of x^3 is x^2
+! Test 1: derivative of x^3 is 3 x^2
 BLOCK
-  TYPE(Monomial1D_) :: obj, ans
+  TYPE(Monomial1D_) :: obj
+  TYPE(Polynomial1D_) :: p, ans
 
   obj = Monomial1D(degree=3_I4B, varname="x")
-  ans = obj%Grad()
-  CALL OK(ans%GetDegree() .EQ. 2_I4B, "degree is 2")
-  CALL OK(ans%varname%chars() .EQ. "x", "varname is kept")
+  p = obj
+  ans = p%Grad()
+  CALL OK(ALL(ans%GetDegree() .EQ. [2]), "x^3: degree")
+  CALL OK(ALL(ABS(ans%GetCoeff() - 3.0_DFP) .LT. tol), "x^3: coeff")
+  CALL OK(ABS(ans%EvalScalar(x0) - 12.0_DFP) .LT. tol, "x^3: value")
+  CALL OK(ABS(ans%EvalScalar(x0) - obj%EvalGradient(x0)) .LT. tol, &
+          "x^3: agrees with EvalGradient")
 END BLOCK
 
 ! Test 2: the operator .Grad. gives the same result
 BLOCK
-  TYPE(Monomial1D_) :: obj, ans
+  TYPE(Monomial1D_) :: obj
+  TYPE(Polynomial1D_) :: p, ans
 
-  obj = Monomial1D(degree=1_I4B, varname="t")
-  ans = .Grad.obj
-  CALL OK(ans%GetDegree() .EQ. 0_I4B, ".Grad. t is t^0")
-  CALL OK(ans%varname%chars() .EQ. "t", ".Grad. keeps varname")
+  obj = Monomial1D(degree=2_I4B, varname="t")
+  p = obj
+  ans = .Grad.p
+  CALL OK(ABS(ans%EvalScalar(x0) - obj%EvalGradient(x0)) .LT. tol, &
+          ".Grad. t^2 agrees with EvalGradient")
 END BLOCK
 
-! Test 3: Grad of x^0 is x^0
+! Test 3: the derivative of the constant x^0 is 0
 BLOCK
-  TYPE(Monomial1D_) :: obj, ans
+  TYPE(Monomial1D_) :: obj
+  TYPE(Polynomial1D_) :: p, ans
 
   obj = Monomial1D(degree=0_I4B, varname="x")
-  ans = obj%Grad()
-  CALL OK(ans%GetDegree() .EQ. 0_I4B, "Grad x^0 has degree 0")
+  p = obj
+  ans = p%Grad()
+  CALL OK(ABS(ans%EvalScalar(x0)) .LT. tol, "x^0: zero")
+  CALL OK(ABS(obj%EvalGradient(x0)) .LT. tol, "x^0: EvalGradient is zero")
 END BLOCK
 
 END PROGRAM main

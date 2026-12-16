@@ -41,7 +41,7 @@ MODULE PROCEDURE func_EvalVector
 END PROCEDURE func_EvalVector
 
 !----------------------------------------------------------------------------
-!                                                                      Grad
+!                                                              EvalGradient
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_EvalGradient
@@ -51,22 +51,6 @@ ELSE
   ans = obj%degree * (x**(obj%degree - 1))
 END IF
 END PROCEDURE func_EvalGradient
-
-!----------------------------------------------------------------------------
-!                                                                      Grad
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE func_Grad
-  IF (obj%degree .EQ. 0_I4B) THEN
-    ans = Monomial1D( &
-      & degree=0_I4B, &
-      & varname=obj%varname%chars())
-  ELSE
-    ans = Monomial1D( &
-      & degree=obj%degree-1, &
-      & varname=obj%varname%chars())
-  END IF
-END PROCEDURE func_Grad
 
 !----------------------------------------------------------------------------
 !                                                            GetStringForUID
