@@ -21,10 +21,10 @@
 ! summary: Space of Ultraspherical polynomial is defined
 
 MODULE UltrasphericalSpace1D_Class
+USE AbstractOrthopolSpace1D_Class, ONLY: AbstractOrthopolSpace1D_
 USE BaseType, ONLY: iface_1DFunction
-USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractOrthopolSpace1D_Class
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
 
@@ -195,9 +195,20 @@ PUBLIC :: UltrasphericalSpace1DPointer_
 ! This function returns an [[UltrasphericalSpace1D_]] object for the given
 ! parameter `lambda`. The domain of the space is `[-1, 1]`.
 !
+! @note
+! `lambda` must be greater than -0.5. A debug build raises an error for
+! other values. It raises a warning for `lambda = 0`, because several
+! methods do not support this value.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: A debug build checks `lambda`
+!
 ! Examples
 !
 ! - [test 1](|classes|Ultraspherical1D/examples/UltrasphericalSpace1D_test_1.F90)
+! - [test 2](|classes|Ultraspherical1D/examples/UltrasphericalSpace1D_test_2.F90)
+!   with invalid values of `lambda`
 !
 ! See also: [[UltrasphericalSpace1D_Pointer1]]
 
@@ -233,9 +244,20 @@ PUBLIC :: UltrasphericalSpace1D
 ! The caller owns the allocated object.
 ! @endnote
 !
+! @note
+! `lambda` must be greater than -0.5. A debug build raises an error for
+! other values. It raises a warning for `lambda = 0`, because several
+! methods do not support this value.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: A debug build checks `lambda`
+!
 ! Examples
 !
 ! - [test 1](|classes|Ultraspherical1D/examples/UltrasphericalSpace1D_Pointer_test_1.F90)
+! - [test 2](|classes|Ultraspherical1D/examples/UltrasphericalSpace1D_Pointer_test_2.F90)
+!   with invalid values of `lambda`
 !
 ! See also: [[UltrasphericalSpace1D1]]
 
@@ -763,10 +785,8 @@ END INTERFACE
 ! at each point of `x`.
 ! Call it through the generic name `EvalAll` with an array `x`.
 !
-! @warning
-! The current implementation does not assign `ans`. Do not rely on
-! the returned values.
-! @endwarning
+! Changes:
+!   - 2026-12-16: The function now sets the returned values
 !
 ! Formula:
 !   $$ ans_{i,j+1} = C_j^{\lambda}(x_i), \quad 0 \le j \le n $$
