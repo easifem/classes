@@ -135,7 +135,7 @@ END PROCEDURE LagrangeSpace2D_Pointer1
 MODULE PROCEDURE func_Display
 INTEGER(I4B) :: n, ii
   !!
-CALL AbstractPolynomialSpace2DDisplay(obj=obj, msg="", unitno=unitno)
+CALL AbstractPolynomialSpace2DDisplay(obj=obj, msg=msg, unitno=unitno)
 IF (ALLOCATED(obj%x)) THEN
   n = SIZE(obj%x)
   CALL Display(n, "Total Basis=", unitno=unitno)

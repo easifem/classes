@@ -281,13 +281,12 @@ END INTERFACE
 ! summary: Display the Lagrange space
 !
 ! This routine writes the Lagrange space to the screen or to a unit.
-! It writes the order of the space first.
+! It writes `msg` first, then the order of the space.
 ! If the space holds basis functions, it then writes their total number.
 ! After that it writes each basis function as `N(i)=`.
 !
-! @note
-! The text in `msg` is not written at present.
-! @endnote
+! Changes:
+!   - 2026-12-16: Write `msg`
 !
 ! Examples
 !
@@ -298,7 +297,7 @@ INTERFACE
     CLASS(LagrangeSpace2D_), INTENT(IN) :: obj
     !! the Lagrange space to display
     CHARACTER(LEN=*), INTENT(IN) :: msg
-    !! message to show; the routine does not write it at present
+    !! message to write before the space
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number of the output; if absent, the routine writes to
     !! the screen
