@@ -127,22 +127,12 @@ END PROCEDURE Orthopol_GaussQuadrature
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_GaussRadauQuadrature
-  INTEGER( I4B ) :: n, ii
-  REAL( DFP ) :: avar, avar2
-  !!
-  n = obj%getOrder()
-  ALLOCATE( ans( n+1, 2 ) )
-  !!
-  avar = 2.0_DFP * pi / (2.0_DFP * n + 1.0_DFP)
-  avar2 = pi / (2.0_DFP * n + 1.0_DFP)
-  !!
-  DO ii = 0, n
-    ans( ii+1, 1 ) = -COS( avar*ii )
-    ans( ii+1, 2 ) = avar2
-  END DO
-  !!
-  ans( 1, 2 ) = ans( 1, 2 ) / 2.0_DFP
-  !!
+  INTEGER(I4B) :: n
+
+  n = obj%GetOrder()
+  ALLOCATE (ans(n + 1, 2))
+  CALL Chebyshev1GaussRadauQuadrature(a=a, n=n, pt=ans(:, 1), &
+                                      wt=ans(:, 2))
 END PROCEDURE Orthopol_GaussRadauQuadrature
 
 !----------------------------------------------------------------------------

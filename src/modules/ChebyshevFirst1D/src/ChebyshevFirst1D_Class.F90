@@ -430,22 +430,19 @@ END INTERFACE
 ! points, where `n` is the order of the polynomial. The rule integrates
 ! against the weight function `1/sqrt(1-x^2)` on `[-1, 1]`.
 !
-! The first point is the left end point `-1`. The weights are all equal
-! to `pi/(2n+1)`, except the first weight, which is half of that.
+! The points are in increasing order. A negative `a` includes the left
+! end point `-1`. Any other `a` includes the right end point `1`.
 !
-! @warning
-! The weights are half the correct values. They sum to `pi/2`, but the
-! integral of the weight function is `pi`. The correct weights are
-! `pi/(2n+1)` at the end point and `2*pi/(2n+1)` elsewhere.
-! @endwarning
+! The weight is `pi/(2n+1)` at the fixed end point and `2*pi/(2n+1)` at
+! the other points. The weights sum to `pi`.
 !
-! @note
-! The routine always includes the end point `-1`. It does not read the
-! argument `a`.
-! @endnote
+! Changes:
+!   - 2026-12-16: Fixed the weights, which were half the correct values.
+!     The routine now uses the argument `a`.
 !
 ! Formula:
-!   $$ x_i = -\cos\left(\frac{2 i \pi}{2n+1}\right), i=0,\ldots,n $$
+!   $$ x_i = -\cos\left(\frac{(2i+c) \pi}{2n+1}\right), i=0,\ldots,n $$
+!   $$ c = 0 \text{ for } a < 0, \quad c = 1 \text{ otherwise} $$
 !
 ! Examples
 !
@@ -458,7 +455,7 @@ MODULE FUNCTION Orthopol_GaussRadauQuadrature( obj, a ) RESULT( ans )
   CLASS( ChebyshevFirst1D_ ), INTENT( IN ) :: obj
     !! the Chebyshev polynomial
   REAL( DFP ), INTENT( IN ) :: a
-    !! the fixed end point, either `+1` or `-1`. The routine ignores it
+    !! the fixed end point, either `+1` or `-1`
   REAL( DFP ), ALLOCATABLE :: ans( :, : )
     !! quadrature rule of shape `n+1` by 2.
     !! Column 1 holds the points and column 2 holds the weights
