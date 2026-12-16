@@ -140,6 +140,7 @@ END PROCEDURE func_Lagrange2D3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Lagrange2D4
+ALLOCATE (ans(SIZE(xij, 2)))
 CALL Initiate4(obj=ans, xij=xij, order=order, varname1=varname1, &
   & varname2=varname2, elemType=elemType)
 END PROCEDURE func_Lagrange2D4

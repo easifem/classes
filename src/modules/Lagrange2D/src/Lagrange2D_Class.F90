@@ -240,7 +240,7 @@ INTERFACE
   MODULE SUBROUTINE Initiate4(obj, xij, order, varname1, varname2, elemType)
     REAL(DFP), INTENT(IN) :: xij(:, :)
     !! interpolation points, one point per column
-    TYPE(Lagrange2D_), INTENT(INOUT) :: obj(SIZE(xij, 2))
+    TYPE(Lagrange2D_), INTENT(INOUT) :: obj(:)
     !! the Lagrange polynomials, one per interpolation point
     INTEGER(I4B), INTENT(IN) :: order
     !! polynomial order
@@ -430,8 +430,8 @@ INTERFACE
     !! name of the second variable, for example "y"
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, `Triangle` or `Quadrangle`
-    TYPE(Lagrange2D_) :: ans(SIZE(xij, 2))
-    !! the Lagrange polynomials, one per point
+    TYPE(Lagrange2D_), ALLOCATABLE :: ans(:)
+    !! the Lagrange polynomials, one per point, `SIZE(ans) = SIZE(xij, 2)`
   END FUNCTION func_Lagrange2D4
 END INTERFACE
 
