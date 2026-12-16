@@ -116,7 +116,7 @@ CONTAINS
   !! Get time degree of freedom values from space-time function
   PROCEDURE, PASS(obj) :: GetTimeDOFValueFromConstant => &
     obj_GetTimeDOFValueFromConstant
-  !! Get time degree of freedom values from space-time function
+  !! Get time degree of freedom values of the constant function 1
   GENERIC, PUBLIC :: GetTimeDOFValue => &
     GetTimeDOFValueFromSTFunction, &
     GetTimeDOFValueFromConstant
@@ -130,7 +130,7 @@ CONTAINS
   !! Get  degree of freedom values from space- function
   PROCEDURE, PUBLIC, PASS(obj) :: GetDOFValueFromConstant => &
     obj_GetDOFValueFromConstant
-  !! Get  degree of freedom values from space- function
+  !! Get degree of freedom values of the constant function 1
 
   PROCEDURE, PUBLIC, PASS(obj) :: GetLocalElemShapeData => &
     obj_GetLocalElemShapeData
@@ -427,7 +427,7 @@ END INTERFACE DEALLOCATE
 ! If `isInit` is true, it also prints the options in `obj%opt`.
 !
 ! @note
-! The routine accepts `notFull` but does not use it.
+! `notFull` is reserved for future use. The routine does not read it.
 ! @endnote
 !
 ! Examples
@@ -443,7 +443,7 @@ INTERFACE AbstractOneDimFEDisplay
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! Unit number of the output
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: notFull
-    !! Not used
+    !! Reserved, not used
   END SUBROUTINE obj_Display
 END INTERFACE AbstractOneDimFEDisplay
 
@@ -694,7 +694,12 @@ END INTERFACE
 ! Otherwise it returns the dofs of all basis functions.
 !
 ! @note
-! The routine does not use `times` and `icompo`.
+! The function is always `1`. Scale `ans` to get another constant.
+! @endnote
+!
+! @note
+! `times` and `icompo` are reserved for future use.
+! The routine does not read them.
 ! @endnote
 !
 ! Changes:
@@ -718,7 +723,8 @@ INTERFACE
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
     !! Time element shape data
     REAL(DFP), INTENT(IN) :: times(:)
-    !! Time coordinates of the two vertices. The routine does not use it.
+    !! Reserved, not used.
+    !! Time coordinates of the two vertices.
     REAL(DFP), INTENT(INOUT) :: ans(:)
     !! The dof values. The routine writes `ans(1:tsize)`.
     INTEGER(I4B), INTENT(OUT) :: tsize
@@ -736,7 +742,7 @@ INTERFACE
     !! If true, return the dofs of the interior functions alone.
     !! Default is false.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
-    !! Not used
+    !! Reserved, not used
   END SUBROUTINE obj_GetTimeDOFValueFromConstant
 END INTERFACE
 
@@ -763,7 +769,7 @@ END INTERFACE
 ! Otherwise it returns the dofs of all basis functions.
 !
 ! @note
-! The routine does not use `icompo`.
+! `icompo` is reserved for future use. The routine does not read it.
 ! @endnote
 !
 ! Examples
@@ -806,7 +812,7 @@ INTERFACE
     LOGICAL(LGT), INTENT(IN) :: onlyFaceBubble
     !! If true, return the dofs of the interior functions alone
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
-    !! Not used
+    !! Reserved, not used
   END SUBROUTINE obj_GetTimeDOFValueFromSTFunction
 END INTERFACE
 
@@ -829,7 +835,12 @@ END INTERFACE
 ! Otherwise it returns the dofs of all basis functions.
 !
 ! @note
-! The routine does not use `times` and `icompo`.
+! The function is always `1`. Scale `ans` to get another constant.
+! @endnote
+!
+! @note
+! `times` and `icompo` are reserved for future use.
+! The routine does not read them.
 ! @endnote
 !
 ! Changes:
@@ -855,7 +866,7 @@ INTERFACE
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
     !! Element shape data
     REAL(DFP), INTENT(IN) :: times(:)
-    !! Not used
+    !! Reserved, not used
     REAL(DFP), INTENT(INOUT) :: ans(:)
     !! The dof values. The routine writes `ans(1:tsize)`.
     INTEGER(I4B), INTENT(OUT) :: tsize
@@ -873,7 +884,7 @@ INTERFACE
     !! If true, return the dofs of the interior functions alone.
     !! Default is false.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
-    !! Not used
+    !! Reserved, not used
   END SUBROUTINE obj_GetDOFValueFromConstant
 END INTERFACE
 
