@@ -57,7 +57,9 @@ END PROCEDURE obj_SetParam
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetOrder
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetOrder()"
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

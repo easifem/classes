@@ -390,13 +390,16 @@ END INTERFACE
 ! It then nullifies the pointers and deallocates `obj`.
 ! The routine skips pointers that are not associated.
 !
+! Changes:
+!   - 2026-12-17: `obj` is `INTENT(INOUT)`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
-    TYPE(AbstractOneDimFEPointer_), ALLOCATABLE :: obj(:)
+    TYPE(AbstractOneDimFEPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! The vector of pointers to deallocate
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE
@@ -538,8 +541,10 @@ END INTERFACE
 ! It also updates the number of degrees of freedom and makes the next
 ! evaluation of the shape functions start afresh.
 !
+! The rule of a spectral Lagrange element then gets `order + 1` points.
+!
 ! @note
-! This routine does not change the quadrature rule.
+! For other elements, this routine does not change the quadrature rule.
 ! Call [[obj_SetQuadratureOrder]] if the rule must follow the new order.
 ! @endnote
 !

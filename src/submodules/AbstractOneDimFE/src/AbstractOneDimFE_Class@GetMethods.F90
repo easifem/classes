@@ -76,6 +76,11 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetLocalElemShapeData()"
 #endif
 
 #ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
 CALL e%RaiseError(modName//'::'//myName//' - '// &
                   '[WIP ERROR] :: This routine is under development')
 #endif
@@ -101,7 +106,7 @@ MODULE PROCEDURE obj_GetLocalFacetElemShapeData
 CHARACTER(*), PARAMETER :: myName = "obj_GetLocalFacetElemShapeData()"
 #endif
 
-REAL(DFP) :: xij(2, 2)
+REAL(DFP) :: refelemCoord(1, 2), points(2, 2)
 INTEGER(I4B) :: i1, i2
 TYPE(QuadraturePoint_) :: quad
 
@@ -110,18 +115,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-xij = 0.0_DFP
+CALL obj%opt%GetRefElemCoord(ans=refelemCoord, nrow=i1, ncol=i2)
 
-CALL obj%opt%GetRefElemCoord(ans=xij, nrow=i1, ncol=i2)
-CALL QuadraturePoint_Initiate(obj=quad, points=xij)
+! The last row of points holds the weights, which are zero here
+points(1, 1:2) = refelemCoord(1, 1:2)
+points(2, 1:2) = math%zero
+CALL QuadraturePoint_Initiate(obj=quad, points=points)
 
 CALL obj%GetLocalElemShapeData(elemsd=elemsd, quad=quad)
 CALL QuadraturePoint_Deallocate(quad)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -250,7 +252,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalTimeFacetElemShapeData()"
 #endif
 
 INTEGER(I4B) :: order, i1, i2
-REAL(DFP) :: xij(1, 2), refelemCoord(2, 2)
+REAL(DFP) :: xij(1, 2), refelemCoord(1, 2), points(2, 2)
 TYPE(QuadraturePoint_) :: quad
 
 #ifdef DEBUG_VER
@@ -258,10 +260,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-refelemCoord = math%zero
 CALL obj%opt%GetRefElemCoord(ans=refelemCoord, nrow=i1, ncol=i2)
 
-CALL QuadraturePoint_Initiate(obj=quad, points=refelemCoord)
+! The last row of points holds the weights, which are zero here
+points(1, 1:2) = refelemCoord(1, 1:2)
+points(2, 1:2) = math%zero
+CALL QuadraturePoint_Initiate(obj=quad, points=points)
 
 order = obj%GetOrder()
 
@@ -329,7 +333,21 @@ END PROCEDURE obj_GetQuadratureOrder
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetInterpolationPoints
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetInterpolationPoints()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%opt%GetInterpolationPoints(xij, nrow, ncol)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetInterpolationPoints
 
 !----------------------------------------------------------------------------
@@ -337,15 +355,43 @@ END PROCEDURE obj_GetInterpolationPoints
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetBaseInterpolation
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetBaseInterpolation()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = obj%opt%GetBaseInterpolation()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetBaseInterpolation
 
 !----------------------------------------------------------------------------
-!                                                       GetBaseInterpolation
+!                                                          GetBaseContinuity
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetBaseContinuity
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetBaseContinuity()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = obj%opt%GetBaseContinuity()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetBaseContinuity
 
 !----------------------------------------------------------------------------
@@ -353,7 +399,21 @@ END PROCEDURE obj_GetBaseContinuity
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetOrder
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetOrder()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = obj%opt%GetOrder()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetOrder
 
 !----------------------------------------------------------------------------
@@ -429,12 +489,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetTimeDOFValueFromSTFunction
 
 !----------------------------------------------------------------------------
-!                                              GetTimeDOFValueFromSTFunction
+!                                                GetTimeDOFValueFromConstant
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetTimeDOFValueFromConstant
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromSTFunction()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromConstant()"
 #endif
 
 INTEGER(I4B) :: ipt
