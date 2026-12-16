@@ -152,14 +152,21 @@ END INTERFACE
 ! This routine allocates `ans` with five entries.
 ! Entry 1 points to a new `RefQuadrangle_`.
 ! Entries 2 to 5 point to a new `RefTriangle_`.
-! Each facet gets the space dimension of `obj`.
+! `GetTopology` with `xidim=2` returns the faces in the same order.
+! Each facet gets the space dimension, `baseContinuity` and
+! `baseInterpolation` of `obj`.
 !
-! @warning
-! The routine calls `Initiate` on each facet. It gives no `xij`,
-! `baseContinuity` or `baseInterpolation`.
-! `Initiate` then raises an error and the program stops.
-! This routine does not work yet.
-! @endwarning
+! @note
+! Call `Initiate` on `obj` first.
+! The routine reads the settings of `obj`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: The facets get the basis of `obj`
+!
+! Examples
+!
+! - [test 3](|classes|RefElement/examples/GetFacetElements_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE refelem_GetFacetElements(obj, ans)
