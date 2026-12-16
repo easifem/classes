@@ -15,7 +15,4 @@
 # along with this program.  If not, see <https: //www.gnu.org/licenses/>
 #
 
-SET(src_path "${CMAKE_CURRENT_LIST_DIR}/src/")
-TARGET_SOURCES(
-  ${PROJECT_NAME} PRIVATE
-)
+# MonomialND has no implementation, so there are no sources to add.

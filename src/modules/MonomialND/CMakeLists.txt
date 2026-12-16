@@ -15,8 +15,5 @@
 # along with this program.  If not, see <https: //www.gnu.org/licenses/>
 #
 
-SET(src_path "${CMAKE_CURRENT_LIST_DIR}/src/")
-TARGET_SOURCES(
-  ${PROJECT_NAME} PRIVATE
-  # ${src_path}/MonomialND_Class.F90
-)
+# MonomialND_Class.F90 is an unused stub without implementation.
+# It is not built. Use Monomial1D, Monomial2D or Monomial3D.
