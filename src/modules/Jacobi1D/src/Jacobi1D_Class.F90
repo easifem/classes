@@ -530,10 +530,14 @@ END INTERFACE
 ! Returns the derivatives of the Jacobi polynomials of order 0 to `n`
 ! at each point of `x`. Here `n` is the order of `obj`.
 !
+! The routine calls [[Orthopol_BasisEvalGradientScalar]] for each point.
+! The points can include the end points `x = 1` and `x = -1`.
+!
 ! Get `coeff` and `scale` from [[Orthopol_GetCoeffScale]].
 !
 ! Changes:
 !   - 2026-12-15: Removed the argument `n`; the order of `obj` is used
+!   - 2026-12-16: Fixed the result when `x` contains an end point
 !
 ! Examples
 !
