@@ -3488,15 +3488,19 @@ END INTERFACE
 ! `facetQuad` holds the points of the face in its own reference coordinates.
 ! Use [[Triangle_GetFacetQuadraturePoints]] to get both.
 !
-! @note
-! This routine evaluates the line basis without a face orientation.
-! `obj%faceOrient` does not change `facetElemsd`.
-! @endnote
+! The line basis uses the face orientation
+! `obj%faceOrient(1, localFaceNumber)`. The functions in `facetElemsd`
+! thus equal the cell functions of the face at the same points.
+!
+! Changes:
+!   - 2026-12-16: Use the face orientation
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1HieFE_GetLocalElemShapeData_test_1.F90)
 !   calls the local and global, cell and facet routines in turn
+! - [test 2](|classes|BasisOpt/examples/Triangle/TriangleH1HieFE_GetLocalFacetElemShapeData_test_1.F90)
+!   compares the facet and cell functions for both orientations
 !
 ! See also: [[TriangleH1HieFE_GetLocalElemShapeData]],
 ! [[TriangleH1HieFE_GetGlobalFacetElemShapeData]]
