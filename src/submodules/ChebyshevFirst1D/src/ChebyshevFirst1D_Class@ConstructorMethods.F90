@@ -57,7 +57,7 @@ END PROCEDURE ChebyshevFirst1D1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE ChebyshevFirst1D_Pointer1
-  REAL( DFP ) :: coeff( 0:n, 2 ), scale( 0:n-1, 2 )
+  REAL(DFP) :: coeff(0:n - 1, 2), scale(0:n - 1, 2)
   !!
   ALLOCATE( ans )
   !!
