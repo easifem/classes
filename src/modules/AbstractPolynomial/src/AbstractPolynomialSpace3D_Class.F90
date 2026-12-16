@@ -21,9 +21,7 @@
 ! summary: Abstract type for a three-dimensional space of polynomials.
 
 MODULE AbstractPolynomialSpace3D_Class
-USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractBasis_Class
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
 
@@ -49,8 +47,10 @@ CONTAINS
   !! resets the order to zero
   PROCEDURE, PUBLIC, PASS(obj) :: Display => func_Display
   !! prints the order of the space
-  PROCEDURE, PUBLIC, PASS(obj) :: setParam => func_setParam
+  PROCEDURE, PUBLIC, PASS(obj) :: SetParam => func_SetParam
   !! sets the order of the space
+  PROCEDURE, PUBLIC, PASS(obj) :: GetParam => func_GetParam
+  !! gets the order of the space
 END TYPE AbstractPolynomialSpace3D_
 
 PUBLIC :: AbstractPolynomialSpace3D_
@@ -72,7 +72,7 @@ END TYPE AbstractPolynomialSpace3DPointer_
 PUBLIC :: AbstractPolynomialSpace3DPointer_
 
 !----------------------------------------------------------------------------
-!                                            Deallocate@ConstructorMethods
+!                                                         Deallocate@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -131,7 +131,7 @@ END INTERFACE AbstractPolynomialSpace3DDisplay
 PUBLIC :: AbstractPolynomialSpace3DDisplay
 
 !----------------------------------------------------------------------------
-!                                                       setParam@SetMethods
+!                                                           SetParam@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -152,6 +152,32 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: n
     !! order of the space
   END SUBROUTINE func_SetParam
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           GetParam@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Gets the order of the polynomial space.
+!
+! This routine returns the order of the space in `n`.
+! If `n` is absent, the routine does nothing.
+!
+! Examples
+!
+! - [test 3](|classes|AbstractPolynomial/examples/GetParam_test_3.F90)
+!
+! See also: [[AbstractPolynomialSpace3D_:SetParam]]
+
+INTERFACE
+  MODULE PURE SUBROUTINE func_GetParam(obj, n)
+    CLASS(AbstractPolynomialSpace3D_), INTENT(IN) :: obj
+    !! the polynomial space to read
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: n
+    !! order of the space
+  END SUBROUTINE func_GetParam
 END INTERFACE
 
 !----------------------------------------------------------------------------

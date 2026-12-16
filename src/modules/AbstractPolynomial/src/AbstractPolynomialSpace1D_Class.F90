@@ -21,9 +21,7 @@
 ! summary: Abstract type for a one-dimensional space of polynomials.
 
 MODULE AbstractPolynomialSpace1D_Class
-USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractBasis_Class
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
 
@@ -45,12 +43,14 @@ TYPE, ABSTRACT :: AbstractPolynomialSpace1D_
   !! order of the space; default 0
 CONTAINS
   PRIVATE
-  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_Deallocate
+  PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => func_Deallocate
   !! resets the order to zero
   PROCEDURE, PUBLIC, PASS(obj) :: Display => func_Display
   !! prints the order of the space
   PROCEDURE, PUBLIC, PASS(obj) :: SetParam => func_SetParam
   !! sets the order of the space
+  PROCEDURE, PUBLIC, PASS(obj) :: GetParam => func_GetParam
+  !! gets the order of the space
 END TYPE AbstractPolynomialSpace1D_
 
 PUBLIC :: AbstractPolynomialSpace1D_
@@ -152,6 +152,32 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: n
     !! order of the space
   END SUBROUTINE func_SetParam
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           GetParam@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-15
+! summary: Gets the order of the polynomial space.
+!
+! This routine returns the order of the space in `n`.
+! If `n` is absent, the routine does nothing.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractPolynomial/examples/GetParam_test_1.F90)
+!
+! See also: [[AbstractPolynomialSpace1D_:SetParam]]
+
+INTERFACE
+  MODULE PURE SUBROUTINE func_GetParam(obj, n)
+    CLASS(AbstractPolynomialSpace1D_), INTENT(IN) :: obj
+    !! the polynomial space to read
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: n
+    !! order of the space
+  END SUBROUTINE func_GetParam
 END INTERFACE
 
 !----------------------------------------------------------------------------

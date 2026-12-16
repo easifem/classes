@@ -3,8 +3,8 @@
 ! summary: Testing Deallocate of AbstractPolynomialSpace3D_
 !
 ! AbstractPolynomialSpace3D_ is abstract, so the program defines an
-! empty child type Space3D_. The order `n` is private and has no getter,
-! so the test reads it back from the output of Display.
+! empty child type Space3D_. The test reads the order back from
+! the output of Display. See GetParam_test_3.F90 for GetParam.
 
 PROGRAM main
 USE AbstractPolynomialSpace3D_Class, ONLY: AbstractPolynomialSpace3D_
