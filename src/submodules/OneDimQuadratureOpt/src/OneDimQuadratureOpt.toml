@@ -1,8 +1,7 @@
 quadratureType = "GaussLegendre"
 order = 1
-# order is optional here
-nips = 1
-# nips is optional here
+# give either order or nips, nips wins when both are present
+# nips = 1
 alpha = 0.0
 # alpha is optional here
 beta = 0.0

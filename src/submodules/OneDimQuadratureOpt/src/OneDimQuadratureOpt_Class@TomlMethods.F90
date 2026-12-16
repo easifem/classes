@@ -313,6 +313,10 @@ CALL obj%DEALLOCATE()
 CALL ImportQuadratureTypeFromToml(obj, table, origin, stat)
 CALL ImportOrderFromToml(obj, table, origin, stat)
 CALL ImportNipsFromToml(obj, table, origin, stat)
+
+! Only one flag can be true: nips wins when both keys are present
+IF (obj%isNips) obj%isOrder = .FALSE.
+
 CALL ImportAlphaFromToml(obj, table, origin, stat)
 CALL ImportBetaFromToml(obj, table, origin, stat)
 CALL ImportLambdaFromToml(obj, table, origin, stat)

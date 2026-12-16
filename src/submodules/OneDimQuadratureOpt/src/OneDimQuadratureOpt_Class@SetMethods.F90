@@ -50,13 +50,16 @@ isok = PRESENT(order)
 IF (isok) THEN
   obj%order = order
   obj%isOrder = .TRUE.
+  obj%isNips = .FALSE.
 END IF
 
 ! Set number of integration points if present
+! This comes after order, so nips wins when both are present
 isok = PRESENT(nips)
 IF (isok) THEN
   obj%nips(1) = nips
   obj%isNips = .TRUE.
+  obj%isOrder = .FALSE.
 END IF
 
 ! Set alpha parameter for Jacobi polynomials if present
