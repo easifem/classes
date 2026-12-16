@@ -42,7 +42,7 @@ CALL obj%opt%Initiate( &
   quadratureOrder=quadratureOrder, quadratureIsOrder=quadratureIsOrder, &
   quadratureNips=quadratureNips, quadratureIsNips=quadratureIsNips, &
   quadratureAlpha=quadratureAlpha, quadratureBeta=quadratureBeta, &
-  quadratureLambda=quadratureLambda)
+  quadratureLambda=quadratureLambda, isSpectral=isSpectral)
 
 obj%isInit = .TRUE.
 

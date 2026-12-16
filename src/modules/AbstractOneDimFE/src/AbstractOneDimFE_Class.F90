@@ -202,14 +202,30 @@ END TYPE AbstractOneDimFEPointer_
 ! The routine passes the arguments to the `Initiate` method of `obj%opt`.
 ! That method sets the defaults of the optional arguments.
 !
+! If `isSpectral` is true and the interpolation is Lagrange, the
+! quadrature points are the interpolation points.
+! The rule then has `order + 1` points.
+! The routine ignores `quadratureType`, `quadratureOrder` and
+! `quadratureNips` in this case.
+!
 ! @note
 ! `AbstractOneDimFE_` is abstract. Call this routine on an object of a
 ! child type, such as `OneDimLagrangeFE_`.
 ! @endnote
 !
+! @note
+! Give a Gauss type in `ipType` when `isSpectral` is true.
+! The default `Equidistance` has no quadrature rule.
+! @endnote
+!
+! Changes:
+!   - 2026-12-17: Added optional argument `isSpectral`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/Initiate_test_1.F90)
+! - [test 2](|classes|AbstractOneDimFE/examples/Initiate_test_2.F90)
+!   with `isSpectral`
 !
 ! See also: [[OneDimBasisOpt_]]
 
@@ -218,7 +234,8 @@ INTERFACE
     obj, baseContinuity, baseInterpolation, feType, ipType, &
     basisType, alpha, beta, lambda, dofType, transformType, order, &
     quadratureType, quadratureOrder, quadratureIsOrder, quadratureNips, &
-    quadratureIsNips, quadratureAlpha, quadratureBeta, quadratureLambda)
+    quadratureIsNips, quadratureAlpha, quadratureBeta, quadratureLambda, &
+    isSpectral)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
     !! Finite element object
     CHARACTER(*), INTENT(IN) :: baseContinuity
@@ -271,6 +288,9 @@ INTERFACE
     !! Jacobi parameter for quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda
     !! Ultraspherical parameter for quadrature
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isSpectral
+    !! If true, the quadrature points are the interpolation points.
+    !! The default is false.
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -477,14 +497,24 @@ END INTERFACE
 ! Every argument except `obj` is optional.
 ! The routine passes the arguments to the `SetParam` method of `obj%opt`.
 !
+! If you pass `order`, the routine also updates the number of degrees of
+! freedom.
+! The rule of a spectral Lagrange element then gets `order + 1` points.
+!
 ! @note
-! This routine does not change `tdof` when you change `order`.
-! Use [[obj_SetOrder]] to change the order.
+! `isSpectral` alone does not change the current quadrature rule.
+! To make an element spectral, also pass `order`, and give the same Gauss
+! type in `ipType` and `quadratureType`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-17: Added optional argument `isSpectral`
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/SetParam_test_1.F90)
+! - [test 2](|classes|AbstractOneDimFE/examples/SetParam_test_2.F90)
+!   with `isSpectral`
 !
 ! See also: [[obj_GetParam]], [[obj_SetOrder]], [[OneDimBasisOpt_]]
 
@@ -493,7 +523,7 @@ INTERFACE
     obj, order, fetype, ipType, basisType, alpha, beta, lambda, &
     refElemDomain, baseContinuity, baseInterpolation, firstCall, &
     quadratureType, quadratureOrder, quadratureNips, quadratureAlpha, &
-    quadratureBeta, quadratureLambda, dofType, transformType)
+    quadratureBeta, quadratureLambda, dofType, transformType, isSpectral)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
     !! AbstractOneDimFE object
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
@@ -534,6 +564,9 @@ INTERFACE
     !! Degree of freedom type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: transformType
     !! Transformation type, from reference element to physical element
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isSpectral
+    !! If true, the element is spectral.
+    !! Its quadrature points are the interpolation points.
   END SUBROUTINE obj_SetParam
 END INTERFACE
 

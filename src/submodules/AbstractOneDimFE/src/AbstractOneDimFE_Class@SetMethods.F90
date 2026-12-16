@@ -42,7 +42,8 @@ CALL obj%opt%SetParam( &
   baseInterpolation=baseInterpolation, firstCall=firstCall, &
   quadratureType=quadratureType, quadratureOrder=quadratureOrder, &
   quadratureNips=quadratureNips, quadratureAlpha=quadratureAlpha, &
-  quadratureBeta=quadratureBeta, quadratureLambda=quadratureLambda)
+  quadratureBeta=quadratureBeta, quadratureLambda=quadratureLambda, &
+  isSpectral=isSpectral)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
