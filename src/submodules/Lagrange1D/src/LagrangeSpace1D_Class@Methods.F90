@@ -229,6 +229,63 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_Display
 
 !----------------------------------------------------------------------------
+!                                                              GetTotalBasis
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetTotalBasis
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetTotalBasis()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = 0_I4B
+IF (ALLOCATED(obj%x)) ans = SIZE(obj%x)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetTotalBasis
+
+!----------------------------------------------------------------------------
+!                                                                   GetBasis
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetBasis
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetBasis()"
+LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+
+isok = (i .GE. 1_I4B) .AND. (i .LE. obj%GetTotalBasis())
+CALL AssertError1(isok, myName, &
+                  'i must be between 1 and the number of basis polynomials')
+
+! There is no such polynomial, so return an empty one
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+ans = obj%x(i)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetBasis
+
+!----------------------------------------------------------------------------
 !                                                              Include error
 !----------------------------------------------------------------------------
 

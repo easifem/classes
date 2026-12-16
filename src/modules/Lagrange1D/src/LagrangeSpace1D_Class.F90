@@ -45,11 +45,14 @@ PRIVATE
 ! `LagrangeSpace1D` and `LagrangeSpace1D_Pointer`. Free it with
 ! `Deallocate`. The finalizer calls `Deallocate` too.
 !
+! `GetTotalBasis` returns the number of basis polynomials. `GetBasis`
+! returns one of them, which you can then evaluate.
+!
 ! Examples
 !
 ! - [test 1](|classes|Lagrange1D/examples/LagrangeSpace1D_test_1.F90)
 !
-! See also: [[LagrangeSpace1D_:Initiate]]
+! See also: [[LagrangeSpace1D_:Initiate]], [[LagrangeSpace1D_:GetBasis]]
 
 TYPE, EXTENDS(AbstractPolynomialSpace1D_) :: LagrangeSpace1D_
   PRIVATE
@@ -63,6 +66,10 @@ CONTAINS
   !! Deallocates the data of the space
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Displays the space
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalBasis => obj_GetTotalBasis
+  !! Returns the number of basis polynomials
+  PROCEDURE, PUBLIC, PASS(obj) :: GetBasis => obj_GetBasis
+  !! Returns a copy of the i-th basis polynomial
   FINAL :: obj_Final
   !! Finalizer
 END TYPE LagrangeSpace1D_
@@ -296,6 +303,74 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number of the output file
   END SUBROUTINE obj_Display
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                      GetTotalBasis@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Returns the number of basis polynomials of the Lagrange space
+!
+! Returns the number of basis polynomials. It equals the number of points
+! given to `Initiate`. The result is 0 when the space is empty.
+!
+! Returns:
+!   ans : INTEGER(I4B) - number of basis polynomials
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange1D/examples/GetTotalBasis_test_1.F90)
+!
+! See also: [[LagrangeSpace1D_:GetBasis]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetTotalBasis(obj) RESULT(ans)
+    CLASS(LagrangeSpace1D_), INTENT(IN) :: obj
+    !! the Lagrange space
+    INTEGER(I4B) :: ans
+    !! number of basis polynomials, 0 for an empty space
+  END FUNCTION obj_GetTotalBasis
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           GetBasis@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Returns the i-th basis polynomial of the Lagrange space
+!
+! Returns a copy of the i-th basis polynomial. It is 1 at the i-th point
+! of the space and 0 at every other point.
+!
+! Store the result in a `Lagrange1D_` variable. Then call its methods,
+! for example `EvalScalar` or `EvalGradient`. Changes to the copy do not
+! affect the space.
+!
+! @note
+! `i` must be between 1 and `GetTotalBasis()`. Debug builds check it.
+! @endnote
+!
+! Returns:
+!   ans : `Lagrange1D_` - copy of the i-th basis polynomial
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange1D/examples/GetBasis_test_1.F90)
+!
+! See also: [[LagrangeSpace1D_:GetTotalBasis]], [[Lagrange1D_]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetBasis(obj, i) RESULT(ans)
+    CLASS(LagrangeSpace1D_), INTENT(IN) :: obj
+    !! the Lagrange space
+    INTEGER(I4B), INTENT(IN) :: i
+    !! index of the basis polynomial, 1 <= i <= `GetTotalBasis()`
+    TYPE(Lagrange1D_) :: ans
+    !! copy of the i-th basis polynomial
+  END FUNCTION obj_GetBasis
 END INTERFACE
 
 !----------------------------------------------------------------------------

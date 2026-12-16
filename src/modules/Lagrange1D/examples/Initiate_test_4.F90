@@ -4,9 +4,9 @@
 !
 ! obj%Initiate(x, order, varname) of LagrangeSpace1D_ builds one
 ! Lagrange polynomial per point and sets the order of the space.
-! Pass order = SIZE(x) - 1. The space has no getters, so the test
-! reads the output of Display: the order, the number of basis
-! functions and one line N(i)= per basis function.
+! Pass order = SIZE(x) - 1. The test reads the output of Display: the
+! order, the number of basis functions and one line N(i)= per basis
+! function. See GetBasis_test_1.F90 for the values of the basis.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
