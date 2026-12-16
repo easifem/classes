@@ -182,7 +182,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL Display(msg, unitno=unitno)
 CALL Display(obj%isInit, msg="isInit: ", unitno=unitno)
-IF (.NOT. obj%isInit) RETURN
+IF (.NOT. obj%isInit) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 CALL obj%opt%Display(msg="BasisOpt: ", unitno=unitno)
 
@@ -523,7 +529,7 @@ END PROCEDURE obj_GetGlobalElemShapeData2
 
 MODULE PROCEDURE obj_GetGlobalFacetElemShapeData
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalElemShapeData()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalFacetElemShapeData()"
 #endif
 
 #ifdef DEBUG_VER
@@ -629,7 +635,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 #ifdef DEBUG_VER
 CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+                  '[IMPLEMENTATION ERROR] :: This routine should be '// &
+                  'implemented by child classes')
 #endif
 
 #ifdef DEBUG_VER
