@@ -25,7 +25,11 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_Final
-  CALL obj%Deallocate()
+  ! The result of ChebyshevFirst1D1 shares its chain with the variable that
+  ! it was assigned to, so freeing the chain here would leave that variable
+  ! with dangling pointers.
+  IF (obj%keepChain) RETURN
+  CALL obj%DEALLOCATE()
 END PROCEDURE Orthopol_Final
 
 !----------------------------------------------------------------------------
@@ -43,7 +47,9 @@ MODULE PROCEDURE ChebyshevFirst1D1
     & n=n, &
     & coeff=coeff, &
     & scale=scale )
-  !!
+
+  ! Set this after Initiate, because Initiate copies ans into the chain
+  ans%keepChain = .TRUE.
 END PROCEDURE ChebyshevFirst1D1
 
 !----------------------------------------------------------------------------

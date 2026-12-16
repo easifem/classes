@@ -33,8 +33,8 @@ PRIVATE
 ! summary: Chebyshev orthogonal polynomial of the first kind
 !
 ! `ChebyshevFirst1D_` holds the Chebyshev polynomial of the first kind in
-! one variable. It extends [[AbstractOrthopol1D_]] and adds no components.
-! All data lives in the parent type.
+! one variable. It extends [[AbstractOrthopol1D_]]. The data of the
+! polynomial lives in the parent type.
 !
 ! The polynomials are orthogonal on `[-1, 1]` with the weight function
 ! `1/sqrt(1-x^2)`. This type provides the weight function, the recurrence
@@ -46,6 +46,9 @@ PRIVATE
 !{!pages/ChebyshevFirst1D_.md!}
 
 TYPE, EXTENDS( AbstractOrthopol1D_ ) :: ChebyshevFirst1D_
+  LOGICAL(LGT), PRIVATE :: keepChain = .FALSE.
+  !! If true, the finalizer does not free the polynomials of lower order.
+  !! The constructor `ChebyshevFirst1D` sets it to true
   CONTAINS
   PRIVATE
   !!
@@ -112,6 +115,14 @@ PUBLIC :: ChebyshevFirst1DPointer_
 ! The compiler calls this routine when an object goes out of scope.
 ! It also calls it when you deallocate the object. The routine releases
 ! the memory held by the object.
+!
+! The routine does nothing for an object made by [[ChebyshevFirst1D1]].
+! Call `DEALLOCATE` to free such an object.
+!
+! Changes:
+!   - 2026-12-16: Skips the objects made by [[ChebyshevFirst1D1]]
+!
+! See also: [[ChebyshevFirst1D1]]
 
 INTERFACE
 MODULE SUBROUTINE Orthopol_Final( obj )
@@ -132,6 +143,20 @@ END INTERFACE
 !
 ! If `isMonic` is true, the leading coefficient of each polynomial is 1.
 ! If `isOrthonormal` is true, the polynomials are orthonormal.
+!
+! @note
+! Call `DEALLOCATE` on the object when you no longer need it, and before
+! you assign a new polynomial to it. The finalizer does not free it.
+! @endnote
+!
+! @warning
+! After the assignment `b = a`, both objects share the polynomials of
+! lower order. Do not deallocate both `a` and `b`.
+! @endwarning
+!
+! Changes:
+!   - 2026-12-16: The object stays valid after the assignment. Before, the
+!     finalizer of the function result freed its memory.
 !
 ! Examples
 !
