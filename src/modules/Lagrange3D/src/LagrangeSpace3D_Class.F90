@@ -21,9 +21,9 @@
 ! summary: Space of Lagrange polynomial is defined
 
 MODULE LagrangeSpace3D_Class
-USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractPolynomialSpace3D_Class
+USE AbstractPolynomialSpace3D_Class, ONLY: AbstractPolynomialSpace3D_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 USE Lagrange3D_Class, ONLY: Lagrange3D_
 IMPLICIT NONE
 PRIVATE
@@ -52,13 +52,14 @@ TYPE, EXTENDS(AbstractPolynomialSpace3D_) :: LagrangeSpace3D_
   !! the Lagrange basis functions, one for each interpolation point
 CONTAINS
   PRIVATE
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => func_Initiate
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Initiate from the interpolation points
-  PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => func_Deallocate
+  PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => obj_Deallocate
   !! Free the data
-  PROCEDURE, PUBLIC, PASS(obj) :: Display => func_Display
+  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Display the space
-  FINAL :: func_Final
+  FINAL :: obj_Final
+  !! Finalizer
 END TYPE LagrangeSpace3D_
 
 PUBLIC :: LagrangeSpace3D_
@@ -108,7 +109,7 @@ PUBLIC :: LagrangeSpace3DPointer_
 ! See also: [[LagrangeSpace3D_:Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE func_Initiate(obj, x, order, varname1, varname2, &
+  MODULE SUBROUTINE obj_Initiate(obj, x, order, varname1, varname2, &
     & varname3, elemType)
     CLASS(LagrangeSpace3D_), INTENT(INOUT) :: obj
     !! the Lagrange space to initiate
@@ -125,7 +126,7 @@ INTERFACE
     !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, for example `Tetrahedron` or `Hexahedron`
-  END SUBROUTINE func_Initiate
+  END SUBROUTINE obj_Initiate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -149,7 +150,7 @@ END INTERFACE
 ! See also: [[LagrangeSpace3D_:Initiate]]
 
 INTERFACE
-  MODULE FUNCTION LagrangeSpace3D1(x, order, varname1, &
+  MODULE FUNCTION obj_LagrangeSpace3D1(x, order, varname1, &
       & varname2, varname3, elemType) RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:, :)
     !! interpolation points, `x(:, j)` is point `j`, so
@@ -166,11 +167,11 @@ INTERFACE
     !! element type, for example `Tetrahedron` or `Hexahedron`
     TYPE(LagrangeSpace3D_) :: ans
     !! the Lagrange space
-  END FUNCTION LagrangeSpace3D1
+  END FUNCTION obj_LagrangeSpace3D1
 END INTERFACE
 
 INTERFACE LagrangeSpace3D
-  MODULE PROCEDURE LagrangeSpace3D1
+  MODULE PROCEDURE obj_LagrangeSpace3D1
 END INTERFACE LagrangeSpace3D
 
 PUBLIC :: LagrangeSpace3D
@@ -197,7 +198,7 @@ PUBLIC :: LagrangeSpace3D
 ! See also: [[LagrangeSpace3D_:Initiate]]
 
 INTERFACE
-  MODULE FUNCTION LagrangeSpace3D_Pointer1(x, order, varname1, &
+  MODULE FUNCTION obj_LagrangeSpace3D_Pointer1(x, order, varname1, &
     & varname2, varname3, elemType) RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:, :)
     !! interpolation points, `x(:, j)` is point `j`, so
@@ -214,11 +215,11 @@ INTERFACE
     !! element type, for example `Tetrahedron` or `Hexahedron`
     CLASS(LagrangeSpace3D_), POINTER :: ans
     !! pointer to the new Lagrange space
-  END FUNCTION LagrangeSpace3D_Pointer1
+  END FUNCTION obj_LagrangeSpace3D_Pointer1
 END INTERFACE
 
 INTERFACE LagrangeSpace3D_Pointer
-  MODULE PROCEDURE LagrangeSpace3D_Pointer1
+  MODULE PROCEDURE obj_LagrangeSpace3D_Pointer1
 END INTERFACE LagrangeSpace3D_Pointer
 
 PUBLIC :: LagrangeSpace3D_Pointer
@@ -241,10 +242,10 @@ PUBLIC :: LagrangeSpace3D_Pointer
 ! - [test 1](|classes|Lagrange3D/examples/Deallocate_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE func_Deallocate(obj)
+  MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(LagrangeSpace3D_), INTENT(INOUT) :: obj
     !! the Lagrange space to free
-  END SUBROUTINE func_Deallocate
+  END SUBROUTINE obj_Deallocate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -262,10 +263,10 @@ END INTERFACE
 ! See also: [[LagrangeSpace3D_:Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE func_Final(obj)
+  MODULE SUBROUTINE obj_Final(obj)
     TYPE(LagrangeSpace3D_), INTENT(INOUT) :: obj
     !! the Lagrange space to finalize
-  END SUBROUTINE func_Final
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -286,14 +287,14 @@ END INTERFACE
 ! - [test 1](|classes|Lagrange3D/examples/Display_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE func_Display(obj, msg, unitno)
+  MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(LagrangeSpace3D_), INTENT(IN) :: obj
     !! the Lagrange space to display
     CHARACTER(LEN=*), INTENT(IN) :: msg
     !! message to write before the data of the space
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number of the output
-  END SUBROUTINE func_Display
+  END SUBROUTINE obj_Display
 END INTERFACE
 
 !----------------------------------------------------------------------------

@@ -16,8 +16,10 @@
 !
 
 MODULE Lagrange3D_Class
-USE GlobalData
-USE Polynomial3D_Class
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE Polynomial3D_Class, ONLY: Polynomial3D_
 IMPLICIT NONE
 PRIVATE
 
@@ -49,13 +51,13 @@ PRIVATE
 
 TYPE, EXTENDS(Polynomial3D_) :: Lagrange3D_
 CONTAINS
-  PROCEDURE, PASS(obj) :: Initiate1
+  PROCEDURE, PASS(obj) :: Initiate1 => obj_Initiate1
   !! Initiate from the interpolation points
-  PROCEDURE, PASS(obj) :: Initiate2
+  PROCEDURE, PASS(obj) :: Initiate2 => obj_Initiate2
   !! Initiate from the Vandermonde matrix
-  PROCEDURE, PASS(obj) :: Initiate3
+  PROCEDURE, PASS(obj) :: Initiate3 => obj_Initiate3
   !! Initiate from the LU decomposition of the Vandermonde matrix
-  FINAL :: func_Final
+  FINAL :: obj_Final
   !! Finalizer
 END TYPE Lagrange3D_
 
@@ -79,7 +81,7 @@ END TYPE Lagrange3DPointer_
 PUBLIC :: Lagrange3DPointer_
 
 !----------------------------------------------------------------------------
-!                                                  Final@Methods
+!                                                              Final@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -92,10 +94,10 @@ PUBLIC :: Lagrange3DPointer_
 ! See also: [[Polynomial3D_:Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE func_final(obj)
+  MODULE SUBROUTINE obj_Final(obj)
     TYPE(Lagrange3D_), INTENT(INOUT) :: obj
     !! the polynomial to free
-  END SUBROUTINE func_final
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -125,7 +127,7 @@ END INTERFACE
 ! - [test 2](|classes|Lagrange3D/examples/Initiate1_test_2.F90)
 
 INTERFACE
-  MODULE SUBROUTINE Initiate1(obj, i, xij, order, varname1, varname2, &
+  MODULE SUBROUTINE obj_Initiate1(obj, i, xij, order, varname1, varname2, &
     & varname3, elemType)
     CLASS(Lagrange3D_), INTENT(INOUT) :: obj
     !! the polynomial to set
@@ -145,7 +147,7 @@ INTERFACE
     !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, for example `Tetrahedron` or `Hexahedron`
-  END SUBROUTINE Initiate1
+  END SUBROUTINE obj_Initiate1
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -167,7 +169,7 @@ END INTERFACE
 ! - [test 1](|classes|Lagrange3D/examples/Initiate2_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE Initiate2(obj, i, v, order, varname1, varname2, &
+  MODULE SUBROUTINE obj_Initiate2(obj, i, v, order, varname1, varname2, &
     & varname3, elemType)
     CLASS(Lagrange3D_), INTENT(INOUT) :: obj
     !! the polynomial to set
@@ -186,7 +188,7 @@ INTERFACE
     !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, for example `Tetrahedron` or `Hexahedron`
-  END SUBROUTINE Initiate2
+  END SUBROUTINE obj_Initiate2
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -213,7 +215,7 @@ END INTERFACE
 ! - [test 1](|classes|Lagrange3D/examples/Initiate3_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE Initiate3(obj, i, v, ipiv, order, varname1, &
+  MODULE SUBROUTINE obj_Initiate3(obj, i, v, ipiv, order, varname1, &
     & varname2, varname3, elemType)
     CLASS(Lagrange3D_), INTENT(INOUT) :: obj
     !! the polynomial to set
@@ -234,7 +236,7 @@ INTERFACE
     !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, for example `Tetrahedron` or `Hexahedron`
-  END SUBROUTINE Initiate3
+  END SUBROUTINE obj_Initiate3
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -256,7 +258,7 @@ END INTERFACE
 ! See also: [[Lagrange3D_:Initiate1]]
 
 INTERFACE
-  MODULE SUBROUTINE Initiate4(obj, xij, order, varname1, varname2, &
+  MODULE SUBROUTINE obj_Initiate4(obj, xij, order, varname1, varname2, &
     & varname3, elemType)
     REAL(DFP), INTENT(IN) :: xij(:, :)
     !! interpolation points, `xij(:, j)` is point `j`, so
@@ -273,7 +275,7 @@ INTERFACE
     !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, for example `Tetrahedron` or `Hexahedron`
-  END SUBROUTINE Initiate4
+  END SUBROUTINE obj_Initiate4
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -298,7 +300,7 @@ END INTERFACE
 ! See also: [[Lagrange3D_:Initiate1]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange3D1(i, xij, order, varname1, varname2, &
+  MODULE FUNCTION obj_Lagrange3D1(i, xij, order, varname1, varname2, &
     & varname3, elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the polynomial, that is, the index of the point where
@@ -318,11 +320,11 @@ INTERFACE
     !! element type, for example `Tetrahedron` or `Hexahedron`
     TYPE(Lagrange3D_) :: ans
     !! the Lagrange polynomial
-  END FUNCTION func_Lagrange3D1
+  END FUNCTION obj_Lagrange3D1
 END INTERFACE
 
 INTERFACE Lagrange3D
-  MODULE PROCEDURE func_Lagrange3D1
+  MODULE PROCEDURE obj_Lagrange3D1
 END INTERFACE Lagrange3D
 
 PUBLIC :: Lagrange3D
@@ -350,7 +352,7 @@ PUBLIC :: Lagrange3D
 ! See also: [[Lagrange3D_:Initiate2]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange3D2(i, v, order, varname1, varname2, &
+  MODULE FUNCTION obj_Lagrange3D2(i, v, order, varname1, varname2, &
     & varname3, elemType, isVandermonde) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the polynomial, that is, the index of the point where
@@ -372,11 +374,11 @@ INTERFACE
     !! the other functions of `Lagrange3D`
     TYPE(Lagrange3D_) :: ans
     !! the Lagrange polynomial
-  END FUNCTION func_Lagrange3D2
+  END FUNCTION obj_Lagrange3D2
 END INTERFACE
 
 INTERFACE Lagrange3D
-  MODULE PROCEDURE func_Lagrange3D2
+  MODULE PROCEDURE obj_Lagrange3D2
 END INTERFACE Lagrange3D
 
 !----------------------------------------------------------------------------
@@ -406,7 +408,7 @@ END INTERFACE Lagrange3D
 ! See also: [[Lagrange3D_:Initiate3]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange3D3(i, v, order, ipiv, varname1, varname2, &
+  MODULE FUNCTION obj_Lagrange3D3(i, v, order, ipiv, varname1, varname2, &
     & varname3, elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the polynomial, that is, the index of the point where
@@ -427,11 +429,11 @@ INTERFACE
     !! element type, for example `Tetrahedron` or `Hexahedron`
     TYPE(Lagrange3D_) :: ans
     !! the Lagrange polynomial
-  END FUNCTION func_Lagrange3D3
+  END FUNCTION obj_Lagrange3D3
 END INTERFACE
 
 INTERFACE Lagrange3D
-  MODULE PROCEDURE func_Lagrange3D3
+  MODULE PROCEDURE obj_Lagrange3D3
 END INTERFACE Lagrange3D
 
 !----------------------------------------------------------------------------
@@ -453,10 +455,10 @@ END INTERFACE Lagrange3D
 !
 ! - [test 2](|classes|Lagrange3D/examples/Lagrange3D_test_2.F90)
 !
-! See also: [[Initiate4]]
+! See also: [[obj_Initiate4]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange3D4(xij, order, varname1, varname2, &
+  MODULE FUNCTION obj_Lagrange3D4(xij, order, varname1, varname2, &
     & varname3, elemType) RESULT(ans)
     REAL(DFP), INTENT(IN) :: xij(:, :)
     !! interpolation points, `xij(:, j)` is point `j`, so
@@ -473,11 +475,11 @@ INTERFACE
     !! element type, for example `Tetrahedron` or `Hexahedron`
     TYPE(Lagrange3D_), ALLOCATABLE :: ans(:)
     !! the Lagrange polynomials
-  END FUNCTION func_Lagrange3D4
+  END FUNCTION obj_Lagrange3D4
 END INTERFACE
 
 INTERFACE Lagrange3D
-  MODULE PROCEDURE func_Lagrange3D4
+  MODULE PROCEDURE obj_Lagrange3D4
 END INTERFACE Lagrange3D
 
 !----------------------------------------------------------------------------
@@ -504,8 +506,8 @@ END INTERFACE Lagrange3D
 ! See also: [[Lagrange3D_:Initiate1]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange3P1(i, xij, order, varname1, varname2, &
-    & varname3, elemType) RESULT(ans)
+  MODULE FUNCTION obj_Lagrange3D_Pointer1(i, xij, order, varname1, &
+    & varname2, varname3, elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the polynomial, that is, the index of the point where
     !! it is 1
@@ -524,11 +526,11 @@ INTERFACE
     !! element type, for example `Tetrahedron` or `Hexahedron`
     CLASS(Lagrange3D_), POINTER :: ans
     !! pointer to the new Lagrange polynomial
-  END FUNCTION func_Lagrange3P1
+  END FUNCTION obj_Lagrange3D_Pointer1
 END INTERFACE
 
 INTERFACE Lagrange3D_Pointer
-  MODULE PROCEDURE func_Lagrange3P1
+  MODULE PROCEDURE obj_Lagrange3D_Pointer1
 END INTERFACE Lagrange3D_Pointer
 
 PUBLIC :: Lagrange3D_Pointer
@@ -558,8 +560,8 @@ PUBLIC :: Lagrange3D_Pointer
 ! See also: [[Lagrange3D_:Initiate2]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange3P2(i, v, order, varname1, varname2, &
-    & varname3, elemType, isVandermonde) RESULT(ans)
+  MODULE FUNCTION obj_Lagrange3D_Pointer2(i, v, order, varname1, &
+    & varname2, varname3, elemType, isVandermonde) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the polynomial, that is, the index of the point where
     !! it is 1
@@ -580,11 +582,11 @@ INTERFACE
     !! the other functions of `Lagrange3D_Pointer`
     CLASS(Lagrange3D_), POINTER :: ans
     !! pointer to the new Lagrange polynomial
-  END FUNCTION func_Lagrange3P2
+  END FUNCTION obj_Lagrange3D_Pointer2
 END INTERFACE
 
 INTERFACE Lagrange3D_Pointer
-  MODULE PROCEDURE func_Lagrange3P2
+  MODULE PROCEDURE obj_Lagrange3D_Pointer2
 END INTERFACE Lagrange3D_Pointer
 
 !----------------------------------------------------------------------------
@@ -615,8 +617,8 @@ END INTERFACE Lagrange3D_Pointer
 ! See also: [[Lagrange3D_:Initiate3]]
 
 INTERFACE
-  MODULE FUNCTION func_Lagrange3P3(i, v, order, ipiv, varname1, varname2, &
-    & varname3, elemType) RESULT(ans)
+  MODULE FUNCTION obj_Lagrange3D_Pointer3(i, v, order, ipiv, varname1, &
+    & varname2, varname3, elemType) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: i
     !! index of the polynomial, that is, the index of the point where
     !! it is 1
@@ -636,11 +638,11 @@ INTERFACE
     !! element type, for example `Tetrahedron` or `Hexahedron`
     CLASS(Lagrange3D_), POINTER :: ans
     !! pointer to the new Lagrange polynomial
-  END FUNCTION func_Lagrange3P3
+  END FUNCTION obj_Lagrange3D_Pointer3
 END INTERFACE
 
 INTERFACE Lagrange3D_Pointer
-  MODULE PROCEDURE func_Lagrange3P3
+  MODULE PROCEDURE obj_Lagrange3D_Pointer3
 END INTERFACE Lagrange3D_Pointer
 
 END MODULE Lagrange3D_Class
