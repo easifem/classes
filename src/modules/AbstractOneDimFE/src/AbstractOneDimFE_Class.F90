@@ -652,9 +652,14 @@ END INTERFACE
 ! The routine does not use `times` and `icompo`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-17: `onlyFaceBubble` is false when you leave it out.
+!
 ! Examples
 !
 ! - [test 2](|classes|AbstractOneDimFE/examples/GetTimeDOFValue_test_2.F90)
+! - [test 3](|classes|AbstractOneDimFE/examples/GetTimeDOFValue_test_3.F90)
+!   without `onlyFaceBubble`
 !
 ! See also: [[obj_GetTimeDOFValueFromSTFunction]],
 ! [[obj_GetDOFValueFromConstant]]
@@ -684,7 +689,7 @@ INTERFACE
     !! Its size should be at least `elemsd%nips`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
     !! If true, return the dofs of the interior functions alone.
-    !! You should pass it, because the routine reads it without checking.
+    !! Default is false.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
     !! Not used
   END SUBROUTINE obj_GetTimeDOFValueFromConstant
@@ -785,10 +790,13 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-17: subtracts the vertex interpolation when
 !     `onlyFaceBubble` is true.
+!   - 2026-12-17: `onlyFaceBubble` is false when you leave it out.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/GetDOFValueFromConstant_test_1.F90)
+! - [test 2](|classes|AbstractOneDimFE/examples/GetDOFValueFromConstant_test_2.F90)
+!   without `onlyFaceBubble`
 !
 ! See also: [[obj_GetTimeDOFValueFromConstant]],
 ! [[obj_GetDOFValueFromSpaceFunction]]
@@ -818,7 +826,7 @@ INTERFACE
     !! Its size should be at least `elemsd%nips`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
     !! If true, return the dofs of the interior functions alone.
-    !! You should pass it, because the routine reads it without checking.
+    !! Default is false.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
     !! Not used
   END SUBROUTINE obj_GetDOFValueFromConstant

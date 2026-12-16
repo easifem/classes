@@ -436,17 +436,20 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromSTFunction()"
 
 INTEGER(I4B) :: ipt
 REAL(DFP) :: scale, vertexInterpol, vertexValue(2)
+LOGICAL(LGT) :: onlyFaceBubble0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+onlyFaceBubble0 = Input(option=onlyFaceBubble, default=math%no)
+
 ! make vertex values
 vertexValue = 1.0_DFP
 
 scale = 0.0_DFP
-IF (onlyFaceBubble) scale = 1.0_DFP
+IF (onlyFaceBubble0) scale = 1.0_DFP
 
 DO ipt = 1, elemsd%nips
   funcValue(ipt) = 1.0_DFP
@@ -456,7 +459,7 @@ END DO
 
 CALL GetL2ProjectionDOFValueFromQuadrature( &
   elemsd=elemsd, func=funcValue, ans=ans, tsize=tsize, massMat=massMat, &
-  ipiv=ipiv, skipVertices=onlyFaceBubble, tVertices=math%two_i)
+  ipiv=ipiv, skipVertices=onlyFaceBubble0, tVertices=math%two_i)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -475,17 +478,20 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetDOFValueFromConstant()"
 
 INTEGER(I4B) :: ipt
 REAL(DFP) :: scale, vertexInterpol, vertexValue(2)
+LOGICAL(LGT) :: onlyFaceBubble0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+onlyFaceBubble0 = Input(option=onlyFaceBubble, default=math%no)
+
 ! make vertex values
 vertexValue = math%one
 
 scale = math%zero
-IF (onlyFaceBubble) scale = math%one
+IF (onlyFaceBubble0) scale = math%one
 
 DO ipt = 1, elemsd%nips
   funcValue(ipt) = math%one
@@ -495,7 +501,7 @@ END DO
 
 CALL GetL2ProjectionDOFValueFromQuadrature( &
   elemsd=elemsd, func=funcValue, ans=ans, tsize=tsize, massMat=massMat, &
-  ipiv=ipiv, skipVertices=onlyFaceBubble, tVertices=math%two_i)
+  ipiv=ipiv, skipVertices=onlyFaceBubble0, tVertices=math%two_i)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
