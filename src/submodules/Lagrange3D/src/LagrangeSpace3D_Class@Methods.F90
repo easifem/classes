@@ -16,17 +16,46 @@
 !
 
 SUBMODULE(LagrangeSpace3D_Class) Methods
-USE BaseMethod
-USE PolynomialFactory
+USE AbstractPolynomialSpace3D_Class, ONLY: &
+  AbstractPolynomialSpace3DDeallocate
+USE AbstractPolynomialSpace3D_Class, ONLY: &
+  AbstractPolynomialSpace3DDisplay
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
+USE GE_LUMethods, ONLY: GetLU
+USE GE_LUMethods, ONLY: Inv
+#ifdef DEBUG_VER
+USE GlobalData, ONLY: LGT
+#endif
+USE LagrangePolynomialUtility, ONLY: LagrangeDegree
+USE LagrangePolynomialUtility, ONLY: LagrangeVandermonde
+USE Polynomial3D_Class, ONLY: Polynomial3D
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "LagrangeSpace3D_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                Deallocate
+!                                                                 Deallocate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Deallocate
+MODULE PROCEDURE obj_Deallocate
 INTEGER(I4B) :: ii, n
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL AbstractPolynomialSpace3DDeallocate(obj)
 IF (ALLOCATED(obj%x)) THEN
   n = SIZE(obj%x)
@@ -35,55 +64,109 @@ IF (ALLOCATED(obj%x)) THEN
   END DO
   DEALLOCATE (obj%x)
 END IF
-END PROCEDURE func_Deallocate
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------
-!                                                                     Final
+!                                                                      Final
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Final
+MODULE PROCEDURE obj_Final
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Final()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%Deallocate()
-END PROCEDURE func_Final
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
-!                                                            LagrangeSpace1D
+!                                                                   Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Initiate
-INTEGER(I4B) :: ii, n, nsd
+MODULE PROCEDURE obj_Initiate
+INTEGER(I4B) :: ii, n
 REAL(DFP), ALLOCATABLE :: V(:, :)
 INTEGER(I4B), ALLOCATABLE :: ipiv(:), degree(:, :)
 INTEGER(I4B) :: info
-!!
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
+INTEGER(I4B) :: nterms
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 n = SIZE(x, 2)
+
+#ifdef DEBUG_VER
+nterms = SIZE(LagrangeDegree(order=order, elemType=elemType), 1)
+CALL AssertError2(n, nterms, myName, &
+                  "a=SIZE(x, 2), b=number of terms of order, elemType")
+IF (n .NE. nterms) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+CALL obj%Deallocate()
 ALLOCATE (V(n, n), ipiv(n), degree(n, 3))
 ipiv = 0_I4B
 degree = LagrangeDegree(order=order, elemType=elemType)
-V = LagrangeVanderMonde(order=order, xij=x, elemType=elemType)
+V = LagrangeVandermonde(order=order, xij=x, elemType=elemType)
 CALL GetLU(A=V, IPIV=ipiv, info=info)
-CALL GETRI(A=V, IPIV=ipiv, info=info)
+CALL Inv(A=V, IPIV=ipiv, info=info)
 CALL obj%SetParam(n=order)
 ALLOCATE (obj%x(n))
 DO ii = 1, n
   obj%x(ii) = Polynomial3D( &
     & coeff=V(:, ii), &
     & degree=degree, &
-    & varname3=varname3, &
+    & varname1=varname1, &
     & varname2=varname2, &
-    & varname1=varname1)
+    & varname3=varname3)
 END DO
-!!
+
 IF (ALLOCATED(V)) DEALLOCATE (V)
 IF (ALLOCATED(ipiv)) DEALLOCATE (ipiv)
 IF (ALLOCATED(degree)) DEALLOCATE (degree)
-!!
-END PROCEDURE func_Initiate
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate
 
 !----------------------------------------------------------------------------
 !                                                            LagrangeSpace3D
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE LagrangeSpace3D1
+MODULE PROCEDURE obj_LagrangeSpace3D1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_LagrangeSpace3D1()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL ans%Initiate( &
   & order=order, &
   & x=x, &
@@ -91,13 +174,27 @@ CALL ans%Initiate( &
   & varname2=varname2, &
   & varname3=varname3, &
   & elemType=elemType)
-END PROCEDURE LagrangeSpace3D1
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_LagrangeSpace3D1
 
 !----------------------------------------------------------------------------
-!                                                            LagrangeSpace3D
+!                                                    LagrangeSpace3D_Pointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE LagrangeSpace3D_Pointer1
+MODULE PROCEDURE obj_LagrangeSpace3D_Pointer1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_LagrangeSpace3D_Pointer1()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ALLOCATE (ans)
 CALL ans%Initiate( &
   & order=order, &
@@ -106,25 +203,106 @@ CALL ans%Initiate( &
   & varname2=varname2, &
   & varname3=varname3, &
   & elemType=elemType)
-END PROCEDURE LagrangeSpace3D_Pointer1
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_LagrangeSpace3D_Pointer1
 
 !----------------------------------------------------------------------------
-!                                                                 Display
+!                                                                    Display
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Display
+MODULE PROCEDURE obj_Display
 INTEGER(I4B) :: n, ii
-  !!
-CALL AbstractPolynomialSpace3DDisplay(obj=obj, msg="", unitno=unitno)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Display()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL AbstractPolynomialSpace3DDisplay(obj=obj, msg=msg, unitno=unitno)
 IF (ALLOCATED(obj%x)) THEN
   n = SIZE(obj%x)
   CALL Display(n, "Total Basis=", unitno=unitno)
   DO ii = 1, n
     CALL obj%x(ii)%Display( &
-      & msg="N("//tostring(ii)//")=", &
+      & msg="N("//ToString(ii)//")=", &
       & unitno=unitno)
   END DO
 END IF
-END PROCEDURE func_Display
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Display
+
+!----------------------------------------------------------------------------
+!                                                              GetTotalBasis
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetTotalBasis
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetTotalBasis()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = 0
+IF (ALLOCATED(obj%x)) ans = SIZE(obj%x)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetTotalBasis
+
+!----------------------------------------------------------------------------
+!                                                                   GetBasis
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetBasis
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetBasis()"
+LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = (i .GE. 1) .AND. (i .LE. obj%GetTotalBasis())
+CALL AssertError1(isok, myName, &
+                  "i is not between 1 and the number of basis functions")
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+ans = obj%x(i)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetBasis
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE Methods

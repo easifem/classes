@@ -19,107 +19,215 @@
 !
 !----------------------------------------------------------------------------
 
-SUBMODULE(Lagrange3D_Class) ConstructorMethods
-USE BaseMethod
-! USE PolynomialFactory
+SUBMODULE(Lagrange3D_Class) Methods
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
+USE LagrangePolynomialUtility, ONLY: LagrangeCoeff
+USE LagrangePolynomialUtility, ONLY: LagrangeDegree
+USE Polynomial3D_Class, ONLY: Polynomial3D
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Lagrange3D_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                     Final
+!                                                                      Final
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Final
+MODULE PROCEDURE obj_Final
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Final()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%Deallocate()
-END PROCEDURE func_Final
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
-!                                             Lagrange3D@ConstructorMethods
+!                                                                   Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE Initiate1
+MODULE PROCEDURE obj_Initiate1
 REAL(DFP) :: coeff(SIZE(xij, 2))
 INTEGER(I4B) :: degree(SIZE(xij, 2), 3)
-!!
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate1()"
+INTEGER(I4B) :: npts, nterms
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+npts = SIZE(xij, 2)
+nterms = SIZE(LagrangeDegree(order=order, elemType=elemType), 1)
+CALL AssertError2(npts, nterms, myName, &
+                  "a=SIZE(xij, 2), b=number of terms of order, elemType")
+IF (npts .NE. nterms) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
 degree = LagrangeDegree(order=order, elemType=elemType)
 coeff = LagrangeCoeff(order=order, elemType=elemType, i=i, xij=xij)
-!!
+
 obj = Polynomial3D( &
   & coeff=coeff, &
   & degree=degree, &
   & varname1=varname1, &
   & varname2=varname2, &
   & varname3=varname3)
-!!
-END PROCEDURE Initiate1
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate1
 
 !----------------------------------------------------------------------------
-!                                                                 Initiate
+!                                                                   Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE Initiate2
+MODULE PROCEDURE obj_Initiate2
 REAL(DFP), DIMENSION(SIZE(v, 1)) :: coeff
 INTEGER(I4B), DIMENSION(SIZE(v, 1), 3) :: degree
-!!
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 degree = LagrangeDegree(order=order, elemType=elemType)
 coeff = LagrangeCoeff(order=order, elemType=elemType, i=i, v=v, &
   & isVandermonde=.TRUE.)
+
 obj = Polynomial3D( &
   & coeff=coeff, &
   & degree=degree, &
   & varname1=varname1, &
   & varname2=varname2, &
   & varname3=varname3)
-  !!
-END PROCEDURE Initiate2
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate2
 
 !----------------------------------------------------------------------------
-!                                                                  Initiate
+!                                                                   Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE Initiate3
+MODULE PROCEDURE obj_Initiate3
 REAL(DFP), DIMENSION(SIZE(v, 1)) :: coeff
 INTEGER(I4B), DIMENSION(SIZE(v, 1), 3) :: degree
-!!
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate3()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 degree = LagrangeDegree(order=order, elemType=elemType)
 coeff = LagrangeCoeff(order=order, elemType=elemType, i=i, v=v, ipiv=ipiv)
+
 obj = Polynomial3D( &
   & coeff=coeff, &
   & degree=degree, &
   & varname1=varname1, &
-  & varname3=varname3, &
-  & varname2=varname2)
-!!
-END PROCEDURE Initiate3
+  & varname2=varname2, &
+  & varname3=varname3)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate3
 
 !----------------------------------------------------------------------------
-!                                             Lagrange3D@ConstructorMethods
+!                                                                   Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE Initiate4
+MODULE PROCEDURE obj_Initiate4
 REAL(DFP) :: coeff(SIZE(xij, 2), SIZE(xij, 2))
 INTEGER(I4B) :: degree(SIZE(xij, 2), 3), n, ii
-!!
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate4()"
+INTEGER(I4B) :: nterms
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 n = SIZE(xij, 2)
+
+#ifdef DEBUG_VER
+nterms = SIZE(LagrangeDegree(order=order, elemType=elemType), 1)
+CALL AssertError2(n, nterms, myName, &
+                  "a=SIZE(xij, 2), b=number of terms of order, elemType")
+IF (n .NE. nterms) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
 degree = LagrangeDegree(order=order, elemType=elemType)
 coeff = LagrangeCoeff(order=order, elemType=elemType, xij=xij)
-!!
+
 DO ii = 1, n
   obj(ii) = Polynomial3D( &
     & coeff=coeff(:, ii), &
     & degree=degree, &
     & varname1=varname1, &
-    & varname3=varname3, &
-    & varname2=varname2)
+    & varname2=varname2, &
+    & varname3=varname3)
 END DO
-!!
-END PROCEDURE Initiate4
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate4
 
 !----------------------------------------------------------------------------
-!                                                                Lagrange3D
+!                                                                 Lagrange3D
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Lagrange3D1
+MODULE PROCEDURE obj_Lagrange3D1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Lagrange3D1()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL ans%Initiate1( &
   & i=i, &
   & xij=xij, &
@@ -128,13 +236,27 @@ CALL ans%Initiate1( &
   & varname2=varname2, &
   & varname3=varname3, &
   & elemType=elemType)
-END PROCEDURE func_Lagrange3D1
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Lagrange3D1
 
 !----------------------------------------------------------------------------
 !                                                                 Lagrange3D
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Lagrange3D2
+MODULE PROCEDURE obj_Lagrange3D2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Lagrange3D2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL ans%Initiate2( &
   & i=i, &
   & v=v, &
@@ -143,13 +265,27 @@ CALL ans%Initiate2( &
   & varname2=varname2, &
   & varname3=varname3, &
   & elemType=elemType)
-END PROCEDURE func_Lagrange3D2
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Lagrange3D2
 
 !----------------------------------------------------------------------------
-!                                                              Polynomial1D
+!                                                                 Lagrange3D
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Lagrange3D3
+MODULE PROCEDURE obj_Lagrange3D3
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Lagrange3D3()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL ans%Initiate3( &
   & i=i, &
   & v=v, &
@@ -159,14 +295,29 @@ CALL ans%Initiate3( &
   & varname2=varname2, &
   & varname3=varname3, &
   & elemType=elemType)
-END PROCEDURE func_Lagrange3D3
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Lagrange3D3
 
 !----------------------------------------------------------------------------
-!                                                                Lagrange3D
+!                                                                 Lagrange3D
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Lagrange3D4
-CALL Initiate4( &
+MODULE PROCEDURE obj_Lagrange3D4
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Lagrange3D4()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ALLOCATE (ans(SIZE(xij, 2)))
+CALL obj_Initiate4( &
   & obj=ans, &
   & xij=xij, &
   & order=order, &
@@ -174,13 +325,27 @@ CALL Initiate4( &
   & varname2=varname2, &
   & varname3=varname3, &
   & elemType=elemType)
-END PROCEDURE func_Lagrange3D4
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Lagrange3D4
 
 !----------------------------------------------------------------------------
-!                                                        Lagrange3D_Pointer
+!                                                         Lagrange3D_Pointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Lagrange3P1
+MODULE PROCEDURE obj_Lagrange3D_Pointer1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Lagrange3D_Pointer1()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ALLOCATE (ans)
 CALL ans%Initiate1( &
   & i=i, &
@@ -190,13 +355,27 @@ CALL ans%Initiate1( &
   & varname2=varname2, &
   & varname3=varname3, &
   & elemType=elemType)
-END PROCEDURE func_Lagrange3P1
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Lagrange3D_Pointer1
 
 !----------------------------------------------------------------------------
-!                                                        Lagrange3D_Pointer
+!                                                         Lagrange3D_Pointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Lagrange3P2
+MODULE PROCEDURE obj_Lagrange3D_Pointer2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Lagrange3D_Pointer2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ALLOCATE (ans)
 CALL ans%Initiate2( &
   & i=i, &
@@ -206,13 +385,27 @@ CALL ans%Initiate2( &
   & varname2=varname2, &
   & varname3=varname3, &
   & elemType=elemType)
-END PROCEDURE func_Lagrange3P2
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Lagrange3D_Pointer2
 
 !----------------------------------------------------------------------------
-!                                                        Lagrange3D_Pointer
+!                                                         Lagrange3D_Pointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Lagrange3P3
+MODULE PROCEDURE obj_Lagrange3D_Pointer3
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Lagrange3D_Pointer3()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ALLOCATE (ans)
 CALL ans%Initiate3( &
   & i=i, &
@@ -223,5 +416,17 @@ CALL ans%Initiate3( &
   & varname2=varname2, &
   & varname3=varname3, &
   & elemType=elemType)
-END PROCEDURE func_Lagrange3P3
-END SUBMODULE ConstructorMethods
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Lagrange3D_Pointer3
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
+
+END SUBMODULE Methods

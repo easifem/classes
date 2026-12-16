@@ -21,9 +21,9 @@
 ! summary: Space of Lagrange polynomial is defined
 
 MODULE LagrangeSpace3D_Class
-USE String_Class, ONLY: String
-USE GlobalData
-USE AbstractPolynomialSpace3D_Class
+USE AbstractPolynomialSpace3D_Class, ONLY: AbstractPolynomialSpace3D_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 USE Lagrange3D_Class, ONLY: Lagrange3D_
 IMPLICIT NONE
 PRIVATE
@@ -43,6 +43,7 @@ PRIVATE
 !
 ! Use `Initiate` to build the space and `Deallocate` to free it.
 ! The function `LagrangeSpace3D` returns a space directly.
+! Use `GetTotalBasis` and `GetBasis` to read the basis functions.
 !
 ! See also: [[AbstractPolynomialSpace3D_]]
 
@@ -52,13 +53,18 @@ TYPE, EXTENDS(AbstractPolynomialSpace3D_) :: LagrangeSpace3D_
   !! the Lagrange basis functions, one for each interpolation point
 CONTAINS
   PRIVATE
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => func_Initiate
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Initiate from the interpolation points
-  PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => func_Deallocate
+  PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => obj_Deallocate
   !! Free the data
-  PROCEDURE, PUBLIC, PASS(obj) :: Display => func_Display
+  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Display the space
-  FINAL :: func_Final
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalBasis => obj_GetTotalBasis
+  !! Get the number of basis functions
+  PROCEDURE, PUBLIC, PASS(obj) :: GetBasis => obj_GetBasis
+  !! Get a copy of one basis function
+  FINAL :: obj_Final
+  !! Finalizer
 END TYPE LagrangeSpace3D_
 
 PUBLIC :: LagrangeSpace3D_
@@ -92,20 +98,23 @@ PUBLIC :: LagrangeSpace3DPointer_
 ! Builds one Lagrange basis function for each point of `x`.
 ! The `i`-th basis function is 1 at point `i` and 0 at the other points.
 ! The space stores `order` as its order.
+! If `obj` already holds a space, the new space replaces it.
 !
 ! @note
 ! `SIZE(x, 2)` must equal the number of points that `elemType` has at
-! the given `order`.
+! the given `order`. A debug build raises an error if it does not.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|Lagrange3D/examples/Initiate_test_1.F90)
+! - [test 2](|classes|Lagrange3D/examples/Initiate_test_2.F90)
+! - [test 3](|classes|Lagrange3D/examples/Initiate_test_3.F90)
 !
 ! See also: [[LagrangeSpace3D_:Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE func_Initiate(obj, x, order, varname1, varname2, &
+  MODULE SUBROUTINE obj_Initiate(obj, x, order, varname1, varname2, &
     & varname3, elemType)
     CLASS(LagrangeSpace3D_), INTENT(INOUT) :: obj
     !! the Lagrange space to initiate
@@ -122,7 +131,7 @@ INTERFACE
     !! name of the third variable
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, for example `Tetrahedron` or `Hexahedron`
-  END SUBROUTINE func_Initiate
+  END SUBROUTINE obj_Initiate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -146,7 +155,7 @@ END INTERFACE
 ! See also: [[LagrangeSpace3D_:Initiate]]
 
 INTERFACE
-  MODULE FUNCTION LagrangeSpace3D1(x, order, varname1, &
+  MODULE FUNCTION obj_LagrangeSpace3D1(x, order, varname1, &
       & varname2, varname3, elemType) RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:, :)
     !! interpolation points, `x(:, j)` is point `j`, so
@@ -163,11 +172,11 @@ INTERFACE
     !! element type, for example `Tetrahedron` or `Hexahedron`
     TYPE(LagrangeSpace3D_) :: ans
     !! the Lagrange space
-  END FUNCTION LagrangeSpace3D1
+  END FUNCTION obj_LagrangeSpace3D1
 END INTERFACE
 
 INTERFACE LagrangeSpace3D
-  MODULE PROCEDURE LagrangeSpace3D1
+  MODULE PROCEDURE obj_LagrangeSpace3D1
 END INTERFACE LagrangeSpace3D
 
 PUBLIC :: LagrangeSpace3D
@@ -194,7 +203,7 @@ PUBLIC :: LagrangeSpace3D
 ! See also: [[LagrangeSpace3D_:Initiate]]
 
 INTERFACE
-  MODULE FUNCTION LagrangeSpace3D_Pointer1(x, order, varname1, &
+  MODULE FUNCTION obj_LagrangeSpace3D_Pointer1(x, order, varname1, &
     & varname2, varname3, elemType) RESULT(ans)
     REAL(DFP), INTENT(IN) :: x(:, :)
     !! interpolation points, `x(:, j)` is point `j`, so
@@ -211,11 +220,11 @@ INTERFACE
     !! element type, for example `Tetrahedron` or `Hexahedron`
     CLASS(LagrangeSpace3D_), POINTER :: ans
     !! pointer to the new Lagrange space
-  END FUNCTION LagrangeSpace3D_Pointer1
+  END FUNCTION obj_LagrangeSpace3D_Pointer1
 END INTERFACE
 
 INTERFACE LagrangeSpace3D_Pointer
-  MODULE PROCEDURE LagrangeSpace3D_Pointer1
+  MODULE PROCEDURE obj_LagrangeSpace3D_Pointer1
 END INTERFACE LagrangeSpace3D_Pointer
 
 PUBLIC :: LagrangeSpace3D_Pointer
@@ -238,10 +247,10 @@ PUBLIC :: LagrangeSpace3D_Pointer
 ! - [test 1](|classes|Lagrange3D/examples/Deallocate_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE func_Deallocate(obj)
+  MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(LagrangeSpace3D_), INTENT(INOUT) :: obj
     !! the Lagrange space to free
-  END SUBROUTINE func_Deallocate
+  END SUBROUTINE obj_Deallocate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -259,10 +268,10 @@ END INTERFACE
 ! See also: [[LagrangeSpace3D_:Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE func_Final(obj)
+  MODULE SUBROUTINE obj_Final(obj)
     TYPE(LagrangeSpace3D_), INTENT(INOUT) :: obj
     !! the Lagrange space to finalize
-  END SUBROUTINE func_Final
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -273,28 +282,92 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Displays a Lagrange space
 !
-! Writes the data of the parent type first, such as the order.
+! Writes `msg` first, then the order of the space.
 ! If the space holds basis functions, it then writes their number.
 ! After that it writes each basis function as `N(i)=`.
-! For an empty space it writes the data of the parent type and stops.
-!
-! @note
-! The text in `msg` is not written at present.
-! @endnote
+! For an empty space it writes `msg` and the order, and stops.
 !
 ! Examples
 !
 ! - [test 1](|classes|Lagrange3D/examples/Display_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE func_Display(obj, msg, unitno)
+  MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(LagrangeSpace3D_), INTENT(IN) :: obj
     !! the Lagrange space to display
     CHARACTER(LEN=*), INTENT(IN) :: msg
-    !! message for the output; it is not written at present
+    !! message to write before the data of the space
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number of the output
-  END SUBROUTINE func_Display
+  END SUBROUTINE obj_Display
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                      GetTotalBasis@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Returns the number of basis functions of a Lagrange space
+!
+! The space has one basis function for each interpolation point.
+! The result is 0 for an empty space.
+!
+! Returns:
+!   ans : `INTEGER(I4B)` - the number of basis functions
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/GetTotalBasis_test_1.F90)
+!
+! See also: [[LagrangeSpace3D_:GetBasis]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetTotalBasis(obj) RESULT(ans)
+    CLASS(LagrangeSpace3D_), INTENT(IN) :: obj
+    !! the Lagrange space
+    INTEGER(I4B) :: ans
+    !! number of basis functions
+  END FUNCTION obj_GetTotalBasis
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           GetBasis@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Returns a copy of one basis function of a Lagrange space
+!
+! Returns the `i`-th basis function.
+! It is 1 at interpolation point `i` and 0 at the other points.
+! Call `EvalScalar` of the result to evaluate it at a point.
+! The result is a copy, so a change to it does not change the space.
+!
+! @note
+! `i` must be between 1 and the number of basis functions. A debug build
+! raises an error if it is not.
+! @endnote
+!
+! Returns:
+!   ans : `Lagrange3D_` - the `i`-th basis function
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/GetBasis_test_1.F90)
+!
+! See also: [[LagrangeSpace3D_:GetTotalBasis]], [[Lagrange3D_]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetBasis(obj, i) RESULT(ans)
+    CLASS(LagrangeSpace3D_), INTENT(IN) :: obj
+    !! the Lagrange space
+    INTEGER(I4B), INTENT(IN) :: i
+    !! index of the basis function, that is, the index of the point
+    !! where it is 1
+    TYPE(Lagrange3D_) :: ans
+    !! copy of the basis function
+  END FUNCTION obj_GetBasis
 END INTERFACE
 
 !----------------------------------------------------------------------------
