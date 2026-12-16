@@ -192,7 +192,8 @@ rowTitle(8) = "**lambda**"; astr(8) = ToString(obj%lambda)
 rowTitle(9) = "**dofType**"; astr(9) = ToString(obj%dofType)
 rowTitle(10) = "**transformType**"; astr(10) = ToString(obj%transformType)
 rowTitle(11) = "**baseContinuity**"; astr(11) = obj%baseContinuity
-rowTitle(12) = "**baseInterpolion**"; astr(12) = obj%baseInterpolation
+rowTitle(12) = "**baseInterpolation**"
+astr(12) = obj%baseInterpolation
 rowTitle(13) = "**refElemDomain**"; astr(13) = obj%refElemDomain
 rowTitle(14) = "**isIsotropicOrder**"; astr(14) = &
  ToString(obj%isIsotropicOrder)
@@ -202,23 +203,17 @@ rowTitle(16) = "**isEdgeOrder**"; astr(16) = ToString(obj%isEdgeOrder)
 rowTitle(17) = "**isFaceOrder**"; astr(17) = ToString(obj%isFaceOrder)
 rowTitle(18) = "**isCellOrder**"; astr(18) = ToString(obj%isCellOrder)
 
-IF (obj%isEdgeOrder) THEN
-  rowTitle(19) = "**edgeOrder**"; astr(19) = ToString(obj%edgeOrder)
-ELSE
-  rowTitle(19) = "**edgeOrder**"; astr(19) = " "
-END IF
+rowTitle(19) = "**edgeOrder**"
+astr(19) = GetOrderText(order=obj%edgeOrder, tsize=obj%tEdgeOrder, &
+                        isOrder=obj%isEdgeOrder)
 
-! IF (obj%isFaceOrder) THEN
-!   rowTitle(20) = "**faceOrder**"; astr(20) = ToString(obj%faceOrder)
-! ELSE
-rowTitle(20) = "**faceOrder**"; astr(20) = " "
-! END IF
+rowTitle(20) = "**faceOrder**"
+astr(20) = GetFaceOrderText(order=obj%faceOrder, tface=obj%tFaceOrder, &
+                            isOrder=obj%isFaceOrder)
 
-IF (obj%iscellOrder) THEN
-  rowTitle(21) = "**cellOrder**"; astr(21) = ToString(obj%cellOrder)
-ELSE
-  rowTitle(21) = "**cellOrder**"; astr(21) = " "
-END IF
+rowTitle(21) = "**cellOrder**"
+astr(21) = GetOrderText(order=obj%cellOrder, tsize=obj%tCellOrder, &
+                        isOrder=obj%isCellOrder)
 
 ans = MdEncode(val=astr(1:21), rh=rowTitle(1:21), ch=colTitle)//char_lf
 
@@ -301,29 +296,17 @@ astr(17) = ToString(obj%isFaceOrder)
 rowTitle(18) = "**isCellOrder**"
 astr(18) = ToString(obj%isCellOrder)
 
-IF (obj%isEdgeOrder) THEN
-  rowTitle(19) = "**edgeOrder**"
-  astr(19) = ToString(obj%edgeOrder)
-ELSE
-  rowTitle(19) = "**edgeOrder**"
-  astr(19) = " "
-END IF
+rowTitle(19) = "**edgeOrder**"
+astr(19) = GetOrderText(order=obj%edgeOrder, tsize=obj%tEdgeOrder, &
+                        isOrder=obj%isEdgeOrder)
 
-! IF (obj%isFaceOrder) THEN
-!   rowTitle(20) = "**faceOrder**"
-!   astr(20) = ToString(obj%faceOrder)
-! ELSE
 rowTitle(20) = "**faceOrder**"
-astr(20) = " "
-! END IF
+astr(20) = GetFaceOrderText(order=obj%faceOrder, tface=obj%tFaceOrder, &
+                            isOrder=obj%isFaceOrder)
 
-IF (obj%iscellOrder) THEN
-  rowTitle(21) = "**cellOrder**"
-  astr(21) = ToString(obj%cellOrder)
-ELSE
-  rowTitle(21) = "**cellOrder**"
-  astr(21) = " "
-END IF
+rowTitle(21) = "**cellOrder**"
+astr(21) = GetOrderText(order=obj%cellOrder, tsize=obj%tCellOrder, &
+                        isOrder=obj%isCellOrder)
 
 ans = React_StartTabs()//char_lf
 ans = ans//React_StartTabItem(VALUE="0", label="Finite Element")//char_lf// &
@@ -336,6 +319,69 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 END PROCEDURE obj_ReactEncode
+
+!----------------------------------------------------------------------------
+!                                                               GetOrderText
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Text of the active edge or cell orders
+!
+! Returns the first `tsize` entries of `order`, for example `2, 3`.
+! The text is blank if the orders are not set or `tsize` is zero.
+
+FUNCTION GetOrderText(order, tsize, isOrder) RESULT(ans)
+  INTEGER(I4B), INTENT(IN) :: order(:)
+  !! Edge or cell orders
+  INTEGER(I4B), INTENT(IN) :: tsize
+  !! Number of active entries of `order`
+  LOGICAL(LGT), INTENT(IN) :: isOrder
+  !! True if the orders are set
+  CHARACTER(:), ALLOCATABLE :: ans
+  !! Text of the active orders
+
+  LOGICAL(LGT) :: isok
+
+  ans = " "
+  isok = isOrder .AND. (tsize .GT. 0_I4B)
+  IF (isok) ans = ToString(order(1:tsize))
+END FUNCTION GetOrderText
+
+!----------------------------------------------------------------------------
+!                                                           GetFaceOrderText
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Text of the active face orders
+!
+! Returns one group for each active face, for example
+! `(2, 2, 2), (3, 3, 3)`.
+! The text is blank if the orders are not set or `tface` is zero.
+
+FUNCTION GetFaceOrderText(order, tface, isOrder) RESULT(ans)
+  INTEGER(I4B), INTENT(IN) :: order(:, :)
+  !! Face orders, three rows and one column for each face
+  INTEGER(I4B), INTENT(IN) :: tface
+  !! Number of active faces
+  LOGICAL(LGT), INTENT(IN) :: isOrder
+  !! True if the face orders are set
+  CHARACTER(:), ALLOCATABLE :: ans
+  !! Text of the active face orders
+
+  INTEGER(I4B) :: ii
+  LOGICAL(LGT) :: isok
+
+  ans = " "
+  isok = isOrder .AND. (tface .GT. 0_I4B)
+  IF (.NOT. isok) RETURN
+
+  ans = "("//ToString(order(1:3, 1))//")"
+  DO ii = 2, tface
+    ans = ans//", ("//ToString(order(1:3, ii))//")"
+  END DO
+END FUNCTION GetFaceOrderText
 
 !----------------------------------------------------------------------------
 !

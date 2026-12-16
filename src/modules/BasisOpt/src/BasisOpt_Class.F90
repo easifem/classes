@@ -741,13 +741,11 @@ END INTERFACE
 ! 21 rows. Each row has the name of a setting and its value.
 !
 ! The rows cover the dimension, element type, polynomial parameters,
-! the basis family and the order flags. The rows for the edge and cell
-! orders are blank unless those orders are set.
+! the basis family and the order flags.
 !
-! @note
-! The row for the face orders is always blank, even when the face orders
-! are set.
-! @endnote
+! The last three rows show the active edge, face and cell orders.
+! The face row has one group for each face, for example
+! `(2, 2, 2), (3, 3, 3)`. A row is blank if its orders are not set.
 !
 ! Returns:
 !   ans : TYPE(String) - Markdown table of the selected basis settings
@@ -755,6 +753,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/MdEncode_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/MdEncode_test_2.F90)
 !
 ! See also: [[obj_ReactEncode]], [[obj_Display]]
 
@@ -780,17 +779,13 @@ END INTERFACE
 !
 ! The table has the same 21 rows as the Markdown table.
 !
-! @note
-! The row for the face orders is always blank, even when the face orders
-! are set.
-! @endnote
-!
 ! Returns:
 !   ans : TYPE(String) - React markup with the table of basis settings
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/ReactEncode_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/ReactEncode_test_2.F90)
 !
 ! See also: [[obj_MdEncode]], [[obj_Display]]
 
