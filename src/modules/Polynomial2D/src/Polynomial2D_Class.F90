@@ -56,6 +56,9 @@ PRIVATE
 ! - [test 2](|classes|Polynomial2D/examples/EvalScalar_test_1.F90)
 !   `EvalScalar`
 !
+! Changes:
+!   - 2026-12-16: `Initiate` is a generic name
+!
 ! See also: [[Monomial2D_]]
 
 TYPE, EXTENDS(AbstractFunction2D_) :: Polynomial2D_
@@ -70,8 +73,10 @@ CONTAINS
     !!
     !! @ConstructorMethods
     !!
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => func_Initiate
+  PROCEDURE, PUBLIC, PASS(obj) :: InitiateFromCoeff => func_Initiate
     !! Build the polynomial from coefficients and degrees
+  GENERIC, PUBLIC :: Initiate => InitiateFromCoeff
+    !! Build the polynomial, child types add their own routines
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => func_Deallocate
     !! Free the data of the polynomial
   FINAL :: func_Final
