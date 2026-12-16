@@ -820,27 +820,36 @@ END INTERFACE
 ! Copies the interpolation points of the object into `xij`.
 ! Each column holds one point.
 ! The points are in the order vertices first, then internal points.
+! The routine writes one row and `tdof` columns.
 !
 ! @note
 ! Call [[Lagrange_GetLocalElemShapeData]] first.
 ! Before that call, the object holds no points.
+! Call it again after you change the order.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Return the number of points in `nrow` and `ncol`,
+!     not the size of the work array
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/GetInterpolationPoints_test_1.F90)
+! - [test 2](|classes|OneDimBasisOpt/examples/GetInterpolationPoints_test_2.F90)
+!   with a lower order
 !
 ! See also: [[obj_GetInterpolationPoint]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetInterpolationPoints(obj, xij, nrow, ncol)
-    CLASS(OneDimBasisOpt_), INTENT(INOUT) :: obj
+    CLASS(OneDimBasisOpt_), INTENT(IN) :: obj
     !! Basis options object
     REAL(DFP), INTENT(INOUT) :: xij(:, :)
     !! Interpolation points.
     !! It must hold at least `nrow` rows and `ncol` columns.
-    INTEGER(I4B), INTENT(INOUT) :: nrow, ncol
-    !! Number of rows and columns written to `xij`
+    INTEGER(I4B), INTENT(OUT) :: nrow, ncol
+    !! Number of rows and columns written to `xij`.
+    !! `nrow` is 1 and `ncol` is `tdof`.
   END SUBROUTINE obj_GetInterpolationPoints
 END INTERFACE
 

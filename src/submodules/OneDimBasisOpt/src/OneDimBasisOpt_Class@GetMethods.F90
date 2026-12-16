@@ -178,9 +178,8 @@ END PROCEDURE obj_GetQuadratureOrder
 MODULE PROCEDURE obj_GetInterpolationPoints
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetInterpolationPoints()"
-#endif
-
 LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -190,18 +189,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #ifdef DEBUG_VER
 isok = ALLOCATED(obj%xij)
 CALL AssertError1(isok, myName, "xij is not ALLOCATED.")
+
+isok = SIZE(obj%xij, 2) .GE. obj%tdof
+CALL AssertError1(isok, myName, "xij has fewer than tdof columns.")
 #endif
 
-! IF (.NOT. isok) THEN
-!   CALL InterpolationPoint_Line_( &
-!     order=obj%order, ipType=obj%ipType, layout="VEFC", &
-!     xij=obj%refelemCoord(1:1, 1:2), alpha=obj%alpha, &
-!     beta=obj%beta, lambda=obj%lambda, ans=obj%xij, &
-!     nrow=nrow, ncol=ncol)
-! ELSE
-nrow = SIZE(obj%xij, 1)
-ncol = SIZE(obj%xij, 2)
-! END IF
+! obj%xij is a work array, it can be larger than the points it holds.
+nrow = 1
+ncol = obj%tdof
 
 xij(1:nrow, 1:ncol) = obj%xij(1:nrow, 1:ncol)
 
