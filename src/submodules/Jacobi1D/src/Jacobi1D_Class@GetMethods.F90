@@ -33,7 +33,7 @@ END PROCEDURE Orthopol_GetStringForUID
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_Weight
-  ans = ( 1.0_DFP - x ) ** obj%alpha + (1.0_DFP + x ) ** obj%beta
+  ans = (1.0_DFP - x)**obj%alpha * (1.0_DFP + x)**obj%beta
 END PROCEDURE Orthopol_Weight
 
 !----------------------------------------------------------------------------

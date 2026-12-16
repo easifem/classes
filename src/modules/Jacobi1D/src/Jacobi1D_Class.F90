@@ -260,6 +260,15 @@ END INTERFACE
 ! The polynomials are orthogonal with respect to this weight on
 ! `[-1, 1]`.
 !
+! Changes:
+!   - 2026-12-16: Fixed the weight; it multiplies the two factors
+!
+! Returns:
+!   ans : REAL(DFP) - value of the weight at `x`
+!
+! Formula:
+!   $$ w(x) = (1-x)^{\alpha} (1+x)^{\beta} $$
+!
 ! Examples
 !
 ! - [test 1](|classes|Jacobi1D/examples/Weight_test_1.F90)
