@@ -644,10 +644,8 @@ END INTERFACE
 ! This function returns the Chebyshev polynomials `T_0` to `T_n` of the
 ! first kind at every point in `x`.
 !
-! @warning
-! The current implementation of this function is empty. It does not set
-! `ans`.
-! @endwarning
+! Changes:
+!   - 2026-12-16: The function now sets `ans`. Its body was empty.
 !
 ! Examples
 !

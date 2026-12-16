@@ -142,7 +142,12 @@ MODULE PROCEDURE Orthopol_EvalAll1
 ans = Chebyshev1EvalAll(n=n, x=x)
 END PROCEDURE Orthopol_EvalAll1
 
+!----------------------------------------------------------------------------
+!                                                                     EvalAll
+!----------------------------------------------------------------------------
+
 MODULE PROCEDURE Orthopol_EvalAll2
+ans = Chebyshev1EvalAll(n=n, x=x)
 END PROCEDURE Orthopol_EvalAll2
 
 !----------------------------------------------------------------------------
