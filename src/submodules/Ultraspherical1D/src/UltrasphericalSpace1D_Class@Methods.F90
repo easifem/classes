@@ -17,16 +17,70 @@
 
 SUBMODULE(UltrasphericalSpace1D_Class) Methods
 USE BaseMethod
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "UltrasphericalSpace1D_Class@Methods.F90"
+#endif
+
 CONTAINS
+
+!----------------------------------------------------------------------------
+!                                                                CheckLambda
+!----------------------------------------------------------------------------
+
+#ifdef DEBUG_VER
+SUBROUTINE CheckLambda(lambda, myName)
+  REAL(DFP), INTENT(IN) :: lambda
+  !! parameter of the polynomials
+  CHARACTER(*), INTENT(IN) :: myName
+  !! name of the calling procedure
+
+  LOGICAL(LGT) :: isok
+
+  ! isok is also false when lambda is NaN
+  isok = lambda .GT. -0.5_DFP
+  IF (.NOT. isok) THEN
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[INTERNAL ERROR] :: lambda should be greater '// &
+                      'than -0.5')
+    RETURN
+  END IF
+
+  isok = ABS(lambda) .GT. 0.0_DFP
+  IF (.NOT. isok) THEN
+    CALL e%RaiseWarning(modName//'::'//myName//' - '// &
+                        'lambda is zero, several methods do not support it')
+  END IF
+END SUBROUTINE CheckLambda
+#endif
 
 !----------------------------------------------------------------------------
 !                                                     UltrasphericalSpace1D
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE UltrasphericalSpace1D1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "UltrasphericalSpace1D1()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+CALL CheckLambda(lambda=lambda, myName=myName)
+#endif
+
 ans%lambda = lambda
 CALL ans%setParam(domain=[-1.0_DFP, 1.0_DFP])
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE UltrasphericalSpace1D1
 
 !----------------------------------------------------------------------------
@@ -34,9 +88,24 @@ END PROCEDURE UltrasphericalSpace1D1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE UltrasphericalSpace1D_Pointer1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "UltrasphericalSpace1D_Pointer1()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+CALL CheckLambda(lambda=lambda, myName=myName)
+#endif
+
 ALLOCATE (ans)
 ans%lambda = lambda
 CALL ans%setParam(domain=[-1.0_DFP, 1.0_DFP])
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE UltrasphericalSpace1D_Pointer1
 
 !----------------------------------------------------------------------------

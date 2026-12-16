@@ -195,9 +195,20 @@ PUBLIC :: UltrasphericalSpace1DPointer_
 ! This function returns an [[UltrasphericalSpace1D_]] object for the given
 ! parameter `lambda`. The domain of the space is `[-1, 1]`.
 !
+! @note
+! `lambda` must be greater than -0.5. A debug build raises an error for
+! other values. It raises a warning for `lambda = 0`, because several
+! methods do not support this value.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: A debug build checks `lambda`
+!
 ! Examples
 !
 ! - [test 1](|classes|Ultraspherical1D/examples/UltrasphericalSpace1D_test_1.F90)
+! - [test 2](|classes|Ultraspherical1D/examples/UltrasphericalSpace1D_test_2.F90)
+!   with invalid values of `lambda`
 !
 ! See also: [[UltrasphericalSpace1D_Pointer1]]
 
@@ -233,9 +244,20 @@ PUBLIC :: UltrasphericalSpace1D
 ! The caller owns the allocated object.
 ! @endnote
 !
+! @note
+! `lambda` must be greater than -0.5. A debug build raises an error for
+! other values. It raises a warning for `lambda = 0`, because several
+! methods do not support this value.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: A debug build checks `lambda`
+!
 ! Examples
 !
 ! - [test 1](|classes|Ultraspherical1D/examples/UltrasphericalSpace1D_Pointer_test_1.F90)
+! - [test 2](|classes|Ultraspherical1D/examples/UltrasphericalSpace1D_Pointer_test_2.F90)
+!   with invalid values of `lambda`
 !
 ! See also: [[UltrasphericalSpace1D1]]
 
