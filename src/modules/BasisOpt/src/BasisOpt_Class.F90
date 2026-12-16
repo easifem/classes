@@ -1149,10 +1149,13 @@ END INTERFACE
 ! Edge `i` is reversed if `obj%faceOrient(1, i)` is `-1`.
 !
 ! The array `nptrs` holds 4 vertices, then the nodes inside each edge,
-! then the nodes inside the element. Each edge has `obj%order - 1`
-! interior nodes. Only these edge blocks change.
+! then the nodes inside the element. Only the edge blocks change.
+! Edges 1 and 3 have `p - 1` interior nodes. Edges 2 and 4 have `q - 1`.
+! Here `p` and `q` are the orders in x and y. Both are `obj%order` if the
+! order is isotropic. Otherwise they come from `obj%anisoOrder`.
 !
-! Nothing changes if `obj%order` is not greater than 2.
+! Nothing changes if neither `p` nor `q` is greater than 2.
+! Nothing changes if `p` or `q` is zero.
 ! Nothing changes if the face orientation is not active.
 !
 ! @note
@@ -1160,9 +1163,13 @@ END INTERFACE
 ! stays as it is.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Use the anisotropic orders
+!
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Quadrangle/Quadrangle_FixOrientOfNptrs_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Quadrangle/Quadrangle_FixOrientOfNptrs_test_2.F90)
 !
 ! See also: [[obj_Initiate]], [[obj_SetFaceOrientation]]
 
@@ -1189,16 +1196,21 @@ END INTERFACE
 ! Edge `i` is reversed if `obj%faceOrient(1, i)` is `-1`.
 !
 ! The array `nptrs` holds 3 vertices, then the nodes inside each edge,
-! then the nodes inside the element. Each edge has `obj%order - 1`
-! interior nodes. Only these edge blocks change.
+! then the nodes inside the element. Each edge has one interior node less
+! than the order. Only these edge blocks change.
+! The order is `obj%order`. It is `obj%anisoOrder(1)` if the anisotropic
+! order is set.
 !
-! Nothing changes if `obj%order` is not greater than 2.
+! Nothing changes if the order is not greater than 2.
 ! Nothing changes if the face orientation is not active.
 !
 ! @note
 ! In a broken space the face orientation is never active, so `nptrs`
 ! stays as it is.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Use the anisotropic order
 !
 ! Examples
 !
@@ -2704,10 +2716,15 @@ END INTERFACE
 ! The routine does not compute physical coordinates or derivatives.
 ! Use [[LineH1LagFE_GetGlobalElemShapeData]] for them.
 !
+! The order is `obj%order`. It is `obj%anisoOrder(1)` if the anisotropic
+! order is set.
+!
 ! @note
-! The element must have one isotropic order. The number of functions is
-! `obj%GetTotalDOF()`, which must be positive.
+! The number of functions is `obj%GetTotalDOF()`, which must be positive.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Use the anisotropic order
 !
 ! Formula:
 !   $$ N_{iq} = N_i(\xi_q), \qquad
@@ -2837,11 +2854,13 @@ END INTERFACE
 ! Use [[TriangleH1LagFE_GetGlobalElemShapeData]] for them.
 !
 ! @note
-! The element must have one isotropic order.
+! A triangle has one order. It is `obj%order`, or `obj%anisoOrder(1)` if
+! the anisotropic order is set. The other anisotropic orders are ignored.
 ! @endnote
 !
 ! Changes:
 !   - 2026-10-30: Evaluate degree-zero cells directly.
+!   - 2026-12-16: Use the first anisotropic order
 !
 ! Formula:
 !   $$ N_{iq} = N_i(\xi_q), \qquad
@@ -2850,6 +2869,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_2.F90)
 !
 ! See also: [[Triangle_GetQuadraturePoints]],
 ! [[TriangleH1LagFE_GetGlobalElemShapeData]],
@@ -2883,7 +2903,8 @@ END INTERFACE
 ! 2. It fills `facetElemsd` with the line shape functions of the edge at
 !    the points of `facetQuad`.
 !
-! The facet has `obj%order + 1` functions.
+! The facet has `obj%order + 1` functions. It has
+! `obj%anisoOrder(1) + 1` functions if the anisotropic order is set.
 ! The routine copies the facet quadrature weights into `facetElemsd`.
 !
 ! @note
@@ -2892,9 +2913,13 @@ END INTERFACE
 ! [[Triangle_GetFacetQuadraturePoints]].
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Use the first anisotropic order
+!
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Triangle/TriangleH1LagFE_GetLocalElemShapeData_test_2.F90)
 !
 ! See also: [[TriangleH1LagFE_GetLocalElemShapeData]],
 ! [[Triangle_GetFacetQuadraturePoints]]
@@ -3054,12 +3079,14 @@ END INTERFACE
 ! The routine does not compute physical coordinates or derivatives.
 ! Use [[QuadrangleH1LagFE_GetGlobalElemShapeData]] for them.
 !
-! @note
-! The element must have one isotropic order.
-! @endnote
+! The order is `obj%order` in both directions. If the anisotropic order
+! is set, it is `obj%anisoOrder(1)` in x and `obj%anisoOrder(2)` in y.
+! The functions follow the nodes. The 4 vertices come first, then the
+! nodes inside each edge, then the nodes inside the cell.
 !
 ! Changes:
 !   - 2026-10-30: Evaluate degree-zero cells directly.
+!   - 2026-12-16: Support a different order in each direction
 !
 ! Formula:
 !   $$ N_{iq} = N_i(\xi_q), \qquad
@@ -3068,6 +3095,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_2.F90)
 !
 ! See also: [[Quadrangle_GetQuadraturePoints]],
 ! [[QuadrangleH1LagFE_GetGlobalElemShapeData]],
@@ -3101,18 +3129,24 @@ END INTERFACE
 ! 2. It fills `facetElemsd` with the line shape functions of the edge at
 !    the points of `facetQuad`.
 !
-! The facet has `obj%order + 1` functions.
+! The facet has `obj%order + 1` functions. If the anisotropic order is
+! set, edges 1 and 3 have `obj%anisoOrder(1) + 1` functions, and edges 2
+! and 4 have `obj%anisoOrder(2) + 1`.
 ! The routine copies the facet quadrature weights into `facetElemsd`.
 !
 ! @note
-! The routine does not use `localFaceNumber`. The caller must build
-! `quad` and `facetQuad` for the same edge, for example with
+! The caller must build `quad` and `facetQuad` for the edge
+! `localFaceNumber`, for example with
 ! [[Quadrangle_GetFacetQuadraturePoints]].
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Use the anisotropic order of the edge
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_2.F90)
 !
 ! See also: [[QuadrangleH1LagFE_GetLocalElemShapeData]],
 ! [[Quadrangle_GetFacetQuadraturePoints]]
@@ -3131,7 +3165,8 @@ INTERFACE
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
     !! Quadrature points on the edge in its own reference coordinates.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local number of the edge. Not used by this routine.
+    !! One-based local number of the edge, from 1 to 4.
+    !! It selects the order of the edge if the anisotropic order is set.
   END SUBROUTINE QuadrangleH1LagFE_GetLocalFacetElemShapeData
 END INTERFACE
 
@@ -3152,7 +3187,8 @@ END INTERFACE
 ! when all three conditions hold.
 !
 ! 1. `elemsd` and `geoelemsd` have different numbers of functions.
-! 2. The order of `obj` is above 2.
+! 2. The order of `obj` is above 2. If the anisotropic order is set, one
+!    direction must be above 2 and none may be zero.
 ! 3. The edge orientation is active for `obj`.
 !
 ! Then, for each edge with orientation `-1`, it reverses the order of the
@@ -3164,9 +3200,13 @@ END INTERFACE
 ! and for the geometry. Both must use the same quadrature points.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Use the anisotropic orders
+!
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Quadrangle/QuadrangleH1LagFE_GetLocalElemShapeData_test_2.F90)
 !
 ! See also: [[QuadrangleH1LagFE_GetLocalElemShapeData]],
 ! [[QuadrangleH1LagFE_GetGlobalFacetElemShapeData]]

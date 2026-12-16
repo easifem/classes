@@ -51,7 +51,7 @@ CHARACTER(*), PARAMETER :: myName = "LineH1LagFE_GetLocalElemShapeData()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: nips, tdof, indx(10), ii, jj
+INTEGER(I4B) :: nips, tdof, indx(10), ii, jj, order
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -60,6 +60,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 nips = GetTotalQuadraturePoints(obj=quad)
 tdof = obj%GetTotalDOF()
+order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
 
 #ifdef DEBUG_VER
 isok = tdof .GT. 0
@@ -76,13 +77,13 @@ CALL Reallocate(obj%coeff, tdof, tdof, isExpand=.TRUE., expandFactor=2_I4B)
 CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 
 CALL InterpolationPoint_Line_( &
-  order=obj%order, ipType=obj%ipType, layout="VEFC", &
+  order=order, ipType=obj%ipType, layout="VEFC", &
   xij=obj%refelemCoord(1:obj%xidim, 1:2), &
   alpha=obj%alpha(1), beta=obj%beta(1), &
   lambda=obj%lambda(1), ans=obj%xij, nrow=indx(1), ncol=indx(2))
 
 CALL LagrangeEvalAll_Line_( &
-  order=obj%order, xij=obj%xij(1:indx(1), 1:indx(2)), &
+  order=order, xij=obj%xij(1:indx(1), 1:indx(2)), &
   x=quad%points(1:quad%txi, 1:nips), &
   coeff=obj%coeff(1:tdof, 1:tdof), firstCall=obj%firstCall, &
   basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
@@ -93,7 +94,7 @@ DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
 END DO
 
 CALL LagrangeGradientEvalAll_Line_( &
-  order=obj%order, x=quad%points(1:quad%txi, 1:nips), &
+  order=order, x=quad%points(1:quad%txi, 1:nips), &
   xij=obj%xij(1:indx(1), 1:indx(2)), &
   ans=obj%temp, dim1=indx(5), dim2=indx(6), dim3=indx(7), &
   coeff=obj%coeff(1:tdof, 1:tdof), firstCall=.FALSE., &
@@ -140,7 +141,7 @@ isok = (nns .NE. elemsd%nns) .AND. obj%isCellOrient .AND. &
        (elemsd%nns .GT. 3_I4B)
 
 n1 = 3
-n2 = obj%order + 1
+n2 = 1 + MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
 IF (isok) THEN
   CALL Reverse(ans=elemsd%N, r1=n1, r2=n2, c1=1, c2=elemsd%nips, dim=1)
   CALL Reverse(ans=elemsd%dNdXi, r1=n1, r2=n2, c1=1, c2=elemsd%xidim, &

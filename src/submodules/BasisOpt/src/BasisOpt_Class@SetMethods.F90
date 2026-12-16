@@ -793,14 +793,19 @@ CHARACTER(*), PARAMETER :: myName = "Quadrangle_FixOrientOfNptrs()"
 #endif
 
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: n1, n2
+INTEGER(I4B) :: n1, n2, p, q
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-isok = (obj%order .GT. math%two_i) .AND. obj%isFaceOrient
+p = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
+q = MERGE(obj%anisoOrder(2), obj%order, obj%isAnisotropicOrder)
+
+! If p or q is zero, there are no vertex and edge nodes
+isok = (MAX(p, q) .GT. math%two_i) .AND. (MIN(p, q) .GT. math%zero_i) &
+       .AND. obj%isFaceOrient
 
 IF (.NOT. isok) THEN
 #ifdef DEBUG_VER
@@ -820,7 +825,7 @@ n2 = 4
 
 ! Edge-1: 1 --> 2
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + p - 1
 isok = obj%faceOrient(1, 1) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
@@ -828,7 +833,7 @@ END IF
 
 ! Edge-2: 2 --> 3
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + q - 1
 isok = obj%faceOrient(1, 2) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
@@ -836,7 +841,7 @@ END IF
 
 ! Edge-3: 3 --> 4
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + p - 1
 isok = obj%faceOrient(1, 3) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
@@ -844,7 +849,7 @@ END IF
 
 ! Edge-4: 4 --> 1
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + q - 1
 isok = obj%faceOrient(1, 4) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
@@ -866,14 +871,15 @@ CHARACTER(*), PARAMETER :: myName = "Triangle_FixOrientOfNptrs()"
 #endif
 
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: n1, n2
+INTEGER(I4B) :: n1, n2, order
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-isok = (obj%order .GT. math%two_i) .AND. obj%isFaceOrient
+order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
+isok = (order .GT. math%two_i) .AND. obj%isFaceOrient
 
 IF (.NOT. isok) THEN
 #ifdef DEBUG_VER
@@ -893,7 +899,7 @@ n2 = 3
 
 ! Edge-1: 1 --> 2
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + order - 1
 isok = obj%faceOrient(1, 1) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
@@ -901,7 +907,7 @@ END IF
 
 ! Edge-2: 2 --> 3
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + order - 1
 isok = obj%faceOrient(1, 2) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
@@ -909,7 +915,7 @@ END IF
 
 ! Edge-3: 3 --> 1
 n1 = n2 + 1
-n2 = n2 + obj%order - 1
+n2 = n2 + order - 1
 isok = obj%faceOrient(1, 3) .EQ. math%minus_one_i
 IF (isok) THEN
   CALL Reverse(ans=nptrs, n1=n1, n2=n2)
