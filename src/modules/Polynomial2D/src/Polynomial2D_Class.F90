@@ -333,13 +333,17 @@ PUBLIC :: Polynomial2DPointer_
 ! `coeff(i) * x**degree(i, 1) * y**degree(i, 2)`.
 !
 ! Row `i` of `degree` holds the powers of the two variables in term `i`.
-! The routine sorts the terms by their powers.
+! The routine sorts the terms by the power of `x`.
+! It sorts terms with the same power of `x` by the power of `y`.
 ! It adds the coefficients of terms that have equal powers.
 !
 ! @note
 ! The routine does not check the sizes of `coeff` and `degree`.
 ! They must have the same number of terms.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: Sorted by both powers to merge all equal terms
 !
 ! Examples
 !

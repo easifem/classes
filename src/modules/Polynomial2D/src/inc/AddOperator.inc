@@ -36,8 +36,8 @@ PUBLIC :: OPERATOR(+)
 ! summary: Add two polynomials with the `+` operator
 !
 ! Returns a polynomial with the terms of `obj1` and of `obj2`. The
-! result is built by `Initiate`, so the terms are sorted by the power
-! of the first variable and terms with equal powers are merged. The
+! result is built by `Initiate`, so the terms are sorted by the powers
+! of the two variables and terms with equal powers are merged. The
 ! variable names come from `obj1`.
 !
 ! Examples
