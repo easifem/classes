@@ -234,6 +234,9 @@ END INTERFACE
 ! `obj` must have `SIZE(xij, 2)` entries.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: `obj` is an assumed-shape array
+!
 ! See also: [[Lagrange2D]]
 
 INTERFACE
@@ -410,6 +413,9 @@ END INTERFACE Lagrange2D
 !
 ! The function builds the Vandermonde matrix of the points and solves a
 ! linear system with LAPACK.
+!
+! Changes:
+!   - 2026-12-16: The result is an allocatable array
 !
 ! Examples
 !

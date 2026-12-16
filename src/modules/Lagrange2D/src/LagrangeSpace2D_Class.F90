@@ -99,17 +99,21 @@ PUBLIC :: LagrangeSpace2DPointer_
 !
 ! The routine does the following.
 !
-! 1. Builds the Vandermonde matrix of the points.
-! 2. Inverts it with an LU decomposition.
-! 3. Builds each polynomial from one column of the inverse.
+! 1. Calls `Deallocate` to free the old basis, if there is one.
+! 2. Builds the Vandermonde matrix of the points.
+! 3. Inverts it with an LU decomposition.
+! 4. Builds each polynomial from one column of the inverse.
 !
-! @note
-! Call `Deallocate` first if `obj` is already initiated.
-! @endnote
+! You can call `Initiate` again on the same object. The new basis
+! replaces the old one.
+!
+! Changes:
+!   - 2026-12-16: Free the old basis first, so a second call works
 !
 ! Examples
 !
 ! - [test 1](|classes|Lagrange2D/examples/Initiate_test_1.F90)
+! - [test 2](|classes|Lagrange2D/examples/Initiate_test_2.F90)
 !
 ! See also: [[LagrangeSpace2D]], [[LagrangeSpace2D_Pointer]]
 

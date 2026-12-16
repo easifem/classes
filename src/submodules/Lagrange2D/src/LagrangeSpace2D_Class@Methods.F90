@@ -55,7 +55,8 @@ REAL(DFP), ALLOCATABLE :: V(:, :)
 INTEGER(I4B), ALLOCATABLE :: ipiv(:), degree(:, :)
 INTEGER(I4B) :: info
 !!
-nsd = SIZE(x, 1)
+CALL obj%Deallocate()
+nsd =SIZE(x, 1)
 n = SIZE(x, 2)
 ALLOCATE (V(n, n), ipiv(n), degree(n, 2))
 ipiv = 0_I4B
