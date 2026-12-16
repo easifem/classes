@@ -260,19 +260,14 @@ PUBLIC :: Polynomial3DPointer_
 ! The arguments `varname1`, `varname2` and `varname3` give the names
 ! of the variables `x`, `y` and `z`.
 !
-! The routine sorts the terms.
-! It then adds the coefficients of neighbouring terms that have the
-! same three degrees.
+! The routine sorts the terms by the power of `x`, then `y`, then `z`.
+! It adds the coefficients of terms that have the same three degrees.
+! The result holds one term for each triple of degrees.
+! The input order of the terms does not matter.
 !
 ! @note
 ! The arrays `coeff` and `degree` must hold at least one term.
 ! @endnote
-!
-! @bug
-! The sort key is the power of `x` alone. Like terms can end up
-! apart, so they stay unmerged. The result then holds more than one
-! term for the same triple of degrees.
-! @endbug
 !
 ! Examples
 !

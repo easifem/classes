@@ -55,7 +55,7 @@ END PROCEDURE func_Final
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Initiate
-INTEGER(I4B) :: ii, tsize, n1, n2, n3, n4
+INTEGER(I4B) :: ii, low, tsize, n1, n2, n3, n4
 REAL(DFP), ALLOCATABLE :: coeff0(:), c(:)
 INTEGER(I4B), ALLOCATABLE :: d1(:), d2(:), d3(:)
 INTEGER(I4B), ALLOCATABLE :: b1(:), b2(:), b3(:)
@@ -65,15 +65,31 @@ d2 = degree(:, 2)
 d3 = degree(:, 3)
 coeff0 = coeff
   !!
-CALL QUICKSORT( &
-  & d1, &
-  & d2, &
-  & d3, &
-  & coeff0, &
-  & 1_I4B, &
-  & SIZE(d1, KIND=I4B))
-  !!
 tsize = SIZE(coeff0)
+
+! QuickSort uses its first vector as the only key. Sort by d1, then sort
+! each group of equal d1 by d2, and each group of equal (d1, d2) by d3.
+! Like terms are then next to each other.
+CALL QuickSort(d1, d2, d3, coeff0, 1_I4B, tsize)
+
+low = 1
+sortY: DO ii = 1, tsize
+  IF (ii .LT. tsize) THEN
+    IF (d1(ii + 1) .EQ. d1(ii)) CYCLE sortY
+  END IF
+  CALL QuickSort(d2, d3, coeff0, low, ii)
+  low = ii + 1
+END DO sortY
+
+low = 1
+sortZ: DO ii = 1, tsize
+  IF (ii .LT. tsize) THEN
+    IF (d1(ii + 1) .EQ. d1(ii) .AND. d2(ii + 1) .EQ. d2(ii)) CYCLE sortZ
+  END IF
+  CALL QuickSort(d3, coeff0, low, ii)
+  low = ii + 1
+END DO sortZ
+
 b1 = [d1(1)]
 b2 = [d2(1)]
 b3 = [d3(1)]
