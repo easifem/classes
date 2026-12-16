@@ -23,12 +23,12 @@ INTEGER( I4B ), ALLOCATABLE :: degree( : )
 !!
 IF( ALLOCATED( obj2%x ) ) THEN
   !!
-  coeff = obj2%getCoeff()
+  coeff = -obj2%getCoeff()
   degree = obj2%getDegree( )
   !!
   IF( degree( 1 ) .EQ. 0_I4B ) THEN
     !!
-    coeff( 1 ) = REAL(obj1, KIND=DFP) - coeff( 1 )
+    coeff(1) = coeff(1) + REAL(obj1, KIND=DFP)
     !!
   ELSE
     !!

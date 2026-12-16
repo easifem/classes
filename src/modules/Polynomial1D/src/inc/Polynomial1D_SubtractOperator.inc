@@ -311,6 +311,7 @@ END INTERFACE
 ! Use it as `obj1 - obj2`.
 ! The code converts the number `obj1` to a real.
 ! The result is `obj1` minus the polynomial `obj2`.
+! It has the terms of `obj2` with their coefficients negated.
 ! If `obj2` has a term of degree 0, the result has `obj1` minus that
 ! coefficient as its constant term.
 ! Otherwise the result gets a new term of degree 0 with coefficient
@@ -319,6 +320,9 @@ END INTERFACE
 ! The functions `func_Subtract_Int16_obj`, `func_Subtract_Int32_obj`
 ! and `func_Subtract_Int64_obj` do the same for other integer kinds.
 ! `func_Subtract_Real32_obj` and `func_Subtract_Real64_obj` take reals.
+!
+! Changes:
+!   - 2026-12-16: The result negates every coefficient of `obj2`
 !
 ! Returns:
 !   ans : `Polynomial1D_` - the difference of `obj1` and `obj2`
