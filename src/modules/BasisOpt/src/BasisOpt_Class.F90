@@ -821,10 +821,11 @@ END INTERFACE
 ! `anisoOrder`, `basisType`, `alpha`, `beta` and `lambda` need three
 ! entries. `dofType` needs four.
 !
-! @warning
-! Do not pass `faceOrder`. The copy uses `SIZE(faceOrder)` as the column
-! bound. That counts all entries, so the shapes do not match.
-! @endwarning
+! `faceOrder` needs three rows. Its columns go into the first columns of
+! `obj%faceOrder`. Set the number of active columns with `tFaceOrder`.
+!
+! Changes:
+!   - 2026-12-16: Fixed the number of columns copied from `faceOrder`
 !
 ! Examples
 !
@@ -864,7 +865,8 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
     !! Edge orders. Copied into the first `SIZE(edgeOrder)` entries.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
-    !! Face orders. Do not use; see the warning in the description.
+    !! Face orders, with three rows and one column per face. Copied into the
+    !! first `SIZE(faceOrder, 2)` columns.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
     !! Cell orders. Copied into the first `SIZE(cellOrder)` entries.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fetype

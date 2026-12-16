@@ -79,7 +79,7 @@ IF (PRESENT(order)) obj%order = order
 IF (PRESENT(anisoOrder)) obj%anisoOrder = anisoOrder
 IF (PRESENT(edgeOrder)) obj%edgeOrder(1:SIZE(edgeOrder)) = edgeOrder
 IF (PRESENT(faceOrder)) THEN
-  obj%faceOrder(1:3, 1:SIZE(faceOrder)) = faceOrder(1:3, :)
+  obj%faceOrder(1:3, 1:SIZE(faceOrder, 2)) = faceOrder(1:3, :)
 END IF
 IF (PRESENT(cellOrder)) obj%cellOrder(1:SIZE(cellOrder)) = cellOrder
 IF (PRESENT(feType)) obj%feType = feType
