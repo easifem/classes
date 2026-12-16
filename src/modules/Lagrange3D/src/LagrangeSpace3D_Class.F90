@@ -92,6 +92,7 @@ PUBLIC :: LagrangeSpace3DPointer_
 ! Builds one Lagrange basis function for each point of `x`.
 ! The `i`-th basis function is 1 at point `i` and 0 at the other points.
 ! The space stores `order` as its order.
+! If `obj` already holds a space, the new space replaces it.
 !
 ! @note
 ! `SIZE(x, 2)` must equal the number of points that `elemType` has at
@@ -101,6 +102,7 @@ PUBLIC :: LagrangeSpace3DPointer_
 ! Examples
 !
 ! - [test 1](|classes|Lagrange3D/examples/Initiate_test_1.F90)
+! - [test 2](|classes|Lagrange3D/examples/Initiate_test_2.F90)
 !
 ! See also: [[LagrangeSpace3D_:Deallocate]]
 
