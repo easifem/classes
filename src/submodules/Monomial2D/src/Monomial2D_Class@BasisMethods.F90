@@ -15,36 +15,57 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
+SUBMODULE(Monomial2D_Class) BasisMethods
+USE LagrangePolynomialUtility, ONLY: LagrangeDegree
 
-SUBMODULE(Monomial2D_Class) BaseMethods
-USE BaseMethod
+#ifdef DEBUG_VER
+USE ExceptionHandler_Class, ONLY: e
+#endif
+
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Monomial2D_Class@BasisMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
 !                                                               Monomials2D
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE func_Monomials2D
-  INTEGER( I4B ) :: n, ii
-  INTEGER( I4B ), ALLOCATABLE :: degree( :, : )
-  !!
-  degree = LagrangeDegree( order=order, elemType=elemType )
-  !!
-  n = SIZE( degree, 1 )
-  !!
-  ALLOCATE( ans( n ) )
-  !!
-  DO ii = 1, n
-    CALL ans( ii )%Initiate( n1=degree(ii,1), &
-      & n2=degree(ii,2), varname1=varname1, varname2=varname2 )
-  END DO
-  !!
-  IF(ALLOCATED(degree)) DEALLOCATE(degree)
-  !!
-END PROCEDURE func_Monomials2D
+MODULE PROCEDURE obj_Monomials2D
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Monomials2D()"
+#endif
 
-END SUBMODULE BaseMethods
+INTEGER(I4B) :: n, ii
+INTEGER(I4B), ALLOCATABLE :: degree(:, :)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+degree = LagrangeDegree(order=order, elemType=elemType)
+n = SIZE(degree, 1)
+ALLOCATE (ans(n))
+
+DO ii = 1, n
+  CALL ans(ii)%Initiate(n1=degree(ii, 1), n2=degree(ii, 2), &
+                        varname1=varname1, varname2=varname2)
+END DO
+
+DEALLOCATE (degree)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Monomials2D
+
+!----------------------------------------------------------------------------
+!
+!----------------------------------------------------------------------------
+
+END SUBMODULE BasisMethods
