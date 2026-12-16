@@ -2,11 +2,9 @@
 ! date: 2026-12-13
 ! summary: Display a 2D Lagrange space
 !
-! obj%Display(msg, unitno) of LagrangeSpace2D_ writes the order, the
+! obj%Display(msg, unitno) of LagrangeSpace2D_ writes msg, the order, the
 ! number of basis functions, and then one entry N(i)= per basis
 ! function. The test writes to a scratch unit and reads the text back.
-!
-! Display does not write msg at present; the test does not check it.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -53,6 +51,17 @@ BLOCK
           "the order comes before the count")
   CALL OK(ktotal .LT. k1 .AND. k1 .LT. k2 .AND. k2 .LT. k3, &
           "N(1), N(2), N(3) follow in order")
+END BLOCK
+
+! Test 3: msg comes before the order
+BLOCK
+  CHARACTER(:), ALLOCATABLE :: txt
+  INTEGER(I4B) :: kmsg
+
+  txt = DisplayText(obj)
+  kmsg = INDEX(txt, "space")
+  CALL OK(kmsg .GT. 0, "msg is written")
+  CALL OK(kmsg .LT. INDEX(txt, "order="), "msg comes before the order")
 END BLOCK
 
 CALL obj%Deallocate()
