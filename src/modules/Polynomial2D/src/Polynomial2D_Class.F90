@@ -583,17 +583,15 @@ END INTERFACE
 ! Returns the derivative with respect to `x` if `dim` is 1.
 ! If `dim` is 2, it returns the derivative with respect to `y`.
 ! A debug build stops the program for any other `dim`.
-! The result is the sum of the derivatives of all monomials.
+! The function multiplies the derivative of each monomial by its
+! coefficient and returns the sum.
 ! An empty polynomial gives 0.
 !
 ! The function is elemental. `x`, `y` and `dim` can be arrays of the
 ! same shape.
 !
-! @bug
-! The code does not multiply the derivative of each monomial by its
-! coefficient. The result is wrong when a coefficient is not 1.
-! Until a fix lands, call `Grad` and then `EvalScalar`.
-! @endbug
+! Changes:
+!   - 2026-12-16: Multiplied each term by its coefficient
 !
 ! Returns:
 !   ans : REAL(DFP) - value of the partial derivative

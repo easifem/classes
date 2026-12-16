@@ -43,7 +43,7 @@ MODULE PROCEDURE func_EvalGradient
   ans = 0.0_DFP
   IF( ALLOCATED( obj%x ) ) THEN
     DO ii = 1, SIZE( obj%x )
-      ans = ans + (obj%x( ii )%EvalGradient( x=x, y=y, dim=dim ))
+      ans = ans + obj%coeff(ii) * obj%x(ii)%EvalGradient(x=x, y=y, dim=dim)
     END DO
   END IF
 END PROCEDURE func_EvalGradient
