@@ -17,38 +17,27 @@
 !
 
 SUBMODULE(QuadratureOpt_Class) GetMethods
-USE Display_Method, ONLY: Display, ToString
-
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_ToChar
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_ToInteger
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_Initiate => Initiate
-USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-USE QuadraturePoint_Method, ONLY: InitiateFacetQuadrature
-USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
-
-USE InputUtility, ONLY: Input
-USE BaseType, ONLY: TypeElemNameOpt
 USE BaseType, ONLY: math => TypeMathOpt
-
-USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_
-USE LineInterpolationUtility, ONLY: QuadraturePoint_Line
+USE BaseType, ONLY: TypeElemNameOpt
 USE LineInterpolationUtility, ONLY: QuadratureNumber_Line
-
-USE TriangleInterpolationUtility, ONLY: QuadraturePoint_Triangle_
-USE TriangleInterpolationUtility, ONLY: QuadratureNumber_Triangle
-USE TriangleInterpolationUtility, ONLY: FacetConnectivity_Triangle
-
-USE QuadrangleInterpolationUtility, ONLY: QuadraturePoint_Quadrangle_
-USE QuadrangleInterpolationUtility, ONLY: QuadratureNumber_Quadrangle
-USE QuadrangleInterpolationUtility, ONLY: FacetConnectivity_Quadrangle
-
-USE ReallocateUtility, ONLY: Reallocate
-
-USE ReferenceElement_Method, ONLY: RefCoord_
-
+USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_
 USE MappingUtility, ONLY: FromBiUnitLine2Segment_
+USE QuadrangleInterpolationUtility, ONLY: FacetConnectivity_Quadrangle
+USE QuadrangleInterpolationUtility, ONLY: QuadratureNumber_Quadrangle
+USE QuadrangleInterpolationUtility, ONLY: QuadraturePoint_Quadrangle_
+USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
+USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
+USE ReallocateUtility, ONLY: Reallocate
+USE ReferenceElement_Method, ONLY: RefCoord_
+USE TriangleInterpolationUtility, ONLY: FacetConnectivity_Triangle
+USE TriangleInterpolationUtility, ONLY: QuadratureNumber_Triangle
+USE TriangleInterpolationUtility, ONLY: QuadraturePoint_Triangle_
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "QuadratureOpt_Class@GetMethods.F90"
+#endif
 
 CONTAINS
 

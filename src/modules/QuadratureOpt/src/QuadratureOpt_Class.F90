@@ -17,13 +17,14 @@
 !
 
 MODULE QuadratureOpt_Class
-USE GlobalData, ONLY: I4B, DFP, LGT, stdout, CHAR_LF
-USE String_Class, ONLY: String
-USE BaseType, ONLY: ipopt => TypeInterpolationOpt, &
-                    QuadraturePoint_
+USE BaseType, ONLY: ipopt => TypeInterpolationOpt
+USE BaseType, ONLY: QuadraturePoint_
 USE ExceptionHandler_Class, ONLY: e
-USE TxtFile_Class, ONLY: TxtFile_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE tomlf, ONLY: toml_table
+USE TxtFile_Class, ONLY: TxtFile_
 
 IMPLICIT NONE
 
@@ -31,8 +32,6 @@ PRIVATE
 
 PUBLIC :: QuadratureOpt_
 PUBLIC :: DefaultQuadratureOpt
-
-CHARACTER(*), PARAMETER :: modName = "QuadratureOpt_Class"
 
 !----------------------------------------------------------------------------
 !                                                       QuadratureOpt_
@@ -540,14 +539,21 @@ END INTERFACE
 !
 ! A single value applies to all three directions.
 ! The key `order` sets `isOrder` and the key `nips` sets `isNips`.
+! The names in `quadratureType` can be in any case.
+! The object stores them in upper case.
 !
 ! The optional arguments `topoType`, `nsd`, `xidim`, `refelemDomain` and
 ! `refelemCoord` take effect after the table.
 ! They overwrite the values read from the table.
 !
+! Changes:
+!   - 2026-12-16: Stores the names of the quadrature types in upper case
+!
 ! Examples
 !
-! - [test 1](|classes|QuadratureOpt/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/ImportFromToml_test_2.F90)
+! - [test 3](|classes|QuadratureOpt/examples/ImportFromToml_test_3.F90)
+!   with the stored names
 !
 ! See also: [[QuadratureOpt_:ImportFromToml2]]
 
@@ -583,15 +589,23 @@ END INTERFACE
 ! options from it.
 ! Give the file either as the open file `afile` or by its name `filename`.
 !
+! If `printToml` is true, the routine prints the table to the screen.
+!
 ! See [[QuadratureOpt_:ImportFromToml1]] for the keys of the table.
 !
 ! @note
 ! In release builds a missing table is not reported.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: Uses the value of `printToml`, in debug and release
+!     builds
+!
 ! Examples
 !
-! - [test 2](|classes|QuadratureOpt/examples/ImportFromToml_test_2.F90)
+! - [test 1](|classes|QuadratureOpt/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|QuadratureOpt/examples/ImportFromToml_test_3.F90)
+!   with `printToml`
 !
 ! See also: [[QuadratureOpt_:ImportFromToml1]]
 
@@ -608,7 +622,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if present, debug builds print the table to the screen
+    !! if true, print the table to the screen; default is `.FALSE.`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: topoType
     !! element topology name, overwrites the table value
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nsd

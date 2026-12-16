@@ -17,21 +17,14 @@
 !
 
 SUBMODULE(QuadratureOpt_Class) IOMethods
-USE Display_Method, ONLY: Display, ToString
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_ToChar, &
-                                  QuadraturePoint_ToInteger, &
-                                  QuadraturePoint_Initiate => Initiate, &
-                                  GetTotalQuadraturePoints, &
-                                  InitiateFacetQuadrature
-USE InputUtility, ONLY: Input
-USE BaseType, ONLY: TypeElemNameOpt
-
-USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_, &
-                                    QuadratureNumber_Line
-
-USE ReallocateUtility, ONLY: Reallocate
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "QuadratureOpt_Class@IOMethods.F90"
+#endif
 
 CONTAINS
 

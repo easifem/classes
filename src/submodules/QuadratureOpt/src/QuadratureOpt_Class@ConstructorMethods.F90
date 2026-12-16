@@ -17,16 +17,12 @@
 !
 
 SUBMODULE(QuadratureOpt_Class) ConstructorMethods
-USE Display_Method, ONLY: ToString
-USE InputUtility, ONLY: Input
-USE BaseType, ONLY: TypeElemNameOpt
-
-USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_, &
-                                    QuadratureNumber_Line
-
-USE ReallocateUtility, ONLY: Reallocate
-
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "QuadratureOpt_Class@ConstructorMethods.F90"
+#endif
 
 CONTAINS
 
