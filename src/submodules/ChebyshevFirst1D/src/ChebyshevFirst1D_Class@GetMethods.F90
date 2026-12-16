@@ -59,7 +59,10 @@ MODULE PROCEDURE Orthopol_GetCoeffScale
   REAL( DFP ) :: coeff0( 0:n, 1:2 )
   LOGICAL( LGT ) :: isMonic0, isOrthonomal0
   INTEGER( I4B ) :: ii
-  !!
+
+  ! Order 0 needs no recurrence, so coeff and scale have no rows to fill
+  IF (n .LT. 1_I4B) RETURN
+
   coeff0 = obj%GetRecurrenceCoeff( n = n+1 )
   coeff = coeff0(0:n-1, 1:2)
   !!
@@ -72,7 +75,8 @@ MODULE PROCEDURE Orthopol_GetCoeffScale
     scale( :, 1 ) = 2.0_DFP
     !!
     IF( isOrthonomal0 ) THEN
-      scale( 0, 1 ) = 1.0_DFP / SQRT( 2.0_DFP )
+      ! P_0 = 1 is fixed, so P_k = SQRT(2) T_k has the same norm as P_0
+      scale(0, 1) = SQRT(2.0_DFP)
     ELSE
       scale( 0, 1 ) = 1.0_DFP
     END IF
@@ -127,22 +131,12 @@ END PROCEDURE Orthopol_GaussQuadrature
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_GaussRadauQuadrature
-  INTEGER( I4B ) :: n, ii
-  REAL( DFP ) :: avar, avar2
-  !!
-  n = obj%getOrder()
-  ALLOCATE( ans( n+1, 2 ) )
-  !!
-  avar = 2.0_DFP * pi / (2.0_DFP * n + 1.0_DFP)
-  avar2 = pi / (2.0_DFP * n + 1.0_DFP)
-  !!
-  DO ii = 0, n
-    ans( ii+1, 1 ) = -COS( avar*ii )
-    ans( ii+1, 2 ) = avar2
-  END DO
-  !!
-  ans( 1, 2 ) = ans( 1, 2 ) / 2.0_DFP
-  !!
+  INTEGER(I4B) :: n
+
+  n = obj%GetOrder()
+  ALLOCATE (ans(n + 1, 2))
+  CALL Chebyshev1GaussRadauQuadrature(a=a, n=n, pt=ans(:, 1), &
+                                      wt=ans(:, 2))
 END PROCEDURE Orthopol_GaussRadauQuadrature
 
 !----------------------------------------------------------------------------

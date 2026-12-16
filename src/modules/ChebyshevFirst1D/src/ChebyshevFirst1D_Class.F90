@@ -33,8 +33,8 @@ PRIVATE
 ! summary: Chebyshev orthogonal polynomial of the first kind
 !
 ! `ChebyshevFirst1D_` holds the Chebyshev polynomial of the first kind in
-! one variable. It extends [[AbstractOrthopol1D_]] and adds no components.
-! All data lives in the parent type.
+! one variable. It extends [[AbstractOrthopol1D_]]. The data of the
+! polynomial lives in the parent type.
 !
 ! The polynomials are orthogonal on `[-1, 1]` with the weight function
 ! `1/sqrt(1-x^2)`. This type provides the weight function, the recurrence
@@ -46,6 +46,9 @@ PRIVATE
 !{!pages/ChebyshevFirst1D_.md!}
 
 TYPE, EXTENDS( AbstractOrthopol1D_ ) :: ChebyshevFirst1D_
+  LOGICAL(LGT), PRIVATE :: keepChain = .FALSE.
+  !! If true, the finalizer does not free the polynomials of lower order.
+  !! The constructor `ChebyshevFirst1D` sets it to true
   CONTAINS
   PRIVATE
   !!
@@ -112,6 +115,14 @@ PUBLIC :: ChebyshevFirst1DPointer_
 ! The compiler calls this routine when an object goes out of scope.
 ! It also calls it when you deallocate the object. The routine releases
 ! the memory held by the object.
+!
+! The routine does nothing for an object made by [[ChebyshevFirst1D1]].
+! Call `DEALLOCATE` to free such an object.
+!
+! Changes:
+!   - 2026-12-16: Skips the objects made by [[ChebyshevFirst1D1]]
+!
+! See also: [[ChebyshevFirst1D1]]
 
 INTERFACE
 MODULE SUBROUTINE Orthopol_Final( obj )
@@ -130,8 +141,24 @@ END INTERFACE
 !
 ! This function returns a [[ChebyshevFirst1D_]] object of order `n`.
 !
-! If `isMonic` is true, the leading coefficient of each polynomial is 1.
-! If `isOrthonormal` is true, the polynomials are orthonormal.
+! If `isMonic` is true and `isOrthonormal` is false, the leading
+! coefficient of each polynomial is 1.
+! If `isOrthonormal` is true, the polynomials are orthonormal up to
+! the constant factor `sqrt(pi)`. See [[Orthopol_GetCoeffScale]].
+!
+! @note
+! Call `DEALLOCATE` on the object when you no longer need it, and before
+! you assign a new polynomial to it. The finalizer does not free it.
+! @endnote
+!
+! @warning
+! After the assignment `b = a`, both objects share the polynomials of
+! lower order. Do not deallocate both `a` and `b`.
+! @endwarning
+!
+! Changes:
+!   - 2026-12-16: The object stays valid after the assignment. Before, the
+!     finalizer of the function result freed its memory.
 !
 ! Examples
 !
@@ -147,10 +174,11 @@ MODULE FUNCTION ChebyshevFirst1D1( varname, n, isMonic, &
   INTEGER( I4B ), INTENT( IN ) :: n
     !! order of the Chebyshev polynomial
   LOGICAL( LGT ), OPTIONAL, INTENT( IN ) :: isMonic
-    !! if true, the leading coefficient of the polynomial is 1.
+    !! if true, the leading coefficient of the polynomial is 1, unless
+    !! `isOrthonormal` is also true.
     !! Default is `.FALSE.`
   LOGICAL( LGT ), OPTIONAL, INTENT( IN ) :: isOrthonormal
-    !! if true, the polynomials are orthonormal.
+    !! if true, the polynomials are orthonormal up to a factor `sqrt(pi)`.
     !! Default is `.FALSE.`
   TYPE( ChebyshevFirst1D_ ) :: ans
     !! Chebyshev polynomial of first kind
@@ -174,8 +202,10 @@ PUBLIC :: ChebyshevFirst1D
 ! This function allocates a [[ChebyshevFirst1D_]] object of order `n` and
 ! returns a pointer to it.
 !
-! If `isMonic` is true, the leading coefficient of each polynomial is 1.
-! If `isOrthonormal` is true, the polynomials are orthonormal.
+! If `isMonic` is true and `isOrthonormal` is false, the leading
+! coefficient of each polynomial is 1.
+! If `isOrthonormal` is true, the polynomials are orthonormal up to
+! the constant factor `sqrt(pi)`. See [[Orthopol_GetCoeffScale]].
 !
 ! @note
 ! The caller owns the returned object. Deallocate it when you no longer
@@ -196,10 +226,11 @@ MODULE FUNCTION ChebyshevFirst1D_Pointer1( varname, n, &
   INTEGER( I4B ), INTENT( IN ) :: n
     !! order of the Chebyshev polynomial
   LOGICAL( LGT ), OPTIONAL, INTENT( IN ) :: isMonic
-    !! if true, the leading coefficient of the polynomial is 1.
+    !! if true, the leading coefficient of the polynomial is 1, unless
+    !! `isOrthonormal` is also true.
     !! Default is `.FALSE.`
   LOGICAL( LGT ), OPTIONAL, INTENT( IN ) :: isOrthonormal
-    !! if true, the polynomials are orthonormal.
+    !! if true, the polynomials are orthonormal up to a factor `sqrt(pi)`.
     !! Default is `.FALSE.`
   CLASS( ChebyshevFirst1D_ ), POINTER :: ans
     !! Chebyshev polynomial of first kind
@@ -320,7 +351,7 @@ END INTERFACE
 !
 ! 1. By default, column 1 of `scale` is 2 in every row except row 0.
 !    Row 0 is 1.
-! 2. If `isOrthonormal` is true, row 0 of column 1 is `1/sqrt(2)`.
+! 2. If `isOrthonormal` is true, row 0 of column 1 is `sqrt(2)`.
 ! 3. If `isMonic` is true, every entry of `scale` is 1.
 ! 4. If both are true, column 1 is `1/sqrt(beta(i+1))` and column 2 is
 !    `1/sqrt(beta(i+1)*beta(i))` for row `i`. Here `beta` is column 2
@@ -330,9 +361,30 @@ END INTERFACE
 ! row 0 equals row 0 of column 1. Each later row is the product of two
 ! consecutive entries of column 1.
 !
+! If `n` is less than 1, the routine sets no values. Then `coeff` and
+! `scale` can have zero rows.
+!
+! @note
+! The polynomial of order 0 is always 1, and its squared norm is `pi`.
+! With `isOrthonormal`, every polynomial has the squared norm `pi`.
+! Divide the polynomials by `sqrt(pi)` to get an orthonormal family.
+! Options 2 and 4 give the same polynomials, which are not monic.
+! @endnote
+!
+! Changes:
+!   - 2026-12-16: Fixed an out-of-bounds write for `n = 0`.
+!   - 2026-12-16: Fixed the scaling for `isOrthonormal` without `isMonic`.
+!     Before, the polynomials did not have equal norms.
+!
+! Formula:
+!   $$ P_0 = 1, \quad P_k = \sqrt{2} T_k, k \ge 1
+!   \text{ with isOrthonormal} $$
+!
 ! Examples
 !
 ! - [test 1](|classes|ChebyshevFirst1D/examples/GetCoeffScale_test_1.F90)
+! - [test 2](|classes|ChebyshevFirst1D/examples/GetCoeffScale_test_2.F90)
+! - [test 3](|classes|ChebyshevFirst1D/examples/GetCoeffScale_test_3.F90)
 !
 ! See also: [[Orthopol_GetRecurrenceCoeff]]
 
@@ -349,10 +401,11 @@ MODULE PURE SUBROUTINE Orthopol_GetCoeffScale( obj, n, coeff, scale, &
   REAL( DFP ), INTENT( OUT ) :: scale(0:,1:)
     !! scaling coefficients, rows `0:n-1` and two columns
   LOGICAL( LGT ), OPTIONAL, INTENT( IN ) :: isMonic
-    !! if true, the leading coefficient of the polynomial is 1.
+    !! if true, the leading coefficient of the polynomial is 1, unless
+    !! `isOrthonormal` is also true.
     !! Default is `.FALSE.`
   LOGICAL( LGT ), OPTIONAL, INTENT( IN ) :: isOrthonormal
-    !! if true, the polynomials are orthonormal.
+    !! if true, the polynomials are orthonormal up to a factor `sqrt(pi)`.
     !! Default is `.FALSE.`
 END SUBROUTINE Orthopol_GetCoeffScale
 END INTERFACE
@@ -430,22 +483,19 @@ END INTERFACE
 ! points, where `n` is the order of the polynomial. The rule integrates
 ! against the weight function `1/sqrt(1-x^2)` on `[-1, 1]`.
 !
-! The first point is the left end point `-1`. The weights are all equal
-! to `pi/(2n+1)`, except the first weight, which is half of that.
+! The points are in increasing order. A negative `a` includes the left
+! end point `-1`. Any other `a` includes the right end point `1`.
 !
-! @warning
-! The weights are half the correct values. They sum to `pi/2`, but the
-! integral of the weight function is `pi`. The correct weights are
-! `pi/(2n+1)` at the end point and `2*pi/(2n+1)` elsewhere.
-! @endwarning
+! The weight is `pi/(2n+1)` at the fixed end point and `2*pi/(2n+1)` at
+! the other points. The weights sum to `pi`.
 !
-! @note
-! The routine always includes the end point `-1`. It does not read the
-! argument `a`.
-! @endnote
+! Changes:
+!   - 2026-12-16: Fixed the weights, which were half the correct values.
+!     The routine now uses the argument `a`.
 !
 ! Formula:
-!   $$ x_i = -\cos\left(\frac{2 i \pi}{2n+1}\right), i=0,\ldots,n $$
+!   $$ x_i = -\cos\left(\frac{(2i+c) \pi}{2n+1}\right), i=0,\ldots,n $$
+!   $$ c = 0 \text{ for } a < 0, \quad c = 1 \text{ otherwise} $$
 !
 ! Examples
 !
@@ -458,7 +508,7 @@ MODULE FUNCTION Orthopol_GaussRadauQuadrature( obj, a ) RESULT( ans )
   CLASS( ChebyshevFirst1D_ ), INTENT( IN ) :: obj
     !! the Chebyshev polynomial
   REAL( DFP ), INTENT( IN ) :: a
-    !! the fixed end point, either `+1` or `-1`. The routine ignores it
+    !! the fixed end point, either `+1` or `-1`
   REAL( DFP ), ALLOCATABLE :: ans( :, : )
     !! quadrature rule of shape `n+1` by 2.
     !! Column 1 holds the points and column 2 holds the weights
