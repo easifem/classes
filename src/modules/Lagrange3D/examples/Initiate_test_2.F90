@@ -3,8 +3,8 @@
 ! summary: Initiate a 3D Lagrange space that is already initiated
 !
 ! A second call of obj%Initiate replaces the space. There is no need to
-! call Deallocate in between. The space has no getters, so the test
-! reads the number of basis functions from the output of Display.
+! call Deallocate in between. The test reads the number of basis
+! functions from the output of Display.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

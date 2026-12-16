@@ -43,6 +43,7 @@ PRIVATE
 !
 ! Use `Initiate` to build the space and `Deallocate` to free it.
 ! The function `LagrangeSpace3D` returns a space directly.
+! Use `GetTotalBasis` and `GetBasis` to read the basis functions.
 !
 ! See also: [[AbstractPolynomialSpace3D_]]
 
@@ -58,6 +59,10 @@ CONTAINS
   !! Free the data
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Display the space
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalBasis => obj_GetTotalBasis
+  !! Get the number of basis functions
+  PROCEDURE, PUBLIC, PASS(obj) :: GetBasis => obj_GetBasis
+  !! Get a copy of one basis function
   FINAL :: obj_Final
   !! Finalizer
 END TYPE LagrangeSpace3D_
@@ -295,6 +300,74 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number of the output
   END SUBROUTINE obj_Display
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                      GetTotalBasis@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Returns the number of basis functions of a Lagrange space
+!
+! The space has one basis function for each interpolation point.
+! The result is 0 for an empty space.
+!
+! Returns:
+!   ans : `INTEGER(I4B)` - the number of basis functions
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/GetTotalBasis_test_1.F90)
+!
+! See also: [[LagrangeSpace3D_:GetBasis]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetTotalBasis(obj) RESULT(ans)
+    CLASS(LagrangeSpace3D_), INTENT(IN) :: obj
+    !! the Lagrange space
+    INTEGER(I4B) :: ans
+    !! number of basis functions
+  END FUNCTION obj_GetTotalBasis
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           GetBasis@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Returns a copy of one basis function of a Lagrange space
+!
+! Returns the `i`-th basis function.
+! It is 1 at interpolation point `i` and 0 at the other points.
+! Call `EvalScalar` of the result to evaluate it at a point.
+! The result is a copy, so a change to it does not change the space.
+!
+! @note
+! `i` must be between 1 and the number of basis functions. A debug build
+! raises an error if it is not.
+! @endnote
+!
+! Returns:
+!   ans : `Lagrange3D_` - the `i`-th basis function
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/GetBasis_test_1.F90)
+!
+! See also: [[LagrangeSpace3D_:GetTotalBasis]], [[Lagrange3D_]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetBasis(obj, i) RESULT(ans)
+    CLASS(LagrangeSpace3D_), INTENT(IN) :: obj
+    !! the Lagrange space
+    INTEGER(I4B), INTENT(IN) :: i
+    !! index of the basis function, that is, the index of the point
+    !! where it is 1
+    TYPE(Lagrange3D_) :: ans
+    !! copy of the basis function
+  END FUNCTION obj_GetBasis
 END INTERFACE
 
 !----------------------------------------------------------------------------
