@@ -387,6 +387,9 @@ END INTERFACE
 ! - `refelemDomain`, `"Unit"` or `"Biunit"`
 ! - `refelemCoord`, the end points, such as `[[0.0, 2.0]]`
 !
+! `refelemCoord` must have one row with two values.
+! Another shape is an error in debug builds.
+!
 ! `isOrder` becomes true when the key `order` is present.
 ! `isNips` becomes true when the key `nips` is present.
 ! If both keys are present, `nips` defines the quadrature and `isOrder`
@@ -405,12 +408,15 @@ END INTERFACE
 !   - 2026-12-16: The key `refelemDomain` sets the domain and the default
 !     end points
 !   - 2026-12-16: `nips` wins when the table has both `order` and `nips`
+!   - 2026-12-16: The object stores the type name in upper case, and debug
+!     builds check the shape of `refelemCoord`
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_1.F90)
 ! - [test 3](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_3.F90)
 ! - [test 4](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_4.F90)
+! - [test 5](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_5.F90)
 !
 ! See also: [[OneDimQuadratureOpt_:ImportFromToml2]]
 
@@ -436,14 +442,17 @@ END INTERFACE
 ! The file comes from `afile` or from `filename`.
 ! The table has the same keys as in [[OneDimQuadratureOpt_:ImportFromToml1]].
 !
-! @note
-! `printToml` is not used by this routine.
-! @endnote
+! If `printToml` is true, the routine prints the table on the screen.
+!
+! Changes:
+!   - 2026-12-16: `printToml` prints the table, it had no effect before
 !
 ! Examples
 !
 ! - [test 2](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_2.F90)
 !   reads `ImportFromToml_test_2.toml`
+! - [test 5](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_5.F90)
+!   uses `printToml`
 !
 ! See also: [[OneDimQuadratureOpt_:ImportFromToml1]]
 
@@ -459,7 +468,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file, used when `afile` is absent
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used
+    !! if true, print the table on the screen, the default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

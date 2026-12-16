@@ -16,10 +16,13 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(OneDimQuadratureOpt_Class) TomlMethods
+USE Display_Method, ONLY: Display
+USE QuadraturePoint_Method, ONLY: QuadraturePoint_ToChar
 USE QuadraturePoint_Method, ONLY: QuadraturePoint_ToInteger
 USE ReferenceLine_Method, ONLY: RefCoord_Line
 USE StringUtility, ONLY: UpperCase
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 USE TomlUtility, ONLY: GetValue_
 
@@ -59,7 +62,8 @@ SUBROUTINE ImportQuadratureTypeFromToml(obj, table, origin, stat)
     origin=origin, stat=stat, isFound=isFound)
 
   obj%quadratureType = QuadraturePoint_ToInteger(astr%chars())
-  obj%quadratureType_char = astr%chars()
+  obj%quadratureType_char = QuadraturePoint_ToChar( &
+                            obj%quadratureType, isUpper=.TRUE.)
 
   astr = ""
 
@@ -279,14 +283,22 @@ SUBROUTINE ImportRefelemCoordFromToml(obj, table, origin, stat)
                           '[START] ')
 #endif
 
+  ! Default end points, GetValue_ overwrites the values it reads
+  refelemCoord(1:1, 1:2) = RefCoord_Line(obj%refelemDomain)
+
   CALL GetValue_( &
     table=table, key="refelemCoord", VALUE=refelemCoord, &
     origin=origin, stat=stat, nrow=nrow, ncol=ncol, &
     isFound=isFound)
 
-  IF (.NOT. isFound) THEN
-    refelemCoord(1:1, 1:2) = RefCoord_Line(obj%refelemDomain)
+#ifdef DEBUG_VER
+  IF (isFound) THEN
+    CALL AssertError2(nrow, 1_I4B, myName, &
+                      "refelemCoord should have 1 row, a=nrow")
+    CALL AssertError2(ncol, 2_I4B, myName, &
+                      "refelemCoord should have 2 columns, a=ncol")
   END IF
+#endif
 
   obj%refelemCoord(1:1, 1:2) = refelemCoord(1:1, 1:2)
 
@@ -341,12 +353,12 @@ END PROCEDURE obj_ImportFromToml1
 MODULE PROCEDURE obj_ImportFromToml2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
-LOGICAL(LGT) :: isok
 #endif
 
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, stat
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -366,6 +378,10 @@ CALL AssertError1(isok, myName, &
                   'the toml file :: cannot find ['// &
                   tomlName//"] table in config.")
 #endif
+
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) CALL Display(toml_serialize(node), "toml config = ")
 
 CALL obj%ImportFromToml(table=node)
 
