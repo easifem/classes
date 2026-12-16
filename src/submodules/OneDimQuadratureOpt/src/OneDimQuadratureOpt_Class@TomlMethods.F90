@@ -17,9 +17,11 @@
 
 SUBMODULE(OneDimQuadratureOpt_Class) TomlMethods
 USE QuadraturePoint_Method, ONLY: QuadraturePoint_ToInteger
-USE tomlf, ONLY: toml_get => get_value
-USE TomlUtility, ONLY: GetValue, GetValue_
 USE ReferenceLine_Method, ONLY: RefCoord_Line
+USE StringUtility, ONLY: UpperCase
+USE tomlf, ONLY: toml_get => get_value
+USE TomlUtility, ONLY: GetValue
+USE TomlUtility, ONLY: GetValue_
 
 IMPLICIT NONE
 
@@ -238,6 +240,10 @@ SUBROUTINE ImportRefelemDomainFromToml(obj, table, origin, stat)
   CALL GetValue( &
     table=table, key="refelemDomain", VALUE=astr, origin=origin, stat=stat, &
     default_value=TypeOneDimQuadratureOpt%refelemDomain, isFound=isFound)
+
+  obj%refelemDomain = UpperCase(astr%slice(1, 1))
+
+  astr = ""
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &

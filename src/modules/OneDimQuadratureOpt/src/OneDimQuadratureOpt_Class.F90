@@ -362,20 +362,29 @@ END INTERFACE
 ! - `nips`, the number of integration points
 ! - `alpha` and `beta`, the Jacobi parameters
 ! - `lambda`, the ultraspherical parameter
-! - `refelemDomain`, `"U"` or `"B"`
+! - `refelemDomain`, `"Unit"` or `"Biunit"`
 ! - `refelemCoord`, the end points, such as `[[0.0, 2.0]]`
 !
 ! `isOrder` becomes true when the key `order` is present.
 ! `isNips` becomes true when the key `nips` is present.
 !
+! The routine uses the first letter of `refelemDomain`, in any case.
+! The object stores it as `"U"` or `"B"`.
+!
 ! @note
-! If `refelemCoord` is absent, the end points follow the default
-! domain `"B"`. The key `refelemDomain` does not change them.
+! If `refelemCoord` is absent, the end points follow `refelemDomain`.
+! They are 0 and 1 for `"Unit"`, and -1 and 1 for `"Biunit"`.
+! If `refelemCoord` is present, it sets the end points.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-16: The key `refelemDomain` sets the domain and the default
+!     end points
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_3.F90)
 !
 ! See also: [[OneDimQuadratureOpt_:ImportFromToml2]]
 
