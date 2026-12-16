@@ -19,6 +19,11 @@ SUBMODULE(OneDimQuadratureOpt_Class) IOMethods
 USE Display_Method, ONLY: Display
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "OneDimQuadratureOpt_Class@IOMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------

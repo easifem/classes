@@ -32,8 +32,6 @@ PRIVATE
 PUBLIC :: OneDimQuadratureOpt_
 PUBLIC :: TypeOneDimQuadratureOpt
 
-CHARACTER(*), PARAMETER :: modName = "OneDimQuadratureOpt_Class"
-
 !----------------------------------------------------------------------------
 !                                                       OneDimQuadratureOpt_
 !----------------------------------------------------------------------------
@@ -141,13 +139,19 @@ END TYPE OneDimQuadratureOpt_
 ! date: 2026-12-13
 ! summary: Default value of `OneDimQuadratureOpt_`
 !
-! An object of `OneDimQuadratureOpt_` that holds the default options.
+! A constant of `OneDimQuadratureOpt_` that holds the default options.
 ! Its `isOrder` and `isNips` are false.
-! Treat it as a constant.
 ! `Deallocate` and `ImportFromToml` use it to reset an object.
+!
+! Changes:
+!   - 2026-12-16: It is a `PARAMETER`, it was a variable
+!
+! Examples
+!
+! - [test 1](|classes|OneDimQuadratureOpt/examples/TypeOneDimQuadratureOpt_test_1.F90)
 
-TYPE(OneDimQuadratureOpt_) :: TypeOneDimQuadratureOpt = &
-                              OneDimQuadratureOpt_()
+TYPE(OneDimQuadratureOpt_), PARAMETER :: TypeOneDimQuadratureOpt = &
+                                         OneDimQuadratureOpt_()
 
 !----------------------------------------------------------------------------
 !                                                                       Copy

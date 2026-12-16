@@ -22,6 +22,11 @@ USE ReallocateUtility, ONLY: Reallocate
 USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "OneDimQuadratureOpt_Class@GetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------

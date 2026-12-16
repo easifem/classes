@@ -19,6 +19,11 @@ SUBMODULE(OneDimQuadratureOpt_Class) SetMethods
 USE QuadraturePoint_Method, ONLY: QuadraturePoint_ToChar
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "OneDimQuadratureOpt_Class@SetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
