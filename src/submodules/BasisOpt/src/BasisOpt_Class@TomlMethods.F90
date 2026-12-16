@@ -23,6 +23,7 @@ USE BaseInterpolation_Method, ONLY: InterpolationPoint_ToInteger
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 USE FEVariable_Method, ONLY: FEVariable_ToInteger
+USE GlobalData, ONLY: CHAR_LF
 USE InterpolationUtility, ONLY: RefElemDomain
 USE ReferenceElement_Method, ONLY: ElementTopology
 USE ReferenceElement_Method, ONLY: ElementType
@@ -32,6 +33,7 @@ USE ReferenceElement_Method, ONLY: RefCoord_
 USE ReferenceElement_Method, ONLY: XiDimension
 USE StringUtility, ONLY: UpperCase
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 USE TomlUtility, ONLY: GetValue_
 IMPLICIT NONE
@@ -807,9 +809,9 @@ END SUBROUTINE ImportBrokenSpaceFromToml
 MODULE PROCEDURE obj_ImportFromToml2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
-LOGICAL(LGT) :: isok
 #endif
 
+LOGICAL(LGT) :: isok
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, STAT
@@ -832,6 +834,12 @@ CALL AssertError1(isok, myName, &
                   'the toml file :: cannot find ['//tomlName// &
                   "] table in config.")
 #endif
+
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
 
 CALL obj%ImportFromToml(table=node, elemType=elemType, nsd=nsd)
 

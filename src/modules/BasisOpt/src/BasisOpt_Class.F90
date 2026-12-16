@@ -2368,18 +2368,19 @@ END INTERFACE
 ! That version resets `obj` and sets `elemType` and `nsd`.
 ! Read [[obj_ImportFromToml1]] for the keys it reads.
 !
+! If `printToml` is `.TRUE.`, the routine prints the table before it
+! reads the keys. The output goes to the current unit of `Display`,
+! which is the screen by default.
+!
 ! @note
 ! In debug builds, the routine reports an error when the file has no
 ! table named `tomlName`.
 ! @endnote
 !
-! @note
-! The argument `printToml` is not used. It has no effect.
-! @endnote
-!
 ! Examples
 !
 ! - [test 2](|classes|BasisOpt/examples/ImportFromToml_test_2.F90)
+! - [test 4](|classes|BasisOpt/examples/ImportFromToml_test_4.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -2397,7 +2398,7 @@ INTERFACE
     !! Name of the TOML file.
     !! Use it instead of `afile`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! Not used. The routine ignores it.
+    !! If `.TRUE.`, print the TOML table. The default is `.FALSE.`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: elemType
     !! Element type code from `TypeElemNameOpt`.
     !! If present, it replaces the `elemType` key of the table.
