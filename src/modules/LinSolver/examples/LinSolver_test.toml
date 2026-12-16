@@ -79,3 +79,13 @@ relativeToRHS = false
 maxIter = 200
 rtol = 1.0e-12
 atol = 1.0e-14
+
+# direct solver, no key of the Krylov solvers is needed
+[superlu]
+engine = "NATIVE_SERIAL"
+solverName = "SUPERLU"
+
+# LinSolverOpt_ knows this name, but LinSolver_ does not support it
+[cgs]
+engine = "NATIVE_SERIAL"
+solverName = "CGS"

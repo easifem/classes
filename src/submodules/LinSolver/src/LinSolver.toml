@@ -1,6 +1,10 @@
 [linsolver]
 engine = "NATIVE_SERIAL"
 solverName = "BICG"
+# solverName: "CG", "CGNR", "BICG", "DBICG", "BICGSTAB", "TFQMR", "FOM",
+# "GMRES", "FGMRES", "DQGMRES", "SUPERLU"
+# "SUPERLU" is a direct solver: it needs only engine and solverName, and it
+# ignores the other keys and the table precondition (except verbosity)
 convergenceIn = "Residual"
 # convergenceIn = "Sol"
 convergenceType = "Relative"

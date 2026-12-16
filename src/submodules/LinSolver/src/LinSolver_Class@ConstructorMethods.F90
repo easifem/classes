@@ -244,6 +244,7 @@ CALL SetConvergenceType( &
 obj%ipar(5) = krylovSubspaceSize0
 CALL SetMaxIter(ipar=obj%ipar, maxIter=maxIter0)
 CALL SetTolerance(fpar=obj%fpar, rtol=rtol0, atol=atol0)
+obj%isFact = math%no
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -269,6 +270,7 @@ CALL AbstractLinSolverDeallocate(obj)
 obj%ipar = 0
 obj%fpar = 0.0_DFP
 IF (ALLOCATED(obj%w)) DEALLOCATE (obj%w)
+obj%isFact = math%no
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
