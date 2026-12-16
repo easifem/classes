@@ -3,6 +3,8 @@
 ! summary: Testing GetFacetTopology routine of Topology class
 
 PROGRAM main
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: Hexahedron8
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: Line2
@@ -14,6 +16,8 @@ USE Test_Method, ONLY: OK
 USE Topology_Class, ONLY: GetFacetTopology
 USE Topology_Class, ONLY: Topology_
 IMPLICIT NONE
+
+CALL e%SetQuietMode(math%yes)
 
 ! Test 1: facets of a line are its end points
 BLOCK
@@ -62,8 +66,11 @@ BLOCK
   TYPE(Topology_) :: facets(4)
   INTEGER(I4B) :: ii
 
+  ! a debug build raises an error here, see GetFacetTopology_test_2
+  CALL e%SetStopOnError(math%no)
   CALL GetFacetTopology(elemType=Tetrahedron20, &
                         nptrs=[(ii, ii=1, 20)], ans=facets)
+  CALL e%SetStopOnError(math%yes)
   CALL OK(ALL(facets(:)%GetNNE() .EQ. 0), "Tetrahedron20: no facets set")
 END BLOCK
 

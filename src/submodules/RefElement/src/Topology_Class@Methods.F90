@@ -17,7 +17,13 @@
 
 SUBMODULE(Topology_Class) Methods
 USE BaseMethod
+USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "Topology_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -150,9 +156,41 @@ END PROCEDURE obj_GetNNE
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetFacetTopology
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetFacetTopology()"
+INTEGER(I4B) :: tfacet
+
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+
+SELECT CASE (ElementTopology(elemType))
+CASE (Line)
+  tfacet = 2
+CASE (Triangle)
+  tfacet = 3
+CASE (Quadrangle, Tetrahedron)
+  tfacet = 4
+CASE (Prism, Pyramid)
+  tfacet = 5
+CASE (Hexahedron)
+  tfacet = 6
+CASE DEFAULT
+  tfacet = 0
+END SELECT
+
+IF (SIZE(ans) .LT. tfacet) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: size of ans is '// &
+                    ToString(SIZE(ans))//', but '//ElementName(elemType)// &
+                    ' has '//ToString(tfacet)//' facets')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
 SELECT CASE (elemType)
 CASE (Line2)
-  ! ALLOCATE (ans(2))
   ans(1)%nptrs = nptrs(1:1)
   ans(1)%name = point
   ans(1)%xidimension = 0
@@ -161,14 +199,12 @@ CASE (Line2)
   ans(2)%name = point
   ans(2)%xidimension = 0
 CASE (Triangle3)
-  ! ALLOCATE (ans(3))
   ans(1)%nptrs = nptrs([1, 2])
   ans(2)%nptrs = nptrs([2, 3])
   ans(3)%nptrs = nptrs([3, 1])
   ans(1:3)%xidimension = 1
   ans(1:3)%name = line2
 CASE (Quadrangle4)
-  ! ALLOCATE (ans(4))
   ans(1)%nptrs = nptrs([1, 2])
   ans(2)%nptrs = nptrs([2, 3])
   ans(3)%nptrs = nptrs([3, 4])
@@ -176,7 +212,6 @@ CASE (Quadrangle4)
   ans(1:)%xidimension = 1
   ans(1:)%name = line2
 CASE (Tetrahedron4)
-  ! ALLOCATE (ans(4))
   ans(1)%nptrs = nptrs([1, 2, 3])
   ans(2)%nptrs = nptrs([3, 1, 4])
   ans(3)%nptrs = nptrs([4, 2, 3])
@@ -184,7 +219,6 @@ CASE (Tetrahedron4)
   ans(:)%xidimension = 2
   ans(:)%name = Triangle3
 CASE (Hexahedron8)
-  ! ALLOCATE (ans(6))
   ans(1)%nptrs = nptrs([1, 4, 3, 2])
   ans(2)%nptrs = nptrs([1, 5, 8, 4])
   ans(3)%nptrs = nptrs([5, 6, 7, 8])
@@ -194,7 +228,6 @@ CASE (Hexahedron8)
   ans(:)%xidimension = 2
   ans(:)%name = Quadrangle4
 CASE (Prism6)
-  ! ALLOCATE (ans(5))
   ans(1)%nptrs = nptrs([5, 4, 1, 2])
   ans(2)%nptrs = nptrs([4, 6, 3, 1])
   ans(3)%nptrs = nptrs([2, 3, 6, 5])
@@ -204,7 +237,6 @@ CASE (Prism6)
   ans(1:3)%name = Quadrangle4
   ans(4:5)%name = Triangle3
 CASE (Pyramid5)
-  ! ALLOCATE (ans(5))
   ans(1)%nptrs = nptrs([1, 2, 5])
   ans(2)%nptrs = nptrs([2, 3, 5])
   ans(3)%nptrs = nptrs([3, 4, 5])
@@ -214,7 +246,6 @@ CASE (Pyramid5)
   ans(1:4)%name = Triangle3
   ans(5)%name = Quadrangle4
 CASE (Line3)
-  ! ALLOCATE (ans(2))
   ans(1)%nptrs = nptrs([1])
   ans(1)%name = point
   ans(1)%xidimension = 0
@@ -222,14 +253,12 @@ CASE (Line3)
   ans(2)%name = point
   ans(2)%xidimension = 0
 CASE (Triangle6)
-  ! ALLOCATE (ans(3))
   ans(1)%nptrs = nptrs([1, 2, 4])
   ans(2)%nptrs = nptrs([2, 3, 5])
   ans(3)%nptrs = nptrs([3, 1, 6])
   ans(1:3)%xidimension = 1
   ans(1:3)%name = line3
 CASE (Quadrangle9)
-  ! ALLOCATE (ans(4))
   ans(1)%nptrs = nptrs([1, 2, 5])
   ans(2)%nptrs = nptrs([2, 3, 6])
   ans(3)%nptrs = nptrs([3, 4, 7])
@@ -237,7 +266,6 @@ CASE (Quadrangle9)
   ans(1:)%xidimension = 1
   ans(1:)%name = line3
 CASE (Quadrangle16)
-  ! ALLOCATE (ans(4))
   ans(1)%nptrs = nptrs([1, 2, 5, 6])
   ans(2)%nptrs = nptrs([2, 3, 7, 8])
   ans(3)%nptrs = nptrs([3, 4, 9, 10])
@@ -245,7 +273,6 @@ CASE (Quadrangle16)
   ans(1:)%xidimension = 1
   ans(1:)%name = line4
 CASE (Quadrangle8)
-  ! ALLOCATE (ans(4))
   ans(1)%nptrs = nptrs([1, 2, 5])
   ans(2)%nptrs = nptrs([2, 3, 6])
   ans(3)%nptrs = nptrs([3, 4, 7])
@@ -253,7 +280,6 @@ CASE (Quadrangle8)
   ans(1:)%xidimension = 1
   ans(1:)%name = line3
 CASE (Tetrahedron10)
-  ! ALLOCATE (ans(4))
   ans(1)%nptrs = nptrs([1, 2, 3, 5, 6, 7])
   ans(2)%nptrs = nptrs([3, 1, 4, 7, 8, 10])
   ans(3)%nptrs = nptrs([4, 2, 3, 9, 6, 10])
@@ -261,7 +287,6 @@ CASE (Tetrahedron10)
   ans(:)%xidimension = 2
   ans(:)%name = Triangle6
 CASE (Hexahedron20)
-  ! ALLOCATE (ans(6))
   ans(1)%nptrs = nptrs([1, 4, 3, 2, 10, 14, 12, 9])
   ans(2)%nptrs = nptrs([1, 5, 8, 4, 11, 18, 16, 10])
   ans(3)%nptrs = nptrs([5, 6, 7, 8, 17, 19, 20, 18])
@@ -271,7 +296,6 @@ CASE (Hexahedron20)
   ans(:)%xidimension = 2
   ans(:)%name = Quadrangle8
 CASE (Hexahedron27)
-  ! ALLOCATE (ans(6))
   ans(1)%nptrs = nptrs([1, 4, 3, 2, 10, 14, 12, 9, 21])
   ans(2)%nptrs = nptrs([1, 5, 8, 4, 11, 18, 16, 10, 23])
   ans(3)%nptrs = nptrs([5, 6, 7, 8, 17, 19, 20, 18, 26])
@@ -281,7 +305,6 @@ CASE (Hexahedron27)
   ans(:)%xidimension = 2
   ans(:)%name = Quadrangle9
 CASE (Prism15)
-  ! ALLOCATE (ans(5))
   ans(1)%nptrs = nptrs([5, 4, 1, 2, 13, 9, 7, 11])
   ans(2)%nptrs = nptrs([4, 6, 3, 1, 14, 12, 8, 9])
   ans(3)%nptrs = nptrs([2, 3, 6, 5, 10, 12, 15, 11])
@@ -291,7 +314,6 @@ CASE (Prism15)
   ans(1:3)%name = Quadrangle8
   ans(4:5)%name = Triangle6
 CASE (Prism18)
-  ! ALLOCATE (ans(5))
   ans(1)%nptrs = nptrs([5, 4, 1, 2, 13, 9, 7, 11, 16])
   ans(2)%nptrs = nptrs([4, 6, 3, 1, 14, 12, 8, 9, 17])
   ans(3)%nptrs = nptrs([2, 3, 6, 5, 10, 12, 15, 11, 18])
@@ -301,7 +323,6 @@ CASE (Prism18)
   ans(1:3)%name = Quadrangle9
   ans(4:5)%name = Triangle6
 CASE (Pyramid13)
-  ! ALLOCATE (ans(5))
   ans(1)%nptrs = nptrs([1, 2, 5, 6, 10, 8])
   ans(2)%nptrs = nptrs([2, 3, 5, 9, 12, 10])
   ans(3)%nptrs = nptrs([3, 4, 5, 11, 13, 12])
@@ -311,7 +332,6 @@ CASE (Pyramid13)
   ans(1:4)%name = Triangle6
   ans(5)%name = Quadrangle8
 CASE (Pyramid14)
-  ! ALLOCATE (ans(5))
   ans(1)%nptrs = nptrs([1, 2, 5, 6, 10, 8])
   ans(2)%nptrs = nptrs([2, 3, 5, 9, 12, 10])
   ans(3)%nptrs = nptrs([3, 4, 5, 11, 13, 12])
@@ -321,35 +341,30 @@ CASE (Pyramid14)
   ans(1:4)%name = Triangle6
   ans(5)%name = Quadrangle9
 CASE (Triangle9)
-  ! ALLOCATE (ans(3))
   ans(1)%nptrs = nptrs([1, 2, 4, 5])
   ans(2)%nptrs = nptrs([2, 3, 6, 7])
   ans(3)%nptrs = nptrs([3, 1, 8, 9])
   ans(1:3)%xidimension = 1
   ans(1:3)%name = line4
 CASE (Triangle10)
-  ! ALLOCATE (ans(3))
   ans(1)%nptrs = nptrs([1, 2, 4, 5])
   ans(2)%nptrs = nptrs([2, 3, 6, 7])
   ans(3)%nptrs = nptrs([3, 1, 8, 9])
   ans(1:3)%xidimension = 1
   ans(1:3)%name = line4
 CASE (Triangle12)
-  ! ALLOCATE (ans(3))
   ans(1)%nptrs = nptrs([1, 2, 4, 5, 6])
   ans(2)%nptrs = nptrs([2, 3, 7, 8, 9])
   ans(3)%nptrs = nptrs([3, 1, 10, 11, 12])
   ans(1:3)%xidimension = 1
   ans(1:3)%name = line5
 CASE (Triangle15a)
-  ! ALLOCATE (ans(3))
   ans(1)%nptrs = nptrs([1, 2, 4, 5, 6])
   ans(2)%nptrs = nptrs([2, 3, 7, 8, 9])
   ans(3)%nptrs = nptrs([3, 1, 10, 11, 12])
   ans(1:3)%xidimension = 1
   ans(1:3)%name = line5
 CASE (Line4)
-  ! ALLOCATE (ans(2))
   ans(1)%nptrs = nptrs([1])
   ans(1)%name = point
   ans(1)%xidimension = 0
@@ -357,7 +372,6 @@ CASE (Line4)
   ans(2)%name = point
   ans(2)%xidimension = 0
 CASE (Line5)
-  ! ALLOCATE (ans(2))
   ans(1)%nptrs = nptrs([1])
   ans(1)%name = point
   ans(1)%xidimension = 0
@@ -365,16 +379,24 @@ CASE (Line5)
   ans(2)%name = point
   ans(2)%xidimension = 0
 CASE (Line6)
-  ! ALLOCATE (ans(2))
   ans(1)%nptrs = nptrs([1])
   ans(1)%name = point
   ans(1)%xidimension = 0
   ans(2)%nptrs = nptrs([2])
   ans(2)%name = point
   ans(2)%xidimension = 0
-CASE (Triangle15b, Triangle21, Tetrahedron20, Tetrahedron35, &
-  & Tetrahedron56, Hexahedron64, Hexahedron125)
+CASE DEFAULT
+#ifdef DEBUG_VER
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: no case found for elemType='// &
+                    ToString(elemType)//' ('//ElementName(elemType)//')')
+#endif
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetFacetTopology
 
 END SUBMODULE Methods
