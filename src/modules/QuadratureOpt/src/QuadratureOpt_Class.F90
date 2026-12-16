@@ -1061,14 +1061,17 @@ END INTERFACE
 ! 5. If one of them is present and `isHomogeneous` is false, its own
 !    direction changes and the other keeps its value.
 !
-! @note
-! Pass at least one of `order`, `order1` and `order2`.
-! If you pass none, the order of accuracy is not defined.
-! @endnote
+! If no argument is present, nothing changes.
+! An empty `order` counts as absent.
+!
+! Changes:
+!   - 2026-12-16: A call without arguments changes nothing
 !
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Quadrangle_SetOrder_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Quadrangle_SetOrder_test_2.F90)
+!   without arguments
 !
 ! See also: [[QuadratureOpt_:SetOrder]]
 
@@ -1196,6 +1199,7 @@ END INTERFACE
 ! summary: Set type of quadrature on Quadrangle
 !
 ! Sets the quadrature type in the two directions of a quadrangle.
+! It also stores the matching upper-case name of the type.
 !
 ! 1. If `quadratureType` has one entry, every direction gets it.
 !    `isHomogeneous` becomes true.
@@ -1208,13 +1212,18 @@ END INTERFACE
 ! 5. If one of them is present and `isHomogeneous` is false, its own
 !    direction changes. The other directions keep their values.
 !
-! @note
-! This routine does not update the stored upper-case name of the type.
-! @endnote
+! If no argument is present, nothing changes.
+! An empty `quadratureType` counts as absent.
+!
+! Changes:
+!   - 2026-12-16: A call without arguments changes nothing
+!   - 2026-12-16: Updates the stored upper-case name of the type
 !
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Quadrangle_SetQuadratureType_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Quadrangle_SetQuadratureType_test_2.F90)
+!   without arguments, and the stored name
 !
 ! See also: [[QuadratureOpt_:SetQuadratureType]]
 

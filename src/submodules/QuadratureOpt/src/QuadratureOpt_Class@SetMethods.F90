@@ -287,92 +287,56 @@ MODULE PROCEDURE Quadrangle_SetQuadratureType
 CHARACTER(*), PARAMETER :: myName = "Quadrangle_SetQuadratureType()"
 #endif
 
-LOGICAL(LGT) :: isQuadratureType, isQuadratureType1, isQuadratureType2
-INTEGER(I4B) :: tsize, quadratureType0
+LOGICAL(LGT) :: isok, isQuadratureType1, isQuadratureType2
+INTEGER(I4B) :: tsize, ii
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-isQuadratureType = PRESENT(quadratureType)
-tsize = 0; IF (isQuadratureType) tsize = SIZE(quadratureType)
+isok = PRESENT(quadratureType)
+tsize = 0
+IF (isok) tsize = SIZE(quadratureType)
+
+isQuadratureType1 = PRESENT(quadratureType1)
+isQuadratureType2 = PRESENT(quadratureType2)
+
+isok = (tsize .GT. 0) .OR. isQuadratureType1 .OR. isQuadratureType2
+IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 IF (tsize .EQ. 1) THEN
   obj%quadratureType = quadratureType(1)
   obj%isHomogeneous = .TRUE.
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-IF (tsize .GT. 1) THEN
+ELSE IF (tsize .GT. 1) THEN
   obj%quadratureType(1:2) = quadratureType(1:2)
   obj%isHomogeneous = .FALSE.
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-isQuadratureType1 = PRESENT(quadratureType1)
-isQuadratureType2 = PRESENT(quadratureType2)
-
-IF (isQuadratureType1 .AND. isQuadratureType2) THEN
+ELSE IF (isQuadratureType1 .AND. isQuadratureType2) THEN
   obj%quadratureType(1) = quadratureType1
   obj%quadratureType(2) = quadratureType2
   obj%isHomogeneous = .FALSE.
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-IF (isQuadratureType1) quadratureType0 = quadratureType1
-IF (isQuadratureType2) quadratureType0 = quadratureType2
-
-IF (obj%isHomogeneous) THEN
-  obj%quadratureType = quadratureType0
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-IF (isQuadratureType1) THEN
+ELSE IF (isQuadratureType1) THEN
   obj%quadratureType(1) = quadratureType1
+  IF (obj%isHomogeneous) obj%quadratureType = quadratureType1
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-IF (isQuadratureType2) THEN
+ELSE
   obj%quadratureType(2) = quadratureType2
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
+  IF (obj%isHomogeneous) obj%quadratureType = quadratureType2
 END IF
+
+DO ii = 1, 3
+  obj%quadratureType_char(ii) = QuadraturePoint_ToChar( &
+                                obj%quadratureType(ii), isUpper=.TRUE.)
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -536,94 +500,53 @@ MODULE PROCEDURE Quadrangle_SetOrder
 CHARACTER(*), PARAMETER :: myName = "Quadrangle_SetOrder()"
 #endif
 
-LOGICAL(LGT) :: isOrder, isOrder1, isOrder2
-INTEGER(I4B) :: tsize, order0
+LOGICAL(LGT) :: isok, isOrder1, isOrder2
+INTEGER(I4B) :: tsize
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+isok = PRESENT(order)
+tsize = 0
+IF (isok) tsize = SIZE(order)
+
+isOrder1 = PRESENT(order1)
+isOrder2 = PRESENT(order2)
+
+isok = (tsize .GT. 0) .OR. isOrder1 .OR. isOrder2
+IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
 obj%isOrder = .TRUE.
 obj%isNips = .FALSE.
-
-isOrder = PRESENT(order)
-tsize = 0; IF (isOrder) tsize = SIZE(order)
 
 IF (tsize .EQ. 1) THEN
   obj%order = order(1)
   obj%isHomogeneous = .TRUE.
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-IF (tsize .GT. 1) THEN
+ELSE IF (tsize .GT. 1) THEN
   obj%order(1:2) = order(1:2)
   obj%isHomogeneous = .FALSE.
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-isOrder1 = PRESENT(order1)
-isOrder2 = PRESENT(order2)
-
-IF (isOrder1 .AND. isOrder2) THEN
+ELSE IF (isOrder1 .AND. isOrder2) THEN
   obj%order(1) = order1
   obj%order(2) = order2
   obj%isHomogeneous = .FALSE.
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-IF (isOrder1) order0 = order1
-IF (isOrder2) order0 = order2
-
-IF (obj%isHomogeneous) THEN
-  obj%order = order0
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-IF (isOrder1) THEN
+ELSE IF (isOrder1) THEN
   obj%order(1) = order1
+  IF (obj%isHomogeneous) obj%order = order1
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-IF (isOrder2) THEN
+ELSE
   obj%order(2) = order2
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
+  IF (obj%isHomogeneous) obj%order = order2
 END IF
 
 #ifdef DEBUG_VER
