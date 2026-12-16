@@ -39,6 +39,7 @@ END PROCEDURE Orthopol_Deallocate
 MODULE PROCEDURE Orthopol_Deallocate1
   !!
   CALL AbstractBasis1DDeallocate( obj )
+  obj%isInit = .FALSE.
   obj%n = 0
   obj%an_1 = 0.0_DFP
   obj%bn_1 = 0.0_DFP
@@ -80,8 +81,7 @@ MODULE PROCEDURE Orthopol_Initiate
     & varname=varname, &
     & coeff=coeff, &
     & scale=scale )
-  CALL obj%Initiate2( j1 = obj )
-  CALL obj%Initiate2( j1 = obj%Jn_1 )
+  CALL obj%Initiate2()
   !!
 END PROCEDURE Orthopol_Initiate
 
@@ -124,6 +124,7 @@ MODULE PROCEDURE Orthopol_Initiate1
     !!
   END IF
   !!
+  obj%isInit = .TRUE.
 END PROCEDURE Orthopol_Initiate1
 
 !----------------------------------------------------------------------------
@@ -131,12 +132,21 @@ END PROCEDURE Orthopol_Initiate1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_Initiate2
-  IF( j1%n .LE. 1_I4B ) THEN
-    RETURN
-  ELSE
-    j1%Jn_2 => j1%Jn_1%Jn_1
-    CALL obj%Initiate2( j1 = j1%Jn_2 )
-  END IF
+  CLASS(AbstractOrthopol1D_), POINTER :: node
+
+  ! Order 0 has no Jn_1, so there is nothing to link
+  IF (.NOT. ASSOCIATED(obj%Jn_1)) RETURN
+
+  ! Jn_1%Jn_1 is null when obj has order 1, and then Jn_2 is null too
+  obj%Jn_2 => obj%Jn_1%Jn_1
+
+  node => obj%Jn_1
+  DO WHILE (ASSOCIATED(node%Jn_1))
+    node%Jn_2 => node%Jn_1%Jn_1
+    node => node%Jn_1
+  END DO
+
+  NULLIFY (node)
 END PROCEDURE Orthopol_Initiate2
 
 !----------------------------------------------------------------------------
@@ -144,9 +154,7 @@ END PROCEDURE Orthopol_Initiate2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE Orthopol_isInitiated
-  ans = .FALSE.
-  IF( ASSOCIATED( obj%Jn_1 ) ) ans = .TRUE.
-  IF( ASSOCIATED( obj%Jn_2 ) ) ans = .TRUE.
+  ans = obj%isInit
 END PROCEDURE Orthopol_isInitiated
 
 !----------------------------------------------------------------------------

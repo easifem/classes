@@ -31,9 +31,10 @@ MODULE PROCEDURE OrthoPol_SetParam
   obj%bn_1 = bn_1
   obj%sn_1 = sn_1
   obj%sn_2 = sn_2
-  astr = obj%getstringforuid( )
-  obj%uid = stringtouid( astr%chars() )
-  obj%varname = String( trim(varname) )
+  obj%varname = String(TRIM(varname))
+  ! GetStringForUID reads n and varname, so call it after they are set
+  astr = obj%GetStringForUID()
+  obj%uid = StringToUID(astr%chars())
 END PROCEDURE OrthoPol_SetParam
 
 END SUBMODULE SetMethods

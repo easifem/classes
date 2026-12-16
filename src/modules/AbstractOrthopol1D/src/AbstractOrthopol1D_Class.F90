@@ -52,6 +52,8 @@ PRIVATE
 
 TYPE, ABSTRACT, EXTENDS(AbstractBasis1D_) :: AbstractOrthopol1D_
   PRIVATE
+  LOGICAL(LGT) :: isInit = .FALSE.
+    !! true after `Initiate`, false after `DEALLOCATE`
   INTEGER(I4B) :: n = 0
     !! order of orthogonal polynomial
   REAL(DFP) :: an_1 = 0.0_DFP
@@ -269,19 +271,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2022-07-31
-! summary: Check whether the polynomial holds a built chain
+! summary: Check whether the polynomial is initiated
 !
-! This function returns `.TRUE.` if `Jn_1` or `Jn_2` of `obj` points
-! to a polynomial.
-! Otherwise it returns `.FALSE.`.
+! This function returns `.TRUE.` after `Initiate`, for every order.
+! It returns `.FALSE.` for a new object and after `DEALLOCATE`.
+! All polynomials in the chain of an initiated object are initiated
+! too.
 !
-! @note
-! A polynomial of order 0 has no `Jn_1` and no `Jn_2`.
-! For it, this function returns `.FALSE.`.
-! @endnote
+! Changes:
+!   - 2026-12-15: Returns `.TRUE.` also for order 0
 !
 ! Returns:
-!   ans : LOGICAL(LGT) - `.TRUE.` if `obj` holds a built chain
+!   ans : LOGICAL(LGT) - `.TRUE.` if `obj` is initiated
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/isInitiated_test_1.F90)
 !
 ! See also: [[Orthopol_Initiate]], [[Orthopol_Deallocate]]
 
@@ -290,7 +295,7 @@ INTERFACE
     CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
     !! orthogonal polynomial to check
     LOGICAL(LGT) :: ans
-    !! `.TRUE.` if `Jn_1` or `Jn_2` points to a polynomial
+    !! `.TRUE.` if `obj` is initiated
   END FUNCTION Orthopol_isInitiated
 END INTERFACE
 
@@ -314,9 +319,19 @@ END INTERFACE
 ! The values `scale(k, 1)` and `scale(k, 2)` are the matching scales.
 ! The routine reads the rows `0` to `n-1` of both arrays.
 !
+! For `n = 0` the chain is `obj` alone.
+! The routine then reads neither array.
+!
+! Changes:
+!   - 2026-12-15: Order 0 works, it crashed before
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/Initiate_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/Initiate_test_2.F90)
+!   with order 0
+! - [test 3](|classes|AbstractOrthopol1D/examples/Initiate_test_3.F90)
+!   with the unique ID of each polynomial
 !
 ! See also: [[Orthopol_Initiate1]], [[Orthopol_Initiate2]],
 ! [[Orthopol_Deallocate]]
@@ -389,24 +404,25 @@ END INTERFACE
 ! date: 2022-07-31
 ! summary: Link the `Jn_2` pointers of a chain
 !
-! This routine sets `Jn_2` of `j1` to `Jn_1` of the `Jn_1` of `j1`.
-! It repeats this along the new `Jn_2` link until the order is 1 or
-! less.
-! If the order of `j1` is 1 or less, it does nothing.
+! This routine sets the `Jn_2` link of `obj` and of every polynomial in
+! its `Jn_1` chain.
+! The link points to the polynomial whose order is lower by 2.
+! Polynomials of order 1 and 0 get no link.
 !
 ! @note
 ! This is a private helper of [[Orthopol_Initiate]].
 ! Call that routine instead.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-15: Removed the argument `j1`; order 0 is allowed
+!
 ! See also: [[Orthopol_Initiate]], [[Orthopol_Initiate1]]
 
 INTERFACE
-  MODULE RECURSIVE SUBROUTINE Orthopol_Initiate2(obj, j1)
+  MODULE SUBROUTINE Orthopol_Initiate2(obj)
     CLASS(AbstractOrthopol1D_), INTENT(INOUT) :: obj
-    !! polynomial that starts the recursion
-    CLASS(AbstractOrthopol1D_), TARGET, INTENT(INOUT) :: j1
-    !! polynomial whose `Jn_2` link the routine sets
+    !! polynomial of the highest order, its `Jn_1` chain is built
   END SUBROUTINE Orthopol_Initiate2
 END INTERFACE
 
@@ -529,13 +545,15 @@ END INTERFACE
 ! - For order 0 it returns the value of [[Orthopol_P0]].
 ! - For a higher order it uses the three-term recurrence.
 !
-! The recurrence uses the polynomials in `Jn_1` and `Jn_2`.
-! It takes the value 0 for a link that is not associated.
+! The recurrence visits each polynomial of the `Jn_1` chain once.
+! The cost per point grows linearly with the order.
+! If `Jn_1` is not associated, the lower orders have the value 0.
 !
 ! The function is elemental, so `x` can be an array.
 !
 ! Changes:
 !   - 2026-12-15: The function is elemental, it was recursive and pure
+!   - 2026-12-15: The cost is linear in the order, it was exponential
 !
 ! Formula:
 !   $$ P_n(x) = (x - \alpha_{n-1}) s_{n-1} P_{n-1}(x)
@@ -544,6 +562,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/Eval_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/Eval_test_2.F90)
+!   with a high order
 !
 ! See also: [[Orthopol_EvalGradientScalar]]
 
@@ -684,13 +704,15 @@ END INTERFACE
 ! - For order 0 it returns the value of [[Orthopol_dP0]].
 ! - For a higher order it differentiates the three-term recurrence.
 !
-! The recurrence uses the polynomials in `Jn_1` and `Jn_2`.
-! It takes the value 0 for a link that is not associated.
+! The recurrence visits each polynomial of the `Jn_1` chain once.
+! The cost per point grows linearly with the order.
+! If `Jn_1` is not associated, the lower orders have the value 0.
 !
 ! The function is elemental, so `x` can be an array.
 !
 ! Changes:
 !   - 2026-12-15: The function is elemental, it was recursive and pure
+!   - 2026-12-15: The cost is linear in the order, it was exponential
 !
 ! Formula:
 !   $$ P_n'(x) = (x - \alpha_{n-1}) s_{n-1} P_{n-1}'(x)
@@ -699,6 +721,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/EvalGradient_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/EvalGradient_test_2.F90)
+!   with a high order
 !
 ! See also: [[Orthopol_EvalScalar]]
 
@@ -725,27 +749,27 @@ END INTERFACE
 ! This function returns the values of the polynomials of order 0 to `n`
 ! at `x`, where `n` is the order of `obj`.
 ! It builds them with the three-term recurrence.
-! It reads `coeff` and `scale`, not the values stored in `obj`.
-! It uses rows `0` to `n-1` of both arrays.
+! The recurrence uses the coefficients and scales stored in `obj`.
+! For order -1 the result has size 0.
+!
+! Changes:
+!   - 2026-12-15: Removed `coeff` and `scale`; the stored values are used
+!   - 2026-12-15: Order -1 returns an empty array
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/BasisEval_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/BasisEval_test_2.F90)
+!   with scaled polynomials and with orders 0 and -1
 !
 ! See also: [[Orthopol_BasisEvalVector]]
 
 INTERFACE
-  MODULE PURE FUNCTION Orthopol_BasisEvalScalar(obj, x, &
-    & coeff, scale) RESULT(ans)
+  MODULE PURE FUNCTION Orthopol_BasisEvalScalar(obj, x) RESULT(ans)
     CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
     !! orthogonal polynomial; its order `n` sets the size of `ans`
     REAL(DFP), INTENT(IN) :: x
     !! point at which to evaluate
-    REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients, rows `0:n-1`, column 1 is alpha
-    !! and column 2 is beta
-    REAL(DFP), INTENT(IN) :: SCALE(0:, 1:)
-    !! scaling coefficients, rows `0:n-1`
     REAL(DFP) :: ans(obj%n + 1)
     !! values of the polynomials of order 0 to `n` at `x`
   END FUNCTION Orthopol_BasisEvalScalar
@@ -767,8 +791,12 @@ END INTERFACE
 ! Column `j` holds the polynomial of order `j-1`.
 !
 ! It builds the values with the three-term recurrence.
-! It reads `coeff` and `scale`, not the values stored in `obj`.
-! It uses rows `0` to `n-1` of both arrays.
+! The recurrence uses the coefficients and scales stored in `obj`.
+! For order -1 the result has no columns.
+!
+! Changes:
+!   - 2026-12-15: Removed `coeff` and `scale`; the stored values are used
+!   - 2026-12-15: Order -1 returns an empty array
 !
 ! Formula:
 !   $$ ans(i,j) = P_{j-1}(x(i)) $$
@@ -776,20 +804,17 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/BasisEval_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/BasisEval_test_2.F90)
+!   with scaled polynomials and with orders 0 and -1
 !
 ! See also: [[Orthopol_BasisEvalScalar]]
 
 INTERFACE
-  MODULE PURE FUNCTION Orthopol_BasisEvalVector(obj, x, &
-    & coeff, scale) RESULT(ans)
+  MODULE PURE FUNCTION Orthopol_BasisEvalVector(obj, x) RESULT(ans)
     CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
+    !! orthogonal polynomial; its order is `n`
     REAL(DFP), INTENT(IN) :: x(:)
     !! points at which to evaluate
-    REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients, rows `0:n-1`, column 1 is alpha
-    !! and column 2 is beta
-    REAL(DFP), INTENT(IN) :: SCALE(0:, 1:)
-    !! scaling coefficients, rows `0:n-1`
     REAL(DFP) :: ans(SIZE(x), obj%n + 1)
     !! `ans(i, :)` holds the polynomials of order 0 to `n` at `x(i)`.
     !! `ans(:, j)` holds the polynomial of order `j-1` at all points.
@@ -804,30 +829,43 @@ END INTERFACE
 ! date: 2022-05-14
 ! summary: Evaluate the gradient of all basis polynomials at one point
 !
-! This function should return the gradients of the polynomials of
-! order 0 to `n` at `x`.
+! This function returns the derivatives of the polynomials of order 0
+! to `n` at `x`, where `n` is the order of `obj`.
+! It differentiates the three-term recurrence.
+! It reads `coeff` and `scale`, not the values stored in `obj`.
+! It uses rows `0` to `n-1` of both arrays.
+! For order -1 the result has size 0.
 !
-! @warning
-! The body of this function is empty. It does not set `ans`, so the
-! returned values have no defined meaning.
-! @endwarning
+! Changes:
+!   - 2026-12-15: Implemented the function, it returned undefined values
+!   - 2026-12-15: Removed the argument `n`; the order of `obj` is used
 !
-! See also: [[Orthopol_BasisEvalGradientVector]]
+! Formula:
+!   $$ P_k'(x) = (x - \alpha_{k-1}) s_{k-1} P_{k-1}'(x)
+!   - \beta_{k-1} s_{k-2} P_{k-2}'(x) + s_{k-1} P_{k-1}(x) $$
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/BasisEvalGradient_test_1.F90)
+!
+! See also: [[Orthopol_BasisEvalGradientVector]],
+! [[Orthopol_BasisEvalScalar]]
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_BasisEvalGradientScalar(obj, x, &
-    & coeff, scale, n) RESULT(ans)
+    & coeff, scale) RESULT(ans)
     CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
+    !! orthogonal polynomial; its order `n` sets the size of `ans`
     REAL(DFP), INTENT(IN) :: x
     !! point at which to evaluate
     REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients, column 1 is alpha and column 2 is beta
+    !! recurrence coefficients, rows `0:n-1`, column 1 is alpha
+    !! and column 2 is beta
     REAL(DFP), INTENT(IN) :: SCALE(0:, 1:)
-    !! scaling coefficients
-    INTEGER(I4B), INTENT(IN) :: n
-    !! highest order of the polynomials
-    REAL(DFP) :: ans(n + 1)
-    !! gradients of the polynomials of order 0 to `n` at `x`
+    !! scaling coefficients, rows `0:n-1`
+    REAL(DFP), ALLOCATABLE :: ans(:)
+    !! size `n+1`, derivatives of the polynomials of order 0 to `n`
+    !! at `x`
   END FUNCTION Orthopol_BasisEvalGradientScalar
 END INTERFACE
 
@@ -839,32 +877,45 @@ END INTERFACE
 ! date: 2022-05-14
 ! summary: Evaluate the gradient of all basis polynomials at several points
 !
-! This function should return the gradients of the polynomials of
-! order 0 to `n` at every point of `x`.
+! This function returns the derivatives of the polynomials of order 0
+! to `n` at every point of `x`.
+! Here `n` is the order of `obj`.
 ! The result has `SIZE(x)` rows and `n+1` columns.
 !
-! @warning
-! The body of this function is empty. It does not set `ans`, so the
-! returned values have no defined meaning.
-! @endwarning
+! It differentiates the three-term recurrence.
+! It reads `coeff` and `scale`, not the values stored in `obj`.
+! It uses rows `0` to `n-1` of both arrays.
+! For order -1 the result has no columns.
 !
-! See also: [[Orthopol_BasisEvalGradientScalar]]
+! Changes:
+!   - 2026-12-15: Implemented the function, it returned undefined values
+!   - 2026-12-15: Removed the argument `n`; the order of `obj` is used
+!
+! Formula:
+!   $$ ans(i,j) = P_{j-1}'(x(i)) $$
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOrthopol1D/examples/BasisEvalGradient_test_1.F90)
+!
+! See also: [[Orthopol_BasisEvalGradientScalar]],
+! [[Orthopol_BasisEvalVector]]
 
 INTERFACE
   MODULE PURE FUNCTION Orthopol_BasisEvalGradientVector(obj, x, &
-    & coeff, scale, n) RESULT(ans)
+    & coeff, scale) RESULT(ans)
     CLASS(AbstractOrthopol1D_), INTENT(IN) :: obj
+    !! orthogonal polynomial; its order is `n`
     REAL(DFP), INTENT(IN) :: x(:)
     !! points at which to evaluate
     REAL(DFP), INTENT(IN) :: coeff(0:, 1:)
-    !! recurrence coefficients, column 1 is alpha and column 2 is beta
+    !! recurrence coefficients, rows `0:n-1`, column 1 is alpha
+    !! and column 2 is beta
     REAL(DFP), INTENT(IN) :: SCALE(0:, 1:)
-    !! scaling coefficients
-    INTEGER(I4B), INTENT(IN) :: n
-    !! highest order of the polynomials
-    REAL(DFP) :: ans(SIZE(x), n + 1)
-    !! `ans(i, j)` is the gradient of the polynomial of order `j-1`
-    !! at `x(i)`
+    !! scaling coefficients, rows `0:n-1`
+    REAL(DFP), ALLOCATABLE :: ans(:, :)
+    !! size `SIZE(x)` by `n+1`; `ans(i, j)` is the derivative of the
+    !! polynomial of order `j-1` at `x(i)`
   END FUNCTION Orthopol_BasisEvalGradientVector
 END INTERFACE
 
@@ -910,9 +961,14 @@ END INTERFACE
 ! Here `var` is the variable name stored in `obj`.
 ! The text shows the numbers with three decimals.
 !
+! Changes:
+!   - 2026-12-15: The factor `( var-a )` shows the variable name, not `x`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOrthopol1D/examples/GetStringToDisplay_test_1.F90)
+! - [test 2](|classes|AbstractOrthopol1D/examples/GetStringToDisplay_test_2.F90)
+!   with the variable name `t`
 !
 ! See also: [[Orthopol_Display]]
 
@@ -984,7 +1040,7 @@ END INTERFACE
 !
 ! This abstract interface defines `GetCoeffScale`.
 ! Each child type implements it and fills `coeff` and `scale`.
-! The arrays suit the `BasisEval` methods.
+! The arrays suit `Initiate` and the `BasisEvalGradient` methods.
 ! The optional flags `isMonic` and `isOrthonormal` select the
 ! normalization of the polynomials.
 
@@ -1118,6 +1174,14 @@ END INTERFACE
 ! @note
 ! `obj` must be a child type that implements `GetStringForUID`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-15: The unique ID uses the new variable name, not the old
+!
+! Examples
+!
+! - [test 3](|classes|AbstractOrthopol1D/examples/Initiate_test_3.F90)
+!   of `Initiate`, which calls this routine
 !
 ! See also: [[Orthopol_GetStringForUID]]
 

@@ -152,9 +152,9 @@ CONTAINS
   !! Inverse orthogonal transform
   PROCEDURE, PRIVATE, PASS(obj) :: InvTransform2 => Orthopol_InvTransform2
   !! Inverse orthogonal transform
-  PROCEDURE, PRIVATE, PASS(obj) :: GradientCoeff => Orthopol_GradientCoeff
+  PROCEDURE, PUBLIC, PASS(obj) :: GradientCoeff => Orthopol_GradientCoeff
   !! Coefficient of Gradient
-  PROCEDURE, PRIVATE, PASS(obj) :: DMatrix => Orthopol_DMatrix
+  PROCEDURE, PUBLIC, PASS(obj) :: DMatrix => Orthopol_DMatrix
   !! Differentiation matrix
 END TYPE UltrasphericalSpace1D_
 
@@ -328,13 +328,16 @@ END INTERFACE
 ! This subroutine prints the message `msg`, the data of the parent space
 ! and the value of `lambda`.
 !
+! Changes:
+!   - 2026-12-15: `obj` has `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|Ultraspherical1D/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE Orthopol_Display(obj, msg, unitno)
-    CLASS(UltrasphericalSpace1D_), INTENT(INOUT) :: obj
+    CLASS(UltrasphericalSpace1D_), INTENT(IN) :: obj
     !! the space to display
     CHARACTER(LEN=*), INTENT(IN) :: msg
     !! message printed before the content

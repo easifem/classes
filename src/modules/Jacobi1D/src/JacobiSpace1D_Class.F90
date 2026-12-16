@@ -151,9 +151,9 @@ CONTAINS
   !! Inverse orthogonal transform
   PROCEDURE, PRIVATE, PASS(obj) :: InvTransform2 => Orthopol_InvTransform2
   !! Inverse orthogonal transform
-  PROCEDURE, PRIVATE, PASS(obj) :: GradientCoeff => Orthopol_GradientCoeff
+  PROCEDURE, PUBLIC, PASS(obj) :: GradientCoeff => Orthopol_GradientCoeff
   !! Coefficient of Gradient
-  PROCEDURE, PRIVATE, PASS(obj) :: DMatrix => Orthopol_DMatrix
+  PROCEDURE, PUBLIC, PASS(obj) :: DMatrix => Orthopol_DMatrix
   !! Differentiation matrix
 END TYPE JacobiSpace1D_
 
@@ -330,13 +330,16 @@ END INTERFACE
 ! Prints `msg` and the content of the space. It then prints `alpha`
 ! and `beta`.
 !
+! Changes:
+!   - 2026-12-15: `obj` has `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|Jacobi1D/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE Orthopol_Display(obj, msg, unitno)
-    CLASS(JacobiSpace1D_), INTENT(INOUT) :: obj
+    CLASS(JacobiSpace1D_), INTENT(IN) :: obj
     !! the Jacobi space
     CHARACTER(LEN=*), INTENT(IN) :: msg
     !! message printed before the content

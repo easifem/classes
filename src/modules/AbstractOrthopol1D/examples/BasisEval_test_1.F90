@@ -6,9 +6,8 @@
 ! point and returns n+1 values. The vector version takes several points
 ! and returns a matrix: ans(i, j) = P_{j-1}(x(i)).
 !
-! BasisEval uses the coeff and scale arrays passed to it, not the
-! values stored in the tree. Here they are the same arrays as those
-! given to Initiate (monic Legendre polynomials).
+! BasisEval uses the coefficients and scales stored in the tree. Here
+! they are those of the monic Legendre polynomials.
 !
 ! AbstractOrthopol1D_ is abstract, so the test uses the child Jacobi1D_.
 
@@ -43,7 +42,7 @@ BLOCK
   REAL(DFP) :: x, ans(n + 1), expected(n + 1)
 
   x = 0.4_DFP
-  ans = obj%BasisEval(x=x, coeff=cf, scale=sc)
+  ans = obj%BasisEval(x=x)
   expected = [1.0_DFP, x, x**2 - 1.0_DFP / 3.0_DFP, x**3 - 0.6_DFP * x]
   CALL OK(SIZE(ans) .EQ. n + 1, "scalar BasisEval returns n+1 values")
   CALL OK(ALL(ABS(ans - expected) .LT. tol), &
@@ -57,7 +56,7 @@ BLOCK
   INTEGER(I4B) :: ii
 
   x = [-1.0_DFP, -0.2_DFP, 0.5_DFP, 1.0_DFP]
-  ans = obj%BasisEval(x=x, coeff=cf, scale=sc)
+  ans = obj%BasisEval(x=x)
   CALL OK(SIZE(ans, 1) .EQ. SIZE(x), "rows of BasisEval = size(x)")
   CALL OK(SIZE(ans, 2) .EQ. n + 1, "columns of BasisEval = n+1")
 
@@ -70,8 +69,7 @@ BLOCK
 
   ! row i agrees with the scalar version at x(i)
   DO ii = 1, SIZE(x)
-    CALL OK(ALL(ABS(ans(ii, :) - obj%BasisEval(x=x(ii), coeff=cf, &
-                                               scale=sc)) .LT. tol), &
+    CALL OK(ALL(ABS(ans(ii, :) - obj%BasisEval(x=x(ii))) .LT. tol), &
             "row of vector BasisEval equals scalar BasisEval")
   END DO
 END BLOCK
@@ -81,7 +79,7 @@ BLOCK
   REAL(DFP) :: x, ans(n + 1)
 
   x = -0.65_DFP
-  ans = obj%BasisEval(x=x, coeff=cf, scale=sc)
+  ans = obj%BasisEval(x=x)
   CALL OK(ABS(ans(n + 1) - obj%Eval(x)) .LT. tol, &
           "BasisEval(n+1) equals Eval")
 END BLOCK
