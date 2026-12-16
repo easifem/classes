@@ -23,18 +23,28 @@
 ! It returns a pointer to a new reference element of the right shape.
 
 MODULE RefElementFactory
-USE BaseMethod
-USE Topology_Class
-USE AbstractRefElement_Class
-USE RefPoint_Class
-USE RefLine_Class
-USE RefTriangle_Class
-USE RefQuadrangle_Class
-USE RefTetrahedron_Class
-USE RefHexahedron_Class
-USE RefPyramid_Class
-USE RefPrism_Class
+USE AbstractRefElement_Class, ONLY: AbstractRefElement_
+USE GlobalData, ONLY: Hexahedron
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: Line
+USE GlobalData, ONLY: Point
+USE GlobalData, ONLY: Prism
+USE GlobalData, ONLY: Pyramid
+USE GlobalData, ONLY: Quadrangle
+USE GlobalData, ONLY: Tetrahedron
+USE GlobalData, ONLY: Triangle
+USE ReferenceElement_Method, ONLY: ElementTopology
+USE RefHexahedron_Class, ONLY: RefHexahedron_
+USE RefLine_Class, ONLY: RefLine_
+USE RefPoint_Class, ONLY: RefPoint_
+USE RefPrism_Class, ONLY: RefPrism_
+USE RefPyramid_Class, ONLY: RefPyramid_
+USE RefQuadrangle_Class, ONLY: RefQuadrangle_
+USE RefTetrahedron_Class, ONLY: RefTetrahedron_
+USE RefTriangle_Class, ONLY: RefTriangle_
 IMPLICIT NONE
+PRIVATE
+PUBLIC :: RefElement_Pointer
 
 CONTAINS
 

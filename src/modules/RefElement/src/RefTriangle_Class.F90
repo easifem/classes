@@ -20,9 +20,10 @@
 ! summary:  Reference element for triangle
 
 MODULE RefTriangle_Class
-USE GlobalData
-USE Topology_Class
-USE AbstractRefElement_Class
+USE AbstractRefElement_Class, ONLY: AbstractRefElement_
+USE AbstractRefElement_Class, ONLY: AbstractRefElementPointer_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
 CHARACTER(*), PARAMETER :: modName = "RefTriangle_Class"
@@ -93,13 +94,20 @@ END TYPE RefTrianglePointer_
 ! 2. For hierarchy and orthogonal interpolation, the triangle is the
 !    biunit triangle.
 !
+! The first four letters of `baseInterpolation` select the case.
 ! The names ignore case.
 ! A `baseContinuity` other than `"H1"` raises an error.
 ! Hermit interpolation also raises an error.
 !
+! Changes:
+!   - 2026-12-16: All shapes accept the same interpolation names
+!
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/RefCoord_test_1.F90)
+! - [test 2](|classes|RefElement/examples/RefCoord_test_2.F90)
+!
+! See also: [[refelem_GetRefDomain]]
 
 INTERFACE
  MODULE FUNCTION refelem_RefCoord(obj, baseInterpolation, baseContinuity)  &
@@ -150,17 +158,27 @@ END INTERFACE
 ! The facets of a triangle are its three edges.
 ! This routine allocates `ans` with three entries.
 ! Each entry points to a new `RefLine_`.
-! Each line gets the space dimension, `baseContinuity` and
-! `baseInterpolation` of `obj`.
+! Each line gets the coordinates of its nodes in `obj`.
+! It also gets the space dimension of `obj`.
+! If `obj` has `baseContinuity` and `baseInterpolation`, each line gets
+! them too.
 !
 ! @note
 ! Call `Initiate` on `obj` first.
 ! The routine reads the settings of `obj`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: `obj` can be initiated from `xij` without a basis
+!   - 2026-12-16: The facets have the coordinates of their nodes in `obj`
+!
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/GetFacetElements_test_1.F90)
+! - [test 4](|classes|RefElement/examples/GetFacetElements_test_4.F90)
+!   for elements initiated from `xij`
+!
+! See also: [[refelem_InitiateFacetElements]]
 
 INTERFACE
   MODULE SUBROUTINE refelem_GetFacetElements(obj, ans)

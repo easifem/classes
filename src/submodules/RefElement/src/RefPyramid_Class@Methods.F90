@@ -15,8 +15,10 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(RefPyramid_Class) Methods
-USE BaseMethod
-USE RefElementFactory
+USE GlobalData, ONLY: Pyramid5
+USE ReferencePyramid_Method, ONLY: RefCoord_Pyramid
+USE RefQuadrangle_Class, ONLY: RefQuadrangle_
+USE RefTriangle_Class, ONLY: RefTriangle_
 IMPLICIT NONE
 CONTAINS
 
@@ -25,7 +27,6 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE refelem_RefCoord
-TYPE(String) :: baseContinuity0, baseInterpolation0
 CHARACTER(*), PARAMETER :: myName = "refelem_RefCoord()"
 
 #ifdef DEBUG_VER
@@ -33,49 +34,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] ')
 #endif DEBUG_VER
 
-baseContinuity0 = UpperCase(baseContinuity)
-baseInterpolation0 = UpperCase(baseInterpolation)
-
-SELECT CASE (baseContinuity0%chars())
-CASE ("H1")
-  SELECT CASE (baseInterpolation0%chars())
-  CASE (  &
-    & "LAGRANGEPOLYNOMIAL", &
-    & "LAGRANGE", &
-    & "LAGRANGEINTERPOLATION", &
-    & "SERENDIPITYPOLYNOMIAL", &
-    & "SERENDIPITY", &
-    & "SERENDIPITYINTERPOLATION")
-
-    ans = RefCoord_Pyramid("UNIT")
-
-  CASE ("HERMITPOLYNOMIAL", "HERMIT", "HERMITINTERPOLATION")
-
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'NOT IMPLEMETED! WIP! baseInterpolation='//baseInterpolation0)
-
-  CASE ( &
-    & "HIERARCHICALPOLYNOMIAL", &
-    & "HIERARCHY", &
-    & "HEIRARCHICALPOLYNOMIAL", &
-    & "HEIRARCHY", &
-    & "HIERARCHYINTERPOLATION", &
-    & "HEIRARCHYINTERPOLATION", &
-    & "ORTHOGONALPOLYNOMIAL", &
-    & "ORTHOGONAL", &
-    & "ORTHOGONALINTERPOLATION")
-
-    ans = RefCoord_Pyramid("BIUNIT")
-
-  CASE DEFAULT
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'NO CASE FOUND! for baseContinuity='//baseContinuity0)
-  END SELECT
-
-CASE DEFAULT
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Currently, only baseContinuity=H1 allowed!')
-END SELECT
+ans = RefCoord_Pyramid( &
+      obj%GetRefDomain(baseInterpolation=baseInterpolation, &
+                       baseContinuity=baseContinuity))
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -107,12 +68,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif DEBUG_VER
 
 ALLOCATE (ans(n))
+
+! Same face order as the topology of the pyramid: the base quadrangle,
+! then four triangles
 ALLOCATE (RefQuadrangle_ :: ans(1)%ptr)
-CALL ans(1)%ptr%Initiate(nsd=obj%getNSD())
-DO ii = 2, 5
+DO ii = 2, n
   ALLOCATE (RefTriangle_ :: ans(ii)%ptr)
-  CALL ans(ii)%ptr%Initiate(nsd=obj%getNSD())
 END DO
+
+CALL obj%InitiateFacetElements(ans)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

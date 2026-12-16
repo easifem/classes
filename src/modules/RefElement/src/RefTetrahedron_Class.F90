@@ -20,10 +20,11 @@
 ! summary: Reference element for tetrahedron is implemented
 
 MODULE RefTetrahedron_Class
-USE GlobalData
-USE Topology_Class
-USE AbstractRefElement_Class
+USE AbstractRefElement_Class, ONLY: AbstractRefElement_
+USE AbstractRefElement_Class, ONLY: AbstractRefElementPointer_
 USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
 CHARACTER(*), PARAMETER :: modName = "RefTetrahedron_Class"
@@ -96,13 +97,20 @@ END TYPE RefTetrahedronPointer_
 ! 2. For hierarchy and orthogonal interpolation, the tetrahedron is the
 !    biunit tetrahedron.
 !
+! The first four letters of `baseInterpolation` select the case.
 ! The names ignore case.
 ! A `baseContinuity` other than `"H1"` raises an error.
 ! Hermit interpolation also raises an error.
 !
+! Changes:
+!   - 2026-12-16: All shapes accept the same interpolation names
+!
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/RefCoord_test_1.F90)
+! - [test 2](|classes|RefElement/examples/RefCoord_test_2.F90)
+!
+! See also: [[refelem_GetRefDomain]]
 
 INTERFACE
  MODULE FUNCTION refelem_RefCoord(obj, baseInterpolation, baseContinuity)  &
@@ -153,17 +161,27 @@ END INTERFACE
 ! The facets of a tetrahedron are its four faces.
 ! This routine allocates `ans` with four entries.
 ! Each entry points to a new `RefTriangle_`.
-! Each triangle gets the space dimension, `baseContinuity` and
-! `baseInterpolation` of `obj`.
+! Each triangle gets the coordinates of its nodes in `obj`.
+! It also gets the space dimension of `obj`.
+! If `obj` has `baseContinuity` and `baseInterpolation`, each triangle
+! gets them too.
 !
 ! @note
 ! Call `Initiate` on `obj` first.
 ! The routine reads the settings of `obj`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: `obj` can be initiated from `xij` without a basis
+!   - 2026-12-16: The facets have the coordinates of their nodes in `obj`
+!
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/GetFacetElements_test_1.F90)
+! - [test 4](|classes|RefElement/examples/GetFacetElements_test_4.F90)
+!   for elements initiated from `xij`
+!
+! See also: [[refelem_InitiateFacetElements]]
 
 INTERFACE
   MODULE SUBROUTINE refelem_GetFacetElements(obj, ans)

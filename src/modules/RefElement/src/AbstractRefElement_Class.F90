@@ -20,10 +20,13 @@
 ! summary: AbstractRefElement Class is implemented
 
 MODULE AbstractRefElement_Class
-USE BaseType, ONLY: BaseContinuity_, BaseInterpolation_, ReferenceElement_, &
-                    ReferenceTopology_
+USE BaseType, ONLY: BaseContinuity_
+USE BaseType, ONLY: BaseInterpolation_
+USE BaseType, ONLY: ReferenceElement_
+USE BaseType, ONLY: ReferenceTopology_
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
 USE String_Class, ONLY: String
 IMPLICIT NONE
 PRIVATE
@@ -91,6 +94,11 @@ CONTAINS
   !! returns the facet elements
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => refelem_Initiate
   !! Initiate an instance
+  PROCEDURE, PUBLIC, PASS(obj) :: InitiateFacetElements => &
+    refelem_InitiateFacetElements
+  !! Initiate the facet elements; GetFacetElements of a child calls it
+  PROCEDURE, PUBLIC, PASS(obj) :: GetRefDomain => refelem_GetRefDomain
+  !! Returns the reference domain of a basis; RefCoord of a child calls it
   PROCEDURE, PUBLIC, PASS(obj) :: GetTopology => refelem_GetTopology
   !! Get the vector of topology of reference element
   PROCEDURE, PUBLIC, PASS(obj) :: Copy => refelem_Copy
@@ -166,6 +174,8 @@ END TYPE AbstractRefElementPointer_
 ! The coordinates depend on the basis interpolation and the basis
 ! continuity.
 ! A child type must implement it.
+! The shapes that depend on the basis call `GetRefDomain`, so all shapes
+! accept the same names.
 !
 ! The result `ans` has one row per spatial direction.
 ! It has one column per node.
@@ -173,6 +183,9 @@ END TYPE AbstractRefElementPointer_
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/RefCoord_test_1.F90)
+! - [test 2](|classes|RefElement/examples/RefCoord_test_2.F90)
+!
+! See also: [[refelem_GetRefDomain]]
 
 ABSTRACT INTERFACE
   FUNCTION refelem_RefCoord(obj, baseInterpolation, baseContinuity) &
@@ -226,11 +239,21 @@ END INTERFACE
 !
 ! This deferred method returns the facets of the element.
 ! Each facet is itself a reference element.
+! Its nodes are the nodes of that facet in `obj`.
 ! A child type must implement it.
+!
+! Changes:
+!   - 2026-12-16: The facets have the coordinates of their nodes in `obj`
 !
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/GetFacetElements_test_1.F90)
+! - [test 4](|classes|RefElement/examples/GetFacetElements_test_4.F90)
+!   for elements initiated from `xij`
+! - [test 5](|classes|RefElement/examples/GetFacetElements_test_5.F90)
+!   shows the place of the facets
+!
+! See also: [[refelem_InitiateFacetElements]]
 
 ABSTRACT INTERFACE
   SUBROUTINE refelem_GetFacetElements(obj, ans)
@@ -263,15 +286,25 @@ END INTERFACE
 !
 ! The element type comes from `GetName` of the child type.
 !
+! In both cases `obj` stores the coordinates with `nsd` rows.
+! `RefCoord` can return fewer rows, for example for a triangle in 3D.
+! The routine then fills the other rows with zeros.
+! A point always has three rows.
+!
 ! @note
 ! If `SIZE(xij, 1)` is not `nsd`, the routine raises an error and returns.
 ! It also raises an error if `xij` is absent and `baseContinuity` or
 ! `baseInterpolation` is absent.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-16: `obj` keeps all rows of `xij`
+!
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/Initiate_test_1.F90)
+! - [test 3](|classes|RefElement/examples/Initiate_test_3.F90)
+!   for elements with `nsd` larger than the xi dimension
 
 INTERFACE
   MODULE SUBROUTINE refelem_Initiate(obj, nsd, baseContinuity,  &
@@ -304,6 +337,99 @@ INTERFACE
       !! If `xij` is present, the routine ignores `baseContinuity`
       !! and `baseInterpolation`.
   END SUBROUTINE refelem_Initiate
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                             InitiateFacetElements@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Initiates the facet elements of the reference element
+!
+! This routine initiates every facet in `ans`.
+! `GetFacetElements` of a child type allocates the facets, then calls
+! this routine.
+!
+! Each facet gets these data from `obj`:
+!
+! 1. the space dimension
+! 2. the coordinates of the nodes of the facet
+! 3. `baseContinuity` and `baseInterpolation`, if `obj` has them
+!
+! The facets lie on the boundary of `obj`.
+! Their nodes have the order that `GetTopology` of `obj` gives.
+!
+! The coordinates of a facet have as many rows as those of `obj`.
+! A point facet always has three rows. The unused rows are zero.
+!
+! @note
+! Allocate every `ans(ii)%ptr` before the call.
+! The facets must be in the order of `GetTopology` of `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 4](|classes|RefElement/examples/GetFacetElements_test_4.F90)
+! - [test 5](|classes|RefElement/examples/GetFacetElements_test_5.F90)
+!
+! See also: [[refelem_GetFacetElements]], [[refelem_GetTopology]]
+
+INTERFACE
+  MODULE SUBROUTINE refelem_InitiateFacetElements(obj, ans)
+    CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element, already initiated
+    TYPE(AbstractRefElementPointer_), INTENT(INOUT) :: ans(:)
+    !! facets of `obj`, one allocated pointer for each facet
+  END SUBROUTINE refelem_InitiateFacetElements
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                       GetRefDomain@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-16
+! summary: Returns the name of the reference domain of a basis
+!
+! This function returns `"UNIT"` or `"BIUNIT"`.
+! `RefCoord` of a triangle, tetrahedron, prism or pyramid uses it to
+! select the reference coordinates.
+!
+! The first four letters of `baseInterpolation` select the domain.
+! The match ignores case and leading blanks.
+!
+! | First four letters | Domain |
+! |---|---|
+! | `LAGR` | `"UNIT"` |
+! | `SERE` | `"UNIT"` |
+! | `HIER` or `HEIR` | `"BIUNIT"` |
+! | `ORTH` | `"BIUNIT"` |
+!
+! @note
+! The routine raises an error for `HERM`, for any other name, and for a
+! `baseContinuity` other than `"H1"`.
+! If the program does not stop on errors, the result is then `"UNIT"`.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|RefElement/examples/RefCoord_test_2.F90)
+!
+! See also: [[refelem_RefCoord]]
+
+INTERFACE
+  MODULE FUNCTION refelem_GetRefDomain(obj, baseInterpolation, &
+                                       baseContinuity) RESULT(ans)
+    CLASS(AbstractRefElement_), INTENT(IN) :: obj
+    !! reference element, not used
+    CHARACTER(*), INTENT(IN) :: baseInterpolation
+    !! basis interpolation type, for example `"HierarchyPolynomial"`
+    CHARACTER(*), INTENT(IN) :: baseContinuity
+    !! basis continuity, must be `"H1"`
+    CHARACTER(6) :: ans
+    !! name of the domain, `"UNIT"` or `"BIUNIT"`
+  END FUNCTION refelem_GetRefDomain
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -399,21 +525,26 @@ END INTERFACE AbstractRefElementDeallocate
 ! This routine prints `msg`, then the reference element data.
 ! It then prints the basis continuity and the basis interpolation.
 ! It prints "NOT ALLOCATED" for a basis setting that is not allocated.
+! All lines go to `unitno`.
+!
+! Changes:
+!   - 2026-12-16: The "NOT ALLOCATED" lines also go to `unitno`
+!   - 2026-12-16: Removed the argument `notFull`, which had no effect
 !
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/Display_test_1.F90)
+! - [test 4](|classes|RefElement/examples/Display_test_4.F90)
+!   for an element without a basis
 
 INTERFACE AbstractRefElementDisplay
-  MODULE SUBROUTINE refelem_Display(obj, msg, unitno, notFull)
+  MODULE SUBROUTINE refelem_Display(obj, msg, unitno)
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
     !! reference element
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the element
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitno
     !! unit number of the output file. Default: the standard output
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: notFull
-    !! if present and true, the routine prints a summary
   END SUBROUTINE refelem_Display
 END INTERFACE AbstractRefElementDisplay
 
@@ -450,17 +581,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2022-05-20
-! summary: Returns the reference element as React components (not active)
+! summary: Returns the reference element as React components
 !
-! This function should encode the reference element as React
-! components.
-! The code of the function sits in a comment.
-! The function does not set `ans`, so do not use the result.
+! This function encodes the reference element for a React (MDX) page.
+! The text has tables for the element data and the nodal coordinates.
+! The topologies are in tabs.
 !
-! @warning
-! The result of this function has no defined value until someone
-! restores the implementation.
-! @endwarning
+! The last table has the basis continuity and the basis interpolation.
+! It shows "NOT ALLOCATED" for a basis setting that is not allocated.
+!
+! Changes:
+!   - 2026-12-16: The function returns the text of the element
+!
+! Examples
+!
+! - [test 1](|classes|RefElement/examples/ReactEncode_test_1.F90)
 !
 ! See also: [[refelem_MdEncode]]
 
@@ -469,7 +604,7 @@ INTERFACE
     CLASS(AbstractRefElement_), INTENT(IN) :: obj
     !! reference element
     TYPE(String) :: ans
-    !! React text, not set
+    !! React (MDX) text
   END FUNCTION refelem_ReactEncode
 END INTERFACE
 
@@ -652,6 +787,7 @@ END INTERFACE
 ! This function returns a copy of the nodal coordinates of the
 ! reference element.
 ! Each column holds one node.
+! After `Initiate` there are `nsd` rows, or three rows for a point.
 ! If the coordinates are not set, the result has shape `(0, 0)`.
 !
 ! Examples

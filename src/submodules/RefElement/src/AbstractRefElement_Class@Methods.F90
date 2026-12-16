@@ -15,7 +15,47 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractRefElement_Class) Methods
-USE BaseMethod
+USE BaseContinuity_Method, ONLY: BaseContinuity_FromString
+USE BaseContinuity_Method, ONLY: BaseContinuity_ToString
+USE BaseInterpolation_Method, ONLY: BaseInterpolation_FromString
+USE BaseInterpolation_Method, ONLY: BaseInterpolation_ToString
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: CHAR_LF
+USE GlobalData, ONLY: Hexahedron
+USE GlobalData, ONLY: LGT
+USE GlobalData, ONLY: Line
+USE GlobalData, ONLY: Point
+USE GlobalData, ONLY: Prism
+USE GlobalData, ONLY: Pyramid
+USE GlobalData, ONLY: Quadrangle
+USE GlobalData, ONLY: Tetrahedron
+USE GlobalData, ONLY: Triangle
+USE LagrangePolynomialUtility, ONLY: InterpolationPoint
+USE MdEncode_Method, ONLY: MdEncode
+USE ReallocateUtility, ONLY: Reallocate
+! ASSIGNMENT(=) copies the shapes of base, e.g. ReferenceLine_, to refelem
+USE ReferenceElement_Method, ONLY: ASSIGNMENT(=)
+USE ReferenceElement_Method, ONLY: DEALLOCATE
+USE ReferenceElement_Method, ONLY: Display
+USE ReferenceElement_Method, ONLY: ElementName
+USE ReferenceElement_Method, ONLY: ElementTopology
+USE ReferenceElement_Method, ONLY: FacetMatrix
+USE ReferenceElement_Method, ONLY: GetConnectivity
+USE ReferenceElement_Method, ONLY: IsPoint
+USE ReferenceElement_Method, ONLY: LocalNodeCoord
+USE ReferenceElement_Method, ONLY: MdEncode
+USE ReferenceElement_Method, ONLY: OPERATOR(.NNE.)
+USE ReferenceElement_Method, ONLY: ReactEncode
+USE ReferenceHexahedron_Method, ONLY: ReferenceHexahedron
+USE ReferenceLine_Method, ONLY: ReferenceLine
+USE ReferencePoint_Method, ONLY: ReferencePoint
+USE ReferencePrism_Method, ONLY: ReferencePrism
+USE ReferencePyramid_Method, ONLY: ReferencePyramid
+USE ReferenceQuadrangle_Method, ONLY: ReferenceQuadrangle
+USE ReferenceTetrahedron_Method, ONLY: ReferenceTetrahedron
+USE ReferenceTriangle_Method, ONLY: ReferenceTriangle
+USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 CONTAINS
 
@@ -25,9 +65,9 @@ CONTAINS
 
 MODULE PROCEDURE refelem_Initiate
 CHARACTER(*), PARAMETER :: myName = "refelem_Initiate()"
-INTEGER(I4B) :: name, aint
+INTEGER(I4B) :: aint
 REAL(DFP), ALLOCATABLE :: xij0(:, :)
-LOGICAL(LGT) :: isok, problem
+LOGICAL(LGT) :: problem
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -48,7 +88,8 @@ IF (PRESENT(xij)) THEN
       & ' NSD which is '//tostring(nsd))
     RETURN
   END IF
-  xij0 = xij
+
+  CALL SetRefElem(obj=obj, nsd=nsd, xij=xij)
 
 ELSE
 
@@ -64,39 +105,14 @@ ELSE
     RETURN
   END IF
 
-  xij0 = obj%RefCoord(baseInterpolation=baseInterpolation,  &
-    & baseContinuity=baseContinuity)
+  xij0 = obj%RefCoord(baseInterpolation=baseInterpolation, &
+                      baseContinuity=baseContinuity)
+  CALL SetRefElem(obj=obj, nsd=nsd, xij=xij0)
 
 END IF
 
-name = obj%GetName()
-
-SELECT CASE (name)
-CASE (Point)
-  obj%refelem = ReferencePoint(nsd=nsd, xij=xij0)
-CASE (Line)
-  obj%refelem = ReferenceLine(nsd=nsd, xij=xij0)
-CASE (Triangle)
-  obj%refelem = ReferenceTriangle(nsd=nsd, xij=xij0)
-CASE (Quadrangle)
-  obj%refelem = ReferenceQuadrangle(nsd=nsd, xij=xij0)
-CASE (Tetrahedron)
-  obj%refelem = ReferenceTetrahedron(nsd=nsd, xij=xij0)
-CASE (Hexahedron)
-  obj%refelem = ReferenceHexahedron(nsd=nsd, xij=xij0)
-CASE (Prism)
-  obj%refelem = ReferencePrism(nsd=nsd, xij=xij0)
-CASE (Pyramid)
-  obj%refelem = ReferencePyramid(nsd=nsd, xij=xij0)
-CASE DEFAULT
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & '[NO CASE FOUND] no case found for given refelem name')
-END SELECT
-
-CALL obj%SetParam( &
-  & nameStr=ElementName(name),  &
-  & baseContinuity=baseContinuity,  &
-  & baseInterpolation=baseInterpolation)
+CALL obj%SetParam(baseContinuity=baseContinuity, &
+                  baseInterpolation=baseInterpolation)
 
 ! CALL obj%GenerateTopology()
 
@@ -106,6 +122,166 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif DEBUG_VER
 
 END PROCEDURE refelem_Initiate
+
+!----------------------------------------------------------------------------
+!                                                      InitiateFacetElements
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE refelem_InitiateFacetElements
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "refelem_InitiateFacetElements()"
+#endif
+TYPE(ReferenceTopology_), ALLOCATABLE :: topo(:)
+INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+topo = obj%GetTopology(xidim=obj%refelem%xidimension - 1_I4B)
+
+DO ii = 1, SIZE(ans)
+  CALL ans(ii)%ptr%DEALLOCATE()
+  CALL SetRefElem(obj=ans(ii)%ptr, nsd=obj%refelem%nsd, &
+                  xij=obj%refelem%xij(:, topo(ii)%nptrs))
+
+  IF (ALLOCATED(obj%baseContinuity)) THEN
+    ALLOCATE (ans(ii)%ptr%baseContinuity, source=obj%baseContinuity)
+  END IF
+
+  IF (ALLOCATED(obj%baseInterpolation)) THEN
+    ALLOCATE (ans(ii)%ptr%baseInterpolation, source=obj%baseInterpolation)
+  END IF
+END DO
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+END PROCEDURE refelem_InitiateFacetElements
+
+!----------------------------------------------------------------------------
+!                                                               GetRefDomain
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE refelem_GetRefDomain
+CHARACTER(*), PARAMETER :: myName = "refelem_GetRefDomain()"
+CHARACTER(4) :: astr
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = "UNIT"
+
+IF (UpperCase(baseContinuity) .NE. "H1") THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: only baseContinuity=H1 is '// &
+                    'allowed, but baseContinuity='//baseContinuity)
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+! Same rule as BaseInterpolation_FromString of base: the first four letters
+! select the type. The assignment pads a short name with blanks.
+astr = ADJUSTL(baseInterpolation)
+astr = UpperCase(astr)
+
+SELECT CASE (astr)
+CASE ("LAGR", "SERE")
+  ans = "UNIT"
+
+CASE ("HIER", "HEIR", "ORTH")
+  ans = "BIUNIT"
+
+CASE ("HERM")
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[WIP ERROR] :: not implemented for '// &
+                    'baseInterpolation='//baseInterpolation)
+
+CASE DEFAULT
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: no case found for '// &
+                    'baseInterpolation='//baseInterpolation)
+END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+END PROCEDURE refelem_GetRefDomain
+
+!----------------------------------------------------------------------------
+!                                                                 SetRefElem
+!----------------------------------------------------------------------------
+
+! Sets refelem and nameStr of obj from the coordinates of the nodes.
+! The coordinates in obj get nsd rows, or 3 rows for a point. The rows that
+! xij does not have are zero.
+! The base constructors keep only the first xidimension rows of xij, so this
+! routine stores the coordinates itself.
+
+SUBROUTINE SetRefElem(obj, nsd, xij)
+  CLASS(AbstractRefElement_), INTENT(INOUT) :: obj
+  !! reference element, without data
+  INTEGER(I4B), INTENT(IN) :: nsd
+  !! spatial dimension
+  REAL(DFP), INTENT(IN) :: xij(:, :)
+  !! coordinates of the nodes, one node per column
+
+  CHARACTER(*), PARAMETER :: myName = "SetRefElem()"
+  INTEGER(I4B) :: name, nrow, xidim, tnodes
+  REAL(DFP), ALLOCATABLE :: xij0(:, :)
+
+  name = obj%GetName()
+
+  nrow = MAX(nsd, SIZE(xij, 1))
+  IF (name .EQ. Point) nrow = 3
+
+  ALLOCATE (xij0(nrow, SIZE(xij, 2)))
+  xij0 = 0.0_DFP
+  xij0(1:SIZE(xij, 1), :) = xij
+
+  SELECT CASE (name)
+  CASE (Point)
+    obj%refelem = ReferencePoint(nsd=nsd, xij=xij0)
+  CASE (Line)
+    obj%refelem = ReferenceLine(nsd=nsd, xij=xij0)
+  CASE (Triangle)
+    obj%refelem = ReferenceTriangle(nsd=nsd, xij=xij0)
+  CASE (Quadrangle)
+    obj%refelem = ReferenceQuadrangle(nsd=nsd, xij=xij0)
+  CASE (Tetrahedron)
+    obj%refelem = ReferenceTetrahedron(nsd=nsd, xij=xij0)
+  CASE (Hexahedron)
+    obj%refelem = ReferenceHexahedron(nsd=nsd, xij=xij0)
+  CASE (Prism)
+    obj%refelem = ReferencePrism(nsd=nsd, xij=xij0)
+  CASE (Pyramid)
+    obj%refelem = ReferencePyramid(nsd=nsd, xij=xij0)
+  CASE DEFAULT
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[NO CASE FOUND] no case found for given refelem name')
+    RETURN
+  END SELECT
+
+  tnodes = obj%refelem%entityCounts(1)
+  obj%refelem%xij = xij0(:, 1:tnodes)
+  obj%nameStr = ElementName(name)
+
+  ! base finds the domain from the first xidimension rows only
+  xidim = obj%refelem%xidimension
+  IF (ANY(ABS(xij0(xidim + 1:, 1:tnodes)) .GT. 0.0_DFP)) THEN
+    obj%refelem%domainName = "GENERAL"
+  END IF
+END SUBROUTINE SetRefElem
 
 !----------------------------------------------------------------------------
 !                                                               GetTopology
@@ -198,11 +374,6 @@ END PROCEDURE refelem_Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE refelem_Display
-!! Define internal variable
-LOGICAL(LGT) :: notFull0
-CHARACTER(*), PARAMETER :: myName = "refelem_Display()"
-
-notFull0 = INPUT(option=notFull, default=.FALSE.)
 CALL Display(msg, unitno=unitno)
 CALL Display(obj%refelem, "refelem: ", unitno=unitno)
 !! baseContinuity
@@ -211,7 +382,7 @@ IF (ALLOCATED(obj%baseContinuity)) THEN
   & "baseContinuity: "//BaseContinuity_toString(obj%baseContinuity), &
   & unitno=unitno)
 ELSE
-  CALL Display("baseContinuity: NOT ALLOCATED")
+  CALL Display("baseContinuity: NOT ALLOCATED", unitno=unitno)
 END IF
 !! baseInterpolation
 IF (ALLOCATED(obj%baseInterpolation)) THEN
@@ -219,7 +390,7 @@ IF (ALLOCATED(obj%baseInterpolation)) THEN
  & "baseInterpolation: "//BaseInterpolation_toString(obj%baseInterpolation), &
   & unitno=unitno)
 ELSE
-  CALL Display("baseInterpolation: NOT ALLOCATED")
+  CALL Display("baseInterpolation: NOT ALLOCATED", unitno=unitno)
 END IF
 
 END PROCEDURE refelem_Display
@@ -230,33 +401,13 @@ END PROCEDURE refelem_Display
 
 MODULE PROCEDURE refelem_MdEncode
 CHARACTER(*), PARAMETER :: myName = "refelem_MdEncode()"
-TYPE(String) :: astr(2)
-TYPE(String) :: rowTitle(2), colTitle(1)
-colTitle(1) = ""
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif DEBUG_VER
 
-rowTitle(1) = "BaseContinuity"
-!! baseContinuity
-IF (ALLOCATED(obj%baseContinuity)) THEN
-  astr(1) = BaseContinuity_toString(obj%baseContinuity)
-ELSE
-  astr(1) = "NOT ALLOCATED"
-END IF
-
-rowTitle(2) = "BaseInterpolation"
-!! baseContinuity
-IF (ALLOCATED(obj%baseInterpolation)) THEN
-  astr(2) = BaseInterpolation_toString(obj%baseInterpolation)
-ELSE
-  astr(2) = "NOT ALLOCATED"
-END IF
-
-ans = MdEncode(obj%refelem)  &
-  & //MdEncode(val=astr(1:2), rh=rowTitle(1:2), ch=colTitle)
+ans = MdEncode(obj%refelem)//BasisMdEncode(obj)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -270,108 +421,55 @@ END PROCEDURE refelem_MdEncode
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE refelem_ReactEncode
-! !! Define internal variable
-! INTEGER(I4B) :: j, tsize
-! LOGICAL(LGT) :: notFull0
-! TYPE(String) :: rowTitle(20), colTitle(1)
-! TYPE(String) :: astr(20)
-! CHARACTER(1), PARAMETER, DIMENSION(3) :: xyz = ["x", "y", "z"]
-!
-! colTitle(1) = ""
-! rowTitle(1) = "Element type"; astr(1) = ElementName(obj%name)
-! rowTitle(2) = "Xidimension"; astr(2) = tostring(obj%xiDimension)
-! rowTitle(3) = "NSD"; astr(3) = tostring(obj%nsd)
-! rowTitle(4) = "tPoints"; astr(4) = tostring(obj%entityCounts(1))
-! rowTitle(5) = "tLines"; astr(5) = tostring(obj%entityCounts(2))
-! rowTitle(6) = "tSurfaces"; astr(6) = tostring(obj%entityCounts(3))
-! rowTitle(7) = "tVolumes"; astr(7) = tostring(obj%entityCounts(4))
-!
-! rowTitle(8) = "BaseContinuity"
-! !! baseContinuity
-! IF (ALLOCATED(obj%baseContinuity)) THEN
-!   astr(8) = BaseContinuity_toString(obj%baseContinuity)
-! ELSE
-!   astr(8) = "NOT ALLOCATED"
-! END IF
-!
-! rowTitle(9) = "BaseInterpolation"
-! !! baseContinuity
-! IF (ALLOCATED(obj%baseInterpolation)) THEN
-!   astr(9) = BaseInterpolation_toString(obj%baseInterpolation)
-! ELSE
-!   astr(9) = "NOT ALLOCATED"
-! END IF
-!
-! tsize = SIZE(obj%xij, 1)
-! DO j = 1, tsize
-!   rowTitle(9 + j) = xyz(j)
-! END DO
-!
-! ans = MdEncode(val=astr(1:9), rh=rowTitle(1:9), ch=colTitle)// &
-!     & char_lf//"Nodal Coordinates:"//char_lf//char_lf// &
-!     & MdEncode(obj%xij, rh=rowTitle(10:9 + tsize), ch=colTitle)
-!
-! IF (obj%entityCounts(1) .GT. 0_I4B) THEN
-!   ans = ans//React_StartTabs()//char_lf
-!
-!   !! pointTopology
-!   DO j = 1, obj%entityCounts(1)
-!     ans = ans//React_StartTabItem( &
-!     & VALUE=tostring(j), &
-!     & label="PointTopology( "//tostring(j)//" ) : ")//char_lf//  &
-!     & obj%pointTopology(j)%MdEncode()//char_lf  &
-!     & //React_EndTabItem()//char_lf
-!   END DO
-!
-!   ans = ans//React_EndTabs()//char_lf
-! END IF
-!
-! IF (obj%entityCounts(2) .GT. 0_I4B) THEN
-!   ans = ans//React_StartTabs()//char_lf
-!
-!   !! pointTopology
-!   DO j = 1, obj%entityCounts(2)
-!     ans = ans//React_StartTabItem( &
-!     & VALUE=tostring(j), &
-!     & label="EdgeTopology( "//tostring(j)//" ) : ")//char_lf//  &
-!     & obj%EdgeTopology(j)%MdEncode()//char_lf  &
-!     & //React_EndTabItem()//char_lf
-!   END DO
-!
-!   ans = ans//React_EndTabs()//char_lf
-! END IF
-!
-! IF (obj%entityCounts(3) .GT. 0_I4B) THEN
-!   ans = ans//React_StartTabs()//char_lf
-!
-!   !! pointTopology
-!   DO j = 1, obj%entityCounts(3)
-!     ans = ans//React_StartTabItem( &
-!     & VALUE=tostring(j), &
-!     & label="FaceTopology( "//tostring(j)//" ) : ")//char_lf//  &
-!     & obj%FaceTopology(j)%MdEncode()//char_lf &
-!     & //React_EndTabItem()//char_lf
-!   END DO
-!
-!   ans = ans//React_EndTabs()//char_lf
-! END IF
-!
-! IF (obj%entityCounts(4) .GT. 0_I4B) THEN
-!   ans = ans//React_StartTabs()//char_lf
-!
-!   !! pointTopology
-!   DO j = 1, obj%entityCounts(4)
-!     ans = ans//React_StartTabItem( &
-!     & VALUE=tostring(j), &
-!     & label="CellTopology( "//tostring(j)//" ) : ")//char_lf//  &
-!     & obj%CellTopology(j)%MdEncode()//char_lf  &
-!     & //React_EndTabItem()//char_lf
-!   END DO
-!
-!   ans = ans//React_EndTabs()//char_lf
-! END IF
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "refelem_ReactEncode()"
+
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! The blank line ends the tabs of refelem before the table starts
+ans = ReactEncode(obj%refelem)//char_lf//BasisMdEncode(obj)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 
 END PROCEDURE refelem_ReactEncode
+
+!----------------------------------------------------------------------------
+!                                                              BasisMdEncode
+!----------------------------------------------------------------------------
+
+! Returns a markdown table with the basis continuity and interpolation
+
+FUNCTION BasisMdEncode(obj) RESULT(ans)
+  CLASS(AbstractRefElement_), INTENT(IN) :: obj
+  !! reference element
+  TYPE(String) :: ans
+  !! markdown table
+
+  TYPE(String) :: astr(2), rowTitle(2), colTitle(1)
+
+  colTitle(1) = ""
+
+  rowTitle(1) = "BaseContinuity"
+  IF (ALLOCATED(obj%baseContinuity)) THEN
+    astr(1) = BaseContinuity_toString(obj%baseContinuity)
+  ELSE
+    astr(1) = "NOT ALLOCATED"
+  END IF
+
+  rowTitle(2) = "BaseInterpolation"
+  IF (ALLOCATED(obj%baseInterpolation)) THEN
+    astr(2) = BaseInterpolation_toString(obj%baseInterpolation)
+  ELSE
+    astr(2) = "NOT ALLOCATED"
+  END IF
+
+  ans = MdEncode(val=astr, rh=rowTitle, ch=colTitle)
+END FUNCTION BasisMdEncode
 
 !----------------------------------------------------------------------------
 !                                                                     GetNNE

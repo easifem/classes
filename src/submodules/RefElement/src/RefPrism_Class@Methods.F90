@@ -15,8 +15,10 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(RefPrism_Class) Methods
-USE BaseMethod
-USE RefElementFactory
+USE GlobalData, ONLY: Prism6
+USE ReferencePrism_Method, ONLY: RefCoord_Prism
+USE RefQuadrangle_Class, ONLY: RefQuadrangle_
+USE RefTriangle_Class, ONLY: RefTriangle_
 IMPLICIT NONE
 CONTAINS
 
@@ -25,7 +27,6 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE refelem_RefCoord
-TYPE(String) :: baseContinuity0, baseInterpolation0
 CHARACTER(*), PARAMETER :: myName = "refelem_RefCoord()"
 
 #ifdef DEBUG_VER
@@ -33,49 +34,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] ')
 #endif DEBUG_VER
 
-baseContinuity0 = UpperCase(baseContinuity)
-baseInterpolation0 = UpperCase(baseInterpolation)
-
-SELECT CASE (baseContinuity0%chars())
-CASE ("H1")
-  SELECT CASE (baseInterpolation0%chars())
-  CASE (  &
-    & "LAGRANGEPOLYNOMIAL", &
-    & "LAGRANGE", &
-    & "LAGRANGEINTERPOLATION", &
-    & "SERENDIPITYPOLYNOMIAL", &
-    & "SERENDIPITY", &
-    & "SERENDIPITYINTERPOLATION")
-
-    ans = RefCoord_Prism("UNIT")
-
-  CASE ("HERMITPOLYNOMIAL", "HERMIT", "HERMITINTERPOLATION")
-
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'NOT IMPLEMETED! WIP! baseInterpolation='//baseInterpolation0)
-
-  CASE ( &
-    & "HIERARCHICALPOLYNOMIAL", &
-    & "HIERARCHY", &
-    & "HEIRARCHICALPOLYNOMIAL", &
-    & "HEIRARCHY", &
-    & "HIERARCHYINTERPOLATION", &
-    & "HEIRARCHYINTERPOLATION", &
-    & "ORTHOGONALPOLYNOMIAL", &
-    & "ORTHOGONAL", &
-    & "ORTHOGONALINTERPOLATION")
-
-    ans = RefCoord_Prism("BIUNIT")
-
-  CASE DEFAULT
-    CALL e%raiseError(modName//'::'//myName//' - '// &
-      & 'NO CASE FOUND! for baseContinuity='//baseContinuity0)
-  END SELECT
-
-CASE DEFAULT
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Currently, only baseContinuity=H1 allowed!')
-END SELECT
+ans = RefCoord_Prism(obj%GetRefDomain(baseInterpolation=baseInterpolation, &
+                                      baseContinuity=baseContinuity))
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -108,15 +68,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 ALLOCATE (ans(n))
 
+! Same face order as the topology of the prism: bottom triangle,
+! three quadrangles, top triangle
 ALLOCATE (RefTriangle_ :: ans(1)%ptr)
-CALL ans(1)%ptr%Initiate(nsd=obj%getNSD())
-ALLOCATE (RefTriangle_ :: ans(5)%ptr)
-CALL ans(5)%ptr%Initiate(nsd=obj%getNSD())
-
 DO ii = 2, 4
   ALLOCATE (RefQuadrangle_ :: ans(ii)%ptr)
-  CALL ans(ii)%ptr%Initiate(nsd=obj%getNSD())
 END DO
+ALLOCATE (RefTriangle_ :: ans(5)%ptr)
+
+CALL obj%InitiateFacetElements(ans)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -20,7 +20,7 @@
 ! summary: Topology class is defined
 
 MODULE Topology_Class
-USE GlobalData
+USE GlobalData, ONLY: I4B
 USE String_Class, ONLY: String
 IMPLICIT NONE
 PRIVATE
@@ -160,16 +160,16 @@ END INTERFACE
 ! This routine prints `msg`, then the element type name, the
 ! dimension and the node numbers.
 ! The node numbers go on one row.
+! If `nptrs` is not allocated, that row reads `NOT ALLOCATED`.
 !
-! @warning
-! The topology must hold node numbers before you call this routine.
-! The routine does not check this. An empty topology gives an undefined
-! result.
-! @endwarning
+! Changes:
+!   - 2026-12-16: You can print an empty topology
 !
 ! Examples
 !
-! - [test 1](|classes|RefElement/examples/Display_test_2.F90)
+! - [test 2](|classes|RefElement/examples/Display_test_2.F90)
+! - [test 3](|classes|RefElement/examples/Display_test_3.F90)
+!   for an empty topology
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
@@ -324,17 +324,26 @@ END INTERFACE
 ! @endnote
 !
 ! @warning
-! For some types the routine does nothing and leaves `ans` unchanged.
-! Examples are `Triangle15b`, `Triangle21`, `Tetrahedron20` and
+! The routine does not support every element type.
+! Examples are `Point1`, `Triangle15b`, `Triangle21`, `Tetrahedron20` and
 ! `Hexahedron64`.
+! For these types it leaves `ans` unchanged.
+!
+! A debug build raises an error for such a type.
+! It also raises an error if `ans` is too small.
 ! @endwarning
+!
+! Changes:
+!   - 2026-12-16: A debug build raises errors; the routine is not `PURE`
 !
 ! Examples
 !
 ! - [test 1](|classes|RefElement/examples/GetFacetTopology_test_1.F90)
+! - [test 2](|classes|RefElement/examples/GetFacetTopology_test_2.F90)
+!   for the errors of a debug build
 
 INTERFACE
-  MODULE PURE SUBROUTINE obj_GetFacetTopology(elemType, nptrs, ans)
+  MODULE SUBROUTINE obj_GetFacetTopology(elemType, nptrs, ans)
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, for example `Triangle3`
     INTEGER(I4B), INTENT(IN) :: nptrs(:)

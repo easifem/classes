@@ -15,8 +15,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(RefHexahedron_Class) Methods
-USE BaseMethod
-USE RefElementFactory
+USE GlobalData, ONLY: Hexahedron8
+USE ReferenceHexahedron_Method, ONLY: RefCoord_Hexahedron
+USE RefQuadrangle_Class, ONLY: RefQuadrangle_
 IMPLICIT NONE
 CONTAINS
 
@@ -25,7 +26,6 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE refelem_RefCoord
-TYPE(String) :: baseContinuity0, baseInterpolation0
 CHARACTER(*), PARAMETER :: myName = "refelem_RefCoord()"
 
 #ifdef DEBUG_VER
@@ -33,8 +33,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] ')
 #endif DEBUG_VER
 
-baseContinuity0 = UpperCase(baseContinuity)
-baseInterpolation0 = UpperCase(baseInterpolation)
 ans = RefCoord_Hexahedron("BIUNIT")
 
 #ifdef DEBUG_VER
@@ -59,8 +57,6 @@ END PROCEDURE refelem_GetName
 MODULE PROCEDURE refelem_GetFacetElements
 INTEGER(I4B), PARAMETER :: tface = 6_I4B
 INTEGER(I4B) :: ii
-TYPE(string) :: baseContinuity0, baseInterpolation0
-INTEGER(I4B) :: faceCon(4, tface)
 CHARACTER(*), PARAMETER :: myName = "refelem_GetFacetElements()"
 
 #ifdef DEBUG_VER
@@ -68,21 +64,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
   & '[START] ')
 #endif DEBUG_VER
 
-CALL obj%GetParam(baseInterpolation=baseInterpolation0, &
-  & baseContinuity=baseContinuity0)
-
-faceCon = FacetConnectivity_Hexahedron(baseInterpolation0%chars(), &
-  & baseContinuity0%chars())
-
 ALLOCATE (ans(tface))
 
 DO ii = 1, tface
   ALLOCATE (RefQuadrangle_ :: ans(ii)%ptr)
-  CALL ans(ii)%ptr%Initiate( &
-    & nsd=obj%GetNSD(),  &
-    & baseContinuity=baseContinuity0%chars(),  &
-    & baseInterpolation=baseInterpolation0%chars())
 END DO
+
+CALL obj%InitiateFacetElements(ans)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
