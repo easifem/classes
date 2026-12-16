@@ -360,16 +360,21 @@ END INTERFACE AbstractOneDimFEDeallocate
 ! Returns the flag `obj%isInit`.
 ! It is true after `Initiate` and false after `DEALLOCATE`.
 !
+! Changes:
+!   - 2026-12-17: `obj` is `INTENT(IN)`
+!
 ! Returns:
 !   ans : LOGICAL(LGT) - true if `Initiate` has run on `obj`
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/IsInitiated_test_1.F90)
+! - [test 2](|classes|AbstractOneDimFE/examples/IsInitiated_test_2.F90)
+!   with an `INTENT(IN)` element
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
-    CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
     !! The element to test
     LOGICAL(LGT) :: ans
     !! True if `Initiate` has run on the element
@@ -1334,6 +1339,9 @@ END INTERFACE
 ! Returns the quadrature points that follow from the quadrature
 ! options of the element.
 !
+! Changes:
+!   - 2026-12-17: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/GetQuadraturePoints_test_1.F90)
@@ -1342,7 +1350,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_GetQuadraturePoints(obj, quad)
-    CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
     !! Finite element
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
     !! Quadrature points
@@ -1359,6 +1367,9 @@ END INTERFACE
 !
 ! Returns the order of the quadrature rule of the element.
 !
+! Changes:
+!   - 2026-12-17: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/GetQuadratureOrder_test_1.F90)
@@ -1367,7 +1378,7 @@ END INTERFACE
 
 INTERFACE
   MODULE FUNCTION obj_GetQuadratureOrder(obj) RESULT(ans)
-    CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
     !! Finite element
     INTEGER(I4B) :: ans
     !! Order of the quadrature rule
@@ -1392,6 +1403,9 @@ END INTERFACE
 ! no points.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-17: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/GetInterpolationPoints_test_1.F90)
@@ -1400,7 +1414,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_GetInterpolationPoints(obj, xij, nrow, ncol)
-    CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
     !! Finite element
     REAL(DFP), INTENT(INOUT) :: xij(:, :)
     !! Interpolation points.
