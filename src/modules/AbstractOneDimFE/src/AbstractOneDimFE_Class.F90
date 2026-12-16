@@ -901,15 +901,21 @@ END INTERFACE
 ! element.
 ! The function `func` takes one argument, the time.
 !
-! If `onlyFaceBubble` is true, the routine subtracts the linear
-! interpolation of the vertex values first.
-! It then returns the dofs of the interior (bubble) functions alone.
+! The routine subtracts the interpolation of the vertex values from the
+! function.
+! The L2 projection of the rest gives the dofs of the interior (bubble)
+! functions.
+!
+! If `onlyFaceBubble` is true, the routine returns the dofs of the
+! interior functions alone.
 !
 ! If `onlyFaceBubble` is false, the routine returns the vertex values
 ! first, in `ans(1:2)`.
-! Then it adds the dofs of the interior functions, if the element has
-! any.
-! These come from the L2 projection of the function.
+! The dofs of the interior functions follow, if the element has any.
+!
+! Changes:
+!   - 2026-12-17: subtracts the vertex interpolation also when
+!     `onlyFaceBubble` is false.
 !
 ! Examples
 !
