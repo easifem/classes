@@ -318,9 +318,14 @@ END INTERFACE
 ! With evaluate, the kernel passes the force at `GetForceTime(tn)` as
 ! `F(n+1)`. The weights are `rhs_f1 = 0` and `rhs_f2 = 1`.
 !
+! In a debug build, any other option raises an error. This includes an
+! empty string.
+!
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm1/examples/SetForceEvaluation_test_1.F90)
+! - [test 2](|classes|SDAlgorithm1/examples/ImportFromToml_test_4.F90)
+!   empty string
 !
 ! See also: [[obj_GetForceTime]], [[obj_GetForceEvaluation]]
 
@@ -503,11 +508,13 @@ END INTERFACE
 ! alpha = 0.5
 ! ```
 !
-! An unknown `methodName` raises an error in debug mode.
+! An unknown `methodName` raises an error in debug mode. A name with
+! fewer than four letters is also unknown.
 !
 ! Changes:
 !   - 2026-12-05: Added the `forceEvaluation` and `dt` keys. Removed the
 !     user defined coefficient tables.
+!   - 2026-12-17: A `methodName` with fewer than four letters is safe.
 !
 ! Examples
 !
@@ -515,6 +522,8 @@ END INTERFACE
 !   with `dt` and an `alpha` value
 ! - [test 2](|classes|SDAlgorithm1/examples/ImportFromToml_test_2.F90)
 !   with upper case names and a missing `alpha`
+! - [test 4](|classes|SDAlgorithm1/examples/ImportFromToml_test_4.F90)
+!   with short names
 !
 ! See also: [[obj_AlphaMethod]], [[obj_Initiate]]
 

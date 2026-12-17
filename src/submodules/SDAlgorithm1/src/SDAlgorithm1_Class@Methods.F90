@@ -214,7 +214,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-aopt = UpperCase(option(1:1))
+! the assignment cuts or pads the option to one character
+aopt = option
+aopt = UpperCase(aopt)
 
 #ifdef DEBUG_VER
 isok = (aopt .EQ. "I") .OR. (aopt .EQ. "E")
