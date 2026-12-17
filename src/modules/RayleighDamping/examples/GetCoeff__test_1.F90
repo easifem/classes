@@ -1,8 +1,9 @@
-! GetCoeff__test_1: real array of a spec that varies in space
-! - space: solid1 (odd elements) alpha = 0.1 + x at every quadrature point,
-!   beta = 0, so ncol = nips
-! - solid2 (even elements) has no damping, so ncol = 0
-! - nrow is always 2
+! GetCoeff__test_1: alpha and beta in two real arrays, a spec that
+! varies in space
+! - space: solid1 (odd elements) alpha = 0.1 + x at every quadrature
+!   point, beta = 0, so tsize = nips
+! - solid2 (even elements) has no damping, so tsize = 0
+! - the arrays equal the rows of the inherited GetElementValue_
 
 PROGRAM main
 USE AbstractMesh_Class, ONLY: AbstractMesh_
@@ -36,30 +37,37 @@ TYPE(MeshField_) :: quadField
 TYPE(RayleighDamping_) :: obj
 CLASS(AbstractMesh_), POINTER :: mesh
 INTEGER(I4B), ALLOCATABLE :: nips(:)
-INTEGER(I4B) :: iel, nr, ncol, nrow, nc
-REAL(DFP) :: ans(2, 16), xij(3, 16)
-LOGICAL(LGT) :: isok
+INTEGER(I4B) :: iel, nr, ncol, nrow, nc, tsize
+REAL(DFP) :: ans(2, 16), xij(3, 16), alpha(16), beta(16)
+LOGICAL(LGT) :: isok, isSame
 
 CALL Setup()
 CALL ReadTable("space", obj)
 CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
 
 isok = .TRUE.
+isSame = .TRUE.
 iel_loop: DO iel = 1, SIZE(nips)
-  CALL obj%GetCoeff_(iel=iel, ans=ans, nrow=nr, ncol=ncol)
-  isok = isok .AND. nr .EQ. 2
+  CALL obj%GetCoeff_(iel=iel, alpha=alpha, beta=beta, tsize=tsize)
+  CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, &
+                            ans=ans, nrow=nr, ncol=ncol)
+  isSame = isSame .AND. tsize .EQ. ncol
+  IF (tsize .GT. 0) THEN
+    isSame = isSame .AND. ALL(alpha(1:tsize) .EQ. ans(1, 1:tsize)) .AND. &
+             ALL(beta(1:tsize) .EQ. ans(2, 1:tsize))
+  END IF
   IF (MOD(iel, 2) .EQ. 0) THEN
-    isok = isok .AND. ncol .EQ. 0
+    isok = isok .AND. tsize .EQ. 0
     CYCLE iel_loop
   END IF
   CALL quadField%GetSpaceVectorField_(globalElement=iel, ans=xij, &
                                       nrow=nrow, ncol=nc, islocal=math%yes)
-  isok = isok .AND. ncol .EQ. nips(iel) .AND. &
-         ALL(ABS(ans(1, 1:ncol) - (0.1_DFP + xij(1, 1:ncol))) .LT. tol) &
-         .AND. ALL(ABS(ans(2, 1:ncol)) .LT. tol)
+  isok = isok .AND. tsize .EQ. nips(iel) .AND. &
+         ALL(ABS(alpha(1:tsize) - (0.1_DFP + xij(1, 1:tsize))) .LT. tol) &
+         .AND. ALL(ABS(beta(1:tsize)) .LT. tol)
 END DO iel_loop
-CALL OK(isok, "space: alpha = 0.1 + x at the points, nrow = 2, "// &
-        "no damping in solid2")
+CALL OK(isok, "space: alpha = 0.1 + x at the points, no damping in solid2")
+CALL OK(isSame, "the arrays equal the rows of GetElementValue_")
 
 CONTAINS
 

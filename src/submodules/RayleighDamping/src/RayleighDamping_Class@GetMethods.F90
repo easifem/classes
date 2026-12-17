@@ -37,19 +37,22 @@ CONTAINS
 MODULE PROCEDURE obj_GetCoeff_1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetCoeff_1()"
-LOGICAL(LGT) :: isok
 #endif
+
+REAL(DFP) :: ab(2, MAX(SIZE(alpha), 1))
+INTEGER(I4B) :: nrow
 
 #ifdef DEBUG_VER
-isok = obj%coeff%IsInitiated()
-CALL AssertError1(isok, myName, "call Initiate or IMPORT first.")
-CALL AssertError3(2, SIZE(ans, 1), myName, "a=2, b=SIZE(ans, 1)")
+CALL AssertError1(obj%IsInitiated(), myName, &
+                  "call Initiate or IMPORT first.")
+CALL AssertError3(SIZE(alpha), SIZE(beta), myName, &
+                  "a=SIZE(alpha), b=SIZE(beta)")
 #endif
 
-! an element without damping has an empty block (ncol = 0)
-CALL obj%coeff%GetElementValue_(globalElement=iel, islocal=math%yes, &
-                                ans=ans, nrow=nrow, ncol=ncol)
-nrow = 2
+CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, ans=ab, &
+                          nrow=nrow, ncol=tsize)
+alpha(1:tsize) = ab(1, 1:tsize)
+beta(1:tsize) = ab(2, 1:tsize)
 END PROCEDURE obj_GetCoeff_1
 
 !----------------------------------------------------------------------------
@@ -61,17 +64,22 @@ MODULE PROCEDURE obj_GetCoeff_2
 CHARACTER(*), PARAMETER :: myName = "obj_GetCoeff_2()"
 #endif
 
-REAL(DFP) :: ab(2, MAX(SIZE(alpha), 1))
-INTEGER(I4B) :: nrow
+REAL(DFP) :: ab(2, MAX(alpha%capacity, 1))
+INTEGER(I4B) :: nrow, ncol
 
 #ifdef DEBUG_VER
-CALL AssertError3(SIZE(alpha), SIZE(beta), myName, &
-                  "a=SIZE(alpha), b=SIZE(beta)")
+CALL AssertError1(obj%IsInitiated(), myName, &
+                  "call Initiate or IMPORT first.")
+CALL CheckFEVariable(fevar=alpha, rank=fevaropt%scalar, myName=myName)
+CALL CheckFEVariable(fevar=beta, rank=fevaropt%scalar, myName=myName)
+CALL AssertError2(alpha%capacity, beta%capacity, myName, &
+                  "a=alpha%capacity, b=beta%capacity")
 #endif
 
-CALL obj%GetCoeff_(iel=iel, ans=ab, nrow=nrow, ncol=tsize)
-alpha(1:tsize) = ab(1, 1:tsize)
-beta(1:tsize) = ab(2, 1:tsize)
+CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, ans=ab, &
+                          nrow=nrow, ncol=ncol)
+CALL SetScalar(fevar=alpha, vals=ab(1, 1:ncol))
+CALL SetScalar(fevar=beta, vals=ab(2, 1:ncol))
 END PROCEDURE obj_GetCoeff_2
 
 !----------------------------------------------------------------------------
@@ -83,38 +91,17 @@ MODULE PROCEDURE obj_GetCoeff_3
 CHARACTER(*), PARAMETER :: myName = "obj_GetCoeff_3()"
 #endif
 
-REAL(DFP) :: ab(2, MAX(alpha%capacity, 1))
-INTEGER(I4B) :: nrow, ncol
-
-#ifdef DEBUG_VER
-CALL CheckFEVariable(fevar=alpha, rank=fevaropt%scalar, myName=myName)
-CALL CheckFEVariable(fevar=beta, rank=fevaropt%scalar, myName=myName)
-CALL AssertError2(alpha%capacity, beta%capacity, myName, &
-                  "a=alpha%capacity, b=beta%capacity")
-#endif
-
-CALL obj%GetCoeff_(iel=iel, ans=ab, nrow=nrow, ncol=ncol)
-CALL SetScalar(fevar=alpha, vals=ab(1, 1:ncol))
-CALL SetScalar(fevar=beta, vals=ab(2, 1:ncol))
-END PROCEDURE obj_GetCoeff_3
-
-!----------------------------------------------------------------------------
-!                                                                  GetCoeff_
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetCoeff_4
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetCoeff_4()"
-#endif
-
 REAL(DFP) :: ab(2, MAX(fevar%capacity / 2, 1))
 INTEGER(I4B) :: nrow, ncol, ip
 
 #ifdef DEBUG_VER
+CALL AssertError1(obj%IsInitiated(), myName, &
+                  "call Initiate or IMPORT first.")
 CALL CheckFEVariable(fevar=fevar, rank=fevaropt%vector, myName=myName)
 #endif
 
-CALL obj%GetCoeff_(iel=iel, ans=ab, nrow=nrow, ncol=ncol)
+CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, ans=ab, &
+                          nrow=nrow, ncol=ncol)
 
 fevar%val(1:2) = math%zero
 fevar%s(1) = 2
@@ -132,7 +119,7 @@ END IF
 DO ip = 1, ncol
   fevar%val(2 * ip - 1:2 * ip) = ab(1:2, ip)
 END DO
-END PROCEDURE obj_GetCoeff_4
+END PROCEDURE obj_GetCoeff_3
 
 !----------------------------------------------------------------------------
 !                                                                  SetScalar

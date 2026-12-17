@@ -17,12 +17,9 @@
 
 !> author: Shion Shimizu
 ! date: 2026-12-17
-! summary: Implementation of the display and hdf5 methods of
-!   RayleighDamping_
+! summary: Implementation of the display method of RayleighDamping_
 !
-! The group of `Export` holds the field `coeff` (alpha in row 1, beta in
-! row 2, `MeshField_%Export`). `IMPORT` reads it back without checking
-! it against the toml file.
+! `Export` and `IMPORT` are the methods of the parent MeshField_.
 
 SUBMODULE(RayleighDamping_Class) IOMethods
 USE Display_Method, ONLY: Display
@@ -88,81 +85,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Display
-
-!----------------------------------------------------------------------------
-!                                                                     Export
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_Export
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Export()"
-LOGICAL(LGT) :: isok
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-isok = obj%coeff%IsInitiated()
-CALL AssertError1(isok, myName, "call Initiate first.")
-#endif
-
-CALL obj%coeff%Export(hdf5=hdf5, group=GroupPath(group)//"coeff")
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_Export
-
-!----------------------------------------------------------------------------
-!                                                                     IMPORT
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_Import
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Import()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-CALL AssertError1(obj%IsActive(), myName, "call ImportFromToml first; "// &
-                  "it must find Rayleigh damping.")
-#endif
-
-CALL obj%coeff%DEALLOCATE()
-CALL obj%coeff%IMPORT(hdf5=hdf5, group=GroupPath(group)//"coeff", &
-                      mesh=mesh)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_Import
-
-!----------------------------------------------------------------------------
-!                                                                  GroupPath
-!----------------------------------------------------------------------------
-
-!> group with a final "/"
-
-FUNCTION GroupPath(group) RESULT(ans)
-  CHARACTER(*), INTENT(IN) :: group
-  CHARACTER(:), ALLOCATABLE :: ans
-
-  ans = TRIM(group)
-  IF (LEN(ans) .EQ. 0) THEN
-    ans = "/"
-  ELSE IF (ans(LEN(ans):LEN(ans)) .NE. "/") THEN
-    ans = ans//"/"
-  END IF
-END FUNCTION GroupPath
 
 !----------------------------------------------------------------------------
 !                                                              Include error

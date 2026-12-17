@@ -180,12 +180,11 @@ CONTAINS
   GENERIC, PUBLIC :: Initiate => Initiate1, Initiate2, Initiate3, &
     Initiate4, Initiate5, Initiate6, Initiate7
   !! Generic initiate method
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: DEALLOCATE => &
-    obj_Deallocate
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Deallocate the field
 
   ! @IOMethods
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Display => obj_Display
+  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Display the field
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
   !! Import data from hdf5 file
@@ -651,6 +650,10 @@ END INTERFACE
 ! deallocate the mesh itself.
 !
 ! After this call, `obj%IsInitiated()` returns false.
+!
+! Changes:
+!   - 2026-12-17: the binding is overridable, so a child class can also
+!     release its own data
 !
 ! Examples
 !
@@ -1435,6 +1438,10 @@ END INTERFACE
 ! A debug build also prints the entries of `val`, `indxVal`, `ss` and
 ! `indxShape`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-17: the binding is overridable, so a child class can show
+!     its own data
 !
 ! Examples
 !

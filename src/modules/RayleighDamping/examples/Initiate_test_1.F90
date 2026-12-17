@@ -47,7 +47,8 @@ CALL ReadTable("constant", obj)
 CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
 isok = .TRUE.
 DO iel = 1, SIZE(nips)
-  CALL obj%GetCoeff_(iel=iel, ans=ans, nrow=nr, ncol=ncol)
+  CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, &
+                            ans=ans, nrow=nr, ncol=ncol)
   IF (MOD(iel, 2) .EQ. 1) THEN
     isok = isok .AND. ncol .EQ. 1 .AND. ABS(ans(1, 1) - 0.4_DFP) .LT. tol &
            .AND. ABS(ans(2, 1)) .LT. tol
@@ -66,7 +67,8 @@ a0 = 2.0_DFP * 0.05_DFP * w1 * w2 / (w1 + w2)
 b0 = 2.0_DFP * 0.05_DFP / (w1 + w2)
 isok = .TRUE.
 DO iel = 1, SIZE(nips)
-  CALL obj%GetCoeff_(iel=iel, ans=ans, nrow=nr, ncol=ncol)
+  CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, &
+                            ans=ans, nrow=nr, ncol=ncol)
   isok = isok .AND. ncol .EQ. 1 .AND. &
          ABS(ans(1, 1) - a0) .LT. tol * a0 .AND. &
          ABS(ans(2, 1) - b0) .LT. tol * b0
@@ -77,7 +79,8 @@ CALL ReadTableNoNames("ratio", obj)
 CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
 isok = .TRUE.
 DO iel = 1, SIZE(nips)
-  CALL obj%GetCoeff_(iel=iel, ans=ans, nrow=nr, ncol=ncol)
+  CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, &
+                            ans=ans, nrow=nr, ncol=ncol)
   isok = isok .AND. ncol .EQ. 1 .AND. &
          ABS(ans(1, 1) - a0) .LT. tol * a0 .AND. &
          ABS(ans(2, 1) - b0) .LT. tol * b0

@@ -394,9 +394,9 @@ END FUNCTION SolidIndex
 !                                                                   Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Initiate1
+MODULE PROCEDURE obj_Initiate8
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Initiate1()"
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate8()"
 #endif
 
 INTEGER(I4B) :: nelem
@@ -437,15 +437,15 @@ DEALLOCATE (elemMat, ncol)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_Initiate1
+END PROCEDURE obj_Initiate8
 
 !----------------------------------------------------------------------------
 !                                                                   Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Initiate2
+MODULE PROCEDURE obj_Initiate9
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate9()"
 #endif
 
 CLASS(AbstractMesh_), POINTER :: mesh
@@ -476,7 +476,7 @@ NULLIFY (mesh)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_Initiate2
+END PROCEDURE obj_Initiate9
 
 !----------------------------------------------------------------------------
 !                                                             ElementColumns
@@ -555,7 +555,7 @@ SUBROUTINE InitiateField(obj, mesh, ncol)
   blockShape(1, :) = 2
   blockShape(2, :) = ncol
 
-  CALL obj%coeff%Initiate( &
+  CALL obj%MeshField_%Initiate( &
     name="rayleighCoeff", fieldType=TypeFieldOpt%normal, &
     engine=engineopt%native_serial, defineOn=TypeFieldOpt%quadrature, &
     varType=TypeFieldOpt%space, RANK=TypeFieldOpt%vector, &
@@ -615,8 +615,8 @@ SUBROUTINE FillField(obj, quadField, elemMat, ncol)
       ab(1:2, 1) = cval(1:2, imat)
     END IF
 
-    CALL obj%coeff%SetElementValue(globalElement=iel, islocal=math%yes, &
-                                   val=ab(1:2, 1:np))
+    CALL obj%SetElementValue(globalElement=iel, islocal=math%yes, &
+                             val=ab(1:2, 1:np))
   END DO iel_loop
 
   CALL RaiseIfNegative(obj=obj, nbad=nbad, badPoint=badPoint)
@@ -719,7 +719,7 @@ obj%omega = math%zero
 IF (ALLOCATED(obj%spec)) DEALLOCATE (obj%spec)
 IF (ALLOCATED(obj%matSpec)) DEALLOCATE (obj%matSpec)
 IF (ALLOCATED(obj%matName)) DEALLOCATE (obj%matName)
-CALL obj%coeff%DEALLOCATE()
+CALL obj%MeshField_%DEALLOCATE()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

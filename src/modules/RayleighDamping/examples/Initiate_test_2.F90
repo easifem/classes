@@ -52,8 +52,10 @@ DO ii = 1, SIZE(names)
 
   isok = .TRUE.
   DO iel = 1, SIZE(nips)
-    CALL obj%GetCoeff_(iel=iel, ans=a1, nrow=nr, ncol=n1)
-    CALL obj2%GetCoeff_(iel=iel, ans=a2, nrow=nr, ncol=n2)
+    CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, &
+                              ans=a1, nrow=nr, ncol=n1)
+    CALL obj2%GetElementValue_(globalElement=iel, islocal=math%yes, &
+                               ans=a2, nrow=nr, ncol=n2)
     isok = isok .AND. n1 .EQ. n2
     IF (n1 .GT. 0) isok = isok .AND. ALL(a1(:, 1:n1) .EQ. a2(:, 1:n1))
   END DO

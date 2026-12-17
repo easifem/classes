@@ -30,8 +30,9 @@
 ! material. They often come from a damping ratio at chosen frequencies.
 !
 ! [[RayleighDamping_]] reads `alpha` and `beta` from one toml table.
-! It keeps them at the quadrature points of all elements in one field.
-! A kernel assembles `C` with them.
+! It is a child of [[MeshField_]]: the object itself is the field of
+! `alpha` and `beta` at the quadrature points of all elements. A kernel
+! assembles `C` with them.
 !
 ! The toml table looks as follows.
 !
@@ -88,13 +89,15 @@
 ! 1. `ImportFromToml(table, materialNames)` reads the table.
 !    `materialNames` is optional; without it only the default spec is
 !    allowed.
-! 2. In the pre-processing, `Initiate` builds the field and `Export`
-!    writes it to a hdf5 file. `Initiate` takes the quadrature points,
-!    or `fedof` and `geofedof` if the caller has no such field.
-! 3. In the simulation, `IMPORT` reads the field back. The toml file
-!    must be the one of the pre-processing. The class does not check
-!    this.
-! 4. `GetCoeff_` gives `alpha` and `beta` of an element.
+! 2. In the pre-processing, `Initiate` builds the field and the
+!    inherited `Export` writes it to a hdf5 file. `Initiate` takes the
+!    quadrature points, or `fedof` and `geofedof` if the caller has no
+!    such field.
+! 3. In the simulation, the inherited `IMPORT` reads the field back.
+!    The toml file must be the one of the pre-processing. The class
+!    does not check this.
+! 4. `GetCoeff_` gives `alpha` and `beta` of an element. The inherited
+!    `GetElementValue_` gives them as one block `[2, ncol]`.
 
 MODULE RayleighDamping_Class
 USE AbstractMesh_Class, ONLY: AbstractMesh_
@@ -104,7 +107,6 @@ USE FEDOF_Class, ONLY: FEDOF_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
-USE HDF5File_Class, ONLY: HDF5File_
 USE MeshField_Class, ONLY: MeshField_
 USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
@@ -150,17 +152,24 @@ END TYPE RayleighSpec_
 ! date: 2026-12-17
 ! summary: Rayleigh damping coefficients at the quadrature points
 !
-! `coeff` is a vector field on the quadrature points. Row 1 of an
-! element block holds `alpha` and row 2 holds `beta`. The two always
-! come together, so one field keeps both.
+! The object is a vector [[MeshField_]] on the quadrature points. Row 1
+! of an element block holds `alpha` and row 2 holds `beta`. The two
+! always come together, so one field keeps both. The components of the
+! type hold the input: the specs and the frequency band.
 !
 ! The block of an element has one of three shapes.
 !
 ! - `[2, 1]` if the spec of its solid does not vary in space.
 ! - `[2, nips]` if it varies. `nips` is the number of quadrature points.
 ! - Empty if the element has no damping.
+!
+! @note
+! Build the field only with `Initiate` of this class. The inherited
+! `Set`, `Add`, `Insert` and the `Initiate` of [[MeshField_]] do not
+! follow the specs.
+! @endnote
 
-TYPE :: RayleighDamping_
+TYPE, EXTENDS(MeshField_) :: RayleighDamping_
   PRIVATE
   LOGICAL(LGT) :: isDamped = math%no
   !! true if some solid has damping
@@ -176,32 +185,27 @@ TYPE :: RayleighDamping_
   !! true if `ImportFromToml` got the names of the solids
   TYPE(String), ALLOCATABLE :: matName(:)
   !! names of the solids; one entry "all solids" without names
-  TYPE(MeshField_) :: coeff
-  !! `alpha` (row 1) and `beta` (row 2), 1 or nips columns per element
 CONTAINS
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml => obj_ImportFromToml
   !! Read the Rayleigh damping table
-  PROCEDURE, PASS(obj) :: Initiate1 => obj_Initiate1
+  PROCEDURE, PASS(obj) :: Initiate8 => obj_Initiate8
   !! Build the field from the mesh and the quadrature points
-  PROCEDURE, PASS(obj) :: Initiate2 => obj_Initiate2
+  PROCEDURE, PASS(obj) :: Initiate9 => obj_Initiate9
   !! Build the field from `fedof` and `geofedof`
-  GENERIC, PUBLIC :: Initiate => Initiate1, Initiate2
-  !! Build the field of `alpha` and `beta`
+  GENERIC, PUBLIC :: Initiate => Initiate8, Initiate9
+  !! Build the field of `alpha` and `beta`, added to the parent generic
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-  !! Deallocate everything
+  !! Deallocate the input and the field (overrides the parent)
   FINAL :: obj_Final
   ! @GetMethods
   PROCEDURE, PASS(obj) :: GetCoeff_1 => obj_GetCoeff_1
-  !! `alpha` and `beta` of an element in a real array
-  PROCEDURE, PASS(obj) :: GetCoeff_2 => obj_GetCoeff_2
   !! `alpha` and `beta` of an element in two real arrays
-  PROCEDURE, PASS(obj) :: GetCoeff_3 => obj_GetCoeff_3
+  PROCEDURE, PASS(obj) :: GetCoeff_2 => obj_GetCoeff_2
   !! `alpha` and `beta` of an element as two scalar FE variables
-  PROCEDURE, PASS(obj) :: GetCoeff_4 => obj_GetCoeff_4
+  PROCEDURE, PASS(obj) :: GetCoeff_3 => obj_GetCoeff_3
   !! `alpha` and `beta` of an element as one vector FE variable
-  GENERIC, PUBLIC :: GetCoeff_ => GetCoeff_1, GetCoeff_2, GetCoeff_3, &
-    GetCoeff_4
+  GENERIC, PUBLIC :: GetCoeff_ => GetCoeff_1, GetCoeff_2, GetCoeff_3
   !! `alpha` and `beta` of an element, without allocation
   PROCEDURE, PUBLIC, PASS(obj) :: IsActive => obj_IsActive
   !! True if some solid has Rayleigh damping
@@ -212,11 +216,7 @@ CONTAINS
   !! True if a coefficient of some solid varies in space
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
-  !! Display the input of every solid
-  PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-  !! Write the field to a group of a hdf5 file
-  PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-  !! Read the field from a group of a hdf5 file
+  !! Display the input of every solid (overrides the parent)
 END TYPE RayleighDamping_
 
 !----------------------------------------------------------------------------
@@ -261,7 +261,7 @@ END TYPE RayleighDampingPointer_
 !
 ! - [test 1](|classes|RayleighDamping/examples/ImportFromToml_test_1.F90)
 !
-! See also: [[obj_Initiate1]]
+! See also: [[obj_Initiate8]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml(obj, table, materialNames)
@@ -282,7 +282,7 @@ END INTERFACE
 ! date: 2026-12-17
 ! summary: Build the field of alpha and beta from quadrature points
 !
-! Builds the field `coeff` on the quadrature points of `mesh`. The
+! Builds the field on the quadrature points of `mesh`. The
 ! material of medium `medium` in an element gives its solid. The spec
 ! of that solid gives the values.
 !
@@ -302,10 +302,10 @@ END INTERFACE
 !
 ! - [test 1](|classes|RayleighDamping/examples/Initiate_test_1.F90)
 !
-! See also: [[obj_Initiate2]], [[obj_ImportFromToml]], [[obj_GetCoeff_1]]
+! See also: [[obj_Initiate9]], [[obj_ImportFromToml]], [[obj_GetCoeff_1]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Initiate1(obj, mesh, medium, quadField)
+  MODULE SUBROUTINE obj_Initiate8(obj, mesh, medium, quadField)
     CLASS(RayleighDamping_), INTENT(INOUT) :: obj
     !! Rayleigh damping, after `ImportFromToml`
     CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
@@ -314,7 +314,7 @@ INTERFACE
     !! medium of the mesh with the solid material of every element
     TYPE(MeshField_), INTENT(INOUT) :: quadField
     !! coordinates of the quadrature points, used if `IsVarying`
-  END SUBROUTINE obj_Initiate1
+  END SUBROUTINE obj_Initiate8
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -325,7 +325,7 @@ END INTERFACE
 ! date: 2026-12-17
 ! summary: Build the field of alpha and beta from fedof and geofedof
 !
-! Builds the field `coeff` like [[obj_Initiate1]]. Use it when the
+! Builds the field like [[obj_Initiate8]]. Use it when the
 ! caller has no field of quadrature points. The mesh comes from
 ! `fedof`.
 !
@@ -339,10 +339,10 @@ END INTERFACE
 !
 ! - [test 2](|classes|RayleighDamping/examples/Initiate_test_2.F90)
 !
-! See also: [[obj_Initiate1]], [[InitiateQuadraturePoints]]
+! See also: [[obj_Initiate8]], [[InitiateQuadraturePoints]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Initiate2(obj, fedof, geofedof, medium)
+  MODULE SUBROUTINE obj_Initiate9(obj, fedof, geofedof, medium)
     CLASS(RayleighDamping_), INTENT(INOUT) :: obj
     !! Rayleigh damping, after `ImportFromToml`
     TYPE(FEDOF_), INTENT(INOUT) :: fedof
@@ -352,7 +352,7 @@ INTERFACE
     !! degrees of freedom of the geometry
     INTEGER(I4B), INTENT(IN) :: medium
     !! medium of the mesh with the solid material of every element
-  END SUBROUTINE obj_Initiate2
+  END SUBROUTINE obj_Initiate9
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -362,6 +362,10 @@ END INTERFACE
 !> author: Shion Shimizu
 ! date: 2026-12-17
 ! summary: Deallocate everything
+!
+! Releases the input of the class, the specs and the frequency band.
+! Then it calls `DEALLOCATE` of [[MeshField_]], which releases the
+! field. It overrides the method of the parent.
 !
 ! Examples
 !
@@ -445,45 +449,6 @@ END INTERFACE RayleighDampingDeallocate
 
 !> author: Shion Shimizu
 ! date: 2026-12-17
-! summary: alpha and beta of an element in a real array
-!
-! Copies the values of element `iel` into `ans`. `ans(1, 1:ncol)` is
-! `alpha` and `ans(2, 1:ncol)` is `beta`. `nrow` is always 2.
-!
-! - `ncol = 1` if the values are constant on the element.
-! - Otherwise `ncol` is the number of quadrature points of the element.
-! - An element without damping gives `ncol = 0`.
-!
-! `ans` needs 2 rows and at least `ncol` columns. The method does not
-! allocate.
-!
-! Examples
-!
-! - [test 1](|classes|RayleighDamping/examples/GetCoeff__test_1.F90)
-!
-! See also: [[obj_GetCoeff_2]], [[obj_GetCoeff_3]], [[obj_GetCoeff_4]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_GetCoeff_1(obj, iel, ans, nrow, ncol)
-    CLASS(RayleighDamping_), INTENT(IN) :: obj
-    !! Rayleigh damping, after `Initiate` or `IMPORT`
-    INTEGER(I4B), INTENT(IN) :: iel
-    !! local element number
-    REAL(DFP), INTENT(INOUT) :: ans(:, :)
-    !! `ans(1, :)` is alpha, `ans(2, :)` is beta
-    INTEGER(I4B), INTENT(OUT) :: nrow
-    !! number of rows that hold values, always 2
-    INTEGER(I4B), INTENT(OUT) :: ncol
-    !! number of columns that hold values
-  END SUBROUTINE obj_GetCoeff_1
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                     GetCoeff_@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2026-12-17
 ! summary: alpha and beta of an element in two real arrays
 !
 ! Copies the values of element `iel` into `alpha(1:tsize)` and
@@ -498,12 +463,13 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 2](|classes|RayleighDamping/examples/GetCoeff__test_2.F90)
+! - [test 1](|classes|RayleighDamping/examples/GetCoeff__test_1.F90)
 !
-! See also: [[obj_GetCoeff_1]], [[obj_GetCoeff_3]], [[obj_GetCoeff_4]]
+! See also: [[obj_GetCoeff_2]], [[obj_GetCoeff_3]],
+! [[AbstractMeshField_:GetElementValue_]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_GetCoeff_2(obj, iel, alpha, beta, tsize)
+  MODULE SUBROUTINE obj_GetCoeff_1(obj, iel, alpha, beta, tsize)
     CLASS(RayleighDamping_), INTENT(IN) :: obj
     !! Rayleigh damping, after `Initiate` or `IMPORT`
     INTEGER(I4B), INTENT(IN) :: iel
@@ -514,7 +480,7 @@ INTERFACE
     !! stiffness proportional coefficient, `beta(1:tsize)`
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! number of values per coefficient
-  END SUBROUTINE obj_GetCoeff_2
+  END SUBROUTINE obj_GetCoeff_1
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -544,12 +510,12 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 3](|classes|RayleighDamping/examples/GetCoeff__test_3.F90)
+! - [test 2](|classes|RayleighDamping/examples/GetCoeff__test_2.F90)
 !
-! See also: [[obj_GetCoeff_1]], [[obj_GetCoeff_2]], [[obj_GetCoeff_4]]
+! See also: [[obj_GetCoeff_1]], [[obj_GetCoeff_3]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_GetCoeff_3(obj, iel, alpha, beta)
+  MODULE SUBROUTINE obj_GetCoeff_2(obj, iel, alpha, beta)
     CLASS(RayleighDamping_), INTENT(IN) :: obj
     !! Rayleigh damping, after `Initiate` or `IMPORT`
     INTEGER(I4B), INTENT(IN) :: iel
@@ -558,7 +524,7 @@ INTERFACE
     !! mass proportional coefficient, scalar quadrature variable
     TYPE(FEVariable_), INTENT(INOUT) :: beta
     !! stiffness proportional coefficient, scalar quadrature variable
-  END SUBROUTINE obj_GetCoeff_3
+  END SUBROUTINE obj_GetCoeff_2
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -588,19 +554,19 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 4](|classes|RayleighDamping/examples/GetCoeff__test_4.F90)
+! - [test 3](|classes|RayleighDamping/examples/GetCoeff__test_3.F90)
 !
-! See also: [[obj_GetCoeff_1]], [[obj_GetCoeff_2]], [[obj_GetCoeff_3]]
+! See also: [[obj_GetCoeff_1]], [[obj_GetCoeff_2]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_GetCoeff_4(obj, iel, fevar)
+  MODULE SUBROUTINE obj_GetCoeff_3(obj, iel, fevar)
     CLASS(RayleighDamping_), INTENT(IN) :: obj
     !! Rayleigh damping, after `Initiate` or `IMPORT`
     INTEGER(I4B), INTENT(IN) :: iel
     !! local element number
     TYPE(FEVariable_), INTENT(INOUT) :: fevar
     !! `alpha` and `beta`, vector quadrature variable with 2 components
-  END SUBROUTINE obj_GetCoeff_4
+  END SUBROUTINE obj_GetCoeff_3
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -670,78 +636,18 @@ END INTERFACE
 !
 ! Shows whether damping is active and the frequency band of form 1.
 ! For each solid it shows its spec, the form and whether it varies in
-! space.
+! space. It overrides the method of the parent and does not print the
+! values of the field.
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(RayleighDamping_), INTENT(IN) :: obj
+    CLASS(RayleighDamping_), INTENT(INOUT) :: obj
     !! Rayleigh damping
     CHARACTER(*), INTENT(IN) :: msg
     !! title
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
     !! unit number, default is stdout
   END SUBROUTINE obj_Display
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                          Export@IOMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2026-12-17
-! summary: Write the field to a group of a hdf5 file
-!
-! Writes the field to the subgroup `coeff` of `group`.
-!
-! Examples
-!
-! - [test 1](|classes|RayleighDamping/examples/Export_test_1.F90)
-!
-! See also: [[obj_Import]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_Export(obj, hdf5, group)
-    CLASS(RayleighDamping_), INTENT(INOUT) :: obj
-    !! Rayleigh damping, after `Initiate`
-    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
-    !! opened hdf5 file
-    CHARACTER(*), INTENT(IN) :: group
-    !! group, for example `"/rayleighDamping/"`
-  END SUBROUTINE obj_Export
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                          IMPORT@IOMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2026-12-17
-! summary: Read the field from a group of a hdf5 file
-!
-! Reads the field that `Export` wrote to `group`.
-!
-! @note
-! The file must come from the same toml table and the same mesh. The
-! method does not check this.
-! @endnote
-!
-! Examples
-!
-! - [test 1](|classes|RayleighDamping/examples/Import_test_1.F90)
-!
-! See also: [[obj_Export]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_Import(obj, hdf5, group, mesh)
-    CLASS(RayleighDamping_), INTENT(INOUT) :: obj
-    !! Rayleigh damping, after `ImportFromToml`
-    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
-    !! opened hdf5 file
-    CHARACTER(*), INTENT(IN) :: group
-    !! group of `Export`
-    CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
-    !! mesh
-  END SUBROUTINE obj_Import
 END INTERFACE
 
 END MODULE RayleighDamping_Class

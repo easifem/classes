@@ -1,6 +1,6 @@
-! GetCoeff__test_3: alpha and beta as two scalar quadrature FE variables
-! - constant: one value, varType constant
-! - space: nips values in solid1, varType space; constant 0 in solid2
+! GetCoeff__test_3: alpha and beta as one vector quadrature FE variable
+! - constant: shape [2], varType constant
+! - space: shape [2, nips] in solid1, varType space; [0, 0] in solid2
 
 PROGRAM main
 USE AbstractMesh_Class, ONLY: AbstractMesh_
@@ -37,48 +37,49 @@ TYPE(MeshField_) :: quadField
 TYPE(RayleighDamping_) :: obj
 CLASS(AbstractMesh_), POINTER :: mesh
 INTEGER(I4B), ALLOCATABLE :: nips(:)
-TYPE(FEVariable_) :: alpha, beta
-INTEGER(I4B) :: iel, nrow, nc, nmax
+TYPE(FEVariable_) :: fevar
+INTEGER(I4B) :: iel, ip, nrow, nc, nmax
 REAL(DFP) :: xij(3, 16)
 LOGICAL(LGT) :: isok
 
 CALL Setup()
 nmax = MAXVAL(nips)
-CALL FEVariableInitiate(obj=alpha, s=[nmax], &
+CALL FEVariableInitiate(obj=fevar, s=[2, nmax], &
                         defineon=fevaropt%quadrature, &
-                        vartype=fevaropt%space, rank=fevaropt%scalar, &
-                        len=nmax)
-CALL FEVariableInitiate(obj=beta, s=[nmax], defineon=fevaropt%quadrature, &
-                        vartype=fevaropt%space, rank=fevaropt%scalar, &
-                        len=nmax)
+                        vartype=fevaropt%space, rank=fevaropt%vector, &
+                        len=2 * nmax)
 
 CALL ReadTable("constant", obj)
 CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
-CALL obj%GetCoeff_(iel=1, alpha=alpha, beta=beta)
-isok = alpha%varType .EQ. fevaropt%constant .AND. alpha%len .EQ. 1 .AND. &
-       ABS(alpha%val(1) - 0.4_DFP) .LT. tol .AND. &
-       beta%varType .EQ. fevaropt%constant .AND. ABS(beta%val(1)) .LT. tol
-CALL OK(isok, "constant: solid1 alpha = 0.4, beta = 0, varType constant")
+CALL obj%GetCoeff_(iel=2, fevar=fevar)
+isok = fevar%varType .EQ. fevaropt%constant .AND. fevar%len .EQ. 2 .AND. &
+       fevar%tshape .EQ. 1 .AND. fevar%s(1) .EQ. 2 .AND. &
+       ABS(fevar%val(1)) .LT. tol .AND. &
+       ABS(fevar%val(2) - 0.01_DFP) .LT. tol
+CALL OK(isok, "constant: solid2 [0, 0.01], shape [2]")
 
 CALL ReadTable("space", obj)
 CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
 isok = .TRUE.
 iel_loop: DO iel = 1, SIZE(nips)
-  CALL obj%GetCoeff_(iel=iel, alpha=alpha, beta=beta)
+  CALL obj%GetCoeff_(iel=iel, fevar=fevar)
   IF (MOD(iel, 2) .EQ. 0) THEN
-    isok = isok .AND. alpha%varType .EQ. fevaropt%constant .AND. &
-           alpha%len .EQ. 1 .AND. ABS(alpha%val(1)) .LT. tol .AND. &
-           ABS(beta%val(1)) .LT. tol
+    isok = isok .AND. fevar%varType .EQ. fevaropt%constant .AND. &
+           fevar%len .EQ. 2 .AND. ALL(ABS(fevar%val(1:2)) .LT. tol)
     CYCLE iel_loop
   END IF
   CALL quadField%GetSpaceVectorField_(globalElement=iel, ans=xij, &
                                       nrow=nrow, ncol=nc, islocal=math%yes)
-  isok = isok .AND. alpha%varType .EQ. fevaropt%space .AND. &
-         alpha%len .EQ. nc .AND. alpha%s(1) .EQ. nc .AND. &
-         ALL(ABS(alpha%val(1:nc) - (0.1_DFP + xij(1, 1:nc))) .LT. tol) &
-         .AND. beta%len .EQ. nc .AND. ALL(ABS(beta%val(1:nc)) .LT. tol)
+  isok = isok .AND. fevar%varType .EQ. fevaropt%space .AND. &
+         fevar%tshape .EQ. 2 .AND. fevar%s(1) .EQ. 2 .AND. &
+         fevar%s(2) .EQ. nc .AND. fevar%len .EQ. 2 * nc
+  DO ip = 1, nc
+    isok = isok .AND. &
+           ABS(fevar%val(2 * ip - 1) - (0.1_DFP + xij(1, ip))) .LT. tol &
+           .AND. ABS(fevar%val(2 * ip)) .LT. tol
+  END DO
 END DO iel_loop
-CALL OK(isok, "space: varType space in solid1, constant 0 in solid2")
+CALL OK(isok, "space: shape [2, nips] in solid1, [0, 0] in solid2")
 
 CONTAINS
 

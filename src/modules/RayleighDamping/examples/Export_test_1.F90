@@ -1,5 +1,5 @@
-! Export_test_1: Export writes the field to the subgroup coeff
-! - space: the group /rayleighDamping/coeff exists in the file
+! Export_test_1: the inherited Export writes the field to the group
+! - space: the values /rayleighDamping/RealR1/val exist in the file
 
 PROGRAM main
 USE AbstractMesh_Class, ONLY: AbstractMesh_
@@ -43,8 +43,8 @@ CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
 CALL hdf5%Initiate(filename="./Export_test_1.h5", mode="NEW")
 CALL hdf5%OPEN()
 CALL obj%Export(hdf5=hdf5, group="/rayleighDamping/")
-CALL OK(hdf5%PathExists("/rayleighDamping/coeff"), &
-        "the group /rayleighDamping/coeff exists")
+CALL OK(hdf5%PathExists("/rayleighDamping/RealR1/val"), &
+        "the values /rayleighDamping/RealR1/val exist")
 CALL hdf5%DEALLOCATE()
 
 CONTAINS
