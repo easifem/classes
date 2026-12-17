@@ -1162,6 +1162,10 @@ END INTERFACE
 ! Returns:
 !   `paletteScript` : CHARACTER(:), ALLOCATABLE - gnuplot palette lines
 !
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/GetColorPaletteScript_test_1.F90)
+!
 ! See also: [[GnuPlot_:surf1]], [[GnuPlot_:contour1]]
 
 INTERFACE
