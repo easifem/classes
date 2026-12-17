@@ -272,6 +272,34 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE Triangle_SetQuadratureType
 
 !----------------------------------------------------------------------------
+!                                               Tetrahedron_SetQuadratureType
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Tetrahedron_SetQuadratureType
+! internal variables
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Tetrahedron_SetQuadratureType()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+obj%isHomogeneous = .TRUE.
+obj%quadratureType(1:3) = quadratureType
+obj%quadratureType_char(1) = QuadraturePoint_ToChar(quadratureType, &
+                                                    isUpper=.TRUE.)
+obj%quadratureType_char(2) = obj%quadratureType_char(1)
+obj%quadratureType_char(3) = obj%quadratureType_char(1)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Tetrahedron_SetQuadratureType
+
+!----------------------------------------------------------------------------
 !                                                Quadrangle_SetQuadratureType
 !----------------------------------------------------------------------------
 
@@ -482,6 +510,32 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE Triangle_SetOrder
+
+!----------------------------------------------------------------------------
+!                                                        Tetrahedron_SetOrder
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Tetrahedron_SetOrder
+! internal variables
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Tetrahedron_SetOrder()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+obj%order = order
+obj%isHomogeneous = .TRUE.
+obj%isOrder = .TRUE.
+obj%isNips = .FALSE.
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Tetrahedron_SetOrder
 
 !----------------------------------------------------------------------------
 !                                                        Quadrangle_SetOrder

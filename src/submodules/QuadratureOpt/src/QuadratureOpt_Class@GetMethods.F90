@@ -19,8 +19,10 @@
 SUBMODULE(QuadratureOpt_Class) GetMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: TypeElemNameOpt
+USE Display_Method, ONLY: ToString
 USE LineInterpolationUtility, ONLY: QuadratureNumber_Line
 USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_
+USE MappingUtility, ONLY: BarycentricCoordTriangle_
 USE MappingUtility, ONLY: FromBiUnitLine2Segment_
 USE QuadrangleInterpolationUtility, ONLY: FacetConnectivity_Quadrangle
 USE QuadrangleInterpolationUtility, ONLY: QuadratureNumber_Quadrangle
@@ -29,6 +31,9 @@ USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
 USE ReferenceElement_Method, ONLY: RefCoord_
+USE TetrahedronInterpolationUtility, ONLY: FacetConnectivity_Tetrahedron
+USE TetrahedronInterpolationUtility, ONLY: QuadratureNumber_Tetrahedron
+USE TetrahedronInterpolationUtility, ONLY: QuadraturePoint_Tetrahedron_
 USE TriangleInterpolationUtility, ONLY: FacetConnectivity_Triangle
 USE TriangleInterpolationUtility, ONLY: QuadratureNumber_Triangle
 USE TriangleInterpolationUtility, ONLY: QuadraturePoint_Triangle_
@@ -372,6 +377,138 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE Triangle_GetFacetQuadraturePoints
+
+!----------------------------------------------------------------------------
+!                                            Tetrahedron_GetQuadraturePoints
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Tetrahedron_GetQuadraturePoints
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Tetrahedron_GetQuadraturePoints()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B), PARAMETER :: nsd = 3
+INTEGER(I4B) :: nrow, ncol
+REAL(DFP) :: xij(3, 8)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = .NOT. (obj%isOrder .AND. obj%isNips)
+CALL AssertError1(isok, myName, "Both isOrder and isNips are set.")
+
+isok = obj%xidim .EQ. nsd
+CALL AssertError1(isok, myName, &
+                  "obj%xidim should be 3, but it is "//ToString(obj%xidim))
+#endif
+
+xij = GetVertexCoord(obj, TypeElemNameOpt%tetrahedron)
+
+IF (obj%isOrder) THEN
+  ! The tensor product rule above degree 21 needs more columns
+  CALL Reallocate(quad%points, nsd + 1, &
+                  QuadratureNumber_Tetrahedron(order=obj%order(1), &
+                                         quadType=obj%quadratureType(1)))
+
+  CALL QuadraturePoint_Tetrahedron_( &
+    order=obj%order(1), quadType=obj%quadratureType(1), &
+    refTetrahedron=obj%refelemDomain, xij=xij(1:nsd, 1:4), &
+    ans=quad%points, nrow=nrow, ncol=ncol)
+ELSE
+  CALL Reallocate(quad%points, nsd + 1, obj%nips(1))
+
+  CALL QuadraturePoint_Tetrahedron_( &
+    nips=obj%nips(1:1), quadType=obj%quadratureType(1), &
+    refTetrahedron=obj%refelemDomain, xij=xij(1:nsd, 1:4), &
+    ans=quad%points, nrow=nrow, ncol=ncol)
+END IF
+
+quad%txi = nsd
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Tetrahedron_GetQuadraturePoints
+
+!----------------------------------------------------------------------------
+!                                       Tetrahedron_GetFacetQuadraturePoints
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Tetrahedron_GetFacetQuadraturePoints
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Tetrahedron_GetFacetQuadraturePoints()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B), PARAMETER :: nsd = 3
+INTEGER(I4B) :: nips(1), nrow, ncol, faceCon(3, 4), ii, jj
+REAL(DFP) :: xij(3, 8), faceXij(3, 3)
+REAL(DFP), ALLOCATABLE :: lambda(:, :)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = .NOT. (obj%isOrder .AND. obj%isNips)
+CALL AssertError1(isok, myName, "Both isOrder and isNips are set.")
+
+isok = obj%xidim .EQ. nsd
+CALL AssertError1(isok, myName, &
+                  "obj%xidim should be 3, but it is "//ToString(obj%xidim))
+
+isok = (localFaceNumber .GE. 1) .AND. (localFaceNumber .LE. 4)
+CALL AssertError1(isok, myName, &
+                  "localFaceNumber should be from 1 to 4, but it is "// &
+                  ToString(localFaceNumber))
+#endif
+
+nips(1) = obj%nips(1)
+IF (obj%isOrder) THEN
+  nips(1) = QuadratureNumber_Triangle(order=obj%order(1), &
+                                      quadType=obj%quadratureType(1))
+END IF
+
+! Points and weights on the reference triangle
+CALL Reallocate(facetQuad%points, 3, nips(1))
+CALL QuadraturePoint_Triangle_( &
+  nips=nips, quadType=obj%quadratureType(1), &
+  refTriangle=obj%refelemDomain, ans=facetQuad%points, nrow=nrow, &
+  ncol=ncol)
+facetQuad%txi = 2
+
+! Vertices of the face, in the order of the Lagrange basis
+xij = GetVertexCoord(obj, TypeElemNameOpt%tetrahedron)
+faceCon = FacetConnectivity_Tetrahedron(baseInterpol="LAGRANGE", &
+                                        baseContinuity="H1")
+faceXij = xij(1:nsd, faceCon(1:3, localFaceNumber))
+
+! Map the points with the barycentric coordinates of the triangle
+ALLOCATE (lambda(3, ncol))
+CALL BarycentricCoordTriangle_( &
+  xin=facetQuad%points(1:2, 1:ncol), refTriangle=obj%refelemDomain, &
+  ans=lambda)
+
+CALL Reallocate(quad%points, nsd + 1, ncol)
+DO jj = 1, ncol
+  DO ii = 1, nsd
+    quad%points(ii, jj) = DOT_PRODUCT(faceXij(ii, 1:3), lambda(1:3, jj))
+  END DO
+  quad%points(nsd + 1, jj) = facetQuad%points(3, jj)
+END DO
+quad%txi = nsd
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Tetrahedron_GetFacetQuadraturePoints
 
 !----------------------------------------------------------------------------
 !                                         Quadrangle_GetFacetQuadraturePoints

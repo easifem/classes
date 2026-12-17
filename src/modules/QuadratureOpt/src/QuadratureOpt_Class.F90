@@ -135,6 +135,9 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Quadrangle_GetQuadraturePoints
   !! Get quadrature points on quadrangle
 
+  PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_GetQuadraturePoints
+  !! Get quadrature points on tetrahedron
+
   PROCEDURE, PUBLIC, PASS(obj) :: Line_GetFacetQuadraturePoints
   !! Get quadrature points on line and local face of line
 
@@ -143,6 +146,9 @@ CONTAINS
 
   PROCEDURE, PUBLIC, PASS(obj) :: Quadrangle_GetFacetQuadraturePoints
   !! Get quadrature points on quadrangle and local facet of quadrangle
+
+  PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_GetFacetQuadraturePoints
+  !! Get quadrature points on tetrahedron and local facet of tetrahedron
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetTotalQuadraturePoints => obj_GetTotalQuadraturePoints
@@ -159,6 +165,8 @@ CONTAINS
   !! Set the quadrature type on triangle
   PROCEDURE, PUBLIC, PASS(obj) :: Quadrangle_SetQuadratureType
   !! Set the quadrature type on Quadrangle
+  PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_SetQuadratureType
+  !! Set the quadrature type on tetrahedron
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetOrder => obj_SetOrder
   !! Set the order of accuracy
@@ -169,6 +177,8 @@ CONTAINS
   !! Set the order of quadrature on triangle
   PROCEDURE, PUBLIC, PASS(obj) :: Quadrangle_SetOrder
   !! Set the order of quadrature on Quadrangle
+  PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_SetOrder
+  !! Set the order of quadrature on tetrahedron
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetNips => obj_SetNips
   !! Set the number of integration points
@@ -762,6 +772,52 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                Tetrahedron_GetQuadraturePoints@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Get the quadrature points on a tetrahedron
+!
+! Builds the quadrature points of a tetrahedron from the options in `obj`.
+!
+! 1. If `isOrder` is true, the rule integrates polynomials of degree
+!    `order(1)` exactly. Up to degree 21 it is the economical rule from the
+!    Solin tables, above it a tensor product rule.
+! 2. Otherwise, the number of points is `nips(1)`. It must be the size of
+!    one of the Solin rules.
+!
+! The tetrahedron vertices are the first four columns of `refelemCoord`.
+! If `refelemCoord` was never set, they are the vertices of the reference
+! tetrahedron `refelemDomain`.
+!
+! @note
+! `xidim` must be 3.
+! `isOrder` and `isNips` must not both be true.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Tetrahedron_GetQuadraturePoints_test_1.F90)
+! - [test 2](|classes|QuadratureOpt/examples/Tetrahedron_GetQuadraturePoints_test_2.F90)
+!   with `nips`
+!
+! See also: [[QuadratureOpt_:Triangle_GetQuadraturePoints]],
+! [[QuadratureOpt_:Tetrahedron_GetFacetQuadraturePoints]]
+
+INTERFACE
+  MODULE SUBROUTINE Tetrahedron_GetQuadraturePoints(obj, quad)
+    CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the quadrature options
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
+    !! the quadrature points.
+    !! Each column is one point.
+    !! Rows 1 to 3 are the coordinates and row 4 is the weight.
+  END SUBROUTINE Tetrahedron_GetQuadraturePoints
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                    Quadrangle_GetQuadraturePoint@GetMethods
 !----------------------------------------------------------------------------
 
@@ -909,6 +965,67 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! local edge number of the triangle, from 1 to 3
   END SUBROUTINE Triangle_GetFacetQuadraturePoints
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                              Tetrahedron_GetFacetQuadraturePoints@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Get the quadrature points on a face of a tetrahedron
+!
+! Builds the quadrature points on one triangular face of a tetrahedron.
+! It gives them twice: in the face coordinates and in the cell
+! coordinates.
+!
+! 1. If `isOrder` is true, the rule on the face integrates polynomials of
+!    degree `order(1)` exactly.
+! 2. Otherwise, the number of points is `nips(1)`. It must be the size of
+!    one of the triangle rules.
+! 3. The routine builds the points on the reference triangle
+!    `refelemDomain` in `facetQuad`.
+! 4. It maps them onto the face `localFaceNumber` of the tetrahedron.
+!    The result is in `quad`.
+!
+! The vertices of face `localFaceNumber` are the columns of
+! `FacetConnectivity_Tetrahedron` for the Lagrange basis:
+! `[1, 3, 2]`, `[1, 2, 4]`, `[1, 4, 3]` and `[2, 3, 4]`. The mesh numbers
+! the faces in the same way. Vertex `k` of the face is the image of
+! vertex `k` of the reference triangle.
+!
+! The weights in `quad` are the weights of the reference triangle, as in
+! `facetQuad`. They are not scaled by the area of the face.
+!
+! The tetrahedron vertices are the first four columns of `refelemCoord`.
+! If `refelemCoord` was never set, they follow from `refelemDomain`.
+!
+! @note
+! `xidim` must be 3.
+! `isOrder` and `isNips` must not both be true.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Tetrahedron_GetFacetQuadraturePoints_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Triangle_GetFacetQuadraturePoints]],
+! [[QuadratureOpt_:Tetrahedron_GetQuadraturePoints]]
+
+INTERFACE
+  MODULE SUBROUTINE Tetrahedron_GetFacetQuadraturePoints( &
+    obj, quad, facetQuad, localFaceNumber)
+    CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the quadrature options
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: quad, facetQuad
+    !! `quad` holds the points on the face in the cell coordinates.
+    !! Rows 1 to 3 are the coordinates and row 4 is the weight.
+    !! `facetQuad` holds the same points on the reference triangle.
+    !! Rows 1 and 2 are the coordinates and row 3 is the weight.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! local face number of the tetrahedron, from 1 to 4
+  END SUBROUTINE Tetrahedron_GetFacetQuadraturePoints
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1148,6 +1265,32 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                            Tetrahedron_SetOrder@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Set the order of accuracy on a tetrahedron
+!
+! Sets the order of accuracy to `order` in every direction.
+! It makes `isHomogeneous` and `isOrder` true and `isNips` false.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Tetrahedron_SetOrder_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetOrder]]
+
+INTERFACE
+  MODULE SUBROUTINE Tetrahedron_SetOrder(obj, order)
+    CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to change
+    INTEGER(I4B), INTENT(IN) :: order
+    !! order of accuracy
+  END SUBROUTINE Tetrahedron_SetOrder
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                              Quadrangle_SetOrder@SetMethods
 !----------------------------------------------------------------------------
 
@@ -1297,6 +1440,38 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: quadratureType
     !! quadrature type
   END SUBROUTINE Triangle_SetQuadratureType
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                    Tetrahedron_SetQuadratureType@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Set type of quadrature on tetrahedron
+!
+! Sets the quadrature type to `quadratureType` in every direction.
+! It also stores the matching upper-case name of the type.
+! It makes `isHomogeneous` true.
+!
+! @note
+! The tetrahedron rules of easifemBase do not use the quadrature type.
+! The type is stored for the other routines of `obj`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Tetrahedron_SetQuadratureType_test_1.F90)
+!
+! See also: [[QuadratureOpt_:SetQuadratureType]]
+
+INTERFACE
+  MODULE SUBROUTINE Tetrahedron_SetQuadratureType(obj, quadratureType)
+    CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to change
+    INTEGER(I4B), INTENT(IN) :: quadratureType
+    !! quadrature type
+  END SUBROUTINE Tetrahedron_SetQuadratureType
 END INTERFACE
 
 !----------------------------------------------------------------------------

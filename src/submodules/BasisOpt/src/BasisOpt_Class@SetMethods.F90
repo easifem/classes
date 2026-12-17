@@ -712,6 +712,28 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE Triangle_SetQuadratureOrder
 
 !----------------------------------------------------------------------------
+!                                              Tetrahedron_SetQuadratureOrder
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Tetrahedron_SetQuadratureOrder
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Tetrahedron_SetQuadratureOrder()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%quadOpt%Tetrahedron_SetOrder(order=order)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Tetrahedron_SetQuadratureOrder
+
+!----------------------------------------------------------------------------
 !                                               Quadrangle_SetQuadratureOrder
 !----------------------------------------------------------------------------
 
@@ -777,6 +799,28 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE Triangle_SetQuadratureType
+
+!----------------------------------------------------------------------------
+!                                               Tetrahedron_SetQuadratureType
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Tetrahedron_SetQuadratureType
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Tetrahedron_SetQuadratureType()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%quadOpt%Tetrahedron_SetQuadratureType(quadratureType=quadratureType)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Tetrahedron_SetQuadratureType
 
 !----------------------------------------------------------------------------
 !                                                Quadrangle_SetQuadratureType
