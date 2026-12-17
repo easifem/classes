@@ -235,9 +235,11 @@ CASE ("Y2")
   CALL obj%SetY2Lim(lims)
 CASE ("Z")
   CALL obj%SetZLim(lims)
+CASE ("CB")
+  CALL obj%SetCBLim(lims)
 CASE DEFAULT
   CALL e%RaiseWarning(modName//'::'//myName//' - '// &
-    & '[INTERNAL ERROR] :: unknown direction for label')
+    & '[INTERNAL ERROR] :: unknown direction for limits')
 END SELECT
 
 END PROCEDURE obj_SetAxisLim
@@ -308,6 +310,8 @@ CASE ("Y2")
   CALL obj%SetY2Scale(scaleChar, logBase)
 CASE ("Z")
   CALL obj%SetZScale(scaleChar, logBase)
+CASE ("CB")
+  CALL obj%SetCBScale(scaleChar, logBase)
 CASE DEFAULT
   CALL e%RaiseWarning(modName//'::'//myName//' - '// &
     & '[INTERNAL ERROR] :: unknown direction for plot scale')
@@ -400,7 +404,7 @@ END PROCEDURE obj_SetCBLabel
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetAxisLabel
-CHARACTER(*), PARAMETER :: myName = "obj_SetLabel"
+CHARACTER(*), PARAMETER :: myName = "obj_SetAxisLabel"
 
 SELECT CASE (UpperCase(direction))
 CASE ("X")
@@ -413,6 +417,8 @@ CASE ("Y2")
   CALL obj%SetY2Label(label, color, fontSize, fontName, rotate)
 CASE ("Z")
   CALL obj%SetZLabel(label, color, fontSize, fontName, rotate)
+CASE ("CB")
+  CALL obj%SetCBLabel(label, color, fontSize, fontName, rotate)
 CASE default
   CALL e%RaiseWarning(modName//'::'//myName//' - '// &
     & '[INTERNAL ERROR] :: unknown direction for label')
