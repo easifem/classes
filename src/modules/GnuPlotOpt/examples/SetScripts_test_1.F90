@@ -8,8 +8,8 @@
 ! - an empty string changes nothing,
 ! - `reset=.FALSE.` appends the new lines.
 !
-! The tests pass `reset` in every call: see the docblock of
-! SetScripts.
+! The tests pass `reset` in every call. `SetScripts_test_2.F90` tests the
+! calls without it.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

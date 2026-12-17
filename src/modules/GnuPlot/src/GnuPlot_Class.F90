@@ -1462,12 +1462,8 @@ END INTERFACE
 !
 ! If `reset` is `.TRUE.`, the new lines replace the stored lines.
 ! If `reset` is `.FALSE.`, the new lines go after the stored lines.
+! If `reset` is absent, it is `.TRUE.`.
 ! An empty `scriptStr` changes nothing.
-!
-! @note
-! The interface marks `reset` as `OPTIONAL`, but the routine always
-! reads it. Always pass it.
-! @endnote
 !
 ! Examples
 !
@@ -1483,6 +1479,7 @@ INTERFACE
     !! Gnuplot lines separated by `;`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: reset
     !! `.TRUE.` replaces the stored lines, `.FALSE.` appends
+    !! Default is `.TRUE.`
   END SUBROUTINE obj_SetScripts
 END INTERFACE
 

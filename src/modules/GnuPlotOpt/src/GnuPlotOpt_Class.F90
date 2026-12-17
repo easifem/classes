@@ -526,16 +526,13 @@ END INTERFACE
 !
 ! If `reset` is true, the new pieces replace the old scripts.
 ! If `reset` is false, the new pieces follow the old scripts.
+! If `reset` is absent, it is true, as in `SetOptions`.
 ! If `scriptStr` is empty, nothing changes.
-!
-! @warning
-! Always pass `reset`. The code reads it without checking that it is
-! present.
-! @endwarning
 !
 ! Examples
 !
 ! - [test 1](|classes|GnuPlotOpt/examples/SetScripts_test_1.F90)
+! - [test 2](|classes|GnuPlotOpt/examples/SetScripts_test_2.F90)
 !
 ! See also: [[GnuPlotOpt_:SetOptions]]
 
@@ -547,6 +544,7 @@ INTERFACE
     !! gnuplot commands, separated by semicolons
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: reset
     !! true replaces the old scripts, false appends to them
+    !! default is true
   END SUBROUTINE obj_SetScripts
 END INTERFACE
 
