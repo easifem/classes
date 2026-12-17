@@ -1155,20 +1155,12 @@ CHARACTER(*), PARAMETER :: myName = "obj_HouboltMethod()"
 LOGICAL(LGT) :: isok
 #endif
 
-CHARACTER(1) :: aform, forceEvaluation
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-! the form and the force evaluation option are not parameters of the
-! method, keep them
-aform = obj%FORM
-forceEvaluation = obj%forceEvaluation
-CALL obj%DEALLOCATE()
-obj%FORM = aform
-obj%forceEvaluation = forceEvaluation
+CALL ResetMethod(obj)
 
 obj%name = "HOUB"
 

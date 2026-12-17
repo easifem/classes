@@ -527,6 +527,8 @@ END INTERFACE
 ! - In the u-form it is the Newmark predictor of the displacement,
 !   `Un + h Vn + h^2 (1/2 - beta) An`. Here `h` is `theta dt` for
 !   collocation and `dt` for the other methods.
+!   Houbolt uses `Un + h Vn + h^2 An / 2`, which is the displacement for
+!   `A(n+1) = An`.
 ! - In the a-form it is the acceleration `An`.
 !
 ! @note
