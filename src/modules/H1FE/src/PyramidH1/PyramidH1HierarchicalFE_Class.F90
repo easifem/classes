@@ -61,8 +61,8 @@ CHARACTER(*), PARAMETER :: modName = "PyramidH1HierarchicalFE_Class"
 ! that are not implemented yet.
 !
 ! The pointer functions give the caller ownership of the new element.
-! The two `FiniteElementDeallocate` overloads for vectors are declared,
-! but they have no implementation yet.
+! The generic `FiniteElementDeallocate` frees a vector of elements or of
+! pointer wrappers.
 !
 TYPE, EXTENDS(PyramidH1FE_) :: PyramidH1HierarchicalFE_
 CONTAINS
@@ -186,13 +186,9 @@ END INTERFACE PyramidH1HierarchicalFEPointer
 ! date: 2024-06-24
 ! summary: Deallocate a vector of pyramid elements
 !
-! This `FiniteElementDeallocate` overload is declared for an allocatable
-! vector of `PyramidH1HierarchicalFE_`. The submodule has no implementation
-! for it yet.
-!
-! @warning
-! A call to this overload fails at link time.
-! @endwarning
+! This overload of `FiniteElementDeallocate` resets each element of `obj`
+! and then deallocates the vector. If `obj` is not allocated, nothing
+! happens.
 !
 ! Examples
 !
@@ -202,7 +198,7 @@ END INTERFACE PyramidH1HierarchicalFEPointer
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Vector(obj)
-    TYPE(PyramidH1HierarchicalFE_), ALLOCATABLE :: obj(:)
+    TYPE(PyramidH1HierarchicalFE_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! Allocatable finite element value vector to reset and deallocate.
   END SUBROUTINE Deallocate_Vector
 END INTERFACE FiniteElementDeallocate
@@ -215,13 +211,14 @@ END INTERFACE FiniteElementDeallocate
 ! date: 2023-09-09
 ! summary: Deallocate a vector of wrappers of pyramid element pointers
 !
-! This `FiniteElementDeallocate` overload is declared for a vector of
-! `PyramidH1HierarchicalFEPointer_`. The submodule has no implementation
-! for it yet.
+! This overload of `FiniteElementDeallocate` resets the target of each
+! associated pointer and nullifies the pointer. Then it deallocates the
+! vector. If `obj` is not allocated, nothing happens.
 !
-! @warning
-! A call to this overload fails at link time.
-! @endwarning
+! @note
+! The routine does not free the targets. Use the intrinsic `DEALLOCATE`
+! on them if you own them.
+! @endnote
 !
 ! Examples
 !
@@ -231,7 +228,8 @@ END INTERFACE FiniteElementDeallocate
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
-    TYPE(PyramidH1HierarchicalFEPointer_), ALLOCATABLE :: obj(:)
+    TYPE(PyramidH1HierarchicalFEPointer_), ALLOCATABLE, &
+      INTENT(INOUT) :: obj(:)
     !! Allocatable pointer-wrapper vector; target allocations are not freed.
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE FiniteElementDeallocate

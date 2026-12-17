@@ -199,13 +199,9 @@ END INTERFACE PyramidH1LagrangeFEPointer
 ! date: 2024-06-24
 ! summary: Deallocate a vector of pyramid Lagrange finite elements
 !
-! This overload of `FiniteElementDeallocate` is meant to reset each
-! element of `obj` and then deallocate `obj`.
-!
-! @warning
-! The procedure is declared but has no implementation in the submodule.
-! A call fails at link time.
-! @endwarning
+! This overload of `FiniteElementDeallocate` resets each element of `obj`
+! and then deallocates the vector. If `obj` is not allocated, nothing
+! happens.
 !
 ! Examples
 !
@@ -215,7 +211,7 @@ END INTERFACE PyramidH1LagrangeFEPointer
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Vector(obj)
-    TYPE(PyramidH1LagrangeFE_), ALLOCATABLE :: obj(:)
+    TYPE(PyramidH1LagrangeFE_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! Vector of finite elements to reset and deallocate.
   END SUBROUTINE Deallocate_Vector
 END INTERFACE FiniteElementDeallocate
@@ -228,13 +224,14 @@ END INTERFACE FiniteElementDeallocate
 ! date: 2023-09-09
 ! summary: Deallocate a vector of pyramid Lagrange element pointers
 !
-! This overload of `FiniteElementDeallocate` is meant to deallocate the
-! vector `obj` of pointer wrappers. It does not free the targets.
+! This overload of `FiniteElementDeallocate` resets the target of each
+! associated pointer and nullifies the pointer. Then it deallocates the
+! vector. If `obj` is not allocated, nothing happens.
 !
-! @warning
-! The procedure is declared but has no implementation in the submodule.
-! A call fails at link time.
-! @endwarning
+! @note
+! The routine does not free the targets. Use the intrinsic `DEALLOCATE`
+! on them if you own them.
+! @endnote
 !
 ! Examples
 !
@@ -244,7 +241,7 @@ END INTERFACE FiniteElementDeallocate
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
-    TYPE(PyramidH1LagrangeFEPointer_), ALLOCATABLE :: obj(:)
+    TYPE(PyramidH1LagrangeFEPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! Vector of pointer wrappers to deallocate. The targets stay allocated.
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE FiniteElementDeallocate

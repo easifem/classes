@@ -202,16 +202,11 @@ END INTERFACE PrismH1LagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Deallocate a vector of elements (not implemented)
+! summary: Reset and deallocate a vector of elements
 !
-! This overload is meant to reset and deallocate an allocatable vector
-! of `PrismH1LagrangeFE_` objects. It is declared as a generic overload
-! of `FiniteElementDeallocate`.
-!
-! @warning
-! The procedure has no implementation in the submodule. A call fails at
-! link time.
-! @endwarning
+! This overload of `FiniteElementDeallocate` resets each element of `obj`
+! and then deallocates the vector. If `obj` is not allocated, nothing
+! happens.
 !
 ! Examples
 !
@@ -221,7 +216,7 @@ END INTERFACE PrismH1LagrangeFEPointer
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Vector(obj)
-    TYPE(PrismH1LagrangeFE_), ALLOCATABLE :: obj(:)
+    TYPE(PrismH1LagrangeFE_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! Allocatable finite element value vector to reset and deallocate.
   END SUBROUTINE Deallocate_Vector
 END INTERFACE FiniteElementDeallocate
@@ -232,16 +227,16 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-09
-! summary: Deallocate a vector of pointer wrappers (not implemented)
+! summary: Deallocate a vector of pointer wrappers
 !
-! This overload is meant to release a vector of
-! `PrismH1LagrangeFEPointer_` wrappers. It is declared as a generic
-! overload of `FiniteElementDeallocate`.
+! This overload of `FiniteElementDeallocate` resets the target of each
+! associated pointer and nullifies the pointer. Then it deallocates the
+! vector. If `obj` is not allocated, nothing happens.
 !
-! @warning
-! The procedure has no implementation in the submodule. A call fails at
-! link time.
-! @endwarning
+! @note
+! The routine does not free the targets. Use the intrinsic `DEALLOCATE`
+! on them if you own them.
+! @endnote
 !
 ! Examples
 !
@@ -251,7 +246,7 @@ END INTERFACE FiniteElementDeallocate
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
-    TYPE(PrismH1LagrangeFEPointer_), ALLOCATABLE :: obj(:)
+    TYPE(PrismH1LagrangeFEPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! Allocatable pointer-wrapper vector; target allocations are not freed.
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE FiniteElementDeallocate

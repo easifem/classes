@@ -202,13 +202,9 @@ END INTERFACE HexahedronH1HierarchicalFEPointer
 ! date: 2024-06-24
 ! summary: Deallocates a vector of `HexahedronH1HierarchicalFE_` objects
 !
-! Should reset each element of `obj` and then deallocate the vector.
+! Resets each element of `obj` and then deallocates the vector.
+! If `obj` is not allocated, nothing happens.
 ! This is a specific procedure of the generic `FiniteElementDeallocate`.
-!
-! @warning
-! The submodule has no implementation of this procedure.
-! A call fails at link time.
-! @endwarning
 !
 ! Examples
 !
@@ -218,7 +214,7 @@ END INTERFACE HexahedronH1HierarchicalFEPointer
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Vector(obj)
-    TYPE(HexahedronH1HierarchicalFE_), ALLOCATABLE :: obj(:)
+    TYPE(HexahedronH1HierarchicalFE_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! Allocatable finite element value vector to reset and deallocate.
   END SUBROUTINE Deallocate_Vector
 END INTERFACE FiniteElementDeallocate
@@ -231,14 +227,15 @@ END INTERFACE FiniteElementDeallocate
 ! date: 2023-09-09
 ! summary: Deallocates a vector of `HexahedronH1HierarchicalFEPointer_`
 !
-! Should deallocate the vector `obj` of pointer wrappers.
-! It would not free the targets of the pointers.
+! Resets the target of each associated pointer, nullifies the pointer and
+! then deallocates the vector `obj`.
+! If `obj` is not allocated, nothing happens.
 ! This is a specific procedure of the generic `FiniteElementDeallocate`.
 !
-! @warning
-! The submodule has no implementation of this procedure.
-! A call fails at link time.
-! @endwarning
+! @note
+! The routine does not free the targets.
+! Use the intrinsic `DEALLOCATE` on them if you own them.
+! @endnote
 !
 ! Examples
 !
@@ -248,7 +245,8 @@ END INTERFACE FiniteElementDeallocate
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
-    TYPE(HexahedronH1HierarchicalFEPointer_), ALLOCATABLE :: obj(:)
+    TYPE(HexahedronH1HierarchicalFEPointer_), ALLOCATABLE, &
+      INTENT(INOUT) :: obj(:)
     !! Allocatable pointer-wrapper vector; target allocations are not freed.
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE FiniteElementDeallocate
