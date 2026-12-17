@@ -366,30 +366,6 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                  multiplot@MultiPlotMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date:   2024-09-22
-! summary:  Prepare the options for a multiplot.
-!
-! `dims` holds the number of rows and columns of the multiplot grid.
-!
-! @note
-! No submodule implements this routine, and `GnuPlotOpt_` does not
-! bind it.
-! @endnote
-
-INTERFACE
-  MODULE SUBROUTINE obj_multiplot(obj, dims)
-    CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
-    !! the options object
-    INTEGER(I4B), INTENT(IN) :: dims(2)
-    !! number of rows and columns
-  END SUBROUTINE obj_multiplot
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                     set_filename@SetMethods
 !----------------------------------------------------------------------------
 
