@@ -1,0 +1,14 @@
+# Input file for ImportFromToml_test_3 (SDAlgorithm2_).
+
+# no sub table, so gamma1 = 3/2; dt is given
+[houb]
+methodName = "Houbolt"
+dt = 0.1
+
+# lower case, a-form, evaluate, gamma1 from the sub table, no dt
+[houb2]
+methodName = "houbolt"
+form = "A"
+forceEvaluation = "evaluate"
+[houb2.houbolt]
+gamma1 = 0.5

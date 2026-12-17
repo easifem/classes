@@ -37,13 +37,13 @@ PUBLIC :: SDAlgorithm2Pointer_
 !
 ! The object holds the parameters of a single step method and the
 ! coefficients of one time step. The methods are Newmark-beta,
-! HHT-alpha, generalized-alpha and collocation. A kernel uses the
-! coefficients to assemble and solve one step of
+! HHT-alpha, generalized-alpha, collocation and Houbolt. A kernel uses
+! the coefficients to assemble and solve one step of
 ! $M \ddot{u} + C \dot{u} + K u = F$.
 !
 ! A method routine sets only the parameters. The routines are
-! `NewmarkBetaMethod`, `HHTAlphaMethod`, `GeneralizedAlphaMethod` and
-! `CollocationMethod`. `ImportFromToml` does the same.
+! `NewmarkBetaMethod`, `HHTAlphaMethod`, `GeneralizedAlphaMethod`,
+! `CollocationMethod` and `HouboltMethod`. `ImportFromToml` does the same.
 ! `Initiate(dt)` then computes the coefficients.
 ! They already contain the time step size `dt`.
 ! Call `Initiate` again whenever `dt` changes.
@@ -90,7 +90,8 @@ PUBLIC :: SDAlgorithm2Pointer_
 !
 ! Each method writes the balance at the force time
 ! `t_f` = tn + `forceTime` `dt`. The value of `forceTime` is 1 for Newmark
-! and 1-alphaF for HHT and generalized-alpha. It is `theta` for collocation.
+! and Houbolt, and 1-alphaF for HHT and generalized-alpha. It is `theta`
+! for collocation.
 ! The kernel gets the force of that balance in one of two ways.
 ! The choice is `forceEvaluation`:
 !
@@ -107,7 +108,7 @@ PUBLIC :: SDAlgorithm2Pointer_
 
 TYPE :: SDAlgorithm2_
   CHARACTER(4) :: name = "NEWM"
-  !! name of the method: NEWM, HHTA, GENA, COLL
+  !! name of the method: NEWM, HHTA, GENA, COLL, HOUB
   CHARACTER(1) :: FORM = "U"
   !! U: displacement is the unknown, A: acceleration is the unknown
   LOGICAL(LGT) :: isInit = math%no
@@ -199,6 +200,8 @@ CONTAINS
   !! Set the parameters of generalized-alpha method
   PROCEDURE, PUBLIC, PASS(obj) :: CollocationMethod => obj_CollocationMethod
   !! Set the parameters of collocation method
+  PROCEDURE, PUBLIC, PASS(obj) :: HouboltMethod => obj_HouboltMethod
+  !! Set the parameters of single-step Houbolt method
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Compute the coefficients for a time step size
   PROCEDURE, PUBLIC, PASS(obj) :: IsInitiated => obj_IsInitiated
@@ -509,8 +512,8 @@ END INTERFACE
 !    `acc` and `initialGuess`. It uses the stored parameters, the method
 !    name and the form.
 ! 2. It sets `forceTime` to `theta * (1 - alphaF)`. This is 1 for
-!    Newmark, `1-alphaF` for HHT and generalized-alpha, and `theta`
-!    for collocation.
+!    Newmark and Houbolt, `1-alphaF` for HHT and generalized-alpha, and
+!    `theta` for collocation.
 ! 3. It sets the force weights `rhs_f1` and `rhs_f2`. With
 !    interpolation, they are `1 - forceTime` and `forceTime`. With
 !    evaluation, they are 0 and 1.
@@ -524,6 +527,8 @@ END INTERFACE
 ! - In the u-form it is the Newmark predictor of the displacement,
 !   `Un + h Vn + h^2 (1/2 - beta) An`. Here `h` is `theta dt` for
 !   collocation and `dt` for the other methods.
+!   Houbolt uses `Un + h Vn + h^2 An / 2`, which is the displacement for
+!   `A(n+1) = An`.
 ! - In the a-form it is the acceleration `An`.
 !
 ! @note
@@ -790,15 +795,88 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Set the parameters of Houbolt method
+! summary: Set the parameters of single-step Houbolt method
 !
-! The routine is under development. It does not set any parameter.
-! In debug mode, it raises an error.
+! Selects the single-step Houbolt method of Chung and Hulbert (1994) and
+! stores its parameter `gamma1`.
+!
+! Without damping, the displacements satisfy the recurrence of the
+! classical Houbolt method, which uses `U(n-1)` and `U(n-2)`. The
+! single-step method uses only `Un`, `Vn` and `An`. So the kernel uses the
+! coefficients as for the other methods, and the method starts from `U0`,
+! `V0` and `A0`. `A0` must satisfy the balance at `t = 0`.
+!
+! With `h = dt` and `beta1 = (1/2 + gamma1)/2`, one step is:
+!
+! $$ M A_{n+1} - \frac{1}{2} M A_n
+!    + \frac{1 + \beta_1}{(2 \beta_1)^2} C V_{n+1}
+!    + \frac{\beta_1 - 1}{(2 \beta_1)^2} C V_n
+!    + \frac{1}{2 \beta_1} K U_{n+1}
+!    = \frac{1}{2 \beta_1} F_{n+1} $$
+! $$ U_{n+1} = U_n + h V_n
+!    + h^2 ((1/2 - \beta_1) A_n + \beta_1 A_{n+1}) $$
+! $$ V_{n+1} = V_n
+!    + h (\frac{1}{2} (1/2 - \gamma_1) A_n + \gamma_1 A_{n+1}) $$
+!
+! The method is second order accurate in the displacement and
+! unconditionally stable. It removes the high frequencies in about one
+! step.
+!
+! The parameter `gamma1` does not change the stability. It changes the
+! velocity and the acceleration:
+!
+! - `gamma1 = 3/2` (default) gives the smallest error of the velocity,
+!   which is second order accurate. The method is then the same as
+!   `GeneralizedAlphaMethod` with `rhoInf = 0`. The velocity can overshoot
+!   in the first steps if `dt` is large.
+! - `gamma1 = 1/2` avoids the overshoot of the velocity. The velocity is
+!   then only first order accurate.
+!
+! @note
+! The stored `An` converges to the acceleration divided by `beta1`, with
+! first order. So it is the acceleration only for `gamma1 = 3/2`. For
+! `gamma1 = 1/2` it is two times the acceleration.
+! @endnote
+!
+! The routine first resets the object to its defaults, but it keeps the
+! form and the force evaluation option. It stores `gamma1` in `gamma` and
+! `beta1` in `beta`. The coefficients are not computed here.
+!
+! @note
+! Call `Initiate(dt)` afterwards. Until then, `IsInitiated` returns
+! `.FALSE.`. In debug builds the routine checks `gamma1 > -1/2`.
+! @endnote
+!
+! With the default `gamma1`, `Initiate(dt)` gives these tangent
+! coefficients. In the u-form, `tanmat = (2/h^2, 3/(2 h), 1)`.
+! In the a-form, `tanmat = (2, 3 h/2, h^2)`.
+!
+! Reference: J. Chung and G. M. Hulbert, A family of single-step Houbolt
+! time integration algorithms for structural dynamics, Comput. Methods
+! Appl. Mech. Engrg. 118 (1994) 1-11.
+!
+! Changes:
+!   - 2026-12-17: Implemented and bound to the type; added gamma1 and
+!     FORM.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithm2/examples/HouboltMethod_test_1.F90)
+! - [test 3](|classes|SDAlgorithm2/examples/ImportFromToml_test_3.F90)
+!   import from toml
+!
+! See also: [[obj_Initiate]], [[obj_GeneralizedAlphaMethod]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_HouboltMethod(obj)
+  MODULE SUBROUTINE obj_HouboltMethod(obj, gamma1, FORM)
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
+    REAL(DFP), OPTIONAL, INTENT(IN) :: gamma1
+    !! coefficient of `dt A(n+1)` in `V(n+1)`, `gamma1 > -1/2`,
+    !! default is 3/2
+    CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
+    !! `"U"` or `"A"`, only the first letter is used; default is the
+    !! current form of `obj`, which is `"U"` for a new object
   END SUBROUTINE obj_HouboltMethod
 END INTERFACE
 
@@ -901,6 +979,7 @@ END INTERFACE
 ! - generalized-alpha ("GeneralizedAlpha"): `rhoInf`, `alphaM`, `alphaF`,
 !   `beta`, `gamma`
 ! - collocation ("Collocation"): `beta`, `gamma`, `theta`
+! - single-step Houbolt ("Houbolt"): `gamma1`
 !
 ! A missing parameter takes the default of the method routine.
 !
@@ -922,11 +1001,14 @@ END INTERFACE
 !     user defined coefficient tables. An unknown `methodName` is an
 !     error in debug mode.
 !   - 2026-11-12: Added generalized-alpha method.
+!   - 2026-12-17: Added single-step Houbolt method.
 !
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/ImportFromToml_test_1.F90)
 ! - [test 2](|classes|SDAlgorithm2/examples/ImportFromToml_test_2.F90)
+! - [test 3](|classes|SDAlgorithm2/examples/ImportFromToml_test_3.F90)
+!   Houbolt
 !
 ! See also: [[obj_Initiate]]
 

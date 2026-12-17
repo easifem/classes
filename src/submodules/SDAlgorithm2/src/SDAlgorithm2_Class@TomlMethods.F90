@@ -281,6 +281,54 @@ SUBROUTINE CollocationMethodImportFromToml(obj, table, astr, origin, stat)
 END SUBROUTINE CollocationMethodImportFromToml
 
 !----------------------------------------------------------------------------
+!                                                 HouboltMethodImportFromToml
+!----------------------------------------------------------------------------
+
+SUBROUTINE HouboltMethodImportFromToml(obj, table, astr, origin, stat)
+  CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
+  !! algorithm object
+  TYPE(toml_table), INTENT(INOUT) :: table
+  !! toml table of the algorithm
+  TYPE(String), INTENT(INOUT) :: astr
+  !! methodName, the name of the sub table
+  INTEGER(I4B), INTENT(INOUT) :: origin, stat
+  !! position and status of the toml reader
+
+  ! Internal variables
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "HouboltMethodImportFromToml()"
+#endif
+  TYPE(toml_table), POINTER :: node
+  REAL(DFP) :: gamma1
+  REAL(DFP), PARAMETER :: default_gamma1 = 1.5_DFP
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  node => NULL()
+  CALL toml_get(table, astr%chars(), node, origin=origin, &
+                requested=math%no, stat=stat)
+
+  gamma1 = default_gamma1
+
+  IF (ASSOCIATED(node)) THEN
+    CALL GetValue(table=node, key="gamma1", VALUE=gamma1, &
+                  default_value=default_gamma1, origin=origin, stat=stat)
+  END IF
+
+  CALL obj%HouboltMethod(gamma1=gamma1)
+
+  node => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE HouboltMethodImportFromToml
+
+!----------------------------------------------------------------------------
 !                                                              ImportFromToml
 !----------------------------------------------------------------------------
 
@@ -332,11 +380,16 @@ CASE ("COLL")
   CALL CollocationMethodImportFromToml(obj=obj, table=table, astr=astr, &
                                        origin=origin, stat=stat)
 
+CASE ("HOUB")
+  CALL HouboltMethodImportFromToml(obj=obj, table=table, astr=astr, &
+                                   origin=origin, stat=stat)
+
 CASE DEFAULT
 #ifdef DEBUG_VER
   CALL AssertError1(math%no, myName, &
                     'unknown methodName '//astr%chars()// &
-                    ', it should be NEWM, TRAP, HHTA, GENA or COLL')
+                    ', it should be NEWM, TRAP, HHTA, GENA, '// &
+                    'COLL or HOUB')
 #endif
 
 END SELECT
