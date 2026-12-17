@@ -198,8 +198,9 @@ MODULE PROCEDURE obj_GetTimeDOFValueFromSTFunction
 CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromSTFunction()"
 #endif
 
+INTEGER(I4B), PARAMETER :: maxArgs = 4
 INTEGER(I4B) :: ii, targs, tSpaceArgs
-REAL(DFP) :: args(4), xi
+REAL(DFP) :: args(maxArgs), xi
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -208,6 +209,17 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 targs = func%GetNumArgs()
 tSpaceArgs = MAX(targs - 1, math%zero_i)
+
+#ifdef DEBUG_VER
+CALL AssertError3(math%one_i, targs, myName, &
+                  "func needs at least one argument, the time. "// &
+                  "a=1, b=number of arguments")
+CALL AssertError3(targs, maxArgs, myName, &
+                  "func has too many arguments. "// &
+                  "a=number of arguments, b=maximum")
+CALL AssertError3(tSpaceArgs, SIZE(x), myName, &
+                  "x is too small. a=number of space arguments, b=SIZE(x)")
+#endif
 
 args = math%zero
 args(1:tSpaceArgs) = x(1:tSpaceArgs)
