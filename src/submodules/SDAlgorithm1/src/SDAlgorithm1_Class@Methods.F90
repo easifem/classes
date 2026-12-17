@@ -41,12 +41,17 @@ MODULE PROCEDURE obj_AlphaMethod
 CHARACTER(*), PARAMETER :: myName = "obj_AlphaMethod()"
 #endif
 
+CHARACTER(1) :: forceEvaluation
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! the force evaluation option is not a parameter of the method, keep it
+forceEvaluation = obj%forceEvaluation
 CALL obj%DEALLOCATE()
+obj%forceEvaluation = forceEvaluation
 
 obj%name = "ALPH"
 obj%alpha = Input(default=math%half, option=alpha)
