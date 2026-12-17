@@ -16,10 +16,16 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(GnuPlotOpt_Class) SetMethods
-USE String_Class, ONLY: StrJoin, Reallocate
-USE StringUtility, ONLY: UpperCase
 USE InputUtility, ONLY: Input
+USE String_Class, ONLY: Reallocate
+USE String_Class, ONLY: StrJoin
+USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "GnuPlotOpt_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -27,7 +33,21 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetFilename
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetFilename()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%filename = TRIM(name)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetFilename
 
 !----------------------------------------------------------------------------
@@ -35,7 +55,21 @@ END PROCEDURE obj_SetFilename
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetOutput
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetOutput()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%output = TRIM(name)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetOutput
 
 !----------------------------------------------------------------------------
@@ -43,16 +77,32 @@ END PROCEDURE obj_SetOutput
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetCommandline
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetCommandline()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 IF (LEN_TRIM(chars) .EQ. 0) THEN
   obj%commandline = ""
   obj%runAfterWrite = .FALSE.
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
   RETURN
 END IF
 
 obj%commandline = TRIM(chars)
 obj%runAfterWrite = .TRUE.
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetCommandline
 
 !----------------------------------------------------------------------------
@@ -62,6 +112,9 @@ END PROCEDURE obj_SetCommandline
 MODULE PROCEDURE obj_SetOptions
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetOptions()"
+#endif
+
+#ifdef DEBUG_VER
 LOGICAL(LGT) :: isok
 #endif
 TYPE(String) :: tmpStr
@@ -69,7 +122,18 @@ LOGICAL(LGT) :: reset0, overwrite0
 TYPE(string), ALLOCATABLE :: tmpTokens(:)
 INTEGER(I4B) :: tsize, ii, maxIndex, currentSize
 
-IF (optionStr%LEN() .EQ. 0) RETURN
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (optionStr%LEN() .EQ. 0) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 reset0 = Input(default=.TRUE., option=reset)
 overwrite0 = PRESENT(index)
@@ -116,6 +180,10 @@ ELSE
   END IF
 END IF
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetOptions
 
 !----------------------------------------------------------------------------
@@ -123,10 +191,25 @@ END PROCEDURE obj_SetOptions
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetScripts
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetScripts()"
+#endif
+
 TYPE(String) :: tmpStr
 LOGICAL(LGT) :: reset0
 
-IF (scriptStr%LEN() .EQ. 0) RETURN
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (scriptStr%LEN() .EQ. 0) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 reset0 = Input(default=.TRUE., option=reset)
 
@@ -139,6 +222,10 @@ ELSE
   CALL tmpStr%Split(tokens=obj%scripts, sep=";")
 END IF
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetScripts
 
 !----------------------------------------------------------------------------
@@ -146,6 +233,14 @@ END PROCEDURE obj_SetScripts
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetTerm
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetTerm()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 obj%useDefaultTerm = .FALSE.
 
@@ -155,6 +250,10 @@ obj%termFont = Input(default=defaultOpt%termFont, option=termFont)
 obj%termFontSize = Input(default=defaultOpt%termFontSize, &
                          option=termFontSize)
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetTerm
 
 !----------------------------------------------------------------------------
@@ -162,9 +261,23 @@ END PROCEDURE obj_SetTerm
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetXLim
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetXLim()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%xaxis%tick%isConfigured = .TRUE.
 obj%xaxis%tick%hasLims = .TRUE.
 obj%xaxis%tick%lims = lims
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetXLim
 
 !----------------------------------------------------------------------------
@@ -172,9 +285,23 @@ END PROCEDURE obj_SetXLim
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetX2Lim
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetX2Lim()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%x2axis%tick%isConfigured = .TRUE.
 obj%x2axis%tick%hasLims = .TRUE.
 obj%x2axis%tick%lims = lims
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetX2Lim
 
 !----------------------------------------------------------------------------
@@ -182,9 +309,23 @@ END PROCEDURE obj_SetX2Lim
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetYLim
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetYLim()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%yaxis%tick%isConfigured = .TRUE.
 obj%yaxis%tick%hasLims = .TRUE.
 obj%yaxis%tick%lims = lims
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetYLim
 
 !----------------------------------------------------------------------------
@@ -192,9 +333,23 @@ END PROCEDURE obj_SetYLim
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetY2Lim
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetY2Lim()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%y2axis%tick%isConfigured = .TRUE.
 obj%y2axis%tick%hasLims = .TRUE.
 obj%y2axis%tick%lims = lims
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetY2Lim
 
 !----------------------------------------------------------------------------
@@ -202,9 +357,23 @@ END PROCEDURE obj_SetY2Lim
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetZLim
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetZLim()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%zaxis%tick%isConfigured = .TRUE.
 obj%zaxis%tick%hasLims = .TRUE.
 obj%zaxis%tick%lims = lims
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetZLim
 
 !----------------------------------------------------------------------------
@@ -212,9 +381,23 @@ END PROCEDURE obj_SetZLim
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetCBLim
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetCBLim()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%cbAxis%tick%isConfigured = .TRUE.
 obj%cbAxis%tick%hasLims = .TRUE.
 obj%cbAxis%tick%lims = lims
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetCBLim
 
 !----------------------------------------------------------------------------
@@ -222,7 +405,14 @@ END PROCEDURE obj_SetCBLim
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetAxisLim
-CHARACTER(*), PARAMETER :: myName = "obj_SetAxisLim"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetAxisLim()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 SELECT CASE (UpperCase(direction))
 CASE ("X")
@@ -238,10 +428,16 @@ CASE ("Z")
 CASE ("CB")
   CALL obj%SetCBLim(lims)
 CASE DEFAULT
+#ifdef DEBUG_VER
   CALL e%RaiseWarning(modName//'::'//myName//' - '// &
-    & '[INTERNAL ERROR] :: unknown direction for limits')
+                      '[INTERNAL ERROR] :: unknown direction for limits')
+#endif
 END SELECT
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetAxisLim
 
 !----------------------------------------------------------------------------
@@ -249,7 +445,21 @@ END PROCEDURE obj_SetAxisLim
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetXScale
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetXScale()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetPlotScale(obj%xaxis%tick, scaleChar, logBase)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetXScale
 
 !----------------------------------------------------------------------------
@@ -257,7 +467,21 @@ END PROCEDURE obj_SetXScale
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetX2Scale
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetX2Scale()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetPlotScale(obj%x2axis%tick, scaleChar, logBase)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetX2Scale
 
 !----------------------------------------------------------------------------
@@ -265,7 +489,21 @@ END PROCEDURE obj_SetX2Scale
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetYScale
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetYScale()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetPlotScale(obj%yaxis%tick, scaleChar, logBase)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetYScale
 
 !----------------------------------------------------------------------------
@@ -273,7 +511,21 @@ END PROCEDURE obj_SetYScale
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetY2Scale
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetY2Scale()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetPlotScale(obj%y2axis%tick, scaleChar, logBase)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetY2Scale
 
 !----------------------------------------------------------------------------
@@ -281,7 +533,21 @@ END PROCEDURE obj_SetY2Scale
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetZScale
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetZScale()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetPlotScale(obj%zaxis%tick, scaleChar, logBase)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetZScale
 
 !----------------------------------------------------------------------------
@@ -289,7 +555,21 @@ END PROCEDURE obj_SetZScale
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetCBScale
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetCBScale()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetPlotScale(obj%cbAxis%tick, scaleChar, logBase)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetCBScale
 
 !----------------------------------------------------------------------------
@@ -297,7 +577,14 @@ END PROCEDURE obj_SetCBScale
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetPlotScale
-CHARACTER(*), PARAMETER :: myName = "obj_SetPlotScale"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetPlotScale()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 SELECT CASE (UpperCase(direction))
 CASE ("X")
@@ -313,10 +600,16 @@ CASE ("Z")
 CASE ("CB")
   CALL obj%SetCBScale(scaleChar, logBase)
 CASE DEFAULT
+#ifdef DEBUG_VER
   CALL e%RaiseWarning(modName//'::'//myName//' - '// &
-    & '[INTERNAL ERROR] :: unknown direction for plot scale')
+                      '[INTERNAL ERROR] :: unknown direction for plot scale')
+#endif
 END SELECT
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetPlotScale
 
 !----------------------------------------------------------------------------
@@ -324,9 +617,17 @@ END PROCEDURE obj_SetPlotScale
 !----------------------------------------------------------------------------
 
 SUBROUTINE Help_SetPlotScale(obj, scaleChar, logBase)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_SetPlotScale()"
+#endif
   TYPE(GnuPlotTick_), INTENT(INOUT) :: obj
   CHARACTER(*), INTENT(IN) :: scaleChar
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: logBase
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
 
   SELECT CASE (UpperCase(scaleChar))
   CASE ("AUTO", "A")
@@ -337,9 +638,13 @@ SUBROUTINE Help_SetPlotScale(obj, scaleChar, logBase)
     obj%plotscale = 2_I4B
     obj%logBase = Input(default=10_I4B, option=logBase)
   CASE DEFAULT
-    obj%plotscale = 0_I4B ! no scale
+    obj%plotscale = 0_I4B  ! no scale
   END SELECT
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE Help_SetPlotScale
 
 !----------------------------------------------------------------------------
@@ -347,7 +652,21 @@ END SUBROUTINE Help_SetPlotScale
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetTitle
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetTitle()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetLabel(obj%title, title, color, fontSize, fontName, rotate)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetTitle
 
 !----------------------------------------------------------------------------
@@ -355,7 +674,21 @@ END PROCEDURE obj_SetTitle
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetXLabel
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetXLabel()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetLabel(obj%xaxis%label, label, color, fontSize, fontName, rotate)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetXLabel
 
 !----------------------------------------------------------------------------
@@ -363,7 +696,21 @@ END PROCEDURE obj_SetXLabel
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetX2Label
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetX2Label()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetLabel(obj%x2axis%label, label, color, fontSize, fontName, rotate)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetX2Label
 
 !----------------------------------------------------------------------------
@@ -371,7 +718,21 @@ END PROCEDURE obj_SetX2Label
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetYLabel
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetYLabel()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetLabel(obj%yaxis%label, label, color, fontSize, fontName, rotate)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetYLabel
 
 !----------------------------------------------------------------------------
@@ -379,7 +740,21 @@ END PROCEDURE obj_SetYLabel
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetY2Label
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetY2Label()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetLabel(obj%y2axis%label, label, color, fontSize, fontName, rotate)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetY2Label
 
 !----------------------------------------------------------------------------
@@ -387,7 +762,21 @@ END PROCEDURE obj_SetY2Label
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetZLabel
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetZLabel()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetLabel(obj%zaxis%label, label, color, fontSize, fontName, rotate)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetZLabel
 
 !----------------------------------------------------------------------------
@@ -395,8 +784,22 @@ END PROCEDURE obj_SetZLabel
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetCBLabel
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetCBLabel()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_SetLabel(obj%cbAxis%label, label, color, fontSize, &
                    fontName, rotate)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetCBLabel
 
 !----------------------------------------------------------------------------
@@ -404,7 +807,14 @@ END PROCEDURE obj_SetCBLabel
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetAxisLabel
-CHARACTER(*), PARAMETER :: myName = "obj_SetAxisLabel"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetAxisLabel()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 SELECT CASE (UpperCase(direction))
 CASE ("X")
@@ -419,11 +829,17 @@ CASE ("Z")
   CALL obj%SetZLabel(label, color, fontSize, fontName, rotate)
 CASE ("CB")
   CALL obj%SetCBLabel(label, color, fontSize, fontName, rotate)
-CASE default
+CASE DEFAULT
+#ifdef DEBUG_VER
   CALL e%RaiseWarning(modName//'::'//myName//' - '// &
-    & '[INTERNAL ERROR] :: unknown direction for label')
+                      '[INTERNAL ERROR] :: unknown direction for label')
+#endif
 END SELECT
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetAxisLabel
 
 !----------------------------------------------------------------------------
@@ -431,14 +847,28 @@ END PROCEDURE obj_SetAxisLabel
 !----------------------------------------------------------------------------
 
 SUBROUTINE Help_SetLabel(obj, label, color, fontSize, fontName, rotate)
-  TYPE(GnuPlotLabel_) :: obj
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_SetLabel()"
+#endif
+  TYPE(GnuPlotLabel_), INTENT(INOUT) :: obj
   CHARACTER(*), INTENT(IN) :: label
   CHARACTER(*), OPTIONAL, INTENT(IN) :: color
   CHARACTER(*), OPTIONAL, INTENT(IN) :: fontName
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: fontSize
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: rotate
 
-  IF (LEN_TRIM(label) .EQ. 0) RETURN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  IF (LEN_TRIM(label) .EQ. 0) THEN
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
+    RETURN
+  END IF
 
   obj%isConfigured = .TRUE.
   obj%text = TRIM(label)
@@ -457,6 +887,10 @@ SUBROUTINE Help_SetLabel(obj, label, color, fontSize, fontName, rotate)
 
   IF (PRESENT(rotate)) obj%rotate = rotate
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE Help_SetLabel
 
 !----------------------------------------------------------------------------
@@ -491,7 +925,21 @@ END PROCEDURE obj_Reset
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetUseDefaultPreset
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetUseDefaultPreset()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%useDefaultPreset = abool
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetUseDefaultPreset
 
 !----------------------------------------------------------------------------

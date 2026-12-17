@@ -17,23 +17,13 @@
 
 MODULE GnuPlotOpt_Class
 
-USE GlobalData, ONLY: DFP, I4B, LGT
-
-USE BaseMethod, ONLY: TOSTRING
-
-USE BaseType, ONLY: RealMatrixPointer_, RealVectorPointer_
-
 USE ExceptionHandler_Class, ONLY: e
-
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE String_Class, ONLY: String
-
-USE StringUtility, ONLY: LowerCase
-
-USE TxtFile_Class, ONLY: TxtFile_
-
 USE tomlf, ONLY: toml_table
-
-USE UserFunction_Class, ONLY: UserFunction_
+USE TxtFile_Class, ONLY: TxtFile_
 
 IMPLICIT NONE
 PRIVATE
@@ -45,7 +35,6 @@ PUBLIC :: GnuPlotAxis_
 PUBLIC :: GnuPlotTick_
 PUBLIC :: GnuPlotPlotOpts_
 
-CHARACTER(*), PARAMETER :: modName = 'GnuplotOpt_Class'
 INTEGER(I4B), PARAMETER :: NOT_INITIALIZED = -32000
 
 !----------------------------------------------------------------------------
@@ -104,10 +93,6 @@ TYPE :: GnuPlotTick_
   LOGICAL(LGT) :: hasLims = .FALSE.
   !! `.TRUE.` when `lims` holds a range, `.FALSE.` when it is undefined
   REAL(DFP) :: lims(2)
-  ! CHARACTER(:), ALLOCATABLE :: color
-  ! CHARACTER(:), ALLOCATABLE :: fontname
-  ! INTEGER(I4B) :: fontsize = NOT_INITIALIZED
-  ! INTEGER(I4B) :: rotate = NOT_INITIALIZED
 END TYPE GnuPlotTick_
 
 !----------------------------------------------------------------------------
@@ -207,7 +192,7 @@ TYPE :: GnuplotOpt_
 
   ! multiplot parameters
   LOGICAL(LGT) :: setMultiplot = .FALSE.
-  INTEGER(I4B) :: multiplotDims(2) ! row and col
+  INTEGER(I4B) :: multiplotDims(2)  ! row and col
   INTEGER :: multiplotIndex
 
   ! TODO: separate some configs
@@ -756,7 +741,8 @@ END INTERFACE
 ! The valid values are `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` and `"CB"`
 ! (the colorbar).
 !
-! With any other value, it raises a warning and changes nothing.
+! With any other value, it changes nothing. In debug mode, it also
+! raises a warning.
 !
 ! Changes:
 !   - 2026-12-17: `direction` is required (it was optional)
@@ -789,7 +775,7 @@ END INTERFACE
 ! date: 2025-12-22
 ! summary: Set the scale of the axis named by `direction`.
 !
-! Sets autoscale or a logarithmic scale onone axis.
+! Sets autoscale or a logarithmic scale on one axis.
 ! `direction` picks the axis. Case does not matter.
 ! The valid values are `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` and `"CB"`
 ! (the colorbar).
@@ -800,7 +786,8 @@ END INTERFACE
 ! - `"LOG"` or `"L"` gives the logarithmic scale.
 !
 ! With any other `scaleChar`, the axis has no scale.
-! With any other `direction`, it raises a warning and changes nothing.
+! With any other `direction`, it changes nothing. In debug mode, it
+! also raises a warning.
 !
 ! Examples
 !
@@ -831,7 +818,7 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Set the scale of the x axis.
 !
-! Sets autoscale or a logarithmic scale onthe x axis.
+! Sets autoscale or a logarithmic scale on the x axis.
 ! `scaleChar` picks the scale. Case does not matter.
 !
 ! - `"AUTO"` or `"A"` turns on autoscale.
@@ -865,7 +852,7 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Set the scale of the secondary x axis.
 !
-! Sets autoscale or a logarithmic scale onthe x2 axis.
+! Sets autoscale or a logarithmic scale on the x2 axis.
 ! `scaleChar` picks the scale. Case does not matter.
 !
 ! - `"AUTO"` or `"A"` turns on autoscale.
@@ -898,7 +885,7 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Set the scale of the y axis.
 !
-! Sets autoscale or a logarithmic scale onthe y axis.
+! Sets autoscale or a logarithmic scale on the y axis.
 ! `scaleChar` picks the scale. Case does not matter.
 !
 ! - `"AUTO"` or `"A"` turns on autoscale.
@@ -931,7 +918,7 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Set the scale of the secondary y axis.
 !
-! Sets autoscale or a logarithmic scale onthe y2 axis.
+! Sets autoscale or a logarithmic scale on the y2 axis.
 ! `scaleChar` picks the scale. Case does not matter.
 !
 ! - `"AUTO"` or `"A"` turns on autoscale.
@@ -964,7 +951,7 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Set the scale of the z axis.
 !
-! Sets autoscale or a logarithmic scale onthe z axis.
+! Sets autoscale or a logarithmic scale on the z axis.
 ! `scaleChar` picks the scale. Case does not matter.
 !
 ! - `"AUTO"` or `"A"` turns on autoscale.
@@ -997,7 +984,7 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Set the scale of the colorbar.
 !
-! Sets autoscale or a logarithmic scale onthe colorbar axis.
+! Sets autoscale or a logarithmic scale on the colorbar axis.
 ! `scaleChar` picks the scale. Case does not matter.
 !
 ! - `"AUTO"` or `"A"` turns on autoscale.
@@ -1316,7 +1303,8 @@ END INTERFACE
 ! The `direction` is `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` or `"CB"` (the
 ! colorbar).
 ! The case of `direction` does not matter.
-! Any other value raises a warning and changes nothing.
+! Any other value changes nothing. In debug mode, it also raises a
+! warning.
 !
 ! Changes:
 !   - 2025-12-22

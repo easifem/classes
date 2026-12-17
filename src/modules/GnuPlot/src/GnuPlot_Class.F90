@@ -1742,7 +1742,8 @@ END INTERFACE
 ! The `direction` can be `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` or `"CB"`
 ! (the colorbar).
 ! The case does not matter.
-! For any other value, the routine raises a warning and sets nothing.
+! For any other value, the routine sets nothing. In debug mode, it also
+! raises a warning.
 !
 ! Changes:
 !   - 2026-12-17: `direction` is required (it was optional)
@@ -1777,7 +1778,8 @@ END INTERFACE
 ! The `direction` can be `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` or `"CB"`
 ! (the colorbar).
 ! The case does not matter.
-! For any other value, the routine raises a warning and sets nothing.
+! For any other value, the routine sets nothing. In debug mode, it also
+! raises a warning.
 ! The values of `scaleChar` and `logBase` have the same meaning as in
 ! [[GnuPlot_:SetXScale]].
 !
@@ -2266,7 +2268,8 @@ END INTERFACE
 ! It can also set the color, font name, font size and rotation.
 ! An option that you leave out keeps its current value.
 ! If `label` is empty, the routine does nothing.
-! If `direction` is not one of the listed values, it raises a warning.
+! If `direction` is not one of the listed values, it does nothing. In
+! debug mode, it also raises a warning.
 !
 ! Changes:
 !   - 2025-12-22: Updated by Shion Shimizu

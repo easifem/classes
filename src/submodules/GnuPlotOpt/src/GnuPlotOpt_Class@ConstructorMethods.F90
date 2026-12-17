@@ -16,8 +16,14 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(GnuPlotOpt_Class) ConstructorMethods
-USE BaseMethod, ONLY: Display
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "GnuPlotOpt_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -52,6 +58,15 @@ END PROCEDURE obj_Initiate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Deallocate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Help_ResetPlotOpts(obj%plotOpts)
 CALL Help_ResetSplotOpts(obj%splotOpts)
 
@@ -89,6 +104,11 @@ obj%multiplotDims = 0
 obj%multiplotIndex = 0
 
 obj%useDefaultPreset = .TRUE.
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------
@@ -97,8 +117,22 @@ END PROCEDURE obj_Deallocate
 
 ! INTENT(OUT) frees the memory and sets the defaults of the type
 SUBROUTINE Help_ResetPlotOpts(obj)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_ResetPlotOpts()"
+#endif
   TYPE(GnuPlotPlotOpts_), INTENT(OUT) :: obj
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   obj%scaleData = .FALSE.
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE Help_ResetPlotOpts
 
 !----------------------------------------------------------------------------
@@ -107,8 +141,22 @@ END SUBROUTINE Help_ResetPlotOpts
 
 ! INTENT(OUT) frees the memory and sets the defaults of the type
 SUBROUTINE Help_ResetSplotOpts(obj)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_ResetSplotOpts()"
+#endif
   TYPE(GnuPlotSplotOpts_), INTENT(OUT) :: obj
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   obj%fill = .FALSE.
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE Help_ResetSplotOpts
 
 !----------------------------------------------------------------------------
@@ -117,8 +165,22 @@ END SUBROUTINE Help_ResetSplotOpts
 
 ! INTENT(OUT) frees the memory and sets the defaults of the type
 SUBROUTINE Help_ResetLabel(obj)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_ResetLabel()"
+#endif
   TYPE(GnuPlotLabel_), INTENT(OUT) :: obj
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   obj%isConfigured = .FALSE.
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE Help_ResetLabel
 
 !----------------------------------------------------------------------------
@@ -127,8 +189,22 @@ END SUBROUTINE Help_ResetLabel
 
 ! INTENT(OUT) frees the memory and sets the defaults of the type
 SUBROUTINE Help_ResetAxis(obj)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_ResetAxis()"
+#endif
   TYPE(GnuPlotAxis_), INTENT(OUT) :: obj
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   obj%label%isConfigured = .FALSE.
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE Help_ResetAxis
 
 !----------------------------------------------------------------------------
@@ -136,7 +212,21 @@ END SUBROUTINE Help_ResetAxis
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Finalize
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Finalize()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Finalize
 
 !----------------------------------------------------------------------------
@@ -202,11 +292,24 @@ END PROCEDURE obj_Display
 
 ! Writes one line: name, colon, value
 SUBROUTINE Help_DisplayLine(name, val, unitno)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_DisplayLine()"
+#endif
   CHARACTER(*), INTENT(IN) :: name
   CHARACTER(*), INTENT(IN) :: val
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   CALL Display(name//": "//val, unitno)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE Help_DisplayLine
 
 !----------------------------------------------------------------------------
@@ -215,16 +318,29 @@ END SUBROUTINE Help_DisplayLine
 
 ! Writes one line for each string
 SUBROUTINE Help_DisplayStrings(name, vals, unitno)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_DisplayStrings()"
+#endif
   CHARACTER(*), INTENT(IN) :: name
   TYPE(String), INTENT(IN) :: vals(:)
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
 
   INTEGER(I4B) :: ii
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   DO ii = 1, SIZE(vals)
     CALL Help_DisplayLine(name//"("//TOSTRING(ii)//")", &
                           vals(ii)%chars(), unitno)
   END DO
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE Help_DisplayStrings
 
 !----------------------------------------------------------------------------
@@ -233,14 +349,27 @@ END SUBROUTINE Help_DisplayStrings
 
 ! Writes the text of a label, if it is configured
 SUBROUTINE Help_DisplayLabel(name, label, unitno)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_DisplayLabel()"
+#endif
   CHARACTER(*), INTENT(IN) :: name
   TYPE(GnuPlotLabel_), INTENT(IN) :: label
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
 
   LOGICAL(LGT) :: isok
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   isok = label%isConfigured .AND. ALLOCATED(label%text)
   IF (isok) CALL Help_DisplayLine(name, label%text, unitno)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE Help_DisplayLabel
 
 !----------------------------------------------------------------------------
@@ -249,13 +378,27 @@ END SUBROUTINE Help_DisplayLabel
 
 ! Writes the label, scale and limits of an axis, if they are configured
 SUBROUTINE Help_DisplayAxis(name, axis, unitno)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_DisplayAxis()"
+#endif
   CHARACTER(*), INTENT(IN) :: name
   TYPE(GnuPlotAxis_), INTENT(IN) :: axis
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   CALL Help_DisplayLabel(name//" label", axis%label, unitno)
 
-  IF (.NOT. axis%tick%isConfigured) RETURN
+  IF (.NOT. axis%tick%isConfigured) THEN
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
+    RETURN
+  END IF
 
   SELECT CASE (axis%tick%plotscale)
   CASE (1)
@@ -273,6 +416,11 @@ SUBROUTINE Help_DisplayAxis(name, axis, unitno)
                           TOSTRING(axis%tick%lims(1))//", "// &
                           TOSTRING(axis%tick%lims(2)), unitno)
   END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE Help_DisplayAxis
 
 !----------------------------------------------------------------------------
