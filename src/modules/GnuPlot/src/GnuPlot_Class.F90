@@ -1354,7 +1354,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! Name of the TOML file to read from
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! If present, a debug build prints the table.
+    !! If true, a debug build prints the table. Default is `.FALSE.`.
     !! A release build ignores it.
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
