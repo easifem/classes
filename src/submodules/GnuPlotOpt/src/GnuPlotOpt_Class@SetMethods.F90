@@ -146,6 +146,7 @@ END PROCEDURE obj_SetTerm
 
 MODULE PROCEDURE obj_SetXLim
 obj%xaxis%tick%isConfigured = .TRUE.
+obj%xaxis%tick%hasLims = .TRUE.
 obj%xaxis%tick%lims = lims
 END PROCEDURE obj_SetXLim
 
@@ -155,6 +156,7 @@ END PROCEDURE obj_SetXLim
 
 MODULE PROCEDURE obj_SetX2Lim
 obj%x2axis%tick%isConfigured = .TRUE.
+obj%x2axis%tick%hasLims = .TRUE.
 obj%x2axis%tick%lims = lims
 END PROCEDURE obj_SetX2Lim
 
@@ -164,6 +166,7 @@ END PROCEDURE obj_SetX2Lim
 
 MODULE PROCEDURE obj_SetYLim
 obj%yaxis%tick%isConfigured = .TRUE.
+obj%yaxis%tick%hasLims = .TRUE.
 obj%yaxis%tick%lims = lims
 END PROCEDURE obj_SetYLim
 
@@ -173,6 +176,7 @@ END PROCEDURE obj_SetYLim
 
 MODULE PROCEDURE obj_SetY2Lim
 obj%y2axis%tick%isConfigured = .TRUE.
+obj%y2axis%tick%hasLims = .TRUE.
 obj%y2axis%tick%lims = lims
 END PROCEDURE obj_SetY2Lim
 
@@ -182,6 +186,7 @@ END PROCEDURE obj_SetY2Lim
 
 MODULE PROCEDURE obj_SetZLim
 obj%zaxis%tick%isConfigured = .TRUE.
+obj%zaxis%tick%hasLims = .TRUE.
 obj%zaxis%tick%lims = lims
 END PROCEDURE obj_SetZLim
 
@@ -191,6 +196,7 @@ END PROCEDURE obj_SetZLim
 
 MODULE PROCEDURE obj_SetCBLim
 obj%cbAxis%tick%isConfigured = .TRUE.
+obj%cbAxis%tick%hasLims = .TRUE.
 obj%cbAxis%tick%lims = lims
 END PROCEDURE obj_SetCBLim
 

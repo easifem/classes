@@ -100,6 +100,8 @@ TYPE :: GnuPlotTick_
   LOGICAL(LGT) :: isConfigured = .FALSE.
   INTEGER(I4B) :: plotscale = 0
   INTEGER(I4B) :: logBase = 10
+  LOGICAL(LGT) :: hasLims = .FALSE.
+  !! `.TRUE.` when `lims` holds a range, `.FALSE.` when it is undefined
   REAL(DFP) :: lims(2)
   ! CHARACTER(:), ALLOCATABLE :: color
   ! CHARACTER(:), ALLOCATABLE :: fontname
@@ -591,7 +593,8 @@ END INTERFACE
 ! summary:  Set the limits of the x axis.
 !
 ! Sets the range of the x axis to `[lims(1), lims(2)]`.
-! It also marks the x axis as configured.
+! It also marks the x axis as configured and sets `hasLims` of its
+! tick to `.TRUE.`.
 !
 ! Changes:
 !   - 2025-12-22
@@ -620,7 +623,8 @@ END INTERFACE
 ! summary:  Set the limits of the secondary x axis.
 !
 ! Sets the range of the x2 axis to `[lims(1), lims(2)]`.
-! It also marks the x2 axis as configured.
+! It also marks the x2 axis as configured and sets `hasLims` of its
+! tick to `.TRUE.`.
 !
 ! Examples
 !
@@ -646,7 +650,8 @@ END INTERFACE
 ! summary:  Set the limits of the y axis.
 !
 ! Sets the range of the y axis to `[lims(1), lims(2)]`.
-! It also marks the y axis as configured.
+! It also marks the y axis as configured and sets `hasLims` of its
+! tick to `.TRUE.`.
 !
 ! Changes:
 !   - 2025-12-22
@@ -675,7 +680,8 @@ END INTERFACE
 ! summary:  Set the limits of the secondary y axis.
 !
 ! Sets the range of the y2 axis to `[lims(1), lims(2)]`.
-! It also marks the y2 axis as configured.
+! It also marks the y2 axis as configured and sets `hasLims` of its
+! tick to `.TRUE.`.
 !
 ! Examples
 !
@@ -701,7 +707,8 @@ END INTERFACE
 ! summary:  Set the limits of the z axis.
 !
 ! Sets the range of the z axis to `[lims(1), lims(2)]`.
-! It also marks the z axis as configured.
+! It also marks the z axis as configured and sets `hasLims` of its
+! tick to `.TRUE.`.
 !
 ! Changes:
 !   - 2025-12-22
@@ -730,7 +737,8 @@ END INTERFACE
 ! summary:  Set the limits of the colorbar.
 !
 ! Sets the range of the colorbar to `[lims(1), lims(2)]`.
-! It also marks the colorbar axis as configured.
+! It also marks the colorbar axis as configured and sets `hasLims` of
+! its tick to `.TRUE.`.
 !
 ! Examples
 !
@@ -842,6 +850,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlotOpt/examples/SetXScale_test_1.F90)
+! - [test 2](|classes|GnuPlotOpt/examples/SetXScale_test_2.F90)
 !
 ! See also: [[GnuPlotOpt_:SetPlotScale]]
 
@@ -1443,6 +1452,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 2](|classes|GnuPlotOpt/examples/ImportFromToml_test_2.F90)
+! - [test 3](|classes|GnuPlotOpt/examples/ImportFromToml_test_3.F90)
 !
 ! See also: [[GnuPlotOpt_:ImportFromToml2]]
 
