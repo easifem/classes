@@ -1027,7 +1027,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-aform = UpperCase(FORM(1:1))
+! the assignment cuts or pads the form to one character
+aform = FORM
+aform = UpperCase(aform)
 
 #ifdef DEBUG_VER
 isok = (aform .EQ. "U") .OR. (aform .EQ. "A")
@@ -1082,7 +1084,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-aopt = UpperCase(option(1:1))
+! the assignment cuts or pads the option to one character
+aopt = option
+aopt = UpperCase(aopt)
 
 #ifdef DEBUG_VER
 isok = (aopt .EQ. "I") .OR. (aopt .EQ. "E")

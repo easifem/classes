@@ -19,7 +19,7 @@
 SUBMODULE(SDAlgorithm2_Class) TomlMethods
 USE Display_Method, ONLY: Display
 USE GlobalData, ONLY: CHAR_LF
-USE GlobalData, ONLY: stdout
+USE InputUtility, ONLY: Input
 USE String_Class, ONLY: String
 USE StringUtility, ONLY: UpperCase
 USE tomlf, ONLY: toml_get => get_value
@@ -359,7 +359,8 @@ CALL AssertError1(found, myName, &
      &timeIntegration specifies the name of algorithm.')
 #endif
 
-obj%name = UpperCase(astr%slice(1, 4))
+! the assignment cuts or pads the name to four characters
+obj%name = UpperCase(astr%chars())
 
 SELECT CASE (obj%name)
 
@@ -448,10 +449,9 @@ CALL AssertError1(isok, myName, &
 CALL obj%ImportFromToml(table=node)
 
 #ifdef DEBUG_VER
-isok = PRESENT(printToml)
+isok = Input(default=math%no, option=printToml)
 IF (isok) THEN
-  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF, &
-               unitNo=stdout)
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
 END IF
 #endif
 

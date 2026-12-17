@@ -630,7 +630,7 @@ INTERFACE
     !! algorithm object
     CHARACTER(*), INTENT(IN) :: FORM
     !! `"U"` or `"A"`, only the first letter is used. In debug builds,
-    !! any other letter raises an error.
+    !! any other letter and an empty string raise an error.
   END SUBROUTINE obj_SetForm
 END INTERFACE
 
@@ -711,7 +711,8 @@ INTERFACE
     !! algorithm object
     CHARACTER(*), INTENT(IN) :: option
     !! `"interpolate"` or `"evaluate"`, only the first letter is used.
-    !! In debug builds, any other letter raises an error.
+    !! In debug builds, any other letter and an empty string raise an
+    !! error.
   END SUBROUTINE obj_SetForceEvaluation
 END INTERFACE
 
@@ -916,13 +917,17 @@ END INTERFACE
 ! The routine prints `msg`. Then it prints the parameters, the
 ! coefficients and their zero flags.
 !
+! Changes:
+!
+!   - 2026-12-17: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
-    CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
+    CLASS(SDAlgorithm2_), INTENT(IN) :: obj
     !! algorithm object
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed first
@@ -1002,6 +1007,7 @@ END INTERFACE
 !     error in debug mode.
 !   - 2026-11-12: Added generalized-alpha method.
 !   - 2026-12-17: Added single-step Houbolt method.
+!   - 2026-12-17: A `methodName` with fewer than four letters is safe.
 !
 ! Examples
 !
@@ -1009,6 +1015,8 @@ END INTERFACE
 ! - [test 2](|classes|SDAlgorithm2/examples/ImportFromToml_test_2.F90)
 ! - [test 3](|classes|SDAlgorithm2/examples/ImportFromToml_test_3.F90)
 !   Houbolt
+! - [test 5](|classes|SDAlgorithm2/examples/ImportFromToml_test_5.F90)
+!   short names
 !
 ! See also: [[obj_Initiate]]
 
@@ -1032,10 +1040,18 @@ END INTERFACE
 ! The routine reads the toml file and finds the table `tomlName`.
 ! It then passes that table to [[obj_ImportFromToml1]].
 !
+! In a debug build, the routine also prints the table if `printToml` is
+! true.
+!
+! Changes:
+!
+!   - 2026-12-17: `printToml = .FALSE.` prints nothing
+!
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/ImportFromToml_test_1.F90)
 ! - [test 2](|classes|SDAlgorithm2/examples/ImportFromToml_test_2.F90)
+! - [test 4](|classes|SDAlgorithm2/examples/ImportFromToml_test_4.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
@@ -1049,7 +1065,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file, used when afile is absent
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if present, print the table in debug mode
+    !! if true, print the table in debug mode; default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
