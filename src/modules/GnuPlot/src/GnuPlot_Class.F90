@@ -263,14 +263,18 @@ END INTERFACE
 ! - Otherwise, it closes the script file.
 !   If `obj%opts%pauseAfterDraw` is true, it first adds lines that wait
 !   for a key press and reload the script.
-!   If `obj%opts%runAfterWrite` is true, it then runs gnuplot on the
-!   script.
+!   If `obj%opts%runAfterWrite` is true, it then runs the command line
+!   `obj%opts%commandline` on the script. With `pauseAfterDraw`, it runs
+!   the default command without `--persist`.
+!
+! The routine does not change `obj%opts%commandline`.
 !
 ! After the routine closes the script, `obj%isInitiated` is `.FALSE.`.
 !
 ! @note
 ! Gnuplot runs here, not in the finalizer. Call this routine when the
-! plot is complete.
+! plot is complete. To end a plot without running gnuplot, first call
+! `SetCommandLine("")`.
 ! @endnote
 !
 ! Changes:
@@ -279,6 +283,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/Initiate_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/Deallocate_test_1.F90)
+!   with `pauseAfterDraw`
 !
 ! See also: [[GnuPlot_:Initiate]]
 

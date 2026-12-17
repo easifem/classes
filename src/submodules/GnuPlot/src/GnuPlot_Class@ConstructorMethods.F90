@@ -62,7 +62,8 @@ END PROCEDURE obj_Initiate
 
 ! TODO: fix mismatch of subroutine name
 MODULE PROCEDURE obj_Deallocate
-LOGICAL(LGT) :: finished
+LOGICAL(LGT) :: finished, isok
+CHARACTER(:), ALLOCATABLE :: commandline
 
 IF (.NOT. obj%isInitiated) RETURN
 
@@ -76,6 +77,8 @@ IF (obj%opts%setMultiplot) THEN
   IF (.NOT. finished) RETURN
 END IF
 
+commandline = obj%opts%commandline%chars()
+
 IF (obj%opts%pauseAfterDraw) THEN
   CALL obj%pltfile%WriteBlank()
   CALL obj%pltfile%WRITE("pause mouse keypress")
@@ -87,7 +90,11 @@ IF (obj%opts%pauseAfterDraw) THEN
   CALL obj%pltfile%WRITE("   replot")
   CALL obj%pltfile%WRITE("   load '"//obj%opts%filename//".plt'")
   CALL obj%pltfile%WRITE("  }")
-  obj%opts%commandline = "gnuplot "
+
+  ! The script waits for a key, so the default command does not need
+  ! --persist. With it, the window would stay open after the exit.
+  isok = commandline .EQ. defaultOpt%commandline
+  IF (isok) commandline = "gnuplot"
 END IF
 
 IF (obj%pltfile%IsOpen()) THEN
@@ -96,8 +103,8 @@ IF (obj%pltfile%IsOpen()) THEN
 END IF
 
 IF (obj%opts%runAfterWrite) THEN
-  CALL execute_command_line(obj%opts%commandline//" " &
-                            //obj%opts%filename//".plt")
+  CALL execute_command_line(commandline//" " &
+                            //obj%opts%filename%chars()//".plt")
 END IF
 
 obj%isInitiated = .FALSE.
