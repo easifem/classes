@@ -32,7 +32,6 @@ MODULE PROCEDURE obj_plot1
 CHARACTER(*), PARAMETER :: myName = "obj_plot1()"
 
 INTEGER :: ii, nplot
-CHARACTER(3) :: plottype
 LOGICAL(LGT) :: isok, doplot(4)
 
 #ifdef DEBUG_VER
@@ -40,7 +39,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-plottype = ''
 nplot = 0
 
 doplot = .FALSE.
@@ -127,7 +125,7 @@ END PROCEDURE obj_plot1
 MODULE PROCEDURE obj_plot2
 CHARACTER(*), PARAMETER :: myName = "obj_plot2"
 
-INTEGER :: nx, ny, ns, number_of_curves, ii, jj, ierr
+INTEGER :: nx, ny, ns, number_of_curves, ii, jj
 TYPE(String), ALLOCATABLE :: lspecs(:)
 
 nx = SIZE(xv)
@@ -190,7 +188,7 @@ END PROCEDURE obj_plot2
 MODULE PROCEDURE obj_plot3
 CHARACTER(*), PARAMETER :: myName = "obj_plot3"
 INTEGER(I4B) :: mx, nx, my, ny, ns, number_of_curves, &
-                ii, jj, ierr
+                ii, jj
 TYPE(String), ALLOCATABLE :: lspecs(:)
 
 mx = SIZE(xmat, dim=1)
@@ -251,7 +249,7 @@ CALL obj%DEALLOCATE()
 END PROCEDURE obj_plot3
 
 !----------------------------------------------------------------------------
-!                                                                    plot4
+!                                                                plotFunc1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_plotFunc1
@@ -318,7 +316,6 @@ END PROCEDURE obj_plotFunc2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_plotFunc3
-CHARACTER(*), PARAMETER :: myName = "obj_plotFunc3"
 INTEGER(I4B) :: np0, ii
 REAL(DFP), ALLOCATABLE :: x(:), y(:)
 REAL(DFP) :: args(2)
@@ -488,49 +485,9 @@ END FUNCTION Help_GetDataLim
 !
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Plot4
-CHARACTER(*), PARAMETER :: myName = "obj_plot4()"
-
-INTEGER(I4B) :: tsize_x, tsize_y
-INTEGER(I4B), PARAMETER :: maxplot = 4
-LOGICAL(LGT) :: isXVecs, isYVecs, isXMats, isYMats
-
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-  & '[WIP ERROR] :: This routine is under development')
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-isXVecs = ALLOCATED(obj%xVecs)
-isYVecs = ALLOCATED(obj%yVecs)
-
-IF (.NOT. isXVecs .OR. .NOT. isXVecs) THEN
-  CALL e%RaiseWarning(modName//'::'//myName//' - '// &
-    & '[WARNING] :: xVecs and yVecs pointers must be allocated'// &
-    " return with doing nothing")
-  RETURN
-END IF
-
-tsize_x = SIZE(obj%xVecs)
-tsize_y = SIZE(obj%yVecs)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-END PROCEDURE obj_Plot4
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
 MODULE PROCEDURE obj_AddPlot
 CHARACTER(*), PARAMETER :: myName = "obj_AddPlot()"
 
-CHARACTER(3) :: plottype
 LOGICAL(LGT) :: isok, append0
 CHARACTER(:), ALLOCATABLE :: dataFilePath, path
 TYPE(String) :: dataFileName0
@@ -543,8 +500,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 append0 = Input(default=.TRUE., option=append)
 
 dataFileName0 = Input(default="data", option=dataFileName)
-
-plottype = ''
 
 isok = SIZE(x) .EQ. SIZE(y)
 IF (.NOT. isok) THEN

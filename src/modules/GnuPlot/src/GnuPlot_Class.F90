@@ -17,7 +17,6 @@
 
 MODULE GnuPlot_Class
 USE BaseMethod, ONLY: TOSTRING
-USE BaseType, ONLY: RealMatrixPointer_, RealVectorPointer_
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP, I4B, LGT
 USE String_Class, ONLY: String
@@ -83,12 +82,6 @@ TYPE :: GnuPlot_
   INTEGER(I4B) :: addPlotCount = 0
   !! Number of curves added to the current plot so far
 
-  ! DATA pointer
-  TYPE(RealMatrixPointer_), ALLOCATABLE :: xMats(:), yMats(:), zMats(:)
-  !! Pointers to the matrix data of the x, y and z coordinates
-  TYPE(RealVectorPointer_), ALLOCATABLE :: xVecs(:), yVecs(:), zVecs(:)
-  !! Pointers to the vector data of the x, y and z coordinates
-
 CONTAINS
 
   !! @ConstructorMethods
@@ -103,11 +96,10 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: addPlot => obj_addPlot
   PROCEDURE, PUBLIC, PASS(obj) :: plot2 => obj_plot2
   PROCEDURE, PUBLIC, PASS(obj) :: plot3 => obj_plot3
-  PROCEDURE, PUBLIC, PASS(obj) :: plot4 => obj_plot4
   PROCEDURE, PUBLIC, PASS(obj) :: plotFunc1 => obj_plotFunc1
   PROCEDURE, PUBLIC, PASS(obj) :: plotFunc2 => obj_plotFunc2
   PROCEDURE, PUBLIC, PASS(obj) :: plotFunc3 => obj_plotFunc3
-  GENERIC, PUBLIC :: plot => plot1, plot2, plot3, plot4, &
+  GENERIC, PUBLIC :: plot => plot1, plot2, plot3, &
     plotFunc1, plotFunc2, plotFunc3
 
   PROCEDURE, PUBLIC, PASS(obj) :: plotData1 => obj_plotData1
@@ -132,9 +124,8 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: animationStart => obj_animationStart
   PROCEDURE, PUBLIC, PASS(obj) :: animationShow => obj_animationShow
 
-  ! @Get (private)
-  PROCEDURE, PASS(obj) :: SetPlotCommand => obj_SetPlotCommand
-  ! @Write
+  ! @UtilityMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: SetPlotCommand => obj_SetPlotCommand
   PROCEDURE, PUBLIC, PASS(obj) :: WritePlotSetup => obj_WritePlotSetup
   PROCEDURE, PUBLIC, PASS(obj) :: WriteDataBlock => obj_writeDataBlock_xy
 
@@ -307,6 +298,13 @@ END INTERFACE
 ! The finalizer is empty on purpose.
 ! Calling `DEALLOCATE` here would run gnuplot a second time.
 ! Call [[GnuPlot_:DEALLOCATE]] yourself to finish a plot.
+!
+! If the script file is still open when the object goes out of scope,
+! the finalizer of `obj%pltfile` closes it.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/Finalize_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Finalize(obj)
@@ -321,14 +319,22 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date:   2024-06-06
-! summary: Displays a message under the heading `#GNUPLOT CLASS`
+! summary: Displays the state and the settings of the object
 !
-! This routine prints the heading and then `msg`.
-! It does not print the contents of `obj`.
+! This routine prints `msg` and the heading `#GNUPLOT CLASS`. Then it
+! prints:
+!
+! - `isInitiated` and `addPlotCount`,
+! - whether the script file is open,
+! - the plot options; see [[GnuPlotOpt_:Display]].
+!
+! Changes:
+!   - 2026-12-17: prints the object (it printed only `msg`)
 !
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/Initiate_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
@@ -707,27 +713,6 @@ INTERFACE
     TYPE(String), INTENT(IN), OPTIONAL :: lspec
     !! Line specification of the curve, for example `"w lp"`
   END SUBROUTINE obj_plotFunc3
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                         plot4@PlotMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2025-12-28
-! summary: Plots the vectors stored in `obj%xVecs` and `obj%yVecs`
-!
-! This routine is under development. It raises an error when called.
-!
-! @note
-! Do not use this routine yet. Use [[GnuPlot_:plot1]] instead.
-! @endnote
-
-INTERFACE
-  MODULE SUBROUTINE obj_plot4(obj)
-    CLASS(GnuPlot_), INTENT(INOUT) :: obj
-    !! The `GnuPlot_` object
-  END SUBROUTINE obj_plot4
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1162,20 +1147,6 @@ INTERFACE
     !! y values of the points
   END SUBROUTINE obj_WriteDataBlock_xy
 END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                             reset_to_defaults@SetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:
-! summary:  reset to defaults
-
-! INTERFACE
-!   MODULE SUBROUTINE obj_Reset(obj)
-!     CLASS(GnuPlot_), INTENT(INOUT) :: obj
-!   END SUBROUTINE obj_Reset
-! END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                             GetColorPalette

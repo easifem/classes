@@ -82,6 +82,11 @@ CHARACTER(*), PARAMETER :: myName = "obj_SetPlotCommand()"
 TYPE(String) :: dataBlock0, lspec0, &
                 usingStatement, axesStatement
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 axesStatement = ""
 IF (PRESENT(axes)) CALL Help_GetAxesSetting(axes, axesStatement)
 
@@ -106,6 +111,11 @@ CASE DEFAULT
                            lspec0//axesStatement
 
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 
 END PROCEDURE obj_SetPlotCommand
 

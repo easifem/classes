@@ -51,7 +51,6 @@ END PROCEDURE obj_animationStart
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_animationShow
-CHARACTER(*), PARAMETER :: myName = "obj_animationShow"
 
 obj%opts%frameIndex = 0
 obj%opts%showAnimation = .FALSE.

@@ -116,8 +116,8 @@ END PROCEDURE obj_Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Finalize
-! WARN: This causes a repeatation of gnuplot execution
-! CALL obj%DEALLOCATE()
+! Empty on purpose: calling DEALLOCATE here would run gnuplot again.
+! The finalizer of pltfile closes the script file.
 END PROCEDURE obj_Finalize
 
 !----------------------------------------------------------------------------
@@ -125,7 +125,31 @@ END PROCEDURE obj_Finalize
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Display
-CALL Display("#GNUPLOT CLASS", msg, unitno)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Display()"
+#endif
+
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL Display("#GNUPLOT CLASS", msg//" ", unitno)
+
+CALL Display(obj%isInitiated, "isInitiated: ", unitno)
+CALL Display(obj%addPlotCount, "addPlotCount: ", unitno)
+
+isok = obj%pltfile%IsOpen()
+CALL Display(isok, "script file is open: ", unitno)
+
+CALL obj%opts%Display("opts:", unitno)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Display
 
 !----------------------------------------------------------------------------
