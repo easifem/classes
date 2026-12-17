@@ -76,8 +76,9 @@ TYPE :: GnuPlot_
   TYPE(GnuPlotOpt_) :: opts
   !! Plot options: file name, terminal, labels, limits and flags
 
-  TYPE(String) :: plotCommand(defaultOpt%maxNumberPlots)
-  !! The `plot` command text of each curve in the current plot
+  TYPE(String), ALLOCATABLE :: plotCommand(:)
+  !! The `plot` command text of each curve in the current plot.
+  !! `SetPlotCommand` allocates it and makes it larger when necessary.
 
   INTEGER(I4B) :: addPlotCount = 0
   !! Number of curves added to the current plot so far
@@ -1053,9 +1054,14 @@ END INTERFACE
 ! If `axes` is not one of the four values below, the routine raises a
 ! warning and leaves the `axes` part out.
 !
+! Changes:
+!   - 2026-12-17: the number of curves has no limit (it was 20)
+!
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/SetPlotCommand_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/SetPlotCommand_test_2.F90)
+!   with more than 20 curves
 !
 ! See also: [[GnuPlot_:WritePlotSetup]], [[GnuPlot_:WriteDataBlock]]
 
@@ -1066,7 +1072,7 @@ INTERFACE
     !! The `GnuPlot_` object
     INTEGER(I4B), INTENT(IN) :: order
     !! Index of the curve, starting from 1.
-    !! It must not exceed the size of `obj%plotCommand`.
+    !! If it exceeds the size of `obj%plotCommand`, the array grows.
     CHARACTER(*), INTENT(IN), OPTIONAL :: lspec
     !! Line specification of the curve, for example `"w l"`.
     !! Default is empty.

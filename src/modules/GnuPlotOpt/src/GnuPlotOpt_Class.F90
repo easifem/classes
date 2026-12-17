@@ -59,6 +59,7 @@ TYPE DefaultGnuplotOpt_
   INTEGER(I4B) :: termFontSize = 10
   INTEGER(I4B) :: numLevels = 10
   INTEGER(I4B) :: maxNumberPlots = 20
+  !! Smallest size of `plotCommand` in `GnuPlot_`, not a limit
   INTEGER(I4B) :: termSize(2) = [640, 480]
   CHARACTER(18) :: filename = "gnuplot_script"
   CHARACTER(11) :: dataStyle = "linespoints"
