@@ -150,7 +150,8 @@ SUBROUTINE ImportFileNameFromToml(obj, table)
   LOGICAL(LGT) :: isok
 
   CALL GetValue(table=table, key="filename", &
-                VALUE=obj%filename, default_value=defaultOpt%filename, &
+                VALUE=obj%filename, &
+                default_value=TRIM(defaultOpt%filename), &
                 origin=origin, stat=stat, isfound=isok)
 
 END SUBROUTINE ImportFileNameFromToml
@@ -371,7 +372,7 @@ SUBROUTINE ImportTermOptsFromToml(obj, table)
   obj%useDefaultTerm = .FALSE.
 
   CALL GetValue(table=node, key="termType", VALUE=obj%termType, &
-                default_value=defaultOpt%termType, origin=origin, &
+                default_value=TRIM(defaultOpt%termType), origin=origin, &
                 stat=stat, isfound=isok)
 
   CALL GetValue_(table=node, key="termSize", VALUE=obj%termSize, &

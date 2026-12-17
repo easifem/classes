@@ -1387,6 +1387,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlotOpt/examples/Reset_test_1.F90)
+! - [test 2](|classes|GnuPlotOpt/examples/Reset_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Reset(obj)

@@ -132,7 +132,7 @@ MODULE PROCEDURE obj_SetTerm
 
 obj%useDefaultTerm = .FALSE.
 
-obj%termType = Input(default=defaultOpt%termType, option=termType)
+obj%termType = Input(default=TRIM(defaultOpt%termType), option=termType)
 obj%termSize = Input(default=defaultOpt%termSize, option=termSize)
 obj%termFont = Input(default=defaultOpt%termFont, option=termFont)
 obj%termFontSize = Input(default=defaultOpt%termFontSize, &
@@ -444,7 +444,7 @@ MODULE PROCEDURE obj_Reset
 
 obj%useDefaultTerm = .TRUE.
 obj%useDefaultPreset = .TRUE.
-obj%filename = defaultOpt%filename
+obj%filename = TRIM(defaultOpt%filename)
 
 IF (ALLOCATED(obj%options)) DEALLOCATE (obj%options)
 IF (ALLOCATED(obj%scripts)) DEALLOCATE (obj%scripts)
