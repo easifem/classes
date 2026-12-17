@@ -519,6 +519,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 2](|classes|GnuPlot/examples/Plot_test_2.F90)
+! - [test 5](|classes|GnuPlot/examples/Plot_test_5.F90)
+!   without `lspec`
 !
 ! See also: [[GnuPlot_:plot1]], [[GnuPlot_:plot3]]
 
@@ -559,6 +561,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 3](|classes|GnuPlot/examples/Plot_test_3.F90)
+! - [test 5](|classes|GnuPlot/examples/Plot_test_5.F90)
+!   without `lspec`
 !
 ! See also: [[GnuPlot_:plot1]], [[GnuPlot_:plot2]]
 
