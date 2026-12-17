@@ -144,8 +144,136 @@ END PROCEDURE obj_Finalize
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Display
-CALL Display("GnuPlotOpt_Class", msg, unitno)
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Display()"
+#endif
+
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL Display("GnuPlotOpt_Class", msg//" ", unitno)
+
+CALL Display(obj%isInitiated, "isInitiated: ", unitno)
+CALL Help_DisplayLine("filename", obj%filename%chars(), unitno)
+CALL Help_DisplayLine("output", obj%output%chars(), unitno)
+CALL Help_DisplayLine("commandline", obj%commandline%chars(), unitno)
+CALL Display(obj%runAfterWrite, "runAfterWrite: ", unitno)
+CALL Display(obj%pauseAfterDraw, "pauseAfterDraw: ", unitno)
+CALL Display(obj%useDefaultPreset, "useDefaultPreset: ", unitno)
+
+CALL Display(obj%useDefaultTerm, "useDefaultTerm: ", unitno)
+isok = .NOT. obj%useDefaultTerm
+IF (isok) THEN
+  CALL Help_DisplayLine("termType", obj%termType%chars(), unitno)
+  CALL Help_DisplayLine("termSize", TOSTRING(obj%termSize(1))//", "// &
+                        TOSTRING(obj%termSize(2)), unitno)
+  CALL Help_DisplayLine("termFont", obj%termFont%chars(), unitno)
+  CALL Help_DisplayLine("termFontSize", TOSTRING(obj%termFontSize), &
+                        unitno)
+END IF
+
+isok = ALLOCATED(obj%options)
+IF (isok) CALL Help_DisplayStrings("options", obj%options, unitno)
+
+isok = ALLOCATED(obj%scripts)
+IF (isok) CALL Help_DisplayStrings("scripts", obj%scripts, unitno)
+
+CALL Help_DisplayLabel("title", obj%title, unitno)
+CALL Help_DisplayAxis("x", obj%xaxis, unitno)
+CALL Help_DisplayAxis("x2", obj%x2axis, unitno)
+CALL Help_DisplayAxis("y", obj%yaxis, unitno)
+CALL Help_DisplayAxis("y2", obj%y2axis, unitno)
+CALL Help_DisplayAxis("z", obj%zaxis, unitno)
+CALL Help_DisplayAxis("cb", obj%cbAxis, unitno)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Display
+
+!----------------------------------------------------------------------------
+!                                                            Help_DisplayLine
+!----------------------------------------------------------------------------
+
+! Writes one line: name, colon, value
+SUBROUTINE Help_DisplayLine(name, val, unitno)
+  CHARACTER(*), INTENT(IN) :: name
+  CHARACTER(*), INTENT(IN) :: val
+  INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+
+  CALL Display(name//": "//val, unitno)
+END SUBROUTINE Help_DisplayLine
+
+!----------------------------------------------------------------------------
+!                                                         Help_DisplayStrings
+!----------------------------------------------------------------------------
+
+! Writes one line for each string
+SUBROUTINE Help_DisplayStrings(name, vals, unitno)
+  CHARACTER(*), INTENT(IN) :: name
+  TYPE(String), INTENT(IN) :: vals(:)
+  INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+
+  INTEGER(I4B) :: ii
+
+  DO ii = 1, SIZE(vals)
+    CALL Help_DisplayLine(name//"("//TOSTRING(ii)//")", &
+                          vals(ii)%chars(), unitno)
+  END DO
+END SUBROUTINE Help_DisplayStrings
+
+!----------------------------------------------------------------------------
+!                                                           Help_DisplayLabel
+!----------------------------------------------------------------------------
+
+! Writes the text of a label, if it is configured
+SUBROUTINE Help_DisplayLabel(name, label, unitno)
+  CHARACTER(*), INTENT(IN) :: name
+  TYPE(GnuPlotLabel_), INTENT(IN) :: label
+  INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+
+  LOGICAL(LGT) :: isok
+
+  isok = label%isConfigured .AND. ALLOCATED(label%text)
+  IF (isok) CALL Help_DisplayLine(name, label%text, unitno)
+END SUBROUTINE Help_DisplayLabel
+
+!----------------------------------------------------------------------------
+!                                                            Help_DisplayAxis
+!----------------------------------------------------------------------------
+
+! Writes the label, scale and limits of an axis, if they are configured
+SUBROUTINE Help_DisplayAxis(name, axis, unitno)
+  CHARACTER(*), INTENT(IN) :: name
+  TYPE(GnuPlotAxis_), INTENT(IN) :: axis
+  INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+
+  CALL Help_DisplayLabel(name//" label", axis%label, unitno)
+
+  IF (.NOT. axis%tick%isConfigured) RETURN
+
+  SELECT CASE (axis%tick%plotscale)
+  CASE (1)
+    CALL Help_DisplayLine(name//" scale", "auto", unitno)
+  CASE (2)
+    CALL Help_DisplayLine(name//" scale", "log, base "// &
+                          TOSTRING(axis%tick%logBase), unitno)
+  CASE DEFAULT
+    CALL Help_DisplayLine(name//" scale", "linear", unitno)
+  END SELECT
+
+  ! lims is undefined when hasLims is false
+  IF (axis%tick%hasLims) THEN
+    CALL Help_DisplayLine(name//" limits", &
+                          TOSTRING(axis%tick%lims(1))//", "// &
+                          TOSTRING(axis%tick%lims(2)), unitno)
+  END IF
+END SUBROUTINE Help_DisplayAxis
 
 !----------------------------------------------------------------------------
 !
