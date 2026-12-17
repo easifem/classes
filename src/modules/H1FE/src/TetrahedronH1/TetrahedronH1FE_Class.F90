@@ -56,6 +56,7 @@ PUBLIC :: TetrahedronH1FEPointer_
 !
 ! - 2026-12-17: the quadrature and interpolation point bindings work;
 !   they were placeholders.
+! - 2026-12-17: add `FixOrientOfNptrs` and `SetOrientation`.
 !
 ! Examples
 !
@@ -82,6 +83,10 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetTotalInterpolationPoints => obj_GetTotalInterpolationPoints
   !! Get Total Interpolation Points.
+  PROCEDURE, PUBLIC, PASS(obj) :: FixOrientOfNptrs => obj_FixOrientOfNptrs
+  !! Reorders the node numbers according to the edge orientations.
+  PROCEDURE, PUBLIC, PASS(obj) :: SetOrientation => obj_SetOrientation
+  !! Stores the orientation of the cell, faces and edges.
 END TYPE TetrahedronH1FE_
 
 !----------------------------------------------------------------------------
@@ -354,6 +359,94 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda(:)
     !! Ultraspherical parameters by reference direction.
   END SUBROUTINE obj_GetInterpolationPoints
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    FixOrientOfNptrs@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Reorder connectivity according to edge orientations
+!
+! Reorders the node numbers in `nptrs` so that they follow the edge
+! orientations stored in the element.
+!
+! When the order is greater than two, each edge holds interior nodes.
+! The routine reverses the interior nodes of an edge when the
+! orientation of that edge is negative.
+!
+! The vertex, face and cell entries stay unchanged. Debug builds raise
+! an error if the order is above 3 and the face orientation is set,
+! because the face nodes are not reordered yet.
+!
+! @note
+! Call `SetOrientation` first to store the orientations.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_Orientation_test_1.F90)
+!
+! See also: [[TetrahedronH1FE_:SetOrientation]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_FixOrientOfNptrs(obj, nptrs, tsize)
+    CLASS(TetrahedronH1FE_), INTENT(INOUT) :: obj
+    !! Finite element object.
+    INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
+    !! Node numbers of the element, reordered on return.
+    !! Only the first `tsize` entries are used.
+    INTEGER(I4B), INTENT(IN) :: tsize
+    !! Number of active entries in `nptrs`.
+  END SUBROUTINE obj_FixOrientOfNptrs
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                      SetOrientation@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Set topology-specific orientation data
+!
+! Stores the orientation of the cell, the faces and the edges of the
+! element in its basis options.
+!
+! Each part is optional. The routine stores only the parts you pass.
+! `FixOrientOfNptrs` and the shape data routines later use these values.
+!
+! The check requested by `errCheck` applies to the cell, face and edge
+! data.
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_Orientation_test_1.F90)
+!
+! See also: [[TetrahedronH1FE_:FixOrientOfNptrs]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetOrientation( &
+    obj, cellOrient, faceOrient, edgeOrient, tCell, tFace, tEdge, errCheck)
+    CLASS(TetrahedronH1FE_), INTENT(INOUT) :: obj
+    !! Finite element object.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
+    !! Orientation data of the cell, first `tCell` entries are used.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
+    !! Orientation data of the faces, one column per face.
+    !! The first `tFace` columns are used.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrient(:)
+    !! Orientation data of the edges, first `tEdge` entries are used.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
+    !! Number of active entries in `cellOrient`.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
+    !! Number of active columns in `faceOrient`.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
+    !! Number of active entries in `edgeOrient`.
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
+    !! If true, the input is checked. The check is active in debug builds
+    !! only.
+  END SUBROUTINE obj_SetOrientation
 END INTERFACE
 
 !----------------------------------------------------------------------------

@@ -307,6 +307,9 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Triangle_FixOrientOfNptrs
   !! Orient triangle connectivity.
   !! It does nothing when `isBrokenSpace` is true.
+  PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_FixOrientOfNptrs
+  !! Orient tetrahedron connectivity.
+  !! It does nothing when `isBrokenSpace` is true.
 
   ! @GetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalFace => obj_GetTotalFace
@@ -1194,6 +1197,55 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: tsize
     !! Size of `nptrs`. Not used.
   END SUBROUTINE Triangle_FixOrientOfNptrs
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    FixOrientOfNptrs@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Fixes the orientation of tetrahedron connectivity
+!
+! Reverses the node numbers of each edge whose orientation is `-1`.
+! Edge `i` is reversed if `obj%edgeOrient(i)` is `-1`.
+!
+! The array `nptrs` holds 4 vertices, then the nodes inside each of the
+! six edges, then the nodes inside the faces and the cell. The edges are
+! 1-2, 1-3, 1-4, 2-3, 2-4 and 3-4. Each edge has one interior node less
+! than the order. Only these edge blocks change.
+! The order is `obj%order`. It is `obj%anisoOrder(1)` if the anisotropic
+! order is set.
+!
+! Nothing changes if the order is not greater than 2.
+! Nothing changes if the edge orientation is not active.
+!
+! @note
+! The routine does not reorder the nodes inside a face. A face has more
+! than one interior node from order 4 on. Debug builds raise an error if
+! the order is above 3 and the face orientation is active.
+! @endnote
+!
+! @note
+! In a broken space the edge orientation is never active, so `nptrs`
+! stays as it is.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Tetrahedron/Tetrahedron_FixOrientOfNptrs_test_1.F90)
+!
+! See also: [[obj_SetEdgeOrientation]], [[Triangle_FixOrientOfNptrs]]
+
+INTERFACE
+  MODULE SUBROUTINE Tetrahedron_FixOrientOfNptrs(obj, nptrs, tsize)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object.
+    INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
+    !! Node numbers of the element. The edge blocks are reversed in place.
+    INTEGER(I4B), INTENT(IN) :: tsize
+    !! Size of `nptrs`. Not used.
+  END SUBROUTINE Tetrahedron_FixOrientOfNptrs
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -4147,7 +4199,8 @@ END INTERFACE
 !
 ! @note
 ! The routine does not reorder the interior functions of a face. They
-! need a face permutation from order 4 on.
+! need a face permutation from order 4 on. Debug builds raise an error
+! if the order is above 3 and the face orientation is active.
 ! @endnote
 !
 ! @note

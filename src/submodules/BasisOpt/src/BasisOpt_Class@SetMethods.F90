@@ -991,6 +991,63 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE Triangle_FixOrientOfNptrs
 
 !----------------------------------------------------------------------------
+!                                               Tetrahedron_FixOrientOfNptrs
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Tetrahedron_FixOrientOfNptrs
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Tetrahedron_FixOrientOfNptrs()"
+#endif
+
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: n1, n2, order, iedge
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
+
+#ifdef DEBUG_VER
+isok = (order .LE. 3_I4B) .OR. (.NOT. obj%isFaceOrient)
+CALL AssertError1(isok, myName, &
+                  "WIP: face nodes are not reordered for order > 3")
+#endif
+
+isok = (order .GT. math%two_i) .AND. obj%isEdgeOrient
+
+IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseDebug(modName//'::'//myName//' - '// &
+                    'Nothing to do here.')
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+! Edges 1-2, 1-3, 1-4, 2-3, 2-4 and 3-4 follow the four vertices
+n2 = 4
+DO iedge = 1, 6
+  n1 = n2 + 1
+  n2 = n2 + order - 1
+  isok = obj%edgeOrient(iedge) .EQ. math%minus_one_i
+  IF (isok) THEN
+    CALL Reverse(ans=nptrs, n1=n1, n2=n2)
+  END IF
+END DO
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Tetrahedron_FixOrientOfNptrs
+
+!----------------------------------------------------------------------------
 !                                                        Line_FixOrientNptrs
 !----------------------------------------------------------------------------
 
