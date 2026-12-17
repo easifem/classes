@@ -198,6 +198,7 @@ SUBROUTINE ImportTickSettingsFromToml(obj, table)
   CALL GetValue_(table=table, key="lims", &
                  VALUE=obj%lims, tsize=tsize, &
                  origin=origin, stat=stat, isfound=isok)
+  IF (isok) obj%hasLims = .TRUE.
 
 CONTAINS
 

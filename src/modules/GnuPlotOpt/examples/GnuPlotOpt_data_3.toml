@@ -1,0 +1,8 @@
+[plot]
+filename = "ticks"
+
+[plot.x.tick]
+plotScale = "log"
+
+[plot.y.tick]
+lims = [1.0, 5.0]
