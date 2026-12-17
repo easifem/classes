@@ -576,6 +576,8 @@ END INTERFACE
 !   - 2026-12-08: The vertex-vertex terms were subtracted twice
 !     before the interior projection. Fixed, see
 !     easifem/classes#716.
+!   - 2026-12-17: The interior coefficients are now correct when
+!     `onlyFaceBubble` is false.
 !
 ! Examples
 !
@@ -583,6 +585,8 @@ END INTERFACE
 !   active row and column ranges
 ! - [test 2](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_SpaceTimeFacet_test_2.F90)
 !   a function in the discrete space is reproduced
+! - [test 3](|classes|H1FE/examples/Triangle/GetSTFacetDOFValueFromSTFunc_test_1.F90)
+!   `onlyFaceBubble` is false; all rows and columns are active
 !
 ! See also: [[AbstractFE_]]
 
@@ -666,11 +670,15 @@ END INTERFACE
 !   - 2026-12-08: The vertex-vertex terms were subtracted twice
 !     before the interior projection. Fixed, see
 !     easifem/classes#716.
+!   - 2026-12-17: The interior coefficients are now correct when
+!     `onlyFaceBubble` is false.
 !
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_SpaceTimeFacet_test_1.F90)
 !   active row and column ranges
+! - [test 2](|classes|H1FE/examples/Triangle/GetSTFacetDOFValueFromConstant_test_1.F90)
+!   all coefficients are 1 for both values of `onlyFaceBubble`
 !
 ! See also: [[AbstractFE_]]
 
