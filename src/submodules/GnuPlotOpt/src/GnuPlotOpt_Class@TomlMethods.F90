@@ -565,8 +565,8 @@ CALL AssertError1(isok, myname, &
 CALL obj%ImportFromToml(table=node)
 
 #ifdef DEBUG_VER
-IF (PRESENT(printToml)) THEN
-  CALL Display(toml_serialize(node), myname//" Domain toml config: "// &
+IF (Input(default=.FALSE., option=printToml)) THEN
+  CALL Display(toml_serialize(node), myname//" GnuPlotOpt toml config: "// &
                CHAR_LF, unitno=stdout)
 END IF
 #endif
