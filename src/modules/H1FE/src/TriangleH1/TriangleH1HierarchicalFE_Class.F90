@@ -335,9 +335,17 @@ END INTERFACE
 ! `GetLocalFacetElemShapeData` for the same facet and quadrature points.
 ! Use a linear geometry element for `geoElemsd` and `geoFacetElemsd`.
 !
+! The routine keeps the order of the facet functions, also on a reversed
+! facet. The local functions already contain the orientation.
+!
+! Changes:
+!   - 2026-12-17: It keeps the order of the functions on a reversed facet.
+!
 ! Examples
 !
-! - [test 1](|classes|H1FE/examples/Triangle/TriangleH1HierarchicalFE_Shapes_test_1.F90)
+! - [test 1](|classes|H1FE/examples/Triangle/GetGlobalFacetElemShapeData_test_1.F90)
+!   with a cubic element and a reversed facet
+! - [test 2](|classes|H1FE/examples/Triangle/TriangleH1HierarchicalFE_Shapes_test_1.F90)
 !
 ! See also: [[TriangleH1HierarchicalFE_:GetLocalFacetElemShapeData]],
 ! [[TriangleH1HierarchicalFE_:GetGlobalElemShapeData]]
@@ -379,7 +387,7 @@ END INTERFACE
 ! You can call it in two ways.
 !
 ! 1. Pass `order`. The routine uses this one order for the cell and for
-!    all facets, then computes the DOF count from it.
+!    all three facets. It then computes the DOF count from it.
 ! 2. Pass both `cellOrder` and `faceOrder`. The facets can then have
 !    different orders. The DOF count comes from the first cell order and
 !    from the orders of the first three facets.
@@ -397,6 +405,7 @@ END INTERFACE
 ! Changes:
 !
 ! - 2026-11-08: `cellOrder` and `faceOrder` take precedence over `order`.
+! - 2026-12-17: `order` sets three facet orders instead of four.
 !
 ! Examples
 !

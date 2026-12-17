@@ -100,7 +100,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_SetOrder()"
 #endif
 
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: cellOrder0(3), faceOrder0(3, 4), ii, jj, tdof
+INTEGER(I4B) :: cellOrder0(3), faceOrder0(3, 3), ii, jj, tdof
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -114,7 +114,7 @@ IF (isok) THEN
   cellOrder0 = order
   faceOrder0 = order
   CALL obj%opt%SetCellOrder(cellOrder=cellOrder0, tCell=3_I4B)
-  CALL obj%opt%SetFaceOrder(faceOrder=faceOrder0, tFace=4_I4B)
+  CALL obj%opt%SetFaceOrder(faceOrder=faceOrder0, tFace=3_I4B)
   tdof = GetHierarchicalDOF_Triangle( &
          order=order, pe1=order, pe2=order, pe3=order, opt="A")
   CALL obj%opt%SetTotalDOF(tdof=tdof)
@@ -220,7 +220,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%opt%TriangleH1LagFE_GetGlobalElemShapeData(elemsd=elemsd, xij=xij, &
+CALL obj%opt%TriangleH1HieFE_GetGlobalElemShapeData(elemsd=elemsd, xij=xij, &
                                                     geoelemsd=geoelemsd)
 
 #ifdef DEBUG_VER
@@ -243,7 +243,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%opt%TriangleH1LagFE_GetGlobalFacetElemShapeData( &
+CALL obj%opt%TriangleH1HieFE_GetGlobalFacetElemShapeData( &
   elemsd=elemsd, facetElemsd=facetElemsd, localFaceNumber=localFaceNumber, &
   geoElemsd=geoElemsd, geoFacetElemsd=geoFacetElemsd, xij=xij)
 
