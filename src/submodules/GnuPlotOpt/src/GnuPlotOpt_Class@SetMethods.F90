@@ -464,24 +464,26 @@ END SUBROUTINE Help_SetLabel
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Reset
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Reset()"
+#endif
 
-obj%useDefaultTerm = .TRUE.
-obj%useDefaultPreset = .TRUE.
-obj%filename = TRIM(defaultOpt%filename)
+LOGICAL(LGT) :: isInitiated
 
-IF (ALLOCATED(obj%options)) DEALLOCATE (obj%options)
-IF (ALLOCATED(obj%scripts)) DEALLOCATE (obj%scripts)
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
-obj%plotOpts%dataStyle = ""
+! Initiate sets all defaults, and also isInitiated
+isInitiated = obj%isInitiated
+CALL obj%Initiate()
+obj%isInitiated = isInitiated
 
-obj%pauseSeconds = 0.0_DFP
-obj%setMultiplot = .FALSE.
-obj%showAnimation = .FALSE.
-
-obj%commandline = defaultOpt%commandline
-obj%runAfterWrite = .TRUE.
-obj%pauseAfterDraw = .FALSE.
-
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Reset
 
 !----------------------------------------------------------------------------

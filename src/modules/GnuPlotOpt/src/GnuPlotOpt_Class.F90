@@ -1354,27 +1354,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-13
-! summary:  Reset the main options to their defaults.
+! summary:  Reset all options to their defaults.
 !
-! Restores these settings:
+! Every option gets the value that `Initiate` gives it, also the output
+! name, the title, the axes, the terminal, and the plot and splot
+! options. The routine deallocates `options` and `scripts`.
+! Only `obj%isInitiated` stays as it is.
 !
-! 1. `useDefaultTerm` and `useDefaultPreset` become `.TRUE.`.
-! 2. `filename` and `commandline` take their default values.
-! 3. The routine deallocates `options` and `scripts`.
-! 4. The plot data style becomes an empty string.
-! 5. `pauseSeconds` is 0, and `setMultiplot` and `showAnimation` are
-!    `.FALSE.`.
-! 6. `runAfterWrite` is `.TRUE.` and `pauseAfterDraw` is `.FALSE.`.
-!
-! @note
-! The routine does not touch the title, the axes or the terminal
-! settings.
-! @endnote
+! Changes:
+!   - 2026-12-17: resets all options (it kept the output, title, axes,
+!     terminal and splot options)
 !
 ! Examples
 !
 ! - [test 1](|classes|GnuPlotOpt/examples/Reset_test_1.F90)
 ! - [test 2](|classes|GnuPlotOpt/examples/Reset_test_2.F90)
+! - [test 3](|classes|GnuPlotOpt/examples/Reset_test_3.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Reset(obj)
