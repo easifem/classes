@@ -732,12 +732,22 @@ END INTERFACE
 ! It also writes the script to `filename.plt`.
 !
 ! If `xlim` or `ylim` is absent, the limit is the data range widened
-! by 10 percent on each side.
+! by 10 percent on each side. For constant data, it is the value
+! widened by 10 percent, or by 0.1 when the value is zero.
 !
-! @note
-! The routine replaces the file name, the output and the axis settings
-! of `obj%opts`. After the plot it resets `obj%opts` to its defaults.
-! @endnote
+! The terminal is `pngcairo`. If you called `SetTerm`, the routine keeps
+! your terminal size and font.
+!
+! The routine uses its own file name, output, terminal type, and x and y
+! axis settings for this plot only. After the plot, `obj%opts` has your
+! settings again.
+!
+! Changes:
+!   - 2026-12-17: keeps the settings of `obj%opts` (it reset them)
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/PlotData_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_plotData1(obj, filename, xdata, ydata, &

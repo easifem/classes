@@ -408,32 +408,45 @@ END SUBROUTINE Help_PlotCurve
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_plotData1
-
 CHARACTER(:), ALLOCATABLE :: xlabel0, ylabel0
-REAL(DFP) :: xlim0(2), ylim0(2), areal
-TYPE(String) :: astr
+REAL(DFP) :: xlim0(2), ylim0(2)
 
-CALL obj%opts%SetFilename(filename//'.plt')
+! settings of the user, restored after the plot
+CHARACTER(:), ALLOCATABLE :: oldFilename, oldOutput, oldTermType, &
+                             oldTermFont
+INTEGER(I4B) :: oldTermSize(2), oldTermFontSize
+LOGICAL(LGT) :: oldUseDefaultTerm
+TYPE(GnuPlotAxis_) :: oldXAxis, oldYAxis
 
-astr = 'set terminal pngcairo; set output "'//filename//'.png"'
-CALL obj%opts%SetOptions(astr)
+oldFilename = obj%opts%filename%chars()
+oldOutput = obj%opts%output%chars()
+oldUseDefaultTerm = obj%opts%useDefaultTerm
+oldTermType = obj%opts%termType%chars()
+oldTermFont = obj%opts%termFont%chars()
+oldTermSize = obj%opts%termSize
+oldTermFontSize = obj%opts%termFontSize
+oldXAxis = obj%opts%xaxis
+oldYAxis = obj%opts%yaxis
+
+! obj_Initiate adds .plt to the file name
+CALL obj%opts%SetFilename(filename)
+CALL obj%opts%SetOutput(filename//".png")
+IF (obj%opts%useDefaultTerm) THEN
+  CALL obj%opts%SetTerm(termType="pngcairo")
+ELSE
+  obj%opts%termType = "pngcairo"
+END IF
 
 IF (PRESENT(xlim)) THEN
   xlim0 = xlim
 ELSE
-  xlim0 = [MINVAL(xDATA(:)), MAXVAL(xDATA(:))]
-  areal = (xlim0(2) - xlim0(1))
-  xlim0(1) = xlim0(1) - 0.1_DFP * areal
-  xlim0(2) = xlim0(2) + 0.1_DFP * areal
+  xlim0 = Help_GetDataLim(xDATA)
 END IF
 
 IF (PRESENT(ylim)) THEN
   ylim0 = ylim
 ELSE
-  ylim0 = [MINVAL(yDATA(:)), MAXVAL(yDATA(:))]
-  areal = (ylim0(2) - ylim0(1))
-  ylim0(1) = ylim0(1) - 0.1_DFP * areal
-  ylim0(2) = ylim0(2) + 0.1_DFP * areal
+  ylim0 = Help_GetDataLim(yDATA)
 END IF
 
 xlabel0 = Input(default="x", option=xlabel)
@@ -444,9 +457,40 @@ CALL obj%opts%SetYlim(ylim0)
 CALL obj%opts%SetXLabel(xlabel0)
 CALL obj%opts%SetYLabel(ylabel0)
 CALL obj%plot(x1=xDATA(:), y1=yDATA(:), ls1="w l")
-CALL obj%opts%reset()
+
+obj%opts%filename = oldFilename
+obj%opts%output = oldOutput
+obj%opts%useDefaultTerm = oldUseDefaultTerm
+obj%opts%termType = oldTermType
+obj%opts%termFont = oldTermFont
+obj%opts%termSize = oldTermSize
+obj%opts%termFontSize = oldTermFontSize
+obj%opts%xaxis = oldXAxis
+obj%opts%yaxis = oldYAxis
 
 END PROCEDURE obj_plotData1
+
+!----------------------------------------------------------------------------
+!                                                             Help_GetDataLim
+!----------------------------------------------------------------------------
+
+! Range of the data, widened by 10 percent on each side. For constant
+! data the width is zero; then 10 percent of the value is used, or 0.1
+! when the value is zero.
+FUNCTION Help_GetDataLim(vals) RESULT(ans)
+  REAL(DFP), INTENT(IN) :: vals(:)
+  REAL(DFP) :: ans(2)
+
+  REAL(DFP) :: width
+
+  ans = [MINVAL(vals), MAXVAL(vals)]
+  width = ans(2) - ans(1)
+  IF (width .LE. 0.0_DFP) width = ABS(ans(1))
+  IF (width .LE. 0.0_DFP) width = 1.0_DFP
+  ans(1) = ans(1) - 0.1_DFP * width
+  ans(2) = ans(2) + 0.1_DFP * width
+
+END FUNCTION Help_GetDataLim
 
 !----------------------------------------------------------------------------
 !
