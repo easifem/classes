@@ -591,6 +591,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/PlotFunc_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/PlotFunc_test_2.F90)
+!   without `np`
 !
 ! See also: [[GnuPlot_:plotFunc2]], [[GnuPlot_:plot1]]
 
