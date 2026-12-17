@@ -2298,25 +2298,29 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-13
-! summary: Resets the main plot settings to their default values
+! summary: Resets all plot settings to their default values
 !
-! This routine restores these settings:
+! This routine resets every setting in `obj%opts`:
 !
-! 1. It selects the default terminal.
+! 1. It selects the default terminal and clears the output name.
 ! 2. It switches the default preset on.
 ! 3. It sets the script file name to `gnuplot_script`.
 ! 4. It sets the command line to `gnuplot --persist`. Gnuplot runs
 !    after the script file is complete.
 ! 5. It deletes the stored options and scripts.
-! 6. It clears the data style and the pause time.
-!    It switches multiplot and animation off.
+! 6. It removes the title, and the label, scale and limits of each axis.
+! 7. It resets the options of line, surface and contour plots.
+! 8. It clears the pause time, and switches multiplot and animation off.
 !
-! Other settings, such as titles, labels and axis limits, stay as
-! they are.
+! Changes:
+!   - 2026-12-17: resets all settings (it kept the output, title, axes
+!     and options of surface and contour plots)
 !
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/SetFilename_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/Reset_test_1.F90)
+!   with a new plot after `Reset`
 !
 ! See also: [[GnuPlot_:SetFilename]], [[GnuPlot_:SetCommandLine]]
 
