@@ -449,9 +449,9 @@ END INTERFACE
 ! Computes the DOF coefficients of the constant function one on one
 ! facet of the triangle, by an L2 projection.
 !
-! If `onlyFaceBubble` is true, the routine first subtracts the linear
-! interpolant of the two end points. It then returns only the interior
-! coefficients, so the end points get no coefficient.
+! If `onlyFaceBubble` is true, the routine first subtracts the part of
+! the function that the two vertex functions carry. It then returns only
+! the interior coefficients, so the end points get no coefficient.
 !
 ! If `onlyFaceBubble` is false, `ans` holds the coefficients of all
 ! facet basis functions.
@@ -750,9 +750,9 @@ END INTERFACE
 ! The routine calls the function with the arguments `(x, y, z, t)`. It
 ! sets the coordinates that the element does not use to zero.
 !
-! If `onlyFaceBubble` is true, the routine first subtracts the linear
-! interpolant of the two end points. It then returns only the interior
-! coefficients, so the end points get no coefficient.
+! If `onlyFaceBubble` is true, the routine first subtracts the part of
+! the function that the two vertex functions carry. It then returns only
+! the interior coefficients, so the end points get no coefficient.
 !
 ! If `onlyFaceBubble` is false, `ans` holds the coefficients of all
 ! facet basis functions.

@@ -9,8 +9,9 @@
 ! The element is two-dimensional, so z = 0 and u_k = k (2 + x).
 ! Tests 1 and 2: with onlyFaceBubble false, the facet DOFs reproduce u_k
 ! at the facet quadrature points.
-! Test 3: u_k is linear on the face, so with onlyFaceBubble true both
-! bubble DOFs are zero.
+! Test 3: with onlyFaceBubble true, the routine returns the two interior
+! DOFs. The vertex DOFs are 2 k at x = 0 and 3 k at x = 1. Together, the
+! vertex and interior DOFs reproduce u_k.
 
 PROGRAM main
 USE BaseType, ONLY: ElemShapeData_
@@ -94,9 +95,11 @@ BLOCK
   CALL OK(MaxError(1.0_DFP) .LT. tol, "no icompo: u_1 is reproduced")
 END BLOCK
 
-! Test 3: bubble DOFs of a function linear on the facet are zero
+! Test 3: the vertex values and the bubble DOFs reproduce u_12
 BLOCK
-  ans = 1.0_DFP
+  REAL(DFP) :: bubble(2)
+
+  ans = 0.0_DFP
   CALL obj%GetFacetDOFValue(elemsd=shapes, facetElemsd=facets, &
                             xij=xij, times=time, localFaceNumber=1_I4B, &
                             func=func, ans=ans, tsize=tsize, &
@@ -104,7 +107,12 @@ BLOCK
                             funcValue=samples, onlyFaceBubble=.TRUE., &
                             icompo=tcompo)
   CALL OK(tsize .EQ. 2_I4B, "icompo=12: bubble tsize = 2")
-  CALL OK(ALL(ABS(ans(1:2)) .LT. tol), "icompo=12: bubble DOFs are zero")
+
+  bubble = ans(1:2)
+  ans(1:2) = 12.0_DFP * [time, time + 1.0_DFP]
+  ans(3:4) = bubble
+  CALL OK(MaxError(12.0_DFP) .LT. tol, &
+          "icompo=12: bubble DOFs and vertex values reproduce u_12")
 END BLOCK
 
 CALL func%DEALLOCATE()
