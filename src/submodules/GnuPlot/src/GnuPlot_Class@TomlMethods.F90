@@ -17,15 +17,12 @@
 
 SUBMODULE(GnuPlot_Class) TomlMethods
 USE Display_Method, ONLY: Display
-USE GlobalData, ONLY: DOF_FMT, stdout, CHAR_LF
-USE StringUtility, ONLY: UpperCase
+USE GlobalData, ONLY: CHAR_LF
+USE GlobalData, ONLY: stdout
 USE InputUtility, ONLY: Input
-
-USE TomlUtility, ONLY: GetValue, GetValue_
-USE tomlf, ONLY: toml_serialize, &
-                 toml_get => get_value, &
-                 toml_array
-
+USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 CONTAINS
@@ -60,12 +57,12 @@ END PROCEDURE obj_ImportFromToml1
 MODULE PROCEDURE obj_ImportFromToml2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
+LOGICAL(LGT) :: isok
 #endif
 
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, stat
-LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
