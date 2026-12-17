@@ -31,6 +31,43 @@ CHARACTER(*), PARAMETER :: modName = "SDAlgorithm2_Class()"
 CONTAINS
 
 !----------------------------------------------------------------------------
+!                                                                 ResetMethod
+!----------------------------------------------------------------------------
+
+! Reset obj before a method routine stores its parameters. The form and
+! the force evaluation option are not parameters of the method, so keep
+! them.
+
+SUBROUTINE ResetMethod(obj)
+  CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
+  !! algorithm object
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ResetMethod()"
+#endif
+
+  CHARACTER(1) :: aform, forceEvaluation
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  aform = obj%FORM
+  forceEvaluation = obj%forceEvaluation
+
+  CALL obj%DEALLOCATE()
+
+  obj%FORM = aform
+  obj%forceEvaluation = forceEvaluation
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ResetMethod
+
+!----------------------------------------------------------------------------
 !                                                                 NewmarkBeta
 !----------------------------------------------------------------------------
 
@@ -44,7 +81,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%DEALLOCATE()
+CALL ResetMethod(obj)
 
 obj%name = "NEWM"
 
@@ -76,7 +113,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%DEALLOCATE()
+CALL ResetMethod(obj)
 
 ! HHT-alpha is the generalized-alpha method with alphaM = 0 and
 ! alphaF = -alpha
@@ -119,7 +156,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%DEALLOCATE()
+CALL ResetMethod(obj)
 
 obj%name = "GENA"
 
@@ -169,7 +206,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%DEALLOCATE()
+CALL ResetMethod(obj)
 
 obj%name = "COLL"
 
