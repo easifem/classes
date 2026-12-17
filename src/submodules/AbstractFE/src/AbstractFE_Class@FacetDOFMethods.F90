@@ -15,15 +15,7 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractFE_Class) FacetDOFMethods
-USE BaseType, ONLY: TypeFEVariableOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: ToString, Display
-USE TomlUtility, ONLY: GetValue, GetValue_
-USE tomlf, ONLY: toml_get => get_value
-USE MassMatrix_Method, ONLY: MassMatrix_
-USE ForceVector_Method, ONLY: ForceVector_
-USE Lapack_Method, ONLY: GetLU, LUSolve, GetInvMat
-USE InputUtility, ONLY: Input
 USE Projection_Method, ONLY: GetL2ProjectionDOFValueFromQuadrature
 IMPLICIT NONE
 
@@ -63,7 +55,6 @@ CALL AssertError1(isok, myName, &
 
 ! Now we will perform interpolation from vertex to quadrature points
 ! The result will be stored in funcValue
-! Here why are not we using geoFacetElemsd instead of facetElemsd?
 DO ii = 1, nips
   funcValue(ii) = DOT_PRODUCT(geoFacetElemsd%N(1:nns, ii), func(1:nns))
 END DO

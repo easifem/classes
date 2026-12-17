@@ -15,12 +15,13 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractFE_Class) Methods
-USE BaseType, ONLY: TypeFEVariableOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: Display, ToString
+USE Display_Method, ONLY: Display
+USE GlobalData, ONLY: CHAR_LF
 USE InputUtility, ONLY: Input
 USE tomlf, ONLY: toml_get => get_value
-USE TomlUtility, ONLY: GetValue, GetValue_
+USE tomlf, ONLY: toml_serialize
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: modName = "AbstractFE_Class@Methods.F90"
@@ -180,7 +181,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL Display(msg, unitno=unitno)
 CALL Display(obj%isInit, msg="isInit: ", unitno=unitno)
-IF (.NOT. obj%isInit) RETURN
+IF (.NOT. obj%isInit) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 CALL obj%opt%Display(msg="BasisOpt: ", unitno=unitno)
 
@@ -266,7 +273,10 @@ END PROCEDURE obj_ImportFromToml1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_ImportFromToml2
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
+#endif
+
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, STAT
@@ -290,6 +300,12 @@ CALL AssertError1(isok, myName, &
                   'the toml file :: cannot find [' &
                   //tomlName//"] table in config.")
 #endif
+
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
 
 CALL obj%ImportFromToml(table=node, elemType=elemType, nsd=nsd)
 
@@ -512,7 +528,7 @@ END PROCEDURE obj_GetGlobalElemShapeData2
 
 MODULE PROCEDURE obj_GetGlobalFacetElemShapeData
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalElemShapeData()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalFacetElemShapeData()"
 #endif
 
 #ifdef DEBUG_VER
@@ -618,7 +634,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 #ifdef DEBUG_VER
 CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+                  '[IMPLEMENTATION ERROR] :: This routine should be '// &
+                  'implemented by child classes')
 #endif
 
 #ifdef DEBUG_VER

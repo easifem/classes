@@ -17,14 +17,12 @@
 SUBMODULE(AbstractFE_Class) CellDOFMethods
 USE BaseType, ONLY: TypeFEVariableOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: ToString, Display
-USE TomlUtility, ONLY: GetValue, GetValue_
-USE tomlf, ONLY: toml_get => get_value
-USE MassMatrix_Method, ONLY: MassMatrix_
+USE Display_Method, ONLY: ToString
 USE ForceVector_Method, ONLY: ForceVector_
-USE Lapack_Method, ONLY: GetLU, LUSolve, GetInvMat
 USE InputUtility, ONLY: Input
-USE Projection_Method, ONLY: GetL2ProjectionDOFValueFromQuadrature
+USE Lapack_Method, ONLY: GetLU
+USE Lapack_Method, ONLY: LUSolve
+USE MassMatrix_Method, ONLY: MassMatrix_
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: modName = "AbstractFE_Class@CellDOFMethods.F90"
@@ -206,9 +204,9 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetVertexDOFValueFromSTFunc()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B), PARAMETER :: temp_ans_size = 10
 INTEGER(I4B) :: ii, nsd, returnType, icompo0, tReturns, tArgs
-REAL(DFP) :: args(4), temp_ans(temp_ans_size)
+REAL(DFP) :: args(4)
+REAL(DFP), ALLOCATABLE :: temp_ans(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -256,6 +254,8 @@ CASE (TypeFEVariableOpt%vector)
                     //ToString(icompo0)//" values")
 #endif
 
+  ALLOCATE (temp_ans(tReturns))
+
   DO ii = 1, tsize
     args(1:nsd) = xij(1:nsd, ii)
     CALL func%Get_(args=args, val=temp_ans, tsize=tReturns)
@@ -287,7 +287,8 @@ INTEGER(I4B) :: mysize
 #endif
 
 INTEGER(I4B) :: ii, nips, nsd, returnType, icompo0, tReturns
-REAL(DFP) :: args(4), ainterpol, temp_ans(10)
+REAL(DFP) :: args(4), ainterpol
+REAL(DFP), ALLOCATABLE :: temp_ans(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -300,6 +301,10 @@ isok = ii .GE. cellElemsd%nips
 CALL AssertError1(isok, myName, &
     'Size of funcValue='//ToString(ii)//' is lesser than cellElemsd%nips='// &
                   ToString(cellElemsd%nips))
+
+isok = func%GetNumArgs() .GE. 4_I4B
+CALL AssertError1(isok, myName, &
+                  "func must have at least 4 arguments, (x,y,z,t)")
 #endif
 
 tsize = 0
@@ -325,6 +330,16 @@ CASE (TypeFEVariableOpt%scalar)
 CASE (TypeFEVariableOpt%vector)
   icompo0 = Input(default=1_I4B, option=icompo)
   tReturns = func%GetNumReturns()
+
+#ifdef DEBUG_VER
+  isok = tReturns .GE. icompo0
+  CALL AssertError1(isok, myName, &
+                    "The user function must return at least "// &
+                    ToString(icompo0)//" values")
+#endif
+
+  ALLOCATE (temp_ans(tReturns))
+
   DO ii = 1, nips
     args(1:nsd) = cellElemsd%coord(1:nsd, ii)
     CALL func%Get_(args=args, val=temp_ans, tsize=tReturns)
@@ -336,7 +351,10 @@ CASE (TypeFEVariableOpt%vector)
   END DO
 
 CASE DEFAULT
-
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "Return type of user function must be scalar or vector")
+#endif
 END SELECT
 
 #ifdef DEBUG_VER

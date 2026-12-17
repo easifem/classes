@@ -1661,15 +1661,18 @@ END INTERFACE
 ! the element from it.
 ! Give the document as a file name `filename` or as an open file `afile`.
 !
-! @note
-! `printToml` is not used.
-! @endnote
+! If `printToml` is true, the routine also prints the table.
 !
 ! In DEBUG mode, the routine raises an error if the table is missing.
+!
+! Changes:
+!   - 2026-12-17: `printToml` now prints the table
 !
 ! Examples
 !
 ! - [test 2](|classes|AbstractFE/examples/ImportFromToml_test_2.F90)
+! - [test 3](|classes|AbstractFE/examples/ImportFromToml_test_3.F90)
+!   with `printToml`
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -1685,7 +1688,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! Name of the TOML file.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! Not used.
+    !! If true, print the table. The default is false.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: elemType
     !! Element type code from `TypeElemNameOpt`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nsd
@@ -1985,6 +1988,9 @@ END INTERFACE
 ! `localFaceNumber`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-17: Changed the intent of `func` to `INTENT(IN)`
+!
 ! Formula:
 ! $$ M_{ij} = \int N_i N_j \, d\Omega, \qquad
 ! b_i = \int N_i f \, d\Omega, \qquad M c = b. $$
@@ -1994,6 +2000,8 @@ END INTERFACE
 ! - [test 1](|classes|AbstractFE/examples/GetFacetDOFValue_test_1.F90)
 ! - [test 3](|classes|AbstractFE/examples/GetFacetDOFValue_test_3.F90)
 !   linear data on a cubic facet
+! - [test 4](|classes|AbstractFE/examples/GetFacetDOFValue_test_4.F90)
+!   with an expression as `func`
 !
 ! See also: [[obj_GetDOFValueFromQuadrature]]
 
@@ -2016,7 +2024,7 @@ INTERFACE
     !! Vertex coordinates. Not used.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! Local number of the facet. Not used.
-    REAL(DFP), INTENT(INOUT) :: func(:)
+    REAL(DFP), INTENT(IN) :: func(:)
     !! Nodal values on the geometry of the facet,
     !! `SIZE(func) >= geoFacetElemsd%nns`.
     REAL(DFP), INTENT(INOUT) :: ans(:)
@@ -2412,15 +2420,17 @@ END INTERFACE
 ! beyond the dimension of the cell are zero.
 !
 ! For a vector function, `icompo` selects the component. The default is 1.
+! It must not exceed the number of values that `func` returns.
 !
-! @note
-! A vector function may return at most 10 values.
-! @endnote
+! Changes:
+!   - 2026-12-17: Removed the limit of 10 values for a vector function
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractFE/examples/GetVertexDOFValue_test_1.F90)
 ! - [test 2](|classes|AbstractFE/examples/GetVertexDOFValue_test_2.F90)
+! - [test 3](|classes|AbstractFE/examples/GetVertexDOFValue_test_3.F90)
+!   with a vector function of 12 components
 !
 ! See also: [[obj_GetDOFValueFromSTFunc]]
 
@@ -2466,10 +2476,25 @@ END INTERFACE
 ! 4. Stores the result in `ans(offset+1:offset+tsize)`.
 !
 ! For a vector function, `icompo` selects the component. The default is 1.
+! It must not exceed the number of values that `func` returns.
+!
+! @note
+! The routine does not support matrix functions. A debug build raises an
+! error for them.
+! @endnote
+!
+! Changes:
+!   - 2026-12-17: Removed the limit of 10 values for a vector function
+!   - 2026-12-17: Added debug checks of the return type and arguments of
+!     `func`
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractFE/examples/GetInCellDOFValue_test_1.F90)
+! - [test 2](|classes|AbstractFE/examples/GetInCellDOFValue_test_2.F90)
+!   with a vector function of 12 components
+! - [test 3](|classes|AbstractFE/examples/GetInCellDOFValue_test_3.F90)
+!   with functions that raise an error in a debug build
 ! - [test 2](|classes|AbstractFE/examples/GetDOFValue_test_2.F90)
 !   as the last step of `GetDOFValue`
 !
@@ -2486,6 +2511,7 @@ INTERFACE
     !! Shape data of the cell, mapped to physical coordinates.
     TYPE(UserFunction_), INTENT(INOUT) :: func
     !! Scalar or vector function of `(x, y, z, t)`.
+    !! It must accept at least four arguments.
     REAL(DFP), INTENT(IN) :: times
     !! Time at which `func` is evaluated.
     REAL(DFP), INTENT(INOUT) :: ans(:)
