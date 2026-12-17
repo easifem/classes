@@ -278,11 +278,13 @@ END TYPE GnuplotOpt_
 ! date:   2024-06-06
 ! summary:  Initialize the options object.
 !
-! This routine does nothing at present. The components keep the
-! defaults given in the type declaration.
+! It first calls `DEALLOCATE`, which removes all options already set.
+! Then it sets the default file name and command line, and
+! `obj%isInitiated` becomes `.TRUE.`.
 !
 ! Changes:
 !   - 2025-02-21
+!   - 2026-12-17: sets the defaults (it did nothing)
 !
 ! Examples
 !
@@ -303,10 +305,13 @@ END INTERFACE
 ! date: 2024-06-06
 ! summary: Deallocate the options object.
 !
-! This routine does nothing at present.
+! It frees all memory of `obj` and returns every component to its
+! default state. The file name, output and command line become empty.
+! `obj%isInitiated` becomes `.FALSE.`.
 !
 ! Changes:
 !   - 2025-02-21
+!   - 2026-12-17: resets the object (it did nothing)
 !
 ! Examples
 !
@@ -328,7 +333,7 @@ END INTERFACE
 ! summary:  Finalizer of the options object.
 !
 ! The compiler calls this routine when it destroys a `GnuPlotOpt_`
-! object. It does nothing at present.
+! object. It calls `DEALLOCATE`, which does not run gnuplot.
 
 INTERFACE
   MODULE SUBROUTINE obj_Finalize(obj)
