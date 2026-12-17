@@ -17,8 +17,12 @@
 !
 
 SUBMODULE(TDGAlgorithm1_Class) TomlMethods
-USE TomlUtility, ONLY: GetValue
+USE Display_Method, ONLY: Display
+USE GlobalData, ONLY: CHAR_LF
+USE InputUtility, ONLY: Input
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
+USE TomlUtility, ONLY: GetValue
 
 IMPLICIT NONE
 
@@ -79,6 +83,13 @@ CALL AssertError1(isok, myName, &
 #endif
 
 CALL obj%ImportFromToml(table=node)
+
+#ifdef DEBUG_VER
+isok = Input(default=.FALSE., option=printToml)
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
+#endif
 
 node => NULL()
 DEALLOCATE (table)

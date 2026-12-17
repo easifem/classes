@@ -383,9 +383,17 @@ END INTERFACE
 !
 ! Give either `afile` or `filename` to select the file.
 !
+! In a debug build, the routine also prints the table if `printToml` is
+! true.
+!
+! Changes:
+!
+!   - 2026-12-17: `printToml` is used; before, it had no effect
+!
 ! Examples
 !
 ! - [test 1](|classes|TDGAlgorithm1/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|TDGAlgorithm1/examples/ImportFromToml_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2( &
@@ -399,7 +407,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file, used when afile is absent
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used
+    !! if true, print the table in debug mode; default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
