@@ -486,10 +486,11 @@ END INTERFACE
 ! The options array grows when `MAXVAL(index)` exceeds its size.
 ! If `optionStr` is empty, nothing changes.
 !
-! @warning
-! With `index`, `obj%options` must already have memory.
+! With `index`, the old options may be empty. New entries that no piece
+! fills are empty.
 ! `SIZE(index)` must be at least the number of pieces in `optionStr`.
-! @endwarning
+! Otherwise a debug build raises an error, and the routine ignores the
+! pieces that have no index.
 !
 ! Changes:
 !   - 2026-05-05: Added `index` to overwrite single options
@@ -497,6 +498,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlotOpt/examples/SetOptions_test_1.F90)
+! - [test 2](|classes|GnuPlotOpt/examples/SetOptions_test_2.F90)
 !
 ! See also: [[GnuPlotOpt_:SetScripts]]
 
