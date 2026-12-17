@@ -92,6 +92,8 @@ dataBlock0 = Input(default='"-"', option=dataBlockName)
 
 lspec0 = Input(default="", option=lspec)
 
+CALL Help_ExpandPlotCommand(obj%plotCommand, order)
+
 SELECT CASE (order)
 CASE (1)
 
@@ -106,6 +108,33 @@ CASE DEFAULT
 END SELECT
 
 END PROCEDURE obj_SetPlotCommand
+
+!----------------------------------------------------------------------------
+!                                                      Help_ExpandPlotCommand
+!----------------------------------------------------------------------------
+
+! Makes plotCommand large enough for the index order and keeps its texts.
+! The size at least doubles, so that the cost stays low for many curves.
+SUBROUTINE Help_ExpandPlotCommand(plotCommand, order)
+  TYPE(String), ALLOCATABLE, INTENT(INOUT) :: plotCommand(:)
+  INTEGER(I4B), INTENT(IN) :: order
+
+  TYPE(String), ALLOCATABLE :: temp(:)
+  INTEGER(I4B) :: ii, oldSize, newSize
+
+  oldSize = 0
+  IF (ALLOCATED(plotCommand)) oldSize = SIZE(plotCommand)
+  IF (order .LE. oldSize) RETURN
+
+  newSize = MAX(order, 2 * oldSize, defaultOpt%maxNumberPlots)
+  ALLOCATE (temp(newSize))
+
+  DO ii = 1, oldSize
+    temp(ii) = plotCommand(ii)
+  END DO
+
+  CALL MOVE_ALLOC(temp, plotCommand)
+END SUBROUTINE Help_ExpandPlotCommand
 
 !----------------------------------------------------------------------------
 !
