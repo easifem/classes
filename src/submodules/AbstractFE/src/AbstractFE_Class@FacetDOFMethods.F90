@@ -121,6 +121,60 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetFacetDOFValueFromSTFunc
 
 !----------------------------------------------------------------------------
+!                                                             GetEdgeDOFValue
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetEdgeDOFValueFromSTFunc
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetEdgeDOFValueFromSTFunc()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+tsize = 0
+
+#ifdef DEBUG_VER
+CALL AssertError1(math%no, myName, &
+                  "This routine should be implemented by child classes.")
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetEdgeDOFValueFromSTFunc
+
+!----------------------------------------------------------------------------
+!                                                             GetEdgeDOFValue
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetEdgeDOFValueFromConstant
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetEdgeDOFValueFromConstant()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+tsize = 0
+
+#ifdef DEBUG_VER
+CALL AssertError1(math%no, myName, &
+                  "This routine should be implemented by child classes.")
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetEdgeDOFValueFromConstant
+
+!----------------------------------------------------------------------------
 !                                          GetSTFacetDOFValueFromUserFunction
 !----------------------------------------------------------------------------
 

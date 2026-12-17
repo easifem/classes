@@ -32,6 +32,7 @@ USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: LGT
 USE TetrahedronH1FE_Class, ONLY: TetrahedronH1FE_
+USE UserFunction_Class, ONLY: UserFunction_
 IMPLICIT NONE
 PRIVATE
 
@@ -49,10 +50,12 @@ PUBLIC :: TetrahedronH1LagrangeFEPointer
 !
 ! H1 Lagrange finite element on a tetrahedron.
 ! It extends `TetrahedronH1FE_` and adds no data components.
-! It overrides the shape data methods and `SetOrder`.
+! It overrides the shape data methods, `SetOrder` and the methods that
+! project boundary data on a face or an edge.
 !
 ! Changes:
 !   - 2026-12-17: Implement the shape data methods and `SetOrder`
+!   - 2026-12-17: Implement `GetFacetDOFValue` and `GetEdgeDOFValue`
 !
 ! Examples
 !
@@ -75,6 +78,18 @@ CONTAINS
   !! Map face shapes and compute normals.
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetOrder => obj_SetOrder
   !! Set the tetrahedron Lagrange polynomial degree.
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
+    GetFacetDOFValueFromSTFunc => obj_GetFacetDOFValueFromSTFunc
+  !! Project a user function on a face.
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
+    GetFacetDOFValueFromConstant => obj_GetFacetDOFValueFromConstant
+  !! Project the unit constant on a face.
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
+    GetEdgeDOFValueFromSTFunc => obj_GetEdgeDOFValueFromSTFunc
+  !! Project a user function on an edge.
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
+    GetEdgeDOFValueFromConstant => obj_GetEdgeDOFValueFromConstant
+  !! Project the unit constant on an edge.
 END TYPE TetrahedronH1LagrangeFE_
 
 !----------------------------------------------------------------------------
@@ -432,5 +447,230 @@ END INTERFACE
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
+
+!----------------------------------------------------------------------------
+!                                                    GetFacetDOFValue@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Project a user function on a face of a tetrahedron
+!
+! Projects a user function of space and time on face `localFaceNumber`
+! at one time. The face shape data must come from
+! `GetGlobalFacetElemShapeData` for the same face.
+!
+! If `onlyFaceBubble` is false, the routine projects the function on all
+! functions of the face.
+!
+! If `onlyFaceBubble` is true, it returns only the DOFs inside the face.
+! It does these steps.
+!
+! 1. It takes the function values at the three vertices of the face.
+! 2. On each edge of the face it projects the function minus its vertex
+!    part on the interior functions of the edge. This gives the same
+!    edge values as [[obj_GetEdgeDOFValueFromSTFunc]].
+! 3. It projects the function minus its vertex and edge parts on the
+!    interior functions of the face.
+!
+! For a vector function, `icompo` selects the component.
+!
+! @note
+! With `onlyFaceBubble`, the order must be at most 3, because the face
+! DOFs are not yet reordered for the face orientation. Debug builds
+! check this.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_GetFacetDOFValue_test_1.F90)
+!
+! See also: [[obj_GetEdgeDOFValueFromSTFunc]],
+! [[obj_GetFacetDOFValueFromConstant]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetFacetDOFValueFromSTFunc( &
+    obj, elemsd, facetElemsd, xij, times, localFaceNumber, func, ans, tsize, &
+    massMat, ipiv, funcValue, onlyFaceBubble, icompo)
+    CLASS(TetrahedronH1LagrangeFE_), INTENT(INOUT) :: obj
+    !! Finite element object.
+    TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
+    !! Shape data of the cell on the face. Not used.
+    TYPE(ElemShapeData_), INTENT(INOUT) :: facetElemsd
+    !! Global shape data of the face.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Vertex coordinates of the cell. Each column is one vertex.
+    REAL(DFP), INTENT(IN) :: times
+    !! Time at which `func` is evaluated.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! Local number of the face, from 1 to 4.
+    TYPE(UserFunction_), INTENT(INOUT) :: func
+    !! Scalar or vector function of `(x, y, z, t)`.
+    REAL(DFP), INTENT(INOUT) :: ans(:)
+    !! Coefficients. The first `tsize` entries are set.
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! Number of coefficients returned in `ans`.
+    REAL(DFP), INTENT(INOUT) :: massMat(:, :)
+    !! Work array for the mass matrix. It must fit the face basis.
+    INTEGER(I4B), INTENT(INOUT) :: ipiv(:)
+    !! Work array for the LU pivots.
+    REAL(DFP), INTENT(INOUT) :: funcValue(:)
+    !! Work array for values at the quadrature points of the face and
+    !! of its edges.
+    LOGICAL(LGT), INTENT(IN) :: onlyFaceBubble
+    !! If true, return only the DOFs inside the face.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
+    !! Component of a vector function. The default is 1.
+  END SUBROUTINE obj_GetFacetDOFValueFromSTFunc
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    GetFacetDOFValue@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Project the unit constant on a face of a tetrahedron
+!
+! Projects the constant function one on face `localFaceNumber`. Multiply
+! the result by a constant to get the DOFs of that constant. The steps
+! are those of [[obj_GetFacetDOFValueFromSTFunc]].
+!
+! @note
+! With `onlyFaceBubble`, the order must be at most 3. Debug builds check
+! this.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_GetFacetDOFValue_test_1.F90)
+!
+! See also: [[obj_GetFacetDOFValueFromSTFunc]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetFacetDOFValueFromConstant( &
+    obj, elemsd, facetElemsd, xij, localFaceNumber, ans, tsize, &
+    massMat, ipiv, funcValue, onlyFaceBubble, icompo)
+    CLASS(TetrahedronH1LagrangeFE_), INTENT(INOUT) :: obj
+    !! Finite element object.
+    TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
+    !! Shape data of the cell on the face. Not used.
+    TYPE(ElemShapeData_), INTENT(INOUT) :: facetElemsd
+    !! Global shape data of the face.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Vertex coordinates of the cell. Each column is one vertex.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! Local number of the face, from 1 to 4.
+    REAL(DFP), INTENT(INOUT) :: ans(:)
+    !! Coefficients. The first `tsize` entries are set.
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! Number of coefficients returned in `ans`.
+    REAL(DFP), INTENT(INOUT) :: massMat(:, :)
+    !! Work array for the mass matrix. It must fit the face basis.
+    INTEGER(I4B), INTENT(INOUT) :: ipiv(:)
+    !! Work array for the LU pivots.
+    REAL(DFP), INTENT(INOUT) :: funcValue(:)
+    !! Work array for values at the quadrature points of the face and
+    !! of its edges.
+    LOGICAL(LGT), INTENT(IN) :: onlyFaceBubble
+    !! If true, return only the DOFs inside the face.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
+    !! Not used.
+  END SUBROUTINE obj_GetFacetDOFValueFromConstant
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                     GetEdgeDOFValue@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Project a user function on an edge of a tetrahedron
+!
+! Projects a user function of space and time on edge `localEdgeNumber`
+! at one time. It returns the DOFs inside the edge, in the order of the
+! global DOFs of the edge. Set the orientation of the element first.
+!
+! The routine takes the function values at the two vertices of the edge.
+! It then projects the function minus its vertex part on the interior
+! functions of the edge.
+!
+! For a vector function, `icompo` selects the component.
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_GetEdgeDOFValue_test_1.F90)
+!
+! See also: [[obj_GetFacetDOFValueFromSTFunc]],
+! [[obj_GetEdgeDOFValueFromConstant]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetEdgeDOFValueFromSTFunc( &
+    obj, xij, times, localEdgeNumber, func, ans, tsize, massMat, ipiv, &
+    funcValue, icompo)
+    CLASS(TetrahedronH1LagrangeFE_), INTENT(INOUT) :: obj
+    !! Finite element object.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Vertex coordinates of the cell. Each column is one vertex.
+    REAL(DFP), INTENT(IN) :: times
+    !! Time at which `func` is evaluated.
+    INTEGER(I4B), INTENT(IN) :: localEdgeNumber
+    !! Local number of the edge, from 1 to 6.
+    TYPE(UserFunction_), INTENT(INOUT) :: func
+    !! Scalar or vector function of `(x, y, z, t)`.
+    REAL(DFP), INTENT(INOUT) :: ans(:)
+    !! DOF values inside the edge. The first `tsize` entries are set.
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! Number of values returned in `ans`.
+    REAL(DFP), INTENT(INOUT) :: massMat(:, :)
+    !! Work array for the mass matrix. It must fit the edge basis.
+    INTEGER(I4B), INTENT(INOUT) :: ipiv(:)
+    !! Work array for the LU pivots.
+    REAL(DFP), INTENT(INOUT) :: funcValue(:)
+    !! Work array for values at the quadrature points of the edge.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
+    !! Component of a vector function. The default is 1.
+  END SUBROUTINE obj_GetEdgeDOFValueFromSTFunc
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                     GetEdgeDOFValue@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Project the unit constant on an edge of a tetrahedron
+!
+! Projects the constant function one on edge `localEdgeNumber`. Multiply
+! the result by a constant to get the DOFs of that constant. The steps
+! are those of [[obj_GetEdgeDOFValueFromSTFunc]].
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_GetEdgeDOFValue_test_1.F90)
+!
+! See also: [[obj_GetEdgeDOFValueFromSTFunc]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetEdgeDOFValueFromConstant( &
+    obj, xij, localEdgeNumber, ans, tsize, massMat, ipiv, funcValue)
+    CLASS(TetrahedronH1LagrangeFE_), INTENT(INOUT) :: obj
+    !! Finite element object.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Vertex coordinates of the cell. Each column is one vertex.
+    INTEGER(I4B), INTENT(IN) :: localEdgeNumber
+    !! Local number of the edge, from 1 to 6.
+    REAL(DFP), INTENT(INOUT) :: ans(:)
+    !! DOF values inside the edge. The first `tsize` entries are set.
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! Number of values returned in `ans`.
+    REAL(DFP), INTENT(INOUT) :: massMat(:, :)
+    !! Work array for the mass matrix. It must fit the edge basis.
+    INTEGER(I4B), INTENT(INOUT) :: ipiv(:)
+    !! Work array for the LU pivots.
+    REAL(DFP), INTENT(INOUT) :: funcValue(:)
+    !! Work array for values at the quadrature points of the edge.
+  END SUBROUTINE obj_GetEdgeDOFValueFromConstant
+END INTERFACE
 
 END MODULE TetrahedronH1LagrangeFE_Class

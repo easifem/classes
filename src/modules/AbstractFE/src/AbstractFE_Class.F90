@@ -227,6 +227,15 @@ CONTAINS
     GetFacetDOFValueFromConstant, GetSTFacetDOFValueFromSTFunc, &
     GetSTFacetDOFValueFromConstant
   !! Project nodal values, a user function or the unit constant on a facet.
+  PROCEDURE, PUBLIC, PASS(obj) :: GetEdgeDOFValueFromSTFunc => &
+    obj_GetEdgeDOFValueFromSTFunc
+  !! Project a user function on an edge of a 3D cell in a child class.
+  PROCEDURE, PUBLIC, PASS(obj) :: GetEdgeDOFValueFromConstant => &
+    obj_GetEdgeDOFValueFromConstant
+  !! Project the unit constant on an edge of a 3D cell in a child class.
+  GENERIC, PUBLIC :: GetEdgeDOFValue => GetEdgeDOFValueFromSTFunc, &
+    GetEdgeDOFValueFromConstant
+  !! Project a user function or the unit constant on an edge.
 
   ! @CellDOFMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetVertexDOFValueFromSTUserFunc => &
@@ -2108,6 +2117,116 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
     !! Component of a vector function. The default is 1.
   END SUBROUTINE obj_GetFacetDOFValueFromSTFunc
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    GetEdgeDOFValue@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Project a user function on an edge of a 3D cell in a child class
+!
+! Projects a user function of space and time on one edge of a 3D cell at
+! one time. The result is the set of DOFs inside the edge. The vertex
+! DOFs are left out.
+!
+! The routine subtracts the vertex part of the function and projects the
+! rest on the interior functions of the edge. The result follows the
+! order of the global DOFs of the edge, as given by `FEDOF%GetEdgeDOF`.
+! Set the orientation of the element before the call.
+!
+! For a vector function, `icompo` selects the component.
+!
+! @note
+! The base class does not implement this routine. In `DEBUG` mode it
+! reports an error. A child class must override it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_GetEdgeDOFValue_test_1.F90)
+!
+! See also: [[obj_GetFacetDOFValueFromSTFunc]],
+! [[obj_GetEdgeDOFValueFromConstant]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetEdgeDOFValueFromSTFunc( &
+    obj, xij, times, localEdgeNumber, func, ans, tsize, massMat, ipiv, &
+    funcValue, icompo)
+    CLASS(AbstractFE_), INTENT(INOUT) :: obj
+    !! Finite element object. Use a concrete child class.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Vertex coordinates of the cell. Each column is one vertex.
+    REAL(DFP), INTENT(IN) :: times
+    !! Time at which `func` is evaluated.
+    INTEGER(I4B), INTENT(IN) :: localEdgeNumber
+    !! Local number of the edge in the cell, starting from 1.
+    TYPE(UserFunction_), INTENT(INOUT) :: func
+    !! Scalar or vector function of `(x, y, z, t)`.
+    REAL(DFP), INTENT(INOUT) :: ans(:)
+    !! DOF values inside the edge. The first `tsize` entries are set.
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! Number of values returned in `ans`.
+    REAL(DFP), INTENT(INOUT) :: massMat(:, :)
+    !! Work array for the mass matrix. It must fit the edge basis.
+    INTEGER(I4B), INTENT(INOUT) :: ipiv(:)
+    !! Work array for the LU pivots.
+    REAL(DFP), INTENT(INOUT) :: funcValue(:)
+    !! Work array for values at the quadrature points of the edge.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
+    !! Component of a vector function. The default is 1.
+  END SUBROUTINE obj_GetEdgeDOFValueFromSTFunc
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    GetEdgeDOFValue@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Project the unit constant on an edge of a 3D cell in a child class
+!
+! Projects the constant function one on one edge of a 3D cell. The result
+! is the set of DOFs inside the edge. Multiply it by a constant to get the
+! DOFs of that constant. The vertex DOFs are left out.
+!
+! The result follows the order of the global DOFs of the edge, as given
+! by `FEDOF%GetEdgeDOF`. Set the orientation of the element before the
+! call.
+!
+! @note
+! The base class does not implement this routine. In `DEBUG` mode it
+! reports an error. A child class must override it.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_GetEdgeDOFValue_test_1.F90)
+!
+! See also: [[obj_GetEdgeDOFValueFromSTFunc]],
+! [[obj_GetFacetDOFValueFromConstant]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetEdgeDOFValueFromConstant( &
+    obj, xij, localEdgeNumber, ans, tsize, massMat, ipiv, funcValue)
+    CLASS(AbstractFE_), INTENT(INOUT) :: obj
+    !! Finite element object. Use a concrete child class.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Vertex coordinates of the cell. Each column is one vertex.
+    INTEGER(I4B), INTENT(IN) :: localEdgeNumber
+    !! Local number of the edge in the cell, starting from 1.
+    REAL(DFP), INTENT(INOUT) :: ans(:)
+    !! DOF values inside the edge. The first `tsize` entries are set.
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! Number of values returned in `ans`.
+    REAL(DFP), INTENT(INOUT) :: massMat(:, :)
+    !! Work array for the mass matrix. It must fit the edge basis.
+    INTEGER(I4B), INTENT(INOUT) :: ipiv(:)
+    !! Work array for the LU pivots.
+    REAL(DFP), INTENT(INOUT) :: funcValue(:)
+    !! Work array for values at the quadrature points of the edge.
+  END SUBROUTINE obj_GetEdgeDOFValueFromConstant
 END INTERFACE
 
 !----------------------------------------------------------------------------

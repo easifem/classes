@@ -16,9 +16,12 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(BasisOpt_Class) TetrahedronH1LagrangeFEMethods
+USE Display_Method, ONLY: ToString
 USE ElemshapeData_Method, ONLY: Elemsd_Allocate => ALLOCATE
 USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
 USE ElemshapeData_Method, ONLY: Elemsd_SetNormal => SetNormal
+USE LineInterpolationUtility, ONLY: InterpolationPoint_Line_
+USE LineInterpolationUtility, ONLY: LagrangeEvalAll_Line_
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
@@ -337,6 +340,94 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE TetrahedronH1LagFE_GetGlobalFacetElemShapeData
+
+!----------------------------------------------------------------------------
+!                                     TetrahedronH1LagFE_GetEdgeElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE TetrahedronH1LagFE_GetEdgeElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = &
+                           "TetrahedronH1LagFE_GetEdgeElemShapeData()"
+#endif
+
+INTEGER(I4B) :: nips, tdof, order, nsd, ii, jj, indx(4)
+REAL(DFP) :: xi1, xi2, t, js
+REAL(DFP), ALLOCATABLE :: coeff(:, :)
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
+
+#ifdef DEBUG_VER
+isok = order .GE. 1
+CALL AssertError1(isok, myName, &
+                  "The order should be at least 1, but it is "// &
+                  ToString(order))
+#endif
+
+CALL obj%quadOpt%Line_GetQuadraturePoints(quad=quad)
+
+nips = GetTotalQuadraturePoints(obj=quad)
+tdof = order + 1
+nsd = obj%nsd
+
+CALL Elemsd_Allocate(obj=elemsd, nsd=nsd, xidim=1_I4B, nns=tdof, nips=nips)
+CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
+
+CALL Reallocate(obj%xij, 3, tdof, isExpand=.TRUE., expandFactor=2_I4B)
+CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
+ALLOCATE (coeff(tdof, tdof))
+
+! The quadrature points lie on the first edge of the reference cell,
+! which runs along the first coordinate from xi1 to xi2.
+xi1 = obj%refelemCoord(1, 1)
+xi2 = obj%refelemCoord(1, 2)
+
+CALL InterpolationPoint_Line_( &
+  order=order, ipType=obj%ipType, layout="VEFC", &
+  xij=obj%refelemCoord(1:1, 1:2), alpha=obj%alpha(1), beta=obj%beta(1), &
+  lambda=obj%lambda(1), ans=obj%xij, nrow=indx(1), ncol=indx(2))
+
+CALL LagrangeEvalAll_Line_( &
+  order=order, xij=obj%xij(1:indx(1), 1:indx(2)), &
+  x=quad%points(1:1, 1:nips), coeff=coeff, firstCall=.TRUE., &
+  basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
+  lambda=obj%lambda(1), ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4))
+
+DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
+  elemsd%N(ii, jj) = obj%temp(jj, ii, 1)
+END DO
+
+! The interior functions follow the global DOFs of the edge
+isok = PRESENT(localEdgeNumber) .AND. (order .GT. 2) .AND. obj%isEdgeOrient
+IF (isok) isok = obj%edgeOrient(localEdgeNumber) .EQ. math%minus_one_i
+IF (isok) THEN
+  DO jj = 1, nips
+    elemsd%N(3:tdof, jj) = elemsd%N(tdof:3:-1, jj)
+  END DO
+END IF
+
+! Map the points to the physical edge
+js = NORM2(xij(1:nsd, 2) - xij(1:nsd, 1)) / (xi2 - xi1)
+DO jj = 1, nips
+  t = (quad%points(1, jj) - xi1) / (xi2 - xi1)
+  elemsd%coord(1:nsd, jj) = (1.0_DFP - t) * xij(1:nsd, 1) + t * xij(1:nsd, 2)
+  elemsd%js(jj) = js
+END DO
+elemsd%thickness(1:nips) = 1.0_DFP
+
+DEALLOCATE (coeff)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE TetrahedronH1LagFE_GetEdgeElemShapeData
 
 !----------------------------------------------------------------------------
 !                                                                      Error

@@ -18,6 +18,7 @@
 SUBMODULE(AbstractBC_Class) SetMethods
 USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
+USE BaseType, ONLY: TypeMeshOpt
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 USE GlobalData, ONLY: CHAR_LF
@@ -476,6 +477,13 @@ SUBROUTINE set_elem_to_faces(obj)
 
     END DO node_to_element_loop
 
+#ifdef DEBUG_VER
+    isok = obj%elemToFace(1, ii) .NE. 0
+    CALL AssertError1(isok, myName, &
+                      "boundary element "//ToString(bndy2cell(ii))// &
+                      " is not a face of a cell; is the mesh conforming?")
+#endif
+
   END DO boundary_loop
 
   IF (ALLOCATED(n2e)) DEALLOCATE (n2e)
@@ -539,6 +547,8 @@ SUBROUTINE set_elem_to_edges(obj)
   IF (isok) THEN
     obj%tElemToEdge = 0
     CALL Reallocate(obj%elemToEdge, 0, 0)
+    ! In 3D the edges of the boundary faces also hold DOFs
+    IF (nsd .EQ. 3) CALL add_face_edges(obj)
     IF (ALLOCATED(n2e)) DEALLOCATE (n2e)
     IF (ALLOCATED(bndy_con)) DEALLOCATE (bndy_con)
     IF (ALLOCATED(cell_con)) DEALLOCATE (cell_con)
@@ -618,11 +628,131 @@ SUBROUTINE set_elem_to_edges(obj)
   bmesh => NULL()
   cmesh => NULL()
 
+  ! The edges of the boundary faces also hold DOFs
+  CALL add_face_edges(obj)
+
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
 END SUBROUTINE set_elem_to_edges
+
+!----------------------------------------------------------------------------
+!                                                             add_face_edges
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Add the edges of the boundary faces to elemToEdge in 3D
+!
+! A boundary face of a 3D cell has DOFs on its edges. This routine
+! appends each edge of the faces in `elemToFace` to `elemToEdge`. An
+! edge is added once, even if several faces, or the selected boundary
+! curves, share it. Call it after `set_elem_to_faces`.
+!
+! @note
+! The mesh must be linear: a face must have only its vertex nodes.
+! Debug builds check that a face has at most four nodes.
+! @endnote
+
+SUBROUTINE add_face_edges(obj)
+  CLASS(AbstractBC_), INTENT(INOUT) :: obj
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "add_face_edges()"
+#endif
+
+  LOGICAL(LGT), PARAMETER :: yes = .TRUE., no = .FALSE.
+  INTEGER(I4B) :: ii, jj, tsize, nv, localCellNumber, localFaceNumber, &
+                  localEdgeNumber, globalEdge, faceCon(TypeMeshOpt%maxCon)
+  INTEGER(I4B), ALLOCATABLE :: newEdge(:, :)
+  LOGICAL(LGT), ALLOCATABLE :: isAdded(:)
+  LOGICAL(LGT) :: isok
+  CLASS(AbstractMesh_), POINTER :: cmesh
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  IF (obj%tElemToFace .EQ. 0) THEN
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
+    RETURN
+  END IF
+
+  cmesh => obj%dom%GetMeshPointer(dim=3_I4B)
+  ! It returns at once if the edges are numbered already
+  CALL cmesh%InitiateEdgeConnectivity()
+
+  ALLOCATE (isAdded(cmesh%GetTotalEdges()))
+  isAdded = no
+
+  ! A face has at most four edges
+  tsize = obj%tElemToEdge
+  ALLOCATE (newEdge(2, tsize + 4 * obj%tElemToFace))
+
+  DO ii = 1, tsize
+    newEdge(1:2, ii) = obj%elemToEdge(1:2, ii)
+    globalEdge = cmesh%GetGlobalEdgeNumber( &
+                 globalElement=newEdge(1, ii), &
+                 localEdgeNumber=newEdge(2, ii), islocal=yes)
+    isAdded(globalEdge) = yes
+  END DO
+
+  DO ii = 1, obj%tElemToFace
+    localCellNumber = obj%elemToFace(1, ii)
+    localFaceNumber = obj%elemToFace(2, ii)
+
+    CALL cmesh%GetFacetConnectivity_( &
+      globalElement=localCellNumber, iface=localFaceNumber, ans=faceCon, &
+      tsize=nv, islocal=yes)
+
+#ifdef DEBUG_VER
+    isok = nv .LE. 4
+    CALL AssertError1(isok, myName, &
+                      "WIP: a face of a 3D cell should have at most 4 "// &
+                      "nodes, but it has "//ToString(nv))
+#endif
+
+    ! The vertices of a face are in cyclic order
+    DO jj = 1, nv
+      CALL cmesh%FindEdge( &
+        globalElement=localCellNumber, &
+        edgeCon=[faceCon(jj), faceCon(MOD(jj, nv) + 1)], isEdge=isok, &
+        localEdgeNumber=localEdgeNumber, onlyBoundaryElement=no, islocal=yes)
+
+#ifdef DEBUG_VER
+      CALL AssertError1(isok, myName, "an edge of a face is not found")
+#endif
+
+      globalEdge = cmesh%GetGlobalEdgeNumber( &
+                   globalElement=localCellNumber, &
+                   localEdgeNumber=localEdgeNumber, islocal=yes)
+
+      IF (.NOT. isAdded(globalEdge)) THEN
+        isAdded(globalEdge) = yes
+        tsize = tsize + 1
+        newEdge(1, tsize) = localCellNumber
+        newEdge(2, tsize) = localEdgeNumber
+      END IF
+    END DO
+  END DO
+
+  CALL Reallocate(obj%elemToEdge, 2, tsize)
+  obj%elemToEdge(1:2, 1:tsize) = newEdge(1:2, 1:tsize)
+  obj%tElemToEdge = tsize
+
+  DEALLOCATE (newEdge, isAdded)
+  cmesh => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE add_face_edges
 
 !----------------------------------------------------------------------------
 !
