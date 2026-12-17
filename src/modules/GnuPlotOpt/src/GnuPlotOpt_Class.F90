@@ -452,19 +452,20 @@ END INTERFACE
 ! Stores `chars` in `obj%commandline` and sets `obj%runAfterWrite`
 ! to `.TRUE.`.
 !
-! If `chars` is empty, it clears the command and sets
+! If `chars` is empty or blank, it clears the command and sets
 ! `obj%runAfterWrite` to `.FALSE.`. Then no command runs.
 !
 ! Examples
 !
 ! - [test 1](|classes|GnuPlotOpt/examples/SetCommandLine_test_1.F90)
+! - [test 2](|classes|GnuPlotOpt/examples/SetCommandLine_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_SetCommandLine(obj, chars)
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
     !! the options object
     CHARACTER(*), INTENT(IN) :: chars
-    !! the command to run; empty means run nothing
+    !! the command to run; empty or blank means run nothing
   END SUBROUTINE obj_SetCommandLine
 END INTERFACE
 

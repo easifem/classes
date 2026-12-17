@@ -44,7 +44,7 @@ END PROCEDURE obj_SetOutput
 
 MODULE PROCEDURE obj_SetCommandline
 
-IF (LEN(chars) .EQ. 0) THEN
+IF (LEN_TRIM(chars) .EQ. 0) THEN
   obj%commandline = ""
   obj%runAfterWrite = .FALSE.
   RETURN
