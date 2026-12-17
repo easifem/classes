@@ -48,12 +48,17 @@ PUBLIC :: OneDimFEFactory
 !    `"LAGR"` for Lagrange, `"HIER"` or `"HEIR"` for hierarchical.
 ! 4. `isBrokenSpace` selects the discontinuous (DG) version of the type.
 !
-! Letter case does not matter. For example, a triangle with `"H1"` and
-! `"Lagrange"` gives `TriangleH1LagrangeFE_`. With `isBrokenSpace` true it
-! gives `TriangleH1DGLagrangeFE_`.
+! Letter case and leading blanks do not matter. For example, a triangle
+! with `"H1"` and `"Lagrange"` gives `TriangleH1LagrangeFE_`. With
+! `isBrokenSpace` true it gives `TriangleH1DGLagrangeFE_`.
 !
 ! The object is not initiated. The caller must initiate it and must
 ! deallocate the pointer.
+!
+! @note
+! The routine does not support `baseContinuity="DG"`. To get a DG element,
+! use `"H1"` and set `isBrokenSpace` to true.
+! @endnote
 !
 ! @warning
 ! For an unsupported `elemType`, `baseContinuity` or `baseInterpolation`,
@@ -64,6 +69,7 @@ PUBLIC :: OneDimFEFactory
 ! Examples
 !
 ! - [test 1](|classes|FEFactory/examples/FEFactory_test_1.F90)
+! - [test 3](|classes|FEFactory/examples/FEFactory_test_3.F90)
 !
 ! See also: [[FEFactoryUtility:FEFactory2]]
 
@@ -73,9 +79,9 @@ INTERFACE FEFactory
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, also known as element name
     CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! base continuity, at least two letters; the routine accepts `"H1"`
+    !! base continuity; it must start with `"H1"`
     CHARACTER(*), INTENT(IN) :: baseInterpolation
-    !! base interpolation, at least four letters:
+    !! base interpolation; it starts with
     !! `"LAGR"` or `"HIER"` (or `"HEIR"`)
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isBrokenSpace
     !! if true, creates the discontinuous (broken space) version;
@@ -100,7 +106,7 @@ END INTERFACE FEFactory
 !
 ! - `baseContinuity`, default `"H1"`;
 ! - `baseInterpolation`, default `"LAGR"`;
-! - `brokenSpace`, default `.FALSE.`.
+! - `brokenSpace`, default `.FALSE.`; set it to true for a DG element.
 !
 ! A missing key takes its default value. The type is then chosen as in
 ! [[FEFactoryUtility:FEFactory1]].
@@ -131,8 +137,8 @@ END INTERFACE FEFactory
 ! summary: Creates a one-dimensional finite element from its basis type.
 !
 ! Allocates a new one-dimensional finite element and returns a pointer
-! to it. The first four letters of `baseInterpolation`, in any letter
-! case, select the type.
+! to it. The first four letters of `baseInterpolation` select the type.
+! Letter case and leading blanks do not matter.
 !
 ! - `"LAGR"` gives `OneDimLagrangeFE_`.
 ! - `"HIER"` or `"HEIR"` gives `OneDimHierarchicalFE_`.
@@ -142,7 +148,8 @@ END INTERFACE FEFactory
 ! deallocate the pointer.
 !
 ! @note
-! `baseContinuity` and `isBrokenSpace` are not used to choose the type.
+! One-dimensional elements have no discontinuous (DG) version. Give the
+! base continuity to the `Initiate` method of the new element.
 ! @endnote
 !
 ! @warning
@@ -151,25 +158,25 @@ END INTERFACE FEFactory
 ! Debug builds raise an error; release builds do not.
 ! @endwarning
 !
+! Changes:
+!
+! - 2026-12-17: removed the unused arguments `baseContinuity` and
+!   `isBrokenSpace`.
+!
 ! Examples
 !
 ! - [test 1](|classes|FEFactory/examples/OneDimFEFactory_test_1.F90)
+! - [test 3](|classes|FEFactory/examples/OneDimFEFactory_test_3.F90)
 !
 ! See also: [[FEFactoryUtility:OneDimFEFactory2]]
 
 INTERFACE OneDimFEFactory
-  MODULE FUNCTION OneDimFEFactory1(baseContinuity, baseInterpolation, &
-                                   isBrokenSpace) &
-    RESULT(ans)
-    CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! base continuity, for example `"H1"`; not used to choose the type
+  MODULE FUNCTION OneDimFEFactory1(baseInterpolation) RESULT(ans)
     CHARACTER(*), INTENT(IN) :: baseInterpolation
-    !! base interpolation, at least four letters:
-    !! `"LAGR"`, `"HIER"` (or `"HEIR"`) or `"ORTH"`
+    !! base interpolation; it starts with
+    !! `"LAGR"`,`"HIER"` (or `"HEIR"`) or `"ORTH"`
     CLASS(AbstractOneDimFE_), POINTER :: ans
     !! new finite element, not initiated
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isBrokenSpace
-    !! not used
   END FUNCTION OneDimFEFactory1
 END INTERFACE OneDimFEFactory
 
@@ -181,16 +188,23 @@ END INTERFACE OneDimFEFactory
 ! date: 2026-12-13
 ! summary: Creates a one-dimensional finite element from a TOML table.
 !
-! Reads `baseContinuity` and `baseInterpolation` from `table`. Then it
-! allocates a new one-dimensional finite element and returns a pointer
-! to it.
+! Reads `baseInterpolation` from `table`. Then it allocates a new
+! one-dimensional finite element and returns a pointer to it.
 !
-! A key that is missing from `table` takes its default value from
-! `TypeOneDimBasisOpt`. These are `"H1"` for `baseContinuity` and
-! `"LAGR"` for `baseInterpolation`.
+! If the key is missing from `table`, the routine uses the default value
+! from `TypeOneDimBasisOpt`, which is `"LAGR"`.
 !
 ! The choice of the type follows [[FEFactoryUtility:OneDimFEFactory1]].
 ! The object is not initiated. The caller must deallocate the pointer.
+!
+! @note
+! The routine does not read `baseContinuity`. The `ImportFromToml` method
+! of the new element reads it.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-17: the routine no longer reads `baseContinuity`.
 !
 ! Examples
 !
@@ -201,7 +215,7 @@ END INTERFACE OneDimFEFactory
 INTERFACE OneDimFEFactory
   MODULE FUNCTION OneDimFEFactory2(table) RESULT(ans)
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! TOML table with the keys `baseContinuity` and `baseInterpolation`
+    !! TOML table with the key `baseInterpolation`
     CLASS(AbstractOneDimFE_), POINTER :: ans
     !! new finite element, not initiated
   END FUNCTION OneDimFEFactory2
