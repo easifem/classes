@@ -1,0 +1,95 @@
+! This program is a part of EASIFEM library
+! Expandable And Scalable Infrastructure for Finite Element Methods
+! htttps://www.easifem.com
+!
+! This program is free software: you can redistribute it and/or modify
+! it under the terms of the GNU General Public License as published by
+! the Free Software Foundation, either version 3 of the License, or
+! (at your option) any later version.
+!
+! This program is distributed in the hope that it will be useful,
+! but WITHOUT ANY WARRANTY; without even the implied warranty of
+! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+! GNU General Public License for more details.
+!
+! You should have received a copy of the GNU General Public License
+! along with this program.  If not, see <https: //www.gnu.org/licenses/>
+
+!> author: Shion Shimizu
+! date: 2026-12-17
+! summary: Implementation of the display method of RayleighDamping_
+!
+! `Export` and `IMPORT` are the methods of the parent MeshField_.
+
+SUBMODULE(RayleighDamping_Class) IOMethods
+USE Display_Method, ONLY: Display
+USE ExceptionHandler_Class, ONLY: e
+
+IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "RayleighDamping_Class@IOMethods.F90"
+#endif
+
+CONTAINS
+
+!----------------------------------------------------------------------------
+!                                                                    Display
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Display
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Display()"
+#endif
+
+INTEGER(I4B) :: imat, ispec
+CHARACTER(:), ALLOCATABLE :: form
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL Display(msg, unitNo=unitNo)
+CALL Display(obj%isDamped, "isActive: ", unitNo=unitNo)
+IF (.NOT. obj%isDamped) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+IF (ANY(obj%spec(:)%isRatio)) THEN
+  CALL Display(obj%omega / math%two_pi, "frequency band f1, f2 (Hz): ", &
+               unitNo=unitNo)
+END IF
+
+mat_loop: DO imat = 1, SIZE(obj%matSpec)
+  ispec = obj%matSpec(imat)
+  IF (ispec .EQ. 0) THEN
+    CALL Display(obj%matName(imat)%chars()//": no damping", unitNo=unitNo)
+    CYCLE mat_loop
+  END IF
+
+  form = "alpha, beta"
+  IF (obj%spec(ispec)%isRatio) form = "dampingRatio"
+  CALL Display(obj%matName(imat)%chars()//": spec "// &
+               obj%spec(ispec)%name%chars()//", "//form, unitNo=unitNo)
+  CALL Display(obj%spec(ispec)%isVarying, "  varies in space: ", &
+               unitNo=unitNo)
+END DO mat_loop
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Display
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
+
+END SUBMODULE IOMethods

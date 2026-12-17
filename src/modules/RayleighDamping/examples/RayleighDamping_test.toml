@@ -1,0 +1,73 @@
+# Common input file for the RayleighDamping tests.
+# [domain] and [u] give the mesh and the quadrature points (as the
+# MeshField tests). Each other table holds one subtable rayleighDamping,
+# as the table [kernel] of a kernel does. The tests set solid1 in the
+# odd elements and solid2 in the even elements.
+
+[domain]
+filename = "../../MeshField/examples/meshdata/small_tri3_mesh.h5"
+totalMedium = 1
+
+[u]
+name = "u"
+engine = "NATIVE_SERIAL"
+fieldType = "Normal"
+spaceCompo = 1
+timeCompo = 1
+fedofName = "space"
+geofedofName = "geofedof"
+
+[u.geofedof]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+
+[u.space]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+ipType = "Equidistance"
+baseType = "Monomial"
+order = 2
+scaleForQuadOrder = 2
+quadOptName = "quadOpt"
+
+[u.space.quadOpt]
+isHomogeneous = true
+quadratureType = "GaussLegendre"
+
+# form 2, one spec per solid: solid1 alpha = 0.4, solid2 beta = 0.01
+
+[constant.rayleighDamping.solid1.alpha]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.4
+
+[constant.rayleighDamping.solid2.beta]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.01
+
+# form 1, the default for all solids: xi = 0.05 at 1 Hz and 10 Hz
+
+[ratio.rayleighDamping]
+frequency = [1.0, 10.0]
+
+[ratio.rayleighDamping.dampingRatio]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.05
+
+# a function of space for solid1 (alpha = 0.1 + x), no damping in solid2
+
+[space.rayleighDamping.solid1.alpha]
+returnType = "Scalar"
+argType = "Space"
+numArgs = 4
+numReturns = 1
+luaScript = "./RayleighDamping_test.lua"
+luaFunctionName = "alphaX"
+
+# no subtable rayleighDamping: no damping
+
+[none]

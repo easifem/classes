@@ -327,6 +327,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/AbstractMeshField/CMakeLists.txt)
 # MeshField
 include(${CMAKE_CURRENT_LIST_DIR}/MeshField/CMakeLists.txt)
 
+# RayleighDamping
+include(${CMAKE_CURRENT_LIST_DIR}/RayleighDamping/CMakeLists.txt)
+
 # ScalarField
 include(${CMAKE_CURRENT_LIST_DIR}/ScalarField/CMakeLists.txt)
 
