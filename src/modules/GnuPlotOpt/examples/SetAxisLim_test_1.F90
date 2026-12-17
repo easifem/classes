@@ -7,8 +7,6 @@
 ! - SetAxisLim sets the limits of the axis named by `direction`
 !   ("x", "x2", "y", "y2", "z"),
 ! - the direction name is case-insensitive.
-!
-! The tests always pass `direction`: see the docblock of SetAxisLim.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt

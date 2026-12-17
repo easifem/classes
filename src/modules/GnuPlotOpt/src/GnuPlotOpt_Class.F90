@@ -761,10 +761,8 @@ END INTERFACE
 !
 ! With any other value, it raises a warning and changes nothing.
 !
-! @note
-! `direction` is optional in the interface, but the code always reads
-! it. Always pass it.
-! @endnote
+! Changes:
+!   - 2026-12-17: `direction` is required (it was optional)
 !
 ! Examples
 !
@@ -779,7 +777,7 @@ INTERFACE
     !! the options object
     REAL(DFP), INTENT(IN) :: lims(2)
     !! lower and upper limit
-    CHARACTER(*), INTENT(IN), OPTIONAL :: direction
+    CHARACTER(*), INTENT(IN) :: direction
     !! the axis: `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`
   END SUBROUTINE obj_SetAxisLim
 END INTERFACE

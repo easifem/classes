@@ -1700,10 +1700,8 @@ END INTERFACE
 ! The case does not matter.
 ! For any other value, the routine raises a warning and sets nothing.
 !
-! @note
-! The interface marks `direction` as `OPTIONAL`, but the routine always
-! reads it. Always pass it.
-! @endnote
+! Changes:
+!   - 2026-12-17: `direction` is required (it was optional)
 !
 ! Examples
 !
@@ -1718,7 +1716,7 @@ INTERFACE
     !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: lims(2)
     !! The lower and upper limits of the axis
-    CHARACTER(*), INTENT(IN), OPTIONAL :: direction
+    CHARACTER(*), INTENT(IN) :: direction
     !! The axis: `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`
   END SUBROUTINE obj_SetAxisLim
 END INTERFACE
