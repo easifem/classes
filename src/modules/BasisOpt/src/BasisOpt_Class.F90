@@ -417,6 +417,18 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: &
     QuadrangleH1HieFE_GetGlobalFacetElemShapeData
   !! Map facet shapes and compute normals for Quadrangle H1 hierarchical.
+
+  !@ TetrahedronH1LagrangeFEMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: TetrahedronH1LagFE_GetLocalElemShapeData
+  !! Evaluate local cell shapes for Tetrahedron H1 Lagrange.
+  PROCEDURE, PUBLIC, PASS(obj) :: &
+    TetrahedronH1LagFE_GetLocalFacetElemShapeData
+  !! Evaluate local facet shapes for Tetrahedron H1 Lagrange.
+  PROCEDURE, PUBLIC, PASS(obj) :: TetrahedronH1LagFE_GetGlobalElemShapeData
+  !! Map cell shapes to physical coordinates for Tetrahedron H1 Lagrange.
+  PROCEDURE, PUBLIC, PASS(obj) :: &
+    TetrahedronH1LagFE_GetGlobalFacetElemShapeData
+  !! Map facet shapes and compute normals for Tetrahedron H1 Lagrange.
 END TYPE BasisOpt_
 
 !----------------------------------------------------------------------------
@@ -3997,6 +4009,237 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! Local face number, from 1 to 4.
   END SUBROUTINE QuadrangleH1HieFE_GetGlobalFacetElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!   TetrahedronH1LagFE_GetLocalElemShapeData@TetrahedronH1LagrangeFEMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Evaluate local cell shapes for Tetrahedron H1 Lagrange
+!
+! Fills `elemsd` with the Lagrange shape functions on the reference
+! tetrahedron. The functions are evaluated at the points of `quad`.
+! The routine also copies the quadrature weights into `elemsd`.
+!
+! It sets these arrays:
+!
+! 1. `elemsd%N(i, q)`, the value of function `i` at point `q`.
+! 2. `elemsd%dNdXi(i, k, q)`, its reference derivative in direction `k`.
+!
+! The functions follow the VEFC order of the interpolation points: four
+! vertex functions, then the edge, face and cell functions. The edges are
+! 1-2, 1-3, 1-4, 2-3, 2-4 and 3-4.
+!
+! For order zero, the cell has one constant function with value one.
+! Its derivatives are zero. This case serves a constant DG cell.
+!
+! The routine does not compute physical coordinates or derivatives.
+! Use [[TetrahedronH1LagFE_GetGlobalElemShapeData]] for them.
+!
+! @note
+! A tetrahedron has one order. It is `obj%order`, or `obj%anisoOrder(1)`
+! if the anisotropic order is set. The other anisotropic orders are
+! ignored.
+! @endnote
+!
+! Formula:
+!   $$ N_{iq} = N_i(\xi_q), \qquad
+!   (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q) $$
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Tetrahedron/TetrahedronH1LagFE_GetLocalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Tetrahedron/TetrahedronH1LagFE_GetLocalElemShapeData_test_2.F90)
+!
+! See also: [[Tetrahedron_GetQuadraturePoints]],
+! [[TetrahedronH1LagFE_GetGlobalElemShapeData]],
+! [[TetrahedronH1LagFE_GetLocalFacetElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE TetrahedronH1LagFE_GetLocalElemShapeData(obj, elemsd, &
+                                                             quad)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Output shape data of the tetrahedron cell.
+    !! It holds `obj%GetTotalDOF()` functions at the points of `quad`.
+    TYPE(QuadraturePoint_), INTENT(IN) :: quad
+    !! Quadrature points on the reference tetrahedron.
+  END SUBROUTINE TetrahedronH1LagFE_GetLocalElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                         TetrahedronH1LagFE_GetLocalFacetElemShapeData@...
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Evaluate local facet shapes for Tetrahedron H1 Lagrange
+!
+! Evaluates the shape functions on one face of a reference tetrahedron.
+! The routine does two things.
+!
+! 1. It fills `elemsd` with the cell shape functions at the points of
+!    `quad`. These are the cell functions on the face.
+! 2. It fills `facetElemsd` with the triangle shape functions of the face
+!    at the points of `facetQuad`.
+!
+! The face has `(p + 1)(p + 2) / 2` functions, where `p` is the order of
+! the cell. Local vertex `k` of the face is vertex `k` of the reference
+! triangle of the same domain. The routine copies the facet quadrature
+! weights into `facetElemsd`.
+!
+! @note
+! The routine does not use `localFaceNumber`. The caller must build
+! `quad` and `facetQuad` for the same face, for example with
+! [[Tetrahedron_GetFacetQuadraturePoints]].
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Tetrahedron/TetrahedronH1LagFE_GetLocalFacetElemShapeData_test_1.F90)
+!
+! See also: [[TetrahedronH1LagFE_GetLocalElemShapeData]],
+! [[Tetrahedron_GetFacetQuadraturePoints]]
+
+INTERFACE
+  MODULE SUBROUTINE TetrahedronH1LagFE_GetLocalFacetElemShapeData( &
+    obj, elemsd, facetElemsd, quad, facetQuad, localFaceNumber)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Output cell shape data at the points of `quad`.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
+    !! Output shape data of the face at the points of `facetQuad`.
+    TYPE(QuadraturePoint_), INTENT(IN) :: quad
+    !! Cell quadrature points on the selected face.
+    TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
+    !! Quadrature points on the face in its own reference coordinates.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! One-based local number of the face. Not used by this routine.
+  END SUBROUTINE TetrahedronH1LagFE_GetLocalFacetElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!   TetrahedronH1LagFE_GetGlobalElemShapeData@TetrahedronH1LagrangeFEMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Map cell shapes to physical coordinates for Tetrahedron H1 Lagrange
+!
+! Completes the shape data `elemsd` of a tetrahedron in physical space.
+! It uses the nodal coordinates `xij` and the geometry shape data
+! `geoelemsd`. It sets the physical coordinates, the Jacobian and the
+! physical derivatives of `elemsd`.
+!
+! The routine may also flip the edge functions of `elemsd`. It does so
+! when all three conditions hold.
+!
+! 1. `elemsd` and `geoelemsd` have different numbers of functions.
+! 2. The order of `obj` is above 2.
+! 3. The edge orientation is active for `obj`.
+!
+! Then, for each edge with orientation `-1`, it reverses the order of the
+! interior functions of that edge.
+!
+! @note
+! The routine does not reorder the interior functions of a face. They
+! need a face permutation from order 4 on.
+! @endnote
+!
+! @note
+! Call [[TetrahedronH1LagFE_GetLocalElemShapeData]] first, for the
+! solution and for the geometry. Both must use the same quadrature
+! points.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Tetrahedron/TetrahedronH1LagFE_GetGlobalElemShapeData_test_1.F90)
+!
+! See also: [[TetrahedronH1LagFE_GetLocalElemShapeData]],
+! [[TetrahedronH1LagFE_GetGlobalFacetElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE TetrahedronH1LagFE_GetGlobalElemShapeData( &
+    obj, xij, elemsd, geoelemsd)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object of the solution.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Nodal coordinates of the cell, one column per geometry node.
+    !! Needs `SIZE(xij, 1) >= geoelemsd%nsd` and
+    !! `SIZE(xij, 2) >= geoelemsd%nns`.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Shape data of the solution.
+    !! On input it holds the local shapes of the cell.
+    !! On output it also holds the physical data.
+    TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
+    !! Local shape data of the geometry at the same quadrature points.
+  END SUBROUTINE TetrahedronH1LagFE_GetGlobalElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                        TetrahedronH1LagFE_GetGlobalFacetElemShapeData@...
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Map facet shapes and compute normals for Tetrahedron H1 Lagrange
+!
+! Completes the shape data of one face of a tetrahedron in physical
+! space. It maps the cell data and the face data, and computes the face
+! normal.
+!
+! 1. It maps `elemsd` as [[TetrahedronH1LagFE_GetGlobalElemShapeData]]
+!    does, using `geoElemsd`.
+! 2. It takes the three vertices of face `localFaceNumber` from `xij`.
+!    The faces are `[1,3,2]`, `[1,2,4]`, `[1,4,3]` and `[2,3,4]`, so the
+!    normal points out of a positively oriented cell.
+! 3. It sets the physical coordinates, the Jacobian and the physical
+!    derivatives of `facetElemsd` from `geoFacetElemsd`.
+! 4. It computes the normal vectors of `facetElemsd`.
+!
+! @note
+! The geometry face must be linear, so `geoFacetElemsd` must hold three
+! functions. Debug builds check this.
+! The routine does not reorder the functions of `facetElemsd` for the
+! face orientation.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Tetrahedron/TetrahedronH1LagFE_GetGlobalElemShapeData_test_1.F90)
+!
+! See also: [[TetrahedronH1LagFE_GetGlobalElemShapeData]],
+! [[TetrahedronH1LagFE_GetLocalFacetElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE TetrahedronH1LagFE_GetGlobalFacetElemShapeData( &
+    obj, elemsd, facetElemsd, localFaceNumber, geoElemsd, geoFacetElemsd, xij)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object of the solution.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Shape data of the solution cell at the points of the face.
+    !! On input it holds the local shapes of the cell.
+    !! On output it also holds the physical data.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
+    !! Shape data of the solution on the face.
+    !! On input it holds the local shapes of the face.
+    !! On output it also holds the physical data and the normals.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: geoElemsd
+    !! Local shape data of the geometry cell at the same points as `elemsd`.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: geoFacetElemsd
+    !! Local shape data of the geometry face, with three functions.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Nodal coordinates of the cell, one column per geometry node.
+    !! Needs `SIZE(xij, 1) >= geoFacetElemsd%nsd` and
+    !! `SIZE(xij, 2) >= geoElemsd%nns`.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! One-based local number of the face, from 1 to 4.
+  END SUBROUTINE TetrahedronH1LagFE_GetGlobalFacetElemShapeData
 END INTERFACE
 
 !----------------------------------------------------------------------------

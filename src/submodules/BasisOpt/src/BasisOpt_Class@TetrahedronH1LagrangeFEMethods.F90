@@ -1,0 +1,341 @@
+! This program is a part of EASIFEM library
+! Expandable And Scalable Infrastructure for Finite Element Methods
+! htttps://www.easifem.com
+!
+! This program is free software: you can redistribute it and/or modify
+! it under the terms of the GNU General Public License as published by
+! the Free Software Foundation, either version 3 of the License, or
+! (at your option) any later version.
+!
+! This program is distributed in the hope that it will be useful,
+! but WITHOUT ANY WARRANTY; without even the implied warranty of
+! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+! GNU General Public License for more details.
+!
+! You should have received a copy of the GNU General Public License
+! along with this program.  If not, see <https: //www.gnu.org/licenses/>
+
+SUBMODULE(BasisOpt_Class) TetrahedronH1LagrangeFEMethods
+USE ElemshapeData_Method, ONLY: Elemsd_Allocate => ALLOCATE
+USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
+USE ElemshapeData_Method, ONLY: Elemsd_SetNormal => SetNormal
+USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
+USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
+USE ReallocateUtility, ONLY: Reallocate
+USE ReverseUtility, ONLY: Reverse
+USE SwapUtility, ONLY: SWAP_
+USE TetrahedronInterpolationUtility, ONLY: FacetConnectivity_Tetrahedron
+USE TetrahedronInterpolationUtility, ONLY: InterpolationPoint_Tetrahedron_
+USE TetrahedronInterpolationUtility, ONLY: LagrangeEvalAll_Tetrahedron_
+USE TetrahedronInterpolationUtility, ONLY: &
+  LagrangeGradientEvalAll_Tetrahedron_
+USE TriangleInterpolationUtility, ONLY: InterpolationPoint_Triangle_
+USE TriangleInterpolationUtility, ONLY: LagrangeEvalAll_Triangle_
+USE TriangleInterpolationUtility, ONLY: LagrangeGradientEvalAll_Triangle_
+IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "BasisOpt_Class@TetrahedronH1LagrangeFEMethods.F90"
+#endif
+
+CONTAINS
+
+!----------------------------------------------------------------------------
+!                                    TetrahedronH1LagFE_GetLocalElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE TetrahedronH1LagFE_GetLocalElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = &
+                           "TetrahedronH1LagFE_GetLocalElemShapeData()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: nips, tdof, indx(10), ii, jj, order
+CHARACTER(6) :: refTet
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+nips = GetTotalQuadraturePoints(obj=quad)
+tdof = obj%GetTotalDOF()
+
+! A tetrahedron has a single order, the first anisotropic one.
+order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
+
+CALL Elemsd_Allocate(obj=elemsd, nsd=obj%nsd, xidim=obj%xidim, &
+                     nns=tdof, nips=nips)
+
+CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
+
+! A degree-zero cell has one constant basis and no lattice vertices.
+IF (order .EQ. 0) THEN
+  elemsd%N(1, 1:nips) = 1.0_DFP
+  elemsd%dNdXi(1, 1:obj%xidim, 1:nips) = 0.0_DFP
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+! Base needs the full name of the reference tetrahedron.
+refTet = "BIUNIT"
+IF (obj%refelemDomain .EQ. "U") refTet = "UNIT"
+
+CALL Reallocate(obj%xij, 3, tdof, isExpand=.TRUE., expandFactor=2_I4B)
+! coeff does not depend on quad. Reallocate would set it to zero.
+IF (obj%firstCall) THEN
+  CALL Reallocate(obj%coeff, tdof, tdof, isExpand=.TRUE., &
+                  expandFactor=2_I4B)
+END IF
+
+#ifdef DEBUG_VER
+isok = ALL(SHAPE(obj%coeff) .GE. tdof)
+CALL AssertError1(isok, myName, &
+                  "firstCall is false, but coeff is smaller than tdof.")
+#endif
+
+CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
+
+CALL InterpolationPoint_Tetrahedron_( &
+  order=order, ipType=obj%ipType, ans=obj%xij, nrow=indx(1), &
+  ncol=indx(2), layout="VEFC", xij=obj%refelemCoord(1:3, 1:4), &
+  alpha=obj%alpha(1), beta=obj%beta(1), lambda=obj%lambda(1))
+
+CALL LagrangeEvalAll_Tetrahedron_( &
+  order=order, x=quad%points(1:quad%txi, 1:nips), &
+  xij=obj%xij(1:indx(1), 1:indx(2)), refTetrahedron=refTet, &
+  ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4), &
+  coeff=obj%coeff(1:tdof, 1:tdof), firstCall=obj%firstCall, &
+  basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
+  lambda=obj%lambda(1))
+
+DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
+  elemsd%N(ii, jj) = obj%temp(jj, ii, 1)
+END DO
+
+CALL LagrangeGradientEvalAll_Tetrahedron_( &
+  order=order, x=quad%points(1:quad%txi, 1:nips), &
+  xij=obj%xij(1:indx(1), 1:indx(2)), ans=obj%temp, dim1=indx(5), &
+  dim2=indx(6), dim3=indx(7), refTetrahedron=refTet, &
+  coeff=obj%coeff(1:tdof, 1:tdof), firstCall=.FALSE., &
+  basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
+  lambda=obj%lambda(1))
+
+CALL SWAP_(a=elemsd%dNdXi, b=obj%temp(1:indx(5), 1:indx(6), 1:indx(7)), &
+           i1=2, i2=3, i3=1)
+
+! The next call reuses coeff
+obj%firstCall = .FALSE.
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE TetrahedronH1LagFE_GetLocalElemShapeData
+
+!----------------------------------------------------------------------------
+!                               TetrahedronH1LagFE_GetLocalFacetElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE TetrahedronH1LagFE_GetLocalFacetElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = &
+                           "TetrahedronH1LagFE_GetLocalFacetElemShapeData()"
+#endif
+
+INTEGER(I4B) :: nips, tdof, indx(10), ii, jj, xidim, order
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%TetrahedronH1LagFE_GetLocalElemShapeData(elemsd=elemsd, quad=quad)
+
+nips = GetTotalQuadraturePoints(obj=facetQuad)
+order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
+tdof = (order + 1) * (order + 2) / 2
+
+xidim = obj%xidim - 1
+CALL Elemsd_Allocate(obj=facetElemsd, nsd=obj%nsd, xidim=xidim, &
+                     nns=tdof, nips=nips)
+
+CALL GetQuadratureWeights_(obj=facetQuad, weights=facetElemsd%ws, &
+                           tsize=nips)
+
+! A degree-zero facet has one constant basis.
+IF (order .EQ. 0) THEN
+  facetElemsd%N(1, 1:nips) = 1.0_DFP
+  facetElemsd%dNdXi(1, 1:xidim, 1:nips) = 0.0_DFP
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+CALL Reallocate(obj%xij, 3, tdof, isExpand=.TRUE., expandFactor=2_I4B)
+CALL Reallocate(obj%facetCoeff, tdof, tdof, isExpand=.TRUE., &
+                expandFactor=2_I4B)
+CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
+
+! The first three vertices of the reference tetrahedron, projected on
+! the xy plane, form the reference triangle of the same domain.
+CALL InterpolationPoint_Triangle_( &
+  order=order, ipType=obj%ipType, ans=obj%xij, nrow=indx(1), &
+  ncol=indx(2), layout="VEFC", xij=obj%refelemCoord(1:2, 1:3), &
+  alpha=obj%alpha(1), beta=obj%beta(1), lambda=obj%lambda(1))
+
+CALL LagrangeEvalAll_Triangle_( &
+  order=order, x=facetQuad%points(1:facetQuad%txi, 1:nips), &
+  xij=obj%xij(1:indx(1), 1:indx(2)), refTriangle=obj%refelemDomain, &
+  ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4), &
+  coeff=obj%facetCoeff(1:tdof, 1:tdof), firstCall=.TRUE., &
+  basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
+  lambda=obj%lambda(1))
+
+DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
+  facetElemsd%N(ii, jj) = obj%temp(jj, ii, 1)
+END DO
+
+CALL LagrangeGradientEvalAll_Triangle_( &
+  order=order, x=facetQuad%points(1:facetQuad%txi, 1:nips), &
+  xij=obj%xij(1:indx(1), 1:indx(2)), ans=obj%temp, dim1=indx(5), &
+  dim2=indx(6), dim3=indx(7), refTriangle=obj%refelemDomain, &
+  coeff=obj%facetCoeff(1:tdof, 1:tdof), firstCall=.FALSE., &
+  basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
+  lambda=obj%lambda(1))
+
+CALL SWAP_(a=facetElemsd%dNdXi, b=obj%temp(1:indx(5), 1:indx(6), 1:indx(7)), &
+           i1=2, i2=3, i3=1)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE TetrahedronH1LagFE_GetLocalFacetElemShapeData
+
+!----------------------------------------------------------------------------
+!                                   TetrahedronH1LagFE_GetGlobalElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE TetrahedronH1LagFE_GetGlobalElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = &
+                           "TetrahedronH1LagFE_GetGlobalElemShapeData()"
+#endif
+
+INTEGER(I4B) :: nns, nips, nsd, xidim, n1, n2, order, iedge
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+nns = geoelemsd%nns
+nips = geoelemsd%nips
+nsd = geoelemsd%nsd
+xidim = geoelemsd%xidim
+
+CALL Elemsd_Set(obj=elemsd, val=xij(1:nsd, 1:nns), &
+                N=geoelemsd%N(1:nns, 1:nips), &
+                dNdXi=geoelemsd%dNdXi(1:nns, 1:xidim, 1:nips))
+
+order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
+isok = (nns .NE. elemsd%nns) .AND. (order .GT. 2_I4B) &
+       .AND. obj%isEdgeOrient
+
+IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+! Each edge has order-1 interior functions after the four vertex
+! functions. The edges are 1-2, 1-3, 1-4, 2-3, 2-4 and 3-4.
+n2 = 4
+DO iedge = 1, 6
+  n1 = n2 + 1
+  n2 = n2 + order - 1
+  IF (obj%edgeOrient(iedge) .EQ. -1_I4B) THEN
+    CALL Reverse(ans=elemsd%N, r1=n1, r2=n2, c1=1, c2=elemsd%nips, dim=1)
+    CALL Reverse(ans=elemsd%dNdXi, r1=n1, r2=n2, c1=1, c2=elemsd%xidim, &
+                 d1=1, d2=elemsd%nips, dim=1)
+    CALL Reverse(ans=elemsd%dNdXt, r1=n1, r2=n2, c1=1, c2=elemsd%nsd, &
+                 d1=1, d2=elemsd%nips, dim=1)
+  END IF
+END DO
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE TetrahedronH1LagFE_GetGlobalElemShapeData
+
+!----------------------------------------------------------------------------
+!                              TetrahedronH1LagFE_GetGlobalFacetElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE TetrahedronH1LagFE_GetGlobalFacetElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = &
+                           "TetrahedronH1LagFE_GetGlobalFacetElemShapeData()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: faceCon(3, 4), nns, nips, nsd, xidim
+REAL(DFP) :: face_xij(3, 3)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%TetrahedronH1LagFE_GetGlobalElemShapeData( &
+  elemsd=elemsd, geoElemsd=geoElemsd, xij=xij)
+
+faceCon = FacetConnectivity_Tetrahedron(baseInterpol="LAGRANGE", &
+                                        baseContinuity="H1")
+nns = geoFacetElemsd%nns
+
+#ifdef DEBUG_VER
+isok = nns .EQ. 3_I4B
+CALL AssertError1(isok, myName, &
+                  "WIP, this routine currently works for nns .eq. 3 "// &
+                  "for geoFacetElemsd")
+#endif
+
+nips = geoFacetElemsd%nips
+nsd = geoFacetElemsd%nsd
+xidim = geoFacetElemsd%xidim
+
+face_xij = 0.0_DFP
+face_xij(1:nsd, 1:nns) = xij(1:nsd, faceCon(1:3, localFaceNumber))
+
+CALL Elemsd_Set(obj=facetElemsd, val=face_xij(1:nsd, 1:nns), &
+                N=geoFacetElemsd%N(1:nns, 1:nips), &
+                dNdXi=geoFacetElemsd%dNdXi(1:nns, 1:xidim, 1:nips))
+
+CALL Elemsd_SetNormal(obj=facetElemsd)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE TetrahedronH1LagFE_GetGlobalFacetElemShapeData
+
+!----------------------------------------------------------------------------
+!                                                                      Error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
+
+END SUBMODULE TetrahedronH1LagrangeFEMethods
