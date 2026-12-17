@@ -1394,9 +1394,9 @@ END INTERFACE
 ! This routine stores `chars` as the command. After each plot, the
 ! command runs with the script file name added to its end.
 !
-! If `chars` is empty, the routine switches the run off. Then the
+! If `chars` is empty or blank, the routine switches the run off. Then the
 ! script file stays on disk but gnuplot does not start.
-! If `chars` is not empty, the routine switches the run on.
+! Otherwise, the routine switches the run on.
 ! The default command is `gnuplot --persist`.
 !
 ! Examples
