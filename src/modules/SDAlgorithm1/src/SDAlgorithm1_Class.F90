@@ -436,13 +436,17 @@ END INTERFACE
 ! coefficients and their zero flags, one per line, each with its name.
 ! It prints to `unitno`, or to the screen if `unitno` is absent.
 !
+! Changes:
+!
+!   - 2026-12-17: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm1/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
-    CLASS(SDAlgorithm1_), INTENT(INOUT) :: obj
+    CLASS(SDAlgorithm1_), INTENT(IN) :: obj
     !! algorithm object
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed first
