@@ -855,6 +855,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/Surf_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/Surf_test_2.F90)
+!   with only `x`
 !
 ! See also: [[GnuPlot_:contour1]], [[GetColorPaletteScript]]
 

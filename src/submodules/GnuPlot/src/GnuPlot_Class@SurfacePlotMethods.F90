@@ -79,7 +79,7 @@ END IF
 
 pltstring = "splot "//datablock//" "
 IF (.NOT. xyz_data) THEN
-  pltstring = pltstring//"u 1:2:(0) "
+  pltstring = pltstring//"u 1:2:3 "
 END IF
 
 IF (PRESENT(lspec)) THEN
