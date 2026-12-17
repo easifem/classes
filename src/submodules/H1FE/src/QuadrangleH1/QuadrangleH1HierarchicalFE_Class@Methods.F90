@@ -104,9 +104,9 @@ END PROCEDURE obj_QuadrangleH1HierarchicalFEPointer2
 MODULE PROCEDURE obj_SetOrder
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetOrder()"
-LOGICAL(LGT) :: isok
 #endif
 
+LOGICAL(LGT) :: isok
 INTEGER(I4B) :: cellOrder0(3), faceOrder0(3, 4), ii, jj, tdof
 
 #ifdef DEBUG_VER
@@ -115,44 +115,22 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-isok = PRESENT(order) .OR. PRESENT(anisoOrder) .OR. PRESENT(cellOrder)
+isok = (PRESENT(cellOrder) .AND. PRESENT(faceOrder)) .OR. PRESENT(order)
 CALL AssertError1(isok, myName, &
-                  "order, anisoOrder, or cellOrder must be provided.")
-
-isok = PRESENT(faceOrder) .OR. (.NOT. PRESENT(edgeOrder))
-CALL AssertError1(isok, myName, &
-                  "edgeOrder is not supported without faceOrder. "// &
-                  "Give the orders of the four sides in faceOrder.")
+                  "(cellOrder, faceOrder) or order must be provided.")
 #endif
 
-! Cell orders, the most specific argument wins
-IF (PRESENT(cellOrder)) THEN
+isok = PRESENT(cellOrder) .AND. PRESENT(faceOrder)
+
+IF (isok) THEN
   CALL obj%opt%SetCellOrder(cellOrder=cellOrder, tCell=tCell, &
                             errCheck=errCheck)
-ELSE
-  IF (PRESENT(anisoOrder)) THEN
-    cellOrder0(1) = anisoOrder(1)
-    cellOrder0(2:3) = anisoOrder(MIN(2, SIZE(anisoOrder)))
-  ELSE
-    cellOrder0 = order
-  END IF
-  CALL obj%opt%SetCellOrder(cellOrder=cellOrder0, tCell=3_I4B)
-END IF
-
-! Facet orders. Facets 1 and 3 run along x, facets 2 and 4 along y
-IF (PRESENT(faceOrder)) THEN
   CALL obj%opt%SetFaceOrder(faceOrder=faceOrder, tFace=tFace, &
                             errCheck=errCheck)
 ELSE
-  IF (PRESENT(anisoOrder)) THEN
-    faceOrder0(:, 1:3:2) = anisoOrder(1)
-    faceOrder0(:, 2:4:2) = anisoOrder(MIN(2, SIZE(anisoOrder)))
-  ELSE IF (PRESENT(order)) THEN
-    faceOrder0 = order
-  ELSE
-    faceOrder0(:, 1:3:2) = cellOrder(1)
-    faceOrder0(:, 2:4:2) = cellOrder(MIN(2, SIZE(cellOrder)))
-  END IF
+  cellOrder0 = order
+  faceOrder0 = order
+  CALL obj%opt%SetCellOrder(cellOrder=cellOrder0, tCell=3_I4B)
   CALL obj%opt%SetFaceOrder(faceOrder=faceOrder0, tFace=4_I4B)
 END IF
 

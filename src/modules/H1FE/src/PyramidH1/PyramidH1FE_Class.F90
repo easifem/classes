@@ -39,6 +39,8 @@ PRIVATE
 PUBLIC :: PyramidH1FE_
 PUBLIC :: PyramidH1FEPointer_
 
+CHARACTER(*), PARAMETER :: modName = "PyramidH1FE_Class"
+
 !----------------------------------------------------------------------------
 !                                                           PyramidH1FE_
 !----------------------------------------------------------------------------

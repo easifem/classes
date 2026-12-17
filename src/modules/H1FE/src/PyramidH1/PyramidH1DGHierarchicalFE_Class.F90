@@ -59,7 +59,7 @@ PUBLIC :: PyramidH1DGHierarchicalFEPointer
 TYPE, EXTENDS(PyramidH1HierarchicalFE_) :: PyramidH1DGHierarchicalFE_
 
 CONTAINS
-  ! Methods overriding those of AbstractFE_
+  ! Deferred methods from TriangleH1DGFE_
   !@Methods
   PROCEDURE, PUBLIC, PASS(obj) :: FixOrientOfNptrs => obj_FixOrientOfNptrs
   PROCEDURE, PUBLIC, PASS(obj) :: SetOrientation => obj_SetOrientation

@@ -57,7 +57,7 @@ PUBLIC :: TriangleH1DGLagrangeFEPointer
 !
 TYPE, EXTENDS(TriangleH1LagrangeFE_) :: TriangleH1DGLagrangeFE_
 CONTAINS
-  ! Methods overriding those of TriangleH1FE_
+  ! Deferred methods from TriangleH1DGFE_
   !@Methods
   PROCEDURE, PUBLIC, PASS(obj) :: FixOrientOfNptrs => obj_FixOrientOfNptrs
   !! Does nothing: the connectivity is not reordered.

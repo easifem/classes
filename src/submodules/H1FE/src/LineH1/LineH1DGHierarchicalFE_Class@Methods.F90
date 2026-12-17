@@ -22,14 +22,13 @@ USE BaseType, ONLY: TypeRefelemOpt
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = &
-                           "LineH1DGHierarchicalFE_Class@Methods.F90"
+CHARACTER(*), PARAMETER :: modName = "LineH1HierarchicalFE_Class@Methods.F90"
 #endif
 
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                              LineH1DGHierarchicalFEPointer
+!                                                LineH1HierarchicalFEPointer
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_LineH1DGHierarchicalFEPointer1

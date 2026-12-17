@@ -314,18 +314,11 @@ END INTERFACE
 ! for all points.
 !
 ! The optional `alpha`, `beta` and `lambda` use only their first entry.
-! `alpha` and `beta` default to 0. `lambda` defaults to 0.5, which is the
-! Legendre case.
-!
-! Changes:
-!   - 2026-12-17: The default of `lambda` is 0.5, as for the quadrangle.
-!     It was 0.
+! Each one defaults to 0.
 !
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Line/LineH1LagrangeFE_Interpolation_test_1.F90)
-! - [test 2](|classes|H1FE/examples/Line/GetInterpolationPoints_test_1.F90)
-!   default `lambda`
 !
 ! See also: [[AbstractFE_]]
 
@@ -351,7 +344,7 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: beta(:)
     !! Jacobi parameter. Only `beta(1)` is used. Default is 0.
     REAL(DFP), OPTIONAL, INTENT(IN) :: lambda(:)
-    !! Ultraspherical parameter. Only `lambda(1)` is used. Default is 0.5.
+    !! Ultraspherical parameter. Only `lambda(1)` is used. Default is 0.
   END SUBROUTINE obj_GetInterpolationPoints
 END INTERFACE
 

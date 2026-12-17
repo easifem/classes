@@ -67,7 +67,7 @@ PUBLIC :: HexahedronH1DGLagrangeFEPointer
 TYPE, EXTENDS(HexahedronH1LagrangeFE_) :: HexahedronH1DGLagrangeFE_
 
 CONTAINS
-  ! Methods overriding those of AbstractFE_
+  ! Deferred methods from TriangleH1DGFE_
   !@Methods
   PROCEDURE, PUBLIC, PASS(obj) :: FixOrientOfNptrs => obj_FixOrientOfNptrs
   PROCEDURE, PUBLIC, PASS(obj) :: SetOrientation => obj_SetOrientation

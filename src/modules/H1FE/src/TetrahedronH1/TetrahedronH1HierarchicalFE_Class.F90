@@ -121,61 +121,6 @@ INTERFACE TetrahedronH1HierarchicalFEPointer
 END INTERFACE TetrahedronH1HierarchicalFEPointer
 
 !----------------------------------------------------------------------------
-!                                  TetrahedronH1HierarchicalFEPointer@Methods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-17
-! summary: Allocates and initiates a `TetrahedronH1HierarchicalFE_`
-!
-! Allocates a new scalar finite element and initiates it.
-!
-! The element has the topology `Tetrahedron`, the continuity `"H1"` and
-! the basis family `"Hierarchical"`. The cell, the four faces and the six
-! edges all have the degree `order`. The routine reads `quadratureOrder`
-! as the accuracy order of the quadrature rule. It reads the first entry
-! of each quadrature array.
-!
-! @note
-! The caller owns the pointer. Call `ans%DEALLOCATE()` to reset the
-! element. Then free it with the intrinsic `DEALLOCATE`.
-! @endnote
-!
-! Returns:
-!   ans : `TYPE(TetrahedronH1HierarchicalFE_), POINTER` - the new element
-!
-! Examples
-!
-! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1HierarchicalFE_Constructor_test_1.F90)
-!
-! See also: [[AbstractFE_]]
-
-INTERFACE TetrahedronH1HierarchicalFEPointer
-  MODULE FUNCTION obj_TetrahedronH1HierarchicalFEPointer2( &
-    order, nsd, cellOrient, quadratureType, quadratureOrder, &
-    quadratureAlpha, quadratureBeta, quadratureLambda) RESULT(ans)
-    INTEGER(I4B), INTENT(IN) :: order
-    !! polynomial degree of the cell, the faces and the edges
-    INTEGER(I4B), INTENT(IN) :: nsd
-    !! number of spatial dimensions
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
-    !! cell orientation flags
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
-    !! quadrature rule type
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder(:)
-    !! quadrature accuracy order
-    REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha(:)
-    !! Jacobi parameter `alpha` of the quadrature rule
-    REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta(:)
-    !! Jacobi parameter `beta` of the quadrature rule
-    REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda(:)
-    !! ultraspherical parameter `lambda` of the quadrature rule
-    TYPE(TetrahedronH1HierarchicalFE_), POINTER :: ans
-    !! pointer to the new, initiated element
-  END FUNCTION obj_TetrahedronH1HierarchicalFEPointer2
-END INTERFACE TetrahedronH1HierarchicalFEPointer
-
-!----------------------------------------------------------------------------
 !                                               GetLocalElemShapeData@Methods
 !----------------------------------------------------------------------------
 

@@ -56,38 +56,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_TriangleH1LagrangeFEPointer1
 
 !----------------------------------------------------------------------------
-!                                                TriangleH1LagrangeFEPointer
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_TriangleH1LagrangeFEPointer2
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_TriangleH1LagrangeFEPointer2()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-ALLOCATE (ans)
-CALL ans%Initiate( &
-  elemType=TypeElemNameOpt%Triangle, nsd=nsd, baseContinuity="H1", &
-  baseInterpolation="Lagrange", fetype=TypeFEVariableOpt%scalar, &
-  ipType=ipType, basisType=basisType, alpha=alpha, beta=beta, &
-  lambda=lambda, order=order, cellOrient=cellOrient, tCell=3_I4B, &
-  faceOrient=faceOrient, tFace=3_I4B, quadratureIsHomogeneous=.TRUE., &
-  quadratureIsOrder=.TRUE., quadratureOrder=quadratureOrder, &
-  quadratureType=quadratureType, quadratureAlpha=quadratureAlpha, &
-  quadratureBeta=quadratureBeta, quadratureLambda=quadratureLambda)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-END PROCEDURE obj_TriangleH1LagrangeFEPointer2
-
-!----------------------------------------------------------------------------
 !                                                                   SetOrder
 !----------------------------------------------------------------------------
 

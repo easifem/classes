@@ -59,38 +59,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_TriangleH1HierarchicalFEPointer1
 
 !----------------------------------------------------------------------------
-!                                            TriangleH1HierarchicalFEPointer
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_TriangleH1HierarchicalFEPointer2
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_TriangleH1HierarchicalFEPointer2()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-ALLOCATE (ans)
-CALL ans%Initiate( &
-  elemType=TypeElemNameOpt%Triangle, nsd=nsd, baseContinuity="H1", &
-  baseInterpolation="Hierarchical", fetype=TypeFEVariableOpt%scalar, &
-  cellOrder=cellOrder, faceOrder=faceOrder, cellOrient=cellOrient, &
-  tCell=3_I4B, faceOrient=faceOrient, tFace=3_I4B, &
-  quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
-  quadratureOrder=quadratureOrder, quadratureType=quadratureType, &
-  quadratureAlpha=quadratureAlpha, quadratureBeta=quadratureBeta, &
-  quadratureLambda=quadratureLambda)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-END PROCEDURE obj_TriangleH1HierarchicalFEPointer2
-
-!----------------------------------------------------------------------------
 !                                                                    SetOrder
 !----------------------------------------------------------------------------
 
@@ -100,7 +68,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_SetOrder()"
 #endif
 
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: cellOrder0(3), faceOrder0(3, 3), ii, jj, tdof
+INTEGER(I4B) :: cellOrder0(3), faceOrder0(3, 4), ii, jj, tdof
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -114,7 +82,7 @@ IF (isok) THEN
   cellOrder0 = order
   faceOrder0 = order
   CALL obj%opt%SetCellOrder(cellOrder=cellOrder0, tCell=3_I4B)
-  CALL obj%opt%SetFaceOrder(faceOrder=faceOrder0, tFace=3_I4B)
+  CALL obj%opt%SetFaceOrder(faceOrder=faceOrder0, tFace=4_I4B)
   tdof = GetHierarchicalDOF_Triangle( &
          order=order, pe1=order, pe2=order, pe3=order, opt="A")
   CALL obj%opt%SetTotalDOF(tdof=tdof)
@@ -220,7 +188,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%opt%TriangleH1HieFE_GetGlobalElemShapeData(elemsd=elemsd, xij=xij, &
+CALL obj%opt%TriangleH1LagFE_GetGlobalElemShapeData(elemsd=elemsd, xij=xij, &
                                                     geoelemsd=geoelemsd)
 
 #ifdef DEBUG_VER
@@ -243,7 +211,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%opt%TriangleH1HieFE_GetGlobalFacetElemShapeData( &
+CALL obj%opt%TriangleH1LagFE_GetGlobalFacetElemShapeData( &
   elemsd=elemsd, facetElemsd=facetElemsd, localFaceNumber=localFaceNumber, &
   geoElemsd=geoElemsd, geoFacetElemsd=geoFacetElemsd, xij=xij)
 

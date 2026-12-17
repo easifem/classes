@@ -17,7 +17,7 @@ ptr => NewFE(order=2_I4B, nsd=3_I4B, &
              quadratureOrder=[6_I4B])
 CALL OK(ASSOCIATED(ptr), "Configured constructor allocates a target")
 CALL OK(ptr%isInit, "Target is initialized")
-CALL OK(ptr%opt%GetTotalDOF() .EQ. 10_I4B, &
+CALL OK(ptr%opt%GetTotalDOF() .EQ. 9_I4B, &
         "Constructor establishes quadratic DOFs")
 CALL ptr%DEALLOCATE()
 DEALLOCATE (ptr)

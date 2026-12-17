@@ -17,8 +17,6 @@
 !
 
 SUBMODULE(TetrahedronH1HierarchicalFE_Class) Methods
-USE BaseType, ONLY: TypeElemNameOpt
-USE BaseType, ONLY: TypeFEVariableOpt
 USE Display_Method, ONLY: ToString
 IMPLICIT NONE
 
@@ -52,46 +50,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 END PROCEDURE obj_TetrahedronH1HierarchicalFEPointer1
-
-!----------------------------------------------------------------------------
-!                                          TetrahedronH1HierarchicalFEPointer
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_TetrahedronH1HierarchicalFEPointer2
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = &
-                           "obj_TetrahedronH1HierarchicalFEPointer2()"
-#endif
-
-INTEGER(I4B) :: cellOrder(3), faceOrder(3, 4), edgeOrder(6)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-! The hierarchical basis reads the cell, face and edge orders, not `order`
-cellOrder = order
-faceOrder = order
-edgeOrder = order
-
-ALLOCATE (ans)
-CALL ans%Initiate( &
-  elemType=TypeElemNameOpt%Tetrahedron, nsd=nsd, baseContinuity="H1", &
-  baseInterpolation="Hierarchical", fetype=TypeFEVariableOpt%scalar, &
-  cellOrder=cellOrder, faceOrder=faceOrder, edgeOrder=edgeOrder, &
-  cellOrient=cellOrient, tCell=3_I4B, tFace=4_I4B, tEdge=6_I4B, &
-  quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
-  quadratureOrder=quadratureOrder, quadratureType=quadratureType, &
-  quadratureAlpha=quadratureAlpha, quadratureBeta=quadratureBeta, &
-  quadratureLambda=quadratureLambda)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-END PROCEDURE obj_TetrahedronH1HierarchicalFEPointer2
 
 !----------------------------------------------------------------------------
 !                                                                    SetOrder

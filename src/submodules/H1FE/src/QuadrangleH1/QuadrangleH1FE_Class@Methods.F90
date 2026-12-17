@@ -335,12 +335,11 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetFacetDOFValueFromSTFunc()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B), PARAMETER :: tVertices = 2
+INTEGER(I4B), PARAMETER :: tVertices = 2, temp_ans_size = 10
 INTEGER(I4B) :: ii, nips, nns, nsd, faceCon(tVertices, 4), &
                 returnType, icompo0, tReturns, tArgs
 REAL(DFP) :: args(4), scale, vertexVal(tVertices), xijLine(3, tVertices), &
-             vertexInterpol
-REAL(DFP), ALLOCATABLE :: temp_ans(:)
+             vertexInterpol, temp_ans(temp_ans_size)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -404,11 +403,9 @@ CASE (TypeFEVariableOpt%vector)
 #ifdef DEBUG_VER
   isok = tReturns .GE. icompo0
   CALL AssertError1(isok, myName, &
-                    "The user function must return at least "// &
-                    ToString(icompo0)//" values")
+                    "WIP: the user function must return " &
+                    //ToString(icompo0)//" values")
 #endif
-
-  ALLOCATE (temp_ans(tReturns))
 
   IF (onlyFaceBubble) THEN
     faceCon = FacetConnectivity_Quadrangle()
@@ -436,12 +433,6 @@ CASE (TypeFEVariableOpt%vector)
   END DO
 
 CASE DEFAULT
-
-#ifdef DEBUG_VER
-  CALL AssertError1(math%no, myName, &
-                    "The user function must return a scalar or a vector")
-#endif
-
 END SELECT
 
 CALL GetL2ProjectionDOFValueFromQuadrature( &
@@ -468,7 +459,8 @@ LOGICAL(LGT) :: isok
 INTEGER(I4B), PARAMETER :: tSpaceVertices = 2, tTimeVertices = 2
 INTEGER(I4B) :: ii, jj, kk, nips, nns, nsd, faceCon(tSpaceVertices, 4), &
                 ips, ipt, nipt, in_nns, in_nnt, tsize, nnt, tReturns, tArgs
-REAL(DFP) :: args(4), xijLine(3, tSpaceVertices), vertexInterpol, areal
+REAL(DFP) :: args(4), scale, xijLine(3, tSpaceVertices), vertexInterpol, &
+             areal
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -492,6 +484,7 @@ nrowEnd = nns
 ncolStart = 1
 ncolEnd = nnt
 nsd = obj%opt%GetNSD()
+scale = math%zero
 args = math%zero
 
 #ifdef DEBUG_VER
@@ -520,8 +513,8 @@ DO jj = 1, tTimeVertices
   END DO
 END DO
 
-! The vertex part is always subtracted, because the projections below skip
-! the vertex functions. onlyFaceBubble only selects the active rows.
+scale = math%zero
+IF (onlyFaceBubble) scale = math%one
 
 ! (jj = 1) : Making Col 1 by projecting at bottom space-time slab, tn
 ! this projection is on line space elements
@@ -537,7 +530,7 @@ DO jj = 1, tTimeVertices
     vertexInterpol = DOT_PRODUCT(facetElemsd%N(1:tSpaceVertices, ips), &
                                  ans(1:tSpaceVertices, jj))
 
-    funcValue(ips, 1) = funcValue(ips, 1) - vertexInterpol
+    funcValue(ips, 1) = funcValue(ips, 1) - scale * vertexInterpol
   END DO
 
   CALL GetL2ProjectionDOFValueFromQuadrature( &
@@ -562,7 +555,7 @@ DO jj = 1, tSpaceVertices
     vertexInterpol = DOT_PRODUCT(timeElemsd%N(1:tTimeVertices, ipt), &
                                  ans(jj, 1:tTimeVertices))
 
-    funcValue(ipt, 1) = funcValue(ipt, 1) - vertexInterpol
+    funcValue(ipt, 1) = funcValue(ipt, 1) - scale * vertexInterpol
   END DO
 
   CALL GetL2ProjectionDOFValueFromQuadrature( &
@@ -609,7 +602,7 @@ DO ipt = 1, nipt
       END DO
     END DO
 
-    funcValue(ips, ipt) = funcValue(ips, ipt) - vertexInterpol
+    funcValue(ips, ipt) = funcValue(ips, ipt) - scale * vertexInterpol
 
   END DO
 END DO
@@ -655,7 +648,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetSTFacetDOFValueFromConstant()"
 INTEGER(I4B), PARAMETER :: tSpaceVertices = 2, tTimeVertices = 2
 INTEGER(I4B) :: ii, jj, kk, nips, nns, nsd, faceCon(tSpaceVertices, 4), &
                 ips, ipt, nipt, in_nns, in_nnt, tsize, nnt
-REAL(DFP) :: xijLine(3, tSpaceVertices), vertexInterpol, areal
+REAL(DFP) :: scale, xijLine(3, tSpaceVertices), vertexInterpol, areal
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -685,10 +678,10 @@ xijLine(1:nsd, 1:tSpaceVertices) = xij(1:nsd, &
                                                localFaceNumber))
 
 ! Now we form space-time vertex values of func
-ans(1:tSpaceVertices, 1:tTimeVertices) = math%one
+ans(1:tTimeVertices, 1:tSpaceVertices) = math%one
 
-! The vertex part is always subtracted, because the projections below skip
-! the vertex functions. onlyFaceBubble only selects the active rows.
+scale = math%zero
+IF (onlyFaceBubble) scale = math%one
 
 ! (jj = 1) : Making Col 1 by projecting at bottom space-time slab, tn
 ! this projection is on line space elements
@@ -701,7 +694,7 @@ DO jj = 1, tTimeVertices
     funcValue(ips, 1) = math%one
     vertexInterpol = DOT_PRODUCT(facetElemsd%N(1:tSpaceVertices, ips), &
                                  ans(1:tSpaceVertices, jj))
-    funcValue(ips, 1) = funcValue(ips, 1) - vertexInterpol
+    funcValue(ips, 1) = funcValue(ips, 1) - scale * vertexInterpol
   END DO
 
   CALL GetL2ProjectionDOFValueFromQuadrature( &
@@ -723,7 +716,7 @@ DO jj = 1, tSpaceVertices
     funcValue(ipt, 1) = 1.0_DFP
     vertexInterpol = DOT_PRODUCT(timeElemsd%N(1:tTimeVertices, ipt), &
                                  ans(jj, 1:tTimeVertices))
-    funcValue(ipt, 1) = funcValue(ipt, 1) - vertexInterpol
+    funcValue(ipt, 1) = funcValue(ipt, 1) - scale * vertexInterpol
   END DO
 
   CALL GetL2ProjectionDOFValueFromQuadrature( &
@@ -769,7 +762,7 @@ DO ipt = 1, nipt
       END DO
     END DO
 
-    funcValue(ips, ipt) = funcValue(ips, ipt) - vertexInterpol
+    funcValue(ips, ipt) = funcValue(ips, ipt) - scale * vertexInterpol
 
   END DO
 END DO

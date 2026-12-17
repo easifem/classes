@@ -22,13 +22,13 @@ USE BaseType, ONLY: TypeRefelemOpt
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "LineH1DGLagrangeFE_Class@Methods.F90"
+CHARACTER(*), PARAMETER :: modName = "LineH1LagrangeFE_Class@Methods.F90"
 #endif
 
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                  LineH1DGLagrangeFEPointer
+!                                                     LineH1LagrangeFEPointer
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_LineH1DGLagrangeFEPointer1
