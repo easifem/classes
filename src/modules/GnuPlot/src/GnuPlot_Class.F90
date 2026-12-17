@@ -394,6 +394,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/Plot_test_1.F90)
+! - [test 4](|classes|GnuPlot/examples/Plot_test_4.F90)
+!   skips a curve
 !
 ! See also: [[GnuPlot_:plot2]], [[GnuPlot_:AddPlot]]
 
