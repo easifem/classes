@@ -380,8 +380,8 @@ END INTERFACE
 ! It then finishes the plot and runs gnuplot.
 !
 ! You must give the first curve, `x1` and `y1`.
-! The routine raises an error if `y1` is absent or if its size differs
-! from the size of `x1`.
+! The routine raises an error if the size of `y1` differs from the size
+! of `x1`.
 !
 ! The other curves are optional.
 ! The routine draws curve `k` when `xk` and `yk` are both present
@@ -390,6 +390,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2025-02-18
+!   - 2026-12-17: `y1` is required (it was optional)
 !
 ! Examples
 !
@@ -408,9 +409,8 @@ INTERFACE
     !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: x1(:)
     !! x values of curve 1
-    REAL(DFP), INTENT(IN), OPTIONAL :: y1(:)
-    !! y values of curve 1, `SIZE(y1) = SIZE(x1)`.
-    !! Always pass it, although it is `OPTIONAL`.
+    REAL(DFP), INTENT(IN) :: y1(:)
+    !! y values of curve 1, `SIZE(y1) = SIZE(x1)`
     CHARACTER(*), INTENT(IN), OPTIONAL :: ls1
     !! Line specification of curve 1, for example `"w l"`
     CHARACTER(*), INTENT(IN), OPTIONAL :: axes1
@@ -465,9 +465,8 @@ END INTERFACE
 ! If `SIZE(x)` differs from `SIZE(y)`, the routine raises a warning and
 ! does nothing.
 !
-! @note
-! Always pass `y`, although it has the `OPTIONAL` attribute.
-! @endnote
+! Changes:
+!   - 2026-12-17: `y` is required (it was optional)
 !
 ! Examples
 !
@@ -481,7 +480,7 @@ INTERFACE
     !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: x(:)
     !! x values of the curve
-    REAL(DFP), INTENT(IN), OPTIONAL :: y(:)
+    REAL(DFP), INTENT(IN) :: y(:)
     !! y values of the curve, `SIZE(y) = SIZE(x)`
     CHARACTER(*), INTENT(IN), OPTIONAL :: ls
     !! Line specification of the curve, for example `"w l"`
@@ -895,6 +894,9 @@ END INTERFACE
 !   `(x(i, j), y(i, j), z(i, j))`.
 ! - If `y` and `z` are absent, the data points are `(i, j, x(i, j))`.
 !
+! Give `y` and `z` together. If one of them is absent, a debug build
+! raises an error, and the routine ignores the other one.
+!
 ! The contour levels come from `obj%opts%splotOpts`.
 ! If `discreteLevel` is true, it uses the values in `levels`.
 ! Otherwise, it uses `numLevels` levels.
@@ -902,6 +904,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/Contour_test_1.F90)
+! - [test 3](|classes|GnuPlot/examples/Contour_test_3.F90)
+!   with `y` but without `z`
 !
 ! See also: [[GnuPlot_:contour2]], [[GnuPlot_:contour3]],
 ! [[GnuPlot_:surf1]]
@@ -942,9 +946,8 @@ END INTERFACE
 ! `x` and `y`. It then draws the contour lines of `z(i, j)` in the same
 ! way as [[GnuPlot_:contour1]].
 !
-! @note
-! Always pass `z`, although it is `OPTIONAL`.
-! @endnote
+! Changes:
+!   - 2026-12-17: `z` is required (it was optional)
 !
 ! Examples
 !
@@ -961,7 +964,7 @@ INTERFACE
     !! x coordinates of the grid lines
     REAL(DFP), INTENT(IN) :: y(:)
     !! y coordinates of the grid lines
-    REAL(DFP), INTENT(IN), OPTIONAL :: z(:, :)
+    REAL(DFP), INTENT(IN) :: z(:, :)
     !! Values to contour, `z(i, j)` belongs to `(x(i), y(j))`.
     !! Shape is `SIZE(x)` by `SIZE(y)`.
     CHARACTER(*), INTENT(IN), OPTIONAL :: lspec

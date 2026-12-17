@@ -32,6 +32,7 @@ CHARACTER(:), ALLOCATABLE :: pltstring
 CHARACTER(*), PARAMETER :: datablock = '$xyz'
 
 pltstring = ''
+xyz_data = .FALSE.
 ncx = SIZE(x, dim=2)
 nrx = SIZE(x, dim=1)
 IF (PRESENT(y) .AND. PRESENT(z)) THEN
@@ -39,8 +40,6 @@ IF (PRESENT(y) .AND. PRESENT(z)) THEN
 ELSEIF (PRESENT(y)) THEN
   CALL e%RaiseError(modName//'::'//myName//' - '// &
     & '[ERROR] :: Z matrix was not sent to 3D plot routine')
-ELSE
-  xyz_data = .FALSE.
 END IF
 
 obj%opts%plotOpts%datastyle = 'lines'

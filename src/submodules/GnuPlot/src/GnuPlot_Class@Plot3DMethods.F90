@@ -34,6 +34,7 @@ CHARACTER(:), ALLOCATABLE :: pltstring
 CHARACTER(*), PARAMETER :: datablock = '$xyz'
 
 pltstring = ''
+xyz_data = .FALSE.
 !   Check the input data
 ! TODO: separate the plot method when only x data is sent
 nrx = SIZE(x)
@@ -42,8 +43,6 @@ IF (PRESENT(y) .AND. PRESENT(z)) THEN
 ELSEIF (PRESENT(y)) THEN
   CALL e%RaiseError(modName//'::'//myName//' - '// &
     & '[ERROR] :: Z matrix was not sent to 3D plot routine')
-ELSE
-  xyz_data = .FALSE.
 END IF
 
 obj%opts%plotOpts%datastyle = 'lines'

@@ -46,7 +46,7 @@ nplot = 0
 doplot = .FALSE.
 doplot(1) = Help_CheckInput(x1, y1)
 IF (.NOT. doplot(1)) CALL e%RaiseError(modName//'::'//myName//' - '// &
-  & '[ERROR] :: x1 and y1 must be present for plot1')
+  & '[ERROR] :: x1 and y1 must have the same size')
 nplot = nplot + 1
 CALL obj%SetPlotCommand(order=1, lspec=ls1, axes=axes1)
 
