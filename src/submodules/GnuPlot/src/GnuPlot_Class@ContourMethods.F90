@@ -26,7 +26,16 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Contour1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Contour1()"
+LOGICAL(LGT) :: isok
+#endif
 CHARACTER(*), PARAMETER :: datablock = '$xyz'
+
+#ifdef DEBUG_VER
+isok = PRESENT(y) .EQV. PRESENT(z)
+CALL AssertError1(isok, myName, "y and z must be given together")
+#endif
 
 obj%opts%plotOpts%datastyle = 'lines'
 
@@ -262,6 +271,8 @@ END SUBROUTINE Help_WriteDataBlock_xyz
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE ContourMethods
 
