@@ -161,13 +161,9 @@ IF (PRESENT(lspec)) THEN
     CALL obj%SetPlotCommand(order=ii, lspec=lspecs(jj)%chars())
   END DO
 ELSE
-  obj%plotCommand(1) = ' plot "-" notitle,'
-  DO ii = 2, number_of_curves - 1
-    obj%plotCommand(ii) = '"-" notitle,'
+  DO ii = 1, number_of_curves
+    CALL obj%SetPlotCommand(order=ii, lspec="notitle")
   END DO
-  IF (number_of_curves .GT. 1) THEN
-    obj%plotCommand(number_of_curves) = '"-" notitle'
-  END IF
 END IF
 
 ! Write plot command and line styles and legend if any
@@ -234,13 +230,9 @@ IF (PRESENT(lspec)) THEN
     CALL obj%SetPlotCommand(order=ii, lspec=lspecs(jj)%chars())
   END DO
 ELSE
-  obj%plotCommand(1) = ' plot "-" notitle,'
-  DO ii = 2, number_of_curves - 1
-    obj%plotCommand(ii) = '"-" notitle,'
+  DO ii = 1, number_of_curves
+    CALL obj%SetPlotCommand(order=ii, lspec="notitle")
   END DO
-  IF (number_of_curves .GT. 1) THEN
-    obj%plotCommand(number_of_curves) = '"-" notitle'
-  END IF
 END IF
 
 DO ii = 1, number_of_curves - 1

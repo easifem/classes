@@ -74,9 +74,9 @@ END BLOCK
 ! Test 3: without lspec every curve gets notitle
 BLOCK
   CALL obj%plot(xv=xv, ymat=ymat(:, 1:2))
-  CALL OK(CountLine(fname//".plt", 'plot "-" notitle, \') .EQ. 1, &
+  CALL OK(CountLine(fname//".plt", 'plot "-" notitle \') .EQ. 1, &
           "no lspec: first command")
-  CALL OK(CountLine(fname//".plt", '"-" notitle') .EQ. 1, &
+  CALL OK(CountLine(fname//".plt", ', "-" notitle') .EQ. 1, &
           "no lspec: last command")
   CALL OK(CountLine(fname//".plt", "e") .EQ. 2, "no lspec: two data sets")
 END BLOCK
