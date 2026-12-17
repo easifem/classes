@@ -43,8 +43,6 @@ PUBLIC :: HexahedronH1HierarchicalFEPointer
 
 PUBLIC :: FiniteElementDeallocate
 
-CHARACTER(*), PARAMETER :: modName = "HexahedronH1HierarchicalFE_Class"
-
 !----------------------------------------------------------------------------
 !                                                HexahedronH1HierarchicalFE_
 !----------------------------------------------------------------------------

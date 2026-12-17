@@ -279,7 +279,7 @@ END PROCEDURE obj_GetDOFValueFromConstant
 
 MODULE PROCEDURE obj_GetDOFValueFromSpaceFunction
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromSpaceFunction()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetDOFValueFromSpaceFunction()"
 #endif
 
 INTEGER(I4B) :: ii
@@ -320,7 +320,7 @@ END PROCEDURE obj_GetDOFValueFromSpaceFunction
 
 MODULE PROCEDURE obj_GetDOFValueFromTimeFunction
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromTimeFunction()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetDOFValueFromTimeFunction()"
 #endif
 
 INTEGER(I4B) :: ii

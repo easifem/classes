@@ -43,8 +43,6 @@ PUBLIC :: PyramidH1HierarchicalFEPointer
 
 PUBLIC :: FiniteElementDeallocate
 
-CHARACTER(*), PARAMETER :: modName = "PyramidH1HierarchicalFE_Class"
-
 !----------------------------------------------------------------------------
 !                                                PyramidH1HierarchicalFE_
 !----------------------------------------------------------------------------

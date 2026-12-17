@@ -436,6 +436,12 @@ CASE (TypeFEVariableOpt%vector)
   END DO
 
 CASE DEFAULT
+
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "The user function must return a scalar or a vector")
+#endif
+
 END SELECT
 
 CALL GetL2ProjectionDOFValueFromQuadrature( &
@@ -679,7 +685,7 @@ xijLine(1:nsd, 1:tSpaceVertices) = xij(1:nsd, &
                                                localFaceNumber))
 
 ! Now we form space-time vertex values of func
-ans(1:tTimeVertices, 1:tSpaceVertices) = math%one
+ans(1:tSpaceVertices, 1:tTimeVertices) = math%one
 
 ! The vertex part is always subtracted, because the projections below skip
 ! the vertex functions. onlyFaceBubble only selects the active rows.

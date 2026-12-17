@@ -43,8 +43,6 @@ PUBLIC :: PrismH1HierarchicalFEPointer
 
 PUBLIC :: FiniteElementDeallocate
 
-CHARACTER(*), PARAMETER :: modName = "PrismH1HierarchicalFE_Class"
-
 !----------------------------------------------------------------------------
 !                                                PrismH1HierarchicalFE_
 !----------------------------------------------------------------------------

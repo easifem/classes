@@ -20,6 +20,11 @@ SUBMODULE(PyramidH1LagrangeFE_Class) Methods
 USE Display_Method, ONLY: ToString
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "PyramidH1LagrangeFE_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------

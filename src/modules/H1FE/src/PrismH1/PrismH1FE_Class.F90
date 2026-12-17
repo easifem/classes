@@ -39,8 +39,6 @@ PRIVATE
 PUBLIC :: PrismH1FE_
 PUBLIC :: PrismH1FEPointer_
 
-CHARACTER(*), PARAMETER :: modName = "PrismH1FE_Class"
-
 !----------------------------------------------------------------------------
 !                                                           PrismH1FE_
 !----------------------------------------------------------------------------

@@ -39,8 +39,6 @@ PRIVATE
 PUBLIC :: HexahedronH1FE_
 PUBLIC :: HexahedronH1FEPointer_
 
-CHARACTER(*), PARAMETER :: modName = "HexahedronH1FE_Class"
-
 !----------------------------------------------------------------------------
 !                                                           HexahedronH1FE_
 !----------------------------------------------------------------------------

@@ -31,7 +31,7 @@ IMPLICIT NONE
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
-                           "QuadrangleH1LagragngeFE_Class@Methods.F90"
+                           "QuadrangleH1LagrangeFE_Class@Methods.F90"
 #endif
 CONTAINS
 

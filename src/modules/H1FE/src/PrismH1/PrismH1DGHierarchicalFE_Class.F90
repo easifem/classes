@@ -61,7 +61,7 @@ PUBLIC :: PrismH1DGHierarchicalFEPointer
 TYPE, EXTENDS(PrismH1HierarchicalFE_) :: PrismH1DGHierarchicalFE_
 
 CONTAINS
-  ! Deferred methods from TriangleH1DGFE_
+  ! Methods overriding those of AbstractFE_
   !@Methods
   PROCEDURE, PUBLIC, PASS(obj) :: FixOrientOfNptrs => obj_FixOrientOfNptrs
   PROCEDURE, PUBLIC, PASS(obj) :: SetOrientation => obj_SetOrientation

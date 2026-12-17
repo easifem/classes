@@ -43,8 +43,6 @@ PUBLIC :: HexahedronH1LagrangeFEPointer
 
 PUBLIC :: FiniteElementDeallocate
 
-CHARACTER(*), PARAMETER :: modName = "HexahedronH1LagrangeFE_Class"
-
 !----------------------------------------------------------------------------
 !                                                    HexahedronH1LagrangeFE_
 !----------------------------------------------------------------------------

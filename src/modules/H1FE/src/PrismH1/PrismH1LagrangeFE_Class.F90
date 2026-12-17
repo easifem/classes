@@ -43,8 +43,6 @@ PUBLIC :: PrismH1LagrangeFEPointer
 
 PUBLIC :: FiniteElementDeallocate
 
-CHARACTER(*), PARAMETER :: modName = "PrismH1LagrangeFE_Class"
-
 !----------------------------------------------------------------------------
 !                                                    PrismH1LagrangeFE_
 !----------------------------------------------------------------------------

@@ -43,8 +43,6 @@ PUBLIC :: PyramidH1LagrangeFEPointer
 
 PUBLIC :: FiniteElementDeallocate
 
-CHARACTER(*), PARAMETER :: modName = "PyramidH1LagrangeFE_Class"
-
 !----------------------------------------------------------------------------
 !                                                    PyramidH1LagrangeFE_
 !----------------------------------------------------------------------------
