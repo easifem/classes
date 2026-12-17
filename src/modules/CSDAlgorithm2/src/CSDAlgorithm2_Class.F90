@@ -896,11 +896,16 @@ END INTERFACE
 ! - Pass the name of the file in `filename`.
 !
 ! In debug mode, the routine stops with an error if the table is not
-! found. It also prints the table if `printToml` is present.
+! found. It also prints the table if `printToml` is true.
+!
+! Changes:
+!
+!   - 2026-12-17: `printToml = .FALSE.` prints nothing
 !
 ! Examples
 !
 ! - [test 1](|classes|CSDAlgorithm2/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|CSDAlgorithm2/examples/ImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -916,7 +921,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! print the table in debug mode
+    !! if true, print the table in debug mode; default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
