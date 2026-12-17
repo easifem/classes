@@ -60,6 +60,10 @@ END PROCEDURE obj_SetCommandline
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetOptions
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetOptions()"
+LOGICAL(LGT) :: isok
+#endif
 TYPE(String) :: tmpStr
 LOGICAL(LGT) :: reset0, overwrite0
 TYPE(string), ALLOCATABLE :: tmpTokens(:)
@@ -77,17 +81,30 @@ IF (reset0) THEN
 ELSE
   IF (overwrite0) THEN
     maxIndex = MAXVAL(index)
-    currentSize = SIZE(obj%options)
+    currentSize = 0
+    IF (ALLOCATED(obj%options)) currentSize = SIZE(obj%options)
     IF (maxIndex .GT. currentSize) THEN
       ALLOCATE (tmpTokens(currentSize))
-      tmpTokens(1:currentSize) = obj%options
+      DO ii = 1, currentSize
+        tmpTokens(ii) = obj%options(ii)
+      END DO
       CALL Reallocate(obj%options, maxIndex)
-      obj%options(1:currentSize) = tmpTokens(1:currentSize)
+      DO ii = 1, currentSize
+        obj%options(ii) = tmpTokens(ii)
+      END DO
       DEALLOCATE (tmpTokens)
     END IF
 
     CALL optionStr%Split(tokens=tmpTokens, sep=";")
     tsize = SIZE(tmpTokens)
+
+#ifdef DEBUG_VER
+    isok = SIZE(INDEX) .GE. tsize
+    CALL AssertError1(isok, myName, &
+                      "SIZE(index) is less than the number of options")
+#endif
+
+    tsize = MIN(tsize, SIZE(INDEX))
     DO ii = 1, tsize
       obj%options(INDEX(ii)) = tmpTokens(ii)
     END DO
@@ -472,5 +489,7 @@ END PROCEDURE obj_SetUseDefaultPreset
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE SetMethods
