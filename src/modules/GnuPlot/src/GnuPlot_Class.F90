@@ -1696,7 +1696,8 @@ END INTERFACE
 ! summary: Sets the limits of the axis given by `direction`
 !
 ! This routine sets the range `[lims(1), lims(2)]` of one axis.
-! The `direction` can be `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`.
+! The `direction` can be `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` or `"CB"`
+! (the colorbar).
 ! The case does not matter.
 ! For any other value, the routine raises a warning and sets nothing.
 !
@@ -1717,7 +1718,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: lims(2)
     !! The lower and upper limits of the axis
     CHARACTER(*), INTENT(IN) :: direction
-    !! The axis: `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`
+    !! The axis: `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` or `"CB"`
   END SUBROUTINE obj_SetAxisLim
 END INTERFACE
 
@@ -1730,7 +1731,8 @@ END INTERFACE
 ! summary: Sets the scale of the axis given by `direction`
 !
 ! This routine sets the scale of one axis.
-! The `direction` can be `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`.
+! The `direction` can be `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` or `"CB"`
+! (the colorbar).
 ! The case does not matter.
 ! For any other value, the routine raises a warning and sets nothing.
 ! The values of `scaleChar` and `logBase` have the same meaning as in
@@ -1750,7 +1752,7 @@ INTERFACE
     CHARACTER(*), INTENT(IN) :: scaleChar
     !! Scale type: `"auto"`, `"a"`, `"log"` or `"l"`
     CHARACTER(*), INTENT(IN) :: direction
-    !! The axis: `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`
+    !! The axis: `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` or `"CB"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
     !! Base of the logarithm for a log scale; default 10
   END SUBROUTINE obj_SetPlotScale
@@ -2223,11 +2225,6 @@ END INTERFACE
 ! If `label` is empty, the routine does nothing.
 ! If `direction` is not one of the listed values, it raises a warning.
 !
-! @note
-! The colorbar has no `direction` value.
-! Use [[GnuPlot_:SetCBLabel]] for the colorbar label.
-! @endnote
-!
 ! Changes:
 !   - 2025-12-22: Updated by Shion Shimizu
 !
@@ -2244,7 +2241,8 @@ INTERFACE
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
     !! The `GnuPlot_` object
     CHARACTER(*), INTENT(IN) :: direction
-    !! Axis: `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`; case does not matter
+    !! Axis: `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` or `"CB"` (the colorbar).
+    !! Case does not matter.
     CHARACTER(*), INTENT(IN) :: label
     !! The text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color

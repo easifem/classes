@@ -757,7 +757,8 @@ END INTERFACE
 !
 ! Sets the range of one axis to `[lims(1), lims(2)]`.
 ! `direction` picks the axis. Case does not matter.
-! The valid values are `"X"`, `"X2"`, `"Y"`, `"Y2"` and `"Z"`.
+! The valid values are `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` and `"CB"`
+! (the colorbar).
 !
 ! With any other value, it raises a warning and changes nothing.
 !
@@ -767,6 +768,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlotOpt/examples/SetAxisLim_test_1.F90)
+! - [test 2](|classes|GnuPlotOpt/examples/SetAxisLim_test_2.F90)
+!   for the colorbar
 !
 ! See also: [[GnuPlotOpt_:SetXLim]], [[GnuPlotOpt_:SetYLim]],
 ! [[GnuPlotOpt_:SetZLim]]
@@ -778,7 +781,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: lims(2)
     !! lower and upper limit
     CHARACTER(*), INTENT(IN) :: direction
-    !! the axis: `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`
+    !! the axis: `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` or `"CB"`
   END SUBROUTINE obj_SetAxisLim
 END INTERFACE
 
@@ -792,7 +795,8 @@ END INTERFACE
 !
 ! Sets autoscale or a logarithmic scale onone axis.
 ! `direction` picks the axis. Case does not matter.
-! The valid values are `"X"`, `"X2"`, `"Y"`, `"Y2"` and `"Z"`.
+! The valid values are `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` and `"CB"`
+! (the colorbar).
 !
 ! `scaleChar` picks the scale. Case does not matter.
 !
@@ -805,6 +809,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlotOpt/examples/SetPlotScale_test_1.F90)
+! - [test 2](|classes|GnuPlotOpt/examples/SetAxisLim_test_2.F90)
+!   for the colorbar
 !
 ! See also: [[GnuPlotOpt_:SetXScale]]
 
@@ -815,7 +821,7 @@ INTERFACE
     CHARACTER(*), INTENT(IN) :: scaleChar
     !! the scale: `"AUTO"`, `"A"`, `"LOG"` or `"L"`
     CHARACTER(*), INTENT(IN) :: direction
-    !! the axis: `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`
+    !! the axis: `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` or `"CB"`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: logBase
     !! base of the logarithm; default 10; ignored unless the scale is log
   END SUBROUTINE obj_SetPlotScale
@@ -1274,11 +1280,6 @@ END INTERFACE
 !
 ! If `label` is empty, the routine changes nothing.
 !
-! @note
-! [[GnuPlotOpt_:SetAxisLabel]] does not accept the colorbar. Call this
-! routine directly.
-! @endnote
-!
 ! Examples
 !
 ! - [test 1](|classes|GnuPlotOpt/examples/SetCBLabel_test_1.F90)
@@ -1313,15 +1314,12 @@ END INTERFACE
 !
 ! Sets the text and style of the label of the axis given by `direction`.
 ! The routine calls the matching `SetXLabel`, `SetX2Label`, `SetYLabel`,
-! `SetY2Label` or `SetZLabel`.
+! `SetY2Label`, `SetZLabel` or `SetCBLabel`.
 !
-! The `direction` is `"X"`, `"X2"`, `"Y"`, `"Y2"` or `"Z"`.
+! The `direction` is `"X"`, `"X2"`, `"Y"`, `"Y2"`, `"Z"` or `"CB"` (the
+! colorbar).
 ! The case of `direction` does not matter.
 ! Any other value raises a warning and changes nothing.
-!
-! @note
-! The colorbar is not available here. Use `SetCBLabel` for it.
-! @endnote
 !
 ! Changes:
 !   - 2025-12-22
@@ -1329,6 +1327,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlotOpt/examples/SetAxisLabel_test_1.F90)
+! - [test 2](|classes|GnuPlotOpt/examples/SetAxisLim_test_2.F90)
+!   for the colorbar
 !
 ! See also: [[GnuPlotOpt_:SetXLabel]], [[GnuPlotOpt_:SetCBLabel]]
 
@@ -1338,7 +1338,7 @@ INTERFACE
     CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
     !! the options object
     CHARACTER(*), INTENT(IN) :: direction
-    !! axis name: X, X2, Y, Y2 or Z
+    !! axis name: X, X2, Y, Y2, Z or CB
     CHARACTER(*), INTENT(IN) :: label
     !! text of the label
     CHARACTER(*), OPTIONAL, INTENT(IN) :: color
