@@ -319,14 +319,36 @@ END PROCEDURE obj_WritePlotSetup
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_WriteDataBlock_xy
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_WriteDataBlock_xy()"
+#endif
+
 INTEGER(I4B) :: ii, ndata
+LOGICAL(LGT) :: isBlock
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+isBlock = PRESENT(blockName)
+IF (isBlock) CALL obj%pltfile%WRITE(blockName//" << EOD")
 
 ndata = SIZE(x)
 DO ii = 1, ndata
   CALL obj%pltfile%WRITE([x(ii), y(ii)], orient="ROW")
 END DO
-CALL obj%pltfile%WRITE("e")
 
+IF (isBlock) THEN
+  CALL obj%pltfile%WRITE("EOD")
+ELSE
+  CALL obj%pltfile%WRITE("e")
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_WriteDataBlock_xy
 
 !----------------------------------------------------------------------------
