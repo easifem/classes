@@ -314,8 +314,8 @@ DO jj = 1, maxcolors - 1
                   ' "'//palette(jj)//'",\'//NEW_LINE(' ')
 END DO
 
-jj = maxcolors - 1
-paletteScript = paletteScript//strblank//tostring(jj)// &
+jj = maxcolors
+paletteScript = paletteScript//strblank//tostring(jj - 1)// &
                 ' "'//palette(jj)//'" )'//NEW_LINE(' ')
 
 END PROCEDURE GetColorPaletteScript
