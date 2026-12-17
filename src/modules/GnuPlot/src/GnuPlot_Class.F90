@@ -1096,7 +1096,8 @@ END INTERFACE
 ! 3. The plot title, if you gave one.
 ! 4. The labels of the x, y, z, x2, y2 and colorbar axes, if you gave
 !    them.
-! 5. The range or scale of each axis that you changed.
+! 5. The range or scale of each axis that you changed. If you set a
+!    scale but no limits, gnuplot chooses the range.
 !
 ! The plot routines call it before they write the data.
 !
@@ -1110,6 +1111,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/WritePlotSetup_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/WritePlotSetup_test_2.F90)
+!   log scale with and without limits
 !
 ! See also: [[GnuPlot_:SetTitle]], [[GnuPlot_:SetOptions]]
 
