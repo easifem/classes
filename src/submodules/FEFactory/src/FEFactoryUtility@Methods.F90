@@ -65,6 +65,12 @@ IMPLICIT NONE
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = "FEFactoryUtility@Methods.F90"
+CHARACTER(*), PARAMETER :: noCaseMsg = &
+                           "baseContinuity should be H1 (for a DG "// &
+                           "element, use H1 with isBrokenSpace=true, "// &
+                           "toml key brokenSpace) and "// &
+                           "baseInterpolation should start with LAGR, "// &
+                           "HIER or HEIR. No case found for acase="
 #endif
 
 CONTAINS
@@ -223,6 +229,27 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE FEFactory2
 
 !----------------------------------------------------------------------------
+!                                                                GetCaseName
+!----------------------------------------------------------------------------
+
+! Joins the first two letters of baseContinuity and the first four letters
+! of baseInterpolation, in upper case. Leading blanks are skipped. The
+! assignments pad a short name with blanks.
+
+PURE FUNCTION GetCaseName(baseContinuity, baseInterpolation) RESULT(ans)
+  CHARACTER(*), INTENT(IN) :: baseContinuity
+  CHARACTER(*), INTENT(IN) :: baseInterpolation
+  CHARACTER(6) :: ans
+
+  CHARACTER(2) :: continuity
+  CHARACTER(4) :: interpolation
+
+  continuity = ADJUSTL(baseContinuity)
+  interpolation = ADJUSTL(baseInterpolation)
+  ans = UpperCase(continuity//interpolation)
+END FUNCTION GetCaseName
+
+!----------------------------------------------------------------------------
 !                                                              FEFactoryLine
 !----------------------------------------------------------------------------
 
@@ -244,8 +271,7 @@ FUNCTION FEFactoryLine(baseContinuity, baseInterpolation, isBrokenSpace) &
                           '[START] ')
 #endif
 
-  acase = baseContinuity(1:2)//baseInterpolation(1:4)
-  acase = UpperCase(acase)
+  acase = GetCaseName(baseContinuity, baseInterpolation)
 
   SELECT CASE (acase)
   CASE ("H1LAGR")
@@ -264,8 +290,7 @@ FUNCTION FEFactoryLine(baseContinuity, baseInterpolation, isBrokenSpace) &
 
   CASE DEFAULT
 #ifdef DEBUG_VER
-    CALL AssertError1(math%no, myName, &
-                      "No case found for acase="//acase)
+    CALL AssertError1(math%no, myName, noCaseMsg//acase)
 #endif
   END SELECT
 
@@ -296,8 +321,7 @@ FUNCTION FEFactoryTriangle(baseContinuity, baseInterpolation, isBrokenSpace) &
                           '[START] ')
 #endif
 
-  acase = baseContinuity(1:2)//baseInterpolation(1:4)
-  acase = UpperCase(acase)
+  acase = GetCaseName(baseContinuity, baseInterpolation)
 
   SELECT CASE (acase)
   CASE ("H1LAGR")
@@ -316,8 +340,7 @@ FUNCTION FEFactoryTriangle(baseContinuity, baseInterpolation, isBrokenSpace) &
 
 #ifdef DEBUG_VER
   CASE DEFAULT
-    CALL AssertError1(math%no, myName, &
-                      "No case found for acase="//acase)
+    CALL AssertError1(math%no, myName, noCaseMsg//acase)
 #endif
   END SELECT
 
@@ -349,8 +372,7 @@ FUNCTION FEFactoryQuadrangle(baseContinuity, baseInterpolation, &
                           '[START] ')
 #endif
 
-  acase = baseContinuity(1:2)//baseInterpolation(1:4)
-  acase = UpperCase(acase)
+  acase = GetCaseName(baseContinuity, baseInterpolation)
 
   SELECT CASE (acase)
   CASE ("H1LAGR")
@@ -369,8 +391,7 @@ FUNCTION FEFactoryQuadrangle(baseContinuity, baseInterpolation, &
 
 #ifdef DEBUG_VER
   CASE DEFAULT
-    CALL AssertError1(math%no, myName, &
-                      "No case found for acase="//acase)
+    CALL AssertError1(math%no, myName, noCaseMsg//acase)
 #endif
   END SELECT
 
@@ -402,8 +423,7 @@ FUNCTION FEFactoryTetrahedron(baseContinuity, baseInterpolation, &
                           '[START] ')
 #endif
 
-  acase = baseContinuity(1:2)//baseInterpolation(1:4)
-  acase = UpperCase(acase)
+  acase = GetCaseName(baseContinuity, baseInterpolation)
 
   SELECT CASE (acase)
   CASE ("H1LAGR")
@@ -422,8 +442,7 @@ FUNCTION FEFactoryTetrahedron(baseContinuity, baseInterpolation, &
 
 #ifdef DEBUG_VER
   CASE DEFAULT
-    CALL AssertError1(math%no, myName, &
-                      "No case found for acase="//acase)
+    CALL AssertError1(math%no, myName, noCaseMsg//acase)
 #endif
   END SELECT
 
@@ -455,8 +474,7 @@ FUNCTION FEFactoryHexahedron(baseContinuity, baseInterpolation, &
                           '[START] ')
 #endif
 
-  acase = baseContinuity(1:2)//baseInterpolation(1:4)
-  acase = UpperCase(acase)
+  acase = GetCaseName(baseContinuity, baseInterpolation)
 
   SELECT CASE (acase)
   CASE ("H1LAGR")
@@ -475,8 +493,7 @@ FUNCTION FEFactoryHexahedron(baseContinuity, baseInterpolation, &
 
 #ifdef DEBUG_VER
   CASE DEFAULT
-    CALL AssertError1(math%no, myName, &
-                      "No case found for acase="//acase)
+    CALL AssertError1(math%no, myName, noCaseMsg//acase)
 #endif
   END SELECT
 
@@ -508,8 +525,7 @@ FUNCTION FEFactoryPrism(baseContinuity, baseInterpolation, isBrokenSpace) &
                           '[START] ')
 #endif
 
-  acase = baseContinuity(1:2)//baseInterpolation(1:4)
-  acase = UpperCase(acase)
+  acase = GetCaseName(baseContinuity, baseInterpolation)
 
   SELECT CASE (acase)
   CASE ("H1LAGR")
@@ -528,8 +544,7 @@ FUNCTION FEFactoryPrism(baseContinuity, baseInterpolation, isBrokenSpace) &
 
 #ifdef DEBUG_VER
   CASE DEFAULT
-    CALL AssertError1(math%no, myName, &
-                      "No case found for acase="//acase)
+    CALL AssertError1(math%no, myName, noCaseMsg//acase)
 #endif
   END SELECT
 
@@ -561,8 +576,7 @@ FUNCTION FEFactoryPyramid(baseContinuity, baseInterpolation, isBrokenSpace) &
                           '[START] ')
 #endif
 
-  acase = baseContinuity(1:2)//baseInterpolation(1:4)
-  acase = UpperCase(acase)
+  acase = GetCaseName(baseContinuity, baseInterpolation)
 
   SELECT CASE (acase)
   CASE ("H1LAGR")
@@ -581,8 +595,7 @@ FUNCTION FEFactoryPyramid(baseContinuity, baseInterpolation, isBrokenSpace) &
 
   CASE DEFAULT
 #ifdef DEBUG_VER
-    CALL AssertError1(math%no, myName, &
-                      "No case found for acase="//acase)
+    CALL AssertError1(math%no, myName, noCaseMsg//acase)
 #endif
   END SELECT
 
@@ -607,7 +620,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-acase = UpperCase(baseInterpolation(1:4))
+! The assignment pads a short name with blanks
+acase = ADJUSTL(baseInterpolation)
+acase = UpperCase(acase)
 
 SELECT CASE (acase)
 CASE ("LAGR")

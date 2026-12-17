@@ -48,12 +48,17 @@ PUBLIC :: OneDimFEFactory
 !    `"LAGR"` for Lagrange, `"HIER"` or `"HEIR"` for hierarchical.
 ! 4. `isBrokenSpace` selects the discontinuous (DG) version of the type.
 !
-! Letter case does not matter. For example, a triangle with `"H1"` and
-! `"Lagrange"` gives `TriangleH1LagrangeFE_`. With `isBrokenSpace` true it
-! gives `TriangleH1DGLagrangeFE_`.
+! Letter case and leading blanks do not matter. For example, a triangle
+! with `"H1"` and `"Lagrange"` gives `TriangleH1LagrangeFE_`. With
+! `isBrokenSpace` true it gives `TriangleH1DGLagrangeFE_`.
 !
 ! The object is not initiated. The caller must initiate it and must
 ! deallocate the pointer.
+!
+! @note
+! The routine does not support `baseContinuity="DG"`. To get a DG element,
+! use `"H1"` and set `isBrokenSpace` to true.
+! @endnote
 !
 ! @warning
 ! For an unsupported `elemType`, `baseContinuity` or `baseInterpolation`,
@@ -64,6 +69,7 @@ PUBLIC :: OneDimFEFactory
 ! Examples
 !
 ! - [test 1](|classes|FEFactory/examples/FEFactory_test_1.F90)
+! - [test 3](|classes|FEFactory/examples/FEFactory_test_3.F90)
 !
 ! See also: [[FEFactoryUtility:FEFactory2]]
 
@@ -73,9 +79,9 @@ INTERFACE FEFactory
     INTEGER(I4B), INTENT(IN) :: elemType
     !! element type, also known as element name
     CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! base continuity, at least two letters; the routine accepts `"H1"`
+    !! base continuity; it must start with `"H1"`
     CHARACTER(*), INTENT(IN) :: baseInterpolation
-    !! base interpolation, at least four letters:
+    !! base interpolation; it starts with
     !! `"LAGR"` or `"HIER"` (or `"HEIR"`)
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isBrokenSpace
     !! if true, creates the discontinuous (broken space) version;
@@ -100,7 +106,7 @@ END INTERFACE FEFactory
 !
 ! - `baseContinuity`, default `"H1"`;
 ! - `baseInterpolation`, default `"LAGR"`;
-! - `brokenSpace`, default `.FALSE.`.
+! - `brokenSpace`, default `.FALSE.`; set it to true for a DG element.
 !
 ! A missing key takes its default value. The type is then chosen as in
 ! [[FEFactoryUtility:FEFactory1]].
@@ -131,8 +137,8 @@ END INTERFACE FEFactory
 ! summary: Creates a one-dimensional finite element from its basis type.
 !
 ! Allocates a new one-dimensional finite element and returns a pointer
-! to it. The first four letters of `baseInterpolation`, in any letter
-! case, select the type.
+! to it. The first four letters of `baseInterpolation` select the type.
+! Letter case and leading blanks do not matter.
 !
 ! - `"LAGR"` gives `OneDimLagrangeFE_`.
 ! - `"HIER"` or `"HEIR"` gives `OneDimHierarchicalFE_`.
@@ -160,14 +166,15 @@ END INTERFACE FEFactory
 ! Examples
 !
 ! - [test 1](|classes|FEFactory/examples/OneDimFEFactory_test_1.F90)
+! - [test 3](|classes|FEFactory/examples/OneDimFEFactory_test_3.F90)
 !
 ! See also: [[FEFactoryUtility:OneDimFEFactory2]]
 
 INTERFACE OneDimFEFactory
   MODULE FUNCTION OneDimFEFactory1(baseInterpolation) RESULT(ans)
     CHARACTER(*), INTENT(IN) :: baseInterpolation
-    !! base interpolation, at least four letters:
-    !! `"LAGR"`, `"HIER"` (or `"HEIR"`) or `"ORTH"`
+    !! base interpolation; it starts with
+    !! `"LAGR"`,`"HIER"` (or `"HEIR"`) or `"ORTH"`
     CLASS(AbstractOneDimFE_), POINTER :: ans
     !! new finite element, not initiated
   END FUNCTION OneDimFEFactory1
