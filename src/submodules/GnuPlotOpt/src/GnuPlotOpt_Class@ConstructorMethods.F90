@@ -25,25 +25,118 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Initiate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
+#endif
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%DEALLOCATE()
+
+obj%filename = TRIM(defaultOpt%filename)
+obj%commandline = TRIM(defaultOpt%commandLine)
+
+obj%isInitiated = .TRUE.
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Initiate
 
 !----------------------------------------------------------------------------
 !                                                                 Deallocate
 !----------------------------------------------------------------------------
 
-! TODO: fix mismatch of subroutine name
 MODULE PROCEDURE obj_Deallocate
+CALL Help_ResetPlotOpts(obj%plotOpts)
+CALL Help_ResetSplotOpts(obj%splotOpts)
 
+obj%isInitiated = .FALSE.
+obj%runAfterWrite = .TRUE.
+obj%pauseAfterDraw = .FALSE.
+
+CALL Help_ResetLabel(obj%title)
+CALL Help_ResetAxis(obj%xaxis)
+CALL Help_ResetAxis(obj%yaxis)
+CALL Help_ResetAxis(obj%zaxis)
+CALL Help_ResetAxis(obj%x2axis)
+CALL Help_ResetAxis(obj%y2axis)
+CALL Help_ResetAxis(obj%cbAxis)
+
+obj%filename = ""
+obj%output = ""
+obj%commandline = ""
+
+IF (ALLOCATED(obj%options)) DEALLOCATE (obj%options)
+IF (ALLOCATED(obj%scripts)) DEALLOCATE (obj%scripts)
+
+obj%useDefaultTerm = .TRUE.
+obj%termType = TRIM(defaultOpt%termType)
+obj%termFont = TRIM(defaultOpt%termFont)
+obj%termFontSize = defaultOpt%termFontSize
+obj%termSize = defaultOpt%termSize
+
+obj%showAnimation = .FALSE.
+obj%frameIndex = 0
+obj%pauseSeconds = 0.0_DFP
+
+obj%setMultiplot = .FALSE.
+obj%multiplotDims = 0
+obj%multiplotIndex = 0
+
+obj%useDefaultPreset = .TRUE.
 END PROCEDURE obj_Deallocate
+
+!----------------------------------------------------------------------------
+!                                                          Help_ResetPlotOpts
+!----------------------------------------------------------------------------
+
+! INTENT(OUT) frees the memory and sets the defaults of the type
+SUBROUTINE Help_ResetPlotOpts(obj)
+  TYPE(GnuPlotPlotOpts_), INTENT(OUT) :: obj
+  obj%scaleData = .FALSE.
+END SUBROUTINE Help_ResetPlotOpts
+
+!----------------------------------------------------------------------------
+!                                                         Help_ResetSplotOpts
+!----------------------------------------------------------------------------
+
+! INTENT(OUT) frees the memory and sets the defaults of the type
+SUBROUTINE Help_ResetSplotOpts(obj)
+  TYPE(GnuPlotSplotOpts_), INTENT(OUT) :: obj
+  obj%fill = .FALSE.
+END SUBROUTINE Help_ResetSplotOpts
+
+!----------------------------------------------------------------------------
+!                                                             Help_ResetLabel
+!----------------------------------------------------------------------------
+
+! INTENT(OUT) frees the memory and sets the defaults of the type
+SUBROUTINE Help_ResetLabel(obj)
+  TYPE(GnuPlotLabel_), INTENT(OUT) :: obj
+  obj%isConfigured = .FALSE.
+END SUBROUTINE Help_ResetLabel
+
+!----------------------------------------------------------------------------
+!                                                              Help_ResetAxis
+!----------------------------------------------------------------------------
+
+! INTENT(OUT) frees the memory and sets the defaults of the type
+SUBROUTINE Help_ResetAxis(obj)
+  TYPE(GnuPlotAxis_), INTENT(OUT) :: obj
+  obj%label%isConfigured = .FALSE.
+END SUBROUTINE Help_ResetAxis
 
 !----------------------------------------------------------------------------
 !                                                                 Finalize
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Finalize
-! WARN: This causes a repeatation of gnuplot execution
-! CALL obj%DEALLOCATE()
+CALL obj%DEALLOCATE()
 END PROCEDURE obj_Finalize
 
 !----------------------------------------------------------------------------
