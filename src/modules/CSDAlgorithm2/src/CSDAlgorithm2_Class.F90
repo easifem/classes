@@ -250,6 +250,10 @@ END TYPE CSDAlgorithm2_
 ! In the u-form, `beta` must not be zero.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-17: The initial guess of the u-form is the predictor of the
+!     displacement, as in `SDAlgorithm2_`. Before, it was zero.
+!
 ! Examples
 !
 ! - [test 1](|classes|CSDAlgorithm2/examples/NewmarkBetaMethod_test_1.F90)

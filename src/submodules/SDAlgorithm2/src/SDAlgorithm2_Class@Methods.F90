@@ -437,7 +437,10 @@ SUBROUTINE NewmarkUFormCoefficients(obj, dt)
   obj%acc(3) = math%one - math%half / beta
   obj%acc(4) = math%one / (beta * dt**2)
 
-  obj%initialGuess = math%zero
+  ! predictor U~ of the displacement, see NewmarkAFormCoefficients
+  obj%initialGuess(1) = math%one
+  obj%initialGuess(2) = dt
+  obj%initialGuess(3) = dt**2 * (math%half - beta)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -589,7 +592,10 @@ SUBROUTINE GeneralizedAlphaUFormCoefficients(obj, dt)
   obj%acc(3) = math%one - math%half / beta
   obj%acc(4) = math%one / (beta * dt**2)
 
-  obj%initialGuess = math%zero
+  ! predictor U~ of the displacement, see NewmarkAFormCoefficients
+  obj%initialGuess(1) = math%one
+  obj%initialGuess(2) = dt
+  obj%initialGuess(3) = dt**2 * (math%half - beta)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -736,7 +742,10 @@ SUBROUTINE CollocationUFormCoefficients(obj, dt)
   obj%acc(3) = math%one - math%half / (beta * theta)
   obj%acc(4) = math%one / (beta * theta**3 * dt**2)
 
-  obj%initialGuess = math%zero
+  ! predictor U~ of the displacement over the step thetaDt
+  obj%initialGuess(1) = math%one
+  obj%initialGuess(2) = thetaDt
+  obj%initialGuess(3) = thetaDt**2 * (math%half - beta)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &

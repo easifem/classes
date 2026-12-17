@@ -519,6 +519,13 @@ END INTERFACE
 ! The coefficients already contain `dt`. The kernel does not multiply
 ! them by `dt`.
 !
+! `initialGuess` gives a start value of `sol` for an iterative solver.
+!
+! - In the u-form it is the Newmark predictor of the displacement,
+!   `Un + h Vn + h^2 (1/2 - beta) An`. Here `h` is `theta dt` for
+!   collocation and `dt` for the other methods.
+! - In the a-form it is the acceleration `An`.
+!
 ! @note
 ! Call `Initiate` again whenever `dt`, a method parameter, the form or
 ! the force evaluation changes.
@@ -529,12 +536,18 @@ END INTERFACE
 ! zero, and that `beta` is not zero in the u-form.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-17: The initial guess of the u-form is the predictor of the
+!     displacement. Before, it was zero.
+!
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/HHTAlphaMethod_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/CollocationMethod_test_1.F90)
+! - [test 2](|classes|SDAlgorithm2/examples/Initiate_test_2.F90)
+!   initial guess
 !
 ! See also: [[obj_IsInitiated]]
 

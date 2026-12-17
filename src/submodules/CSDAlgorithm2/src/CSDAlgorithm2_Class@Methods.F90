@@ -515,6 +515,12 @@ SUBROUTINE NewmarkUFormCoefficients(obj, dt)
   obj%acc(3) = math%one - math%half / beta
   obj%acc(4) = math%one / (beta * dt**2)
 
+  ! initial guess of sol_1 is the predictor of the displacement, as in
+  ! SDAlgorithm2_
+  obj%initialGuess(1, 1) = math%one
+  obj%initialGuess(2, 1) = dt
+  obj%initialGuess(3, 1) = dt**2 * (math%half - beta)
+
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
