@@ -20,9 +20,9 @@
 SUBMODULE(OneDimLagrangeFE_Class) Methods
 USE BaseType, ONLY: TypeFeVariableOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE Projection_Method, ONLY: GetL2ProjectionDOFValueFromQuadrature
 USE Display_Method, ONLY: Display
-! USE InputUtility, ONLY: Input
+USE InputUtility, ONLY: Input
+USE Projection_Method, ONLY: GetL2ProjectionDOFValueFromQuadrature
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -162,13 +162,16 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromConstant()"
 #endif
 
 INTEGER(I4B) :: ii
+LOGICAL(LGT) :: onlyFaceBubble0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-IF (onlyFaceBubble) THEN
+onlyFaceBubble0 = Input(option=onlyFaceBubble, default=math%no)
+
+IF (onlyFaceBubble0) THEN
   tsize = MAX(elemsd%nns - 2, 0)
   DO ii = 1, tsize
     ans(ii) = math%one
@@ -243,13 +246,16 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetDOFValueFromConstant()"
 #endif
 
 INTEGER(I4B) :: ii
+LOGICAL(LGT) :: onlyFaceBubble0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-IF (onlyFaceBubble) THEN
+onlyFaceBubble0 = Input(option=onlyFaceBubble, default=math%no)
+
+IF (onlyFaceBubble0) THEN
   tsize = MAX(elemsd%nns - 2, 0)
   DO ii = 1, tsize
     ans(ii) = math%one

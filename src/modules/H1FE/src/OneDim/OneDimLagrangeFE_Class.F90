@@ -351,10 +351,8 @@ END INTERFACE FiniteElementDeallocate
 ! gives `MAX(elemsd%nns - 2, 0)` values. Otherwise it returns
 ! `elemsd%nns` values. `tsize` is the number of values written to `ans`.
 !
-! @note
-! Pass `onlyFaceBubble` explicitly. The routine reads it without
-! checking whether it is present.
-! @endnote
+! Changes:
+!   - 2026-12-17: `onlyFaceBubble` is false when you leave it out.
 !
 ! Examples
 !
@@ -383,7 +381,7 @@ INTERFACE
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
     !! Not used.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
-    !! If true, return only the interior DOFs. Pass it explicitly.
+    !! If true, return the interior DOFs alone. Default is false.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
     !! Not used.
   END SUBROUTINE obj_GetTimeDOFValueFromConstant
@@ -466,10 +464,8 @@ END INTERFACE
 ! gives `MAX(elemsd%nns - 2, 0)` values. Otherwise it returns
 ! `elemsd%nns` values. `tsize` is the number of values written to `ans`.
 !
-! @note
-! Pass `onlyFaceBubble` explicitly. The routine reads it without
-! checking whether it is present.
-! @endnote
+! Changes:
+!   - 2026-12-17: `onlyFaceBubble` is false when you leave it out.
 !
 ! Examples
 !
@@ -498,7 +494,7 @@ INTERFACE
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
     !! Not used.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
-    !! If true, return only the interior DOFs. Pass it explicitly.
+    !! If true, return the interior DOFs alone. Default is false.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
     !! Not used.
   END SUBROUTINE obj_GetDOFValueFromConstant
