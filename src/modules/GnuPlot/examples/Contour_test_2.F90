@@ -3,11 +3,8 @@
 ! summary: Testing contour3 (two contour data sets) of GnuPlot_
 !
 ! contour(x1, y1, z1, x2, y2, z2, lspec1, lspec2) writes two data
-! blocks, $xyz1 and $xyz2, and starts the splot command with the
-! first one.
-!
-! This test checks only the data blocks and the first splot line. See
-! the notes of contour3 for the second line.
+! blocks, $xyz1 and $xyz2, and one splot command on two lines, one line
+! for each block.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -34,7 +31,7 @@ y = RESHAPE([0.0_DFP, 0.0_DFP, 1.0_DFP, 1.0_DFP], [2, 2])
 z1 = x + y
 z2 = x - y
 
-! Test 1: two data blocks and the first splot line
+! Test 1: two data blocks and the splot command
 BLOCK
   REAL(DFP) :: row(3)
   CHARACTER(1024) :: line
@@ -47,6 +44,8 @@ BLOCK
           "second data block")
   CALL OK(CountLine(fname//".plt", "splot $xyz1 w l, \") .EQ. 1, &
           "first splot line")
+  CALL OK(CountLine(fname//".plt", "$xyz2 w l dt 2") .EQ. 1, &
+          "second splot line")
 
   ! last point of the second block is (1, 1, 0)
   line = LineAfter(fname//".plt", "$xyz2 << EOD", 5)

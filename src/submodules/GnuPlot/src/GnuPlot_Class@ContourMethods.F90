@@ -105,7 +105,8 @@ CALL Help_WritePaletteInfo(obj, paletteName)
 
 CALL Help_WriteSplotString(obj, datablock1, lspec1, append=.TRUE.)
 
-CALL Help_WriteSplotString(obj, datablock1, lspec1, append=.FALSE.)
+CALL Help_WriteSplotString(obj, datablock2, lspec2, append=.FALSE., &
+                           isFirst=.FALSE.)
 
 CALL obj%DEALLOCATE()
 
@@ -191,22 +192,24 @@ END SUBROUTINE Help_WritePaletteInfo
 !
 !----------------------------------------------------------------------------
 
-SUBROUTINE Help_WriteSplotString(obj, dataBlock, lspec, append)
+! If isFirst is false, the line continues the splot command of the line
+! before it, so it does not start with splot. Default is true.
+SUBROUTINE Help_WriteSplotString(obj, dataBlock, lspec, append, isFirst)
   CLASS(GnuPlot_), INTENT(INOUT) :: obj
   CHARACTER(*), INTENT(IN) :: dataBlock
   CHARACTER(*), OPTIONAL, INTENT(IN) :: lspec
   LOGICAL(LGT), OPTIONAL, INTENT(IN) :: append
+  LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isFirst
 
-  LOGICAL(LGT) :: append0
+  LOGICAL(LGT) :: append0, isFirst0
   TYPE(String) :: pltString
 
   append0 = Input(default=.FALSE., option=append)
+  isFirst0 = Input(default=.TRUE., option=isFirst)
 
-  IF (PRESENT(lspec)) THEN
-    pltString = "splot "//dataBlock//' '//TRIM(lspec)
-  ELSE
-    pltString = "splot "//dataBlock
-  END IF
+  pltString = dataBlock
+  IF (isFirst0) pltString = "splot "//dataBlock
+  IF (PRESENT(lspec)) pltString = pltString//' '//TRIM(lspec)
 
   IF (append0) pltString = pltString//", "//CHAR_BSLASH
 
