@@ -51,9 +51,10 @@ BLOCK
           ABS(obj%gamma - 0.7_DFP) .LT. tol, "given beta and gamma")
 END BLOCK
 
-! Test 4: u-form coefficients of K and the force time
+! Test 4: u-form coefficients of K and the force time. Test 2 selected
+! the a-form, and the method keeps it, so select the u-form.
 BLOCK
-  CALL obj%HHTAlphaMethod()
+  CALL obj%HHTAlphaMethod(FORM="U")
   CALL obj%Initiate(dt=0.1_DFP)
   CALL OK(ABS(obj%tanmat(3) - 0.7_DFP) .LT. tol, "tanmat(3) = 0.7")
   CALL OK(ABS(obj%rhs_u1(3) + 0.3_DFP) .LT. tol, "rhs_u1(3) = -0.3")
