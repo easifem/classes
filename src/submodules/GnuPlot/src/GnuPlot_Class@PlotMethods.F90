@@ -276,7 +276,7 @@ CALL Reallocate(x, np0)
 CALL Reallocate(y, np0)
 
 !Create set of xy data
-x = Linspace(xMin, xMax, np)
+x = Linspace(xMin, xMax, np0)
 
 ii = yFunc%GetNumReturns()
 IF (.NOT. ii .EQ. 1) THEN
