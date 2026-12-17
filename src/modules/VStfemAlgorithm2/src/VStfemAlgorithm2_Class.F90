@@ -74,11 +74,13 @@ END TYPE VStfemAlgorithm2_
 ! 5. It sets the zero flags of the coefficients.
 !
 ! The scaling multiplies the equation from the left by a matrix. The
-! option `scalingOpt` selects it.
+! option `scalingOpt` selects it. The matrix is stored in `forceCoeff`,
+! because it also multiplies the external force. The solution does not
+! depend on the scaling.
 !
 ! - `"M"` uses the inverse of `mt`, so `massMatCoeff` is the identity.
 !   This is the default.
-! - `"K"` makes `stiffMatCoeff` the identity.
+! - `"K"` uses `kt^{-1} mt kt^{-1}`, so `stiffMatCoeff` is the identity.
 ! - `"I"` uses the identity matrix, so `forceCoeff` is the identity.
 !
 ! Any other value behaves like `"M"`. The routine converts a lower case
@@ -86,6 +88,11 @@ END TYPE VStfemAlgorithm2_
 !
 ! If `scalingOpt` is absent, `obj%scalingOpt` keeps its current value.
 ! A new object has the value `"M"`.
+!
+! Changes:
+!
+!   - 2026-12-17: the scaling `"K"` also scales `forceCoeff` with
+!     `kt^{-1} mt kt^{-1}`; before, it used `kt^{-1}`
 !
 ! Examples
 !

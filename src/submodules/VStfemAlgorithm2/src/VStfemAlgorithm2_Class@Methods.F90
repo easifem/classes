@@ -241,7 +241,8 @@ SUBROUTINE InitiateVStfem_kt(obj, elemsd, facetElemsd)
   ! make kt_inv_mt_kt_inv
   kt_inv_mt_kt_inv = MATMUL(obj%kt_inv_mt, obj%kt_inv)
 
-  obj%forceCoeff = obj%kt_inv
+  ! make forceCoeff: the matrix that scales the equation
+  obj%forceCoeff = kt_inv_mt_kt_inv
 
   ! make stiffMatCoeff
   obj%stiffMatCoeff = math%zero
