@@ -1438,6 +1438,8 @@ END INTERFACE
 !   `paletteName`
 !
 ! The routine skips a missing axis sub-table.
+! A `splotOpts` table replaces the old `levels`. Without the key
+! `levels`, it removes them.
 ! An axis name defaults to `x`, `x2`, `y`, `y2`, `z` and `cb`.
 !
 ! Examples
@@ -1476,6 +1478,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlotOpt/examples/ImportFromToml_test_1.F90)
+! - [test 4](|classes|GnuPlotOpt/examples/ImportFromToml_test_4.F90)
 !
 ! See also: [[GnuPlotOpt_:ImportFromToml1]]
 

@@ -437,7 +437,7 @@ END SUBROUTINE ImportPlotOptsFromToml
 SUBROUTINE ImportSplotOptsFromToml(obj, table)
   CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
-  INTEGER(I4B) :: stat, origin, tsize
+  INTEGER(I4B) :: stat, origin
 
   LOGICAL(LGT) :: isok
   TYPE(toml_table), POINTER :: node
@@ -464,9 +464,9 @@ SUBROUTINE ImportSplotOptsFromToml(obj, table)
   obj%splotOpts%discreteLevel = .FALSE.
   IF (isok) THEN
     obj%splotOpts%discreteLevel = .TRUE.
-    tsize = SIZE(tempVec)
-    ALLOCATE (obj%splotOpts%levels(tsize))
-    obj%splotOpts%levels(1:tsize) = tempVec(1:tsize)
+    obj%splotOpts%levels = tempVec
+  ELSE
+    IF (ALLOCATED(obj%splotOpts%levels)) DEALLOCATE (obj%splotOpts%levels)
   END IF
 
   CALL GetValue(table=node, key="paletteName", &
