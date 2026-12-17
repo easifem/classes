@@ -350,16 +350,19 @@ END INTERFACE
 ! date:   2024-06-06
 ! summary: Display the options object.
 !
-! Writes `msg` to the unit `unitno` under the title `GnuPlotOpt_Class`.
+! Writes `msg` and the title `GnuPlotOpt_Class` to the unit `unitno`,
+! then the main settings of `obj`:
 !
-! @note
-! It writes the title and `msg`. It does not print the components
-! of `obj`.
-! @endnote
+! - the file name, output, command line and run flags,
+! - the terminal, if you called `SetTerm`,
+! - `options` and `scripts`, if any,
+! - the title, and the label, scale and limits of each axis that you
+!   configured.
 !
 ! Examples
 !
 ! - [test 1](|classes|GnuPlotOpt/examples/Display_test_1.F90)
+! - [test 2](|classes|GnuPlotOpt/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
