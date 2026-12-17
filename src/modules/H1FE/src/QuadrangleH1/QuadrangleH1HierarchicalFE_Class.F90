@@ -352,22 +352,35 @@ END INTERFACE
 ! Sets the polynomial degrees of the element and updates its number of
 ! degrees of freedom (DOFs).
 !
-! 1. If `cellOrder` and `faceOrder` are both present, it stores them.
-!    `tCell` and `tFace` give the active sizes.
-! 2. Otherwise it uses `order` for the three cell entries and for the
-!    four face columns.
+! 1. The cell degrees come from the first argument present in this list:
+!    `cellOrder`, `anisoOrder`, `order`.
+! 2. The facet degrees come from the first argument present in this
+!    list: `faceOrder`, `anisoOrder`, `order`, `cellOrder`.
 ! 3. It then recomputes the DOF count of the hierarchical quadrangle
 !    from the two cell degrees and the four facet degrees.
 !
+! `anisoOrder` and `cellOrder` hold one degree per direction. Facets 1
+! and 3 run along x and take the first degree. Facets 2 and 4 run along
+! y and take the second degree. An array of size one sets the same
+! degree in both directions.
+!
 ! @note
-! Pass `order`, or pass both `cellOrder` and `faceOrder`.
-! `anisoOrder`, `edgeOrder` and `tEdge` are not used.
+! Pass at least one of `order`, `anisoOrder` and `cellOrder`.
+! The sides of a quadrangle are its facets, so `edgeOrder` is not
+! stored. Use `faceOrder` to set the degrees of the sides. Debug builds
+! raise an error if `edgeOrder` comes without `faceOrder`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-17: `anisoOrder` is used, and `cellOrder` and `faceOrder`
+!     no longer need each other.
 !
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1HierarchicalFE_SetOrder_test_1.F90)
 !   sets a cubic order and checks the DOF count
+! - [test 2](|classes|H1FE/examples/Quadrangle/QuadrangleH1HierarchicalFE_SetOrder_test_2.F90)
+!   sets different orders in the cell and on the facets
 !
 ! See also: [[AbstractFE_]]
 
@@ -378,17 +391,16 @@ INTERFACE
     CLASS(QuadrangleH1HierarchicalFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! Polynomial degree used for all cells and facets.
-    !! Needed unless `cellOrder` and `faceOrder` are both present.
+    !! Polynomial degree of the cell and the facets.
+    !! The more specific arguments win over it.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
-    !! Not used.
+    !! Degrees in x and y, for the cell and the facets.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell degrees, one per reference direction. Used with `faceOrder`.
+    !! Cell degrees, one per reference direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
     !! Facet degrees, three rows and one column per facet.
-    !! Used with `cellOrder`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
-    !! Not used.
+    !! Not stored. Allowed only together with `faceOrder`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
     !! Active size of `cellOrder`.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace

@@ -129,9 +129,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-isok = PRESENT(order) .OR. PRESENT(anisoOrder)
+isok = PRESENT(order) .OR. PRESENT(anisoOrder) .OR. PRESENT(cellOrder)
 CALL AssertError1(isok, myName, &
-                  "At least one of 'order' or 'anisoOrder' must be provided.")
+                  "At least one of order, anisoOrder, or "// &
+                  "cellOrder must be provided.")
 #endif
 
 isok = PRESENT(order)
@@ -139,6 +140,9 @@ IF (isok) order0 = order
 
 isok = PRESENT(anisoOrder)
 IF (isok) order0 = anisoOrder(1)
+
+isok = PRESENT(cellOrder)
+IF (isok) order0 = cellOrder(1)
 
 CALL obj%opt%SetIsotropicOrder(order=order0)
 

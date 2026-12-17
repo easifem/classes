@@ -234,18 +234,23 @@ END INTERFACE
 ! Sets the polynomial order of the line element.
 ! It also updates the total number of degrees of freedom.
 !
-! The order comes from `order` or `anisoOrder(1)`.
-! If both are present, `anisoOrder(1)` wins.
+! The order comes from the first argument present in this list:
+! `cellOrder(1)`, `anisoOrder(1)`, `order`.
 ! The other arguments are not used for a line.
 !
 ! @note
-! Give at least one of `order` and `anisoOrder`.
+! Give at least one of `order`, `anisoOrder` and `cellOrder`.
 ! Only debug builds check this.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-17: `cellOrder` is used.
 !
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Line/LineH1LagrangeFE_SetOrder_test_1.F90)
+! - [test 2](|classes|H1FE/examples/Line/LineH1LagrangeFE_SetOrder_test_2.F90)
+!   with `cellOrder`
 !
 ! See also: [[AbstractFE_]]
 
@@ -260,7 +265,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
     !! order per direction; uses only the first entry
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! not used
+    !! cell order; uses only the first entry
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
     !! not used
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)

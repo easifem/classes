@@ -384,25 +384,35 @@ END INTERFACE
 ! date: 2024-07-12
 ! summary: Set the polynomial order of the element
 !
-! Sets one isotropic polynomial order for the element. It then updates
+! Sets the polynomial orders of the element in x and y. It then updates
 ! the number of degrees of freedom to match.
 !
-! The order is `order` if present. Otherwise it is `anisoOrder(1)`.
-! Give at least one of the two.
+! The orders come from the first argument present in this list:
+!
+! 1. `order` sets the same order in both directions.
+! 2. `anisoOrder` holds the orders in x and y.
+! 3. `cellOrder` holds the orders in x and y.
+!
+! An array of size one sets the same order in both directions.
 !
 ! @note
-! This routine uses only `order` and `anisoOrder`. It ignores the other
-! optional arguments. It cannot set different orders in different
-! directions.
+! Give at least one of `order`, `anisoOrder` and `cellOrder`.
+! The orders of the sides follow from the orders of the cell. The
+! routine ignores `faceOrder` and `edgeOrder`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-17: `anisoOrder(2)` and `cellOrder` are used.
 !
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_SetOrder_test_1.F90)
-! - [test 2](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_Orientation_test_1.F90)
-! - [test 3](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_FacetFunction_test_1.F90)
-! - [test 4](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_SpaceTimeFacet_test_1.F90)
-! - [test 5](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_SpaceTimeFacet_test_2.F90)
+! - [test 2](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_SetOrder_test_2.F90)
+!   with different orders in x and y
+! - [test 3](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_Orientation_test_1.F90)
+! - [test 4](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_FacetFunction_test_1.F90)
+! - [test 5](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_SpaceTimeFacet_test_1.F90)
+! - [test 6](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_SpaceTimeFacet_test_2.F90)
 !
 ! See also: [[QuadrangleH1FE_]]
 
@@ -415,10 +425,9 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
     !! isotropic polynomial order
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
-    !! orders by direction; only `anisoOrder(1)` is used, and only
-    !! when `order` is absent
+    !! orders in x and y; used when `order` is absent
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! not used
+    !! orders in x and y; used when `order` and `anisoOrder` are absent
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
     !! not used
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
