@@ -17,7 +17,6 @@
 MODULE AbstractOneDimFE_Class
 USE GlobalData, ONLY: I4B, DFP, LGT
 USE BaseType, ONLY: ElemShapeData_, QuadraturePoint_
-USE String_Class, ONLY: String
 USE ExceptionHandler_Class, ONLY: e
 USE OneDimBasisOpt_Class, ONLY: OneDimBasisOpt_
 USE TxtFile_Class, ONLY: TxtFile_
@@ -81,11 +80,6 @@ CONTAINS
   !@IOMethods
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Displays the content of a finite element
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: MdEncode => obj_MdEncode
-  !! Encodes the contents in markdown format
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: ReactEncode => &
-    obj_ReactEncode
-  !! Encodes the contents in react components
 
   !IO:
   !@TomlMethods
@@ -106,6 +100,9 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetQuadratureOrder => &
     obj_SetQuadratureOrder
   !! Set the quadrature order
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetQuadratureType => &
+    obj_SetQuadratureType
+  !! Set the quadrature type
 
   ! @GetMethods
   PROCEDURE, PASS(obj) :: GetTimeDOFValueFromSTFunction => &
@@ -113,7 +110,7 @@ CONTAINS
   !! Get time degree of freedom values from space-time function
   PROCEDURE, PASS(obj) :: GetTimeDOFValueFromConstant => &
     obj_GetTimeDOFValueFromConstant
-  !! Get time degree of freedom values from space-time function
+  !! Get time degree of freedom values of the constant function 1
   GENERIC, PUBLIC :: GetTimeDOFValue => &
     GetTimeDOFValueFromSTFunction, &
     GetTimeDOFValueFromConstant
@@ -127,7 +124,7 @@ CONTAINS
   !! Get  degree of freedom values from space- function
   PROCEDURE, PUBLIC, PASS(obj) :: GetDOFValueFromConstant => &
     obj_GetDOFValueFromConstant
-  !! Get  degree of freedom values from space- function
+  !! Get degree of freedom values of the constant function 1
 
   PROCEDURE, PUBLIC, PASS(obj) :: GetLocalElemShapeData => &
     obj_GetLocalElemShapeData
@@ -202,14 +199,30 @@ END TYPE AbstractOneDimFEPointer_
 ! The routine passes the arguments to the `Initiate` method of `obj%opt`.
 ! That method sets the defaults of the optional arguments.
 !
+! If `isSpectral` is true and the interpolation is Lagrange, the
+! quadrature points are the interpolation points.
+! The rule then has `order + 1` points.
+! The routine ignores `quadratureType`, `quadratureOrder` and
+! `quadratureNips` in this case.
+!
 ! @note
 ! `AbstractOneDimFE_` is abstract. Call this routine on an object of a
 ! child type, such as `OneDimLagrangeFE_`.
 ! @endnote
 !
+! @note
+! Give a Gauss type in `ipType` when `isSpectral` is true.
+! The default `Equidistance` has no quadrature rule.
+! @endnote
+!
+! Changes:
+!   - 2026-12-17: Added optional argument `isSpectral`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/Initiate_test_1.F90)
+! - [test 2](|classes|AbstractOneDimFE/examples/Initiate_test_2.F90)
+!   with `isSpectral`
 !
 ! See also: [[OneDimBasisOpt_]]
 
@@ -218,7 +231,8 @@ INTERFACE
     obj, baseContinuity, baseInterpolation, feType, ipType, &
     basisType, alpha, beta, lambda, dofType, transformType, order, &
     quadratureType, quadratureOrder, quadratureIsOrder, quadratureNips, &
-    quadratureIsNips, quadratureAlpha, quadratureBeta, quadratureLambda)
+    quadratureIsNips, quadratureAlpha, quadratureBeta, quadratureLambda, &
+    isSpectral)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
     !! Finite element object
     CHARACTER(*), INTENT(IN) :: baseContinuity
@@ -271,6 +285,9 @@ INTERFACE
     !! Jacobi parameter for quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda
     !! Ultraspherical parameter for quadrature
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isSpectral
+    !! If true, the quadrature points are the interpolation points.
+    !! The default is false.
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -340,16 +357,21 @@ END INTERFACE AbstractOneDimFEDeallocate
 ! Returns the flag `obj%isInit`.
 ! It is true after `Initiate` and false after `DEALLOCATE`.
 !
+! Changes:
+!   - 2026-12-17: `obj` is `INTENT(IN)`
+!
 ! Returns:
 !   ans : LOGICAL(LGT) - true if `Initiate` has run on `obj`
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/IsInitiated_test_1.F90)
+! - [test 2](|classes|AbstractOneDimFE/examples/IsInitiated_test_2.F90)
+!   with an `INTENT(IN)` element
 
 INTERFACE
   MODULE FUNCTION obj_IsInitiated(obj) RESULT(ans)
-    CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
     !! The element to test
     LOGICAL(LGT) :: ans
     !! True if `Initiate` has run on the element
@@ -368,13 +390,16 @@ END INTERFACE
 ! It then nullifies the pointers and deallocates `obj`.
 ! The routine skips pointers that are not associated.
 !
+! Changes:
+!   - 2026-12-17: `obj` is `INTENT(INOUT)`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/Deallocate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
-    TYPE(AbstractOneDimFEPointer_), ALLOCATABLE :: obj(:)
+    TYPE(AbstractOneDimFEPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! The vector of pointers to deallocate
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE
@@ -399,7 +424,7 @@ END INTERFACE DEALLOCATE
 ! If `isInit` is true, it also prints the options in `obj%opt`.
 !
 ! @note
-! The routine accepts `notFull` but does not use it.
+! `notFull` is reserved for future use. The routine does not read it.
 ! @endnote
 !
 ! Examples
@@ -415,55 +440,9 @@ INTERFACE AbstractOneDimFEDisplay
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! Unit number of the output
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: notFull
-    !! Not used
+    !! Reserved, not used
   END SUBROUTINE obj_Display
 END INTERFACE AbstractOneDimFEDisplay
-
-!----------------------------------------------------------------------------
-!                                                          MdEncode@IOMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-20
-! summary: Display the contents in markdown format
-!
-! Should return the contents of `obj` as a markdown string.
-!
-! @warning
-! This routine is not finished. It raises an error when called.
-! @endwarning
-
-INTERFACE
-  MODULE FUNCTION obj_MdEncode(obj) RESULT(ans)
-    CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
-    !! The element to encode
-    TYPE(String) :: ans
-    !! The markdown text
-  END FUNCTION obj_MdEncode
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                      ReactEncode@IOMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2022-05-20
-! summary: Display the reference elements in react components
-!
-! Should return the contents of `obj` as react components.
-!
-! @warning
-! This routine is not finished. It raises an error when called.
-! @endwarning
-
-INTERFACE
-  MODULE FUNCTION obj_ReactEncode(obj) RESULT(ans)
-    CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
-    !! The element to encode
-    TYPE(String) :: ans
-    !! The react text
-  END FUNCTION obj_ReactEncode
-END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                        SetParam@SetMethods
@@ -477,14 +456,24 @@ END INTERFACE
 ! Every argument except `obj` is optional.
 ! The routine passes the arguments to the `SetParam` method of `obj%opt`.
 !
+! If you pass `order`, the routine also updates the number of degrees of
+! freedom.
+! The rule of a spectral Lagrange element then gets `order + 1` points.
+!
 ! @note
-! This routine does not change `tdof` when you change `order`.
-! Use [[obj_SetOrder]] to change the order.
+! `isSpectral` alone does not change the current quadrature rule.
+! To make an element spectral, also pass `order`, and give the same Gauss
+! type in `ipType` and `quadratureType`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-17: Added optional argument `isSpectral`
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/SetParam_test_1.F90)
+! - [test 2](|classes|AbstractOneDimFE/examples/SetParam_test_2.F90)
+!   with `isSpectral`
 !
 ! See also: [[obj_GetParam]], [[obj_SetOrder]], [[OneDimBasisOpt_]]
 
@@ -493,7 +482,7 @@ INTERFACE
     obj, order, fetype, ipType, basisType, alpha, beta, lambda, &
     refElemDomain, baseContinuity, baseInterpolation, firstCall, &
     quadratureType, quadratureOrder, quadratureNips, quadratureAlpha, &
-    quadratureBeta, quadratureLambda, dofType, transformType)
+    quadratureBeta, quadratureLambda, dofType, transformType, isSpectral)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
     !! AbstractOneDimFE object
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
@@ -534,6 +523,9 @@ INTERFACE
     !! Degree of freedom type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: transformType
     !! Transformation type, from reference element to physical element
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isSpectral
+    !! If true, the element is spectral.
+    !! Its quadrature points are the interpolation points.
   END SUBROUTINE obj_SetParam
 END INTERFACE
 
@@ -549,8 +541,10 @@ END INTERFACE
 ! It also updates the number of degrees of freedom and makes the next
 ! evaluation of the shape functions start afresh.
 !
+! The rule of a spectral Lagrange element then gets `order + 1` points.
+!
 ! @note
-! This routine does not change the quadrature rule.
+! For other elements, this routine does not change the quadrature rule.
 ! Call [[obj_SetQuadratureOrder]] if the rule must follow the new order.
 ! @endnote
 !
@@ -570,7 +564,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                              GetQuadratureOrder@SetMethods
+!                                              SetQuadratureOrder@SetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -597,7 +591,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                              GetQuadratureOrder@SetMethods
+!                                               SetQuadratureType@SetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -606,13 +600,17 @@ END INTERFACE
 !
 ! Sets the type of the quadrature rule in `obj%opt`.
 ! You can also set the Jacobi or ultraspherical parameters of the rule.
-! The rule for a spectral Lagrange element may ignore `quadratureType`.
 !
-! @note
-! The type `AbstractOneDimFE_` has no binding for this routine, and the
-! module does not make it public. So no code outside the module can
-! call it yet.
-! @endnote
+! The quadrature type of a spectral Lagrange element is its interpolation
+! point type.
+! The routine ignores `quadratureType` for such an element.
+!
+! Changes:
+!   - 2026-12-17: Added the binding `SetQuadratureType`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractOneDimFE/examples/SetQuadratureType_test_1.F90)
 !
 ! See also: [[obj_SetQuadratureOrder]], [[obj_SetParam]],
 ! [[OneDimBasisOpt_]]
@@ -649,12 +647,22 @@ END INTERFACE
 ! Otherwise it returns the dofs of all basis functions.
 !
 ! @note
-! The routine does not use `times` and `icompo`.
+! The function is always `1`. Scale `ans` to get another constant.
 ! @endnote
+!
+! @note
+! `times` and `icompo` are reserved for future use.
+! The routine does not read them.
+! @endnote
+!
+! Changes:
+!   - 2026-12-17: `onlyFaceBubble` is false when you leave it out.
 !
 ! Examples
 !
 ! - [test 2](|classes|AbstractOneDimFE/examples/GetTimeDOFValue_test_2.F90)
+! - [test 3](|classes|AbstractOneDimFE/examples/GetTimeDOFValue_test_3.F90)
+!   without `onlyFaceBubble`
 !
 ! See also: [[obj_GetTimeDOFValueFromSTFunction]],
 ! [[obj_GetDOFValueFromConstant]]
@@ -668,7 +676,8 @@ INTERFACE
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
     !! Time element shape data
     REAL(DFP), INTENT(IN) :: times(:)
-    !! Time coordinates of the two vertices. The routine does not use it.
+    !! Reserved, not used.
+    !! Time coordinates of the two vertices.
     REAL(DFP), INTENT(INOUT) :: ans(:)
     !! The dof values. The routine writes `ans(1:tsize)`.
     INTEGER(I4B), INTENT(OUT) :: tsize
@@ -684,9 +693,9 @@ INTERFACE
     !! Its size should be at least `elemsd%nips`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
     !! If true, return the dofs of the interior functions alone.
-    !! You should pass it, because the routine reads it without checking.
+    !! Default is false.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
-    !! Not used
+    !! Reserved, not used
   END SUBROUTINE obj_GetTimeDOFValueFromConstant
 END INTERFACE
 
@@ -713,7 +722,7 @@ END INTERFACE
 ! Otherwise it returns the dofs of all basis functions.
 !
 ! @note
-! The routine does not use `icompo`.
+! `icompo` is reserved for future use. The routine does not read it.
 ! @endnote
 !
 ! Examples
@@ -756,7 +765,7 @@ INTERFACE
     LOGICAL(LGT), INTENT(IN) :: onlyFaceBubble
     !! If true, return the dofs of the interior functions alone
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
-    !! Not used
+    !! Reserved, not used
   END SUBROUTINE obj_GetTimeDOFValueFromSTFunction
 END INTERFACE
 
@@ -773,22 +782,30 @@ END INTERFACE
 ! The routine projects the function onto the basis functions of the
 ! element in the L2 sense.
 !
-! If `onlyFaceBubble` is true, the routine returns the dofs of the
-! interior (bubble) functions alone.
+! If `onlyFaceBubble` is true, the routine subtracts the interpolation
+! of the vertex values first.
+! It then returns the dofs of the interior (bubble) functions alone.
 ! Otherwise it returns the dofs of all basis functions.
 !
 ! @note
-! The routine does not use `times` and `icompo`.
+! The function is always `1`. Scale `ans` to get another constant.
 ! @endnote
 !
 ! @note
-! The routine never subtracts the vertex interpolation.
-! This differs from [[obj_GetTimeDOFValueFromConstant]].
+! `times` and `icompo` are reserved for future use.
+! The routine does not read them.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-17: subtracts the vertex interpolation when
+!     `onlyFaceBubble` is true.
+!   - 2026-12-17: `onlyFaceBubble` is false when you leave it out.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/GetDOFValueFromConstant_test_1.F90)
+! - [test 2](|classes|AbstractOneDimFE/examples/GetDOFValueFromConstant_test_2.F90)
+!   without `onlyFaceBubble`
 !
 ! See also: [[obj_GetTimeDOFValueFromConstant]],
 ! [[obj_GetDOFValueFromSpaceFunction]]
@@ -802,7 +819,7 @@ INTERFACE
     TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
     !! Element shape data
     REAL(DFP), INTENT(IN) :: times(:)
-    !! Not used
+    !! Reserved, not used
     REAL(DFP), INTENT(INOUT) :: ans(:)
     !! The dof values. The routine writes `ans(1:tsize)`.
     INTEGER(I4B), INTENT(OUT) :: tsize
@@ -818,9 +835,9 @@ INTERFACE
     !! Its size should be at least `elemsd%nips`.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
     !! If true, return the dofs of the interior functions alone.
-    !! You should pass it, because the routine reads it without checking.
+    !! Default is false.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
-    !! Not used
+    !! Reserved, not used
   END SUBROUTINE obj_GetDOFValueFromConstant
 END INTERFACE
 
@@ -836,15 +853,21 @@ END INTERFACE
 ! on the element.
 ! The function `func` takes one argument, the space coordinate.
 !
-! If `onlyFaceBubble` is true, the routine subtracts the linear
-! interpolation of the vertex values first.
-! It then returns the dofs of the interior (bubble) functions alone.
+! The routine subtracts the interpolation of the vertex values from the
+! function.
+! The L2 projection of the rest gives the dofs of the interior (bubble)
+! functions.
+!
+! If `onlyFaceBubble` is true, the routine returns the dofs of the
+! interior functions alone.
 !
 ! If `onlyFaceBubble` is false, the routine returns the vertex values
 ! first, in `ans(1:2)`.
-! Then it adds the dofs of the interior functions, if the element has
-! any.
-! These come from the L2 projection of the function.
+! The dofs of the interior functions follow, if the element has any.
+!
+! Changes:
+!   - 2026-12-17: subtracts the vertex interpolation also when
+!     `onlyFaceBubble` is false.
 !
 ! Examples
 !
@@ -895,15 +918,21 @@ END INTERFACE
 ! element.
 ! The function `func` takes one argument, the time.
 !
-! If `onlyFaceBubble` is true, the routine subtracts the linear
-! interpolation of the vertex values first.
-! It then returns the dofs of the interior (bubble) functions alone.
+! The routine subtracts the interpolation of the vertex values from the
+! function.
+! The L2 projection of the rest gives the dofs of the interior (bubble)
+! functions.
+!
+! If `onlyFaceBubble` is true, the routine returns the dofs of the
+! interior functions alone.
 !
 ! If `onlyFaceBubble` is false, the routine returns the vertex values
 ! first, in `ans(1:2)`.
-! Then it adds the dofs of the interior functions, if the element has
-! any.
-! These come from the L2 projection of the function.
+! The dofs of the interior functions follow, if the element has any.
+!
+! Changes:
+!   - 2026-12-17: subtracts the vertex interpolation also when
+!     `onlyFaceBubble` is false.
 !
 ! Examples
 !
@@ -955,15 +984,22 @@ END INTERFACE
 ! The routine fills the arguments you pass and leaves the rest alone.
 ! Most values come from `obj%opt`.
 !
+! `quadratureNips` is the value of [[obj_GetTotalQuadraturePoints]].
+! It is right whether the order or the number of points defines the rule.
+!
 ! @note
-! The routine accepts `quadratureNips` but never sets it.
+! Initiate the element before you ask for `quadratureNips`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-17: sets `quadratureNips`.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/GetParam_test_1.F90)
 !
-! See also: [[obj_SetParam]], [[OneDimBasisOpt_]]
+! See also: [[obj_SetParam]], [[obj_GetTotalQuadraturePoints]],
+! [[OneDimBasisOpt_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetParam( &
@@ -1274,6 +1310,9 @@ END INTERFACE
 ! Returns the quadrature points that follow from the quadrature
 ! options of the element.
 !
+! Changes:
+!   - 2026-12-17: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/GetQuadraturePoints_test_1.F90)
@@ -1282,7 +1321,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_GetQuadraturePoints(obj, quad)
-    CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
     !! Finite element
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
     !! Quadrature points
@@ -1299,6 +1338,9 @@ END INTERFACE
 !
 ! Returns the order of the quadrature rule of the element.
 !
+! Changes:
+!   - 2026-12-17: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/GetQuadratureOrder_test_1.F90)
@@ -1307,7 +1349,7 @@ END INTERFACE
 
 INTERFACE
   MODULE FUNCTION obj_GetQuadratureOrder(obj) RESULT(ans)
-    CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
     !! Finite element
     INTEGER(I4B) :: ans
     !! Order of the quadrature rule
@@ -1332,6 +1374,9 @@ END INTERFACE
 ! no points.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-17: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractOneDimFE/examples/GetInterpolationPoints_test_1.F90)
@@ -1340,7 +1385,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_GetInterpolationPoints(obj, xij, nrow, ncol)
-    CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+    CLASS(AbstractOneDimFE_), INTENT(IN) :: obj
     !! Finite element
     REAL(DFP), INTENT(INOUT) :: xij(:, :)
     !! Interpolation points.

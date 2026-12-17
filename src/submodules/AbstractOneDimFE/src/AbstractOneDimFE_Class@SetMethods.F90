@@ -42,7 +42,8 @@ CALL obj%opt%SetParam( &
   baseInterpolation=baseInterpolation, firstCall=firstCall, &
   quadratureType=quadratureType, quadratureOrder=quadratureOrder, &
   quadratureNips=quadratureNips, quadratureAlpha=quadratureAlpha, &
-  quadratureBeta=quadratureBeta, quadratureLambda=quadratureLambda)
+  quadratureBeta=quadratureBeta, quadratureLambda=quadratureLambda, &
+  isSpectral=isSpectral)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -56,7 +57,9 @@ END PROCEDURE obj_SetParam
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetOrder
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetOrder()"
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

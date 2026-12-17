@@ -56,6 +56,9 @@ CALL obj%opt%GetParam( &
 
 IF (PRESENT(isInitiated)) isInitiated = obj%isInit
 
+! The number stored in opt is not set when the order defines the rule
+IF (PRESENT(quadratureNips)) quadratureNips = obj%GetTotalQuadraturePoints()
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
@@ -70,6 +73,11 @@ END PROCEDURE obj_GetParam
 MODULE PROCEDURE obj_GetLocalElemShapeData
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetLocalElemShapeData()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
 #endif
 
 #ifdef DEBUG_VER
@@ -98,7 +106,7 @@ MODULE PROCEDURE obj_GetLocalFacetElemShapeData
 CHARACTER(*), PARAMETER :: myName = "obj_GetLocalFacetElemShapeData()"
 #endif
 
-REAL(DFP) :: xij(2, 2)
+REAL(DFP) :: refelemCoord(1, 2), points(2, 2)
 INTEGER(I4B) :: i1, i2
 TYPE(QuadraturePoint_) :: quad
 
@@ -107,18 +115,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-xij = 0.0_DFP
+CALL obj%opt%GetRefElemCoord(ans=refelemCoord, nrow=i1, ncol=i2)
 
-CALL obj%opt%GetRefElemCoord(ans=xij, nrow=i1, ncol=i2)
-CALL QuadraturePoint_Initiate(obj=quad, points=xij)
+! The last row of points holds the weights, which are zero here
+points(1, 1:2) = refelemCoord(1, 1:2)
+points(2, 1:2) = math%zero
+CALL QuadraturePoint_Initiate(obj=quad, points=points)
 
 CALL obj%GetLocalElemShapeData(elemsd=elemsd, quad=quad)
 CALL QuadraturePoint_Deallocate(quad)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -247,7 +252,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalTimeFacetElemShapeData()"
 #endif
 
 INTEGER(I4B) :: order, i1, i2
-REAL(DFP) :: xij(1, 2), refelemCoord(2, 2)
+REAL(DFP) :: xij(1, 2), refelemCoord(1, 2), points(2, 2)
 TYPE(QuadraturePoint_) :: quad
 
 #ifdef DEBUG_VER
@@ -255,10 +260,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-refelemCoord = math%zero
 CALL obj%opt%GetRefElemCoord(ans=refelemCoord, nrow=i1, ncol=i2)
 
-CALL QuadraturePoint_Initiate(obj=quad, points=refelemCoord)
+! The last row of points holds the weights, which are zero here
+points(1, 1:2) = refelemCoord(1, 1:2)
+points(2, 1:2) = math%zero
+CALL QuadraturePoint_Initiate(obj=quad, points=points)
 
 order = obj%GetOrder()
 
@@ -326,7 +333,21 @@ END PROCEDURE obj_GetQuadratureOrder
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetInterpolationPoints
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetInterpolationPoints()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%opt%GetInterpolationPoints(xij, nrow, ncol)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetInterpolationPoints
 
 !----------------------------------------------------------------------------
@@ -334,15 +355,43 @@ END PROCEDURE obj_GetInterpolationPoints
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetBaseInterpolation
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetBaseInterpolation()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = obj%opt%GetBaseInterpolation()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetBaseInterpolation
 
 !----------------------------------------------------------------------------
-!                                                       GetBaseInterpolation
+!                                                          GetBaseContinuity
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetBaseContinuity
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetBaseContinuity()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = obj%opt%GetBaseContinuity()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetBaseContinuity
 
 !----------------------------------------------------------------------------
@@ -350,7 +399,21 @@ END PROCEDURE obj_GetBaseContinuity
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetOrder
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetOrder()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = obj%opt%GetOrder()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetOrder
 
 !----------------------------------------------------------------------------
@@ -426,27 +489,30 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetTimeDOFValueFromSTFunction
 
 !----------------------------------------------------------------------------
-!                                              GetTimeDOFValueFromSTFunction
+!                                                GetTimeDOFValueFromConstant
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetTimeDOFValueFromConstant
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromSTFunction()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromConstant()"
 #endif
 
 INTEGER(I4B) :: ipt
 REAL(DFP) :: scale, vertexInterpol, vertexValue(2)
+LOGICAL(LGT) :: onlyFaceBubble0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+onlyFaceBubble0 = Input(option=onlyFaceBubble, default=math%no)
+
 ! make vertex values
 vertexValue = 1.0_DFP
 
 scale = 0.0_DFP
-IF (onlyFaceBubble) scale = 1.0_DFP
+IF (onlyFaceBubble0) scale = 1.0_DFP
 
 DO ipt = 1, elemsd%nips
   funcValue(ipt) = 1.0_DFP
@@ -456,7 +522,7 @@ END DO
 
 CALL GetL2ProjectionDOFValueFromQuadrature( &
   elemsd=elemsd, func=funcValue, ans=ans, tsize=tsize, massMat=massMat, &
-  ipiv=ipiv, skipVertices=onlyFaceBubble, tVertices=math%two_i)
+  ipiv=ipiv, skipVertices=onlyFaceBubble0, tVertices=math%two_i)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -475,17 +541,20 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetDOFValueFromConstant()"
 
 INTEGER(I4B) :: ipt
 REAL(DFP) :: scale, vertexInterpol, vertexValue(2)
+LOGICAL(LGT) :: onlyFaceBubble0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+onlyFaceBubble0 = Input(option=onlyFaceBubble, default=math%no)
+
 ! make vertex values
 vertexValue = math%one
 
 scale = math%zero
-IF (onlyFaceBubble) scale = math%zero
+IF (onlyFaceBubble0) scale = math%one
 
 DO ipt = 1, elemsd%nips
   funcValue(ipt) = math%one
@@ -495,7 +564,7 @@ END DO
 
 CALL GetL2ProjectionDOFValueFromQuadrature( &
   elemsd=elemsd, func=funcValue, ans=ans, tsize=tsize, massMat=massMat, &
-  ipiv=ipiv, skipVertices=onlyFaceBubble, tVertices=math%two_i)
+  ipiv=ipiv, skipVertices=onlyFaceBubble0, tVertices=math%two_i)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -513,18 +582,12 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetDOFValueFromSpaceFunction()"
 #endif
 
 INTEGER(I4B) :: ii
-REAL(DFP) :: args(1), scale, vertexInterpol, vertexValue(2)
+REAL(DFP) :: args(1), vertexInterpol, vertexValue(2)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
-
-IF (onlyFaceBubble) THEN
-  scale = math%one
-ELSE
-  scale = math%zero
-END IF
 
 ! make vertex values
 DO ii = 1, 2
@@ -532,11 +595,13 @@ DO ii = 1, 2
   CALL func%Get(args=args, val=vertexValue(ii))
 END DO
 
+! The bubble functions represent what the vertex functions leave over,
+! so the vertex part is subtracted whether or not ans holds the vertices
 DO ii = 1, elemsd%nips
   args(1) = elemsd%coord(1, ii)
   CALL func%Get(args=args, val=funcValue(ii))
   vertexInterpol = DOT_PRODUCT(elemsd%N(1:2, ii), vertexValue(1:2))
-  funcValue(ii) = funcValue(ii) - scale * vertexInterpol
+  funcValue(ii) = funcValue(ii) - vertexInterpol
 END DO
 
 IF (onlyFaceBubble) THEN
@@ -581,18 +646,12 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetDOFValueFromTimeFunction()"
 
 INTEGER(I4B), PARAMETER :: tVertices = math%two_i
 INTEGER(I4B) :: ii
-REAL(DFP) :: args(1), scale, vertexInterpol, vertexValue(2)
+REAL(DFP) :: args(1), vertexInterpol, vertexValue(2)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
-
-IF (onlyFaceBubble) THEN
-  scale = math%one
-ELSE
-  scale = math%zero
-END IF
 
 ! make vertex values
 DO ii = 1, tVertices
@@ -600,11 +659,13 @@ DO ii = 1, tVertices
   CALL func%Get(args=args, val=vertexValue(ii))
 END DO
 
+! The bubble functions represent what the vertex functions leave over,
+! so the vertex part is subtracted whether or not ans holds the vertices
 DO ii = 1, elemsd%nips
   args(1) = elemsd%coord(1, ii)
   CALL func%Get(args=args, val=funcValue(ii))
   vertexInterpol = DOT_PRODUCT(elemsd%N(1:2, ii), vertexValue(1:2))
-  funcValue(ii) = funcValue(ii) - scale * vertexInterpol
+  funcValue(ii) = funcValue(ii) - vertexInterpol
 END DO
 
 IF (onlyFaceBubble) THEN

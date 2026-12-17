@@ -18,9 +18,9 @@ quadOptName = "quadOpt"
 [quadOpt]
 quadratureType = "GaussLegendre"
 order = 1
-# order is optional here
-nips = 1
-# nips is optional here
+# order of the quadrature rule
+# Give order or nips, not both. To set the number of points, replace
+# the order key by, for example, nips = 1
 alpha = 0.0
 # alpha is optional here
 beta = 0.0

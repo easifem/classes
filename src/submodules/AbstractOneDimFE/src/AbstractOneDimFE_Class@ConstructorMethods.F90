@@ -42,7 +42,7 @@ CALL obj%opt%Initiate( &
   quadratureOrder=quadratureOrder, quadratureIsOrder=quadratureIsOrder, &
   quadratureNips=quadratureNips, quadratureIsNips=quadratureIsNips, &
   quadratureAlpha=quadratureAlpha, quadratureBeta=quadratureBeta, &
-  quadratureLambda=quadratureLambda)
+  quadratureLambda=quadratureLambda, isSpectral=isSpectral)
 
 obj%isInit = .TRUE.
 
@@ -108,12 +108,9 @@ MODULE PROCEDURE Deallocate_Ptr_Vector
 CHARACTER(*), PARAMETER :: myName = "Deallocate_Ptr_Vector()"
 #endif
 
+! The included file prints the [START] and [END] messages
 #include "../../include/deallocate_vector_ptr.F90"
 
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
 END PROCEDURE Deallocate_Ptr_Vector
 
 !----------------------------------------------------------------------------
