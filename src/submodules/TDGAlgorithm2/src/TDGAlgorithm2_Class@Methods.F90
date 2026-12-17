@@ -247,6 +247,8 @@ END SUBROUTINE GetAt
 
 ! Getting Bt
 ! This should be called after GetWt
+! The quadrature points are those of elemsd. They can differ from the
+! quadrature points of fe. facetElemsd gives the start and the end time.
 
 SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
   CLASS(TDGAlgorithm2_), INTENT(INOUT) :: obj
@@ -254,11 +256,11 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
   CLASS(AbstractOneDimFE_), INTENT(INOUT) :: fe
 
   INTEGER(I4B) :: nrow, ncol, ii, jj, kk, quadOrder, subsetNipt
-  REAL(DFP) :: tmpBt(obj%nrow, elemsd%nips), &
-               quadPoints(2, elemsd%nips), &
-               subsetRefTime(1, 2), scale
+  REAL(DFP) :: tmpBt(obj%nrow, elemsd%nips), subsetRefTime(1, 2), &
+               scale, t1, t2
+  REAL(DFP), ALLOCATABLE :: quadPoints(:, :)
   TYPE(ElemShapeData_) :: linearElemsd, subsetElemsd
-  TYPE(QuadraturePoint_) :: quad, subsetQuad
+  TYPE(QuadraturePoint_) :: subsetQuad
   CLASS(AbstractOneDimFE_), POINTER :: subfe
   CHARACTER(:), ALLOCATABLE :: baseInterpolation
 
@@ -292,7 +294,6 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
   CALL subfe%SetOrder(1)
   CALL subfe%SetQuadratureOrder(quadOrder)
 
-  CALL fe%GetQuadraturePoints(quad)
   CALL subfe%GetQuadraturePoints(subsetQuad)
   CALL subfe%GetLocalElemShapeData(linearElemsd, subsetQuad)
 
@@ -300,9 +301,14 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
   quadPoints = subsetQuad%points
   subsetNipt = SIZE(quadPoints, 2)
 
+  t1 = facetElemsd%coord(1, 1)
+  t2 = facetElemsd%coord(1, 2)
+
   DO ii = 1, ncol
 
-    subsetRefTime(1, 2) = quad%points(1, ii)
+    ! time of the quadrature point of elemsd, mapped to [-1, 1]
+    subsetRefTime(1, 2) = math%two * (elemsd%coord(1, ii) - t1) &
+                          / (t2 - t1) - math%one
 
     CALL Elemsd_Set(obj=linearElemsd, val=subsetRefTime, &
                     N=linearElemsd%N, dNdXi=linearElemsd%dNdXi)
