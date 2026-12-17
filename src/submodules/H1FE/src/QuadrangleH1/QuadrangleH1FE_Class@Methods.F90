@@ -335,11 +335,12 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetFacetDOFValueFromSTFunc()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B), PARAMETER :: tVertices = 2, temp_ans_size = 10
+INTEGER(I4B), PARAMETER :: tVertices = 2
 INTEGER(I4B) :: ii, nips, nns, nsd, faceCon(tVertices, 4), &
                 returnType, icompo0, tReturns, tArgs
 REAL(DFP) :: args(4), scale, vertexVal(tVertices), xijLine(3, tVertices), &
-             vertexInterpol, temp_ans(temp_ans_size)
+             vertexInterpol
+REAL(DFP), ALLOCATABLE :: temp_ans(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -403,9 +404,11 @@ CASE (TypeFEVariableOpt%vector)
 #ifdef DEBUG_VER
   isok = tReturns .GE. icompo0
   CALL AssertError1(isok, myName, &
-                    "WIP: the user function must return " &
-                    //ToString(icompo0)//" values")
+                    "The user function must return at least "// &
+                    ToString(icompo0)//" values")
 #endif
+
+  ALLOCATE (temp_ans(tReturns))
 
   IF (onlyFaceBubble) THEN
     faceCon = FacetConnectivity_Quadrangle()

@@ -789,7 +789,11 @@ END INTERFACE
 ! function at the time `times`.
 !
 ! The function can return a scalar or a vector. For a vector, the
-! routine uses the component `icompo`. The default is 1.
+! routine uses the component `icompo`. The default is 1. A vector
+! function can have any number of components.
+!
+! The routine calls the function with the arguments `(x, y, z, t)`. It
+! sets the coordinates that the element does not use to zero.
 !
 ! If `onlyFaceBubble` is true, the routine first subtracts the linear
 ! interpolant of the two end points. It then returns only the interior
@@ -798,15 +802,18 @@ END INTERFACE
 ! If `onlyFaceBubble` is false, `ans` holds the coefficients of all
 ! facet basis functions.
 !
-! @note
-! A vector function can return at most 10 values.
-! @endnote
+! Changes:
+!   - 2026-12-17: The vertex values now use the time `times`. The unused
+!     z coordinate is zero.
+!   - 2026-12-17: A vector function can have more than 10 components.
 !
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Triangle/GetFacetDOFValueFromSTFunc_test_1.F90)
 !   function at a nonzero time
-! - [test 2](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_FacetFunction_test_1.F90)
+! - [test 2](|classes|H1FE/examples/Triangle/GetFacetDOFValueFromSTFunc_test_2.F90)
+!   vector function with 12 components
+! - [test 3](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_FacetFunction_test_1.F90)
 !   constant function on a cubic facet
 !
 ! See also: [[AbstractFE_]]

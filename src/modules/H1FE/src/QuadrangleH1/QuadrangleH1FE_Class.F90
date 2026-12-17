@@ -558,7 +558,7 @@ END INTERFACE
 !
 ! The function can return a scalar or a vector. For a vector, the routine
 ! projects the component `icompo`. The default is component 1. A vector
-! function may return at most 10 values.
+! function can have any number of components.
 !
 ! If `onlyFaceBubble` is false, the routine returns the coefficients of
 ! all basis functions of the edge. This includes the two vertex
@@ -575,9 +575,14 @@ END INTERFACE
 ! coordinates that the element does not use to zero.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-17: A vector function can have more than 10 components.
+!
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_FacetFunction_test_1.F90)
+! - [test 2](|classes|H1FE/examples/Quadrangle/GetFacetDOFValueFromSTFunc_test_1.F90)
+!   vector function with 12 components
 !
 ! See also: [[QuadrangleH1FE_:GetFacetDOFValueFromConstant]],
 ! [[QuadrangleH1FE_:GetSTFacetDOFValueFromSTFunc]]

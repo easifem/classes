@@ -281,11 +281,12 @@ CHARACTER(*), PARAMETER :: myName = &
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B), PARAMETER :: tVertices = 2, temp_ans_size = 10
+INTEGER(I4B), PARAMETER :: tVertices = 2
 INTEGER(I4B) :: tArgs, ii, nips, nns, nsd, faceCon(tVertices, 3), &
                 returnType, icompo0, tReturns
 REAL(DFP) :: args(4), scale, vertexVal(tVertices), xijLine(3, tVertices), &
-             vertexInterpol, temp_ans(temp_ans_size)
+             vertexInterpol
+REAL(DFP), ALLOCATABLE :: temp_ans(:)
 LOGICAL(LGT) :: onlyFaceBubble0
 
 #ifdef DEBUG_VER
@@ -300,6 +301,8 @@ nsd = facetElemsd%nsd
 tArgs = func%GetNumArgs()
 scale = math%zero
 vertexVal = math%zero
+args(1:3) = math%zero
+args(4) = times
 
 returnType = func%GetReturnType()
 tReturns = func%GetNumReturns()
@@ -326,7 +329,6 @@ CASE (TypeFEVariableOpt%scalar)
     scale = 1.0_DFP
   END IF
 
-  args = times
   DO ii = 1, nips
     args(1:nsd) = facetElemsd%coord(1:nsd, ii)
     CALL func%Get(args=args, val=funcValue(ii))
@@ -344,9 +346,11 @@ CASE (TypeFEVariableOpt%vector)
 #ifdef DEBUG_VER
   isok = tReturns .GE. icompo0
   CALL AssertError1(isok, myName, &
-                    "WIP: the user function must return " &
-                    //ToString(icompo0)//" values")
+                    "The user function must return at least "// &
+                    ToString(icompo0)//" values")
 #endif
+
+  ALLOCATE (temp_ans(tReturns))
 
   IF (onlyFaceBubble0) THEN
     faceCon = FacetConnectivity_Triangle()
@@ -361,7 +365,6 @@ CASE (TypeFEVariableOpt%vector)
     scale = 1.0_DFP
   END IF
 
-  args = times
   DO ii = 1, nips
     args(1:nsd) = facetElemsd%coord(1:nsd, ii)
     CALL func%Get_(args=args, val=temp_ans, tsize=tReturns)
