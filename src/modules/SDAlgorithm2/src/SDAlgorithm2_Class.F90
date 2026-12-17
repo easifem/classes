@@ -37,13 +37,13 @@ PUBLIC :: SDAlgorithm2Pointer_
 !
 ! The object holds the parameters of a single step method and the
 ! coefficients of one time step. The methods are Newmark-beta,
-! HHT-alpha, generalized-alpha and collocation. A kernel uses the
-! coefficients to assemble and solve one step of
+! HHT-alpha, generalized-alpha, collocation and Houbolt. A kernel uses
+! the coefficients to assemble and solve one step of
 ! $M \ddot{u} + C \dot{u} + K u = F$.
 !
 ! A method routine sets only the parameters. The routines are
-! `NewmarkBetaMethod`, `HHTAlphaMethod`, `GeneralizedAlphaMethod` and
-! `CollocationMethod`. `ImportFromToml` does the same.
+! `NewmarkBetaMethod`, `HHTAlphaMethod`, `GeneralizedAlphaMethod`,
+! `CollocationMethod` and `HouboltMethod`. `ImportFromToml` does the same.
 ! `Initiate(dt)` then computes the coefficients.
 ! They already contain the time step size `dt`.
 ! Call `Initiate` again whenever `dt` changes.
@@ -90,7 +90,8 @@ PUBLIC :: SDAlgorithm2Pointer_
 !
 ! Each method writes the balance at the force time
 ! `t_f` = tn + `forceTime` `dt`. The value of `forceTime` is 1 for Newmark
-! and 1-alphaF for HHT and generalized-alpha. It is `theta` for collocation.
+! and Houbolt, and 1-alphaF for HHT and generalized-alpha. It is `theta`
+! for collocation.
 ! The kernel gets the force of that balance in one of two ways.
 ! The choice is `forceEvaluation`:
 !
@@ -107,7 +108,7 @@ PUBLIC :: SDAlgorithm2Pointer_
 
 TYPE :: SDAlgorithm2_
   CHARACTER(4) :: name = "NEWM"
-  !! name of the method: NEWM, HHTA, GENA, COLL
+  !! name of the method: NEWM, HHTA, GENA, COLL, HOUB
   CHARACTER(1) :: FORM = "U"
   !! U: displacement is the unknown, A: acceleration is the unknown
   LOGICAL(LGT) :: isInit = math%no
@@ -199,6 +200,8 @@ CONTAINS
   !! Set the parameters of generalized-alpha method
   PROCEDURE, PUBLIC, PASS(obj) :: CollocationMethod => obj_CollocationMethod
   !! Set the parameters of collocation method
+  PROCEDURE, PUBLIC, PASS(obj) :: HouboltMethod => obj_HouboltMethod
+  !! Select Houbolt method
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Compute the coefficients for a time step size
   PROCEDURE, PUBLIC, PASS(obj) :: IsInitiated => obj_IsInitiated
@@ -491,8 +494,8 @@ END INTERFACE
 !    `acc` and `initialGuess`. It uses the stored parameters, the method
 !    name and the form.
 ! 2. It sets `forceTime` to `theta * (1 - alphaF)`. This is 1 for
-!    Newmark, `1-alphaF` for HHT and generalized-alpha, and `theta`
-!    for collocation.
+!    Newmark and Houbolt, `1-alphaF` for HHT and generalized-alpha, and
+!    `theta` for collocation.
 ! 3. It sets the force weights `rhs_f1` and `rhs_f2`. With
 !    interpolation, they are `1 - forceTime` and `forceTime`. With
 !    evaluation, they are 0 and 1.
@@ -759,15 +762,68 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Set the parameters of Houbolt method
+! summary: Select Houbolt method
 !
-! The routine is under development. It does not set any parameter.
-! In debug mode, it raises an error.
+! Selects the Houbolt method. It has no parameters.
+!
+! The method writes the balance at `t(n+1)`. It takes the acceleration and
+! the velocity of the balance from backward differences of the last four
+! displacements, with `h = dt`:
+!
+! $$ A = (2 U_{n+1} - 5 U_n + 4 U_{n-1} - U_{n-2}) / h^2 $$
+! $$ V = (11 U_{n+1} - 18 U_n + 9 U_{n-1} - 2 U_{n-2}) / (6 h) $$
+!
+! The displacement is second order accurate. The method is unconditionally
+! stable and damps the high frequencies strongly.
+!
+! The kernel does not store `U(n-1)` and `U(n-2)`. The state `Un`, `Vn`,
+! `An` holds the same information, because `Vn` and `An` are the first and
+! the second derivative at `tn` of the parabola through these
+! displacements:
+!
+! - `U(n-1) = Un - h Vn + h^2 An / 2`
+! - `U(n-2) = Un - 2 h Vn + 2 h^2 An`
+!
+! So the kernel uses the coefficients as for the other methods. The method
+! also starts by itself: `U0`, `V0` and `A0` define the two displacements
+! before `t = 0`.
+!
+! @note
+! `V(n+1)` of the state is second order accurate, but `A(n+1)` is only
+! first order accurate. They differ from `V` and `A` of the balance.
+! @endnote
+!
+! The routine first resets the object to its defaults, but it keeps the
+! form and the force evaluation option. In the a-form, `sol` is the
+! acceleration `A` of the balance. The coefficients are not computed here.
+!
+! @note
+! Call `Initiate(dt)` afterwards. Until then, `IsInitiated` returns
+! `.FALSE.`.
+! @endnote
+!
+! With `h = dt`, `Initiate(dt)` gives these tangent coefficients.
+! In the u-form, `tanmat = (2/h^2, 11/(6 h), 1)`.
+! In the a-form, `tanmat = (1, 11 h/12, h^2/2)`.
+!
+! Changes:
+!   - 2026-12-17: Implemented and bound to the type; added FORM.
+!
+! Examples
+!
+! - [test 1](|classes|SDAlgorithm2/examples/HouboltMethod_test_1.F90)
+! - [test 3](|classes|SDAlgorithm2/examples/ImportFromToml_test_3.F90)
+!   import from toml
+!
+! See also: [[obj_Initiate]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_HouboltMethod(obj)
+  MODULE SUBROUTINE obj_HouboltMethod(obj, FORM)
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
+    CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
+    !! `"U"` or `"A"`, only the first letter is used; default is the
+    !! current form of `obj`, which is `"U"` for a new object
   END SUBROUTINE obj_HouboltMethod
 END INTERFACE
 
@@ -870,6 +926,7 @@ END INTERFACE
 ! - generalized-alpha ("GeneralizedAlpha"): `rhoInf`, `alphaM`, `alphaF`,
 !   `beta`, `gamma`
 ! - collocation ("Collocation"): `beta`, `gamma`, `theta`
+! - Houbolt ("Houbolt"): no parameters, so no sub table
 !
 ! A missing parameter takes the default of the method routine.
 !
@@ -891,11 +948,14 @@ END INTERFACE
 !     user defined coefficient tables. An unknown `methodName` is an
 !     error in debug mode.
 !   - 2026-11-12: Added generalized-alpha method.
+!   - 2026-12-17: Added Houbolt method.
 !
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/ImportFromToml_test_1.F90)
 ! - [test 2](|classes|SDAlgorithm2/examples/ImportFromToml_test_2.F90)
+! - [test 3](|classes|SDAlgorithm2/examples/ImportFromToml_test_3.F90)
+!   Houbolt
 !
 ! See also: [[obj_Initiate]]
 

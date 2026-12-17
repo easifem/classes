@@ -1,0 +1,12 @@
+# Input file for ImportFromToml_test_3 (SDAlgorithm2_).
+
+# Houbolt has no parameters; dt is given
+[houb]
+methodName = "Houbolt"
+dt = 0.1
+
+# lower case, a-form, evaluate, no dt
+[houb2]
+methodName = "houbolt"
+form = "A"
+forceEvaluation = "evaluate"

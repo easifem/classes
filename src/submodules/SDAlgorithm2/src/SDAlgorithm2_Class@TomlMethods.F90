@@ -332,11 +332,15 @@ CASE ("COLL")
   CALL CollocationMethodImportFromToml(obj=obj, table=table, astr=astr, &
                                        origin=origin, stat=stat)
 
+CASE ("HOUB")
+  CALL obj%HouboltMethod()
+
 CASE DEFAULT
 #ifdef DEBUG_VER
   CALL AssertError1(math%no, myName, &
                     'unknown methodName '//astr%chars()// &
-                    ', it should be NEWM, TRAP, HHTA, GENA or COLL')
+                    ', it should be NEWM, TRAP, HHTA, GENA, '// &
+                    'COLL or HOUB')
 #endif
 
 END SELECT

@@ -213,7 +213,7 @@ isok = (obj%FORM .EQ. "A") .OR. (.NOT. (obj%beta .approxeq. math%zero))
 CALL AssertError1(isok, myName, "beta = 0 is not allowed in the u-form")
 
 SELECT CASE (obj%name)
-CASE ("NEWM", "HHTA", "GENA", "COLL")
+CASE ("NEWM", "HHTA", "GENA", "COLL", "HOUB")
   isok = math%yes
 CASE DEFAULT
   isok = math%no
@@ -228,7 +228,7 @@ ELSE
   CALL SetUFormCoefficients_master(obj, dt)
 END IF
 
-! force time ratio: 1 (Newmark), 1-alphaF (HHT, generalized-alpha),
+! force time ratio: 1 (Newmark, Houbolt), 1-alphaF (HHT, generalized-alpha),
 ! theta (collocation)
 obj%forceTime = obj%theta * (math%one - obj%alphaF)
 
@@ -285,6 +285,8 @@ SUBROUTINE SetUFormCoefficients_master(obj, dt)
     CALL GeneralizedAlphaUFormCoefficients(obj, dt)
   CASE ("COLL")
     CALL CollocationUFormCoefficients(obj, dt)
+  CASE ("HOUB")
+    CALL HouboltUFormCoefficients(obj, dt)
   CASE DEFAULT
     ! unknown names are rejected in Initiate
   END SELECT
@@ -326,6 +328,8 @@ SUBROUTINE SetAFormCoefficients_master(obj, dt)
     CALL GeneralizedAlphaAFormCoefficients(obj, dt)
   CASE ("COLL")
     CALL CollocationAFormCoefficients(obj, dt)
+  CASE ("HOUB")
+    CALL HouboltAFormCoefficients(obj, dt)
   CASE DEFAULT
     ! unknown names are rejected in Initiate
   END SELECT
@@ -780,6 +784,156 @@ SUBROUTINE CollocationAFormCoefficients(obj, dt)
 END SUBROUTINE CollocationAFormCoefficients
 
 !----------------------------------------------------------------------------
+!                                                    HouboltUFormCoefficients
+!----------------------------------------------------------------------------
+
+! Houbolt, u-form. The method writes the balance M Ah + C Vh + K U = F at
+! t(n+1) with backward differences of four displacements:
+!   Ah = (2 U(n+1) - 5 Un + 4 U(n-1) - U(n-2)) / dt^2
+!   Vh = (11 U(n+1) - 18 Un + 9 U(n-1) - 2 U(n-2)) / (6 dt)
+! Let Vn and An be the velocity and the acceleration at tn of the parabola
+! through U(n-2), U(n-1) and Un. Then
+!   U(n-1) = Un - dt Vn + dt^2 An / 2
+!   U(n-2) = Un - 2 dt Vn + 2 dt^2 An
+! so (Un, Vn, An) holds the whole history, and
+!   Ah = 2 (U(n+1) - Un - dt Vn) / dt^2
+!   Vh = (11 (U(n+1) - Un) - 5 dt Vn + dt^2 An / 2) / (6 dt)
+! The balance gives, with sol = U(n+1),
+!   [2 M/dt^2 + 11 C/(6 dt) + K] sol = F(n+1)
+!     + M (2 Un/dt^2 + 2 Vn/dt)
+!     + C (11 Un/(6 dt) + 5 Vn/6 - dt An/12)
+! The parabola through U(n-1), Un and U(n+1) gives the next state:
+!   V(n+1) = (3 U(n+1) - 4 Un + U(n-1)) / (2 dt)
+!   A(n+1) = (U(n+1) - 2 Un + U(n-1)) / dt^2
+
+SUBROUTINE HouboltUFormCoefficients(obj, dt)
+  CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
+  !! algorithm object
+  REAL(DFP), INTENT(IN) :: dt
+  !! time step size
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "HouboltUFormCoefficients()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  obj%tanmat(1) = math%two / dt**2
+  obj%tanmat(2) = 11.0_DFP / (6.0_DFP * dt)
+  obj%tanmat(3) = math%one
+
+  obj%rhs_u1(1) = math%two / dt**2
+  obj%rhs_u1(2) = 11.0_DFP / (6.0_DFP * dt)
+  obj%rhs_u1(3) = math%zero
+
+  obj%rhs_v1(1) = math%two / dt
+  obj%rhs_v1(2) = 5.0_DFP / 6.0_DFP
+  obj%rhs_v1(3) = math%zero
+
+  obj%rhs_a1(1) = math%zero
+  obj%rhs_a1(2) = -dt / 12.0_DFP
+  obj%rhs_a1(3) = math%zero
+
+  obj%dis(1) = math%zero
+  obj%dis(2) = math%zero
+  obj%dis(3) = math%zero
+  obj%dis(4) = math%one
+
+  obj%vel(1) = -1.5_DFP / dt
+  obj%vel(2) = -math%half
+  obj%vel(3) = 0.25_DFP * dt
+  obj%vel(4) = 1.5_DFP / dt
+
+  obj%acc(1) = -math%one / dt**2
+  obj%acc(2) = -math%one / dt
+  obj%acc(3) = math%half
+  obj%acc(4) = math%one / dt**2
+
+  ! quadratic extrapolation of the displacement
+  obj%initialGuess(1) = math%one
+  obj%initialGuess(2) = dt
+  obj%initialGuess(3) = math%half * dt**2
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE HouboltUFormCoefficients
+
+!----------------------------------------------------------------------------
+!                                                    HouboltAFormCoefficients
+!----------------------------------------------------------------------------
+
+! Houbolt, a-form. The unknown is sol = Ah of HouboltUFormCoefficients, so
+!   U(n+1) = Un + dt Vn + dt^2 sol / 2
+!   Vh = Vn + dt An / 12 + 11 dt sol / 12
+! and the balance gives
+!   [M + 11 dt C/12 + dt^2 K/2] sol
+!     = F(n+1) - C (Vn + dt An/12) - K (Un + dt Vn)
+! The next state of HouboltUFormCoefficients becomes
+!   V(n+1) = Vn + dt An / 4 + 3 dt sol / 4
+!   A(n+1) = (An + sol) / 2
+
+SUBROUTINE HouboltAFormCoefficients(obj, dt)
+  CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
+  !! algorithm object
+  REAL(DFP), INTENT(IN) :: dt
+  !! time step size
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "HouboltAFormCoefficients()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  obj%tanmat(1) = math%one
+  obj%tanmat(2) = 11.0_DFP * dt / 12.0_DFP
+  obj%tanmat(3) = math%half * dt**2
+
+  obj%rhs_u1(1) = math%zero
+  obj%rhs_u1(2) = math%zero
+  obj%rhs_u1(3) = math%minus_one
+
+  obj%rhs_v1(1) = math%zero
+  obj%rhs_v1(2) = math%minus_one
+  obj%rhs_v1(3) = -dt
+
+  obj%rhs_a1(1) = math%zero
+  obj%rhs_a1(2) = -dt / 12.0_DFP
+  obj%rhs_a1(3) = math%zero
+
+  obj%dis(1) = math%one
+  obj%dis(2) = dt
+  obj%dis(3) = math%zero
+  obj%dis(4) = math%half * dt**2
+
+  obj%vel(1) = math%zero
+  obj%vel(2) = math%one
+  obj%vel(3) = 0.25_DFP * dt
+  obj%vel(4) = 0.75_DFP * dt
+
+  obj%acc(1) = math%zero
+  obj%acc(2) = math%zero
+  obj%acc(3) = math%half
+  obj%acc(4) = math%half
+
+  obj%initialGuess(1) = math%zero
+  obj%initialGuess(2) = math%zero
+  obj%initialGuess(3) = math%one
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE HouboltAFormCoefficients
+
+!----------------------------------------------------------------------------
 !                                                                 IsInitiated
 !----------------------------------------------------------------------------
 
@@ -945,15 +1099,24 @@ MODULE PROCEDURE obj_HouboltMethod
 CHARACTER(*), PARAMETER :: myName = "obj_HouboltMethod()"
 #endif
 
+CHARACTER(1) :: aform, forceEvaluation
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
+! the form and the force evaluation option are not parameters of the
+! method, keep them
+aform = obj%FORM
+forceEvaluation = obj%forceEvaluation
+CALL obj%DEALLOCATE()
+obj%FORM = aform
+obj%forceEvaluation = forceEvaluation
+
+obj%name = "HOUB"
+
+IF (PRESENT(FORM)) CALL obj%SetForm(FORM)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
