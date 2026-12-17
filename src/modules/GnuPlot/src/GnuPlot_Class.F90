@@ -964,16 +964,13 @@ END INTERFACE
 ! [[GnuPlot_:contour1]].
 ! The contour levels, palette and fill work as in `contour1`.
 !
-! @note
-! The `splot` command continues on a second line, but that line names
-! `$xyz1` again. The figure therefore shows the first data set twice
-! and does not show the second one.
-! @endnote
+! One `splot` command draws both blocks. `lspec1` belongs to the first
+! block and `lspec2` to the second one.
 !
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/Contour_test_2.F90)
-!   checks the data blocks and the first `splot` line
+!   checks the data blocks and the `splot` command
 !
 ! See also: [[GnuPlot_:contour1]]
 
