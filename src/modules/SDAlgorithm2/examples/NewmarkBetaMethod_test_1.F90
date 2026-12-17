@@ -47,12 +47,13 @@ BLOCK
           "a-form tanmat(3) = beta dt^2")
 END BLOCK
 
-! Test 3: average acceleration conserves the energy
+! Test 3: average acceleration conserves the energy. Test 2 selected the
+! a-form, and the method keeps it, so select the u-form.
 BLOCK
   REAL(DFP) :: x(3), e0, e1
   INTEGER(I4B) :: n
 
-  CALL obj%NewmarkBetaMethod()
+  CALL obj%NewmarkBetaMethod(FORM="U")
   CALL obj%Initiate(dt=0.1_DFP)
   x = [1.0_DFP, 0.5_DFP, -w2]
   e0 = w2 * x(1)**2 + x(2)**2

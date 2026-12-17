@@ -31,6 +31,43 @@ CHARACTER(*), PARAMETER :: modName = "SDAlgorithm2_Class()"
 CONTAINS
 
 !----------------------------------------------------------------------------
+!                                                                 ResetMethod
+!----------------------------------------------------------------------------
+
+! Reset obj before a method routine stores its parameters. The form and
+! the force evaluation option are not parameters of the method, so keep
+! them.
+
+SUBROUTINE ResetMethod(obj)
+  CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
+  !! algorithm object
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ResetMethod()"
+#endif
+
+  CHARACTER(1) :: aform, forceEvaluation
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  aform = obj%FORM
+  forceEvaluation = obj%forceEvaluation
+
+  CALL obj%DEALLOCATE()
+
+  obj%FORM = aform
+  obj%forceEvaluation = forceEvaluation
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ResetMethod
+
+!----------------------------------------------------------------------------
 !                                                                 NewmarkBeta
 !----------------------------------------------------------------------------
 
@@ -44,7 +81,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%DEALLOCATE()
+CALL ResetMethod(obj)
 
 obj%name = "NEWM"
 
@@ -76,7 +113,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%DEALLOCATE()
+CALL ResetMethod(obj)
 
 ! HHT-alpha is the generalized-alpha method with alphaM = 0 and
 ! alphaF = -alpha
@@ -119,7 +156,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%DEALLOCATE()
+CALL ResetMethod(obj)
 
 obj%name = "GENA"
 
@@ -169,7 +206,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%DEALLOCATE()
+CALL ResetMethod(obj)
 
 obj%name = "COLL"
 
@@ -404,7 +441,10 @@ SUBROUTINE NewmarkUFormCoefficients(obj, dt)
   obj%acc(3) = math%one - math%half / beta
   obj%acc(4) = math%one / (beta * dt**2)
 
-  obj%initialGuess = math%zero
+  ! predictor U~ of the displacement, see NewmarkAFormCoefficients
+  obj%initialGuess(1) = math%one
+  obj%initialGuess(2) = dt
+  obj%initialGuess(3) = dt**2 * (math%half - beta)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -556,7 +596,10 @@ SUBROUTINE GeneralizedAlphaUFormCoefficients(obj, dt)
   obj%acc(3) = math%one - math%half / beta
   obj%acc(4) = math%one / (beta * dt**2)
 
-  obj%initialGuess = math%zero
+  ! predictor U~ of the displacement, see NewmarkAFormCoefficients
+  obj%initialGuess(1) = math%one
+  obj%initialGuess(2) = dt
+  obj%initialGuess(3) = dt**2 * (math%half - beta)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -703,7 +746,10 @@ SUBROUTINE CollocationUFormCoefficients(obj, dt)
   obj%acc(3) = math%one - math%half / (beta * theta)
   obj%acc(4) = math%one / (beta * theta**3 * dt**2)
 
-  obj%initialGuess = math%zero
+  ! predictor U~ of the displacement over the step thetaDt
+  obj%initialGuess(1) = math%one
+  obj%initialGuess(2) = thetaDt
+  obj%initialGuess(3) = thetaDt**2 * (math%half - beta)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &

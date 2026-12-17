@@ -253,8 +253,8 @@ END TYPE SDAlgorithm2Pointer_
 ! Selects the Newmark-beta method and stores its parameters `beta` and
 ! `gamma`.
 !
-! The routine first resets the object to its defaults. This also resets
-! the force evaluation to `"I"` (interpolate). Then it stores the method
+! The routine first resets the object to its defaults, but it keeps the
+! form and the force evaluation option. Then it stores the method
 ! parameters. The coefficients are not computed here.
 !
 ! @note
@@ -269,11 +269,14 @@ END TYPE SDAlgorithm2Pointer_
 ! Changes:
 !   - 2026-11-12: Only sets parameters; added form. Coefficients are
 !     computed by Initiate and are K-normalized in the u-form.
+!   - 2026-12-17: Keeps the form and the force evaluation option.
 !
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 2](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_2.F90)
+!   the form and the force evaluation option are kept
 !
 ! See also: [[obj_Initiate]]
 
@@ -286,7 +289,8 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: gamma
     !! Newmark `gamma`, default is 0.5
     CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
-    !! `"U"` (default) or `"A"`, only the first letter is used
+    !! `"U"` or `"A"`, only the first letter is used; default is the
+    !! current form of `obj`, which is `"U"` for a new object
   END SUBROUTINE obj_NewmarkBetaMethod
 END INTERFACE
 
@@ -310,9 +314,9 @@ END INTERFACE
 ! The method is the generalized-alpha method with `alphaM = 0` and
 ! `alphaF = -alpha`. These two values are the ones stored in `obj`.
 !
-! The routine first resets the object to its defaults. This also resets
-! the force evaluation to `"I"` (interpolate). The coefficients are not
-! computed here.
+! The routine first resets the object to its defaults, but it keeps the
+! form and the force evaluation option. The coefficients are not computed
+! here.
 !
 ! @note
 ! Call `Initiate(dt)` afterwards. Until then, `IsInitiated` returns
@@ -323,11 +327,14 @@ END INTERFACE
 !   - 2026-11-12: Only sets parameters; added form. Coefficients are
 !     computed by Initiate.
 !   - 2026-11-12: alpha is stored as alphaF = -alpha, alphaM = 0.
+!   - 2026-12-17: Keeps the form and the force evaluation option.
 !
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/HHTAlphaMethod_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 2](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_2.F90)
+!   the form and the force evaluation option are kept
 !
 ! See also: [[obj_Initiate]], [[obj_GeneralizedAlphaMethod]]
 
@@ -342,7 +349,8 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: gamma
     !! Newmark `gamma`, default is `(1-2*alpha)/2`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
-    !! `"U"` (default) or `"A"`, only the first letter is used
+    !! `"U"` or `"A"`, only the first letter is used; default is the
+    !! current form of `obj`, which is `"U"` for a new object
   END SUBROUTINE obj_HHTAlphaMethod
 END INTERFACE
 
@@ -377,9 +385,9 @@ END INTERFACE
 ! Special cases are Newmark (`alphaM = alphaF = 0`), HHT-alpha
 ! (`alphaM = 0`, `alphaF = -alpha`) and WBZ-alpha (`alphaF = 0`).
 !
-! The routine first resets the object to its defaults. This also resets
-! the force evaluation to `"I"` (interpolate). The coefficients are not
-! computed here.
+! The routine first resets the object to its defaults, but it keeps the
+! form and the force evaluation option. The coefficients are not computed
+! here.
 !
 ! @note
 ! Call `Initiate(dt)` afterwards. Until then, `IsInitiated` returns
@@ -397,9 +405,14 @@ END INTERFACE
 !   $$ \gamma = \frac{1}{2} - \alpha_m + \alpha_f, \quad
 !      \beta = \frac{1}{4} (1 - \alpha_m + \alpha_f)^2 $$
 !
+! Changes:
+!   - 2026-12-17: Keeps the form and the force evaluation option.
+!
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/GeneralizedAlphaMethod_test_1.F90)
+! - [test 2](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_2.F90)
+!   the form and the force evaluation option are kept
 !
 ! See also: [[obj_HHTAlphaMethod]], [[obj_Initiate]]
 
@@ -420,7 +433,8 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: gamma
     !! default is `1/2 - alphaM + alphaF`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
-    !! `"U"` (default) or `"A"`, only the first letter is used
+    !! `"U"` or `"A"`, only the first letter is used; default is the
+    !! current form of `obj`, which is `"U"` for a new object
   END SUBROUTINE obj_GeneralizedAlphaMethod
 END INTERFACE
 
@@ -439,9 +453,9 @@ END INTERFACE
 ! relations over the step `theta dt`. Then it interpolates the
 ! acceleration linearly to `t(n+1)`.
 !
-! The routine first resets the object to its defaults. This also resets
-! the force evaluation to `"I"` (interpolate). The coefficients are not
-! computed here.
+! The routine first resets the object to its defaults, but it keeps the
+! form and the force evaluation option. The coefficients are not computed
+! here.
 !
 ! @note
 ! Call `Initiate(dt)` afterwards. Until then, `IsInitiated` returns
@@ -455,11 +469,14 @@ END INTERFACE
 ! Changes:
 !   - 2026-11-12: Only sets parameters; added form. Coefficients are
 !     computed by Initiate.
+!   - 2026-12-17: Keeps the form and the force evaluation option.
 !
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/CollocationMethod_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 2](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_2.F90)
+!   the form and the force evaluation option are kept
 !
 ! See also: [[obj_Initiate]]
 
@@ -474,7 +491,8 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: theta
     !! collocation `theta`, default is 1.4 (Wilson theta)
     CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
-    !! `"U"` (default) or `"A"`, only the first letter is used
+    !! `"U"` or `"A"`, only the first letter is used; default is the
+    !! current form of `obj`, which is `"U"` for a new object
   END SUBROUTINE obj_CollocationMethod
 END INTERFACE
 
@@ -504,6 +522,13 @@ END INTERFACE
 ! The coefficients already contain `dt`. The kernel does not multiply
 ! them by `dt`.
 !
+! `initialGuess` gives a start value of `sol` for an iterative solver.
+!
+! - In the u-form it is the Newmark predictor of the displacement,
+!   `Un + h Vn + h^2 (1/2 - beta) An`. Here `h` is `theta dt` for
+!   collocation and `dt` for the other methods.
+! - In the a-form it is the acceleration `An`.
+!
 ! @note
 ! Call `Initiate` again whenever `dt`, a method parameter, the form or
 ! the force evaluation changes.
@@ -514,12 +539,18 @@ END INTERFACE
 ! zero, and that `beta` is not zero in the u-form.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-17: The initial guess of the u-form is the predictor of the
+!     displacement. Before, it was zero.
+!
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/Initiate_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/HHTAlphaMethod_test_1.F90)
 ! - [test 1](|classes|SDAlgorithm2/examples/CollocationMethod_test_1.F90)
+! - [test 2](|classes|SDAlgorithm2/examples/Initiate_test_2.F90)
+!   initial guess
 !
 ! See also: [[obj_IsInitiated]]
 
@@ -661,8 +692,8 @@ END INTERFACE
 ! @endnote
 !
 ! @note
-! The method routines (`NewmarkBetaMethod` and the others) reset the
-! option to interpolate. Call `SetForceEvaluation` after them.
+! The method routines (`NewmarkBetaMethod` and the others) keep the
+! option. You can call `SetForceEvaluation` before or after them.
 ! @endnote
 !
 ! Examples

@@ -137,11 +137,11 @@ TYPE :: CSDAlgorithm2_
   !! Bathe: parameter of beta1/beta2-Bathe
   REAL(DFP) :: beta2 = math%zero
   !! Bathe: parameter of beta1/beta2-Bathe
-  REAL(DFP) :: b0 = math%zero
+  REAL(DFP) :: b0 = math%one / 3.0_DFP
   !! Bathe: weight of tn in the second substep
-  REAL(DFP) :: b1 = math%zero
+  REAL(DFP) :: b1 = math%one / 3.0_DFP
   !! Bathe: weight of `tn + splittingRatio dt` in the second substep
-  REAL(DFP) :: b2 = math%zero
+  REAL(DFP) :: b2 = math%one / 3.0_DFP
   !! Bathe: weight of t(n+1) in the second substep
 
   REAL(DFP), ALLOCATABLE :: tanmat(:, :)
@@ -249,6 +249,10 @@ END TYPE CSDAlgorithm2_
 ! @note
 ! In the u-form, `beta` must not be zero.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-17: The initial guess of the u-form is the predictor of the
+!     displacement, as in `SDAlgorithm2_`. Before, it was zero.
 !
 ! Examples
 !
@@ -364,11 +368,23 @@ END INTERFACE
 !
 ! @note
 ! In the u-form, `beta` must not be zero.
+! In the Bathe method, `b2` must not be zero.
+! A debug build checks both and raises an error.
 ! @endnote
+!
+! You can call `Initiate` without a method routine. The object is then
+! the default gamma-Bathe method, with `splittingRatio = 0.5` and
+! `b0 = b1 = b2 = 1/3`.
+!
+! Changes:
+!   - 2026-12-17: Works on a default object. Before, its weights were
+!     zero, and the coefficients of the second substep were not finite.
 !
 ! Examples
 !
 ! - [test 1](|classes|CSDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 2](|classes|CSDAlgorithm2/examples/Initiate_test_2.F90)
+!   default object
 !
 ! See also: [[obj_IsInitiated]]
 
@@ -748,11 +764,15 @@ END INTERFACE
 ! initiated, and the current substep is 1.
 !
 ! It resets `dt` and all method parameters, and frees the coefficients.
-! The number of substeps becomes 0.
+! The number of substeps becomes 0. The weights become
+! `b0 = b1 = b2 = 1/3`, which is gamma-Bathe with
+! `splittingRatio = 0.5`.
 !
 ! Examples
 !
 ! - [test 1](|classes|CSDAlgorithm2/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|CSDAlgorithm2/examples/Initiate_test_2.F90)
+!   `Initiate` after `Deallocate`
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)

@@ -186,7 +186,6 @@ SUBROUTINE Get1WithUserFunction(obj, fedof, geofedof, nodeNum, nodalValue, &
   REAL(DFP), ALLOCATABLE :: massMat(:, :), funcValue(:), ans(:), xij(:, :)
   INTEGER(I4B), ALLOCATABLE :: ipiv(:), localNode(:)
 
-  LOGICAL(LGT) :: isok
   CLASS(AbstractMesh_), POINTER :: cellMesh
   CLASS(AbstractFE_), POINTER :: feptr, geofeptr
   TYPE(ElemShapeData_) :: elemsd, facetElemsd, geoElemsd, geoFacetElemsd
@@ -272,9 +271,9 @@ SUBROUTINE Get1WithUserFunction(obj, fedof, geofedof, nodeNum, nodalValue, &
     nrow = nrow + mysize
   END DO faceLoop
 
-  ! Edge nodes
+  ! Edge nodes and values
   iNodeOnEdge = nrow + 1
-  DO ii = 1, obj%tElemToEdge
+  edgeLoop: DO ii = 1, obj%tElemToEdge
     CALL obj%GetElemToEdge(indx=ii, localEdgeNumber=localEdgeNumber, &
                            localCellNumber=localCellNumber)
 
@@ -282,15 +281,27 @@ SUBROUTINE Get1WithUserFunction(obj, fedof, geofedof, nodeNum, nodalValue, &
       globalElement=localCellNumber, localEdgeNumber=localEdgeNumber, &
       ans=nodenum(nrow + 1:), tsize=mysize, islocal=math%yes)
 
-    nrow = nrow + mysize
-  END DO
+    ! no values to compute when the edge has no interior DOF
+    IF (mysize .EQ. 0) CYCLE edgeLoop
 
-#ifdef DEBUG_VER
-  isok = obj%tElemToEdge .EQ. 0
-  CALL AssertError1(isok, myName, &
-    "Edge DOF extraction is not implemented&
-                  & for userfunction.")
-#endif
+    ! SetFE sets the edge orientation of the cell
+    CALL fedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
+    feptr => fedof%GetFEPointer(globalElement=localCellNumber, &
+                                islocal=math%yes)
+
+    CALL cellMesh%GetNodeCoord( &
+      nodeCoord=xij, nrow=xij_i, ncol=xij_j, globalElement=localCellNumber, &
+      islocal=math%yes)
+
+    CALL feptr%GetEdgeDOFValue( &
+      xij=xij, times=times0, localEdgeNumber=localEdgeNumber, &
+      func=obj%func, ans=ans, tsize=jj, massMat=massMat, ipiv=ipiv, &
+      funcValue=funcValue)
+
+    nodalValue(nrow + 1:nrow + jj, 1) = ans(1:jj)
+
+    nrow = nrow + mysize
+  END DO edgeLoop
 
   IF (ALLOCATED(massMat)) DEALLOCATE (massMat)
   IF (ALLOCATED(funcValue)) DEALLOCATE (funcValue)
@@ -406,12 +417,11 @@ SUBROUTINE Get1ConstantValue(obj, fedof, geofedof, nodeNum, nodalValue, &
 
   INTEGER(I4B), PARAMETER :: five = 5, three = 3, eight = 8
   INTEGER(I4B) :: iel, localFaceNumber, localCellNumber, mysize, &
-                  iNodeOnNode, iNodeOnFace, iNodeOnEdge, ii, jj, &
+                  iNodeOnNode, iNodeOnFace, iNodeOnEdge, ii, jj, kk, &
                   indx(five), localEdgeNumber
   INTEGER(I4B), ALLOCATABLE :: ipiv(:)
   REAL(DFP) :: elemCoord(three, eight), constValue
   REAL(DFP), ALLOCATABLE :: massMat(:, :), ans(:), funcValue(:)
-  LOGICAL(LGT) :: isok
   CLASS(AbstractMesh_), POINTER :: cellMesh
   CLASS(AbstractFE_), POINTER :: feptr, geofeptr
   TYPE(ElemShapeData_) :: elemsd, facetElemsd, geoElemsd, geoFacetElemsd
@@ -490,9 +500,9 @@ SUBROUTINE Get1ConstantValue(obj, fedof, geofedof, nodeNum, nodalValue, &
     nrow = nrow + mysize
   END DO faceLoop
 
-  ! Edge nodes
+  ! Edge nodes and values
   iNodeOnEdge = nrow + 1
-  DO ii = 1, obj%tElemToEdge
+  edgeLoop: DO ii = 1, obj%tElemToEdge
     CALL obj%GetElemToEdge( &
       indx=ii, localEdgeNumber=localEdgeNumber, &
       localCellNumber=localCellNumber)
@@ -501,15 +511,28 @@ SUBROUTINE Get1ConstantValue(obj, fedof, geofedof, nodeNum, nodalValue, &
       globalElement=localCellNumber, localEdgeNumber=localEdgeNumber, &
       ans=nodeNum(nrow + 1:), tsize=mysize, islocal=math%yes)
 
-    nrow = nrow + mysize
-  END DO
+    ! no values to compute when the edge has no interior DOF
+    IF (mysize .EQ. 0) CYCLE edgeLoop
 
-#ifdef DEBUG_VER
-  isok = obj%tElemToEdge .EQ. 0
-  CALL AssertError1(isok, myName, &
-    "Edge DOF extraction is not implemented for&
-                  &userfunction.")
-#endif
+    ! SetFE sets the edge orientation of the cell
+    CALL fedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
+    feptr => fedof%GetFEPointer( &
+      globalElement=localCellNumber, islocal=math%yes)
+
+    CALL cellMesh%GetNodeCoord( &
+      nodeCoord=elemCoord, nrow=indx(1), ncol=indx(2), &
+      islocal=math%yes, globalElement=localCellNumber)
+
+    CALL feptr%GetEdgeDOFValue( &
+      xij=elemCoord, localEdgeNumber=localEdgeNumber, ans=ans, tsize=jj, &
+      massMat=massMat, ipiv=ipiv, funcValue=funcValue)
+
+    DO kk = 1, jj
+      nodalValue(nrow + kk, 1) = constValue * ans(kk)
+    END DO
+
+    nrow = nrow + mysize
+  END DO edgeLoop
 
   DEALLOCATE (massMat, ans, ipiv)
   NULLIFY (cellMesh, feptr, geofeptr)

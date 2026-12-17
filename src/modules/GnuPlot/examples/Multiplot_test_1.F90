@@ -50,9 +50,9 @@ END BLOCK
 BLOCK
   CALL OK(CountLine(fname//".plt", "set multiplot layout 1, 2") .EQ. 1, &
           "script: layout")
-  CALL OK(CountLine(fname//".plt", 'plot "-" w l') .EQ. 1, &
+  CALL OK(CountLine(fname//".plt", 'plot $data1 w l') .EQ. 1, &
           "script: first plot")
-  CALL OK(CountLine(fname//".plt", 'plot "-" w p') .EQ. 1, &
+  CALL OK(CountLine(fname//".plt", 'plot $data1 w p') .EQ. 1, &
           "script: second plot")
   CALL OK(CountLine(fname//".plt", "unset multiplot") .EQ. 1, &
           "script: unset multiplot")

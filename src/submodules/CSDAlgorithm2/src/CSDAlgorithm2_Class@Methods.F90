@@ -244,6 +244,10 @@ CALL AssertError1(isok, myName, "dt must be positive")
 
 isok = (obj%FORM .EQ. "A") .OR. (.NOT. (obj%beta .approxeq. math%zero))
 CALL AssertError1(isok, myName, "beta = 0 is not allowed in the u-form")
+
+isok = (obj%name .NE. "BATH") .OR. &
+       (.NOT. (obj%b2 .approxeq. math%zero))
+CALL AssertError1(isok, myName, "b2 of Bathe method must not be zero")
 #endif
 
 SELECT CASE (obj%name)
@@ -510,6 +514,12 @@ SUBROUTINE NewmarkUFormCoefficients(obj, dt)
   obj%acc(2) = -math%one / (beta * dt)
   obj%acc(3) = math%one - math%half / beta
   obj%acc(4) = math%one / (beta * dt**2)
+
+  ! initial guess of sol_1 is the predictor of the displacement, as in
+  ! SDAlgorithm2_
+  obj%initialGuess(1, 1) = math%one
+  obj%initialGuess(2, 1) = dt
+  obj%initialGuess(3, 1) = dt**2 * (math%half - beta)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -1108,9 +1118,10 @@ obj%splittingRatio = math%half
 obj%rhoInf = math%zero
 obj%beta1 = math%zero
 obj%beta2 = math%zero
-obj%b0 = math%zero
-obj%b1 = math%zero
-obj%b2 = math%zero
+! weights of gamma-Bathe for splittingRatio = 1/2
+obj%b0 = math%one / 3.0_DFP
+obj%b1 = math%one / 3.0_DFP
+obj%b2 = math%one / 3.0_DFP
 
 CALL DeallocateCoefficients(obj)
 

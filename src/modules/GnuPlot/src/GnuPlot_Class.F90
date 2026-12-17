@@ -361,6 +361,10 @@ END INTERFACE
 !
 ! Call a plot method once for each panel.
 !
+! Gnuplot does not support inline data in a multiplot. So the line plots
+! write their data to named data blocks (`$data1`, `$data2`, ...).
+! The legend of a curve without a title shows this name.
+!
 ! @note
 ! Multiplot does not work with animation. The routine raises an error if
 ! an animation is running.
@@ -369,6 +373,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/Multiplot_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/Multiplot_test_2.F90)
+!   with several curves in each panel
 !
 ! See also: [[GnuPlot_:animationStart]]
 
@@ -1126,6 +1132,10 @@ END INTERFACE
 ! It then writes a line with `e`, which ends the inline data of one
 ! curve in gnuplot.
 !
+! With `blockName`, it writes a named data block instead. The block
+! starts with `blockName << EOD` and ends with `EOD`. Write it before
+! the `plot` command that uses it.
+!
 ! @note
 ! `y` must have at least `SIZE(x)` values. The routine does not check
 ! this.
@@ -1134,17 +1144,22 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/WriteDataBlock_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/WriteDataBlock_test_2.F90)
+!   with a named data block
 !
 ! See also: [[GnuPlot_:SetPlotCommand]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_WriteDataBlock_xy(obj, x, y)
+  MODULE SUBROUTINE obj_WriteDataBlock_xy(obj, x, y, blockName)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
     !! The `GnuPlot_` object
     REAL(DFP), INTENT(IN) :: x(:)
     !! x values of the points
     REAL(DFP), INTENT(IN) :: y(:)
     !! y values of the points
+    CHARACTER(*), OPTIONAL, INTENT(IN) :: blockName
+    !! Name of the data block, for example `"$data"`.
+    !! If absent, the routine writes inline data.
   END SUBROUTINE obj_WriteDataBlock_xy
 END INTERFACE
 

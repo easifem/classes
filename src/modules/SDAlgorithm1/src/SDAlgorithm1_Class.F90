@@ -187,9 +187,10 @@ END TYPE SDAlgorithm1_
 ! date: 2025-11-06
 ! summary: Set the parameters of the alpha method
 !
-! The routine resets the object and stores `alpha`. The reset also sets
-! `forceEvaluation` back to `"I"` (interpolate). It does not compute the
-! coefficients, so call `Initiate(dt)` afterwards.
+! The routine resets the object and stores `alpha`. It keeps the force
+! evaluation option, so you can call `SetForceEvaluation` before or after
+! it. It does not compute the coefficients, so call `Initiate(dt)`
+! afterwards.
 !
 ! The alpha method is the generalized trapezoidal method, see
 ! [[SDAlgorithm1_]]. `alpha = 1/2` is the Crank-Nicolson method, and
@@ -206,10 +207,13 @@ END TYPE SDAlgorithm1_
 ! Changes:
 !   - 2026-12-05: Only stores `alpha`; `Initiate(dt)` computes the
 !     coefficients.
+!   - 2026-12-17: Keeps the force evaluation option.
 !
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm1/examples/AlphaMethod_test_1.F90)
+! - [test 2](|classes|SDAlgorithm1/examples/AlphaMethod_test_2.F90)
+!   the force evaluation option is kept
 !
 ! See also: [[obj_Initiate]]
 
