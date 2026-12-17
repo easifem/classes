@@ -55,7 +55,7 @@ CALL obj%DEALLOCATE()
 
 obj%isInit = .TRUE.
 
-obj%name(1:4) = "TDG "
+obj%name = "TDG1"
 obj%nrow = elemsd%nns
 obj%ncol = obj%nrow
 CALL obj%AllocateData(nnt=obj%nrow)
