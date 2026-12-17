@@ -312,7 +312,13 @@ END INTERFACE
 ! `facetElemsd` is the shape data at the two ends of the slab. Its first
 ! point is `tn` and its second point is `tn+1`. `fe` is the time element
 ! itself. The routine needs it only when `alpha` is not 1, to integrate
-! the shape functions exactly.
+! the shape functions exactly. `elemsd` and `fe` must have the same shape
+! functions, but their quadratures can differ. The routine integrates up
+! to the quadrature points of `elemsd` with the quadrature rule of `fe`.
+! So the rule of `fe` must be exact for the order of the time element.
+! The `coord` of `elemsd` and `facetElemsd` must hold the global times,
+! as `GetGlobalTimeElemShapeData` and `GetGlobalTimeFacetElemShapeData`
+! set them.
 !
 ! If `alpha` is present, the routine stores it. Otherwise it uses the
 ! stored value, which is 1 by default or set by `ImportFromToml`. The
@@ -328,6 +334,8 @@ END INTERFACE
 !   - 2026-12-05: Allocates the arrays for `nrow` time shape functions
 !     and `nips` quadrature points. The order has no maximum. A second
 !     call with another order leaves no old values.
+!   - 2026-12-17: Integrates up to the quadrature points of `elemsd`,
+!     not up to those of `fe`.
 !
 ! Examples
 !
@@ -335,6 +343,8 @@ END INTERFACE
 !   linear element, `alpha = 1` and `alpha = 0`
 ! - [test 2](|classes|TDGAlgorithm2/examples/Initiate_test_2.F90)
 !   identities for orders 1 to 3 and several `alpha`
+! - [test 3](|classes|TDGAlgorithm2/examples/Initiate_test_3.F90)
+!   `elemsd` and `fe` with different quadratures, orders 1 to 10
 !
 ! See also: [[obj_IsInitiated]], [[obj_ImportFromToml1]]
 
