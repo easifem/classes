@@ -1,0 +1,8 @@
+[three.splotOpts]
+levels = [0.0, 0.5, 1.0]
+
+[two.splotOpts]
+levels = [2.0, 3.0]
+
+[none.splotOpts]
+numLevels = 5
