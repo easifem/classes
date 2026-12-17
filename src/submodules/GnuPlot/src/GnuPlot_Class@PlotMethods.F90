@@ -32,7 +32,6 @@ MODULE PROCEDURE obj_plot1
 CHARACTER(*), PARAMETER :: myName = "obj_plot1()"
 
 INTEGER :: ii, nplot
-INTEGER(I4B), PARAMETER :: maxplot = 4
 CHARACTER(3) :: plottype
 LOGICAL(LGT) :: isok, doplot(4)
 
@@ -76,12 +75,11 @@ IF (isok) THEN
   CALL obj%pltfile%WRITE(obj%plotCommand(1)%chars())
 ELSE
   CALL obj%pltfile%WRITE(obj%plotCommand(1)%chars(), advance="NO")
-  DO ii = 2, maxplot
-    IF (doplot(ii)) THEN
-      ! advance="NO" has already written a space
-      CALL obj%pltfile%WRITE("\", advance="YES")
-      CALL obj%pltfile%WRITE(obj%plotCommand(ii)%chars(), advance="NO")
-    END IF
+  ! plotCommand holds only the given curves, without gaps
+  DO ii = 2, nplot
+    ! advance="NO" has already written a space
+    CALL obj%pltfile%WRITE("\", advance="YES")
+    CALL obj%pltfile%WRITE(obj%plotCommand(ii)%chars(), advance="NO")
   END DO
   CALL obj%pltfile%WRITE("", advance="YES")
 END IF
