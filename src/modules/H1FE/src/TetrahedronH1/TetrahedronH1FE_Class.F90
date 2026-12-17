@@ -46,16 +46,16 @@ PUBLIC :: TetrahedronH1FEPointer_
 ! summary: Abstract H1 finite element on a tetrahedron
 !
 ! This type is the base of the tetrahedron H1 elements. It adds no data
-! components to [[AbstractFE_]]. It declares the quadrature and
+! components to [[AbstractFE_]]. It implements the quadrature and
 ! interpolation point bindings for a tetrahedron.
 !
 ! The type is abstract. Use `TetrahedronH1LagrangeFE_` or
 ! `TetrahedronH1HierarchicalFE_` instead.
 !
-! @warning
-! All bindings of this type are placeholders. They do nothing. In a
-! DEBUG build they raise an "under development" error.
-! @endwarning
+! Changes:
+!
+! - 2026-12-17: the quadrature and interpolation point bindings work;
+!   they were placeholders.
 !
 ! Examples
 !
@@ -66,22 +66,22 @@ TYPE, ABSTRACT, EXTENDS(AbstractFE_) :: TetrahedronH1FE_
 CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetQuadraturePoints => &
     obj_GetQuadraturePoints
-  !! Get Quadrature Points (WIP).
+  !! Get Quadrature Points.
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetFacetQuadraturePoints => obj_GetFacetQuadraturePoints
-  !! Get Facet Quadrature Points (WIP).
+  !! Get Facet Quadrature Points.
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetQuadratureOrder => &
     obj_SetQuadratureOrder
-  !! Set Quadrature Order (WIP).
+  !! Set Quadrature Order.
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetQuadratureType => &
     obj_SetQuadratureType
-  !! Set Quadrature Type (WIP).
+  !! Set Quadrature Type.
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetInterpolationPoints => &
     obj_GetInterpolationPoints
-  !! Get Interpolation Points (WIP).
+  !! Get Interpolation Points.
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetTotalInterpolationPoints => obj_GetTotalInterpolationPoints
-  !! Get Total Interpolation Points (WIP).
+  !! Get Total Interpolation Points.
 END TYPE TetrahedronH1FE_
 
 !----------------------------------------------------------------------------
@@ -108,14 +108,15 @@ END TYPE TetrahedronH1FEPointer_
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-05
-! summary: Gets the quadrature points of the tetrahedron (placeholder)
+! summary: Gets the quadrature points of the tetrahedron
 !
-! Intended to return the quadrature points of the reference tetrahedron.
+! Returns the quadrature points of the reference tetrahedron. The
+! quadrature options of the element choose the rule; see
+! [[QuadratureOpt_:Tetrahedron_GetQuadraturePoints]].
 !
-! @warning
-! This routine is not implemented. It leaves `quad` unchanged. In a DEBUG
-! build it raises an "under development" error.
-! @endwarning
+! Changes:
+!
+! - 2026-12-17: implemented; it was a placeholder.
 !
 ! Examples
 !
@@ -128,7 +129,8 @@ INTERFACE
     CLASS(TetrahedronH1FE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Quadrature points on the reference tetrahedron. Not set yet.
+    !! Quadrature points on the reference tetrahedron.
+    !! Rows 1 to 3 are the coordinates and row 4 is the weight.
   END SUBROUTINE obj_GetQuadraturePoints
 END INTERFACE
 
@@ -138,16 +140,16 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-05
-! summary: Gets the quadrature points on a tetrahedron facet (placeholder)
+! summary: Gets the quadrature points on a tetrahedron facet
 !
-! Intended to return the quadrature points on one facet of the reference
-! tetrahedron. A facet of a tetrahedron is a triangle. The points would
-! come in two forms, in cell and in facet coordinates.
+! Returns the quadrature points on one facet of the reference
+! tetrahedron. A facet of a tetrahedron is a triangle. The points come in
+! two forms, in cell and in facet coordinates. The facets are numbered as
+! in the mesh; see [[QuadratureOpt_:Tetrahedron_GetFacetQuadraturePoints]].
 !
-! @warning
-! This routine is not implemented. It leaves `quad` and `facetQuad`
-! unchanged. In a DEBUG build it raises an "under development" error.
-! @endwarning
+! Changes:
+!
+! - 2026-12-17: implemented; it was a placeholder.
 !
 ! Examples
 !
@@ -161,11 +163,12 @@ INTERFACE
     CLASS(TetrahedronH1FE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Facet points in reference tetrahedron coordinates. Not set yet.
+    !! Facet points in reference tetrahedron coordinates.
+    !! Row 4 holds the weights of the reference triangle.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
-    !! The same points in facet reference coordinates. Not set yet.
+    !! The same points on the reference triangle; row 3 holds the weights.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! Local facet number, starting from 1.
+    !! Local facet number, from 1 to 4.
   END SUBROUTINE obj_GetFacetQuadraturePoints
 END INTERFACE
 
@@ -175,15 +178,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Sets the quadrature order of the tetrahedron (placeholder)
+! summary: Sets the quadrature order of the tetrahedron
 !
-! Intended to set the order of the quadrature rule, either as one array
-! `order` or as one value for each direction.
+! Sets the order of the quadrature rule. A tetrahedron rule has one order
+! for all directions. The routine uses the first value that is present:
+! `order(1)`, `order1`, `order2` or `order3`.
 !
-! @warning
-! This routine is not implemented. It changes nothing. In a DEBUG build it
-! raises an "under development" error.
-! @endwarning
+! @note
+! Give at least one argument. Debug builds report an error otherwise.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-17: implemented; it was a placeholder.
 !
 ! Examples
 !
@@ -196,13 +203,13 @@ INTERFACE
     CLASS(TetrahedronH1FE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order(:)
-    !! Quadrature orders, one for each direction. Not used yet.
+    !! Quadrature orders, one for each direction. Only `order(1)` is used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order1
-    !! Quadrature order in direction 1. Not used yet.
+    !! Quadrature order in direction 1.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order2
-    !! Quadrature order in direction 2. Not used yet.
+    !! Quadrature order in direction 2.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order3
-    !! Quadrature order in direction 3. Not used yet.
+    !! Quadrature order in direction 3.
   END SUBROUTINE obj_SetQuadratureOrder
 END INTERFACE
 
@@ -212,15 +219,22 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-17
-! summary: Sets the quadrature type of the tetrahedron (placeholder)
+! summary: Sets the quadrature type of the tetrahedron
 !
-! Intended to set the type of the quadrature rule, either as one array
-! `quadratureType` or as one value for each direction.
+! Sets the type of the quadrature rule. A tetrahedron rule has one type
+! for all directions. The routine uses the first value that is present:
+! `quadratureType(1)`, `quadratureType1`, `quadratureType2` or
+! `quadratureType3`.
 !
-! @warning
-! This routine is not implemented. It changes nothing. In a DEBUG build it
-! raises an "under development" error.
-! @endwarning
+! @note
+! Give at least one argument. Debug builds report an error otherwise.
+! The tetrahedron rules of easifemBase do not use the type; it is stored
+! for the other routines of the element.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-17: implemented; it was a placeholder.
 !
 ! Examples
 !
@@ -234,13 +248,14 @@ INTERFACE
     CLASS(TetrahedronH1FE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
-    !! Quadrature type codes, one for each direction. Not used yet.
+    !! Quadrature type codes, one for each direction. Only the first
+    !! entry is used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType1
-    !! Quadrature type code in direction 1. Not used yet.
+    !! Quadrature type code in direction 1.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType2
-    !! Quadrature type code in direction 2. Not used yet.
+    !! Quadrature type code in direction 2.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType3
-    !! Quadrature type code in direction 3. Not used yet.
+    !! Quadrature type code in direction 3.
   END SUBROUTINE obj_SetQuadratureType
 END INTERFACE
 
@@ -250,15 +265,15 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-09-05
-! summary: Gets the number of interpolation points (placeholder)
+! summary: Gets the number of interpolation points
 !
-! Intended to return the number of interpolation points of a tetrahedron
-! for the given polynomial order and point type.
+! Returns the number of interpolation points of a tetrahedron of order
+! `order(1)`, that is `(p + 1)(p + 2)(p + 3) / 6`. For the point type
+! `Center` it returns 1.
 !
-! @warning
-! This function is not implemented. It does not set `ans`, so do not use
-! the result. In a DEBUG build it raises an "under development" error.
-! @endwarning
+! Changes:
+!
+! - 2026-12-17: implemented; it was a placeholder.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of interpolation points
@@ -275,10 +290,10 @@ INTERFACE
     CLASS(TetrahedronH1FE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), INTENT(IN) :: order(:)
-    !! Polynomial orders of the points. Not used yet.
+    !! Polynomial orders of the points. Only `order(1)` is used.
     INTEGER(I4B), INTENT(IN) :: ipType(:)
-    !! Interpolation point type codes, from `TypeInterpolationOpt`. Not
-    !! used yet.
+    !! Interpolation point type codes, from `TypeInterpolationOpt`. Only
+    !! `ipType(1)` is used.
     INTEGER(I4B) :: ans
     !! Number of interpolation points.
   END FUNCTION obj_GetTotalInterpolationPoints
@@ -290,16 +305,24 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-05
-! summary: Gets the interpolation points of a tetrahedron (placeholder)
+! summary: Gets the interpolation points of a tetrahedron
 !
-! This routine is a placeholder. It is not implemented yet.
-! It does not fill `ans`, `nrow` or `ncol`.
-! In DEBUG mode it raises an "under development" error.
+! Returns the interpolation points of order `order(1)` on the tetrahedron
+! with vertices `xij(1:3, 1:4)`. The points are in the `"VEFC"` order:
+! vertices, edges, faces, cell. `ipType(1)` selects the point family, and
+! `alpha(1)`, `beta(1)` and `lambda(1)` are its parameters.
+! The defaults are 0, 0 and 0.5.
+!
+! For `order(1) = 0` the routine returns the centroid of the vertices.
 !
 ! @note
-! The test below calls the placeholder. It fails until the routine is
-! implemented.
+! `xij` needs at least 3 rows and 4 columns. Debug builds report an error
+! otherwise.
 ! @endnote
+!
+! Changes:
+!
+! - 2026-12-17: implemented; it was a placeholder.
 !
 ! Examples
 !

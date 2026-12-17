@@ -228,6 +228,29 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE Triangle_GetFacetQuadraturePoints
 
 !----------------------------------------------------------------------------
+!                                        Tetrahedron_GetFacetQuadraturePoints
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Tetrahedron_GetFacetQuadraturePoints
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Tetrahedron_GetFacetQuadraturePoints()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%quadOpt%Tetrahedron_GetFacetQuadraturePoints( &
+  quad=quad, facetQuad=facetQuad, localFaceNumber=localFaceNumber)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Tetrahedron_GetFacetQuadraturePoints
+
+!----------------------------------------------------------------------------
 !                                        Quadrangle_GetFacetQuadraturePoints
 !----------------------------------------------------------------------------
 
@@ -405,6 +428,28 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE Triangle_GetQuadraturePoints
+
+!----------------------------------------------------------------------------
+!                                             Tetrahedron_GetQuadraturePoints
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Tetrahedron_GetQuadraturePoints
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Tetrahedron_GetQuadraturePoints()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%quadOpt%Tetrahedron_GetQuadraturePoints(quad=quad)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Tetrahedron_GetQuadraturePoints
 
 !----------------------------------------------------------------------------
 !                                              Quadrangle_GetQuadraturePoints
