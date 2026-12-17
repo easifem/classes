@@ -17,16 +17,19 @@
 
 SUBMODULE(GnuPlotOpt_Class) TomlMethods
 USE Display_Method, ONLY: Display
-USE GlobalData, ONLY: DOF_FMT, stdout, CHAR_LF
-USE StringUtility, ONLY: UpperCase
+USE GlobalData, ONLY: CHAR_LF
+USE GlobalData, ONLY: stdout
 USE InputUtility, ONLY: Input
-
-USE TomlUtility, ONLY: GetValue, GetValue_
-USE tomlf, ONLY: toml_serialize, &
-                 toml_get => get_value, &
-                 toml_array
-
+USE StringUtility, ONLY: UpperCase
+USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
+USE TomlUtility, ONLY: GetValue
+USE TomlUtility, ONLY: GetValue_
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "GnuPlotOpt_Class"
+#endif
 
 CONTAINS
 
@@ -35,17 +38,29 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportPauseAfterDrawFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportPauseAfterDrawFromToml()"
+#endif
   TYPE(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
 
   INTEGER(I4B) :: stat, origin
   LOGICAL(LGT) :: isok
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   CALL GetValue(table=table, key="pauseAfterDraw", &
                 VALUE=obj%pauseAfterDraw, &
                 default_value=.FALSE., &
                 origin=origin, stat=stat, isfound=isok)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE ImportPauseAfterDrawFromToml
 
 !----------------------------------------------------------------------------
@@ -53,17 +68,29 @@ END SUBROUTINE ImportPauseAfterDrawFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportRunAfterWriteFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportRunAfterWriteFromToml()"
+#endif
   TYPE(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
 
   INTEGER(I4B) :: stat, origin
   LOGICAL(LGT) :: isok
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   CALL GetValue(table=table, key="runAfterWrite", &
                 VALUE=obj%runAfterWrite, &
                 default_value=.TRUE., &
                 origin=origin, stat=stat, isfound=isok)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE ImportRunAfterWriteFromToml
 
 !----------------------------------------------------------------------------
@@ -71,17 +98,29 @@ END SUBROUTINE ImportRunAfterWriteFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportUseDefaultPresetFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportUseDefaultPresetFromToml()"
+#endif
   TYPE(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
 
   INTEGER(I4B) :: stat, origin
   LOGICAL(LGT) :: isok
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   CALL GetValue(table=table, key="useDefaultPreset", &
                 VALUE=obj%useDefaultPreset, &
                 default_value=.TRUE., &
                 origin=origin, stat=stat, isfound=isok)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE ImportUseDefaultPresetFromToml
 
 !----------------------------------------------------------------------------
@@ -89,17 +128,29 @@ END SUBROUTINE ImportUseDefaultPresetFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportScriptsFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportScriptsFromToml()"
+#endif
   TYPE(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
 
   INTEGER(I4B) :: stat, origin
   LOGICAL(LGT) :: isok
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   ! array of strings will be imported
   CALL GetValue(table=table, key="scripts", &
                 VALUE=obj%scripts, &
                 origin=origin, stat=stat, isfound=isok)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE ImportScriptsFromToml
 
 !----------------------------------------------------------------------------
@@ -107,17 +158,29 @@ END SUBROUTINE ImportScriptsFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportOptionsFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportOptionsFromToml()"
+#endif
   TYPE(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
 
   INTEGER(I4B) :: stat, origin
   LOGICAL(LGT) :: isok
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   ! array of strings will be imported
   CALL GetValue(table=table, key="options", &
                 VALUE=obj%options, &
                 origin=origin, stat=stat, isfound=isok)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE ImportOptionsFromToml
 
 !----------------------------------------------------------------------------
@@ -125,17 +188,29 @@ END SUBROUTINE ImportOptionsFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportCommandLineFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportCommandLineFromToml()"
+#endif
   TYPE(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
 
   INTEGER(I4B) :: stat, origin
   LOGICAL(LGT) :: isok
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   CALL GetValue(table=table, key="commandline", &
                 VALUE=obj%commandline, &
                 default_value=defaultOpt%commandLine, &
                 origin=origin, stat=stat, isfound=isok)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE ImportCommandLineFromToml
 
 !----------------------------------------------------------------------------
@@ -143,17 +218,29 @@ END SUBROUTINE ImportCommandLineFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportFileNameFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportFileNameFromToml()"
+#endif
   TYPE(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
 
   INTEGER(I4B) :: stat, origin
   LOGICAL(LGT) :: isok
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   CALL GetValue(table=table, key="filename", &
                 VALUE=obj%filename, &
                 default_value=TRIM(defaultOpt%filename), &
                 origin=origin, stat=stat, isfound=isok)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE ImportFileNameFromToml
 
 !----------------------------------------------------------------------------
@@ -161,16 +248,28 @@ END SUBROUTINE ImportFileNameFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportOutputFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportOutputFromToml()"
+#endif
   TYPE(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
 
   INTEGER(I4B) :: stat, origin
   LOGICAL(LGT) :: isok
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   CALL GetValue(table=table, key="output", &
                 VALUE=obj%output, default_value="", &
                 origin=origin, stat=stat, isfound=isok)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE ImportOutputFromToml
 
 !----------------------------------------------------------------------------
@@ -178,12 +277,20 @@ END SUBROUTINE ImportOutputFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportTickSettingsFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportTickSettingsFromToml()"
+#endif
   TYPE(GnuPlotTick_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
 
   INTEGER(I4B) :: stat, origin, tsize
   LOGICAL(LGT) :: isok
   TYPE(String) :: astr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
 
   obj%isConfigured = .TRUE.
 
@@ -201,20 +308,37 @@ SUBROUTINE ImportTickSettingsFromToml(obj, table)
                  origin=origin, stat=stat, isfound=isok)
   IF (isok) obj%hasLims = .TRUE.
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 CONTAINS
 
   SUBROUTINE Help_SetPlotScaleFromChar(char)
+#ifdef DEBUG_VER
+    CHARACTER(*), PARAMETER :: myName = "Help_SetPlotScaleFromChar()"
+#endif
     CHARACTER(*), INTENT(IN) :: char
 
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[START] ')
+#endif
+
     SELECT CASE (UpperCase(CHAR(1:1)))
-    CASE ("A") ! autoscale
+    CASE ("A")  ! autoscale
       obj%plotscale = 1_I4B
-    CASE ("L") ! log scale
+    CASE ("L")  ! log scale
       obj%plotscale = 2_I4B
     CASE DEFAULT
-      obj%plotscale = 0_I4B ! no scale
+      obj%plotscale = 0_I4B  ! no scale
     END SELECT
 
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
   END SUBROUTINE Help_SetPlotScaleFromChar
 
 END SUBROUTINE ImportTickSettingsFromToml
@@ -224,12 +348,20 @@ END SUBROUTINE ImportTickSettingsFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportLabelSettingsFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportLabelSettingsFromToml()"
+#endif
   TYPE(GnuPlotLabel_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
 
   INTEGER(I4B) :: stat, origin
   LOGICAL(LGT) :: isok
   TYPE(String) :: astr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
 
   obj%isConfigured = .TRUE.
 
@@ -258,6 +390,10 @@ SUBROUTINE ImportLabelSettingsFromToml(obj, table)
                 VALUE=obj%rotate, default_value=NOT_INITIALIZED, &
                 origin=origin, stat=stat, isfound=isok)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE ImportLabelSettingsFromToml
 
 !----------------------------------------------------------------------------
@@ -267,49 +403,83 @@ END SUBROUTINE ImportLabelSettingsFromToml
 ! This method should be called after ImportAxisNamesFromToml
 
 SUBROUTINE ImportAxisSettingsFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportAxisSettingsFromToml()"
+#endif
   CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
   INTEGER(I4B) :: stat, origin
 
-  CALL Help_GetAxisSettings(obj%xaxis, "x")
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
 
-  CALL Help_GetAxisSettings(obj%x2axis, "x2")
+  CALL Help_GetAxisSettings(obj%xaxis)
 
-  CALL Help_GetAxisSettings(obj%yaxis, "y")
+  CALL Help_GetAxisSettings(obj%x2axis)
 
-  CALL Help_GetAxisSettings(obj%y2axis, "y2")
+  CALL Help_GetAxisSettings(obj%yaxis)
 
-  CALL Help_GetAxisSettings(obj%zaxis, "z")
+  CALL Help_GetAxisSettings(obj%y2axis)
 
-  CALL Help_GetAxisSettings(obj%cbAxis, "cb")
+  CALL Help_GetAxisSettings(obj%zaxis)
+
+  CALL Help_GetAxisSettings(obj%cbAxis)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 
 CONTAINS
 
-  SUBROUTINE Help_GetAxisSettings(ax, direction)
+  SUBROUTINE Help_GetAxisSettings(ax)
+#ifdef DEBUG_VER
+    CHARACTER(*), PARAMETER :: myName = "Help_GetAxisSettings()"
+#endif
     TYPE(GnuPlotAxis_), INTENT(INOUT) :: ax
-    CHARACTER(*), INTENT(IN) :: direction
-    TYPE(toml_table), POINTER :: node => NULL(), &
-                                 label_node => NULL(), &
-                                 tick_node => NULL()
+    TYPE(toml_table), POINTER :: node
+    TYPE(toml_table), POINTER :: label_node
+    TYPE(toml_table), POINTER :: tick_node
+
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[START] ')
+#endif
+
+    node => NULL()
+    label_node => NULL()
+    tick_node => NULL()
 
     CALL toml_get(table, ax%name%chars(), node, &
                   origin=origin, requested=.FALSE., stat=stat)
-    IF (.NOT. ASSOCIATED(node)) RETURN
+    IF (.NOT. ASSOCIATED(node)) THEN
+#ifdef DEBUG_VER
+      CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                              '[END] ')
+#endif
+      RETURN
+    END IF
 
     CALL toml_get(node, "label", label_node, &
                   origin=origin, requested=.FALSE., stat=stat)
-    IF (ASSOCIATED(label_node)) &
+    IF (ASSOCIATED(label_node)) THEN
       CALL ImportLabelSettingsFromToml(ax%label, label_node)
-
-    label_node => NULL()
+    END IF
 
     CALL toml_get(node, "tick", tick_node, &
                   origin=origin, requested=.FALSE., stat=stat)
-    IF (ASSOCIATED(tick_node)) &
+    IF (ASSOCIATED(tick_node)) THEN
       CALL ImportTickSettingsFromToml(ax%tick, tick_node)
+    END IF
 
     tick_node => NULL()
 
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
   END SUBROUTINE Help_GetAxisSettings
 
 END SUBROUTINE ImportAxisSettingsFromToml
@@ -319,10 +489,18 @@ END SUBROUTINE ImportAxisSettingsFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportAxisNamesFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportAxisNamesFromToml()"
+#endif
   CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
   INTEGER(I4B) :: stat, origin
   LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
 
   CALL Help_GetAxisName(obj%xaxis, "x")
 
@@ -336,16 +514,33 @@ SUBROUTINE ImportAxisNamesFromToml(obj, table)
 
   CALL Help_GetAxisName(obj%cbAxis, "cb")
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 CONTAINS
 
   SUBROUTINE Help_GetAxisName(ax, direction)
+#ifdef DEBUG_VER
+    CHARACTER(*), PARAMETER :: myName = "Help_GetAxisName()"
+#endif
     TYPE(GnuPlotAxis_), INTENT(INOUT) :: ax
     CHARACTER(*), INTENT(IN) :: direction
+
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[START] ')
+#endif
 
     CALL GetValue(table=table, key=direction//"AxisName", &
                   VALUE=ax%name, default_value=direction, &
                   origin=origin, stat=stat, isfound=isok)
 
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
   END SUBROUTINE Help_GetAxisName
 
 END SUBROUTINE ImportAxisNamesFromToml
@@ -355,6 +550,9 @@ END SUBROUTINE ImportAxisNamesFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportTermOptsFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportTermOptsFromToml()"
+#endif
   CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
   TYPE(toml_table), POINTER :: node
@@ -363,11 +561,22 @@ SUBROUTINE ImportTermOptsFromToml(obj, table)
 
   CHARACTER(*), PARAMETER :: tomlName = "term"
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   CALL toml_get(table, tomlName, node, origin=origin, requested=.FALSE., &
                 stat=stat)
 
   isok = ASSOCIATED(node)
-  IF (.NOT. isok) RETURN
+  IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
+    RETURN
+  END IF
 
   obj%useDefaultTerm = .FALSE.
 
@@ -387,6 +596,10 @@ SUBROUTINE ImportTermOptsFromToml(obj, table)
                 default_value=defaultOpt%termFontSize, origin=origin, &
                 stat=stat, isfound=isok)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE ImportTermOptsFromToml
 
 !----------------------------------------------------------------------------
@@ -394,6 +607,9 @@ END SUBROUTINE ImportTermOptsFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportPlotOptsFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportPlotOptsFromToml()"
+#endif
   CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
   INTEGER(I4B) :: stat, origin, tsize
@@ -403,11 +619,22 @@ SUBROUTINE ImportPlotOptsFromToml(obj, table)
   CHARACTER(*), PARAMETER :: tomlName = "plotOpts"
   TYPE(String), ALLOCATABLE :: tmpStrVec(:)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   CALL toml_get(table, tomlName, node, origin=origin, &
                 requested=.FALSE., stat=stat)
 
   isok = ASSOCIATED(node)
-  IF (.NOT. isok) RETURN
+  IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
+    RETURN
+  END IF
 
   CALL GetValue(table=node, key="dataStyle", &
                 VALUE=obj%plotOpts%dataStyle, &
@@ -430,6 +657,10 @@ SUBROUTINE ImportPlotOptsFromToml(obj, table)
 
   node => NULL()
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE ImportPlotOptsFromToml
 
 !----------------------------------------------------------------------------
@@ -437,6 +668,9 @@ END SUBROUTINE ImportPlotOptsFromToml
 !----------------------------------------------------------------------------
 
 SUBROUTINE ImportSplotOptsFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportSplotOptsFromToml()"
+#endif
   CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
   INTEGER(I4B) :: stat, origin
@@ -446,11 +680,22 @@ SUBROUTINE ImportSplotOptsFromToml(obj, table)
   CHARACTER(*), PARAMETER :: tomlName = "splotOpts"
   REAL(DFP), ALLOCATABLE :: tempVec(:)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   CALL toml_get(table, tomlName, node, origin=origin, &
                 requested=.FALSE., stat=stat)
 
   isok = ASSOCIATED(node)
-  IF (.NOT. isok) RETURN
+  IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
+    RETURN
+  END IF
 
   CALL GetValue(table=node, key="fill", VALUE=obj%splotOpts%fill, &
                 default_value=defaultOpt%fill, origin=origin, &
@@ -478,6 +723,10 @@ SUBROUTINE ImportSplotOptsFromToml(obj, table)
 
   node => NULL()
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE ImportSplotOptsFromToml
 
 !----------------------------------------------------------------------------
@@ -533,12 +782,12 @@ END PROCEDURE obj_ImportFromToml1
 MODULE PROCEDURE obj_ImportFromToml2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
+LOGICAL(LGT) :: isok
 #endif
 
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, stat
-LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
