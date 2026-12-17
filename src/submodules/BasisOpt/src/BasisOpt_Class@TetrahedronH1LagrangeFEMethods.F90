@@ -259,6 +259,12 @@ IF (.NOT. isok) THEN
   RETURN
 END IF
 
+#ifdef DEBUG_VER
+isok = (order .LE. 3_I4B) .OR. (.NOT. obj%isFaceOrient)
+CALL AssertError1(isok, myName, &
+                  "WIP: face functions are not reordered for order > 3")
+#endif
+
 ! Each edge has order-1 interior functions after the four vertex
 ! functions. The edges are 1-2, 1-3, 1-4, 2-3, 2-4 and 3-4.
 n2 = 4
