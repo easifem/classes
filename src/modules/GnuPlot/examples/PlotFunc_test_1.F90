@@ -8,8 +8,8 @@
 ! - plot(xFunc, yFunc, argVec1, argVec2, lspec) evaluates
 !   x = fx(a, b) and y = fy(a, b) at each pair (a, b).
 !
-! The functions are scalar user functions. Always pass lspec, and np
-! for plotFunc1 (see the notes of these methods).
+! The functions are scalar user functions. This test always passes lspec
+! and np.
 
 PROGRAM main
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt

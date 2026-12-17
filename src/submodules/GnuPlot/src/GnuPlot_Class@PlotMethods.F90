@@ -288,7 +288,7 @@ DO ii = 1, np0
   CALL yFunc%Get(y(ii), args=[x(ii)])
 END DO
 
-CALL obj%plot(x, y, ls1=lspec%chars())
+CALL Help_PlotCurve(obj, x, y, lspec)
 
 DEALLOCATE (x, y)
 
@@ -317,7 +317,7 @@ DO ii = 1, np0
   CALL yFunc%Get(y(ii), args=[xVec(ii)])
 END DO
 
-CALL obj%plot(xVec, y, ls1=lspec%chars())
+CALL Help_PlotCurve(obj, xVec, y, lspec)
 
 DEALLOCATE (y)
 
@@ -334,8 +334,11 @@ REAL(DFP), ALLOCATABLE :: x(:), y(:)
 REAL(DFP) :: args(2)
 LOGICAL(LGT) :: isXFunc, isYFunc
 
-isXFunc = ASSOCIATED(xFunc)
-isYFunc = ASSOCIATED(yFunc)
+isXFunc = PRESENT(xFunc)
+IF (isXFunc) isXFunc = ASSOCIATED(xFunc)
+
+isYFunc = PRESENT(yFunc)
+IF (isYFunc) isYFunc = ASSOCIATED(yFunc)
 
 IF (.NOT. isXFunc .AND. .NOT. isYFunc) THEN
   CALL obj%plot(argVec1, argVec2)
@@ -354,7 +357,7 @@ IF (isXFunc .AND. isYFunc) THEN
     CALL yFunc%Get(y(ii), args=args)
   END DO
 
-  CALL obj%plot(x, y, ls1=lspec%chars())
+  CALL Help_PlotCurve(obj, x, y, lspec)
 
 ELSE IF (isXFunc) THEN
   CALL Reallocate(x, np0)
@@ -364,7 +367,7 @@ ELSE IF (isXFunc) THEN
     CALL xFunc%Get(x(ii), args=args)
   END DO
 
-  CALL obj%plot(x, argVec2, ls1=lspec%chars())
+  CALL Help_PlotCurve(obj, x, argVec2, lspec)
 
 ELSE
 
@@ -372,10 +375,10 @@ ELSE
 
   DO ii = 1, np0
     args = [argVec1(ii), argVec2(ii)]
-    CALL xFunc%Get(y(ii), args=args)
+    CALL yFunc%Get(y(ii), args=args)
   END DO
 
-  CALL obj%plot(argVec1, y, ls1=lspec%chars())
+  CALL Help_PlotCurve(obj, argVec1, y, lspec)
 
 END IF
 
@@ -383,6 +386,24 @@ IF (ALLOCATED(x)) DEALLOCATE (x)
 IF (ALLOCATED(y)) DEALLOCATE (y)
 
 END PROCEDURE obj_plotFunc3
+
+!----------------------------------------------------------------------------
+!                                                              Help_PlotCurve
+!----------------------------------------------------------------------------
+
+! Plots one curve; without lspec gnuplot uses its default line style
+SUBROUTINE Help_PlotCurve(obj, x, y, lspec)
+  CLASS(GnuPlot_), INTENT(INOUT) :: obj
+  REAL(DFP), INTENT(IN) :: x(:), y(:)
+  TYPE(String), OPTIONAL, INTENT(IN) :: lspec
+
+  IF (PRESENT(lspec)) THEN
+    CALL obj%plot(x1=x, y1=y, ls1=lspec%chars())
+  ELSE
+    CALL obj%plot(x1=x, y1=y)
+  END IF
+
+END SUBROUTINE Help_PlotCurve
 
 !----------------------------------------------------------------------------
 !

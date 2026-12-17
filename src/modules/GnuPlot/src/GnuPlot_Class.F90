@@ -662,16 +662,20 @@ END INTERFACE
 !   `xFunc` and `y(i)` is the value of `yFunc`.
 ! - If you give `xFunc` but not `yFunc`, `x(i)` is the value of `xFunc`
 !   and `y(i)` is `argVec2(i)`.
+! - If you give `yFunc` but not `xFunc`, `x(i)` is `argVec1(i)` and
+!   `y(i)` is the value of `yFunc`.
 ! - If you give neither function, the routine plots `argVec2` against
 !   `argVec1`.
 !
 ! `argVec1` and `argVec2` must have the same size.
 ! Each function must return one value.
-! Pass `lspec` when you use a function.
+! A function that is absent or a null pointer counts as not given.
 !
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/PlotFunc_test_1.F90)
+! - [test 3](|classes|GnuPlot/examples/PlotFunc_test_3.F90)
+!   with only `yFunc`, and without `lspec`
 !
 ! See also: [[GnuPlot_:plotFunc1]], [[GnuPlot_:plotFunc2]]
 
