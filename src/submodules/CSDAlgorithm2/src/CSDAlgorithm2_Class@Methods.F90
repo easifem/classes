@@ -244,6 +244,10 @@ CALL AssertError1(isok, myName, "dt must be positive")
 
 isok = (obj%FORM .EQ. "A") .OR. (.NOT. (obj%beta .approxeq. math%zero))
 CALL AssertError1(isok, myName, "beta = 0 is not allowed in the u-form")
+
+isok = (obj%name .NE. "BATH") .OR. &
+       (.NOT. (obj%b2 .approxeq. math%zero))
+CALL AssertError1(isok, myName, "b2 of Bathe method must not be zero")
 #endif
 
 SELECT CASE (obj%name)
@@ -1108,9 +1112,10 @@ obj%splittingRatio = math%half
 obj%rhoInf = math%zero
 obj%beta1 = math%zero
 obj%beta2 = math%zero
-obj%b0 = math%zero
-obj%b1 = math%zero
-obj%b2 = math%zero
+! weights of gamma-Bathe for splittingRatio = 1/2
+obj%b0 = math%one / 3.0_DFP
+obj%b1 = math%one / 3.0_DFP
+obj%b2 = math%one / 3.0_DFP
 
 CALL DeallocateCoefficients(obj)
 
