@@ -111,9 +111,9 @@ LOGICAL(LGT) :: reset0
 
 IF (scriptStr%LEN() .EQ. 0) RETURN
 
-reset0 = Input(default=.TRUE., option=.TRUE.)
+reset0 = Input(default=.TRUE., option=reset)
 
-IF (reset) THEN
+IF (reset0) THEN
   CALL scriptstr%Split(tokens=obj%scripts, sep=";")
 ELSE
   tmpStr = ""
