@@ -7,8 +7,8 @@
 ! to its default value: name ALPH, alpha = 0.5, dt = 0, interpolate,
 ! forceTime = 1, all coefficients zero and all zero flags true.
 !
-! AlphaMethod calls DEALLOCATE first, so it also resets the force
-! evaluation option to interpolate.
+! AlphaMethod also resets the object, but it keeps the force evaluation
+! option.
 
 PROGRAM main
 USE GlobalData, ONLY: DFP
@@ -47,12 +47,12 @@ BLOCK
           "all zero flags are true")
 END BLOCK
 
-! Test 3: AlphaMethod after SetForceEvaluation resets the option
+! Test 3: AlphaMethod after SetForceEvaluation keeps the option
 BLOCK
   CALL obj%SetForceEvaluation("evaluate")
   CALL obj%AlphaMethod(alpha=0.5_DFP)
-  CALL OK(obj%GetForceEvaluation() .EQ. "I", &
-          "AlphaMethod resets the option to interpolate")
+  CALL OK(obj%GetForceEvaluation() .EQ. "E", &
+          "AlphaMethod keeps the option evaluate")
 END BLOCK
 
 END PROGRAM main
