@@ -263,9 +263,12 @@ SUBROUTINE Help_WriteTickSetup(tick, direction)
   CASE DEFAULT ! linear scale
   END SELECT
 
-  CALL obj%pltfile%WRITE("set "//TRIM(direction)//"range "// &
-                         "["//tostring(tick%lims(1))//":" &
-                         //tostring(tick%lims(2))//"]")
+  ! Without limits, gnuplot chooses the range
+  IF (tick%hasLims) THEN
+    CALL obj%pltfile%WRITE("set "//TRIM(direction)//"range "// &
+                           "["//tostring(tick%lims(1))//":" &
+                           //tostring(tick%lims(2))//"]")
+  END IF
   CALL obj%pltfile%WriteBlank()
 
 END SUBROUTINE Help_WriteTickSetup
