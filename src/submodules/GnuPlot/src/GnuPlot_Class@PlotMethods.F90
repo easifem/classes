@@ -32,7 +32,7 @@ MODULE PROCEDURE obj_plot1
 CHARACTER(*), PARAMETER :: myName = "obj_plot1()"
 
 INTEGER :: ii, nplot
-LOGICAL(LGT) :: isok, doplot(4)
+LOGICAL(LGT) :: isok, isBlock, doplot(4)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -46,27 +46,35 @@ doplot(1) = Help_CheckInput(x1, y1)
 IF (.NOT. doplot(1)) CALL e%RaiseError(modName//'::'//myName//' - '// &
   & '[ERROR] :: x1 and y1 must have the same size')
 nplot = nplot + 1
-CALL obj%SetPlotCommand(order=1, lspec=ls1, axes=axes1)
+CALL obj%SetPlotCommand(order=1, lspec=ls1, axes=axes1, &
+                        dataBlockName=Help_DataName(obj, 1))
 
 doplot(2) = Help_CheckInput(x2, y2)
 IF (doplot(2)) THEN
   nplot = nplot + 1
-  CALL obj%SetPlotCommand(order=nplot, lspec=ls2, axes=axes2)
+  CALL obj%SetPlotCommand(order=nplot, lspec=ls2, axes=axes2, &
+                          dataBlockName=Help_DataName(obj, nplot))
 END IF
 doplot(3) = Help_CheckInput(x3, y3)
 IF (doplot(3)) THEN
   nplot = nplot + 1
-  CALL obj%SetPlotCommand(order=nplot, lspec=ls3, axes=axes3)
+  CALL obj%SetPlotCommand(order=nplot, lspec=ls3, axes=axes3, &
+                          dataBlockName=Help_DataName(obj, nplot))
 END IF
 doplot(4) = Help_CheckInput(x4, y4)
 IF (doplot(4)) THEN
   nplot = nplot + 1
-  CALL obj%SetPlotCommand(order=nplot, lspec=ls4, axes=axes4)
+  CALL obj%SetPlotCommand(order=nplot, lspec=ls4, axes=axes4, &
+                          dataBlockName=Help_DataName(obj, nplot))
 END IF
 
 CALL obj%Initiate()
 
 CALL obj%WritePlotSetup()
+
+! Data blocks come before the plot command, inline data after it
+isBlock = obj%opts%setMultiplot
+IF (isBlock) CALL Help_WriteAllData()
 
 isok = nplot .EQ. 1
 IF (isok) THEN
@@ -82,10 +90,7 @@ ELSE
   CALL obj%pltfile%WRITE("", advance="YES")
 END IF
 
-CALL obj%WriteDataBlock(x1, y1)
-IF (doplot(2)) CALL obj%WriteDataBlock(x2, y2)
-IF (doplot(3)) CALL obj%WriteDataBlock(x3, y3)
-IF (doplot(4)) CALL obj%WriteDataBlock(x4, y4)
+IF (.NOT. isBlock) CALL Help_WriteAllData()
 
 CALL obj%DEALLOCATE()
 
@@ -95,6 +100,26 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 CONTAINS
+
+! Writes the data of the given curves, numbered without gaps
+SUBROUTINE Help_WriteAllData()
+  INTEGER(I4B) :: order
+
+  order = 1
+  CALL Help_WriteCurve(obj, order, x1, y1)
+  IF (doplot(2)) THEN
+    order = order + 1
+    CALL Help_WriteCurve(obj, order, x2, y2)
+  END IF
+  IF (doplot(3)) THEN
+    order = order + 1
+    CALL Help_WriteCurve(obj, order, x3, y3)
+  END IF
+  IF (doplot(4)) THEN
+    order = order + 1
+    CALL Help_WriteCurve(obj, order, x4, y4)
+  END IF
+END SUBROUTINE Help_WriteAllData
 
 FUNCTION Help_CheckInput(xdata, ydata) RESULT(isok)
   REAL(DFP), OPTIONAL, INTENT(IN) :: xdata(:), ydata(:)
@@ -126,6 +151,7 @@ MODULE PROCEDURE obj_plot2
 CHARACTER(*), PARAMETER :: myName = "obj_plot2"
 
 INTEGER :: nx, ny, ns, number_of_curves, ii, jj
+LOGICAL(LGT) :: isBlock
 TYPE(String), ALLOCATABLE :: lspecs(:)
 
 nx = SIZE(xv)
@@ -148,17 +174,28 @@ END IF
 
 IF (PRESENT(lspec)) THEN
 
-  CALL obj%SetPlotCommand(order=1, lspec=lspecs(1)%chars())
+  CALL obj%SetPlotCommand(order=1, lspec=lspecs(1)%chars(), &
+                          dataBlockName=Help_DataName(obj, 1))
   ns = SIZE(lspecs)
   ! cylce through line specification will happen,
   ! when the number of lspces is less than number of curves
   DO ii = 1, number_of_curves
     jj = MOD(ii - 1, ns) + 1
-    CALL obj%SetPlotCommand(order=ii, lspec=lspecs(jj)%chars())
+    CALL obj%SetPlotCommand(order=ii, lspec=lspecs(jj)%chars(), &
+                            dataBlockName=Help_DataName(obj, ii))
   END DO
 ELSE
   DO ii = 1, number_of_curves
-    CALL obj%SetPlotCommand(order=ii, lspec="notitle")
+    CALL obj%SetPlotCommand(order=ii, lspec="notitle", &
+                            dataBlockName=Help_DataName(obj, ii))
+  END DO
+END IF
+
+! Data blocks come before the plot command, inline data after it
+isBlock = obj%opts%setMultiplot
+IF (isBlock) THEN
+  DO jj = 1, number_of_curves
+    CALL Help_WriteCurve(obj, jj, xv, ymat(:, jj))
   END DO
 END IF
 
@@ -168,14 +205,11 @@ DO ii = 1, number_of_curves - 1
 END DO
 CALL obj%pltfile%WRITE(obj%plotCommand(number_of_curves)%chars())
 
-! Write data into script file
-DO jj = 1, number_of_curves
-  DO ii = 1, nx
-    CALL obj%pltfile%WRITE([xv(ii), ymat(ii, jj)], &
-                           orient="ROW")
+IF (.NOT. isBlock) THEN
+  DO jj = 1, number_of_curves
+    CALL Help_WriteCurve(obj, jj, xv, ymat(:, jj))
   END DO
-  CALL obj%pltfile%WRITE("e")
-END DO
+END IF
 
 CALL obj%DEALLOCATE()
 
@@ -189,6 +223,7 @@ MODULE PROCEDURE obj_plot3
 CHARACTER(*), PARAMETER :: myName = "obj_plot3"
 INTEGER(I4B) :: mx, nx, my, ny, ns, number_of_curves, &
                 ii, jj
+LOGICAL(LGT) :: isBlock
 TYPE(String), ALLOCATABLE :: lspecs(:)
 
 mx = SIZE(xmat, dim=1)
@@ -218,16 +253,27 @@ END IF
 
 IF (PRESENT(lspec)) THEN
 
-  CALL obj%SetPlotCommand(order=1, lspec=lspecs(1)%chars())
+  CALL obj%SetPlotCommand(order=1, lspec=lspecs(1)%chars(), &
+                          dataBlockName=Help_DataName(obj, 1))
   ns = SIZE(lspecs)
 
   DO ii = 1, number_of_curves
     jj = MOD(ii - 1, ns) + 1
-    CALL obj%SetPlotCommand(order=ii, lspec=lspecs(jj)%chars())
+    CALL obj%SetPlotCommand(order=ii, lspec=lspecs(jj)%chars(), &
+                            dataBlockName=Help_DataName(obj, ii))
   END DO
 ELSE
   DO ii = 1, number_of_curves
-    CALL obj%SetPlotCommand(order=ii, lspec="notitle")
+    CALL obj%SetPlotCommand(order=ii, lspec="notitle", &
+                            dataBlockName=Help_DataName(obj, ii))
+  END DO
+END IF
+
+! Data blocks come before the plot command, inline data after it
+isBlock = obj%opts%setMultiplot
+IF (isBlock) THEN
+  DO jj = 1, number_of_curves
+    CALL Help_WriteCurve(obj, jj, xmat(:, jj), ymat(:, jj))
   END DO
 END IF
 
@@ -236,17 +282,75 @@ DO ii = 1, number_of_curves - 1
 END DO
 CALL obj%pltfile%WRITE(obj%plotCommand(number_of_curves)%chars())
 
-DO jj = 1, number_of_curves
-  DO ii = 1, mx
-    CALL obj%pltfile%WRITE([xmat(ii, jj), ymat(ii, jj)], &
-                           orient="ROW")
+IF (.NOT. isBlock) THEN
+  DO jj = 1, number_of_curves
+    CALL Help_WriteCurve(obj, jj, xmat(:, jj), ymat(:, jj))
   END DO
-  CALL obj%pltfile%WRITE("e")
-END DO
+END IF
 
 CALL obj%DEALLOCATE()
 
 END PROCEDURE obj_plot3
+
+!----------------------------------------------------------------------------
+!                                                               Help_DataName
+!----------------------------------------------------------------------------
+
+! Data source of curve number order: a named data block in a multiplot,
+! because gnuplot does not support inline data there, else inline data
+FUNCTION Help_DataName(obj, order) RESULT(ans)
+  CLASS(GnuPlot_), INTENT(IN) :: obj
+  INTEGER(I4B), INTENT(IN) :: order
+  CHARACTER(:), ALLOCATABLE :: ans
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_DataName()"
+
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  IF (obj%opts%setMultiplot) THEN
+    ans = "$data"//TOSTRING(order)
+  ELSE
+    ans = '"-"'
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END FUNCTION Help_DataName
+
+!----------------------------------------------------------------------------
+!                                                             Help_WriteCurve
+!----------------------------------------------------------------------------
+
+! Writes the data of curve number order to the data source that
+! Help_DataName gives
+SUBROUTINE Help_WriteCurve(obj, order, x, y)
+  CLASS(GnuPlot_), INTENT(INOUT) :: obj
+  INTEGER(I4B), INTENT(IN) :: order
+  REAL(DFP), INTENT(IN) :: x(:), y(:)
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_WriteCurve()"
+
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  IF (obj%opts%setMultiplot) THEN
+    CALL obj%WriteDataBlock(x, y, blockName=Help_DataName(obj, order))
+  ELSE
+    CALL obj%WriteDataBlock(x, y)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE Help_WriteCurve
 
 !----------------------------------------------------------------------------
 !                                                                plotFunc1
