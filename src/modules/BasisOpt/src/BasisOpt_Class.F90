@@ -432,6 +432,8 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: &
     TetrahedronH1LagFE_GetGlobalFacetElemShapeData
   !! Map facet shapes and compute normals for Tetrahedron H1 Lagrange.
+  PROCEDURE, PUBLIC, PASS(obj) :: TetrahedronH1LagFE_GetEdgeElemShapeData
+  !! Evaluate line shapes on one edge for Tetrahedron H1 Lagrange.
 END TYPE BasisOpt_
 
 !----------------------------------------------------------------------------
@@ -4293,6 +4295,66 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! One-based local number of the face, from 1 to 4.
   END SUBROUTINE TetrahedronH1LagFE_GetGlobalFacetElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                               TetrahedronH1LagFE_GetEdgeElemShapeData@...
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Evaluate line shapes on one edge for Tetrahedron H1 Lagrange
+!
+! Fills `elemsd` with the Lagrange line basis of the cell order on the
+! straight segment from `xij(:, 1)` to `xij(:, 2)`. The routine uses it to
+! project boundary data on an edge of a tetrahedron.
+!
+! The routine does these steps.
+!
+! 1. It gets the line quadrature points of the quadrature options of the
+!    cell. They lie on the first edge of the reference tetrahedron.
+! 2. It evaluates the Lagrange line basis of the cell order at these
+!    points. The interpolation points use the `"VEFC"` layout: the two
+!    end points first, then the interior points from `xij(:, 1)` to
+!    `xij(:, 2)`.
+! 3. If `localEdgeNumber` is present and the edge orientation of the cell
+!    is `-1`, it reverses the order of the interior functions. The
+!    functions then follow the global DOFs of the edge.
+! 4. It sets the physical coordinates `coord`, the Jacobian `js` and the
+!    weights `ws` of `elemsd`. The thickness is one.
+!
+! @note
+! The routine sets `N`, `coord`, `js`, `ws` and `thickness` of `elemsd`.
+! It does not set the derivatives.
+! The order must be at least one. Debug builds check this.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Tetrahedron/TetrahedronH1LagFE_GetEdgeElemShapeData_test_1.F90)
+!
+! See also: [[TetrahedronH1LagFE_GetLocalFacetElemShapeData]],
+! [[Tetrahedron_FixOrientOfNptrs]]
+
+INTERFACE
+  MODULE SUBROUTINE TetrahedronH1LagFE_GetEdgeElemShapeData( &
+    obj, elemsd, quad, xij, localEdgeNumber)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object of the solution.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Output line shape data on the edge, with `order + 1` functions.
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
+    !! Output line quadrature points on the first edge of the reference
+    !! tetrahedron.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Coordinates of the start and the end of the edge, one column each.
+    !! Needs `SIZE(xij, 1) >= obj%nsd` and `SIZE(xij, 2) >= 2`.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: localEdgeNumber
+    !! One-based local number of the edge in the cell, from 1 to 6.
+    !! If present, the interior functions follow the edge orientation.
+    !! Then `xij` must hold the two vertices of this edge in the order
+    !! of `EdgeConnectivity_Tetrahedron`.
+  END SUBROUTINE TetrahedronH1LagFE_GetEdgeElemShapeData
 END INTERFACE
 
 !----------------------------------------------------------------------------

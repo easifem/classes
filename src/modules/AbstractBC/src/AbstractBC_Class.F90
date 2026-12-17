@@ -186,8 +186,8 @@ TYPE, ABSTRACT :: AbstractBC_
   INTEGER(I4B), ALLOCATABLE :: elemToEdge(:, :)
   !! Cells and local edges of the boundary, for 3D meshes.
   !! Each column holds `localCellNum` and `localEdgeNum`.
-  !! The columns follow the order of `localCellNum`.
-  !! A cell with two boundary edges has two consecutive columns.
+  !! The edges of the selected curves come first, then the edges of the
+  !! boundary faces. Each edge appears once.
   !! A `localEdgeNum` of zero means the condition is not applied on that
   !! edge.
   REAL(DFP), ALLOCATABLE :: nodalValue(:, :)
@@ -1123,6 +1123,16 @@ END INTERFACE
 ! - the mesh should be two dimensional,
 ! - the boundary selection must use the mesh id of its faces.
 !
+! In a 3D mesh the DOFs inside the edges of the boundary faces are also
+! returned. The values come from a projection in three steps: the
+! vertex values, then the edge DOFs from the function minus its vertex
+! part, then the face DOFs from the function minus its vertex and edge
+! parts. An edge shared by two faces thus gets one set of values.
+!
+! In a continuous space a node shared by two selected mesh ids appears
+! once for each mesh id, see `MeshSelection_%GetNodeNum`. Its value is
+! the same each time.
+!
 ! @note
 ! Call `Initiate` on `obj` and give it a domain first. In debug builds,
 ! the method raises an error otherwise.
@@ -1130,10 +1140,13 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-11: Support broken spaces.
+!   - 2026-12-17: Return the edge DOFs and values of 3D boundary faces.
 !
 ! Examples
 !
 ! - [test 1](|classes|DirichletBC/examples/Get_test_1.F90)
+! - [test 3](|classes|DirichletBC/examples/Get_test_3.F90)
+!   tetrahedron mesh, orders 1 to 3
 !
 ! See also: [[AbstractBC_:GetTotalNodeNum]]
 
@@ -1183,6 +1196,9 @@ END INTERFACE
 ! Then `ncol` is the total number of DOFs of `timefedof`.
 !
 ! Otherwise, the method reads the values stored in `obj`.
+!
+! The values of the edge DOFs of a 3D mesh are not implemented yet.
+! Debug builds raise an error if the boundary has edges.
 !
 ! In a broken space the mesh vertices and faces own no DOF. The method then
 ! uses the DOFs of the boundary cells that are on the boundary faces. A
@@ -1566,6 +1582,14 @@ END INTERFACE
 ! The face data stays empty if the boundary has no face mesh id.
 ! It also stays empty if the domain has fewer than two space dimensions.
 ! The edge data stays empty unless the domain is three dimensional.
+!
+! In a 3D domain the edge data holds the edges of the selected curves,
+! then each edge of the boundary faces. Each edge appears once. The mesh
+! must be linear and conforming: each boundary element must be a face of
+! a cell. Debug builds check this.
+!
+! Changes:
+!   - 2026-12-17: Add the edges of the boundary faces in 3D.
 !
 ! Hierarchical elements need this data to apply a boundary condition on
 ! their faces and edges.
