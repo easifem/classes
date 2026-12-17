@@ -69,6 +69,9 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetLocalElemShapeData => &
     obj_GetLocalElemShapeData
   !! Evaluate reference cell shape data.
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
+    GetLocalFacetElemShapeData => obj_GetLocalFacetElemShapeData
+  !! Evaluate reference shape data at one end point.
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetGlobalElemShapeData => &
     obj_GetGlobalElemShapeData
   !! Map cell shape data to physical coordinates.
@@ -221,6 +224,50 @@ INTERFACE
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
     !! quadrature points on the reference element
   END SUBROUTINE obj_GetLocalElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                          GetLocalFacetElemShapeData@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Evaluate reference shape data at one end point of the line
+!
+! A facet of a line is one of its two end points. The routine evaluates
+! the Lagrange basis functions of the cell at this point and stores them in
+! `elemsd`. The facet itself has one function, with value 1. The routine
+! stores it in `facetElemsd`.
+!
+! Both outputs have one quadrature point of weight 1.
+!
+! @note
+! `localFaceNumber` fixes the point, so the routine does not read `quad`
+! and `facetQuad`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Line/GetLocalFacetElemShapeData_test_1.F90)
+!
+! See also: [[LineH1LagrangeFE_:GetLocalElemShapeData]], [[AbstractFE_]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetLocalFacetElemShapeData( &
+    obj, elemsd, facetElemsd, quad, facetQuad, localFaceNumber)
+    CLASS(LineH1LagrangeFE_), INTENT(INOUT) :: obj
+    !! finite element object
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! cell shape data at the end point
+    TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
+    !! facet shape data: one function at one point
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
+    !! facet quadrature point in cell coordinates; not used
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
+    !! facet quadrature point in facet coordinates; not used
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! local face number, 1 or 2
+  END SUBROUTINE obj_GetLocalFacetElemShapeData
 END INTERFACE
 
 !----------------------------------------------------------------------------

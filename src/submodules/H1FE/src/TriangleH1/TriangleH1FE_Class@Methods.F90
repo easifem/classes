@@ -226,7 +226,7 @@ END IF
 
 alpha0 = math%zero
 beta0 = math%zero
-lambda0 = math%zero
+lambda0 = math%half
 IF (PRESENT(alpha)) alpha0 = alpha(1)
 IF (PRESENT(beta)) beta0 = beta(1)
 IF (PRESENT(lambda)) lambda0 = lambda(1)

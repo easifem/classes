@@ -348,7 +348,8 @@ END INTERFACE
 ! Otherwise the points are stored in the first `nrow` rows and the
 ! first `ncol` columns of `ans`. Each column is one point.
 !
-! `alpha`, `beta` and `lambda` default to 0 when absent.
+! `alpha` and `beta` default to 0. `lambda` defaults to 0.5, which is the
+! Legendre case.
 !
 ! @note
 ! `ans` must be large enough. Use `GetTotalInterpolationPoints` to get
@@ -357,11 +358,15 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-10-30: Return the centroid for a constant element.
+!   - 2026-12-17: The default of `lambda` is 0.5, as for the quadrangle.
+!     It was 0.
 !
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Triangle/GetInterpolationPoints_test_1.F90)
 ! - [test 2](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_Interpolation_test_1.F90)
+! - [test 3](|classes|H1FE/examples/Triangle/GetInterpolationPoints_test_2.F90)
+!   default `lambda`
 !
 ! See also: [[TriangleH1FE_:GetTotalInterpolationPoints]]
 
