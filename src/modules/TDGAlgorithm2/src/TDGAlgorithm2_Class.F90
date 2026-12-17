@@ -313,10 +313,11 @@ END INTERFACE
 ! point is `tn` and its second point is `tn+1`. `fe` is the time element
 ! itself. The routine needs it only when `alpha` is not 1, to integrate
 ! the shape functions exactly. `elemsd` and `fe` must have the same shape
-! functions, but their quadratures can differ. The routine uses the
-! quadrature points of `elemsd`. The `coord` of `elemsd` and
-! `facetElemsd` must hold the global times, as
-! `GetGlobalTimeElemShapeData` and `GetGlobalTimeFacetElemShapeData`
+! functions, but their quadratures can differ. The routine integrates up
+! to the quadrature points of `elemsd` with the quadrature rule of `fe`.
+! So the rule of `fe` must be exact for the order of the time element.
+! The `coord` of `elemsd` and `facetElemsd` must hold the global times,
+! as `GetGlobalTimeElemShapeData` and `GetGlobalTimeFacetElemShapeData`
 ! set them.
 !
 ! If `alpha` is present, the routine stores it. Otherwise it uses the
@@ -343,7 +344,7 @@ END INTERFACE
 ! - [test 2](|classes|TDGAlgorithm2/examples/Initiate_test_2.F90)
 !   identities for orders 1 to 3 and several `alpha`
 ! - [test 3](|classes|TDGAlgorithm2/examples/Initiate_test_3.F90)
-!   `elemsd` and `fe` with different quadratures
+!   `elemsd` and `fe` with different quadratures, orders 1 to 10
 !
 ! See also: [[obj_IsInitiated]], [[obj_ImportFromToml1]]
 
