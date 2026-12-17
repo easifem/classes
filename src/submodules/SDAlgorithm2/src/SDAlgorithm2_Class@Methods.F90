@@ -787,30 +787,28 @@ END SUBROUTINE CollocationAFormCoefficients
 !                                                    HouboltUFormCoefficients
 !----------------------------------------------------------------------------
 
-! Houbolt, u-form. The method writes the balance M Ah + C Vh + K U = F at
-! t(n+1) with backward differences of four displacements:
-!   Ah = (2 U(n+1) - 5 Un + 4 U(n-1) - U(n-2)) / dt^2
-!   Vh = (11 U(n+1) - 18 Un + 9 U(n-1) - 2 U(n-2)) / (6 dt)
-! Let Vn and An be the velocity and the acceleration at tn of the parabola
-! through U(n-2), U(n-1) and Un. Then
-!   U(n-1) = Un - dt Vn + dt^2 An / 2
-!   U(n-2) = Un - 2 dt Vn + 2 dt^2 An
-! so (Un, Vn, An) holds the whole history, and
-!   Ah = 2 (U(n+1) - Un - dt Vn) / dt^2
-!   Vh = (11 (U(n+1) - Un) - 5 dt Vn + dt^2 An / 2) / (6 dt)
-! The balance gives, with sol = U(n+1),
-!   [2 M/dt^2 + 11 C/(6 dt) + K] sol = F(n+1)
-!     + M (2 Un/dt^2 + 2 Vn/dt)
-!     + C (11 Un/(6 dt) + 5 Vn/6 - dt An/12)
-! The parabola through U(n-1), Un and U(n+1) gives the next state:
-!   V(n+1) = (3 U(n+1) - 4 Un + U(n-1)) / (2 dt)
-!   A(n+1) = (U(n+1) - 2 Un + U(n-1)) / dt^2
+! Single-step Houbolt method of Chung and Hulbert (1994), Box 1, u-form.
+! With h = dt, b = beta1 = (1/2 + gamma1)/2 and g = (1/2 - gamma1)/2:
+!   M A(n+1) - M An/2 + (1+b)/(2b)^2 C V(n+1) + (b-1)/(2b)^2 C Vn
+!     + K U(n+1)/(2b) = F(n+1)/(2b)
+!   U(n+1) = Un + h Vn + h^2 ((1/2 - b) An + b A(n+1))
+!   V(n+1) = Vn + h (g An + gamma1 A(n+1))
+! Here the balance is multiplied by 2b, so the coefficient of the force
+! is 1. Let cnew = (1+b)/(2b) and
+!   velA = g - gamma1 (1/2 - b)/b.
+! The elimination of A(n+1) and V(n+1) gives, with sol = U(n+1),
+!   [2 M/h^2 + cnew gamma1 C/(b h) + K] sol = F(n+1)
+!     + M (2 Un/h^2 + 2 Vn/h + (1 - b) An)
+!     + C (cnew gamma1 Un/(b h) + (cnew gamma1/b - 1) Vn
+!          - cnew velA h An)
 
 SUBROUTINE HouboltUFormCoefficients(obj, dt)
   CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
   !! algorithm object
   REAL(DFP), INTENT(IN) :: dt
   !! time step size
+
+  REAL(DFP) :: beta1, gamma1, gamma0, cnew, velA
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "HouboltUFormCoefficients()"
@@ -821,20 +819,27 @@ SUBROUTINE HouboltUFormCoefficients(obj, dt)
                           '[START] ')
 #endif
 
+  beta1 = obj%beta
+  gamma1 = obj%gamma
+  gamma0 = math%half * (math%half - gamma1)
+  cnew = (math%one + beta1) / (math%two * beta1)
+  ! coefficient of dt An in V(n+1), when sol is the displacement
+  velA = gamma0 - gamma1 * (math%half - beta1) / beta1
+
   obj%tanmat(1) = math%two / dt**2
-  obj%tanmat(2) = 11.0_DFP / (6.0_DFP * dt)
+  obj%tanmat(2) = cnew * gamma1 / (beta1 * dt)
   obj%tanmat(3) = math%one
 
   obj%rhs_u1(1) = math%two / dt**2
-  obj%rhs_u1(2) = 11.0_DFP / (6.0_DFP * dt)
+  obj%rhs_u1(2) = cnew * gamma1 / (beta1 * dt)
   obj%rhs_u1(3) = math%zero
 
   obj%rhs_v1(1) = math%two / dt
-  obj%rhs_v1(2) = 5.0_DFP / 6.0_DFP
+  obj%rhs_v1(2) = cnew * gamma1 / beta1 - math%one
   obj%rhs_v1(3) = math%zero
 
-  obj%rhs_a1(1) = math%zero
-  obj%rhs_a1(2) = -dt / 12.0_DFP
+  obj%rhs_a1(1) = math%one - beta1
+  obj%rhs_a1(2) = -cnew * velA * dt
   obj%rhs_a1(3) = math%zero
 
   obj%dis(1) = math%zero
@@ -842,17 +847,17 @@ SUBROUTINE HouboltUFormCoefficients(obj, dt)
   obj%dis(3) = math%zero
   obj%dis(4) = math%one
 
-  obj%vel(1) = -1.5_DFP / dt
-  obj%vel(2) = -math%half
-  obj%vel(3) = 0.25_DFP * dt
-  obj%vel(4) = 1.5_DFP / dt
+  obj%vel(1) = -gamma1 / (beta1 * dt)
+  obj%vel(2) = math%one - gamma1 / beta1
+  obj%vel(3) = velA * dt
+  obj%vel(4) = gamma1 / (beta1 * dt)
 
-  obj%acc(1) = -math%one / dt**2
-  obj%acc(2) = -math%one / dt
-  obj%acc(3) = math%half
-  obj%acc(4) = math%one / dt**2
+  obj%acc(1) = -math%one / (beta1 * dt**2)
+  obj%acc(2) = -math%one / (beta1 * dt)
+  obj%acc(3) = math%one - math%half / beta1
+  obj%acc(4) = math%one / (beta1 * dt**2)
 
-  ! quadratic extrapolation of the displacement
+  ! displacement for A(n+1) = An
   obj%initialGuess(1) = math%one
   obj%initialGuess(2) = dt
   obj%initialGuess(3) = math%half * dt**2
@@ -867,21 +872,20 @@ END SUBROUTINE HouboltUFormCoefficients
 !                                                    HouboltAFormCoefficients
 !----------------------------------------------------------------------------
 
-! Houbolt, a-form. The unknown is sol = Ah of HouboltUFormCoefficients, so
-!   U(n+1) = Un + dt Vn + dt^2 sol / 2
-!   Vh = Vn + dt An / 12 + 11 dt sol / 12
-! and the balance gives
-!   [M + 11 dt C/12 + dt^2 K/2] sol
-!     = F(n+1) - C (Vn + dt An/12) - K (Un + dt Vn)
-! The next state of HouboltUFormCoefficients becomes
-!   V(n+1) = Vn + dt An / 4 + 3 dt sol / 4
-!   A(n+1) = (An + sol) / 2
+! Single-step Houbolt method, a-form. The equations and symbols are those
+! of HouboltUFormCoefficients. With sol = A(n+1) and the predictor
+!   U~ = Un + h Vn + h^2 (1/2 - b) An
+! the balance gives
+!   [2 b M + cnew gamma1 h C + b h^2 K] sol = F(n+1) + b M An
+!     - C (Vn + cnew g h An) - K U~
 
 SUBROUTINE HouboltAFormCoefficients(obj, dt)
   CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
   !! algorithm object
   REAL(DFP), INTENT(IN) :: dt
   !! time step size
+
+  REAL(DFP) :: beta1, gamma1, gamma0, cnew
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "HouboltAFormCoefficients()"
@@ -892,9 +896,14 @@ SUBROUTINE HouboltAFormCoefficients(obj, dt)
                           '[START] ')
 #endif
 
-  obj%tanmat(1) = math%one
-  obj%tanmat(2) = 11.0_DFP * dt / 12.0_DFP
-  obj%tanmat(3) = math%half * dt**2
+  beta1 = obj%beta
+  gamma1 = obj%gamma
+  gamma0 = math%half * (math%half - gamma1)
+  cnew = (math%one + beta1) / (math%two * beta1)
+
+  obj%tanmat(1) = math%two * beta1
+  obj%tanmat(2) = cnew * gamma1 * dt
+  obj%tanmat(3) = beta1 * dt**2
 
   obj%rhs_u1(1) = math%zero
   obj%rhs_u1(2) = math%zero
@@ -904,24 +913,24 @@ SUBROUTINE HouboltAFormCoefficients(obj, dt)
   obj%rhs_v1(2) = math%minus_one
   obj%rhs_v1(3) = -dt
 
-  obj%rhs_a1(1) = math%zero
-  obj%rhs_a1(2) = -dt / 12.0_DFP
-  obj%rhs_a1(3) = math%zero
+  obj%rhs_a1(1) = beta1
+  obj%rhs_a1(2) = -cnew * gamma0 * dt
+  obj%rhs_a1(3) = -dt**2 * (math%half - beta1)
 
   obj%dis(1) = math%one
   obj%dis(2) = dt
-  obj%dis(3) = math%zero
-  obj%dis(4) = math%half * dt**2
+  obj%dis(3) = dt**2 * (math%half - beta1)
+  obj%dis(4) = beta1 * dt**2
 
   obj%vel(1) = math%zero
   obj%vel(2) = math%one
-  obj%vel(3) = 0.25_DFP * dt
-  obj%vel(4) = 0.75_DFP * dt
+  obj%vel(3) = gamma0 * dt
+  obj%vel(4) = gamma1 * dt
 
   obj%acc(1) = math%zero
   obj%acc(2) = math%zero
-  obj%acc(3) = math%half
-  obj%acc(4) = math%half
+  obj%acc(3) = math%zero
+  obj%acc(4) = math%one
 
   obj%initialGuess(1) = math%zero
   obj%initialGuess(2) = math%zero
@@ -1097,6 +1106,7 @@ END PROCEDURE obj_GetForceTime
 MODULE PROCEDURE obj_HouboltMethod
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_HouboltMethod()"
+LOGICAL(LGT) :: isok
 #endif
 
 CHARACTER(1) :: aform, forceEvaluation
@@ -1115,6 +1125,15 @@ obj%FORM = aform
 obj%forceEvaluation = forceEvaluation
 
 obj%name = "HOUB"
+
+! gamma and beta multiply A(n+1) in the updates of V and U, as in Newmark
+obj%gamma = Input(default=1.5_DFP, option=gamma1)
+obj%beta = math%half * (math%half + obj%gamma)
+
+#ifdef DEBUG_VER
+isok = obj%gamma .GT. -math%half
+CALL AssertError1(isok, myName, "gamma1 must be greater than -1/2")
+#endif
 
 IF (PRESENT(FORM)) CALL obj%SetForm(FORM)
 

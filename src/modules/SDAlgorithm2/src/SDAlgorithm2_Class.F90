@@ -201,7 +201,7 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: CollocationMethod => obj_CollocationMethod
   !! Set the parameters of collocation method
   PROCEDURE, PUBLIC, PASS(obj) :: HouboltMethod => obj_HouboltMethod
-  !! Select Houbolt method
+  !! Set the parameters of single-step Houbolt method
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Compute the coefficients for a time step size
   PROCEDURE, PUBLIC, PASS(obj) :: IsInitiated => obj_IsInitiated
@@ -762,52 +762,69 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Select Houbolt method
+! summary: Set the parameters of single-step Houbolt method
 !
-! Selects the Houbolt method. It has no parameters.
+! Selects the single-step Houbolt method of Chung and Hulbert (1994) and
+! stores its parameter `gamma1`.
 !
-! The method writes the balance at `t(n+1)`. It takes the acceleration and
-! the velocity of the balance from backward differences of the last four
-! displacements, with `h = dt`:
+! Without damping, the displacements satisfy the recurrence of the
+! classical Houbolt method, which uses `U(n-1)` and `U(n-2)`. The
+! single-step method uses only `Un`, `Vn` and `An`. So the kernel uses the
+! coefficients as for the other methods, and the method starts from `U0`,
+! `V0` and `A0`. `A0` must satisfy the balance at `t = 0`.
 !
-! $$ A = (2 U_{n+1} - 5 U_n + 4 U_{n-1} - U_{n-2}) / h^2 $$
-! $$ V = (11 U_{n+1} - 18 U_n + 9 U_{n-1} - 2 U_{n-2}) / (6 h) $$
+! With `h = dt` and `beta1 = (1/2 + gamma1)/2`, one step is:
 !
-! The displacement is second order accurate. The method is unconditionally
-! stable and damps the high frequencies strongly.
+! $$ M A_{n+1} - \frac{1}{2} M A_n
+!    + \frac{1 + \beta_1}{(2 \beta_1)^2} C V_{n+1}
+!    + \frac{\beta_1 - 1}{(2 \beta_1)^2} C V_n
+!    + \frac{1}{2 \beta_1} K U_{n+1}
+!    = \frac{1}{2 \beta_1} F_{n+1} $$
+! $$ U_{n+1} = U_n + h V_n
+!    + h^2 ((1/2 - \beta_1) A_n + \beta_1 A_{n+1}) $$
+! $$ V_{n+1} = V_n
+!    + h (\frac{1}{2} (1/2 - \gamma_1) A_n + \gamma_1 A_{n+1}) $$
 !
-! The kernel does not store `U(n-1)` and `U(n-2)`. The state `Un`, `Vn`,
-! `An` holds the same information, because `Vn` and `An` are the first and
-! the second derivative at `tn` of the parabola through these
-! displacements:
+! The method is second order accurate in the displacement and
+! unconditionally stable. It removes the high frequencies in about one
+! step.
 !
-! - `U(n-1) = Un - h Vn + h^2 An / 2`
-! - `U(n-2) = Un - 2 h Vn + 2 h^2 An`
+! The parameter `gamma1` does not change the stability. It changes the
+! velocity and the acceleration:
 !
-! So the kernel uses the coefficients as for the other methods. The method
-! also starts by itself: `U0`, `V0` and `A0` define the two displacements
-! before `t = 0`.
+! - `gamma1 = 3/2` (default) gives the smallest error of the velocity,
+!   which is second order accurate. The method is then the same as
+!   `GeneralizedAlphaMethod` with `rhoInf = 0`. The velocity can overshoot
+!   in the first steps if `dt` is large.
+! - `gamma1 = 1/2` avoids the overshoot of the velocity. The velocity is
+!   then only first order accurate.
 !
 ! @note
-! `V(n+1)` of the state is second order accurate, but `A(n+1)` is only
-! first order accurate. They differ from `V` and `A` of the balance.
+! The stored `An` converges to the acceleration divided by `beta1`, with
+! first order. So it is the acceleration only for `gamma1 = 3/2`. For
+! `gamma1 = 1/2` it is two times the acceleration.
 ! @endnote
 !
 ! The routine first resets the object to its defaults, but it keeps the
-! form and the force evaluation option. In the a-form, `sol` is the
-! acceleration `A` of the balance. The coefficients are not computed here.
+! form and the force evaluation option. It stores `gamma1` in `gamma` and
+! `beta1` in `beta`. The coefficients are not computed here.
 !
 ! @note
 ! Call `Initiate(dt)` afterwards. Until then, `IsInitiated` returns
-! `.FALSE.`.
+! `.FALSE.`. In debug builds the routine checks `gamma1 > -1/2`.
 ! @endnote
 !
-! With `h = dt`, `Initiate(dt)` gives these tangent coefficients.
-! In the u-form, `tanmat = (2/h^2, 11/(6 h), 1)`.
-! In the a-form, `tanmat = (1, 11 h/12, h^2/2)`.
+! With the default `gamma1`, `Initiate(dt)` gives these tangent
+! coefficients. In the u-form, `tanmat = (2/h^2, 3/(2 h), 1)`.
+! In the a-form, `tanmat = (2, 3 h/2, h^2)`.
+!
+! Reference: J. Chung and G. M. Hulbert, A family of single-step Houbolt
+! time integration algorithms for structural dynamics, Comput. Methods
+! Appl. Mech. Engrg. 118 (1994) 1-11.
 !
 ! Changes:
-!   - 2026-12-17: Implemented and bound to the type; added FORM.
+!   - 2026-12-17: Implemented and bound to the type; added gamma1 and
+!     FORM.
 !
 ! Examples
 !
@@ -815,12 +832,15 @@ END INTERFACE
 ! - [test 3](|classes|SDAlgorithm2/examples/ImportFromToml_test_3.F90)
 !   import from toml
 !
-! See also: [[obj_Initiate]]
+! See also: [[obj_Initiate]], [[obj_GeneralizedAlphaMethod]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_HouboltMethod(obj, FORM)
+  MODULE SUBROUTINE obj_HouboltMethod(obj, gamma1, FORM)
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
+    REAL(DFP), OPTIONAL, INTENT(IN) :: gamma1
+    !! coefficient of `dt A(n+1)` in `V(n+1)`, `gamma1 > -1/2`,
+    !! default is 3/2
     CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
     !! `"U"` or `"A"`, only the first letter is used; default is the
     !! current form of `obj`, which is `"U"` for a new object
@@ -926,7 +946,7 @@ END INTERFACE
 ! - generalized-alpha ("GeneralizedAlpha"): `rhoInf`, `alphaM`, `alphaF`,
 !   `beta`, `gamma`
 ! - collocation ("Collocation"): `beta`, `gamma`, `theta`
-! - Houbolt ("Houbolt"): no parameters, so no sub table
+! - single-step Houbolt ("Houbolt"): `gamma1`
 !
 ! A missing parameter takes the default of the method routine.
 !
@@ -948,7 +968,7 @@ END INTERFACE
 !     user defined coefficient tables. An unknown `methodName` is an
 !     error in debug mode.
 !   - 2026-11-12: Added generalized-alpha method.
-!   - 2026-12-17: Added Houbolt method.
+!   - 2026-12-17: Added single-step Houbolt method.
 !
 ! Examples
 !
