@@ -4,7 +4,8 @@
 !
 ! The fixture h1_tet4_cube.msh.txt is a unit cube cut into six
 ! Tetrahedron4 elements. Some elements see a shared edge in the opposite
-! direction. For orders 1, 2 and 3 the test checks two things.
+! direction, and some list a shared face in another order. For orders 1
+! to 5 the test checks two things.
 !
 ! - Test 1: FixOrientOfNptrs puts the global DOF numbers of an element in
 !   the order of its local interpolation points. Each global DOF then
@@ -48,9 +49,9 @@ CLASS(AbstractMesh_), POINTER :: mesh
 CLASS(AbstractFE_), POINTER :: fe, geo
 REAL(DFP), ALLOCATABLE :: dofCoord(:, :), dofVal(:)
 LOGICAL, ALLOCATABLE :: isSet(:)
-REAL(DFP) :: xij(3, 4), points(3, 20), coord(3), s, uh, grad(3)
+REAL(DFP) :: xij(3, 4), points(3, 56), coord(3), s, uh, grad(3)
 INTEGER(I4B) :: p, iel, ii, q, k, tdof, ncon, nrow, ncol, ncoord, nv
-INTEGER(I4B) :: con(20), nptrs(20), nodes(4), unitno
+INTEGER(I4B) :: con(56), nptrs(56), nodes(4), unitno
 CHARACTER(:), ALLOCATABLE :: msg
 LOGICAL :: isok1, isok2
 
@@ -72,7 +73,7 @@ CALL geometry%Initiate(order=1_I4B, dom=dom, baseContinuity="H1", &
                        baseInterpolation="Lagrange", &
                        ipType=TypeInterpolationOpt%Equidistance)
 
-DO p = 1, 3
+DO p = 1, 5
   msg = "order "//ToString(p)//": "
   CALL obj%Initiate(order=p, dom=dom, baseContinuity="H1", &
                     baseInterpolation="Lagrange", &

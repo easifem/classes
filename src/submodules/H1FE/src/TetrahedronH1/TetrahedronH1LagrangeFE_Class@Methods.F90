@@ -391,6 +391,7 @@ SUBROUTINE FacetValue(obj, facetElemsd, xij, localFaceNumber, ans, tsize, &
 
   INTEGER(I4B) :: order, nsd, nips, nedge, tVertices, ii, jj, ip, &
                   faceCon(3, 4)
+  INTEGER(I4B), ALLOCATABLE :: perm(:)
   REAL(DFP) :: xf(3, 3), vertexVal(3)
   REAL(DFP), ALLOCATABLE :: edgeVal(:)
 
@@ -415,12 +416,6 @@ SUBROUTINE FacetValue(obj, facetElemsd, xij, localFaceNumber, ans, tsize, &
     tsize = 0
     RETURN
   END IF
-
-#ifdef DEBUG_VER
-  isok = order .LE. 3
-  CALL AssertError1(isok, myName, &
-                    "WIP: face DOFs are not reordered for order > 3")
-#endif
 
   faceCon = FacetConnectivity_Tetrahedron(baseInterpol="LAGRANGE", &
                                           baseContinuity="H1")
@@ -455,7 +450,21 @@ SUBROUTINE FacetValue(obj, facetElemsd, xij, localFaceNumber, ans, tsize, &
     elemsd=facetElemsd, func=funcValue, ans=ans, tsize=tsize, &
     massMat=massMat, ipiv=ipiv, skipVertices=math%yes, tVertices=tVertices)
 
-  DEALLOCATE (edgeVal)
+  ! The values follow the local face nodes; put them in global order
+  ALLOCATE (perm(tsize))
+  CALL obj%opt%TetrahedronH1LagFE_GetFacePermutation( &
+    localFaceNumber=localFaceNumber, ans=perm, tsize=jj)
+
+#ifdef DEBUG_VER
+  isok = jj .EQ. tsize
+  CALL AssertError1(isok, myName, &
+                    "The face has "//ToString(jj)//" interior nodes, "// &
+                    "but the projection gives "//ToString(tsize))
+#endif
+
+  ans(1:tsize) = ans(perm(1:tsize))
+
+  DEALLOCATE (edgeVal, perm)
 END SUBROUTINE FacetValue
 
 !----------------------------------------------------------------------------
