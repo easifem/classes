@@ -20,6 +20,7 @@ SUBMODULE(TetrahedronH1LagrangeFE_Class) Methods
 USE BaseType, ONLY: TypeElemNameOpt
 USE BaseType, ONLY: TypeFEVariableOpt
 USE Display_Method, ONLY: ToString
+USE TetrahedronInterpolationUtility, ONLY: GetTotalDOF_Tetrahedron
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -84,6 +85,51 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_TetrahedronH1LagrangeFEPointer2
 
 !----------------------------------------------------------------------------
+!                                                                    SetOrder
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetOrder
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetOrder()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: order0, tdof
+CHARACTER(*), PARAMETER :: baseContinuity = "H1"
+CHARACTER(*), PARAMETER :: baseInterpolation = "LAGR"
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = PRESENT(order) .OR. PRESENT(anisoOrder) .OR. PRESENT(cellOrder)
+CALL AssertError1(isok, myName, &
+                  "either order, cellOrder, or anisoOrder must be provided")
+#endif
+
+IF (PRESENT(order)) THEN
+  order0 = order
+ELSE IF (PRESENT(anisoOrder)) THEN
+  order0 = anisoOrder(1)
+ELSE IF (PRESENT(cellOrder)) THEN
+  order0 = cellOrder(1)
+END IF
+
+CALL obj%opt%SetIsotropicOrder(order=order0)
+tdof = GetTotalDOF_Tetrahedron(order=order0, &
+                               baseContinuity=baseContinuity, &
+                               baseInterpolation=baseInterpolation)
+CALL obj%opt%SetTotalDOF(tdof)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_SetOrder
+
+!----------------------------------------------------------------------------
 !                                                       GetLocalElemShapeData
 !----------------------------------------------------------------------------
 
@@ -97,10 +143,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
+CALL obj%opt%TetrahedronH1LagFE_GetLocalElemShapeData(elemsd=elemsd, &
+                                                     quad=quad)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -109,12 +153,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetLocalElemShapeData
 
 !----------------------------------------------------------------------------
-!                                                                    SetOrder
+!                                                  GetLocalFacetElemShapeData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_SetOrder
+MODULE PROCEDURE obj_GetLocalFacetElemShapeData
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_SetOrder()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetLocalFacetElemShapeData()"
 #endif
 
 #ifdef DEBUG_VER
@@ -122,19 +166,18 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
+CALL obj%opt%TetrahedronH1LagFE_GetLocalFacetElemShapeData( &
+  elemsd=elemsd, facetElemsd=facetElemsd, quad=quad, facetQuad=facetQuad, &
+  localFaceNumber=localFaceNumber)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_SetOrder
+END PROCEDURE obj_GetLocalFacetElemShapeData
 
 !----------------------------------------------------------------------------
-!                                                     GetGlobalElemShapeData
+!                                                      GetGlobalElemShapeData
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetGlobalElemShapeData
@@ -147,16 +190,38 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
+CALL obj%opt%TetrahedronH1LagFE_GetGlobalElemShapeData( &
+  elemsd=elemsd, xij=xij, geoelemsd=geoelemsd)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_GetGlobalElemShapeData
+
+!----------------------------------------------------------------------------
+!                                                 GetGlobalFacetElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetGlobalFacetElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalFacetElemShapeData()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%opt%TetrahedronH1LagFE_GetGlobalFacetElemShapeData( &
+  elemsd=elemsd, facetElemsd=facetElemsd, localFaceNumber=localFaceNumber, &
+  geoElemsd=geoElemsd, geoFacetElemsd=geoFacetElemsd, xij=xij)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetGlobalFacetElemShapeData
 
 !----------------------------------------------------------------------------
 !                                                              Include Error
