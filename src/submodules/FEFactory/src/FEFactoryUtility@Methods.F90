@@ -31,12 +31,8 @@ USE LineH1DGLagrangeFE_Class, ONLY: LineH1DGLagrangeFE_
 USE LineH1HierarchicalFE_Class, ONLY: LineH1HierarchicalFE_
 USE LineH1LagrangeFE_Class, ONLY: LineH1LagrangeFE_
 USE OneDimBasisOpt_Class, ONLY: TypeOneDimBasisOpt
-USE OneDimBasisOpt_Class, ONLY: TypeOneDimBasisOpt
-USE OneDimHierarchicalFE_Class, ONLY: OneDimHierarchicalFE_
 USE OneDimHierarchicalFE_Class, ONLY: OneDimHierarchicalFE_
 USE OneDimLagrangeFE_Class, ONLY: OneDimLagrangeFE_
-USE OneDimLagrangeFE_Class, ONLY: OneDimLagrangeFE_
-USE OneDimOrthogonalFE_Class, ONLY: OneDimOrthogonalFE_
 USE OneDimOrthogonalFE_Class, ONLY: OneDimOrthogonalFE_
 USE PrismH1DGHierarchicalFE_Class, ONLY: PrismH1DGHierarchicalFE_
 USE PrismH1DGLagrangeFE_Class, ONLY: PrismH1DGLagrangeFE_
@@ -338,8 +334,8 @@ FUNCTION FEFactoryTriangle(baseContinuity, baseInterpolation, isBrokenSpace) &
       ALLOCATE (TriangleH1HierarchicalFE_ :: ans)
     END IF
 
-#ifdef DEBUG_VER
   CASE DEFAULT
+#ifdef DEBUG_VER
     CALL AssertError1(math%no, myName, noCaseMsg//acase)
 #endif
   END SELECT
@@ -389,8 +385,8 @@ FUNCTION FEFactoryQuadrangle(baseContinuity, baseInterpolation, &
       ALLOCATE (QuadrangleH1HierarchicalFE_ :: ans)
     END IF
 
-#ifdef DEBUG_VER
   CASE DEFAULT
+#ifdef DEBUG_VER
     CALL AssertError1(math%no, myName, noCaseMsg//acase)
 #endif
   END SELECT
@@ -440,8 +436,8 @@ FUNCTION FEFactoryTetrahedron(baseContinuity, baseInterpolation, &
       ALLOCATE (TetrahedronH1HierarchicalFE_ :: ans)
     END IF
 
-#ifdef DEBUG_VER
   CASE DEFAULT
+#ifdef DEBUG_VER
     CALL AssertError1(math%no, myName, noCaseMsg//acase)
 #endif
   END SELECT
@@ -491,8 +487,8 @@ FUNCTION FEFactoryHexahedron(baseContinuity, baseInterpolation, &
       ALLOCATE (HexahedronH1HierarchicalFE_ :: ans)
     END IF
 
-#ifdef DEBUG_VER
   CASE DEFAULT
+#ifdef DEBUG_VER
     CALL AssertError1(math%no, myName, noCaseMsg//acase)
 #endif
   END SELECT
@@ -542,8 +538,8 @@ FUNCTION FEFactoryPrism(baseContinuity, baseInterpolation, isBrokenSpace) &
       ALLOCATE (PrismH1HierarchicalFE_ :: ans)
     END IF
 
-#ifdef DEBUG_VER
   CASE DEFAULT
+#ifdef DEBUG_VER
     CALL AssertError1(math%no, myName, noCaseMsg//acase)
 #endif
   END SELECT
