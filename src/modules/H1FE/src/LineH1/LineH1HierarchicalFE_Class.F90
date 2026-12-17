@@ -128,6 +128,58 @@ INTERFACE LineH1HierarchicalFEPointer
 END INTERFACE LineH1HierarchicalFEPointer
 
 !----------------------------------------------------------------------------
+!                                         LineH1HierarchicalFEPointer@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Allocate and initialize a finite element target
+!
+! Allocates a new scalar finite element and initializes it.
+!
+! The element has the topology `Line`, the continuity `"H1"` and the basis
+! family `"Hierarchical"`. The value `order` is the order of the cell. The
+! routine reads `quadratureOrder` as the accuracy order of the quadrature
+! rule. It reads the first entry of each quadrature array.
+!
+! The caller owns the pointer. Call its `DEALLOCATE` binding, then the
+! intrinsic `DEALLOCATE`, when done.
+!
+! Returns:
+!   ans : `TYPE(LineH1HierarchicalFE_), POINTER` - the new element
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Line/LineH1HierarchicalFE_Constructor_test_1.F90)
+!
+! See also: [[AbstractFE_]]
+
+INTERFACE LineH1HierarchicalFEPointer
+  MODULE FUNCTION obj_LineH1HierarchicalFEPointer2( &
+    order, nsd, cellOrient, quadratureType, quadratureOrder, &
+    quadratureAlpha, quadratureBeta, quadratureLambda) RESULT(ans)
+    INTEGER(I4B), INTENT(IN) :: order
+    !! polynomial degree of the cell
+    INTEGER(I4B), INTENT(IN) :: nsd
+    !! number of spatial dimensions
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
+    !! cell orientation flag; the routine reads the first entry
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
+    !! quadrature rule type
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder(:)
+    !! quadrature accuracy order
+    REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha(:)
+    !! Jacobi parameter `alpha` of the quadrature rule
+    REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta(:)
+    !! Jacobi parameter `beta` of the quadrature rule
+    REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda(:)
+    !! ultraspherical parameter `lambda` of the quadrature rule
+    TYPE(LineH1HierarchicalFE_), POINTER :: ans
+    !! pointer to the new, initialized element
+  END FUNCTION obj_LineH1HierarchicalFEPointer2
+END INTERFACE LineH1HierarchicalFEPointer
+
+!----------------------------------------------------------------------------
 !                                               GetLocalElemShapeData@Methods
 !----------------------------------------------------------------------------
 

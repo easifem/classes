@@ -57,6 +57,37 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_LineH1HierarchicalFEPointer1
 
 !----------------------------------------------------------------------------
+!                                               LineH1HierarchicalFEPointer
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_LineH1HierarchicalFEPointer2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_LineH1HierarchicalFEPointer2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ALLOCATE (ans)
+CALL ans%Initiate( &
+  elemType=TypeElemNameOpt%Line, nsd=nsd, baseContinuity="H1", &
+  baseInterpolation="Hierarchical", fetype=TypeFEVariableOpt%scalar, &
+  cellOrder=[order], cellOrient=cellOrient, tCell=1_I4B, &
+  quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
+  quadratureOrder=quadratureOrder, quadratureType=quadratureType, &
+  quadratureAlpha=quadratureAlpha, quadratureBeta=quadratureBeta, &
+  quadratureLambda=quadratureLambda)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+END PROCEDURE obj_LineH1HierarchicalFEPointer2
+
+!----------------------------------------------------------------------------
 !                                                                   SetOrder
 !----------------------------------------------------------------------------
 

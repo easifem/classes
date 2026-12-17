@@ -139,6 +139,66 @@ INTERFACE TriangleH1HierarchicalFEPointer
 END INTERFACE TriangleH1HierarchicalFEPointer
 
 !----------------------------------------------------------------------------
+!                                     TriangleH1HierarchicalFEPointer@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Allocates and initiates a `TriangleH1HierarchicalFE_` object
+!
+! Allocates a new scalar finite element and initiates it.
+!
+! The element has the topology `Triangle`, the continuity `"H1"` and the
+! basis family `"Hierarchical"`. The routine reads `quadratureOrder` as
+! the accuracy order of the quadrature rule. It reads the first entry of
+! each quadrature array.
+!
+! If `cellOrder`, `faceOrder`, `cellOrient` or `faceOrient` has one entry,
+! that entry serves the whole cell or all facets.
+!
+! The caller owns the object. When finished, call its `DEALLOCATE`
+! binding to reset it. Then free it with the intrinsic `DEALLOCATE`.
+!
+! Returns:
+!   ans : `TYPE(TriangleH1HierarchicalFE_), POINTER` - new object
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Triangle/TriangleH1HierarchicalFE_Constructor_test_1.F90)
+!
+! See also: [[AbstractFE_]]
+
+INTERFACE TriangleH1HierarchicalFEPointer
+  MODULE FUNCTION obj_TriangleH1HierarchicalFEPointer2( &
+    cellOrder, faceOrder, nsd, cellOrient, faceOrient, quadratureType, &
+    quadratureOrder, quadratureAlpha, quadratureBeta, quadratureLambda) &
+    RESULT(ans)
+    INTEGER(I4B), INTENT(IN) :: cellOrder(:)
+    !! Cell polynomial degrees.
+    INTEGER(I4B), INTENT(IN) :: faceOrder(:, :)
+    !! Facet polynomial degrees, three rows and one column per facet.
+    INTEGER(I4B), INTENT(IN) :: nsd
+    !! Number of spatial dimensions.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
+    !! Cell orientation flags.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
+    !! Facet orientation flags, three rows and one column per facet.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
+    !! Quadrature rule type.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder(:)
+    !! Quadrature accuracy order.
+    REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha(:)
+    !! Jacobi parameter `alpha` of the quadrature rule.
+    REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta(:)
+    !! Jacobi parameter `beta` of the quadrature rule.
+    REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda(:)
+    !! Ultraspherical parameter `lambda` of the quadrature rule.
+    TYPE(TriangleH1HierarchicalFE_), POINTER :: ans
+    !! Allocated and initiated finite element target.
+  END FUNCTION obj_TriangleH1HierarchicalFEPointer2
+END INTERFACE TriangleH1HierarchicalFEPointer
+
+!----------------------------------------------------------------------------
 !                                           GetLocalElemShapeData@GetMethods
 !----------------------------------------------------------------------------
 

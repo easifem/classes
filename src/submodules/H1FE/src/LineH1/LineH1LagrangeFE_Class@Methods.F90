@@ -58,6 +58,38 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_LineH1LagrangeFEPointer1
 
 !----------------------------------------------------------------------------
+!                                                     LineH1LagrangeFEPointer
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_LineH1LagrangeFEPointer2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_LineH1LagrangeFEPointer2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ALLOCATE (ans)
+CALL ans%Initiate( &
+  elemType=TypeElemNameOpt%Line, nsd=nsd, baseContinuity="H1", &
+  baseInterpolation="Lagrange", fetype=TypeFEVariableOpt%scalar, &
+  ipType=ipType, basisType=basisType, alpha=alpha, beta=beta, &
+  lambda=lambda, order=order, cellOrient=cellOrient, tCell=1_I4B, &
+  quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
+  quadratureOrder=quadratureOrder, quadratureType=quadratureType, &
+  quadratureAlpha=quadratureAlpha, quadratureBeta=quadratureBeta, &
+  quadratureLambda=quadratureLambda)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+END PROCEDURE obj_LineH1LagrangeFEPointer2
+
+!----------------------------------------------------------------------------
 !                                                       GetLocalElemShapeData
 !----------------------------------------------------------------------------
 

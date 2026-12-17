@@ -59,6 +59,38 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_TriangleH1HierarchicalFEPointer1
 
 !----------------------------------------------------------------------------
+!                                            TriangleH1HierarchicalFEPointer
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_TriangleH1HierarchicalFEPointer2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_TriangleH1HierarchicalFEPointer2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ALLOCATE (ans)
+CALL ans%Initiate( &
+  elemType=TypeElemNameOpt%Triangle, nsd=nsd, baseContinuity="H1", &
+  baseInterpolation="Hierarchical", fetype=TypeFEVariableOpt%scalar, &
+  cellOrder=cellOrder, faceOrder=faceOrder, cellOrient=cellOrient, &
+  tCell=3_I4B, faceOrient=faceOrient, tFace=3_I4B, &
+  quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
+  quadratureOrder=quadratureOrder, quadratureType=quadratureType, &
+  quadratureAlpha=quadratureAlpha, quadratureBeta=quadratureBeta, &
+  quadratureLambda=quadratureLambda)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+END PROCEDURE obj_TriangleH1HierarchicalFEPointer2
+
+!----------------------------------------------------------------------------
 !                                                                    SetOrder
 !----------------------------------------------------------------------------
 
