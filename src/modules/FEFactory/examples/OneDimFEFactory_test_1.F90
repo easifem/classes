@@ -19,8 +19,7 @@ CALL e%SetQuietMode(math%yes)
 BLOCK
   CLASS(AbstractOneDimFE_), POINTER :: fe
   LOGICAL :: isok
-  fe => OneDimFEFactory(baseContinuity="H1", &
-                        baseInterpolation="LagrangeInterpolation")
+  fe => OneDimFEFactory(baseInterpolation="LagrangeInterpolation")
   isok = .FALSE.
   SELECT TYPE (fe)
   TYPE IS (OneDimLagrangeFE_)
@@ -34,7 +33,7 @@ END BLOCK
 BLOCK
   CLASS(AbstractOneDimFE_), POINTER :: fe
   LOGICAL :: isok
-  fe => OneDimFEFactory(baseContinuity="H1", baseInterpolation="hierarchy")
+  fe => OneDimFEFactory(baseInterpolation="hierarchy")
   isok = .FALSE.
   SELECT TYPE (fe)
   TYPE IS (OneDimHierarchicalFE_)
@@ -48,8 +47,7 @@ END BLOCK
 BLOCK
   CLASS(AbstractOneDimFE_), POINTER :: fe
   LOGICAL :: isok
-  fe => OneDimFEFactory(baseContinuity="H1", &
-                        baseInterpolation="Orthogonal")
+  fe => OneDimFEFactory(baseInterpolation="Orthogonal")
   isok = .FALSE.
   SELECT TYPE (fe)
   TYPE IS (OneDimOrthogonalFE_)

@@ -593,12 +593,12 @@ FUNCTION FEFactoryPyramid(baseContinuity, baseInterpolation, isBrokenSpace) &
 END FUNCTION FEFactoryPyramid
 
 !----------------------------------------------------------------------------
-!                                                              FEFactoryLine
+!                                                            OneDimFEFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE OneDimFEFactory1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "FEFactoryLine()"
+CHARACTER(*), PARAMETER :: myName = "OneDimFEFactory1()"
 #endif
 CHARACTER(4) :: acase
 
@@ -642,8 +642,8 @@ MODULE PROCEDURE OneDimFEFactory2
 CHARACTER(*), PARAMETER :: myName = "OneDimFEFactory2()"
 #endif
 
-TYPE(String) :: baseInterpolation, baseContinuity
-CHARACTER(4) :: baseInterpolation0, baseContinuity0
+TYPE(String) :: baseInterpolation
+CHARACTER(4) :: baseInterpolation0
 LOGICAL(LGT) :: isFound
 INTEGER(I4B) :: STAT, origin
 
@@ -657,26 +657,15 @@ CALL e%RaiseDebug(modName//'::'//myName//' - '// &
                   'Reading baseInterpolation...')
 #endif
 
-!Read baseInterpolation and baseContinuity from table
+! Read baseInterpolation from table
 baseInterpolation0 = TypeOneDimBasisOpt%GetBaseInterpolation()
-baseContinuity0 = TypeOneDimBasisOpt%GetBaseContinuity()
 
 CALL GetValue( &
   table=table, key="baseInterpolation", VALUE=baseInterpolation, &
   default_value=baseInterpolation0, origin=origin, STAT=STAT, &
   isFound=isFound)
 
-#ifdef DEBUG_VER
-CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                  'Reading baseContinuity...')
-#endif
-
-CALL GetValue( &
-  table=table, key="baseContinuity", VALUE=baseContinuity, &
-  default_value=baseContinuity0, origin=origin, STAT=STAT, isFound=isFound)
-
-ans => OneDimFEFactory1(baseContinuity=baseContinuity%chars(), &
-                        baseInterpolation=baseInterpolation%chars())
+ans => OneDimFEFactory1(baseInterpolation=baseInterpolation%chars())
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

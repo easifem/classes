@@ -142,7 +142,8 @@ END INTERFACE FEFactory
 ! deallocate the pointer.
 !
 ! @note
-! `baseContinuity` and `isBrokenSpace` are not used to choose the type.
+! One-dimensional elements have no discontinuous (DG) version. Give the
+! base continuity to the `Initiate` method of the new element.
 ! @endnote
 !
 ! @warning
@@ -151,6 +152,11 @@ END INTERFACE FEFactory
 ! Debug builds raise an error; release builds do not.
 ! @endwarning
 !
+! Changes:
+!
+! - 2026-12-17: removed the unused arguments `baseContinuity` and
+!   `isBrokenSpace`.
+!
 ! Examples
 !
 ! - [test 1](|classes|FEFactory/examples/OneDimFEFactory_test_1.F90)
@@ -158,18 +164,12 @@ END INTERFACE FEFactory
 ! See also: [[FEFactoryUtility:OneDimFEFactory2]]
 
 INTERFACE OneDimFEFactory
-  MODULE FUNCTION OneDimFEFactory1(baseContinuity, baseInterpolation, &
-                                   isBrokenSpace) &
-    RESULT(ans)
-    CHARACTER(*), INTENT(IN) :: baseContinuity
-    !! base continuity, for example `"H1"`; not used to choose the type
+  MODULE FUNCTION OneDimFEFactory1(baseInterpolation) RESULT(ans)
     CHARACTER(*), INTENT(IN) :: baseInterpolation
     !! base interpolation, at least four letters:
     !! `"LAGR"`, `"HIER"` (or `"HEIR"`) or `"ORTH"`
     CLASS(AbstractOneDimFE_), POINTER :: ans
     !! new finite element, not initiated
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isBrokenSpace
-    !! not used
   END FUNCTION OneDimFEFactory1
 END INTERFACE OneDimFEFactory
 
@@ -181,16 +181,23 @@ END INTERFACE OneDimFEFactory
 ! date: 2026-12-13
 ! summary: Creates a one-dimensional finite element from a TOML table.
 !
-! Reads `baseContinuity` and `baseInterpolation` from `table`. Then it
-! allocates a new one-dimensional finite element and returns a pointer
-! to it.
+! Reads `baseInterpolation` from `table`. Then it allocates a new
+! one-dimensional finite element and returns a pointer to it.
 !
-! A key that is missing from `table` takes its default value from
-! `TypeOneDimBasisOpt`. These are `"H1"` for `baseContinuity` and
-! `"LAGR"` for `baseInterpolation`.
+! If the key is missing from `table`, the routine uses the default value
+! from `TypeOneDimBasisOpt`, which is `"LAGR"`.
 !
 ! The choice of the type follows [[FEFactoryUtility:OneDimFEFactory1]].
 ! The object is not initiated. The caller must deallocate the pointer.
+!
+! @note
+! The routine does not read `baseContinuity`. The `ImportFromToml` method
+! of the new element reads it.
+! @endnote
+!
+! Changes:
+!
+! - 2026-12-17: the routine no longer reads `baseContinuity`.
 !
 ! Examples
 !
@@ -201,7 +208,7 @@ END INTERFACE OneDimFEFactory
 INTERFACE OneDimFEFactory
   MODULE FUNCTION OneDimFEFactory2(table) RESULT(ans)
     TYPE(toml_table), INTENT(INOUT) :: table
-    !! TOML table with the keys `baseContinuity` and `baseInterpolation`
+    !! TOML table with the key `baseInterpolation`
     CLASS(AbstractOneDimFE_), POINTER :: ans
     !! new finite element, not initiated
   END FUNCTION OneDimFEFactory2

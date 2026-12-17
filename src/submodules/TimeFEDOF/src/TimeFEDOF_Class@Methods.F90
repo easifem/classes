@@ -58,8 +58,7 @@ END IF
 
 obj%baseContinuity = UpperCase(baseContinuity(1:2))
 
-obj%fe => OneDimFEFactory(baseContinuity=obj%baseContinuity, &
-                          baseInterpolation=obj%baseInterpolation)
+obj%fe => OneDimFEFactory(baseInterpolation=obj%baseInterpolation)
 
 #ifdef DEBUG_VER
 isok = ASSOCIATED(obj%fe)

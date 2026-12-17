@@ -260,7 +260,7 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
   TYPE(ElemShapeData_) :: linearElemsd, subsetElemsd
   TYPE(QuadraturePoint_) :: quad, subsetQuad
   CLASS(AbstractOneDimFE_), POINTER :: subfe
-  CHARACTER(:), ALLOCATABLE :: ipType, baseType
+  CHARACTER(:), ALLOCATABLE :: baseInterpolation
 
   nrow = obj%nrow
   ncol = elemsd%nips
@@ -284,9 +284,8 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
 
   obj%bt(1:nrow, 1:ncol) = math%zero
 
-  baseType = fe%GetBaseContinuity()
-  ipType = fe%GetBaseInterpolation()
-  subfe => OneDimFEFactory(baseType, ipType)
+  baseInterpolation = fe%GetBaseInterpolation()
+  subfe => OneDimFEFactory(baseInterpolation=baseInterpolation)
 
   CALL subfe%Copy(fe)
   CALL subfe%GetParam(quadratureOrder=quadOrder)

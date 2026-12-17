@@ -94,8 +94,7 @@ obj%isInit = math%yes
 obj%scaleForQuadOrder = Input(option=scaleForQuadOrder, default=math%two_i)
 
 ! make fe
-obj%fe => OneDimFEFactory(baseInterpolation=baseInterpolation, &
-                          baseContinuity=baseContinuity)
+obj%fe => OneDimFEFactory(baseInterpolation=baseInterpolation)
 
 CALL obj%fe%Initiate( &
   baseContinuity=baseContinuity, baseInterpolation=baseInterpolation, &
