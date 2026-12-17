@@ -59,7 +59,7 @@ PUBLIC :: PyramidH1DGLagrangeFEPointer
 TYPE, EXTENDS(PyramidH1LagrangeFE_) :: PyramidH1DGLagrangeFE_
 
 CONTAINS
-  ! Deferred methods from TriangleH1DGFE_
+  ! Methods overriding those of AbstractFE_
   !@Methods
   PROCEDURE, PUBLIC, PASS(obj) :: FixOrientOfNptrs => obj_FixOrientOfNptrs
   PROCEDURE, PUBLIC, PASS(obj) :: SetOrientation => obj_SetOrientation

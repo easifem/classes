@@ -62,7 +62,7 @@ PUBLIC :: TriangleH1DGHierarchicalFEPointer
 !
 TYPE, EXTENDS(TriangleH1HierarchicalFE_) :: TriangleH1DGHierarchicalFE_
 CONTAINS
-  ! Deferred methods from TriangleH1DGFE_
+  ! Methods overriding those of TriangleH1FE_
   !@Methods
   PROCEDURE, PUBLIC, PASS(obj) :: FixOrientOfNptrs => obj_FixOrientOfNptrs
   !! Does nothing; DG needs no reordering of the connectivity.

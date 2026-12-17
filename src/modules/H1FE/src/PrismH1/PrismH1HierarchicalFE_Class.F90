@@ -43,8 +43,6 @@ PUBLIC :: PrismH1HierarchicalFEPointer
 
 PUBLIC :: FiniteElementDeallocate
 
-CHARACTER(*), PARAMETER :: modName = "PrismH1HierarchicalFE_Class"
-
 !----------------------------------------------------------------------------
 !                                                PrismH1HierarchicalFE_
 !----------------------------------------------------------------------------
@@ -191,15 +189,11 @@ END INTERFACE PrismH1HierarchicalFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Deallocate a vector of elements (not implemented)
+! summary: Reset and deallocate a vector of elements
 !
-! This overload is meant to reset every element of `obj` and then
-! deallocate the vector.
-!
-! @warning
-! The interface is declared, but no submodule implements it. A call
-! fails at link time.
-! @endwarning
+! This overload of `FiniteElementDeallocate` resets each element of `obj`
+! and then deallocates the vector. If `obj` is not allocated, nothing
+! happens.
 !
 ! Examples
 !
@@ -209,7 +203,7 @@ END INTERFACE PrismH1HierarchicalFEPointer
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Vector(obj)
-    TYPE(PrismH1HierarchicalFE_), ALLOCATABLE :: obj(:)
+    TYPE(PrismH1HierarchicalFE_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! Vector of elements to reset and deallocate.
   END SUBROUTINE Deallocate_Vector
 END INTERFACE FiniteElementDeallocate
@@ -220,15 +214,16 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-09-09
-! summary: Deallocate a vector of element pointers (not implemented)
+! summary: Deallocate a vector of pointer wrappers
 !
-! This overload is meant to deallocate a vector of pointer wrappers.
-! It does not free the targets of the pointers.
+! This overload of `FiniteElementDeallocate` resets the target of each
+! associated pointer and nullifies the pointer. Then it deallocates the
+! vector. If `obj` is not allocated, nothing happens.
 !
-! @warning
-! The interface is declared, but no submodule implements it. A call
-! fails at link time.
-! @endwarning
+! @note
+! The routine does not free the targets. Use the intrinsic `DEALLOCATE`
+! on them if you own them.
+! @endnote
 !
 ! Examples
 !
@@ -238,7 +233,8 @@ END INTERFACE FiniteElementDeallocate
 
 INTERFACE FiniteElementDeallocate
   MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
-    TYPE(PrismH1HierarchicalFEPointer_), ALLOCATABLE :: obj(:)
+    TYPE(PrismH1HierarchicalFEPointer_), ALLOCATABLE, &
+      INTENT(INOUT) :: obj(:)
     !! Vector of pointer wrappers to deallocate. The targets stay allocated.
   END SUBROUTINE Deallocate_Ptr_Vector
 END INTERFACE FiniteElementDeallocate

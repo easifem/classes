@@ -26,13 +26,12 @@ USE Display_Method, ONLY: ToString
 USE InputUtility, ONLY: Input
 USE LineInterpolationUtility, ONLY: GetTotalDOF_Line
 USE LineInterpolationUtility, ONLY: InterpolationPoint_Line_
-USE QuadrangleInterpolationUtility, ONLY: GetTotalDOF_Quadrangle
 USE QuadrangleInterpolationUtility, ONLY: InterpolationPoint_Quadrangle_
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
-                           "QuadrangleH1LagragngeFE_Class@Methods.F90"
+                           "QuadrangleH1LagrangeFE_Class@Methods.F90"
 #endif
 CONTAINS
 
@@ -58,6 +57,39 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 END PROCEDURE obj_QuadrangleH1LagrangeFEPointer1
+
+!----------------------------------------------------------------------------
+!                                              QuadrangleH1LagrangeFEPointer
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_QuadrangleH1LagrangeFEPointer2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_QuadrangleH1LagrangeFEPointer2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ALLOCATE (ans)
+CALL ans%Initiate( &
+  elemType=TypeElemNameOpt%Quadrangle, nsd=nsd, baseContinuity="H1", &
+  baseInterpolation="Lagrange", fetype=TypeFEVariableOpt%scalar, &
+  ipType=ipType, basisType=basisType, alpha=alpha, beta=beta, &
+  lambda=lambda, order=order, cellOrient=cellOrient, tCell=3_I4B, &
+  faceOrient=faceOrient, tFace=4_I4B, &
+  quadratureIsHomogeneous=quadratureIsHomogeneous, &
+  quadratureIsOrder=.TRUE., quadratureOrder=quadratureOrder, &
+  quadratureType=quadratureType, quadratureAlpha=quadratureAlpha, &
+  quadratureBeta=quadratureBeta, quadratureLambda=quadratureLambda)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+END PROCEDURE obj_QuadrangleH1LagrangeFEPointer2
 
 !----------------------------------------------------------------------------
 !                                                       GetLocalElemShapeData
@@ -114,10 +146,10 @@ END PROCEDURE obj_GetLocalFacetElemShapeData
 MODULE PROCEDURE obj_SetOrder
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetOrder()"
+LOGICAL(LGT) :: isok
 #endif
 
-LOGICAL(LGT) :: isok
-INTEGER(I4B) :: order0, tdof
+INTEGER(I4B) :: p, q
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -125,25 +157,28 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-isok = PRESENT(order) .OR. PRESENT(anisoOrder)
+isok = PRESENT(order) .OR. PRESENT(anisoOrder) .OR. PRESENT(cellOrder)
 CALL AssertError1(isok, myName, &
-                  "either order or anisoOrder must be provided")
+                  "order, anisoOrder, or cellOrder must be provided")
 #endif
 
-isok = PRESENT(order)
-
-IF (isok) THEN
-  order0 = order
+IF (PRESENT(order)) THEN
+  p = order
+  q = order
+ELSE IF (PRESENT(anisoOrder)) THEN
+  p = anisoOrder(1)
+  q = anisoOrder(MIN(2, SIZE(anisoOrder)))
 ELSE
-  order0 = anisoOrder(1)
+  p = cellOrder(1)
+  q = cellOrder(MIN(2, SIZE(cellOrder)))
 END IF
 
-CALL obj%opt%SetIsotropicOrder(order=order0)
-
-tdof = GetTotalDOF_Quadrangle(order=order0, baseContinuity="H1", &
-                              baseInterpolation="Lagrange")
-
-CALL obj%opt%SetTotalDOF(tdof)
+! Both setters also update the total number of DOFs
+IF (p .EQ. q) THEN
+  CALL obj%opt%SetIsotropicOrder(order=p)
+ELSE
+  CALL obj%opt%SetAnisotropicOrder(anisoOrder=[p, q])
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

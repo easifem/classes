@@ -558,7 +558,7 @@ END INTERFACE
 !
 ! The function can return a scalar or a vector. For a vector, the routine
 ! projects the component `icompo`. The default is component 1. A vector
-! function may return at most 10 values.
+! function can have any number of components.
 !
 ! If `onlyFaceBubble` is false, the routine returns the coefficients of
 ! all basis functions of the edge. This includes the two vertex
@@ -575,9 +575,14 @@ END INTERFACE
 ! coordinates that the element does not use to zero.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-17: A vector function can have more than 10 components.
+!
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_FacetFunction_test_1.F90)
+! - [test 2](|classes|H1FE/examples/Quadrangle/GetFacetDOFValueFromSTFunc_test_1.F90)
+!   vector function with 12 components
 !
 ! See also: [[QuadrangleH1FE_:GetFacetDOFValueFromConstant]],
 ! [[QuadrangleH1FE_:GetSTFacetDOFValueFromSTFunc]]
@@ -646,13 +651,12 @@ END INTERFACE
 ! 4. It projects the rest onto the products of the interior space and
 !    time functions.
 !
-! If `onlyFaceBubble` is true, the routine subtracts the vertex parts
-! before it projects. The active rows are then `3:nns` and the active
-! columns are `1:nnt`. Here `nns` is the number of space functions
-! and `nnt` is the number of time functions.
-!
-! If `onlyFaceBubble` is false, the active rows are `1:nns`. The active
-! columns are `1:nnt`.
+! The routine always subtracts the vertex parts before it projects.
+! `onlyFaceBubble` selects the active rows and leaves `ans` unchanged.
+! If it is true, the active rows are `3:nns`. If it is false, they are
+! `1:nns`. The active columns are `1:nnt` in both cases. Here `nns` is
+! the number of space functions and `nnt` is the number of time
+! functions.
 !
 ! `func` must return one value and take four arguments, `(x, y, z, t)`.
 !
@@ -662,6 +666,8 @@ END INTERFACE
 !   - 2026-12-08: The vertex-vertex terms were subtracted twice
 !     before the interior projection. Fixed, see
 !     easifem/classes#716.
+!   - 2026-12-17: The interior coefficients are now correct when
+!     `onlyFaceBubble` is false.
 !
 ! Examples
 !
@@ -744,23 +750,26 @@ END INTERFACE
 ! The routine finds the coefficients like
 ! [[QuadrangleH1FE_:GetSTFacetDOFValueFromSTFunc]], with the function 1.
 !
-! If `onlyFaceBubble` is true, the routine subtracts the vertex parts
-! before it projects. The active rows are then `3:nns` and the active
-! columns are `1:nnt`. Here `nns` is the number of space functions
-! and `nnt` is the number of time functions.
-!
-! If `onlyFaceBubble` is false, the active rows are `1:nns`. The active
-! columns are `1:nnt`.
+! The routine always subtracts the vertex parts before it projects.
+! `onlyFaceBubble` selects the active rows and leaves `ans` unchanged.
+! If it is true, the active rows are `3:nns`. If it is false, they are
+! `1:nns`. The active columns are `1:nnt` in both cases. Here `nns` is
+! the number of space functions and `nnt` is the number of time
+! functions.
 !
 ! Changes:
 !   - 2026-12-08: The vertex-vertex terms were subtracted twice
 !     before the interior projection. Fixed, see
 !     easifem/classes#716.
+!   - 2026-12-17: The interior coefficients are now correct when
+!     `onlyFaceBubble` is false.
 !
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Quadrangle/QuadrangleH1LagrangeFE_SpaceTimeFacet_test_1.F90)
 !   active row and column ranges
+! - [test 2](|classes|H1FE/examples/Quadrangle/GetSTFacetDOFValueFromConstant_test_1.F90)
+!   all coefficients are 1 for both values of `onlyFaceBubble`
 !
 ! See also: [[QuadrangleH1FE_:GetSTFacetDOFValueFromSTFunc]],
 ! [[QuadrangleH1FE_:GetFacetDOFValueFromConstant]]

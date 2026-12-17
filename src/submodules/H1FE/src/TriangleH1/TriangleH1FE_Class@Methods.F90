@@ -226,7 +226,7 @@ END IF
 
 alpha0 = math%zero
 beta0 = math%zero
-lambda0 = math%zero
+lambda0 = math%half
 IF (PRESENT(alpha)) alpha0 = alpha(1)
 IF (PRESENT(beta)) beta0 = beta(1)
 IF (PRESENT(lambda)) lambda0 = lambda(1)
@@ -281,11 +281,12 @@ CHARACTER(*), PARAMETER :: myName = &
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B), PARAMETER :: tVertices = 2, temp_ans_size = 10
+INTEGER(I4B), PARAMETER :: tVertices = 2
 INTEGER(I4B) :: tArgs, ii, nips, nns, nsd, faceCon(tVertices, 3), &
                 returnType, icompo0, tReturns
 REAL(DFP) :: args(4), scale, vertexVal(tVertices), xijLine(3, tVertices), &
-             vertexInterpol, temp_ans(temp_ans_size)
+             vertexInterpol
+REAL(DFP), ALLOCATABLE :: temp_ans(:)
 LOGICAL(LGT) :: onlyFaceBubble0
 
 #ifdef DEBUG_VER
@@ -300,6 +301,8 @@ nsd = facetElemsd%nsd
 tArgs = func%GetNumArgs()
 scale = math%zero
 vertexVal = math%zero
+args(1:3) = math%zero
+args(4) = times
 
 returnType = func%GetReturnType()
 tReturns = func%GetNumReturns()
@@ -326,7 +329,6 @@ CASE (TypeFEVariableOpt%scalar)
     scale = 1.0_DFP
   END IF
 
-  args = times
   DO ii = 1, nips
     args(1:nsd) = facetElemsd%coord(1:nsd, ii)
     CALL func%Get(args=args, val=funcValue(ii))
@@ -344,9 +346,11 @@ CASE (TypeFEVariableOpt%vector)
 #ifdef DEBUG_VER
   isok = tReturns .GE. icompo0
   CALL AssertError1(isok, myName, &
-                    "WIP: the user function must return " &
-                    //ToString(icompo0)//" values")
+                    "The user function must return at least "// &
+                    ToString(icompo0)//" values")
 #endif
+
+  ALLOCATE (temp_ans(tReturns))
 
   IF (onlyFaceBubble0) THEN
     faceCon = FacetConnectivity_Triangle()
@@ -361,7 +365,6 @@ CASE (TypeFEVariableOpt%vector)
     scale = 1.0_DFP
   END IF
 
-  args = times
   DO ii = 1, nips
     args(1:nsd) = facetElemsd%coord(1:nsd, ii)
     CALL func%Get_(args=args, val=temp_ans, tsize=tReturns)
@@ -374,6 +377,11 @@ CASE (TypeFEVariableOpt%vector)
   END DO
 
 CASE DEFAULT
+
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    "The user function must return a scalar or a vector")
+#endif
 
 END SELECT
 
@@ -452,8 +460,7 @@ INTEGER(I4B) :: tReturns, tArgs
 INTEGER(I4B), PARAMETER :: tSpaceVertices = 2, tTimeVertices = 2
 INTEGER(I4B) :: ii, jj, kk, nips, nns, nsd, faceCon(tSpaceVertices, 3), &
                 ips, ipt, nipt, in_nns, in_nnt, tsize, nnt
-REAL(DFP) :: args(4), scale, xijLine(3, tSpaceVertices), vertexInterpol, &
-             areal
+REAL(DFP) :: args(4), xijLine(3, tSpaceVertices), vertexInterpol, areal
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -477,7 +484,6 @@ nrowEnd = nns
 ncolStart = 1
 ncolEnd = nnt
 nsd = obj%opt%GetNSD()
-scale = 0.0_DFP
 args = 0.0_DFP
 
 #ifdef DEBUG_VER
@@ -504,8 +510,8 @@ DO jj = 1, tTimeVertices
   END DO
 END DO
 
-scale = math%zero
-IF (onlyFaceBubble) scale = math%one
+! The vertex part is always subtracted, because the projections below skip
+! the vertex functions. onlyFaceBubble only selects the active rows.
 
 ! (jj = 1) : Making Col 1 by projecting at bottom space-time slab, tn
 ! this projection is on line space elements
@@ -519,7 +525,7 @@ DO jj = 1, tTimeVertices
     CALL func%Get(args=args, val=funcValue(ips, 1))
     vertexInterpol = DOT_PRODUCT(facetElemsd%N(1:tSpaceVertices, ips), &
                                  ans(1:tSpaceVertices, jj))
-    funcValue(ips, 1) = funcValue(ips, 1) - scale * vertexInterpol
+    funcValue(ips, 1) = funcValue(ips, 1) - vertexInterpol
   END DO
 
   CALL GetL2ProjectionDOFValueFromQuadrature( &
@@ -544,7 +550,7 @@ DO jj = 1, tSpaceVertices
     vertexInterpol = DOT_PRODUCT(timeElemsd%N(1:tTimeVertices, ipt), &
                                  ans(jj, 1:tTimeVertices))
 
-    funcValue(ipt, 1) = funcValue(ipt, 1) - scale * vertexInterpol
+    funcValue(ipt, 1) = funcValue(ipt, 1) - vertexInterpol
   END DO
 
   CALL GetL2ProjectionDOFValueFromQuadrature( &
@@ -591,7 +597,7 @@ DO ipt = 1, nipt
       END DO
     END DO
 
-    funcValue(ips, ipt) = funcValue(ips, ipt) - scale * vertexInterpol
+    funcValue(ips, ipt) = funcValue(ips, ipt) - vertexInterpol
 
   END DO
 END DO
@@ -637,7 +643,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetSTFacetDOFValueFromConstant()"
 INTEGER(I4B), PARAMETER :: tSpaceVertices = 2, tTimeVertices = 2
 INTEGER(I4B) :: ii, jj, kk, nips, nns, nsd, faceCon(tSpaceVertices, 3), &
                 ips, ipt, nipt, in_nns, in_nnt, tsize, nnt
-REAL(DFP) :: scale, xijLine(3, tSpaceVertices), vertexInterpol, areal
+REAL(DFP) :: xijLine(3, tSpaceVertices), vertexInterpol, areal
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -667,10 +673,10 @@ xijLine(1:nsd, 1:tSpaceVertices) = xij(1:nsd, &
                                                localFaceNumber))
 
 ! Now we form space-time vertex values of func
-ans(1:tTimeVertices, 1:tSpaceVertices) = math%one
+ans(1:tSpaceVertices, 1:tTimeVertices) = math%one
 
-scale = math%zero
-IF (onlyFaceBubble) scale = math%one
+! The vertex part is always subtracted, because the projections below skip
+! the vertex functions. onlyFaceBubble only selects the active rows.
 
 ! (jj = 1) : Making Col 1 by projecting at bottom space-time slab, tn
 ! this projection is on line space elements
@@ -683,7 +689,7 @@ DO jj = 1, tTimeVertices
     funcValue(ips, 1) = math%one
     vertexInterpol = DOT_PRODUCT(facetElemsd%N(1:tSpaceVertices, ips), &
                                  ans(1:tSpaceVertices, jj))
-    funcValue(ips, 1) = funcValue(ips, 1) - scale * vertexInterpol
+    funcValue(ips, 1) = funcValue(ips, 1) - vertexInterpol
   END DO
 
   CALL GetL2ProjectionDOFValueFromQuadrature( &
@@ -705,7 +711,7 @@ DO jj = 1, tSpaceVertices
     funcValue(ipt, 1) = math%one
     vertexInterpol = DOT_PRODUCT(timeElemsd%N(1:tTimeVertices, ipt), &
                                  ans(jj, 1:tTimeVertices))
-    funcValue(ipt, 1) = funcValue(ipt, 1) - scale * vertexInterpol
+    funcValue(ipt, 1) = funcValue(ipt, 1) - vertexInterpol
   END DO
 
   CALL GetL2ProjectionDOFValueFromQuadrature( &
@@ -750,7 +756,7 @@ DO ipt = 1, nipt
       END DO
     END DO
 
-    funcValue(ips, ipt) = funcValue(ips, ipt) - scale * vertexInterpol
+    funcValue(ips, ipt) = funcValue(ips, ipt) - vertexInterpol
 
   END DO
 END DO

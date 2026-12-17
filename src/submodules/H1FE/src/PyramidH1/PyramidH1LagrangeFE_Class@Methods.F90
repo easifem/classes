@@ -20,10 +20,15 @@ SUBMODULE(PyramidH1LagrangeFE_Class) Methods
 USE Display_Method, ONLY: ToString
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "PyramidH1LagrangeFE_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                     PyramidH1LagrangeFEPointer
+!                                                 PyramidH1LagrangeFEPointer
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_PyramidH1LagrangeFEPointer1
@@ -46,7 +51,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_PyramidH1LagrangeFEPointer1
 
 !----------------------------------------------------------------------------
-!                                                     PyramidH1LagrangeFEPointer
+!                                                 PyramidH1LagrangeFEPointer
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_PyramidH1LagrangeFEPointer2
@@ -70,6 +75,32 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 END PROCEDURE obj_PyramidH1LagrangeFEPointer2
+
+!----------------------------------------------------------------------------
+!                                                                 Deallocate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Deallocate_Vector
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Deallocate_Vector()"
+#endif
+
+#include "../../../include/deallocate_vector.F90"
+
+END PROCEDURE Deallocate_Vector
+
+!----------------------------------------------------------------------------
+!                                                                 Deallocate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Deallocate_Ptr_Vector
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Deallocate_Ptr_Vector()"
+#endif
+
+#include "../../../include/deallocate_vector_ptr.F90"
+
+END PROCEDURE Deallocate_Ptr_Vector
 
 !----------------------------------------------------------------------------
 !                                                       GetLocalElemShapeData

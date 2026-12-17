@@ -9,9 +9,11 @@
 ! linear in x.
 ! Test 1: with onlyFaceBubble false, the facet DOFs reproduce u at the
 ! facet quadrature points.
-! Test 2: with onlyFaceBubble true, the routine subtracts the vertex
-! interpolant of u. The vertex values are u at t = 2, so the rest is
-! zero and both bubble DOFs are zero.
+! Test 2: with onlyFaceBubble true, the routine returns the two interior
+! DOFs. The vertex DOFs are u at t = 2, which is 2 at x = 0 and 3 at
+! x = 1. Together, the vertex and interior DOFs reproduce u. The
+! interior DOFs are not zero, because the vertex functions of the cubic
+! Lagrange basis are cubic.
 
 PROGRAM main
 USE BaseType, ONLY: ElemShapeData_
@@ -100,17 +102,28 @@ BLOCK
   CALL OK(err .LT. tol, "all DOFs: u = t + x reproduced on face 1")
 END BLOCK
 
-! Test 2: bubble DOFs of a function linear on the facet are zero
+! Test 2: the vertex values and the bubble DOFs reproduce u = t + x
 BLOCK
-  ans = 1.0_DFP
+  INTEGER(I4B) :: ips
+  REAL(DFP) :: err, want, got, dof(4)
+
+  ans = 0.0_DFP
   CALL obj%GetFacetDOFValue(elemsd=shapes(1), facetElemsd=facets(1), &
                             xij=xij, times=time, localFaceNumber=1_I4B, &
                             func=func, ans=ans, tsize=tsize, &
                             massMat=massMat, ipiv=ipiv, &
                             funcValue=samples, onlyFaceBubble=.TRUE.)
   CALL OK(tsize .EQ. 2_I4B, "bubble DOFs: tsize = 2")
-  CALL OK(ALL(ABS(ans(1:tsize)) .LT. tol), &
-          "bubble DOFs: zero for u = t + x at t = 2")
+
+  dof(1:2) = [time, time + 1.0_DFP]
+  dof(3:4) = ans(1:2)
+  err = 0.0_DFP
+  DO ips = 1, facets(1)%nips
+    want = time + facets(1)%coord(1, ips)
+    got = DOT_PRODUCT(facets(1)%N(1:4, ips), dof)
+    err = MAX(err, ABS(got - want))
+  END DO
+  CALL OK(err .LT. tol, "bubble DOFs: u = t + x reproduced with vertices")
 END BLOCK
 
 CALL func%DEALLOCATE()

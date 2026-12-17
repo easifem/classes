@@ -20,9 +20,9 @@
 SUBMODULE(OneDimLagrangeFE_Class) Methods
 USE BaseType, ONLY: TypeFeVariableOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE Projection_Method, ONLY: GetL2ProjectionDOFValueFromQuadrature
 USE Display_Method, ONLY: Display
-! USE InputUtility, ONLY: Input
+USE InputUtility, ONLY: Input
+USE Projection_Method, ONLY: GetL2ProjectionDOFValueFromQuadrature
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -162,13 +162,16 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromConstant()"
 #endif
 
 INTEGER(I4B) :: ii
+LOGICAL(LGT) :: onlyFaceBubble0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-IF (onlyFaceBubble) THEN
+onlyFaceBubble0 = Input(option=onlyFaceBubble, default=math%no)
+
+IF (onlyFaceBubble0) THEN
   tsize = MAX(elemsd%nns - 2, 0)
   DO ii = 1, tsize
     ans(ii) = math%one
@@ -195,8 +198,9 @@ MODULE PROCEDURE obj_GetTimeDOFValueFromSTFunction
 CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromSTFunction()"
 #endif
 
+INTEGER(I4B), PARAMETER :: maxArgs = 4
 INTEGER(I4B) :: ii, targs, tSpaceArgs
-REAL(DFP) :: args(4), xi
+REAL(DFP) :: args(maxArgs), xi
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -205,6 +209,17 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 targs = func%GetNumArgs()
 tSpaceArgs = MAX(targs - 1, math%zero_i)
+
+#ifdef DEBUG_VER
+CALL AssertError3(math%one_i, targs, myName, &
+                  "func needs at least one argument, the time. "// &
+                  "a=1, b=number of arguments")
+CALL AssertError3(targs, maxArgs, myName, &
+                  "func has too many arguments. "// &
+                  "a=number of arguments, b=maximum")
+CALL AssertError3(tSpaceArgs, SIZE(x), myName, &
+                  "x is too small. a=number of space arguments, b=SIZE(x)")
+#endif
 
 args = math%zero
 args(1:tSpaceArgs) = x(1:tSpaceArgs)
@@ -243,13 +258,16 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetDOFValueFromConstant()"
 #endif
 
 INTEGER(I4B) :: ii
+LOGICAL(LGT) :: onlyFaceBubble0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-IF (onlyFaceBubble) THEN
+onlyFaceBubble0 = Input(option=onlyFaceBubble, default=math%no)
+
+IF (onlyFaceBubble0) THEN
   tsize = MAX(elemsd%nns - 2, 0)
   DO ii = 1, tsize
     ans(ii) = math%one
@@ -273,7 +291,7 @@ END PROCEDURE obj_GetDOFValueFromConstant
 
 MODULE PROCEDURE obj_GetDOFValueFromSpaceFunction
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromSpaceFunction()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetDOFValueFromSpaceFunction()"
 #endif
 
 INTEGER(I4B) :: ii
@@ -314,7 +332,7 @@ END PROCEDURE obj_GetDOFValueFromSpaceFunction
 
 MODULE PROCEDURE obj_GetDOFValueFromTimeFunction
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTimeDOFValueFromTimeFunction()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetDOFValueFromTimeFunction()"
 #endif
 
 INTEGER(I4B) :: ii

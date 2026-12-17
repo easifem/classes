@@ -17,6 +17,8 @@
 !
 
 SUBMODULE(TetrahedronH1LagrangeFE_Class) Methods
+USE BaseType, ONLY: TypeElemNameOpt
+USE BaseType, ONLY: TypeFEVariableOpt
 USE Display_Method, ONLY: ToString
 IMPLICIT NONE
 
@@ -48,6 +50,38 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 END PROCEDURE obj_TetrahedronH1LagrangeFEPointer1
+
+!----------------------------------------------------------------------------
+!                                            TetrahedronH1LagrangeFEPointer
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_TetrahedronH1LagrangeFEPointer2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_TetrahedronH1LagrangeFEPointer2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ALLOCATE (ans)
+CALL ans%Initiate( &
+  elemType=TypeElemNameOpt%Tetrahedron, nsd=nsd, baseContinuity="H1", &
+  baseInterpolation="Lagrange", fetype=TypeFEVariableOpt%scalar, &
+  ipType=ipType, basisType=basisType, alpha=alpha, beta=beta, &
+  lambda=lambda, order=order, cellOrient=cellOrient, tCell=3_I4B, &
+  quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
+  quadratureOrder=quadratureOrder, quadratureType=quadratureType, &
+  quadratureAlpha=quadratureAlpha, quadratureBeta=quadratureBeta, &
+  quadratureLambda=quadratureLambda)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+END PROCEDURE obj_TetrahedronH1LagrangeFEPointer2
 
 !----------------------------------------------------------------------------
 !                                                       GetLocalElemShapeData

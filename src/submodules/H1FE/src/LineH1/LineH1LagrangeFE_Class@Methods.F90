@@ -58,6 +58,38 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_LineH1LagrangeFEPointer1
 
 !----------------------------------------------------------------------------
+!                                                     LineH1LagrangeFEPointer
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_LineH1LagrangeFEPointer2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_LineH1LagrangeFEPointer2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ALLOCATE (ans)
+CALL ans%Initiate( &
+  elemType=TypeElemNameOpt%Line, nsd=nsd, baseContinuity="H1", &
+  baseInterpolation="Lagrange", fetype=TypeFEVariableOpt%scalar, &
+  ipType=ipType, basisType=basisType, alpha=alpha, beta=beta, &
+  lambda=lambda, order=order, cellOrient=cellOrient, tCell=1_I4B, &
+  quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
+  quadratureOrder=quadratureOrder, quadratureType=quadratureType, &
+  quadratureAlpha=quadratureAlpha, quadratureBeta=quadratureBeta, &
+  quadratureLambda=quadratureLambda)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+END PROCEDURE obj_LineH1LagrangeFEPointer2
+
+!----------------------------------------------------------------------------
 !                                                       GetLocalElemShapeData
 !----------------------------------------------------------------------------
 
@@ -80,6 +112,30 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetLocalElemShapeData
 
 !----------------------------------------------------------------------------
+!                                                 GetLocalFacetElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetLocalFacetElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetLocalFacetElemShapeData()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%opt%LineH1LagFE_GetLocalFacetElemShapeData( &
+  elemsd=elemsd, facetElemsd=facetElemsd, quad=quad, facetQuad=facetQuad, &
+  localFaceNumber=localFaceNumber)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetLocalFacetElemShapeData
+
+!----------------------------------------------------------------------------
 !                                                                   SetOrder
 !----------------------------------------------------------------------------
 
@@ -97,9 +153,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-isok = PRESENT(order) .OR. PRESENT(anisoOrder)
+isok = PRESENT(order) .OR. PRESENT(anisoOrder) .OR. PRESENT(cellOrder)
 CALL AssertError1(isok, myName, &
-                  "At least one of 'order' or 'anisoOrder' must be provided.")
+                  "At least one of order, anisoOrder, or "// &
+                  "cellOrder must be provided.")
 #endif
 
 isok = PRESENT(order)
@@ -107,6 +164,9 @@ IF (isok) order0 = order
 
 isok = PRESENT(anisoOrder)
 IF (isok) order0 = anisoOrder(1)
+
+isok = PRESENT(cellOrder)
+IF (isok) order0 = cellOrder(1)
 
 CALL obj%opt%SetIsotropicOrder(order=order0)
 

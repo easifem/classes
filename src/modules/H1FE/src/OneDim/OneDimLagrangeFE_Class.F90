@@ -351,10 +351,8 @@ END INTERFACE FiniteElementDeallocate
 ! gives `MAX(elemsd%nns - 2, 0)` values. Otherwise it returns
 ! `elemsd%nns` values. `tsize` is the number of values written to `ans`.
 !
-! @note
-! Pass `onlyFaceBubble` explicitly. The routine reads it without
-! checking whether it is present.
-! @endnote
+! Changes:
+!   - 2026-12-17: `onlyFaceBubble` is false when you leave it out.
 !
 ! Examples
 !
@@ -383,7 +381,7 @@ INTERFACE
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
     !! Not used.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
-    !! If true, return only the interior DOFs. Pass it explicitly.
+    !! If true, return the interior DOFs alone. Default is false.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
     !! Not used.
   END SUBROUTINE obj_GetTimeDOFValueFromConstant
@@ -403,7 +401,12 @@ END INTERFACE
 !
 ! The function `func` has `n` arguments. The last one is time. The first
 ! `n - 1` are space coordinates. The routine reads them from
-! `x(1:n - 1)`. It supports at most four arguments.
+! `x(1:n - 1)`.
+!
+! @note
+! `n` must be between 1 and 4, and `x` must have at least `n - 1` entries.
+! Only debug builds check this.
+! @endnote
 !
 ! An interpolation point with reference coordinate `xi` in `[-1, 1]` has
 ! the time `(1 - xi) / 2 * times(1) + (1 + xi) / 2 * times(2)`.
@@ -411,6 +414,10 @@ END INTERFACE
 ! If `onlyFaceBubble` is true, it skips the two end point DOFs. It then
 ! returns `MAX(elemsd%nns - 2, 0)` values. Otherwise it returns
 ! `elemsd%nns` values. `tsize` is the number of values written to `ans`.
+!
+! Changes:
+!   - 2026-12-17: Debug builds check the number of arguments of `func` and
+!     the size of `x`.
 !
 ! Examples
 !
@@ -466,10 +473,8 @@ END INTERFACE
 ! gives `MAX(elemsd%nns - 2, 0)` values. Otherwise it returns
 ! `elemsd%nns` values. `tsize` is the number of values written to `ans`.
 !
-! @note
-! Pass `onlyFaceBubble` explicitly. The routine reads it without
-! checking whether it is present.
-! @endnote
+! Changes:
+!   - 2026-12-17: `onlyFaceBubble` is false when you leave it out.
 !
 ! Examples
 !
@@ -498,7 +503,7 @@ INTERFACE
     REAL(DFP), INTENT(INOUT) :: funcValue(:)
     !! Not used.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
-    !! If true, return only the interior DOFs. Pass it explicitly.
+    !! If true, return the interior DOFs alone. Default is false.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: icompo
     !! Not used.
   END SUBROUTINE obj_GetDOFValueFromConstant

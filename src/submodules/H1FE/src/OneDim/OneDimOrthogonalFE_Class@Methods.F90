@@ -63,7 +63,7 @@ END PROCEDURE obj_OneDimOrthogonalFEPointer1
 
 MODULE PROCEDURE obj_OneDimOrthogonalFEPointer2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "OneDimOrthogonalFEPointer2()"
+CHARACTER(*), PARAMETER :: myName = "obj_OneDimOrthogonalFEPointer2()"
 #endif
 
 #ifdef DEBUG_VER

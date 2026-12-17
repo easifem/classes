@@ -23,12 +23,12 @@ IMPLICIT NONE
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
-                           "PrismH1DGHierarachicalFE_Class@Methods.F90"
+                           "PrismH1DGHierarchicalFE_Class@Methods.F90"
 #endif
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                      PrismH1DGHierarachicalFEPointer
+!                                      PrismH1DGHierarchicalFEPointer
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_PrismH1DGHierarchicalFEPointer1

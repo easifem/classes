@@ -53,9 +53,8 @@ PUBLIC :: TriangleH1FEPointer_
 ! values of degrees of freedom on edges.
 !
 ! @note
-! The type is a base class. Use a concrete type, such as
-! `TriangleH1LagrangeFE_` or `TriangleH1HierarchicalFE_`, to evaluate
-! shape functions.
+! This type is abstract. Use a concrete extension, such as
+! `TriangleH1LagrangeFE_` or `TriangleH1HierarchicalFE_`.
 ! @endnote
 !
 ! Examples
@@ -65,7 +64,7 @@ PUBLIC :: TriangleH1FEPointer_
 ! - [test 3](|classes|H1FE/examples/Triangle/GetInterpolationPoints_test_1.F90)
 !
 ! See also: [[AbstractFE_]]
-TYPE, EXTENDS(AbstractFE_) :: TriangleH1FE_
+TYPE, ABSTRACT, EXTENDS(AbstractFE_) :: TriangleH1FE_
 CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetQuadraturePoints => &
     obj_GetQuadraturePoints
@@ -348,7 +347,8 @@ END INTERFACE
 ! Otherwise the points are stored in the first `nrow` rows and the
 ! first `ncol` columns of `ans`. Each column is one point.
 !
-! `alpha`, `beta` and `lambda` default to 0 when absent.
+! `alpha` and `beta` default to 0. `lambda` defaults to 0.5, which is the
+! Legendre case.
 !
 ! @note
 ! `ans` must be large enough. Use `GetTotalInterpolationPoints` to get
@@ -357,11 +357,15 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-10-30: Return the centroid for a constant element.
+!   - 2026-12-17: The default of `lambda` is 0.5, as for the quadrangle.
+!     It was 0.
 !
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Triangle/GetInterpolationPoints_test_1.F90)
 ! - [test 2](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_Interpolation_test_1.F90)
+! - [test 3](|classes|H1FE/examples/Triangle/GetInterpolationPoints_test_2.F90)
+!   default `lambda`
 !
 ! See also: [[TriangleH1FE_:GetTotalInterpolationPoints]]
 
@@ -445,9 +449,9 @@ END INTERFACE
 ! Computes the DOF coefficients of the constant function one on one
 ! facet of the triangle, by an L2 projection.
 !
-! If `onlyFaceBubble` is true, the routine first subtracts the linear
-! interpolant of the two end points. It then returns only the interior
-! coefficients, so the end points get no coefficient.
+! If `onlyFaceBubble` is true, the routine first subtracts the part of
+! the function that the two vertex functions carry. It then returns only
+! the interior coefficients, so the end points get no coefficient.
 !
 ! If `onlyFaceBubble` is false, `ans` holds the coefficients of all
 ! facet basis functions.
@@ -494,55 +498,6 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                   GetFacetDOFValueFromUserFunction@Methods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2023-09-05
-! summary: Reserved interface, not implemented
-!
-! This interface has no implementation and no type-bound binding.
-! Do not call it.
-!
-! To project a user function on a facet, call the `GetFacetDOFValue`
-! generic with the argument `times`. It selects
-! `obj_GetFacetDOFValueFromSTFunc`.
-!
-! See also: [[AbstractFE_:GetFacetDOFValue]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_GetFacetDOFValueFromUserFunction( &
-    obj, elemsd, facetElemsd, xij, localFaceNumber, func, ans, tsize, &
-    massMat, ipiv, funcValue, onlyFaceBubble)
-    CLASS(TriangleH1FE_), INTENT(INOUT) :: obj
-    !! Finite element object of the declared class.
-    TYPE(ElemShapeData_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
-    TYPE(ElemShapeData_), INTENT(INOUT) :: facetElemsd
-    !! Facet shape data at the corresponding facet quadrature points.
-    REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry-node coordinates; coordinate directions are rows.
-    INTEGER(I4B), INTENT(IN) :: localFaceNumber
-    !! One-based local face number.
-    TYPE(UserFunction_), INTENT(INOUT) :: func
-    !! Scalar or vector user function as supported by this overload.
-    REAL(DFP), INTENT(INOUT) :: ans(:)
-    !! DOF coefficient buffer; active entries or ranges are returned
-    !! separately.
-    INTEGER(I4B), INTENT(OUT) :: tsize
-    !! Number of coefficients written to ans.
-    REAL(DFP), INTENT(INOUT) :: massMat(:, :)
-    !! Caller-owned mass-matrix workspace for projection-based overloads.
-    INTEGER(I4B), INTENT(INOUT) :: ipiv(:)
-    !! Pivot workspace for projection-based overloads.
-    REAL(DFP), INTENT(INOUT) :: funcValue(:)
-    !! Caller-owned sample workspace; size must fit the active quadrature.
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: onlyFaceBubble
-    !! If true, return only interior spatial DOFs; see method description.
-  END SUBROUTINE obj_GetFacetDOFValueFromUserFunction
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                    GetFacetDOFValue@Methods
 !----------------------------------------------------------------------------
 
@@ -576,6 +531,8 @@ END INTERFACE
 !   - 2026-12-08: The vertex-vertex terms were subtracted twice
 !     before the interior projection. Fixed, see
 !     easifem/classes#716.
+!   - 2026-12-17: The interior coefficients are now correct when
+!     `onlyFaceBubble` is false.
 !
 ! Examples
 !
@@ -583,6 +540,8 @@ END INTERFACE
 !   active row and column ranges
 ! - [test 2](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_SpaceTimeFacet_test_2.F90)
 !   a function in the discrete space is reproduced
+! - [test 3](|classes|H1FE/examples/Triangle/GetSTFacetDOFValueFromSTFunc_test_1.F90)
+!   `onlyFaceBubble` is false; all rows and columns are active
 !
 ! See also: [[AbstractFE_]]
 
@@ -666,11 +625,15 @@ END INTERFACE
 !   - 2026-12-08: The vertex-vertex terms were subtracted twice
 !     before the interior projection. Fixed, see
 !     easifem/classes#716.
+!   - 2026-12-17: The interior coefficients are now correct when
+!     `onlyFaceBubble` is false.
 !
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_SpaceTimeFacet_test_1.F90)
 !   active row and column ranges
+! - [test 2](|classes|H1FE/examples/Triangle/GetSTFacetDOFValueFromConstant_test_1.F90)
+!   all coefficients are 1 for both values of `onlyFaceBubble`
 !
 ! See also: [[AbstractFE_]]
 
@@ -781,24 +744,31 @@ END INTERFACE
 ! function at the time `times`.
 !
 ! The function can return a scalar or a vector. For a vector, the
-! routine uses the component `icompo`. The default is 1.
+! routine uses the component `icompo`. The default is 1. A vector
+! function can have any number of components.
 !
-! If `onlyFaceBubble` is true, the routine first subtracts the linear
-! interpolant of the two end points. It then returns only the interior
-! coefficients, so the end points get no coefficient.
+! The routine calls the function with the arguments `(x, y, z, t)`. It
+! sets the coordinates that the element does not use to zero.
+!
+! If `onlyFaceBubble` is true, the routine first subtracts the part of
+! the function that the two vertex functions carry. It then returns only
+! the interior coefficients, so the end points get no coefficient.
 !
 ! If `onlyFaceBubble` is false, `ans` holds the coefficients of all
 ! facet basis functions.
 !
-! @note
-! A vector function can return at most 10 values.
-! @endnote
+! Changes:
+!   - 2026-12-17: The vertex values now use the time `times`. The unused
+!     z coordinate is zero.
+!   - 2026-12-17: A vector function can have more than 10 components.
 !
 ! Examples
 !
 ! - [test 1](|classes|H1FE/examples/Triangle/GetFacetDOFValueFromSTFunc_test_1.F90)
 !   function at a nonzero time
-! - [test 2](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_FacetFunction_test_1.F90)
+! - [test 2](|classes|H1FE/examples/Triangle/GetFacetDOFValueFromSTFunc_test_2.F90)
+!   vector function with 12 components
+! - [test 3](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_FacetFunction_test_1.F90)
 !   constant function on a cubic facet
 !
 ! See also: [[AbstractFE_]]

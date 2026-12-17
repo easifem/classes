@@ -133,6 +133,71 @@ INTERFACE TriangleH1LagrangeFEPointer
 END INTERFACE TriangleH1LagrangeFEPointer
 
 !----------------------------------------------------------------------------
+!                                        TriangleH1LagrangeFEPointer@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Allocates and initiates a `TriangleH1LagrangeFE_` object
+!
+! Allocates a new scalar finite element and initiates it.
+!
+! The element has the topology `Triangle`, the continuity `"H1"` and the
+! basis family `"Lagrange"`. The routine reads `quadratureOrder` as the
+! accuracy order of the quadrature rule. It reads the first entry of each
+! quadrature array.
+!
+! The caller owns the object. When finished, call its `DEALLOCATE`
+! binding to reset it. Then free it with the intrinsic `DEALLOCATE`.
+!
+! Returns:
+!   ans : `TYPE(TriangleH1LagrangeFE_), POINTER` - new object
+!
+! Examples
+!
+! - [test 1](|classes|H1FE/examples/Triangle/TriangleH1LagrangeFE_Constructor_test_1.F90)
+!
+! See also: [[AbstractFE_]]
+
+INTERFACE TriangleH1LagrangeFEPointer
+  MODULE FUNCTION obj_TriangleH1LagrangeFEPointer2( &
+    order, nsd, ipType, basisType, alpha, beta, lambda, cellOrient, &
+    faceOrient, quadratureType, quadratureOrder, quadratureAlpha, &
+    quadratureBeta, quadratureLambda) RESULT(ans)
+    INTEGER(I4B), INTENT(IN) :: order
+    !! Polynomial degree of the element.
+    INTEGER(I4B), INTENT(IN) :: nsd
+    !! Number of spatial dimensions.
+    INTEGER(I4B), INTENT(IN) :: ipType
+    !! Interpolation point type.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: basisType(:)
+    !! Polynomial basis types.
+    REAL(DFP), OPTIONAL, INTENT(IN) :: alpha(:)
+    !! Jacobi parameter `alpha` of the basis.
+    REAL(DFP), OPTIONAL, INTENT(IN) :: beta(:)
+    !! Jacobi parameter `beta` of the basis.
+    REAL(DFP), OPTIONAL, INTENT(IN) :: lambda(:)
+    !! Ultraspherical parameter `lambda` of the basis.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrient(:)
+    !! Cell orientation flags.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrient(:, :)
+    !! Facet orientation flags, three rows and one column per facet.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
+    !! Quadrature rule type.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder(:)
+    !! Quadrature accuracy order.
+    REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha(:)
+    !! Jacobi parameter `alpha` of the quadrature rule.
+    REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta(:)
+    !! Jacobi parameter `beta` of the quadrature rule.
+    REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda(:)
+    !! Ultraspherical parameter `lambda` of the quadrature rule.
+    TYPE(TriangleH1LagrangeFE_), POINTER :: ans
+    !! Allocated and initiated finite element target.
+  END FUNCTION obj_TriangleH1LagrangeFEPointer2
+END INTERFACE TriangleH1LagrangeFEPointer
+
+!----------------------------------------------------------------------------
 !                                              GetLocalElemShapeData@Methods
 !----------------------------------------------------------------------------
 

@@ -20,10 +20,16 @@ SUBMODULE(HexahedronH1LagrangeFE_Class) Methods
 USE Display_Method, ONLY: ToString
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "HexahedronH1LagrangeFE_Class@Methods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                     HexahedronH1LagrangeFEPointer
+!                                              HexahedronH1LagrangeFEPointer
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_HexahedronH1LagrangeFEPointer1
@@ -46,7 +52,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_HexahedronH1LagrangeFEPointer1
 
 !----------------------------------------------------------------------------
-!                                                     HexahedronH1LagrangeFEPointer
+!                                              HexahedronH1LagrangeFEPointer
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_HexahedronH1LagrangeFEPointer2
@@ -70,6 +76,32 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 END PROCEDURE obj_HexahedronH1LagrangeFEPointer2
+
+!----------------------------------------------------------------------------
+!                                                                 Deallocate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Deallocate_Vector
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Deallocate_Vector()"
+#endif
+
+#include "../../../include/deallocate_vector.F90"
+
+END PROCEDURE Deallocate_Vector
+
+!----------------------------------------------------------------------------
+!                                                                 Deallocate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Deallocate_Ptr_Vector
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Deallocate_Ptr_Vector()"
+#endif
+
+#include "../../../include/deallocate_vector_ptr.F90"
+
+END PROCEDURE Deallocate_Ptr_Vector
 
 !----------------------------------------------------------------------------
 !                                                       GetLocalElemShapeData
