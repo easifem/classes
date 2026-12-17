@@ -233,7 +233,8 @@ CHARACTER(*), PARAMETER :: myName = &
                            "TetrahedronH1LagFE_GetGlobalElemShapeData()"
 #endif
 
-INTEGER(I4B) :: nns, nips, nsd, xidim, n1, n2, order, iedge
+INTEGER(I4B) :: nns, nips, nsd, xidim, n1, n2, order, iedge, iface, nIn
+INTEGER(I4B), ALLOCATABLE :: perm(:)
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -251,8 +252,7 @@ CALL Elemsd_Set(obj=elemsd, val=xij(1:nsd, 1:nns), &
                 dNdXi=geoelemsd%dNdXi(1:nns, 1:xidim, 1:nips))
 
 order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
-isok = (nns .NE. elemsd%nns) .AND. (order .GT. 2_I4B) &
-       .AND. obj%isEdgeOrient
+isok = (nns .NE. elemsd%nns) .AND. (order .GT. 2_I4B)
 
 IF (.NOT. isok) THEN
 #ifdef DEBUG_VER
@@ -262,26 +262,40 @@ IF (.NOT. isok) THEN
   RETURN
 END IF
 
-#ifdef DEBUG_VER
-isok = (order .LE. 3_I4B) .OR. (.NOT. obj%isFaceOrient)
-CALL AssertError1(isok, myName, &
-                  "WIP: face functions are not reordered for order > 3")
-#endif
-
 ! Each edge has order-1 interior functions after the four vertex
 ! functions. The edges are 1-2, 1-3, 1-4, 2-3, 2-4 and 3-4.
-n2 = 4
-DO iedge = 1, 6
-  n1 = n2 + 1
-  n2 = n2 + order - 1
-  IF (obj%edgeOrient(iedge) .EQ. -1_I4B) THEN
-    CALL Reverse(ans=elemsd%N, r1=n1, r2=n2, c1=1, c2=elemsd%nips, dim=1)
-    CALL Reverse(ans=elemsd%dNdXi, r1=n1, r2=n2, c1=1, c2=elemsd%xidim, &
-                 d1=1, d2=elemsd%nips, dim=1)
-    CALL Reverse(ans=elemsd%dNdXt, r1=n1, r2=n2, c1=1, c2=elemsd%nsd, &
-                 d1=1, d2=elemsd%nips, dim=1)
-  END IF
-END DO
+IF (obj%isEdgeOrient) THEN
+  n2 = 4
+  DO iedge = 1, 6
+    n1 = n2 + 1
+    n2 = n2 + order - 1
+    IF (obj%edgeOrient(iedge) .EQ. -1_I4B) THEN
+      CALL Reverse(ans=elemsd%N, r1=n1, r2=n2, c1=1, c2=elemsd%nips, dim=1)
+      CALL Reverse(ans=elemsd%dNdXi, r1=n1, r2=n2, c1=1, &
+                   c2=elemsd%xidim, d1=1, d2=elemsd%nips, dim=1)
+      CALL Reverse(ans=elemsd%dNdXt, r1=n1, r2=n2, c1=1, c2=elemsd%nsd, &
+                   d1=1, d2=elemsd%nips, dim=1)
+    END IF
+  END DO
+END IF
+
+! The interior functions of each face follow its global DOFs
+IF (obj%isFaceOrient .AND. (order .GT. 3_I4B)) THEN
+  ALLOCATE (perm((order - 1) * (order - 2) / 2))
+  n2 = 4 + 6 * (order - 1)
+  DO iface = 1, 4
+    CALL obj%TetrahedronH1LagFE_GetFacePermutation( &
+      localFaceNumber=iface, ans=perm, tsize=nIn)
+    n1 = n2
+    n2 = n2 + nIn
+    elemsd%N(n1 + 1:n2, 1:nips) = elemsd%N(n1 + perm(1:nIn), 1:nips)
+    elemsd%dNdXi(n1 + 1:n2, 1:xidim, 1:nips) = &
+      elemsd%dNdXi(n1 + perm(1:nIn), 1:xidim, 1:nips)
+    elemsd%dNdXt(n1 + 1:n2, 1:nsd, 1:nips) = &
+      elemsd%dNdXt(n1 + perm(1:nIn), 1:nsd, 1:nips)
+  END DO
+  DEALLOCATE (perm)
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -428,6 +442,105 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE TetrahedronH1LagFE_GetEdgeElemShapeData
+
+!----------------------------------------------------------------------------
+!                                      TetrahedronH1LagFE_GetFacePermutation
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE TetrahedronH1LagFE_GetFacePermutation
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "TetrahedronH1LagFE_GetFacePermutation()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: order, r, s, abc(3), ii, jj, kk, n0, indx(4)
+REAL(DFP) :: corner(3, 3)
+REAL(DFP), ALLOCATABLE :: loc(:, :), glb(:, :)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
+tsize = MAX((order - 1) * (order - 2) / 2, 0)
+
+#ifdef DEBUG_VER
+isok = SIZE(ans) .GE. tsize
+CALL AssertError1(isok, myName, &
+                  "The size of ans is "//ToString(SIZE(ans))// &
+                  ", but it should be at least "//ToString(tsize))
+#endif
+
+DO ii = 1, tsize
+  ans(ii) = ii
+END DO
+
+IF ((order .LT. 4_I4B) .OR. (.NOT. obj%isFaceOrient)) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+r = MODULO(obj%faceOrient(1, localFaceNumber), 3_I4B)
+s = obj%faceOrient(2, localFaceNumber)
+
+! Positions of the corners in the listing, smallest global node first,
+! as in TetrahedronInterpolationUtility:OrientedFacet_Tetrahedron
+abc(1) = r + 1
+IF (s .GE. 0_I4B) THEN
+  abc(2) = MODULO(r + 1_I4B, 3_I4B) + 1
+  abc(3) = MODULO(r + 2_I4B, 3_I4B) + 1
+ELSE
+  abc(2) = MODULO(r + 2_I4B, 3_I4B) + 1
+  abc(3) = MODULO(r + 1_I4B, 3_I4B) + 1
+END IF
+
+IF (ALL(abc .EQ. [1_I4B, 2_I4B, 3_I4B])) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+! Corners at order times the unit vectors give the nodes in barycentric
+! lattice coordinates with respect to the listing
+corner = 0.0_DFP
+DO ii = 1, 3
+  corner(ii, ii) = REAL(order, KIND=DFP)
+END DO
+
+kk = (order + 1) * (order + 2) / 2
+ALLOCATE (loc(3, kk), glb(3, kk))
+
+CALL InterpolationPoint_Triangle_( &
+  order=order, ipType=ipopt%Equidistance, ans=loc, nrow=indx(1), &
+  ncol=indx(2), layout="VEFC", xij=corner)
+
+CALL InterpolationPoint_Triangle_( &
+  order=order, ipType=ipopt%Equidistance, ans=glb, nrow=indx(3), &
+  ncol=indx(4), layout="VEFC", xij=corner(1:3, abc))
+
+n0 = indx(2) - tsize
+DO kk = 1, tsize
+  search: DO jj = 1, tsize
+    IF (ALL(NINT(loc(1:3, n0 + jj)) .EQ. NINT(glb(1:3, n0 + kk)))) THEN
+      ans(kk) = jj
+      EXIT search
+    END IF
+  END DO search
+END DO
+
+DEALLOCATE (loc, glb)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE TetrahedronH1LagFE_GetFacePermutation
 
 !----------------------------------------------------------------------------
 !                                                                      Error

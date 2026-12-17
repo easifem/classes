@@ -376,9 +376,15 @@ END INTERFACE
 ! The routine reverses the interior nodes of an edge when the
 ! orientation of that edge is negative.
 !
-! The vertex, face and cell entries stay unchanged. Debug builds raise
-! an error if the order is above 3 and the face orientation is set,
-! because the face nodes are not reordered yet.
+! From order 4 on, each face holds more than one interior node. The
+! routine puts the global DOFs of each face in the order of its local
+! nodes, using the face orientation. Afterwards, `nptrs(j)` is the
+! global DOF of local node `j`.
+!
+! The vertex and cell entries stay unchanged.
+!
+! Changes:
+!   - 2026-12-17: Reorders the face nodes from order 4 on.
 !
 ! @note
 ! Call `SetOrientation` first to store the orientations.

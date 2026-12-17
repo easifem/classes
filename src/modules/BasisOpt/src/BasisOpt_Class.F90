@@ -434,6 +434,8 @@ CONTAINS
   !! Map facet shapes and compute normals for Tetrahedron H1 Lagrange.
   PROCEDURE, PUBLIC, PASS(obj) :: TetrahedronH1LagFE_GetEdgeElemShapeData
   !! Evaluate line shapes on one edge for Tetrahedron H1 Lagrange.
+  PROCEDURE, PUBLIC, PASS(obj) :: TetrahedronH1LagFE_GetFacePermutation
+  !! Order of the interior nodes of a tetrahedron face.
 END TYPE BasisOpt_
 
 !----------------------------------------------------------------------------
@@ -1209,24 +1211,32 @@ END INTERFACE
 ! date: 2026-12-17
 ! summary: Fixes the orientation of tetrahedron connectivity
 !
-! Reverses the node numbers of each edge whose orientation is `-1`.
-! Edge `i` is reversed if `obj%edgeOrient(i)` is `-1`.
+! `nptrs` holds the global DOF numbers of the element as given by the
+! connectivity, so that each edge and face block runs in the order of
+! its global DOFs. The routine puts them in the order of the local
+! interpolation points: afterwards, `nptrs(j)` is the global DOF of
+! local node `j`.
 !
 ! The array `nptrs` holds 4 vertices, then the nodes inside each of the
-! six edges, then the nodes inside the faces and the cell. The edges are
-! 1-2, 1-3, 1-4, 2-3, 2-4 and 3-4. Each edge has one interior node less
-! than the order. Only these edge blocks change.
-! The order is `obj%order`. It is `obj%anisoOrder(1)` if the anisotropic
-! order is set.
+! six edges, then the nodes inside the four faces and the cell. The
+! edges are 1-2, 1-3, 1-4, 2-3, 2-4 and 3-4. Each edge has one interior
+! node less than the order. Each face has `(order - 1) * (order - 2) / 2`
+! interior nodes. The order is `obj%order`. It is `obj%anisoOrder(1)` if
+! the anisotropic order is set.
 !
-! Nothing changes if the order is not greater than 2.
-! Nothing changes if the edge orientation is not active.
+! 1. If the order is above 2 and the edge orientation is active, it
+!    reverses the nodes of each edge `i` with `obj%edgeOrient(i)` equal
+!    to `-1`.
+! 2. If the order is above 3 and the face orientation is active, it
+!    reorders the nodes of each face by
+!    [[TetrahedronH1LagFE_GetFacePermutation]]. Entry `k` of a face block
+!    moves to its entry `perm(k)`, because local node `perm(k)` sits at
+!    global face DOF `k`.
 !
-! @note
-! The routine does not reorder the nodes inside a face. A face has more
-! than one interior node from order 4 on. Debug builds raise an error if
-! the order is above 3 and the face orientation is active.
-! @endnote
+! The vertex and cell entries stay unchanged.
+!
+! Changes:
+!   - 2026-12-17: Reorders the face nodes from order 4 on.
 !
 ! @note
 ! In a broken space the edge orientation is never active, so `nptrs`
@@ -1236,8 +1246,11 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Tetrahedron/Tetrahedron_FixOrientOfNptrs_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Tetrahedron/Tetrahedron_FixOrientOfNptrs_test_2.F90)
+!   face nodes at order 4
 !
-! See also: [[obj_SetEdgeOrientation]], [[Triangle_FixOrientOfNptrs]]
+! See also: [[obj_SetEdgeOrientation]], [[Triangle_FixOrientOfNptrs]],
+! [[TetrahedronH1LagFE_GetFacePermutation]]
 
 INTERFACE
   MODULE SUBROUTINE Tetrahedron_FixOrientOfNptrs(obj, nptrs, tsize)
@@ -4189,21 +4202,19 @@ END INTERFACE
 ! `geoelemsd`. It sets the physical coordinates, the Jacobian and the
 ! physical derivatives of `elemsd`.
 !
-! The routine may also flip the edge functions of `elemsd`. It does so
-! when all three conditions hold.
+! The routine may also reorder the edge and face functions of `elemsd`,
+! so that they follow the global DOFs. It does so only if `elemsd` and
+! `geoelemsd` have different numbers of functions and the order of `obj`
+! is above 2.
 !
-! 1. `elemsd` and `geoelemsd` have different numbers of functions.
-! 2. The order of `obj` is above 2.
-! 3. The edge orientation is active for `obj`.
+! 1. If the edge orientation is active, it reverses the interior
+!    functions of each edge with orientation `-1`.
+! 2. If the order is above 3 and the face orientation is active, it
+!    reorders the interior functions of each face by
+!    [[TetrahedronH1LagFE_GetFacePermutation]].
 !
-! Then, for each edge with orientation `-1`, it reverses the order of the
-! interior functions of that edge.
-!
-! @note
-! The routine does not reorder the interior functions of a face. They
-! need a face permutation from order 4 on. Debug builds raise an error
-! if the order is above 3 and the face orientation is active.
-! @endnote
+! Changes:
+!   - 2026-12-17: Reorders the face functions from order 4 on.
 !
 ! @note
 ! Call [[TetrahedronH1LagFE_GetLocalElemShapeData]] first, for the
@@ -4216,7 +4227,8 @@ END INTERFACE
 ! - [test 1](|classes|BasisOpt/examples/Tetrahedron/TetrahedronH1LagFE_GetGlobalElemShapeData_test_1.F90)
 !
 ! See also: [[TetrahedronH1LagFE_GetLocalElemShapeData]],
-! [[TetrahedronH1LagFE_GetGlobalFacetElemShapeData]]
+! [[TetrahedronH1LagFE_GetGlobalFacetElemShapeData]],
+! [[TetrahedronH1LagFE_GetFacePermutation]]
 
 INTERFACE
   MODULE SUBROUTINE TetrahedronH1LagFE_GetGlobalElemShapeData( &
@@ -4355,6 +4367,61 @@ INTERFACE
     !! Then `xij` must hold the two vertices of this edge in the order
     !! of `EdgeConnectivity_Tetrahedron`.
   END SUBROUTINE TetrahedronH1LagFE_GetEdgeElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                             TetrahedronH1LagFE_GetFacePermutation@...
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-17
+! summary: Order of the interior nodes of a tetrahedron face
+!
+! Returns, for each global DOF inside face `localFaceNumber`, the
+! number of the local node that sits at its point. Global DOF `k` of
+! the face is local interior node `ans(k)` of that face. Both counts
+! start at one, at the first interior node of the face.
+!
+! The local interior nodes of face `f` are the interior nodes of a
+! triangle whose corners follow the mesh listing of the face: `[1,3,2]`,
+! `[1,2,4]`, `[1,4,3]` or `[2,3,4]`. The global DOFs are the interior
+! nodes of the same triangle with its corners sorted by global node
+! number. The face orientation `obj%faceOrient(1:2, f)` gives this
+! order. Row 1 is the position of the smallest corner in the listing,
+! minus one. Row 2 is 1 if the next two corners follow cyclically, and
+! -1 if they follow in reverse.
+!
+! The order is `obj%order`, or `obj%anisoOrder(1)` if the anisotropic
+! order is set. A face has `(order - 1) * (order - 2) / 2` interior
+! nodes. `ans` is the identity if the order is below 4 or the face
+! orientation is not active.
+!
+! @note
+! The routine compares the nodes of the two triangles in barycentric
+! lattice coordinates. So the result depends only on the node layout,
+! not on the type of interpolation points.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Tetrahedron/TetrahedronH1LagFE_GetFacePermutation_test_1.F90)
+!
+! See also: [[Tetrahedron_FixOrientOfNptrs]],
+! [[TetrahedronH1LagFE_GetGlobalElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE TetrahedronH1LagFE_GetFacePermutation( &
+    obj, localFaceNumber, ans, tsize)
+    CLASS(BasisOpt_), INTENT(IN) :: obj
+    !! Basis options object of the solution.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! One-based local number of the face, from 1 to 4.
+    INTEGER(I4B), INTENT(INOUT) :: ans(:)
+    !! Local interior node of each global face DOF.
+    !! Needs `SIZE(ans) >= tsize`.
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! Number of interior nodes of the face.
+  END SUBROUTINE TetrahedronH1LagFE_GetFacePermutation
 END INTERFACE
 
 !----------------------------------------------------------------------------
