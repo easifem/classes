@@ -1,0 +1,5 @@
+[plot]
+output = "a.png"
+
+[plot.term]
+termFontSize = 12
