@@ -240,33 +240,34 @@ SUBROUTINE CheckErrorWriteVectorData(obj, nodeCoordField)
 #endif
 
 #ifdef DEBUG_VER
-  DO iel = 1, obj%tsize
+  elems: DO iel = 1, MIN(obj%tsize, nodeCoordField%tsize)
+    ! shape of obj: [spaceCompo, number of points]
     ii = obj%indxShape(iel)
     jj = obj%indxShape(iel + 1) - 1
     isok = (jj - ii + 1) .EQ. 2
     CALL AssertError1(isok, myName, &
                       "In obj for iel = "//ToString(iel)// &
                       " indxShape error(1)")
-
-    ss(1:nodeCoordField%totalShape) = obj%ss(ii:jj)
+    IF (.NOT. isok) CYCLE elems
+    ss(1:2) = obj%ss(ii:jj)
     tpoints_obj = ss(2)
 
-    ii = nodeCoordField%indxShape(iel)
-    jj = nodeCoordField%indxShape(iel + 1) - 1
-    ss(1:nodeCoordField%totalShape) = nodeCoordField%ss(ii:jj)
-    tpoints_xij = nodeCoordField%ss(ii + 1)
-    isok = tpoints_obj .EQ. tpoints_xij
-    CALL AssertError1(isok, myName, &
-                      "In obj for iel = "//ToString(iel)// &
-                      " indxShape error(2)")
-
+    ! the values of obj: spaceCompo * number of points
     ii = obj%indxVal(iel)
     jj = obj%indxVal(iel + 1) - 1
     isok = (jj - ii + 1) .EQ. (ss(1) * ss(2))
     CALL AssertError1(isok, myName, &
                       "In obj for iel = "//ToString(iel)// &
                       " indxVal error(3)")
-  END DO
+
+    ! the same number of points as nodeCoordField
+    ii = nodeCoordField%indxShape(iel)
+    tpoints_xij = nodeCoordField%ss(ii + 1)
+    isok = tpoints_obj .EQ. tpoints_xij
+    CALL AssertError1(isok, myName, &
+                      "In obj for iel = "//ToString(iel)// &
+                      " indxShape error(2)")
+  END DO elems
 #endif
 
 #ifdef DEBUG_VER
@@ -538,7 +539,7 @@ SUBROUTINE WriteVectorData_2(obj, nodeCoordField, filename)
                           '[START] ')
 #endif
 
-  ! CALL CheckErrorWriteVectorData(obj=obj, nodeCoordField=nodeCoordField)
+  CALL CheckErrorWriteVectorData(obj=obj, nodeCoordField=nodeCoordField)
 
   node_str = String("node")
   open_str = String("open")
@@ -548,7 +549,8 @@ SUBROUTINE WriteVectorData_2(obj, nodeCoordField, filename)
     filename=filename, mode="NEW", DataFormat=VTK_BINARY_APPENDED, &
     DataStructureType=VTK_POLYDATA)
 
-  telements = obj%mesh%GetTotalCells()
+  ! the stored elements; the field may have no mesh
+  telements = obj%tsize
 
   tpoints = 0
   DO iel = 1, telements
