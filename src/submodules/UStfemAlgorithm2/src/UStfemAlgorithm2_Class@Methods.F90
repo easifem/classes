@@ -17,10 +17,8 @@
 !
 
 SUBMODULE(UStfemAlgorithm2_Class) Methods
-USE ApproxUtility, ONLY: OPERATOR(.approxeq.)
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: Display
-USE InputUtility, ONLY: Input
+USE GlobalData, ONLY: LGT
 USE Lapack_Method, ONLY: GetInvMat
 USE MassMatrix_Method, ONLY: MassMatrix_
 USE ProductUtility, ONLY: OuterProd_
@@ -418,12 +416,6 @@ SUBROUTINE InitiateUStfem_mt(obj, elemsd, facetElemsd)
                         tempVec=tempVec)
 
   !-----------------------------------------------------------------
-  ! Make zeros
-  !-----------------------------------------------------------------
-
-  CALL obj%MakeZeros()
-
-  !-----------------------------------------------------------------
   ! Deallocate data
   !-----------------------------------------------------------------
 
@@ -454,44 +446,32 @@ SUBROUTINE MakeUpdateCoeffs(obj, facetElemsd, nnt, tempVec)
                           '[START] ')
 #endif
 
-  !-----------------------------------------------------------------
-  ! Updating solutions
-  !-----------------------------------------------------------------
-  !
-  ! make coeff for updating velocity, 1: u0, 2: v0, 3: a0
-  ! update velocity: coeff for u0:
-  !   step1: using rhs_k_a1 as temp storage
+  ! The unknowns sol are the nodal displacements. Entries 1, 2 and 3 of
+  ! a coefficient vector multiply u0, v0 and a0; the others multiply
+  ! sol. The velocity in the element is the projection
+  ! T . kt_inv (mt sol - Tn u0).
+
+  ! velocity at tn+1: Tn+1 . kt_inv (mt sol - Tn u0)
+  ! coeff for u0: -Tn+1 . kt_inv Tn
   tempVec = MATMUL(obj%kt_inv, facetElemsd%N(1:nnt, 1))
   obj%vel(1) = -DOT_PRODUCT(tempVec, facetElemsd%N(1:nnt, 2))
-  !   step2: resetting rhs_k_a1 to original value
-
-  ! update velocity: coeff for v0 and a0 are zero
+  ! coeff for v0 and a0 are zero
   obj%vel(2:3) = math%zero
-
-  ! update velocity: coeff for nnt solution
-  !  Tn+1 * kt_inv * mt
-  !     step1: using rhs_k_a1 as temp storage
+  ! coeff for sol: Tn+1 kt_inv mt
   tempVec = MATMUL(facetElemsd%N(1:nnt, 2), obj%kt_inv)
   obj%vel(4:nnt + 3) = MATMUL(tempVec, obj%mt)
-  !     step2: reset rhs_k_a1
 
-  ! update acc
-  ! update acc: coeff for u0:
-  !   step1: using rhs_k_a1 as temp storage
+  ! acceleration at tn+1: dT/dt(tn+1) . kt_inv (mt sol - Tn u0)
+  ! coeff for u0: -dT/dt(tn+1) . kt_inv Tn
   tempVec = MATMUL(obj%kt_inv, facetElemsd%N(1:nnt, 1))
   obj%acc(1) = -DOT_PRODUCT(tempVec, facetElemsd%dNdXt(1:nnt, 1, 2))
-  !   step2: resetting rhs_k_a1 to original value
-
-  ! update acc: coeff for v0 and a0 are zero
+  ! coeff for v0 and a0 are zero
   obj%acc(2:3) = math%zero
-
-  ! update acc: coeff for nnt solution
-  !  Tn+1 * kt_inv * mt
-  !     step1: using rhs_k_a1 as temp storage
+  ! coeff for sol: dT/dt(tn+1) kt_inv mt
   tempVec = MATMUL(facetElemsd%dNdXt(1:nnt, 1, 2), obj%kt_inv)
   obj%acc(4:nnt + 3) = MATMUL(tempVec, obj%mt)
 
-  ! make coeff for updating displacement
+  ! displacement at tn+1: Tn+1 . sol
   obj%dis(1:3) = math%zero
   obj%dis(4:3 + nnt) = facetElemsd%N(1:nnt, 2)
 
