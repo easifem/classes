@@ -12,7 +12,9 @@
 !- kt = h/6 [2, 1; 1, 2], kt_inv = [8, -4; -4, 8]
 !- mt = [1/2, 1/2; -1/2, 1/2]
 !- vel = [4, 0, 0, -6, 2], acc = [24, 0, 0, -24, 0],
-!  dis = [0, 0, 0, 0, 1], jumpDis = jumpVel = 0
+!  dis = [0, 0, 0, 0, 1]
+!- jumpDis = [-1, 0, 0, 1, 0], jumpVel = [-8, -1, 0, 6, 2],
+!  initialGuess = [1, 0, 0, 0, 0]
 !
 ! scalingOpt "I" gives forceCoeff = I, massMatCoeff = mt kt_inv mt,
 ! dampMatCoeff = mt and stiffMatCoeff = kt. scalingOpt "K" multiplies
@@ -22,7 +24,9 @@
 ! For order 2 the test checks properties that hold for any order:
 ! the coefficients of "K" and "M" are forceCoeff times the
 ! coefficients of "I", and the update coefficients do not depend on
-! scalingOpt.
+! scalingOpt. The jumps are zero for a displacement that is a
+! polynomial of degree at most 1 in time: sol holds its nodal values, un
+! and vn its value and slope at t1.
 
 PROGRAM main
 USE BaseType, ONLY: ElemShapeData_
@@ -217,6 +221,7 @@ SUBROUTINE Test5()
           "order 2: constant displacement has zero velocity")
   CALL OK(ABS(obj%acc(1) + SUM(obj%acc(4:6))) .LT. 1.0E-8_DFP, &
           "order 2: constant displacement has zero acceleration")
+  CALL CheckJumpsOrder2()
   CALL CheckFlags("order 2, I")
 
   mI = obj%massMatCoeff
@@ -265,8 +270,35 @@ SUBROUTINE CheckScaled(label, s, mI, cI, kI, mvI, muI, cuI, vel, acc, dis)
   CALL OK(Same1(obj%vel, vel), label//": vel does not depend on scaling")
   CALL OK(Same1(obj%acc, acc), label//": acc does not depend on scaling")
   CALL OK(Same1(obj%dis, dis), label//": dis does not depend on scaling")
+  CALL CheckJumpsOrder2()
   CALL CheckFlags(label)
 END SUBROUTINE CheckScaled
+
+! Checks the jumps and the initial guess of order 2. The time nodes are
+! t1, t2 and their midpoint. u(t) = 3 + 2 (t - t1) is linear, so u(t1+)
+! = un and its velocity at t1+ is vn = 2: both jumps are zero.
+SUBROUTINE CheckJumpsOrder2()
+  REAL(DFP) :: x(6), un, vn
+
+  un = 3.0_DFP
+  vn = 2.0_DFP
+  ! x = [un, vn, an, sol(1), sol(2), sol(3)]
+  x = [un, vn, 0.0_DFP, un, un + vn * h, un + vn * h / 2.0_DFP]
+
+  CALL OK(Same1(obj%jumpDis(4:6), facetElemsd%N(1:3, 1)), &
+          "order 2: jumpDis(4:) = Tn")
+  CALL OK(Same1(obj%jumpDis(1:3), [-1.0_DFP, 0.0_DFP, 0.0_DFP]), &
+          "order 2: jumpDis(1:3) = [-1, 0, 0]")
+  CALL OK(ABS(DOT_PRODUCT(obj%jumpDis, x)) .LT. 1.0E-8_DFP, &
+          "order 2: linear u has no jump of displacement")
+  CALL OK(Same1(obj%jumpVel(2:3), [-1.0_DFP, 0.0_DFP]), &
+          "order 2: jumpVel(2:3) = [-1, 0]")
+  CALL OK(ABS(DOT_PRODUCT(obj%jumpVel, x)) .LT. 1.0E-8_DFP, &
+          "order 2: linear u has no jump of velocity")
+  CALL OK(Same1(obj%initialGuess, [1.0_DFP, 0.0_DFP, 0.0_DFP, &
+                                   0.0_DFP, 0.0_DFP, 0.0_DFP]), &
+          "order 2: initialGuess")
+END SUBROUTINE CheckJumpsOrder2
 
 ! Test 6: order 2 then order 1 resizes the arrays
 SUBROUTINE Test6()
@@ -290,8 +322,12 @@ SUBROUTINE CheckUpdateOrder1(label)
                           0.0_DFP]), label//": acc")
   CALL OK(Same1(obj%dis, [0.0_DFP, 0.0_DFP, 0.0_DFP, 0.0_DFP, 1.0_DFP]), &
           label//": dis")
-  CALL OK(ALL(ABS(obj%jumpDis) .LT. tol), label//": jumpDis = 0")
-  CALL OK(ALL(ABS(obj%jumpVel) .LT. tol), label//": jumpVel = 0")
+  CALL OK(Same1(obj%jumpDis, [-1.0_DFP, 0.0_DFP, 0.0_DFP, 1.0_DFP, &
+                              0.0_DFP]), label//": jumpDis")
+  CALL OK(Same1(obj%jumpVel, [-8.0_DFP, -1.0_DFP, 0.0_DFP, 6.0_DFP, &
+                              2.0_DFP]), label//": jumpVel")
+  CALL OK(Same1(obj%initialGuess, [1.0_DFP, 0.0_DFP, 0.0_DFP, 0.0_DFP, &
+                                   0.0_DFP]), label//": initialGuess")
 END SUBROUTINE CheckUpdateOrder1
 
 ! Checks that the zero flags agree with the coefficients
@@ -302,6 +338,9 @@ SUBROUTINE CheckFlags(label)
   CALL OK(Agree(obj%vel, obj%vel_zero), label//": vel_zero")
   CALL OK(Agree(obj%acc, obj%acc_zero), label//": acc_zero")
   CALL OK(Agree(obj%jumpDis, obj%jumpDis_zero), label//": jumpDis_zero")
+  CALL OK(Agree(obj%jumpVel, obj%jumpVel_zero), label//": jumpVel_zero")
+  CALL OK(Agree(obj%initialGuess, obj%initialGuess_zero), &
+          label//": initialGuess_zero")
   CALL OK(Agree(obj%rhs_m_v1, obj%rhs_m_v1_zero), label//": rhs_m_v1_zero")
   CALL OK(Agree(obj%rhs_m_u1, obj%rhs_m_u1_zero), label//": rhs_m_u1_zero")
   CALL OK(Agree(obj%rhs_c_v1, obj%rhs_c_v1_zero), label//": rhs_c_v1_zero")
