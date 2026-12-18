@@ -1865,10 +1865,6 @@ INTERFACE
   END SUBROUTINE obj_Set6
 END INTERFACE
 
-INTERFACE AbstractMeshFieldSet
-  MODULE PROCEDURE obj_Set6
-END INTERFACE AbstractMeshFieldSet
-
 !----------------------------------------------------------------------------
 !                                                            Set@SetMethods
 !----------------------------------------------------------------------------
@@ -1910,10 +1906,6 @@ INTERFACE
     !! types `Time` and `SpaceTime`
   END SUBROUTINE obj_Set7
 END INTERFACE
-
-INTERFACE AbstractMeshFieldSet
-  MODULE PROCEDURE obj_Set7
-END INTERFACE AbstractMeshFieldSet
 
 !----------------------------------------------------------------------------
 !                                                      CopyValue@SetMethods

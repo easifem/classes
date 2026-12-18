@@ -431,6 +431,5 @@ END PROCEDURE obj_Initiate6
 !----------------------------------------------------------------------------
 
 #include "../../include/errors.F90"
-#include "./include/GetTotalRow.F90"
 
 END SUBMODULE ConstructorMethods

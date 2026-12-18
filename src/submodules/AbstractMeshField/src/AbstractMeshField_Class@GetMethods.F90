@@ -993,9 +993,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-#endif
-
 iel = ElementIndex(obj, globalElement, islocal)
 
 tsize = 0
