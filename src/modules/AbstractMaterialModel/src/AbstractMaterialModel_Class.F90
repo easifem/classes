@@ -532,12 +532,22 @@ END INTERFACE
 ! `DATA` must be large enough. Use `GetDataSize` to find the size.
 ! @endnote
 !
+! The routine only reads `obj`.
+!
+! Changes:
+!   - 2026-12-18: `obj` is `INTENT(IN)` (#1738).
+!
+! Examples
+!
+! - [test 1](|classes|LinearElasticModel/examples/GetData_test_2.F90)
+!   a model given as `INTENT(IN)`
+!
 ! See also: [[AbstractMaterialModel_:GetDataSize]]
 
 ABSTRACT INTERFACE
   SUBROUTINE obj_GetData(obj, DATA, tsize)
     IMPORT :: AbstractMaterialModel_, DFP, I4B
-    CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
+    CLASS(AbstractMaterialModel_), INTENT(IN) :: obj
     !! material model
     REAL(DFP), INTENT(INOUT) :: DATA(:)
     !! receives the material data
