@@ -16,8 +16,6 @@
 !
 
 SUBMODULE(AbstractMaterial_Class) ConstructorMethods
-USE FPL_Method, ONLY: Set, GetValue
-USE Display_Method, ONLY: ToString
 IMPLICIT NONE
 
 #ifdef DEBUG_VER

@@ -16,8 +16,12 @@
 !
 
 SUBMODULE(AbstractMaterial_Class) TomlMethods
-USE TomlUtility, ONLY: GetValue
+USE Display_Method, ONLY: Display
+USE GlobalData, ONLY: CHAR_LF
+USE InputUtility, ONLY: Input
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -342,12 +346,12 @@ END PROCEDURE obj_ImportFromToml1
 MODULE PROCEDURE obj_ImportFromToml2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
+LOGICAL(LGT) :: isok
 #endif
 
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, stat
-LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -366,6 +370,10 @@ CALL AssertError1(isok, myName, &
                   'following error occured while reading '// &
              'the toml file :: cannot find ['//tomlName//"] table in config.")
 #endif
+
+IF (Input(default=math%no, option=printToml)) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
 
 CALL obj%ImportFromToml(table=node, region=region, dom=dom)
 
