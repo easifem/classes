@@ -17,10 +17,8 @@
 !
 
 SUBMODULE(VStfemAlgorithm2_Class) Methods
-USE ApproxUtility, ONLY: OPERATOR(.APPROXEQ.)
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: Display
-USE InputUtility, ONLY: Input
+USE GlobalData, ONLY: LGT
 USE Lapack_Method, ONLY: GetInvMat
 USE MassMatrix_Method, ONLY: MassMatrix_
 USE ProductUtility, ONLY: OuterProd_
@@ -439,41 +437,27 @@ SUBROUTINE MakeUpdateCoeffs(obj, facetElemsd, nnt, tempVec)
                           '[START] ')
 #endif
 
-  ! make coeff for updating displacement
+  ! The unknowns sol are the nodal velocities. Entries 1, 2 and 3 of a
+  ! coefficient vector multiply u0, v0 and a0; the others multiply sol.
+
+  ! velocity at tn+1: Tn+1 . sol
   obj%vel(1:3) = math%zero
   obj%vel(4:3 + nnt) = facetElemsd%N(1:nnt, 2)
 
-  !-----------------------------------------------------------------
-  ! Updating solutions
-  !-----------------------------------------------------------------
-  !
-  ! make coeff for updating displacement, 1: u0, 2: v0, 3: a0
-  ! update disp: coeff for u0:
+  ! displacement at tn+1: Tn+1 . mt_inv (Tn u0 + kt sol)
+  ! coeff for u0: Tn+1 . mt_inv Tn
   tempVec = MATMUL(obj%mt_inv, facetElemsd%N(1:nnt, 1))
   obj%dis(1) = DOT_PRODUCT(tempVec, facetElemsd%N(1:nnt, 2))
-  ! update disp: coeff for v0 and a0 are zero
+  ! coeff for v0 and a0 are zero
   obj%dis(2:3) = math%zero
-
-  ! update disp: coeff for nnt solution
-  !  Tn+1 * mt_inv * kt
-  !     step1: using rhs_k_a1 as temp storage
+  ! coeff for sol: Tn+1 mt_inv kt
   tempVec = MATMUL(facetElemsd%N(1:nnt, 2), obj%mt_inv)
   obj%dis(4:nnt + 3) = MATMUL(tempVec, obj%kt)
 
-  ! update acc
-  ! update acc: coeff for u0:
-  tempVec = MATMUL(obj%mt_inv, facetElemsd%N(1:nnt, 1))
-  obj%acc(1) = DOT_PRODUCT(tempVec, facetElemsd%dNdXt(1:nnt, 1, 2))
-  !   step2: resetting rhs_k_a1 to original value
-
-  ! update acc: coeff for v0 and a0 are zero
-  obj%acc(2:3) = math%zero
-
-  ! update acc: coeff for nnt solution
+  ! acceleration at tn+1: dT/dt(tn+1) . sol. It does not depend on u0,
+  ! v0 and a0, so their coefficients are zero.
+  obj%acc(1:3) = math%zero
   obj%acc(4:nnt + 3) = facetElemsd%dNdXt(1:nnt, 1, 2)
-
-  !     step2: reset rhs_k_a1
-  tempVec = math%zero
 
   obj%jumpDis(1:nnt + 3) = math%zero
   obj%jumpVel(1:nnt + 3) = math%zero

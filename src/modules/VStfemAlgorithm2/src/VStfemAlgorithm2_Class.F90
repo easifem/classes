@@ -17,12 +17,9 @@
 MODULE VStfemAlgorithm2_Class
 USE AbstractStfemAlgorithm2_Class, ONLY: AbstractStfemAlgorithm2_
 USE BaseType, ONLY: ElemShapeData_
-USE BaseType, ONLY: QuadraturePoint_
-USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
-USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 PRIVATE
 
@@ -96,6 +93,8 @@ END TYPE VStfemAlgorithm2_
 !     `kt^{-1} mt kt^{-1}`; before, it used `kt^{-1}`
 !   - 2026-12-18: An unknown `scalingOpt` is an error. Before, it gave
 !     the scaling `"M"` and kept the unknown letter.
+!   - 2026-12-18: `acc(1:3)` is set to zero. Before, `acc(1)` was
+!     computed and could hold round-off.
 !
 ! Examples
 !
