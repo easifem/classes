@@ -37,6 +37,8 @@ BLOCK
   CALL OK(.NOT. ALLOCATED(obj%initialGuess), "initialGuess deallocated")
   CALL OK(.NOT. ALLOCATED(obj%acc_zero), "acc_zero deallocated")
   CALL OK(.NOT. ALLOCATED(obj%kt_inv_tn), "kt_inv_tn deallocated")
+  CALL OK(.NOT. ALLOCATED(obj%stvel_u0), "stvel_u0 deallocated")
+  CALL OK(.NOT. ALLOCATED(obj%stdisp_u0), "stdisp_u0 deallocated")
 END BLOCK
 
 ! Test 3: coefficient matrices are deallocated
@@ -45,6 +47,10 @@ BLOCK
   CALL OK(.NOT. ALLOCATED(obj%forceCoeff), "forceCoeff deallocated")
   CALL OK(.NOT. ALLOCATED(obj%kt), "kt deallocated")
   CALL OK(.NOT. ALLOCATED(obj%mt_inv_kt), "mt_inv_kt deallocated")
+  CALL OK(.NOT. ALLOCATED(obj%kt_mt_inv), "kt_mt_inv deallocated")
+  CALL OK(.NOT. ALLOCATED(obj%mt_kt_inv), "mt_kt_inv deallocated")
+  CALL OK(.NOT. ALLOCATED(obj%stvel_sol), "stvel_sol deallocated")
+  CALL OK(.NOT. ALLOCATED(obj%stdisp_sol), "stdisp_sol deallocated")
 END BLOCK
 
 ! Test 4: Deallocate on an empty object does nothing harmful

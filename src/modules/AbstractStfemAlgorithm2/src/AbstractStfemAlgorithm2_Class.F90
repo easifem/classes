@@ -323,12 +323,13 @@ END INTERFACE
 !
 ! This routine resets `scalingOpt` to `"M"` and `isInit` to `.FALSE.`.
 ! It sets `nrow` and `ncol` to zero.
-! It frees the zero flags and most vectors and matrices.
+! It frees all vectors, matrices and zero flags. Calling it twice is
+! safe.
 !
-! @note
-! It does not free `stvel_u0`, `stdisp_u0`, `stvel_sol`, `stdisp_sol`,
-! `kt_mt_inv` and `mt_kt_inv`.
-! @endnote
+! Changes:
+!
+!   - 2026-12-18: Also frees `stvel_u0`, `stdisp_u0`, `stvel_sol`,
+!     `stdisp_sol`, `kt_mt_inv` and `mt_kt_inv`.
 !
 ! Examples
 !
