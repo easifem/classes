@@ -17,7 +17,6 @@
 !
 
 SUBMODULE(StfemAlgorithm2FactoryUtility) Methods
-USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
 USE String_Class, ONLY: String
 USE StringUtility, ONLY: UpperCase

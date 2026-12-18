@@ -18,7 +18,6 @@
 
 MODULE StfemAlgorithm2FactoryUtility
 USE AbstractStfemAlgorithm2_Class, ONLY: AbstractStfemAlgorithm2_
-USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE tomlf, ONLY: toml_table
