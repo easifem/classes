@@ -1,0 +1,7 @@
+# Input file for ImportFromToml_test_3 (TDGAlgorithm2_).
+
+[unknown]
+methodName = "Euler"
+
+[empty]
+methodName = ""
