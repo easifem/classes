@@ -477,7 +477,7 @@ MODULE PROCEDURE obj_Insert9
 CHARACTER(*), PARAMETER :: myName = "obj_Insert9()"
 #endif
 
-INTEGER(I4B) :: xij_i, xij_j
+INTEGER(I4B) :: iel, xij_i, xij_j
 LOGICAL(LGT) :: isok
 REAL(DFP), ALLOCATABLE :: xij(:, :)
 TYPE(FEVariable_) :: fevar
@@ -500,15 +500,18 @@ IF (isok) THEN
   RETURN
 END IF
 
+! local element number; islocal may be absent
+iel = ElementIndex(obj, globalElement, islocal)
+
 xij_j = quadField%GetMaxNNE()
 CALL Reallocate(xij, math%three_i, xij_j)
 
 CALL quadField%GetSpaceVectorField_( &
-  globalElement=globalElement, ans=xij, nrow=xij_i, &
-  ncol=xij_j, islocal=islocal)
+  globalElement=iel, ans=xij, nrow=xij_i, &
+  ncol=xij_j, islocal=math%yes)
 
 CALL func%Get(fevar=fevar, xij=xij(1:math%three_i, 1:xij_j), times=times)
-CALL obj%Insert(fevar=fevar, globalElement=globalElement, islocal=islocal)
+CALL obj%Insert(fevar=fevar, globalElement=iel, islocal=math%yes)
 
 CALL FEVariableDeallocate(fevar)
 DEALLOCATE (xij)
