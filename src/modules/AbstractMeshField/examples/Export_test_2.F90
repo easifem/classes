@@ -3,17 +3,15 @@
 ! summary: Export stores fieldType as a string under StringR0
 !
 ! The HDF5 layout is group/<TypeName><Rank>/<name>. fieldType is a
-! string, so Export writes it to group/StringR0/fieldType. Import reads
-! it from there, and from group/IntR0/fieldType for a file written by
-! an older Export.
+! string, so Export writes it to group/StringR0/fieldType, and Import
+! reads it from there.
 !
 ! The field is a constant scalar field with the value 5. A constant
 ! field stores one element; Get of any element returns its value only
 ! if fieldType is read correctly.
 !
-! The test exports the field to Export_test_2a.h5. It then copies every
-! dataset to Export_test_2b.h5, with fieldType under IntR0 (the old
-! layout), and imports both files.
+! The test exports the field to Export_test_2.h5, checks the layout,
+! and imports the file.
 
 PROGRAM main
 USE BaseType, ONLY: FEVariable_
@@ -36,8 +34,7 @@ USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: meshFileName = "./meshdata/small_tri3_mesh.h5"
-CHARACTER(*), PARAMETER :: fileA = "Export_test_2a.h5", &
-                           fileB = "Export_test_2b.h5"
+CHARACTER(*), PARAMETER :: fileA = "Export_test_2.h5"
 INTEGER(I4B), PARAMETER :: nsd = 2
 REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
 
@@ -84,12 +81,8 @@ BLOCK
   CALL h5%DEALLOCATE()
 END BLOCK
 
-! Test 2: Import of the new file
-CALL OK(ImportAndCheck(fileA), "Import: new layout")
-
-! Test 3: Import of a file in the old layout
-CALL WriteOldLayout()
-CALL OK(ImportAndCheck(fileB), "Import: old layout (IntR0/fieldType)")
+! Test 2: Import of the file
+CALL OK(ImportAndCheck(fileA), "Import: fieldType from StringR0")
 
 CALL obj%DEALLOCATE()
 CALL amesh%DEALLOCATE()
@@ -120,55 +113,5 @@ FUNCTION ImportAndCheck(filename) RESULT(ans)
   END DO
   CALL obj2%DEALLOCATE()
 END FUNCTION ImportAndCheck
-
-! Copy every dataset of fileA to fileB, with fieldType under IntR0
-SUBROUTINE WriteOldLayout()
-  TYPE(HDF5File_) :: a, b
-  TYPE(String) :: sval
-  LOGICAL(LGT) :: lval
-  INTEGER(I4B) :: ival, ii
-  INTEGER(I4B), ALLOCATABLE :: ivec(:)
-  REAL(DFP), ALLOCATABLE :: rvec(:)
-  CHARACTER(*), PARAMETER :: ints(5) = [CHARACTER(10) :: "tSize", &
-                             "defineOn", "rank", "varType", "totalShape"]
-  CHARACTER(*), PARAMETER :: ivecs(4) = [CHARACTER(9) :: "maxShape", &
-                             "ss", "indxShape", "indxVal"]
-  CHARACTER(*), PARAMETER :: strs(2) = [CHARACTER(6) :: "name", "engine"]
-
-  CALL a%Initiate(fileName=fileA, MODE="READ")
-  CALL a%OPEN()
-  CALL b%Initiate(fileName=fileB, MODE="NEW")
-  CALL b%OPEN()
-
-  CALL a%READ(dsetname="/f/BoolR0/isInit", vals=lval)
-  CALL b%WRITE(dsetname="/f/BoolR0/isInit", vals=lval)
-
-  CALL a%READ(dsetname="/f/StringR0/fieldType", vals=sval)
-  CALL b%WRITE(dsetname="/f/IntR0/fieldType", vals=sval)
-
-  DO ii = 1, SIZE(strs)
-    CALL a%READ(dsetname="/f/StringR0/"//TRIM(strs(ii)), vals=sval)
-    CALL b%WRITE(dsetname="/f/StringR0/"//TRIM(strs(ii)), vals=sval)
-  END DO
-
-  DO ii = 1, SIZE(ints)
-    CALL a%READ(dsetname="/f/IntR0/"//TRIM(ints(ii)), vals=ival)
-    CALL b%WRITE(dsetname="/f/IntR0/"//TRIM(ints(ii)), vals=ival)
-  END DO
-
-  DO ii = 1, SIZE(ivecs)
-    IF (.NOT. a%PathExists("/f/IntR1/"//TRIM(ivecs(ii)))) CYCLE
-    CALL a%READ(dsetname="/f/IntR1/"//TRIM(ivecs(ii)), vals=ivec)
-    CALL b%WRITE(dsetname="/f/IntR1/"//TRIM(ivecs(ii)), vals=ivec)
-  END DO
-
-  IF (a%PathExists("/f/RealR1/val")) THEN
-    CALL a%READ(dsetname="/f/RealR1/val", vals=rvec)
-    CALL b%WRITE(dsetname="/f/RealR1/val", vals=rvec)
-  END IF
-
-  CALL a%DEALLOCATE()
-  CALL b%DEALLOCATE()
-END SUBROUTINE WriteOldLayout
 
 END PROGRAM main

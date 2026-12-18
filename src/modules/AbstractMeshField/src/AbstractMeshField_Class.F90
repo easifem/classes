@@ -1473,9 +1473,7 @@ END INTERFACE
 ! The method first deallocates `obj`. Then it reads these datasets.
 !
 ! - `BoolR0/isInit`: optional, the default is true.
-! - `StringR0/fieldType`: a string, for example `NORMAL`. A file written
-!   before #1490 has it under `IntR0/fieldType`; the method reads that
-!   when `StringR0/fieldType` is missing.
+! - `StringR0/fieldType`: a string, for example `NORMAL`.
 ! - `IntR0/tSize`, `IntR0/defineOn`, `IntR0/rank`, `IntR0/varType` and
 !   `IntR0/totalShape`.
 ! - `StringR0/name` and `StringR0/engine`.
@@ -1496,15 +1494,15 @@ END INTERFACE
 ! `tSize` equals `mesh%GetTotalElements()`.
 !
 ! Changes:
-!   - 2026-12-18: Reads `fieldType` from `StringR0`, or from `IntR0` for
-!     an older file (#1490).
+!   - 2026-12-18: Reads `fieldType` from `StringR0`, not `IntR0`. A file
+!     written before this change cannot be imported (#1490).
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractMeshField/examples/Import_test_1.F90)
 !   exports a space scalar field, imports it, and compares the values
 ! - [test 2](|classes|AbstractMeshField/examples/Export_test_2.F90)
-!   a constant field in the new and in the old layout
+!   exports and imports a constant field
 !
 ! See also: [[obj_Export]]
 
@@ -1554,7 +1552,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|AbstractMeshField/examples/Export_test_1.F90)
 ! - [test 2](|classes|AbstractMeshField/examples/Export_test_2.F90)
-!   the place of `fieldType`, and import of the old layout
+!   the place of `fieldType`
 !
 ! See also: [[obj_Import]]
 

@@ -65,10 +65,9 @@ ELSE
   obj%isInit = .TRUE.
 END IF
 
-! fieldType, a string; an older Export wrote it under IntR0
+! StringR0
+! fieldType
 dsetname = TRIM(group)//"/StringR0/fieldType"
-isok = hdf5%PathExists(dsetname%chars())
-IF (.NOT. isok) dsetname = TRIM(group)//"/IntR0/fieldType"
 #ifdef DEBUG_VER
 isok = hdf5%PathExists(dsetname%chars())
 CALL AssertError1(isok, myName, &
