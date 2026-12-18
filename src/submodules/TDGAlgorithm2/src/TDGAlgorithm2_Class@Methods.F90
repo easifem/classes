@@ -97,7 +97,7 @@ CALL GetCt(obj, elemsd)
 
 CALL GetMt(obj, elemsd, facetElemsd)
 
-CALL GetWt(obj, elemsd)
+CALL GetWt(obj)
 
 CALL GetAt(obj, elemsd, facetElemsd)
 
@@ -210,16 +210,15 @@ END SUBROUTINE GetMt
 
 ! Getting Wt and Wmt. This should be called after GetMt
 
-SUBROUTINE GetWt(obj, elemsd)
+SUBROUTINE GetWt(obj)
   CLASS(TDGAlgorithm2_), INTENT(INOUT) :: obj
-  TYPE(ElemShapeData_), INTENT(IN) :: elemsd
 
   INTEGER(I4B) :: nrow, ncol
 
   nrow = obj%nrow
   ncol = obj%ncol
 
-  obj%wt(1:nrow, 1:ncol) = obj%mt(1:nrow, 1:ncol) ! temp mass + jump contri
+  obj%wt(1:nrow, 1:ncol) = obj%mt(1:nrow, 1:ncol)  ! temp mass + jump contri
   CALL GetInvMat(obj%wt(1:nrow, 1:ncol))
 
   obj%wmt(1:nrow, 1:ncol) = &
