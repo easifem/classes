@@ -247,6 +247,8 @@ CONTAINS
   !! Returns true if the coefficients are computed
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Compute the coefficients from the time element
+  PROCEDURE, PUBLIC, PASS(obj) :: GetBt_ => obj_GetBt_
+  !! Get bt at given times of the time element
   PROCEDURE, PRIVATE, PASS(obj) :: AllocateData => obj_AllocateData
   !! Allocate the coefficient arrays and set them to zero
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
@@ -362,6 +364,60 @@ INTERFACE
     !! weight of the weak kinematic relation, 0 <= alpha <= 1;
     !! default is the stored alpha
   END SUBROUTINE obj_Initiate
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                             GetBt_@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-18
+! summary: Get bt at given times of the time element
+!
+! `Initiate` stores `bt` only at the quadrature points of `elemsd`. This
+! routine gives it at any times of the slab `[tn, tn+1]`, for example
+! at the time nodes.
+!
+! The times are given as reference coordinates `xi` in `[-1, 1]`, where
+! `-1` is `tn` and `1` is `tn+1`. Column `k` of `ans` is
+!
+! `bt(:, k) = alpha wmt T(xi(k)) + (1 - alpha) (dt/2) I(xi(k))`
+!
+! where `T` are the time shape functions and `I(xi)` is the integral of
+! `T` from `-1` to `xi` in reference time. The routine computes `I` with
+! the quadrature of `fe`, mapped to `[-1, xi]`. It is exact if that
+! quadrature integrates polynomials of the order of `fe`.
+!
+! At the quadrature points of `elemsd` the result equals `obj%bt`. At
+! `xi = 1` it equals `bt_right`, the integral of `T` over the slab.
+!
+! Call `Initiate` first, with the same `fe`. `ans` must have at least
+! `nrow` rows and `SIZE(xi)` columns. The routine does not allocate.
+!
+! Examples
+!
+! - [test 1](|classes|TDGAlgorithm2/examples/GetBt_test_1.F90)
+!   quadrature points and end points, orders 1 to 3, several `alpha`
+!
+! See also: [[obj_Initiate]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetBt_(obj, fe, xi, dt, ans, nrow, ncol)
+    CLASS(TDGAlgorithm2_), INTENT(IN) :: obj
+    !! initiated time integration object
+    CLASS(AbstractOneDimFE_), INTENT(INOUT) :: fe
+    !! time element given to `Initiate`
+    REAL(DFP), INTENT(IN) :: xi(:)
+    !! reference times in `[-1, 1]`
+    REAL(DFP), INTENT(IN) :: dt
+    !! time step size, `tn+1 - tn`
+    REAL(DFP), INTENT(INOUT) :: ans(:, :)
+    !! `bt` at `xi`, `ans(1:nrow, 1:ncol)` is set
+    INTEGER(I4B), INTENT(OUT) :: nrow
+    !! number of time shape functions, `obj%nrow`
+    INTEGER(I4B), INTENT(OUT) :: ncol
+    !! number of times, `SIZE(xi)`
+  END SUBROUTINE obj_GetBt_
 END INTERFACE
 
 !----------------------------------------------------------------------------

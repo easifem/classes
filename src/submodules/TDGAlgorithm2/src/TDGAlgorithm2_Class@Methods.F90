@@ -347,6 +347,73 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
 END SUBROUTINE GetBt
 
 !----------------------------------------------------------------------------
+!                                                                      GetBt_
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetBt_
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetBt_()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: ii, nq
+REAL(DFP) :: half
+REAL(DFP), ALLOCATABLE :: points(:, :), subPoints(:, :)
+TYPE(QuadraturePoint_) :: quad
+TYPE(ElemShapeData_) :: refElemsd
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+CALL AssertError1(obj%isInit, myName, &
+                  'the object is not initiated, call Initiate first')
+isok = (SIZE(ans, 1) .GE. obj%nrow) .AND. (SIZE(ans, 2) .GE. SIZE(xi))
+CALL AssertError1(isok, myName, &
+                  'ans needs at least nrow rows and SIZE(xi) columns')
+isok = ALL(ABS(xi) .LE. math%one + 1.0E-10_DFP)
+CALL AssertError1(isok, myName, 'xi must be in [-1, 1]')
+#endif
+
+nrow = obj%nrow
+ncol = SIZE(xi)
+
+! shape functions at xi
+ALLOCATE (points(2, ncol))
+points(1, 1:ncol) = xi(1:ncol)
+points(2, 1:ncol) = math%one
+CALL QuadPoint_Initiate(obj=quad, points=points)
+CALL fe%GetLocalElemShapeData(refElemsd, quad)
+
+ans(1:nrow, 1:ncol) = obj%alpha * MATMUL(obj%wmt(1:nrow, 1:nrow), &
+                                         refElemsd%N(1:nrow, 1:ncol))
+
+IF (.NOT. (obj%alpha .APPROXEQ. math%one)) THEN
+  ! quadrature of fe, mapped from [-1, 1] to [-1, xi(ii)]
+  CALL fe%GetQuadraturePoints(quad)
+  points = quad%points
+  nq = SIZE(points, 2)
+  ALLOCATE (subPoints(2, nq))
+
+  DO ii = 1, ncol
+    half = math%half * (math%one + xi(ii))
+    subPoints(1, 1:nq) = -math%one + half * (math%one + points(1, 1:nq))
+    subPoints(2, 1:nq) = half * points(2, 1:nq)
+    CALL QuadPoint_Initiate(obj=quad, points=subPoints)
+    CALL fe%GetLocalElemShapeData(refElemsd, quad)
+    ! dt/2 maps reference time to global time
+    ans(1:nrow, ii) = ans(1:nrow, ii) + (math%one - obj%alpha) &
+                      * math%half * dt &
+                      * MATMUL(refElemsd%N(1:nrow, 1:nq), subPoints(2, 1:nq))
+  END DO
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetBt_
+
+!----------------------------------------------------------------------------
 !                                                               AllocateData
 !----------------------------------------------------------------------------
 
