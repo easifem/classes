@@ -16,10 +16,12 @@
 !
 
 MODULE LinearElasticModelUtility
-USE GlobalData, ONLY: DFP, LGT, I4B
-USE ExceptionHandler_Class, ONLY: err => e
 USE BaseType, ONLY: FEVariable_
 USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: err => e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 PRIVATE
 
@@ -97,12 +99,18 @@ END INTERFACE
 ! Give two elastic constants. The shear modulus can be given as `G` or
 ! as `mu`.
 !
+! `nsd` must be 1, 2 or 3; in debug builds another value raises an
+! error, and `C` is not changed.
+!
 ! Changes:
 !   - 2026-12-18: `G` is passed on; before, it had no effect (#1250).
+!   - 2026-12-18: A debug error for `nsd` other than 1, 2, 3 (#1254).
 !
 ! Examples
 !
 ! - [test 4](|classes|LinearElasticModel/examples/GetC_test_4.F90)
+! - [test 6](|classes|LinearElasticModel/examples/GetC_test_6.F90)
+!   `nsd = 4`
 ! - [test 2](|classes|LinearElasticModel/examples/Get3DC_test_2.F90)
 !   the shear modulus as `G`
 
