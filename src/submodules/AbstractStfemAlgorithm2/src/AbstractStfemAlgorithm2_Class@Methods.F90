@@ -213,6 +213,8 @@ IF (ALLOCATED(obj%dis)) DEALLOCATE (obj%dis)
 IF (ALLOCATED(obj%vel)) DEALLOCATE (obj%vel)
 IF (ALLOCATED(obj%acc)) DEALLOCATE (obj%acc)
 IF (ALLOCATED(obj%kt_inv_tn)) DEALLOCATE (obj%kt_inv_tn)
+IF (ALLOCATED(obj%stvel_u0)) DEALLOCATE (obj%stvel_u0)
+IF (ALLOCATED(obj%stdisp_u0)) DEALLOCATE (obj%stdisp_u0)
 
 IF (ALLOCATED(obj%massMatCoeff)) DEALLOCATE (obj%massMatCoeff)
 IF (ALLOCATED(obj%dampMatCoeff)) DEALLOCATE (obj%dampMatCoeff)
@@ -224,6 +226,10 @@ IF (ALLOCATED(obj%mt_inv)) DEALLOCATE (obj%mt_inv)
 IF (ALLOCATED(obj%kt_inv)) DEALLOCATE (obj%kt_inv)
 IF (ALLOCATED(obj%kt_inv_mt)) DEALLOCATE (obj%kt_inv_mt)
 IF (ALLOCATED(obj%mt_inv_kt)) DEALLOCATE (obj%mt_inv_kt)
+IF (ALLOCATED(obj%kt_mt_inv)) DEALLOCATE (obj%kt_mt_inv)
+IF (ALLOCATED(obj%mt_kt_inv)) DEALLOCATE (obj%mt_kt_inv)
+IF (ALLOCATED(obj%stvel_sol)) DEALLOCATE (obj%stvel_sol)
+IF (ALLOCATED(obj%stdisp_sol)) DEALLOCATE (obj%stdisp_sol)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
