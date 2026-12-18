@@ -44,7 +44,23 @@ END BLOCK
 
 CLOSE (unitno)
 
+! Test 3: an INTENT(IN) object can be displayed
+BLOCK
+  OPEN (newunit=unitno, status="scratch", action="readwrite")
+  CALL Show(obj, unitno)
+  CALL OK(HasLine(unitno, "tanmat:"), "Display of an INTENT(IN) object")
+  CLOSE (unitno)
+END BLOCK
+
 CONTAINS
+
+! Displays an object that the routine cannot change
+SUBROUTINE Show(algo, iunit)
+  TYPE(SDAlgorithm1_), INTENT(IN) :: algo
+  INTEGER(I4B), INTENT(IN) :: iunit
+
+  CALL algo%Display("SDAlgorithm1 test", unitno=iunit)
+END SUBROUTINE Show
 
 ! True if a line of the file starts with key
 FUNCTION HasLine(iunit, key) RESULT(ans)
