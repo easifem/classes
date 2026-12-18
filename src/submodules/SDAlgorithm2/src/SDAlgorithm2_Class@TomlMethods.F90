@@ -28,9 +28,8 @@ USE TomlUtility, ONLY: GetValue
 
 IMPLICIT NONE
 
-#ifdef DEBUG_VER
+! modName is also used by the input errors of release builds
 CHARACTER(*), PARAMETER :: modName = "SDAlgorithm2_Class()"
-#endif
 
 CONTAINS
 
@@ -333,9 +332,7 @@ END SUBROUTINE HouboltMethodImportFromToml
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_ImportFromToml1
-#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
-#endif
 
 INTEGER(I4B) :: origin, stat
 LOGICAL(LGT) :: found
@@ -386,12 +383,17 @@ CASE ("HOUB")
                                    origin=origin, stat=stat)
 
 CASE DEFAULT
+  ! an error in all builds, because it is user input
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: unknown methodName "'// &
+                    astr%chars()//'", it should be Newmark, '// &
+                    'Trapezoidal, HHTAlpha, GeneralizedAlpha, '// &
+                    'Collocation or Houbolt')
 #ifdef DEBUG_VER
-  CALL AssertError1(math%no, myName, &
-                    'unknown methodName '//astr%chars()// &
-                    ', it should be NEWM, TRAP, HHTA, GENA, '// &
-                    'COLL or HOUB')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END]')
 #endif
+  RETURN
 
 END SELECT
 

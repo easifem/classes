@@ -1,0 +1,6 @@
+# Input file for Initiate_test_3 (SDAlgorithm2_).
+# The method name is unknown. dt is given, but it is not read.
+
+[unknown]
+methodName = "Euler"
+dt = 0.1

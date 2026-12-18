@@ -24,9 +24,8 @@ USE StringUtility, ONLY: UpperCase
 
 IMPLICIT NONE
 
-#ifdef DEBUG_VER
+! modName is also used by the input errors of release builds
 CHARACTER(*), PARAMETER :: modName = "SDAlgorithm2_Class()"
-#endif
 
 CONTAINS
 
@@ -229,34 +228,36 @@ END PROCEDURE obj_CollocationMethod
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Initiate
-#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
-LOGICAL(LGT) :: isok
-#endif
+CHARACTER(:), ALLOCATABLE :: msg
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-isok = dt .GT. math%zero
-CALL AssertError1(isok, myName, "dt must be positive")
-
-isok = .NOT. (obj%theta .approxeq. math%zero)
-CALL AssertError1(isok, myName, "theta must not be zero")
-
-isok = (obj%FORM .EQ. "A") .OR. (.NOT. (obj%beta .approxeq. math%zero))
-CALL AssertError1(isok, myName, "beta = 0 is not allowed in the u-form")
-
+! wrong input gives a division by zero, so check it in all builds
+msg = ""
+IF (.NOT. (dt .GT. math%zero)) msg = "dt must be positive"
+IF (obj%theta .approxeq. math%zero) msg = "theta must not be zero"
+IF ((obj%FORM .NE. "A") .AND. (obj%beta .approxeq. math%zero)) THEN
+  msg = "beta = 0 is not allowed in the u-form"
+END IF
 SELECT CASE (obj%name)
 CASE ("NEWM", "HHTA", "GENA", "COLL", "HOUB")
-  isok = math%yes
 CASE DEFAULT
-  isok = math%no
+  msg = "unknown method name: "//obj%name
 END SELECT
-CALL AssertError1(isok, myName, "unknown method name: "//obj%name)
+
+IF (LEN(msg) .GT. 0) THEN
+  CALL InputError(myName, msg)
+  obj%isInit = math%no
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
 #endif
+  RETURN
+END IF
 
 ! coefficients of the method, see the routines of each method below
 IF (obj%FORM .EQ. "A") THEN
@@ -1328,6 +1329,22 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Display
+
+!----------------------------------------------------------------------------
+!                                                                  InputError
+!----------------------------------------------------------------------------
+
+! Raises an error for wrong user input. Unlike AssertError1, it works in
+! all builds.
+
+SUBROUTINE InputError(myName, msg)
+  CHARACTER(*), INTENT(IN) :: myName
+  !! name of the calling routine
+  CHARACTER(*), INTENT(IN) :: msg
+  !! description of the error
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: '//msg)
+END SUBROUTINE InputError
 
 !----------------------------------------------------------------------------
 !                                                              Include errors
