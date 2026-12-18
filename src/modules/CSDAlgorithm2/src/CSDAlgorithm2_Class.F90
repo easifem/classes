@@ -796,13 +796,19 @@ END INTERFACE
 ! If the coefficients exist, it also writes them for each substep.
 ! It then writes `dis`, `vel` and `acc`.
 !
+! Changes:
+!
+!   - 2026-12-17: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|CSDAlgorithm2/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|CSDAlgorithm2/examples/Display_test_1.F90)
+!   `INTENT(IN)` object
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
-    CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
+    CLASS(CSDAlgorithm2_), INTENT(IN) :: obj
     !! algorithm object
     CHARACTER(*), INTENT(IN) :: msg
     !! message written before the content
