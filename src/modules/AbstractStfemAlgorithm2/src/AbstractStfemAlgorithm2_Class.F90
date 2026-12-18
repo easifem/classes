@@ -115,13 +115,11 @@ TYPE :: AbstractStfemAlgorithm2_
                                           vel, &
                                           acc, &
                                           stvel_u0, &
-                                          stdisp_u0, &
-                                          kt_inv_tn
+                                          stdisp_u0
   !! coefficient vectors. `initialGuess`, `jumpDis`, `jumpVel`, `dis`,
   !! `vel` and `acc` have `nnt + 3` entries. The others have `nnt`
   !! entries. The `rhs_` vectors hold right-hand side coefficients.
   !! Their name gives the matrix (m, k, c) and the quantity (u1, v1).
-  !! A TODO in AllocateData says to remove `kt_inv_tn`.
   REAL(DFP), ALLOCATABLE, DIMENSION(:, :) :: massMatCoeff, &
                                              dampMatCoeff, &
                                              stiffMatCoeff, &
@@ -210,6 +208,11 @@ END INTERFACE
 !
 ! The routine does not fill the arrays with values. It does not set
 ! `isInit`.
+!
+! Changes:
+!
+!   - 2026-12-18: The component `kt_inv_tn` is removed. It was filled by
+!     `UStfemAlgorithm2_` but never read.
 !
 ! Examples
 !
