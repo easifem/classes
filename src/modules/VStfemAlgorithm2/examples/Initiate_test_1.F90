@@ -13,6 +13,8 @@
 !- mt = [1/2, 1/2; -1/2, 1/2], mt^{-1} = [1, -1; 1, 1]
 !- vel(4:5) = [0, 1], dis(1) = 1, dis(4:5) = [h/2, h/2]
 !- acc(4:5) = [-1/h, 1/h]
+!- jumpVel = [0, -1, 0, 1, 0], jumpDis = [0, 0, 0, h/6, -h/6],
+!  initialGuess = [0, 1, 0, 0, 0]
 !
 ! For every scaling option the coefficients are one equation multiplied
 ! from the left by the same matrix P = forceCoeff:
@@ -151,9 +153,35 @@ SUBROUTINE Test4()
   CALL OK(ABS(SUM(obj%dis(4:6)) - h) .LT. tol, &
           "order 2: SUM(dis(4:)) = h")
   CALL OK(ABS(SUM(obj%acc(4:6))) .LT. tol, "order 2: SUM(acc(4:)) = 0")
+  CALL CheckJumpsOrder2()
   CALL CheckCoeffs(obj, "order 2")
   CALL CheckFlags(obj, "order 2")
 END SUBROUTINE Test4
+
+! Checks the jumps and the initial guess of order 2. The time nodes are
+! t1, t2 and their midpoint. With s = t - t1, the velocity v = 2 + 4 s
+! and the displacement u = 3 + 2 s + 2 s^2 are in the time space, so
+! u(t1+) = un = 3 and v(t1+) = vn = 2: both jumps are zero.
+SUBROUTINE CheckJumpsOrder2()
+  REAL(DFP) :: x(6)
+
+  ! x = [un, vn, an, sol(1), sol(2), sol(3)], sol = nodal velocities
+  x = [3.0_DFP, 2.0_DFP, 0.0_DFP, 2.0_DFP, 2.0_DFP + 4.0_DFP * h, &
+       2.0_DFP + 2.0_DFP * h]
+
+  CALL OK(Same1(obj%jumpVel, [0.0_DFP, -1.0_DFP, 0.0_DFP, &
+                              facetElemsd%N(1:3, 1)]), &
+          "order 2: jumpVel = [0, -1, 0, Tn]")
+  CALL OK(Same1(obj%jumpDis(2:3), [0.0_DFP, 0.0_DFP]), &
+          "order 2: jumpDis(2:3) = 0")
+  CALL OK(ABS(DOT_PRODUCT(obj%jumpDis, x)) .LT. 1.0E-8_DFP, &
+          "order 2: smooth u has no jump of displacement")
+  CALL OK(ABS(DOT_PRODUCT(obj%jumpVel, x)) .LT. 1.0E-8_DFP, &
+          "order 2: smooth v has no jump of velocity")
+  CALL OK(Same1(obj%initialGuess, [0.0_DFP, 1.0_DFP, 0.0_DFP, &
+                                   0.0_DFP, 0.0_DFP, 0.0_DFP]), &
+          "order 2: initialGuess")
+END SUBROUTINE CheckJumpsOrder2
 
 ! Test 5: Initiate again with order 1 gives the order 1 sizes
 SUBROUTINE Test5()
@@ -294,8 +322,12 @@ SUBROUTINE CheckUpdate(obj, label)
                           h / 2.0_DFP]), label//": dis")
   CALL OK(Same1(obj%acc, [0.0_DFP, 0.0_DFP, 0.0_DFP, -1.0_DFP / h, &
                           1.0_DFP / h]), label//": acc")
-  CALL OK(ALL(ABS(obj%jumpDis) .LT. tol), label//": jumpDis = 0")
-  CALL OK(ALL(ABS(obj%jumpVel) .LT. tol), label//": jumpVel = 0")
+  CALL OK(Same1(obj%jumpVel, [0.0_DFP, -1.0_DFP, 0.0_DFP, 1.0_DFP, &
+                              0.0_DFP]), label//": jumpVel")
+  CALL OK(Same1(obj%jumpDis, [0.0_DFP, 0.0_DFP, 0.0_DFP, h / 6.0_DFP, &
+                              -h / 6.0_DFP]), label//": jumpDis")
+  CALL OK(Same1(obj%initialGuess, [0.0_DFP, 1.0_DFP, 0.0_DFP, 0.0_DFP, &
+                                   0.0_DFP]), label//": initialGuess")
 END SUBROUTINE CheckUpdate
 
 ! Checks the sizes of the coefficient arrays for nnt time nodes
@@ -323,6 +355,10 @@ SUBROUTINE CheckFlags(obj, label)
 
   CALL OK(Agree(obj%dis, obj%dis_zero), label//": dis_zero")
   CALL OK(Agree(obj%vel, obj%vel_zero), label//": vel_zero")
+  CALL OK(Agree(obj%jumpDis, obj%jumpDis_zero), label//": jumpDis_zero")
+  CALL OK(Agree(obj%jumpVel, obj%jumpVel_zero), label//": jumpVel_zero")
+  CALL OK(Agree(obj%initialGuess, obj%initialGuess_zero), &
+          label//": initialGuess_zero")
   CALL OK(Agree(obj%rhs_m_v1, obj%rhs_m_v1_zero), label//": rhs_m_v1_zero")
   CALL OK(Agree(obj%rhs_k_u1, obj%rhs_k_u1_zero), label//": rhs_k_u1_zero")
   CALL OK(Agree(obj%rhs_m_u1, obj%rhs_m_u1_zero), label//": rhs_m_u1_zero")

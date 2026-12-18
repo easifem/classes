@@ -459,8 +459,22 @@ SUBROUTINE MakeUpdateCoeffs(obj, facetElemsd, nnt, tempVec)
   obj%acc(1:3) = math%zero
   obj%acc(4:nnt + 3) = facetElemsd%dNdXt(1:nnt, 1, 2)
 
-  obj%jumpDis(1:nnt + 3) = math%zero
+  ! jump of velocity at tn: v(tn+) - vn = Tn . sol - vn
   obj%jumpVel(1:nnt + 3) = math%zero
+  obj%jumpVel(2) = -math%one
+  obj%jumpVel(4:nnt + 3) = facetElemsd%N(1:nnt, 1)
+
+  ! jump of displacement at tn: u(tn+) - un. As for dis, the
+  ! displacement is T . mt_inv (Tn u0 + kt sol), here evaluated at tn
+  tempVec = MATMUL(facetElemsd%N(1:nnt, 1), obj%mt_inv)
+  obj%jumpDis(1:nnt + 3) = math%zero
+  obj%jumpDis(1) = DOT_PRODUCT(tempVec, facetElemsd%N(1:nnt, 1)) &
+                   - math%one
+  obj%jumpDis(4:nnt + 3) = MATMUL(tempVec, obj%kt)
+
+  ! initial guess of the nodal velocities: sol(i) = vn
+  obj%initialGuess(1:nnt + 3) = math%zero
+  obj%initialGuess(2) = math%one
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
