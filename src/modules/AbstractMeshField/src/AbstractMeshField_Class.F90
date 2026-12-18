@@ -1577,10 +1577,21 @@ END INTERFACE
 ! element holds three components per point.
 ! @endnote
 !
+! The number of elements is taken from the fields, not from the mesh,
+! so a field imported without a mesh can be written. A constant field
+! stores one element only and cannot be written; a debug build raises
+! an error for it.
+!
+! Changes:
+!   - 2026-12-18: A vector field uses its stored elements, not the
+!     cells of the mesh, and is checked in a debug build (#1487).
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractMeshField/examples/WriteData_test_1.F90)
 !   with interpolation points and with quadrature points
+! - [test 2](|classes|AbstractMeshField/examples/WriteData_test_2.F90)
+!   a vector field without a mesh, and a constant field
 
 INTERFACE
   MODULE SUBROUTINE obj_WriteData_vtk(obj, nodeCoordField, filename)
