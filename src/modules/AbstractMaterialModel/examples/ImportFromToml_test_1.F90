@@ -14,7 +14,9 @@
 !
 ! - the file version sets the name and the value of the table,
 ! - the object is initiated after the import,
-! - the table version (ImportFromToml1) gives the same result.
+! - the table version (ImportFromToml1) gives the same result,
+! - with printToml the table is printed ("toml config = ", then the
+!   table) and the result is the same.
 
 MODULE ImportFromToml_test_1_Helper
 USE AbstractMaterialModel_Class, ONLY: AbstractMaterialModel_
@@ -131,6 +133,15 @@ BLOCK
   node => NULL()
   DEALLOCATE (table)
 END BLOCK
+
+CALL obj%DEALLOCATE()
+
+! Test 3: printToml prints the table and gives the same result
+CALL obj%ImportFromToml(tomlName="model", filename=tomlFileName, &
+                        printToml=math%yes)
+CALL obj%GetData(DATA=vals, tsize=tsize)
+CALL OK(obj%GetName() .EQ. "water" .AND. obj%isInitiated() .AND. &
+        ABS(vals(1) - 2.5_DFP) .LT. tol, "printToml: same result")
 
 CALL obj%DEALLOCATE()
 END PROGRAM main

@@ -20,13 +20,14 @@
 ! summary: Abstract class for Material Model
 
 MODULE AbstractMaterialModel_Class
-USE GlobalData, ONLY: I4B, LGT, DFP
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
-USE TxtFile_Class, ONLY: TxtFile_
-USE tomlf, ONLY: toml_table
 USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
+USE tomlf, ONLY: toml_table
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 PRIVATE
@@ -238,16 +239,22 @@ END INTERFACE
 ! For an initiated model, it also prints the name of the model.
 ! A child class can extend this method to print more data.
 !
+! `obj` is `INTENT(IN)`, so a model that is `INTENT(IN)` can be shown.
+! The overrides of the child classes are `INTENT(IN)` too.
+!
 ! Changes:
 !   - 2026-12-14: prints the name that `SetName` set, as `GetName`.
+!   - 2026-12-18: `obj` is `INTENT(IN)`, also in the children (#1245).
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractMaterialModel/examples/Display_test_1.F90)
+! - [test 2](|classes|AbstractMaterialModel/examples/Display_test_2.F90)
+!   Display of an `INTENT(IN)` model
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(AbstractMaterialModel_), INTENT(INOUT) :: obj
+    CLASS(AbstractMaterialModel_), INTENT(IN) :: obj
     !! material model
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the content
@@ -297,9 +304,10 @@ END INTERFACE
 ! Give the file either as the open file `afile` or as its name
 ! `filename`.
 !
-! @note
-! The argument `printToml` is not used at present.
-! @endnote
+! If `printToml` is true, the routine prints the table it reads.
+!
+! Changes:
+!   - 2026-12-18: `printToml` prints the table (#1245).
 !
 ! Examples
 !
@@ -319,7 +327,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used
+    !! if true, print the table; default false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

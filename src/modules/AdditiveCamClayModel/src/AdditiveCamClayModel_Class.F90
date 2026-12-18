@@ -874,13 +874,16 @@ END INTERFACE
 ! date: 2026-11-08
 ! summary: Display the content
 !
+! Changes:
+!   - 2026-12-18: `obj` is `INTENT(IN)` (#1245).
+!
 ! Examples
 !
 ! - [test 1](|classes|AdditiveCamClayModel/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(AdditiveCamClayModel_), INTENT(INOUT) :: obj
+    CLASS(AdditiveCamClayModel_), INTENT(IN) :: obj
     !! model
     CHARACTER(*), INTENT(IN) :: msg
     !! message

@@ -314,13 +314,16 @@ END INTERFACE AbstractInfinitesimalStrainModelDeallocate
 ! classes call `AbstractInfinitesimalStrainModelDisplay` and then print their
 ! options.
 !
+! Changes:
+!   - 2026-12-18: `obj` is `INTENT(IN)` (#1245).
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractInfinitesimalStrainModel/examples/Display_test_1.F90)
 
 INTERFACE AbstractInfinitesimalStrainModelDisplay
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(AbstractInfinitesimalStrainModel_), INTENT(INOUT) :: obj
+    CLASS(AbstractInfinitesimalStrainModel_), INTENT(IN) :: obj
     !! model
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed first
