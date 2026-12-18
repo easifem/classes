@@ -16,14 +16,16 @@
 !
 
 SUBMODULE(LinearElasticModelUtility) Methods
-USE FEVariable_Method, ONLY: OPERATOR(-)
-USE FEVariable_Method, ONLY: OPERATOR(*)
-USE FEVariable_Method, ONLY: OPERATOR(/)
-USE FEVariable_Method, ONLY: OPERATOR(+)
-USE FEVariable_Method, ONLY: OPERATOR(**), Sqrt
-USE FEVariable_Method, ONLY: FEVariableLen => GetLen
-USE InputUtility, ONLY: Input
+USE Display_Method, ONLY: ToString
 USE ExceptionHandler_Class, ONLY: e
+USE FEVariable_Method, ONLY: FEVariableLen => GetLen
+USE FEVariable_Method, ONLY: OPERATOR(*)
+USE FEVariable_Method, ONLY: OPERATOR(**)
+USE FEVariable_Method, ONLY: OPERATOR(+)
+USE FEVariable_Method, ONLY: OPERATOR(-)
+USE FEVariable_Method, ONLY: OPERATOR(/)
+USE FEVariable_Method, ONLY: Sqrt
+USE InputUtility, ONLY: Input
 
 IMPLICIT NONE
 
@@ -192,6 +194,11 @@ CASE (3)
   CALL Get3DC(C=C(1:6, 1:6), E=E, G=G, nu=nu, &
               lambda=lambda, mu=mu, K=K)
 CASE DEFAULT
+#ifdef DEBUG_VER
+  CALL err%RaiseError(modName//'::'//myName//' - '// &
+                      '[ARG ERROR] :: nsd must be 1, 2 or 3, got '// &
+                      ToString(nsd))
+#endif
 END SELECT
 
 #ifdef DEBUG_VER
@@ -266,7 +273,6 @@ C(2, 2) = C(1, 1)
 C(3, 3) = a * (math%one - nu0) * math%half
 C(1, 2) = a * nu0
 C(2, 1) = C(1, 2)
-a = math%one / E0
 
 #ifdef DEBUG_VER
 CALL err%RaiseInformation(modName//'::'//myName//' - '// &
@@ -558,7 +564,6 @@ MODULE PROCEDURE GetLameParam
 CHARACTER(*), PARAMETER :: myName = "GetLameParam()"
 #endif
 LOGICAL(LGT) :: isok
-REAL(DFP) :: r
 CHARACTER(4) :: acase
 
 #ifdef DEBUG_VER
@@ -711,7 +716,7 @@ END SUBROUTINE LameParam_TFFT
 
 MODULE PROCEDURE GetLameParamFEVar_
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "GetLameParam()"
+CHARACTER(*), PARAMETER :: myName = "GetLameParamFEVar_()"
 INTEGER(I4B) :: tsize1, tsize2
 #endif
 LOGICAL(LGT) :: isok
