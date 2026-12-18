@@ -212,9 +212,18 @@ END INTERFACE AbstractMaterialInitiate
 ! The material is no longer initiated, its name is empty, and it holds
 ! no properties.
 !
+! The material owns its properties (AddMaterial allocates them), so
+! each `UserFunction_` is deallocated. A pointer from
+! [[AbstractMaterial_:GetMaterialPointer]] is no longer valid afterwards.
+!
+! Changes:
+!   - 2026-12-18: Frees the properties; before, they leaked (#1265).
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractMaterial/examples/Deallocate_test_1.F90)
+! - [test 3](|classes|AbstractMaterial/examples/Deallocate_test_3.F90)
+!   add and deallocate many properties, run with valgrind for leaks
 !
 ! See also: [[obj_Deallocate_Vector]], [[obj_Deallocate_Ptr_Vector]]
 

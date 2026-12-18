@@ -18,7 +18,6 @@
 SUBMODULE(AbstractMaterial_Class) ConstructorMethods
 USE FPL_Method, ONLY: Set, GetValue
 USE Display_Method, ONLY: ToString
-USE UserFunction_Class, ONLY: UserFunctionDeallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -65,6 +64,8 @@ MODULE PROCEDURE obj_Deallocate
 CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
 #endif
 
+INTEGER(I4B) :: ii
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
@@ -74,7 +75,18 @@ obj%isInit = .FALSE.
 obj%name = ""
 obj%tProperties = 0
 CALL obj%tbl%DEALLOCATE()
-CALL UserFunctionDeallocate(obj%matProps)
+
+! AddMaterial allocates each property, so the material frees it
+IF (ALLOCATED(obj%matProps)) THEN
+  prop_loop: DO ii = 1, SIZE(obj%matProps)
+    IF (ASSOCIATED(obj%matProps(ii)%ptr)) THEN
+      CALL obj%matProps(ii)%ptr%DEALLOCATE()
+      DEALLOCATE (obj%matProps(ii)%ptr)
+    END IF
+    obj%matProps(ii)%ptr => NULL()
+  END DO prop_loop
+  DEALLOCATE (obj%matProps)
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
