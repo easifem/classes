@@ -92,6 +92,9 @@ obj%jumpDis(1) = obj%at_left - math%one
 
 obj%jumpVel(2) = math%minus_one
 
+! the guess of every nodal velocity is v0
+obj%initialGuess(2) = math%one
+
 DO i1 = 1, obj%nrow
   obj%dis(i1 + 3) = obj%bt_right(i1)
   obj%jumpDis(i1 + 3) = obj%bt_left(i1)
