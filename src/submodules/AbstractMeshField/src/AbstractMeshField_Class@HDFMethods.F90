@@ -65,9 +65,10 @@ ELSE
   obj%isInit = .TRUE.
 END IF
 
-! IntR0
-! fieldType, it is stored as string, see obj_Export
-dsetname = TRIM(group)//"/IntR0/fieldType"
+! fieldType, a string; an older Export wrote it under IntR0
+dsetname = TRIM(group)//"/StringR0/fieldType"
+isok = hdf5%PathExists(dsetname%chars())
+IF (.NOT. isok) dsetname = TRIM(group)//"/IntR0/fieldType"
 #ifdef DEBUG_VER
 isok = hdf5%PathExists(dsetname%chars())
 CALL AssertError1(isok, myName, &
@@ -76,6 +77,7 @@ CALL AssertError1(isok, myName, &
 CALL hdf5%READ(dsetname=dsetname%chars(), vals=strval)
 obj%fieldType = typefield%ToNumber(strval%chars())
 
+! IntR0
 ! tSize
 dsetname = TRIM(group)//"/IntR0/tSize"
 #ifdef DEBUG_VER
@@ -238,7 +240,7 @@ CALL AssertError1(isok, myName, &
 dsetname = TRIM(group)//"/BoolR0/isInit"
 CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%isInit)
 
-dsetname = TRIM(group)//"/IntR0/fieldType"
+dsetname = TRIM(group)//"/StringR0/fieldType"
 strval = typefield%ToString(obj%fieldType)
 CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=strval)
 

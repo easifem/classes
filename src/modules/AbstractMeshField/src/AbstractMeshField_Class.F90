@@ -1473,7 +1473,9 @@ END INTERFACE
 ! The method first deallocates `obj`. Then it reads these datasets.
 !
 ! - `BoolR0/isInit`: optional, the default is true.
-! - `IntR0/fieldType`: stored as a string, for example `NORMAL`.
+! - `StringR0/fieldType`: a string, for example `NORMAL`. A file written
+!   before #1490 has it under `IntR0/fieldType`; the method reads that
+!   when `StringR0/fieldType` is missing.
 ! - `IntR0/tSize`, `IntR0/defineOn`, `IntR0/rank`, `IntR0/varType` and
 !   `IntR0/totalShape`.
 ! - `StringR0/name` and `StringR0/engine`.
@@ -1493,10 +1495,16 @@ END INTERFACE
 ! If `mesh` is present and `fieldType` is not constant, it checks that
 ! `tSize` equals `mesh%GetTotalElements()`.
 !
+! Changes:
+!   - 2026-12-18: Reads `fieldType` from `StringR0`, or from `IntR0` for
+!     an older file (#1490).
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractMeshField/examples/Import_test_1.F90)
 !   exports a space scalar field, imports it, and compares the values
+! - [test 2](|classes|AbstractMeshField/examples/Export_test_2.F90)
+!   a constant field in the new and in the old layout
 !
 ! See also: [[obj_Export]]
 
@@ -1529,17 +1537,24 @@ END INTERFACE
 ! The routine writes these datasets inside `group`:
 !
 ! - `BoolR0/isInit`
-! - `IntR0/fieldType`, `IntR0/tSize`, `IntR0/defineOn`, `IntR0/rank`,
-!   `IntR0/varType`, `IntR0/totalShape`
-! - `StringR0/name`, `StringR0/engine`
+! - `IntR0/tSize`, `IntR0/defineOn`, `IntR0/rank`, `IntR0/varType`,
+!   `IntR0/totalShape`
+! - `StringR0/fieldType` (for example `NORMAL`), `StringR0/name`,
+!   `StringR0/engine`
 ! - `IntR1/maxShape`
 ! - `IntR1/ss`, `IntR1/indxShape`, `IntR1/indxVal`, `RealR1/val`
 !
 ! The routine skips the last four datasets when the data does not exist.
 !
+! Changes:
+!   - 2026-12-18: `fieldType` is written to `StringR0`, not `IntR0`
+!     (#1490).
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractMeshField/examples/Export_test_1.F90)
+! - [test 2](|classes|AbstractMeshField/examples/Export_test_2.F90)
+!   the place of `fieldType`, and import of the old layout
 !
 ! See also: [[obj_Import]]
 
