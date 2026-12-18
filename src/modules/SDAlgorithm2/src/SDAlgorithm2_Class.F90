@@ -395,8 +395,16 @@ END INTERFACE
 ! @endnote
 !
 ! @note
-! In debug builds the routine checks `0 <= rhoInf <= 1` and
-! `alphaM < 1`, `alphaF < 1`.
+! In debug builds the routine checks the parameters.
+!
+! - `rhoInf = -1` (division by zero) and `alphaF >= 1` (the stiffness
+!   leaves the tangent or changes its sign) raise an error.
+! - `rhoInf` outside `[0, 1]`, or parameters that break the condition of
+!   unconditional stability, `alphaM <= alphaF <= 1/2` and
+!   `beta >= 1/4 + (alphaF - alphaM) / 2`, raise a warning. Such values
+!   can be chosen on purpose, so the routine accepts them.
+!
+! A release build does not check them.
 ! @endnote
 !
 ! Formula:
@@ -407,10 +415,14 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-17: Keeps the form and the force evaluation option.
+!   - 2026-12-18: Unstable parameters raise a warning, not an error;
+!     `rhoInf = -1` and `alphaF >= 1` raise one error (#1704).
 !
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/GeneralizedAlphaMethod_test_1.F90)
+! - [test 2](|classes|SDAlgorithm2/examples/GeneralizedAlphaMethod_test_2.F90)
+!   errors and warnings for unstable or undefined parameters
 ! - [test 2](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_2.F90)
 !   the form and the force evaluation option are kept
 !
