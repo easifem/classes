@@ -362,22 +362,23 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-18
-! summary: Reorder connectivity according to edge orientations
+! summary: Reorder connectivity according to edge and face orientations
 !
-! Reorders the node numbers in `nptrs` so that they follow the edge
-! orientations stored in the element; see
+! Reorders the node numbers in `nptrs` so that they follow the edge and
+! face orientations stored in the element; see
 ! [[BasisOpt_:Hexahedron_FixOrientOfNptrs]].
 !
-! When an order is greater than two, an edge holds more than one interior
-! node. The routine reverses the interior nodes of an edge when the
-! orientation of that edge is negative. Afterwards, `nptrs(j)` is the
-! global DOF of local node `j` for every vertex and edge node.
+! When an order is greater than two, an edge or a face holds more than
+! one interior node. The routine reverses the interior nodes of an edge
+! when the orientation of that edge is negative. It reorders the interior
+! nodes of a face by the face orientation. Afterwards, `nptrs(j)` is the
+! global DOF of local node `j`.
+!
+! Changes:
+!   - 2026-12-19: Reorders the face nodes from order 3 on.
 !
 ! @note
 ! Call `SetOrientation` first to store the orientations.
-! The interior nodes of a face are not reordered for the face orientation
-! yet. This matters from order 3 on, when a face holds more than one
-! interior node.
 ! @endnote
 !
 ! Examples
