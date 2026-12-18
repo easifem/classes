@@ -359,11 +359,107 @@ DO ii = 1, 3
                                 obj%quadratureType(ii), isUpper=.TRUE.)
 END DO
 
+IF (obj%isHomogeneous) obj%isHomogeneous = DirectionsAreEqual(obj, 2)
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE Quadrangle_SetQuadratureType
+
+!----------------------------------------------------------------------------
+!                                                Hexahedron_SetQuadratureType
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Hexahedron_SetQuadratureType
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Hexahedron_SetQuadratureType()"
+#endif
+
+LOGICAL(LGT) :: isok, isType(3)
+INTEGER(I4B) :: tsize, ii, types(3)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+tsize = 0
+IF (PRESENT(quadratureType)) tsize = MIN(SIZE(quadratureType), 3)
+
+isType = [PRESENT(quadratureType1), PRESENT(quadratureType2), &
+          PRESENT(quadratureType3)]
+IF (isType(1)) types(1) = quadratureType1
+IF (isType(2)) types(2) = quadratureType2
+IF (isType(3)) types(3) = quadratureType3
+
+isok = (tsize .GT. 0) .OR. ANY(isType)
+IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+IF (tsize .EQ. 1) THEN
+  obj%quadratureType = quadratureType(1)
+  obj%isHomogeneous = .TRUE.
+
+ELSE IF (tsize .GT. 1) THEN
+  obj%quadratureType(1:tsize) = quadratureType(1:tsize)
+  obj%isHomogeneous = .FALSE.
+
+ELSE IF (COUNT(isType) .GT. 1) THEN
+  DO ii = 1, 3
+    IF (isType(ii)) obj%quadratureType(ii) = types(ii)
+  END DO
+  obj%isHomogeneous = .FALSE.
+
+ELSE
+  ii = FINDLOC(isType, .TRUE., DIM=1)
+  obj%quadratureType(ii) = types(ii)
+  IF (obj%isHomogeneous) obj%quadratureType = types(ii)
+END IF
+
+DO ii = 1, 3
+  obj%quadratureType_char(ii) = QuadraturePoint_ToChar( &
+                                obj%quadratureType(ii), isUpper=.TRUE.)
+END DO
+
+IF (obj%isHomogeneous) obj%isHomogeneous = DirectionsAreEqual(obj, 3)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Hexahedron_SetQuadratureType
+
+!----------------------------------------------------------------------------
+!                                                          DirectionsAreEqual
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: True if the first `ndir` directions share the active options
+!
+! `GetTotalQuadraturePoints` reads only direction 1 of homogeneous
+! options, so the flag must be true only if all directions are equal.
+! The result compares the quadrature types, and the orders in order mode
+! or the numbers of points in nips mode.
+
+PURE FUNCTION DirectionsAreEqual(obj, ndir) RESULT(ans)
+  CLASS(QuadratureOpt_), INTENT(IN) :: obj
+  !! the quadrature options
+  INTEGER(I4B), INTENT(IN) :: ndir
+  !! number of directions of the element, 2 or 3
+  LOGICAL(LGT) :: ans
+  !! true if the directions share the active options
+
+  ans = ALL(obj%quadratureType(1:ndir) .EQ. obj%quadratureType(1))
+  IF (obj%isOrder) ans = ans .AND. ALL(obj%order(1:ndir) .EQ. obj%order(1))
+  IF (obj%isNips) ans = ans .AND. ALL(obj%nips(1:ndir) .EQ. obj%nips(1))
+END FUNCTION DirectionsAreEqual
 
 !----------------------------------------------------------------------------
 !                                                                    SetOrder
@@ -596,11 +692,78 @@ ELSE
   IF (obj%isHomogeneous) obj%order = order2
 END IF
 
+IF (obj%isHomogeneous) obj%isHomogeneous = DirectionsAreEqual(obj, 2)
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE Quadrangle_SetOrder
+
+!----------------------------------------------------------------------------
+!                                                         Hexahedron_SetOrder
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Hexahedron_SetOrder
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Hexahedron_SetOrder()"
+#endif
+
+LOGICAL(LGT) :: isok, isOrder(3)
+INTEGER(I4B) :: tsize, ii, orders(3)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+tsize = 0
+IF (PRESENT(order)) tsize = MIN(SIZE(order), 3)
+
+isOrder = [PRESENT(order1), PRESENT(order2), PRESENT(order3)]
+IF (isOrder(1)) orders(1) = order1
+IF (isOrder(2)) orders(2) = order2
+IF (isOrder(3)) orders(3) = order3
+
+isok = (tsize .GT. 0) .OR. ANY(isOrder)
+IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+obj%isOrder = .TRUE.
+obj%isNips = .FALSE.
+
+IF (tsize .EQ. 1) THEN
+  obj%order = order(1)
+  obj%isHomogeneous = .TRUE.
+
+ELSE IF (tsize .GT. 1) THEN
+  obj%order(1:tsize) = order(1:tsize)
+  obj%isHomogeneous = .FALSE.
+
+ELSE IF (COUNT(isOrder) .GT. 1) THEN
+  DO ii = 1, 3
+    IF (isOrder(ii)) obj%order(ii) = orders(ii)
+  END DO
+  obj%isHomogeneous = .FALSE.
+
+ELSE
+  ii = FINDLOC(isOrder, .TRUE., DIM=1)
+  obj%order(ii) = orders(ii)
+  IF (obj%isHomogeneous) obj%order = orders(ii)
+END IF
+
+IF (obj%isHomogeneous) obj%isHomogeneous = DirectionsAreEqual(obj, 3)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Hexahedron_SetOrder
 
 !----------------------------------------------------------------------------
 !                                                                     SetNips
