@@ -3,7 +3,8 @@
 ! summary: Create a solid mechanics model from its name
 !
 ! The names of the infinitesimal strain models work. An unknown name
-! raises one error and gives a null pointer, not a default model.
+! gives a null pointer, not a default model, and in debug builds raises
+! one error.
 
 PROGRAM main
 USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
@@ -17,6 +18,13 @@ USE MaterialFactory, ONLY: SolidMechanicsModelFactory
 USE Test_Method, ONLY: OK
 
 IMPLICIT NONE
+
+! an unknown name is an error in debug builds only
+#ifdef DEBUG_VER
+INTEGER, PARAMETER :: one = 1
+#else
+INTEGER, PARAMETER :: one = 0
+#endif
 
 CLASS(AbstractSolidMechanicsModel_), POINTER :: model
 LOGICAL(LGT) :: isok
@@ -41,7 +49,7 @@ CALL e%SetStopOnError(math%no)
 nerr = e%GetCounter(EXCEPTION_ERROR)
 model => SolidMechanicsModelFactory("unknownModel")
 CALL OK(.NOT. ASSOCIATED(model) .AND. &
-        e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + 1, &
+        e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + one, &
         "SolidMechanicsModelFactory: unknown name")
 CALL e%SetStopOnError(math%yes)
 END PROGRAM main

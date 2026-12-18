@@ -2,8 +2,8 @@
 ! date: 2026-12-02
 ! summary: Create a fluid mechanics model from its name
 !
-! `newtonianFluid` gives a model; an unknown name raises one error and
-! gives a null pointer.
+! `newtonianFluid` gives a model; an unknown name gives a null pointer
+! and, in debug builds, raises one error.
 
 PROGRAM main
 USE AbstractFluidMechanicsModel_Class, ONLY: AbstractFluidMechanicsModel_
@@ -15,6 +15,13 @@ USE MaterialFactory, ONLY: FluidMechanicsModelFactory
 USE Test_Method, ONLY: OK
 
 IMPLICIT NONE
+
+! an unknown name is an error in debug builds only
+#ifdef DEBUG_VER
+INTEGER, PARAMETER :: one = 1
+#else
+INTEGER, PARAMETER :: one = 0
+#endif
 
 CLASS(AbstractFluidMechanicsModel_), POINTER :: model
 INTEGER(I4B) :: nerr
@@ -29,7 +36,7 @@ CALL e%SetStopOnError(math%no)
 nerr = e%GetCounter(EXCEPTION_ERROR)
 model => FluidMechanicsModelFactory("unknownModel")
 CALL OK(.NOT. ASSOCIATED(model) .AND. &
-        e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + 1, &
+        e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + one, &
         "FluidMechanicsModelFactory: unknown name")
 CALL e%SetStopOnError(math%yes)
 END PROGRAM main

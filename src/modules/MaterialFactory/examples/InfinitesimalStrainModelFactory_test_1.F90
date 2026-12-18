@@ -3,7 +3,7 @@
 ! summary: Create every infinitesimal strain model from its name
 !
 ! Each name gives a model of the right type, in any case. An unknown name
-! raises one error and gives a null pointer.
+! gives a null pointer and, in debug builds, raises one error.
 
 PROGRAM main
 USE AbstractInfinitesimalStrainModel_Class, ONLY: &
@@ -23,6 +23,13 @@ USE MaterialFactory, ONLY: InfinitesimalStrainModelFactory
 USE Test_Method, ONLY: OK
 
 IMPLICIT NONE
+
+! an unknown name is an error in debug builds only
+#ifdef DEBUG_VER
+INTEGER, PARAMETER :: one = 1
+#else
+INTEGER, PARAMETER :: one = 0
+#endif
 
 CHARACTER(17), PARAMETER :: names(8) = ["linearElastic    ", &
                                         "VONMISES         ", &
@@ -51,7 +58,7 @@ CALL e%SetStopOnError(math%no)
 nerr = e%GetCounter(EXCEPTION_ERROR)
 model => InfinitesimalStrainModelFactory("sekiguchiOhta")
 CALL OK(.NOT. ASSOCIATED(model) .AND. &
-        e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + 1, &
+        e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + one, &
         "InfinitesimalStrainModelFactory: unknown name")
 CALL e%SetStopOnError(math%yes)
 

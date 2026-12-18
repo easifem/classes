@@ -31,7 +31,9 @@ USE StringUtility, ONLY: UpperCase
 
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = "MaterialFactory"
+#endif
 
 CONTAINS
 
@@ -40,7 +42,9 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE InfinitesimalStrainModelFactory
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "InfinitesimalStrainModelFactory()"
+#endif
 
 ans => NULL()
 
@@ -58,12 +62,14 @@ CASE ("MODIFIEDCAMCLAY", "MCC", "ORIGINALCAMCLAY", "OCC", "CAMCLAY")
 CASE ("LINEARPOROELASTIC", "LINEARPOROELASTICMODEL")
   ALLOCATE (LinearPoroElasticModel_ :: ans)
 CASE DEFAULT
+#ifdef DEBUG_VER
   CALL e%RaiseError(modName//'::'//myName//' - '// &
                     '[CONFIG ERROR] :: unknown infinitesimal strain '// &
                     'model name = '//TRIM(name)//'. It should be '// &
                     'linearElastic, vonMises (J2), druckerPrager, '// &
                     'mohrCoulomb, modifiedCamClay, originalCamClay or '// &
                     'linearPoroElastic.')
+#endif
 END SELECT
 END PROCEDURE InfinitesimalStrainModelFactory
 
@@ -80,7 +86,9 @@ END PROCEDURE SolidMechanicsModelFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE FluidMechanicsModelFactory
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "FluidMechanicsModelFactory()"
+#endif
 
 ans => NULL()
 
@@ -88,10 +96,12 @@ SELECT CASE (UpperCase(TRIM(name)))
 CASE ("NEWTONIANFLUIDMODEL", "NEWTONIANFLUID")
   ALLOCATE (NewtonianFluidModel_ :: ans)
 CASE DEFAULT
+#ifdef DEBUG_VER
   CALL e%RaiseError(modName//'::'//myName//' - '// &
                     '[CONFIG ERROR] :: unknown fluid mechanics model '// &
                     'name = '//TRIM(name)//'. It should be '// &
                     'newtonianFluidModel.')
+#endif
 END SELECT
 END PROCEDURE FluidMechanicsModelFactory
 
@@ -100,7 +110,9 @@ END PROCEDURE FluidMechanicsModelFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE PoroMechanicsModelFactory
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "PoroMechanicsModelFactory()"
+#endif
 
 ans => NULL()
 
@@ -108,10 +120,12 @@ SELECT CASE (UpperCase(TRIM(name)))
 CASE ("LINEARPOROELASTICMODEL", "LINEARPOROELASTIC")
   ALLOCATE (LinearPoroElasticModel_ :: ans)
 CASE DEFAULT
+#ifdef DEBUG_VER
   CALL e%RaiseError(modName//'::'//myName//' - '// &
                     '[CONFIG ERROR] :: unknown poromechanics model '// &
                     'name = '//TRIM(name)//'. It should be '// &
                     'linearPoroElasticModel.')
+#endif
 END SELECT
 END PROCEDURE PoroMechanicsModelFactory
 
@@ -120,7 +134,9 @@ END PROCEDURE PoroMechanicsModelFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE SolidMaterialFactory
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "SolidMaterialFactory()"
+#endif
 
 ans => NULL()
 
@@ -128,9 +144,11 @@ SELECT CASE (UpperCase(TRIM(name)))
 CASE ("SOLID", "SOLIDMATERIAL")
   ALLOCATE (SolidMaterial_ :: ans)
 CASE DEFAULT
+#ifdef DEBUG_VER
   CALL e%RaiseError(modName//'::'//myName//' - '// &
                     '[CONFIG ERROR] :: unknown material type = '// &
                     TRIM(name)//'. It should be solidMaterial.')
+#endif
 END SELECT
 END PROCEDURE SolidMaterialFactory
 
@@ -139,7 +157,9 @@ END PROCEDURE SolidMaterialFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE FluidMaterialFactory
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "FluidMaterialFactory()"
+#endif
 
 ans => NULL()
 
@@ -147,9 +167,11 @@ SELECT CASE (UpperCase(TRIM(name)))
 CASE ("FLUIDMATERIAL", "FLUID")
   ALLOCATE (FluidMaterial_ :: ans)
 CASE DEFAULT
+#ifdef DEBUG_VER
   CALL e%RaiseError(modName//'::'//myName//' - '// &
                     '[CONFIG ERROR] :: unknown material type = '// &
                     TRIM(name)//'. It should be fluidMaterial.')
+#endif
 END SELECT
 END PROCEDURE FluidMaterialFactory
 
@@ -158,7 +180,9 @@ END PROCEDURE FluidMaterialFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE PorousMaterialFactory
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "PorousMaterialFactory()"
+#endif
 
 ans => NULL()
 
@@ -166,9 +190,11 @@ SELECT CASE (UpperCase(TRIM(name)))
 CASE ("POROUSMATERIAL", "POROUS")
   ALLOCATE (PorousMaterial_ :: ans)
 CASE DEFAULT
+#ifdef DEBUG_VER
   CALL e%RaiseError(modName//'::'//myName//' - '// &
                     '[CONFIG ERROR] :: unknown material type = '// &
                     TRIM(name)//'. It should be porousMaterial.')
+#endif
 END SELECT
 END PROCEDURE PorousMaterialFactory
 

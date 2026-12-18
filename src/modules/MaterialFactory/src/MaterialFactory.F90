@@ -21,8 +21,9 @@
 !# Introduction
 !
 ! The factories create a material model or a material from its name. The
-! name is not case sensitive. Each factory raises a `[CONFIG ERROR]` for an
-! unknown name and returns a null pointer. The caller owns the result: it
+! name is not case sensitive. Each factory returns a null pointer for an
+! unknown name; in debug builds it also raises a `[CONFIG ERROR]`, and a
+! release build does not check the name. The caller owns the result: it
 ! hands it to a material (for example
 ! `SolidMaterial_%SetStressStrainModel`), or deallocates it.
 !
@@ -38,6 +39,8 @@
 !   - 2026-12-02: `InfinitesimalStrainModelFactory`, and all infinitesimal
 !     strain models in `SolidMechanicsModelFactory` (classes#664). An
 !     unknown name returns a null pointer instead of a default object.
+!   - 2026-12-18: The unknown-name error is raised in debug builds only
+!     (classes#1272).
 
 MODULE MaterialFactory
 USE AbstractFluidMechanicsModel_Class, ONLY: AbstractFluidMechanicsModel_
@@ -79,9 +82,9 @@ PUBLIC :: PorousMaterialFactory
 !   `LinearPoroElasticModel_`.
 !
 ! The model is not initiated: its `ImportFromToml` or `SetParam` reads the
-! options and the parameters. The Cam clay variant comes from the key
-! `name` of the table of the model. An unknown name raises a
-! `[CONFIG ERROR]`, and the result is a null pointer.
+! options and the parameters. The Cam clay variant comes from the key `name`
+! of the table of the model. An unknown name gives a null pointer; in debug
+! builds it also raises a `[CONFIG ERROR]`.
 !
 ! Examples
 !
@@ -107,8 +110,8 @@ END INTERFACE
 ! summary: Create a solid mechanics model from its name
 !
 ! It knows the names of [[InfinitesimalStrainModelFactory]] and returns the
-! model as an `AbstractSolidMechanicsModel_`. An unknown name raises a
-! `[CONFIG ERROR]`, and the result is a null pointer.
+! model as an `AbstractSolidMechanicsModel_`. An unknown name gives a null
+! pointer; in debug builds it also raises a `[CONFIG ERROR]`.
 !
 ! Examples
 !
@@ -132,8 +135,8 @@ END INTERFACE
 ! date: 2021-08-25
 ! summary: Create a fluid mechanics model from its name
 !
-! Names: `newtonianFluidModel`, `newtonianFluid`. An unknown name raises a
-! `[CONFIG ERROR]`, and the result is a null pointer.
+! Names: `newtonianFluidModel`, `newtonianFluid`. An unknown name gives a null
+! pointer; in debug builds it also raises a `[CONFIG ERROR]`.
 !
 ! Examples
 !
@@ -157,8 +160,8 @@ END INTERFACE
 ! date: 2021-08-25
 ! summary: Create a poromechanics model from its name
 !
-! Names: `linearPoroElasticModel`, `linearPoroElastic`. An unknown name
-! raises a `[CONFIG ERROR]`, and the result is a null pointer.
+! Names: `linearPoroElasticModel`, `linearPoroElastic`. An unknown name gives
+! a null pointer; in debug builds it also raises a `[CONFIG ERROR]`.
 !
 ! Examples
 !
@@ -182,8 +185,8 @@ END INTERFACE
 ! date: 2021-08-25
 ! summary: Create a solid material from its name
 !
-! Names: `solid`, `solidMaterial`. An unknown name raises a
-! `[CONFIG ERROR]`, and the result is a null pointer.
+! Names: `solid`, `solidMaterial`. An unknown name gives a null pointer; in
+! debug builds it also raises a `[CONFIG ERROR]`.
 !
 ! Examples
 !
@@ -207,8 +210,8 @@ END INTERFACE
 ! date: 2021-08-25
 ! summary: Create a fluid material from its name
 !
-! Names: `fluidMaterial`, `fluid`. An unknown name raises a
-! `[CONFIG ERROR]`, and the result is a null pointer.
+! Names: `fluidMaterial`, `fluid`. An unknown name gives a null pointer; in
+! debug builds it also raises a `[CONFIG ERROR]`.
 !
 ! Examples
 !
@@ -232,8 +235,8 @@ END INTERFACE
 ! date: 2021-08-25
 ! summary: Create a porous material from its name
 !
-! Names: `porousMaterial`, `porous`. An unknown name raises a
-! `[CONFIG ERROR]`, and the result is a null pointer.
+! Names: `porousMaterial`, `porous`. An unknown name gives a null pointer; in
+! debug builds it also raises a `[CONFIG ERROR]`.
 !
 ! Examples
 !
