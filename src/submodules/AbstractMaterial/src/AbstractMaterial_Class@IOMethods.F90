@@ -52,7 +52,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL Display(msg, unitNo=unitNo)
 CALL Display(obj%isInit, "isInitiated: ", unitNo=unitNo)
-IF (.NOT. obj%isInit) RETURN
+IF (.NOT. obj%isInit) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 CALL Display("name: "//obj%name, unitNo=unitNo)
 CALL Display(obj%tProperties, "tProperties: ", unitNo=unitNo)
