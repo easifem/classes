@@ -87,6 +87,18 @@ END TYPE VStfemAlgorithm2_
 ! If `scalingOpt` is absent, `obj%scalingOpt` keeps its current value.
 ! A new object has the value `"M"`.
 !
+! The unknowns `sol` are the nodal velocities. The coefficient vectors
+! have `nnt + 3` entries. With `x = [un, vn, an, sol(1), ...,
+! sol(nnt)]`, a quantity is the dot product with `x`. `Tn` is the
+! vector of shape functions at `tn`. The displacement in the element is
+! `T . mt_inv (Tn un + kt sol)`. These coefficients do not depend on
+! `scalingOpt`:
+!
+! - `jumpVel`: `v(tn+) - vn = Tn . sol - vn`.
+! - `jumpDis`: `u(tn+) - un`, with `u` the displacement above.
+! - `initialGuess = [0, 1, 0, ...]`: every nodal velocity starts at
+!   `vn`.
+!
 ! Changes:
 !
 !   - 2026-12-17: the scaling `"K"` also scales `forceCoeff` with
@@ -95,6 +107,8 @@ END TYPE VStfemAlgorithm2_
 !     the scaling `"M"` and kept the unknown letter.
 !   - 2026-12-18: `acc(1:3)` is set to zero. Before, `acc(1)` was
 !     computed and could hold round-off.
+!   - 2026-12-18: Computes `jumpDis`, `jumpVel` and `initialGuess`.
+!     Before, they were zero.
 !
 ! Examples
 !
