@@ -20,18 +20,20 @@
 ! summary: Abstract class for Material behavior
 
 MODULE AbstractMaterial_Class
-USE GlobalData, ONLY: I4B, DFP, LGT
+USE AbstractDomain_Class, ONLY: AbstractDomain_
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE HashTables, ONLY: HashTable_
+USE HDF5File_Class, ONLY: HDF5File_
+USE MeshSelection_Class, ONLY: MeshSelection_
 USE String_Class, ONLY: String
+USE tomlf, ONLY: toml_table
+USE TxtFile_Class, ONLY: TxtFile_
 USE UserFunction_Class, ONLY: UserFunction_
 USE UserFunction_Class, ONLY: UserFunctionPointer_
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
-USE TxtFile_Class, ONLY: TxtFile_
-USE tomlf, ONLY: toml_table
-USE HashTables, ONLY: HashTable_
-USE AbstractDomain_Class, ONLY: AbstractDomain_
-USE MeshSelection_Class, ONLY: MeshSelection_
-USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
 
 PRIVATE
@@ -54,7 +56,6 @@ REAL(DFP), PARAMETER :: expandScale2 = 1.2_DFP
 INTEGER(I4B), PARAMETER :: thresholdSize = 20
 !! size of the first property storage and the switch between the two
 !! growth factors
-CHARACTER(*), PARAMETER :: toml_mat_prop_name = "property"
 !! name of the `property` key in the toml table `tomlName`.
 !! It is a table or a table of tables with the file name, see
 !! `ImportFromToml`.
@@ -648,9 +649,15 @@ END INTERFACE AbstractMaterialImportFromToml
 ! The table has the keys described in [[obj_ImportFromToml1]].
 ! It removes the earlier properties of `obj`.
 !
+! If `printToml` is true, the routine prints the table it reads.
+!
+! Changes:
+!   - 2026-12-18: `printToml` prints the table (#1268).
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractMaterial/examples/ImportFromToml_test_1.F90)
+!   (Test 4: `printToml`)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -666,7 +673,7 @@ INTERFACE AbstractMaterialImportFromToml
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used at present
+    !! if true, print the table; default false
     TYPE(MeshSelection_), OPTIONAL, INTENT(INOUT) :: region
     !! mesh selection to read from the `region` sub-table
     CLASS(AbstractDomain_), OPTIONAL, INTENT(IN) :: dom

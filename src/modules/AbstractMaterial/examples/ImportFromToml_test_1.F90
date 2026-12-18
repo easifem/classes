@@ -13,7 +13,9 @@
 !
 ! - the material name,
 ! - the property names, with and without a "name" key,
-! - the constant values of the properties.
+! - the constant values of the properties,
+! - with printToml the table is printed ("toml config = ", then the
+!   table) and the result is the same.
 
 PROGRAM main
 USE AbstractMaterial_Class, ONLY: AbstractMaterial_
@@ -63,6 +65,14 @@ BLOCK
           "ImportFromToml2: rho = 7850")
 END BLOCK
 
+CALL obj%DEALLOCATE()
+
+! Test 4: printToml prints the table and gives the same result
+CALL obj%ImportFromToml(tomlName="material", &
+                        filename="./AbstractMaterial.toml", &
+                        printToml=math%yes)
+CALL OK(HasLine(obj, "name: steel") .AND. obj%IsMaterialPresent("rho"), &
+        "ImportFromToml2: printToml, same result")
 CALL obj%DEALLOCATE()
 
 CONTAINS
