@@ -91,7 +91,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-name0 = UpperCase(name(1:3))
+! the assignment keeps the first three characters and pads a shorter
+! name with blanks, so it never reads past the end of name
+name0 = UpperCase(name)
 
 SELECT CASE (name0)
 CASE ("UST")

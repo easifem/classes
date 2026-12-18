@@ -77,13 +77,10 @@ END INTERFACE StfemAlgorithm2Factory
 !
 ! - `"UST"` gives a `UStfemAlgorithm2_` object.
 ! - `"VST"` gives a `VStfemAlgorithm2_` object.
-! - Any other name gives a `UStfemAlgorithm2_` object.
+! - Any other name gives a `UStfemAlgorithm2_` object. This includes a
+!   name shorter than three characters, also an empty one.
 !
 ! The new object is not initiated.
-!
-! @note
-! `name` must have at least three characters.
-! @endnote
 !
 ! @note
 ! The caller owns the returned pointer and must deallocate it.
@@ -92,13 +89,20 @@ END INTERFACE StfemAlgorithm2Factory
 ! Examples
 !
 ! - [test 1](|classes|StfemAlgorithm2Factory/examples/StfemAlgorithm2Factory_test_1.F90)
+! - [test 2](|classes|StfemAlgorithm2Factory/examples/StfemAlgorithm2Factory_test_2.F90)
+!   names shorter than three characters
+!
+! Changes:
+!
+!   - 2026-12-18: A name shorter than three characters is allowed.
+!     Before, the function read past the end of `name`.
 !
 ! See also: [[StfemAlgorithm2Factory1]]
 
 INTERFACE StfemAlgorithm2Factory
   MODULE FUNCTION StfemAlgorithm2Factory2(name) RESULT(ans)
     CHARACTER(*), INTENT(IN) :: name
-    !! name of the algorithm, at least three characters long.
+    !! name of the algorithm, only its first three characters count
     !! Examples are `ustfem` and `vstfem`.
     CLASS(AbstractStfemAlgorithm2_), POINTER :: ans
     !! pointer to the new algorithm object
