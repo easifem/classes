@@ -220,6 +220,57 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetInterpolationPoints
 
 !----------------------------------------------------------------------------
+!                                                           FixOrientOfNptrs
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_FixOrientOfNptrs
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_FixOrientOfNptrs()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%opt%Hexahedron_FixOrientOfNptrs(nptrs=nptrs, tsize=tsize)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_FixOrientOfNptrs
+
+!----------------------------------------------------------------------------
+!                                                             SetOrientation
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetOrientation
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetOrientation()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%opt%SetCellOrientation(cellOrient=cellOrient, tCell=tCell, &
+                                errCheck=errCheck)
+
+CALL obj%opt%SetFaceOrientation(faceOrient=faceOrient, tFace=tFace, &
+                                errCheck=errCheck)
+
+CALL obj%opt%SetEdgeOrientation(edgeOrient=edgeOrient, tEdge=tEdge, &
+                                errCheck=errCheck)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_SetOrientation
+
+!----------------------------------------------------------------------------
 !                                                             Include Errors
 !----------------------------------------------------------------------------
 

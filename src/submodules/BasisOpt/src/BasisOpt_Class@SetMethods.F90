@@ -1095,6 +1095,55 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE Tetrahedron_FixOrientOfNptrs
 
 !----------------------------------------------------------------------------
+!                                                 Hexahedron_FixOrientOfNptrs
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Hexahedron_FixOrientOfNptrs
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Hexahedron_FixOrientOfNptrs()"
+#endif
+
+! Cell direction of each edge, in the order of EdgeConnectivity_Hexahedron
+INTEGER(I4B), PARAMETER :: edgeAxis(12) = [1, 2, 3, 2, 3, 1, 3, 3, 1, 2, &
+                                           2, 1]
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: n1, n2, ord(3), iedge
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (obj%isAnisotropicOrder) THEN
+  ord = obj%anisoOrder(1:3)
+ELSE
+  ord = obj%order
+END IF
+
+! If an order is zero, there are no vertex and edge nodes
+isok = (MAXVAL(ord) .GT. math%two_i) .AND. (MINVAL(ord) .GT. math%zero_i) &
+       .AND. obj%isEdgeOrient
+
+! The edges follow the eight vertices
+IF (isok) THEN
+  n2 = 8
+  DO iedge = 1, 12
+    n1 = n2 + 1
+    n2 = n2 + ord(edgeAxis(iedge)) - 1
+    isok = obj%edgeOrient(iedge) .EQ. math%minus_one_i
+    IF (isok) THEN
+      CALL Reverse(ans=nptrs, n1=n1, n2=n2)
+    END IF
+  END DO
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Hexahedron_FixOrientOfNptrs
+
+!----------------------------------------------------------------------------
 !                                                        Line_FixOrientNptrs
 !----------------------------------------------------------------------------
 

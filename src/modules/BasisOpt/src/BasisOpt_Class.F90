@@ -314,6 +314,9 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_FixOrientOfNptrs
   !! Orient tetrahedron connectivity.
   !! It does nothing when `isBrokenSpace` is true.
+  PROCEDURE, PUBLIC, PASS(obj) :: Hexahedron_FixOrientOfNptrs
+  !! Orient hexahedron connectivity.
+  !! It does nothing when `isBrokenSpace` is true.
 
   ! @GetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalFace => obj_GetTotalFace
@@ -1281,6 +1284,61 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: tsize
     !! Size of `nptrs`. Not used.
   END SUBROUTINE Tetrahedron_FixOrientOfNptrs
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                     Hexahedron_FixOrientOfNptrs@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Reorder hexahedron node numbers for the edge orientation
+!
+! On input, `nptrs` holds the node numbers of a hexahedron, in the order
+! of its global DOFs. The routine puts the edge nodes in the order of the
+! local interpolation points: afterwards, `nptrs(j)` is the global DOF of
+! local node `j` for every vertex and edge node.
+!
+! The array `nptrs` holds 8 vertices, then the nodes inside each of the
+! twelve edges, then the nodes inside the six faces and the cell. The
+! edges are 1-2, 1-4, 1-5, 2-3, 2-6, 3-4, 3-7, 4-8, 5-6, 5-8, 6-7 and
+! 7-8. An edge along direction `k` has `order(k) - 1` interior nodes. The
+! orders are `obj%anisoOrder(1:3)` if the anisotropic order is set, else
+! `obj%order` in every direction.
+!
+! If all orders are positive, one is above 2 and the edge orientation is
+! active, the routine reverses the nodes of each edge `i` with
+! `obj%edgeOrient(i)` equal to `-1`. The vertex, face and cell entries
+! stay unchanged.
+!
+! @note
+! The interior nodes of a face are not reordered for the face
+! orientation yet. From order 3 on, a face has more than one interior
+! node. The result is right only if each element sees the face with the
+! same parametrization as the global face DOFs.
+! @endnote
+!
+! @note
+! In a broken space the edge orientation is never active, so `nptrs`
+! stays as it is.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Hexahedron/Hexahedron_FixOrientOfNptrs_test_1.F90)
+!
+! See also: [[obj_SetEdgeOrientation]], [[Quadrangle_FixOrientOfNptrs]],
+! [[HexahedronH1LagFE_GetGlobalElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE Hexahedron_FixOrientOfNptrs(obj, nptrs, tsize)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object.
+    INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
+    !! Node numbers of the element. The edge blocks are reversed in place.
+    INTEGER(I4B), INTENT(IN) :: tsize
+    !! Size of `nptrs`. Not used.
+  END SUBROUTINE Hexahedron_FixOrientOfNptrs
 END INTERFACE
 
 !----------------------------------------------------------------------------
