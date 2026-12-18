@@ -114,7 +114,9 @@ SUBROUTINE Test1()
   CALL OK(ALL(ABS(obj%rhs_m_u1) .LT. tol), "order 1: rhs_m_u1 = 0")
   CALL OK(ALL(ABS(obj%rhs_k_v1) .LT. tol), "order 1: rhs_k_v1 = 0")
   CALL OK(ALL(ABS(obj%rhs_c_u1) .LT. tol), "order 1: rhs_c_u1 = 0")
-  CALL OK(ALL(ABS(obj%initialGuess) .LT. tol), "order 1: initialGuess = 0")
+  CALL OK(ALL(ABS(obj%initialGuess - [0.0_DFP, 1.0_DFP, 0.0_DFP, 0.0_DFP, &
+                                      0.0_DFP]) .LT. tol), &
+          "order 1: initialGuess = [0, 1, 0, 0, 0]")
   CALL CheckFlags(obj, "order 1")
   CALL CheckSizes(obj, 2_I4B, elemsd%nips, "order 1")
 END SUBROUTINE Test1

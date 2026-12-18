@@ -87,9 +87,16 @@ CHARACTER(*), PARAMETER :: modName = "TDGAlgorithm2_Class()"
 ! `jumpDis(i+3) = bt_left(i)`, `jumpVel(2) = -1` and
 ! `jumpVel(i+3) = T_i(tn+)`.
 !
+! `initialGuess` gives a start value for `sol`:
+! `sol(i) = initialGuess(1) u0 + initialGuess(2) v0 + initialGuess(3) a0`.
+! `Initiate` sets `initialGuess(2) = 1`, so every nodal velocity starts
+! at `v0`.
+!
 ! `Initiate` sets no other entry of `initialGuess`, `jumpDis`, `jumpVel`,
-! `dis`, `vel` and `acc`. They stay zero, as do the `rhs_*` arrays not
-! named above.
+! `dis`, `vel` and `acc`. They stay zero. The `rhs_*` arrays not named
+! above are zero for this method, because the right hand side has only
+! the terms with `M v0` and `K u0`. Their zero flags let a kernel skip
+! them.
 !
 ! Each coefficient array has a flag array `*_zero`. It is true where the
 ! coefficient is zero, so a kernel can skip the term.
@@ -114,7 +121,7 @@ TYPE :: TDGAlgorithm2_
 
   REAL(DFP), ALLOCATABLE :: initialGuess(:)
   !! coefficient for initial guess of solution, size nrow + 3
-  !! `Initiate` leaves it zero
+  !! `Initiate` sets `initialGuess(2) = 1`, the guess `sol(i) = v0`
   LOGICAL(LGT), ALLOCATABLE :: initialGuess_zero(:)
   !! true where `initialGuess` is zero
 
@@ -331,6 +338,8 @@ END INTERFACE
 ! `alpha = 0` it gives `kt = h^2/24 [3, 1; 5, 3]`.
 !
 ! Changes:
+!   - 2026-12-18: Sets `initialGuess(2) = 1`. Before, `initialGuess` was
+!     zero.
 !   - 2026-12-05: Allocates the arrays for `nrow` time shape functions
 !     and `nips` quadrature points. The order has no maximum. A second
 !     call with another order leaves no old values.

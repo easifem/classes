@@ -13,6 +13,8 @@
 !- The end displacement is exact: dis(i+3) = integral of T_i, which is
 !  the row sum of ct. So dis(4:) = SUM(ct, dim=2).
 !- SUM(vel(4:)) = 1, SUM(jumpVel(4:)) = 1 and SUM(acc(4:)) = 0.
+!- The initial guess of every nodal velocity is v0, so
+!  initialGuess = [0, 1, 0, 0, ...] and only its flag 2 is false.
 !
 ! The test checks orders 1, 2 and 3 with alpha = 0, 0.3 and 1.
 
@@ -77,6 +79,14 @@ SUBROUTINE CheckIdentities(label)
           label//": SUM(jumpVel(4:)) = 1")
   CALL OK(ABS(SUM(obj%acc(4:n + 3))) .LT. tol / h, &
           label//": SUM(acc(4:)) = 0")
+  CALL OK(ABS(obj%initialGuess(2) - 1.0_DFP) .LT. tol, &
+          label//": initialGuess(2) = 1")
+  CALL OK(ABS(obj%initialGuess(1)) + ABS(obj%initialGuess(3)) &
+          + SUM(ABS(obj%initialGuess(4:n + 3))) .LT. tol, &
+          label//": other entries of initialGuess are 0")
+  CALL OK(.NOT. obj%initialGuess_zero(2) .AND. &
+          obj%initialGuess_zero(1) .AND. obj%initialGuess_zero(3), &
+          label//": zero flags of initialGuess")
 END SUBROUTINE CheckIdentities
 
 ! Lagrange time element on times, its shape data and facet shape data
