@@ -2306,6 +2306,7 @@ END INTERFACE
 ! @note
 ! Fill the element with an `Insert` method first.
 ! `fevar` must have the same size as the data of the element.
+! A debug build raises an error and returns without a change otherwise.
 ! @endnote
 !
 ! Formula:
@@ -2315,10 +2316,16 @@ END INTERFACE
 ! where \(\mathbf{v}_e\) is the data of element e, \(\alpha\) is `scale`,
 ! and \(\mathbf{f}\) is `fevar%val`.
 !
+! Changes:
+!   - 2026-12-18: A wrong size of `fevar` returns after the debug error
+!     instead of reading past its end (#1485).
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractMeshField/examples/Add_test_1.F90)
 ! - [test 2](|classes|AbstractMeshField/examples/Add_test_2.F90)
+! - [test 3](|classes|AbstractMeshField/examples/Add_test_3.F90)
+!   `fevar` of the wrong size
 !
 ! See also: [[obj_Add2]], [[obj_Set1]]
 
@@ -2351,6 +2358,7 @@ END INTERFACE
 ! @note
 ! Fill the elements with an `Insert` method first.
 ! `fevar` must have the same size as the data of one element.
+! A debug build raises an error and returns without a change otherwise.
 ! @endnote
 !
 ! Formula:
@@ -2361,10 +2369,16 @@ END INTERFACE
 ! where \(\mathbf{v}_e\) is the data of element e, \(\alpha\) is `scale`,
 ! and \(\mathbf{f}\) is `fevar%val`.
 !
+! Changes:
+!   - 2026-12-18: A wrong size of `fevar` returns after the debug error
+!     instead of reading past its end (#1485).
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractMeshField/examples/Add_test_1.F90)
 ! - [test 2](|classes|AbstractMeshField/examples/Add_test_2.F90)
+! - [test 3](|classes|AbstractMeshField/examples/Add_test_3.F90)
+!   `fevar` of the wrong size
 !
 ! See also: [[obj_Add1]]
 

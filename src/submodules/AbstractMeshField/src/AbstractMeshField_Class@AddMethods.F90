@@ -70,8 +70,14 @@ tsize = FEVariable_Size(fevar)
 
 #ifdef DEBUG_VER
 isok = tsize .EQ. obj%indxVal(iel + 1) - obj%indxVal(iel)
-CALL AssertError1(isok, myName, "the size of fevar should be the "// &
-                  "size of the block of the element.")
+IF (.NOT. isok) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[ARG ERROR] :: the size of fevar should be the '// &
+                    'size of the block of the element.')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
 #endif
 
 CALL MasterAdd(val=obj%val, indxVal=obj%indxVal, add_val=fevar%val, &
@@ -103,13 +109,21 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-DO iel = 1, obj%tSize
 #ifdef DEBUG_VER
+DO iel = 1, obj%tSize
   isok = FEVariable_Size(fevar) .EQ. obj%indxVal(iel + 1) - obj%indxVal(iel)
-  CALL AssertError1(isok, myName, "the size of fevar should be the "// &
-                    "size of the block of each element.")
+  IF (.NOT. isok) THEN
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[ARG ERROR] :: the size of fevar should be the '// &
+                      'size of the block of each element.')
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+    RETURN
+  END IF
+END DO
 #endif
 
+DO iel = 1, obj%tSize
   CALL MasterAdd(val=obj%val, indxVal=obj%indxVal, add_val=fevar%val, &
                  scale=scale, indx=iel)
 END DO
