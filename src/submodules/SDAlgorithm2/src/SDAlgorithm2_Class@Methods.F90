@@ -145,6 +145,7 @@ END PROCEDURE obj_HHTAlphaMethod
 MODULE PROCEDURE obj_GeneralizedAlphaMethod
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GeneralizedAlphaMethod()"
+REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
 LOGICAL(LGT) :: isok
 #endif
 
@@ -163,8 +164,13 @@ obj%name = "GENA"
 rho = Input(default=0.8_DFP, option=rhoInf)
 
 #ifdef DEBUG_VER
-isok = (rho .GE. math%zero) .AND. (rho .LE. math%one)
-CALL AssertError1(isok, myName, "rhoInf must be in [0, 1]")
+IF (rho .approxeq. -math%one) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: rhoInf = -1 divides by zero')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
 #endif
 
 areal = (math%two * rho - math%one) / (rho + math%one)
@@ -173,15 +179,33 @@ obj%alphaM = Input(default=areal, option=alphaM)
 areal = rho / (rho + math%one)
 obj%alphaF = Input(default=areal, option=alphaF)
 
-#ifdef DEBUG_VER
-isok = (obj%alphaM .LT. math%one) .AND. (obj%alphaF .LT. math%one)
-CALL AssertError1(isok, myName, "alphaM and alphaF must be less than 1")
-#endif
-
 ! second order accuracy and maximal high frequency dissipation
 areal = math%one - obj%alphaM + obj%alphaF
 obj%gamma = Input(default=areal - math%half, option=gamma)
 obj%beta = Input(default=0.25_DFP * areal**2, option=beta)
+
+#ifdef DEBUG_VER
+! alphaF >= 1 removes the stiffness from the tangent or changes its sign.
+! The other checks give only a warning: the step can be computed.
+isok = (obj%alphaM .LE. obj%alphaF + tol) &
+       .AND. (obj%alphaF .LE. math%half + tol) &
+       .AND. (obj%beta .GE. 0.25_DFP &
+              + math%half * (obj%alphaF - obj%alphaM) - tol)
+
+IF (obj%alphaF .GE. math%one) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: alphaF must be less than 1')
+ELSE IF ((rho .LT. math%zero) .OR. (rho .GT. math%one)) THEN
+  CALL e%RaiseWarning(modName//'::'//myName//' - '// &
+                      'rhoInf is outside [0, 1]: the method is not '// &
+                      'unconditionally stable')
+ELSE IF (.NOT. isok) THEN
+  CALL e%RaiseWarning(modName//'::'//myName//' - '// &
+                      'the method is not unconditionally stable: '// &
+                      'it needs alphaM <= alphaF <= 1/2 and '// &
+                      'beta >= 1/4 + (alphaF - alphaM) / 2')
+END IF
+#endif
 
 IF (PRESENT(FORM)) CALL obj%SetForm(FORM)
 
