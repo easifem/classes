@@ -55,14 +55,11 @@ PUBLIC :: FiniteElementDeallocate
 ! It extends [[HexahedronH1FE_]] and adds no data components.
 ! It inherits the state and basis options of the parent type.
 !
-! The type overrides three bindings: `GetLocalElemShapeData`,
-! `GetGlobalElemShapeData` and `SetOrder`.
-! None of them is implemented yet.
+! The type overrides the shape data methods and `SetOrder`. The orders
+! in x, y and z can differ.
 !
-! @warning
-! In a DEBUG build, the three overridden bindings raise an
-! under-development error. In other builds they do nothing.
-! @endwarning
+! Changes:
+!   - 2026-12-18: Implement the shape data methods and `SetOrder`
 !
 ! Use `HexahedronH1LagrangeFEPointer` to allocate an object.
 ! The caller owns the allocation.
@@ -78,12 +75,18 @@ TYPE, EXTENDS(HexahedronH1FE_) :: HexahedronH1LagrangeFE_
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetLocalElemShapeData => &
     obj_GetLocalElemShapeData
-  !! Get Local Elem Shape Data (WIP).
+  !! Evaluate reference cell shape data.
+  PROCEDURE, PUBLIC, PASS(obj) :: &
+    GetLocalFacetElemShapeData => obj_GetLocalFacetElemShapeData
+  !! Evaluate reference cell traces and face shapes.
   PROCEDURE, PUBLIC, PASS(obj) :: GetGlobalElemShapeData => &
     obj_GetGlobalElemShapeData
-  !! Get Global Elem Shape Data (WIP).
+  !! Map cell shape data to physical coordinates.
+  PROCEDURE, PUBLIC, PASS(obj) :: &
+    GetGlobalFacetElemShapeData => obj_GetGlobalFacetElemShapeData
+  !! Map face shapes and compute normals.
   PROCEDURE, PUBLIC, PASS(obj) :: SetOrder => obj_SetOrder
-  !! Set Order (WIP).
+  !! Set the hexahedron Lagrange polynomial orders.
 END TYPE HexahedronH1LagrangeFE_
 
 !----------------------------------------------------------------------------
@@ -142,21 +145,25 @@ END INTERFACE HexahedronH1LagrangeFEPointer
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-24
-! summary: Configured pointer constructor (WIP)
+! summary: Allocates and initiates a `HexahedronH1LagrangeFE_`
 !
-! Should allocate and initiate a `HexahedronH1LagrangeFE_` object from
-! the given order, point type, basis and quadrature options.
-! This is not implemented yet.
+! Allocates a new scalar finite element and initiates it.
 !
-! In a DEBUG build, it raises an under-development error.
-! In other builds, it does nothing and `ans` stays undefined.
+! The element has the topology `Hexahedron`, the continuity `"H1"` and
+! the basis family `"Lagrange"`, with the order `order` in every
+! direction. The routine reads `quadratureOrder` as the accuracy order of
+! the quadrature rule, the same in every direction.
 !
-! @warning
-! Do not use `ans`. The routine never allocates it.
-! @endwarning
+! @note
+! The caller owns the pointer. Call `ans%DEALLOCATE()` to reset the
+! element. Then free it with the intrinsic `DEALLOCATE`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-18: Implemented
 !
 ! Returns:
-!   ans : TYPE(HexahedronH1LagrangeFE_) - pointer; undefined for now
+!   ans : `TYPE(HexahedronH1LagrangeFE_), POINTER` - the new element
 !
 ! Examples
 !
@@ -170,7 +177,7 @@ INTERFACE HexahedronH1LagrangeFEPointer
     quadratureType, quadratureOrder, quadratureAlpha, quadratureBeta, &
     quadratureLambda) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: order
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial order of the element in every direction.
     INTEGER(I4B), INTENT(IN) :: nsd
     !! Physical spatial dimension of the finite element.
     INTEGER(I4B), INTENT(IN) :: ipType
@@ -188,7 +195,7 @@ INTERFACE HexahedronH1LagrangeFEPointer
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
     !! Quadrature rule type codes by reference direction.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder(:)
-    !! Quadrature accuracy orders by reference direction.
+    !! Quadrature accuracy order; the first entry serves all directions.
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha(:)
     !! Quadrature Jacobi alpha parameters by direction.
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta(:)
@@ -263,30 +270,84 @@ END INTERFACE FiniteElementDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Gets the shape data on the reference hexahedron (WIP)
+! summary: Computes shape data on the reference hexahedron
 !
-! Should fill `elemsd` with the shape functions and their derivatives
-! at the quadrature points `quad` of the reference element.
-! This is not implemented yet.
+! Computes the shape functions at the quadrature points `quad`. The
+! result holds the basis values, their reference derivatives and the
+! quadrature weights. See
+! [[BasisOpt_:HexahedronH1LagFE_GetLocalElemShapeData]] for the order of
+! the functions.
 !
-! In a DEBUG build, it raises an under-development error.
-! In other builds, it does nothing and leaves `elemsd` unchanged.
+! The caller prepares `quad`, for example with `GetQuadraturePoints`.
+! The routine works on the reference hexahedron. Use
+! `GetGlobalElemShapeData` to map the result to a physical element.
+!
+! Changes:
+!   - 2026-12-18: Implemented
 !
 ! Examples
 !
 ! - [test 1](|classes|HexahedronH1LagrangeFE/examples/HexahedronH1LagrangeFE_GetLocalElemShapeData_test_1.F90)
 !
-! See also: [[AbstractFE_:GetLocalElemShapeData]]
+! See also: [[HexahedronH1LagrangeFE_:GetLocalFacetElemShapeData]],
+! [[HexahedronH1LagrangeFE_:GetGlobalElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetLocalElemShapeData(obj, elemsd, quad)
     CLASS(HexahedronH1LagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Cell shape data at the points of `quad`; the output.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Cell quadrature, or reference cell points restricted to a facet.
+    !! Quadrature points on the reference hexahedron.
   END SUBROUTINE obj_GetLocalElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                          GetLocalFacetElemShapeData@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Computes shape data on one face of the reference hexahedron
+!
+! Computes shape data on the local face `localFaceNumber` of the
+! reference hexahedron. A face of a hexahedron is a quadrangle.
+!
+! 1. `elemsd` receives the cell shape functions at the face points
+!    given by `quad`.
+! 2. `facetElemsd` receives the quadrangle shape functions of the face
+!    at the points given by `facetQuad`.
+!
+! The caller must prepare both quadrature rules. They must
+! describe the same points. Call `GetFacetQuadraturePoints` to get them.
+!
+! The routine works on the reference hexahedron. Use
+! `GetGlobalFacetElemShapeData` to map the result to a physical element.
+!
+! Examples
+!
+! - [test 1](|classes|HexahedronH1LagrangeFE/examples/HexahedronH1LagrangeFE_GetGlobalElemShapeData_test_1.F90)
+!
+! See also: [[HexahedronH1LagrangeFE_:GetLocalElemShapeData]],
+! [[HexahedronH1LagrangeFE_:GetGlobalFacetElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetLocalFacetElemShapeData( &
+    obj, elemsd, facetElemsd, quad, facetQuad, localFaceNumber)
+    CLASS(HexahedronH1LagrangeFE_), INTENT(INOUT) :: obj
+    !! Finite element object of the declared class.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Cell shape data at the face points of `quad`; the output.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
+    !! Face shape data at the points of `facetQuad`; the output.
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
+    !! Face points in reference hexahedron coordinates.
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
+    !! The same points in face reference coordinates.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! Local face number, from 1 to 6.
+  END SUBROUTINE obj_GetLocalFacetElemShapeData
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -295,20 +356,36 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-07-12
-! summary: Sets the approximation order of the element (WIP)
+! summary: Set the hexahedron Lagrange polynomial orders
 !
-! Should set the order of the element from `order`, or from the
-! separate cell, face and edge orders.
-! This is not implemented yet.
+! Sets the polynomial orders of the element in x, y and z and updates
+! its number of degrees of freedom (DOF), `(p + 1)(q + 1)(r + 1)`.
 !
-! In a DEBUG build, it raises an under-development error.
-! In other builds, it does nothing and leaves `obj` unchanged.
+! The routine takes the orders from the first argument present in this
+! list.
+!
+! 1. `order`, the same in every direction.
+! 2. `anisoOrder`, one entry per direction.
+! 3. `cellOrder`, one entry per direction.
+!
+! If `anisoOrder` or `cellOrder` has fewer than three entries, the last
+! entry serves the remaining directions. Equal orders give an isotropic
+! element, different orders an anisotropic one. The other arguments are
+! not used. In a debug build, the routine raises an error if none of the
+! three is present.
+!
+! @note
+! This routine does not change the quadrature rule.
+! @endnote
+!
+! Changes:
+!   - 2026-12-18: Implemented
 !
 ! Examples
 !
 ! - [test 1](|classes|HexahedronH1LagrangeFE/examples/HexahedronH1LagrangeFE_SetOrder_test_1.F90)
 !
-! See also: [[AbstractFE_:SetOrder]]
+! See also: [[HexahedronH1LagrangeFE_]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetOrder( &
@@ -317,23 +394,23 @@ INTERFACE
     CLASS(HexahedronH1LagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
-    !! Polynomial degree; scalar or directional input as declared.
+    !! Polynomial order in every direction; used first if present.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
-    !! Anisotropic approximation orders by reference direction.
+    !! Orders in x, y and z; used if `order` is absent.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: cellOrder(:)
-    !! Cell approximation degrees; counts and broadcasting follow `BasisOpt_`.
+    !! Orders in x, y and z; used if the others are absent.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: faceOrder(:, :)
-    !! Facet approximation degrees; three rows and one column per facet.
+    !! Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: edgeOrder(:)
-    !! Approximation orders on the edges.
+    !! Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tCell
-    !! Active size of cell order or orientation data.
+    !! Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tFace
-    !! Active number of face columns.
+    !! Not used.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tEdge
-    !! Active size of edge data.
+    !! Not used.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: errCheck
-    !! Optional DEBUG validation control forwarded where supported.
+    !! Not used.
   END SUBROUTINE obj_SetOrder
 END INTERFACE
 
@@ -343,33 +420,90 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-08-15
-! summary: Gets the shape data on a physical hexahedron (WIP)
+! summary: Maps cell shape data to the physical hexahedron
 !
-! Should map the shape data `elemsd` from the reference element to the
-! physical element with nodal coordinates `xij`.
-! The geometry shape data `geoelemsd` must be ready before the call.
-! This is not implemented yet.
+! Maps the reference shape data in `elemsd` to the physical element.
+! It sets the physical coordinates, the Jacobian and the physical
+! derivatives. The geometry comes from the node coordinates `xij` and
+! the geometry shape data `geoelemsd`. It also reverses the interior
+! functions of the edges with orientation `-1`; see
+! [[BasisOpt_:HexahedronH1LagFE_GetGlobalElemShapeData]].
 !
-! In a DEBUG build, it raises an under-development error.
-! In other builds, it does nothing and leaves `elemsd` unchanged.
+! Before the call, fill `elemsd` and `geoelemsd` with
+! `GetLocalElemShapeData` at the same quadrature points.
+!
+! Changes:
+!   - 2026-12-18: Implemented
 !
 ! Examples
 !
 ! - [test 1](|classes|HexahedronH1LagrangeFE/examples/HexahedronH1LagrangeFE_GetGlobalElemShapeData_test_1.F90)
 !
-! See also: [[AbstractFE_:GetGlobalElemShapeData]]
+! See also: [[HexahedronH1LagrangeFE_:GetLocalElemShapeData]],
+! [[HexahedronH1LagrangeFE_:GetGlobalFacetElemShapeData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetGlobalElemShapeData(obj, elemsd, xij, geoelemsd)
     CLASS(HexahedronH1LagrangeFE_), INTENT(INOUT) :: obj
     !! Finite element object of the declared class.
     TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
-    !! Cell shape data, or cell traces at a facet quadrature rule.
+    !! Reference cell shape data on input; physical data on output.
     REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Physical geometry-node coordinates; coordinate directions are rows.
+    !! Physical node coordinates. Each row is a coordinate direction and
+    !! each column is a geometry node.
     TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
-    !! Required prepared geometry shapes at matching reference points.
+    !! Cell shape data of the geometry element, at the same points.
   END SUBROUTINE obj_GetGlobalElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                         GetGlobalFacetElemShapeData@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Map face shapes and compute normals
+!
+! Maps the reference face shape data to the physical element. It
+! updates `elemsd` and `facetElemsd` for the local face
+! `localFaceNumber`, and computes the outward normal of the face.
+!
+! Before the call, prepare the data as follows.
+!
+! 1. Fill `elemsd` and `facetElemsd` with
+!    [[HexahedronH1LagrangeFE_:GetLocalFacetElemShapeData]].
+! 2. Fill `geoElemsd` and `geoFacetElemsd` with the same routine on the
+!    geometry element, using the same quadrature points.
+!
+! The face geometry is bilinear. It uses the four vertices of the face.
+!
+! Examples
+!
+! - [test 1](|classes|HexahedronH1LagrangeFE/examples/HexahedronH1LagrangeFE_GetGlobalElemShapeData_test_1.F90)
+!
+! See also: [[HexahedronH1LagrangeFE_:GetLocalFacetElemShapeData]],
+! [[HexahedronH1LagrangeFE_:GetGlobalElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetGlobalFacetElemShapeData( &
+    obj, elemsd, facetElemsd, localFaceNumber, geoElemsd, geoFacetElemsd, xij)
+    CLASS(HexahedronH1LagrangeFE_), INTENT(INOUT) :: obj
+    !! Finite element object of the declared class.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Reference cell shape data on the face points; physical data on
+    !! output.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
+    !! Reference face shape data on input; physical data on output.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: geoElemsd
+    !! Cell shape data of the geometry element, at the same points.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: geoFacetElemsd
+    !! Face shape data of the geometry element, at the same points.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Physical node coordinates. Each row is a coordinate direction and
+    !! each column is a geometry node.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! Local face number, from 1 to 6.
+  END SUBROUTINE obj_GetGlobalFacetElemShapeData
 END INTERFACE
 
 !----------------------------------------------------------------------------

@@ -1,0 +1,485 @@
+! This program is a part of EASIFEM library
+! Expandable And Scalable Infrastructure for Finite Element Methods
+! htttps://www.easifem.com
+!
+! This program is free software: you can redistribute it and/or modify
+! it under the terms of the GNU General Public License as published by
+! the Free Software Foundation, either version 3 of the License, or
+! (at your option) any later version.
+!
+! This program is distributed in the hope that it will be useful,
+! but WITHOUT ANY WARRANTY; without even the implied warranty of
+! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+! GNU General Public License for more details.
+!
+! You should have received a copy of the GNU General Public License
+! along with this program.  If not, see <https: //www.gnu.org/licenses/>
+
+SUBMODULE(BasisOpt_Class) HexahedronH1LagrangeFEMethods
+USE Display_Method, ONLY: ToString
+USE ElemshapeData_Method, ONLY: Elemsd_Allocate => ALLOCATE
+USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
+USE ElemshapeData_Method, ONLY: Elemsd_SetNormal => SetNormal
+USE HexahedronInterpolationUtility, ONLY: FacetConnectivity_Hexahedron
+USE HexahedronInterpolationUtility, ONLY: IJK2VEFC_Hexahedron
+USE LineInterpolationUtility, ONLY: InterpolationPoint_Line_
+USE LineInterpolationUtility, ONLY: LagrangeEvalAll_Line_
+USE LineInterpolationUtility, ONLY: LagrangeGradientEvalAll_Line_
+USE QuadrangleInterpolationUtility, ONLY: IJ2VEFC_Quadrangle_AntiClockwise
+USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
+USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
+USE ReverseUtility, ONLY: Reverse
+IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "BasisOpt_Class@HexahedronH1LagrangeFEMethods.F90"
+#endif
+
+! Cell direction of each edge. The edges are 1-2, 1-4, 1-5, 2-3, 2-6,
+! 3-4, 3-7, 4-8, 5-6, 5-8, 6-7 and 7-8.
+INTEGER(I4B), PARAMETER :: edgeAxis(12) = [1, 2, 3, 2, 3, 1, 3, 3, 1, 2, &
+                                           2, 1]
+
+! Cell direction of face directions 1 and 2, for each face. Face
+! direction 1 runs from face vertex 1 to 2, direction 2 from 1 to 4.
+INTEGER(I4B), PARAMETER :: faceAxis(2, 6) = RESHAPE( &
+                           [2, 1, 1, 2, 3, 2, 2, 3, 1, 3, 1, 3], [2, 6])
+
+CONTAINS
+
+!----------------------------------------------------------------------------
+!                                     HexahedronH1LagFE_GetLocalElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE HexahedronH1LagFE_GetLocalElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = &
+                           "HexahedronH1LagFE_GetLocalElemShapeData()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: nips, tdof, ord(3)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+nips = GetTotalQuadraturePoints(obj=quad)
+tdof = obj%GetTotalDOF()
+ord = GetOrders(obj)
+
+#ifdef DEBUG_VER
+isok = tdof .EQ. PRODUCT(ord + 1)
+CALL AssertError1(isok, myName, &
+                  "obj%GetTotalDOF() is "//ToString(tdof)// &
+                  ", but the orders give "//ToString(PRODUCT(ord + 1)))
+#endif
+
+CALL Elemsd_Allocate(obj=elemsd, nsd=obj%nsd, xidim=obj%xidim, &
+                     nns=tdof, nips=nips)
+
+CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
+
+! A degree-zero cell has one constant basis and no lattice vertices.
+IF (ALL(ord .EQ. 0)) THEN
+  elemsd%N(1, 1:nips) = 1.0_DFP
+  elemsd%dNdXi(1, 1:obj%xidim, 1:nips) = 0.0_DFP
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+CALL GetCellShapes(obj=obj, x=quad%points(1:3, 1:nips), p=ord(1), &
+                   q=ord(2), r=ord(3), nips=nips, elemsd=elemsd)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE HexahedronH1LagFE_GetLocalElemShapeData
+
+!----------------------------------------------------------------------------
+!                                HexahedronH1LagFE_GetLocalFacetElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE HexahedronH1LagFE_GetLocalFacetElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = &
+                           "HexahedronH1LagFE_GetLocalFacetElemShapeData()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: nips, tdof, xidim, ord(3), a, b, ii, jj, kk, ips
+REAL(DFP) :: lo, hi
+REAL(DFP), ALLOCATABLE :: na(:, :), nb(:, :), dna(:, :), dnb(:, :), &
+                          aindx(:, :), bindx(:, :), lattice(:, :)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = (localFaceNumber .GE. 1) .AND. (localFaceNumber .LE. 6)
+CALL AssertError1(isok, myName, &
+                  "localFaceNumber should be from 1 to 6, but it is "// &
+                  ToString(localFaceNumber))
+#endif
+
+CALL obj%HexahedronH1LagFE_GetLocalElemShapeData(elemsd=elemsd, quad=quad)
+
+nips = GetTotalQuadraturePoints(obj=facetQuad)
+ord = GetOrders(obj)
+a = ord(faceAxis(1, localFaceNumber))
+b = ord(faceAxis(2, localFaceNumber))
+tdof = (a + 1) * (b + 1)
+
+xidim = obj%xidim - 1
+CALL Elemsd_Allocate(obj=facetElemsd, nsd=obj%nsd, xidim=xidim, &
+                     nns=tdof, nips=nips)
+
+CALL GetQuadratureWeights_(obj=facetQuad, weights=facetElemsd%ws, &
+                           tsize=nips)
+
+! A degree-zero facet has one constant basis.
+IF (MAX(a, b) .EQ. 0) THEN
+  facetElemsd%N(1, 1:nips) = 1.0_DFP
+  facetElemsd%dNdXi(1, 1:xidim, 1:nips) = 0.0_DFP
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+! The reference quadrangle has the side length of the reference cube
+lo = obj%refelemCoord(1, 1)
+hi = obj%refelemCoord(1, 2)
+
+ALLOCATE (na(nips, a + 1), dna(nips, a + 1), nb(nips, b + 1), &
+          dnb(nips, b + 1), aindx(a + 1, b + 1), bindx(a + 1, b + 1), &
+          lattice(2, tdof))
+
+CALL GetLineShapes(obj=obj, order=a, idir=faceAxis(1, localFaceNumber), &
+                   x=facetQuad%points(1, 1:nips), lo=lo, hi=hi, n=na, dn=dna)
+CALL GetLineShapes(obj=obj, order=b, idir=faceAxis(2, localFaceNumber), &
+                   x=facetQuad%points(2, 1:nips), lo=lo, hi=hi, n=nb, dn=dnb)
+
+! Put the lattice indices, not the coordinates, in VEFC order
+DO jj = 1, b + 1
+  DO ii = 1, a + 1
+    aindx(ii, jj) = REAL(ii, DFP)
+    bindx(ii, jj) = REAL(jj, DFP)
+  END DO
+END DO
+
+IF (MIN(a, b) .GT. 0) THEN
+  CALL IJ2VEFC_Quadrangle_AntiClockwise( &
+    xi=aindx, eta=bindx, temp=lattice, p=a, q=b, startNode=1_I4B)
+ELSE
+  lattice(1, :) = RESHAPE(aindx, [tdof])
+  lattice(2, :) = RESHAPE(bindx, [tdof])
+END IF
+
+DO ips = 1, nips
+  DO kk = 1, tdof
+    ii = NINT(lattice(1, kk), I4B)
+    jj = NINT(lattice(2, kk), I4B)
+    facetElemsd%N(kk, ips) = na(ips, ii) * nb(ips, jj)
+    facetElemsd%dNdXi(kk, 1, ips) = dna(ips, ii) * nb(ips, jj)
+    facetElemsd%dNdXi(kk, 2, ips) = na(ips, ii) * dnb(ips, jj)
+  END DO
+END DO
+
+DEALLOCATE (na, dna, nb, dnb, aindx, bindx, lattice)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE HexahedronH1LagFE_GetLocalFacetElemShapeData
+
+!----------------------------------------------------------------------------
+!                                    HexahedronH1LagFE_GetGlobalElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE HexahedronH1LagFE_GetGlobalElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = &
+                           "HexahedronH1LagFE_GetGlobalElemShapeData()"
+#endif
+
+INTEGER(I4B) :: nns, nips, nsd, xidim, n1, n2, ord(3), iedge
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+nns = geoelemsd%nns
+nips = geoelemsd%nips
+nsd = geoelemsd%nsd
+xidim = geoelemsd%xidim
+
+CALL Elemsd_Set(obj=elemsd, val=xij(1:nsd, 1:nns), &
+                N=geoelemsd%N(1:nns, 1:nips), &
+                dNdXi=geoelemsd%dNdXi(1:nns, 1:xidim, 1:nips))
+
+ord = GetOrders(obj)
+
+! Edges have interior functions only if every order is positive, and
+! reversing changes something only if an edge has two of them.
+isok = (nns .NE. elemsd%nns) .AND. (MAXVAL(ord) .GT. 2_I4B) .AND. &
+       (MINVAL(ord) .GT. 0_I4B) .AND. obj%isEdgeOrient
+
+IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+! Each edge has ord(edgeAxis) - 1 interior functions after the eight
+! vertex functions.
+n2 = 8
+DO iedge = 1, 12
+  n1 = n2 + 1
+  n2 = n2 + ord(edgeAxis(iedge)) - 1
+  IF (obj%edgeOrient(iedge) .EQ. -1_I4B) THEN
+    CALL Reverse(ans=elemsd%N, r1=n1, r2=n2, c1=1, c2=elemsd%nips, dim=1)
+    CALL Reverse(ans=elemsd%dNdXi, r1=n1, r2=n2, c1=1, c2=elemsd%xidim, &
+                 d1=1, d2=elemsd%nips, dim=1)
+    CALL Reverse(ans=elemsd%dNdXt, r1=n1, r2=n2, c1=1, c2=elemsd%nsd, &
+                 d1=1, d2=elemsd%nips, dim=1)
+  END IF
+END DO
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE HexahedronH1LagFE_GetGlobalElemShapeData
+
+!----------------------------------------------------------------------------
+!                               HexahedronH1LagFE_GetGlobalFacetElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE HexahedronH1LagFE_GetGlobalFacetElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = &
+                           "HexahedronH1LagFE_GetGlobalFacetElemShapeData()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: faceCon(4, 6), nns, nips, nsd, xidim
+REAL(DFP) :: face_xij(3, 4)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%HexahedronH1LagFE_GetGlobalElemShapeData( &
+  elemsd=elemsd, geoElemsd=geoElemsd, xij=xij)
+
+faceCon = FacetConnectivity_Hexahedron(baseInterpol="LAGRANGE", &
+                                       baseContinuity="H1")
+nns = geoFacetElemsd%nns
+
+#ifdef DEBUG_VER
+isok = nns .EQ. 4_I4B
+CALL AssertError1(isok, myName, &
+                  "WIP, this routine currently works for nns .eq. 4 "// &
+                  "for geoFacetElemsd")
+#endif
+
+nips = geoFacetElemsd%nips
+nsd = geoFacetElemsd%nsd
+xidim = geoFacetElemsd%xidim
+
+face_xij = 0.0_DFP
+face_xij(1:nsd, 1:nns) = xij(1:nsd, faceCon(1:4, localFaceNumber))
+
+CALL Elemsd_Set(obj=facetElemsd, val=face_xij(1:nsd, 1:nns), &
+                N=geoFacetElemsd%N(1:nns, 1:nips), &
+                dNdXi=geoFacetElemsd%dNdXi(1:nns, 1:xidim, 1:nips))
+
+CALL Elemsd_SetNormal(obj=facetElemsd)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE HexahedronH1LagFE_GetGlobalFacetElemShapeData
+
+!----------------------------------------------------------------------------
+!                                                                   GetOrders
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Orders of the hexahedron in the x, y and z directions
+
+PURE FUNCTION GetOrders(obj) RESULT(ans)
+  CLASS(BasisOpt_), INTENT(IN) :: obj
+  !! Basis options object.
+  INTEGER(I4B) :: ans(3)
+  !! Orders in the x, y and z directions.
+
+  IF (obj%isAnisotropicOrder) THEN
+    ans = obj%anisoOrder(1:3)
+  ELSE
+    ans = obj%order
+  END IF
+END FUNCTION GetOrders
+
+!----------------------------------------------------------------------------
+!                                                               GetLineShapes
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Line Lagrange functions and derivatives at the points `x`
+!
+! The nodes are the interpolation points of order `order` on `[lo, hi]`,
+! in increasing order. Order zero gives one constant function.
+
+SUBROUTINE GetLineShapes(obj, order, idir, x, lo, hi, n, dn)
+  CLASS(BasisOpt_), INTENT(IN) :: obj
+  !! Basis options object.
+  INTEGER(I4B), INTENT(IN) :: order
+  !! Order of the line functions.
+  INTEGER(I4B), INTENT(IN) :: idir
+  !! Cell direction; it selects the basis type and Jacobi parameters.
+  REAL(DFP), INTENT(IN) :: x(:)
+  !! Coordinates of the points.
+  REAL(DFP), INTENT(IN) :: lo, hi
+  !! Ends of the line.
+  REAL(DFP), INTENT(INOUT) :: n(:, :)
+  !! Values, n(point, function), at least (SIZE(x), order + 1).
+  REAL(DFP), INTENT(INOUT) :: dn(:, :)
+  !! Derivatives, dn(point, function), at least (SIZE(x), order + 1).
+
+  REAL(DFP) :: xnode(1, order + 1), xpt(1, SIZE(x)), lineCoord(1, 2)
+  REAL(DFP) :: dtemp(SIZE(x), order + 1, 1)
+  INTEGER(I4B) :: dims(3), npt
+
+  npt = SIZE(x)
+
+  IF (order .EQ. 0) THEN
+    n(1:npt, 1) = 1.0_DFP
+    dn(1:npt, 1) = 0.0_DFP
+    RETURN
+  END IF
+
+  lineCoord(1, 1:2) = [lo, hi]
+  xpt(1, 1:npt) = x
+
+  CALL InterpolationPoint_Line_( &
+    order=order, ipType=obj%ipType, layout="INCREASING", xij=lineCoord, &
+    alpha=obj%alpha(idir), beta=obj%beta(idir), lambda=obj%lambda(idir), &
+    ans=xnode, nrow=dims(1), ncol=dims(2))
+
+  CALL LagrangeEvalAll_Line_( &
+    order=order, x=xpt, xij=xnode, basisType=obj%basisType(idir), &
+    alpha=obj%alpha(idir), beta=obj%beta(idir), lambda=obj%lambda(idir), &
+    ans=n, nrow=dims(1), ncol=dims(2))
+
+  CALL LagrangeGradientEvalAll_Line_( &
+    order=order, x=xpt, xij=xnode, basisType=obj%basisType(idir), &
+    alpha=obj%alpha(idir), beta=obj%beta(idir), lambda=obj%lambda(idir), &
+    ans=dtemp, dim1=dims(1), dim2=dims(2), dim3=dims(3))
+
+  dn(1:npt, 1:order + 1) = dtemp(1:npt, 1:order + 1, 1)
+END SUBROUTINE GetLineShapes
+
+!----------------------------------------------------------------------------
+!                                                               GetCellShapes
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Hexahedron shapes of orders `p`, `q` and `r` at the points `x`
+!
+! Each function is the product of a line function in x, one in y and one
+! in z. The functions have the VEFC layout of
+! `InterpolationPoint_Hexahedron_`, which orders the tensor grid with
+! `IJK2VEFC_Hexahedron`. The reference hexahedron has its sides along the
+! axes.
+
+SUBROUTINE GetCellShapes(obj, x, p, q, r, nips, elemsd)
+  CLASS(BasisOpt_), INTENT(IN) :: obj
+  !! Basis options object.
+  REAL(DFP), INTENT(IN) :: x(:, :)
+  !! Points on the reference hexahedron, shape (3, nips).
+  INTEGER(I4B), INTENT(IN) :: p, q, r
+  !! Orders in x, y and z.
+  INTEGER(I4B), INTENT(IN) :: nips
+  !! Number of points.
+  TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+  !! Shape data, already allocated. The routine sets `N` and `dNdXi`.
+
+  REAL(DFP) :: nx(nips, p + 1), ny(nips, q + 1), nz(nips, r + 1)
+  REAL(DFP) :: dnx(nips, p + 1), dny(nips, q + 1), dnz(nips, r + 1)
+  REAL(DFP), ALLOCATABLE :: xindx(:, :, :), yindx(:, :, :), zindx(:, :, :), &
+                            lattice(:, :)
+  INTEGER(I4B) :: ii, jj, kk, ll, ips, tdof
+
+  tdof = (p + 1) * (q + 1) * (r + 1)
+
+  ! The sides start at vertex 1 and end at vertices 2, 4 and 5
+  CALL GetLineShapes(obj=obj, order=p, idir=1, x=x(1, 1:nips), &
+                     lo=obj%refelemCoord(1, 1), hi=obj%refelemCoord(1, 2), &
+                     n=nx, dn=dnx)
+  CALL GetLineShapes(obj=obj, order=q, idir=2, x=x(2, 1:nips), &
+                     lo=obj%refelemCoord(2, 1), hi=obj%refelemCoord(2, 4), &
+                     n=ny, dn=dny)
+  CALL GetLineShapes(obj=obj, order=r, idir=3, x=x(3, 1:nips), &
+                     lo=obj%refelemCoord(3, 1), hi=obj%refelemCoord(3, 5), &
+                     n=nz, dn=dnz)
+
+  ! Put the lattice indices, not the coordinates, in VEFC order
+  ALLOCATE (xindx(p + 1, q + 1, r + 1), yindx(p + 1, q + 1, r + 1), &
+            zindx(p + 1, q + 1, r + 1), lattice(3, tdof))
+
+  DO kk = 1, r + 1
+    DO jj = 1, q + 1
+      DO ii = 1, p + 1
+        xindx(ii, jj, kk) = REAL(ii, DFP)
+        yindx(ii, jj, kk) = REAL(jj, DFP)
+        zindx(ii, jj, kk) = REAL(kk, DFP)
+      END DO
+    END DO
+  END DO
+
+  CALL IJK2VEFC_Hexahedron(xi=xindx, eta=yindx, zeta=zindx, temp=lattice, &
+                           p=p, q=q, r=r)
+
+  DO ips = 1, nips
+    DO ll = 1, tdof
+      ii = NINT(lattice(1, ll), I4B)
+      jj = NINT(lattice(2, ll), I4B)
+      kk = NINT(lattice(3, ll), I4B)
+      elemsd%N(ll, ips) = nx(ips, ii) * ny(ips, jj) * nz(ips, kk)
+      elemsd%dNdXi(ll, 1, ips) = dnx(ips, ii) * ny(ips, jj) * nz(ips, kk)
+      elemsd%dNdXi(ll, 2, ips) = nx(ips, ii) * dny(ips, jj) * nz(ips, kk)
+      elemsd%dNdXi(ll, 3, ips) = nx(ips, ii) * ny(ips, jj) * dnz(ips, kk)
+    END DO
+  END DO
+
+  DEALLOCATE (xindx, yindx, zindx, lattice)
+END SUBROUTINE GetCellShapes
+
+!----------------------------------------------------------------------------
+!                                                                      Error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
+
+END SUBMODULE HexahedronH1LagrangeFEMethods
