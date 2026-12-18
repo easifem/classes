@@ -124,6 +124,7 @@ END PROCEDURE obj_BatheMethod
 
 SUBROUTINE SetWeightsGammaBathe(obj)
   CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
+  !! algorithm object
 
   REAL(DFP) :: twoMinusRatio
 
@@ -159,6 +160,7 @@ END SUBROUTINE SetWeightsGammaBathe
 
 SUBROUTINE SetWeightsBetaBathe(obj)
   CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
+  !! algorithm object
 
   REAL(DFP) :: ratio
 
@@ -194,6 +196,7 @@ END SUBROUTINE SetWeightsBetaBathe
 
 SUBROUTINE SetWeightsRhoBathe(obj)
   CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
+  !! algorithm object
 
   REAL(DFP) :: ratio
 
@@ -351,6 +354,7 @@ END SUBROUTINE AllocateCoefficients
 
 SUBROUTINE DeallocateCoefficients(obj)
   CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
+  !! algorithm object
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "DeallocateCoefficients()"
@@ -360,8 +364,6 @@ SUBROUTINE DeallocateCoefficients(obj)
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
 #endif
-
-  !! algorithm object
 
   ! the coefficients are allocated together in AllocateCoefficients
   IF (ALLOCATED(obj%tanmat)) THEN
@@ -387,8 +389,9 @@ END SUBROUTINE DeallocateCoefficients
 
 SUBROUTINE SetUFormCoefficients_master(obj, dt)
   CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
-
+  !! algorithm object
   REAL(DFP), INTENT(IN) :: dt
+  !! time step size
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "SetUFormCoefficients_master()"
@@ -422,8 +425,9 @@ END SUBROUTINE SetUFormCoefficients_master
 
 SUBROUTINE SetAFormCoefficients_master(obj, dt)
   CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
-
+  !! algorithm object
   REAL(DFP), INTENT(IN) :: dt
+  !! time step size
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "SetAFormCoefficients_master()"
@@ -433,8 +437,6 @@ SUBROUTINE SetAFormCoefficients_master(obj, dt)
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
 #endif
-
-  !! time step size
 
   SELECT CASE (obj%name)
   CASE ("NEWM")
@@ -467,7 +469,7 @@ END SUBROUTINE SetAFormCoefficients_master
 
 SUBROUTINE NewmarkUFormCoefficients(obj, dt)
   CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
-
+  !! algorithm object
   REAL(DFP), INTENT(IN) :: dt
   !! time step size
 
@@ -539,7 +541,7 @@ END SUBROUTINE NewmarkUFormCoefficients
 
 SUBROUTINE NewmarkAFormCoefficients(obj, dt)
   CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
-
+  !! algorithm object
   REAL(DFP), INTENT(IN) :: dt
   !! time step size
 
@@ -616,7 +618,7 @@ END SUBROUTINE NewmarkAFormCoefficients
 
 SUBROUTINE BatheUFormCoefficients(obj, dt)
   CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
-
+  !! algorithm object
   REAL(DFP), INTENT(IN) :: dt
   !! time step size
 
@@ -718,7 +720,7 @@ END SUBROUTINE BatheUFormCoefficients
 
 SUBROUTINE BatheAFormCoefficients(obj, dt)
   CLASS(CSDAlgorithm2_), INTENT(INOUT) :: obj
-
+  !! algorithm object
   REAL(DFP), INTENT(IN) :: dt
   !! time step size
 
