@@ -45,16 +45,12 @@ MODULE PROCEDURE InitiateQuadraturePoints
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "InitiateQuadraturePoints()"
 #endif
-INTEGER(I4B) :: maxCon, tElements
-CLASS(AbstractFE_), POINTER :: feptr
+INTEGER(I4B) :: maxCon
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
-
-tElements = mesh%GetTotalElements()
-maxCon = 0
 
 maxCon = fedof%GetMaxTotalQuadraturePoints()
 
@@ -65,8 +61,6 @@ CALL VectorMeshFieldInitiate( &
   spaceCompo=math%three_i, nns=maxCon, mesh=mesh)
 
 CALL SetQuadraturePoints(obj=obj, fedof=fedof, mesh=mesh, geofedof=geofedof)
-
-NULLIFY (feptr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -98,7 +92,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 tElements = mesh%GetTotalElements()
 maxNNE = mesh%GetMaxNNE()
 
-maxCon = 0
 maxCon = fedof%GetMaxTotalQuadraturePoints()
 
 CALL Reallocate(xij, math%three_i, maxCon)
@@ -136,7 +129,7 @@ END DO
 IF (ALLOCATED(xij)) DEALLOCATE (xij)
 IF (ALLOCATED(elemCoord)) DEALLOCATE (elemCoord)
 CALL FEVariable_Deallocate(fevar)
-NULLIFY (feptr)
+NULLIFY (feptr, geofeptr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
