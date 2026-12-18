@@ -41,6 +41,8 @@
 !     unknown name returns a null pointer instead of a default object.
 !   - 2026-12-18: The unknown-name error is raised in debug builds only
 !     (classes#1272).
+!   - 2026-12-18: Each factory raises `[START]` and `[END]` in debug
+!     builds (classes#1273).
 
 MODULE MaterialFactory
 USE AbstractFluidMechanicsModel_Class, ONLY: AbstractFluidMechanicsModel_
@@ -89,6 +91,8 @@ PUBLIC :: PorousMaterialFactory
 ! Examples
 !
 ! - [test 1](|classes|MaterialFactory/examples/InfinitesimalStrainModelFactory_test_1.F90)
+! - [test 2](|classes|MaterialFactory/examples/InfinitesimalStrainModelFactory_test_2.F90)
+!   `[START]` and `[END]` of every factory
 !
 ! See also: [[SolidMechanicsModelFactory]]
 
