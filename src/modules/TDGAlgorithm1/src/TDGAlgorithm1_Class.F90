@@ -305,13 +305,17 @@ END INTERFACE
 !
 ! If the object is not initiated, it displays only `msg` and `isInit`.
 !
+! Changes:
+!
+!   - 2026-12-18: `obj` is `INTENT(IN)`; before, it was `INTENT(INOUT)`
+!
 ! Examples
 !
 ! - [test 1](|classes|TDGAlgorithm1/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
-    CLASS(TDGAlgorithm1_), INTENT(INOUT) :: obj
+    CLASS(TDGAlgorithm1_), INTENT(IN) :: obj
     !! time integration object
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed first
