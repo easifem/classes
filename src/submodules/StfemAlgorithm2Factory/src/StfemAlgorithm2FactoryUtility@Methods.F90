@@ -27,10 +27,9 @@ USE VStfemAlgorithm2_Class, ONLY: VStfemAlgorithm2_
 
 IMPLICIT NONE
 
-#ifdef DEBUG_VER
+! modName is also used by the input error of release builds
 CHARACTER(*), PARAMETER :: &
   modName = "StfemAlgorithm2FactoryUtility@Methods.F90"
-#endif
 
 CONTAINS
 
@@ -80,9 +79,7 @@ END PROCEDURE StfemAlgorithm2Factory1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE StfemAlgorithm2Factory2
-#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "StfemAlgorithm2Factory2()"
-#endif
 
 CHARACTER(3) :: name0
 
@@ -95,13 +92,18 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 ! name with blanks, so it never reads past the end of name
 name0 = UpperCase(name)
 
+ans => NULL()
+
 SELECT CASE (name0)
 CASE ("UST")
   ALLOCATE (UStfemAlgorithm2_ :: ans)
 CASE ("VST")
   ALLOCATE (VStfemAlgorithm2_ :: ans)
 CASE DEFAULT
-  ALLOCATE (UStfemAlgorithm2_ :: ans)
+  ! the name is user input, so check it in all builds
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: unknown name "'//name// &
+                    '", it should start with "UST" or "VST"')
 END SELECT
 
 #ifdef DEBUG_VER

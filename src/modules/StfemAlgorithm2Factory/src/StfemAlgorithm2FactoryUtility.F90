@@ -40,7 +40,8 @@ PUBLIC :: StfemAlgorithm2Factory
 ! The type comes from the key `name` of `table`.
 ! If the key is missing, the name is `"UStfemAlgorithm2"`.
 !
-! The name is then handled as in [[StfemAlgorithm2Factory2]].
+! The name is then handled as in [[StfemAlgorithm2Factory2]], so an
+! unknown name is an error and the result is not associated.
 ! The new object is not initiated.
 !
 ! @note
@@ -77,8 +78,9 @@ END INTERFACE StfemAlgorithm2Factory
 !
 ! - `"UST"` gives a `UStfemAlgorithm2_` object.
 ! - `"VST"` gives a `VStfemAlgorithm2_` object.
-! - Any other name gives a `UStfemAlgorithm2_` object. This includes a
-!   name shorter than three characters, also an empty one.
+! - Any other name raises an error in every build, and the result is
+!   not associated. This includes a name shorter than three characters,
+!   also an empty one.
 !
 ! The new object is not initiated.
 !
@@ -90,12 +92,14 @@ END INTERFACE StfemAlgorithm2Factory
 !
 ! - [test 1](|classes|StfemAlgorithm2Factory/examples/StfemAlgorithm2Factory_test_1.F90)
 ! - [test 2](|classes|StfemAlgorithm2Factory/examples/StfemAlgorithm2Factory_test_2.F90)
-!   names shorter than three characters
+!   unknown and short names
 !
 ! Changes:
 !
 !   - 2026-12-18: A name shorter than three characters is allowed.
 !     Before, the function read past the end of `name`.
+!   - 2026-12-18: An unknown name is an error. Before, it gave a
+!     `UStfemAlgorithm2_` object without a message.
 !
 ! See also: [[StfemAlgorithm2Factory1]]
 
@@ -105,7 +109,8 @@ INTERFACE StfemAlgorithm2Factory
     !! name of the algorithm, only its first three characters count
     !! Examples are `ustfem` and `vstfem`.
     CLASS(AbstractStfemAlgorithm2_), POINTER :: ans
-    !! pointer to the new algorithm object
+    !! pointer to the new algorithm object, not associated if `name`
+    !! is unknown
   END FUNCTION StfemAlgorithm2Factory2
 END INTERFACE StfemAlgorithm2Factory
 
