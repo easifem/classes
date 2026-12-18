@@ -64,6 +64,9 @@ CALL Test5()
 ! Test 6: the scaling options give the same solution, orders 1 to 3
 CALL Test6()
 
+! Test 7: acc(1:3) is exactly zero, orders 1 to 4
+CALL Test7()
+
 CALL obj%DEALLOCATE()
 
 CONTAINS
@@ -177,6 +180,24 @@ SUBROUTINE Test6()
     CALL OK(Same1(solM, solI), "order "//label//": solution M = I")
   END DO
 END SUBROUTINE Test6
+
+! Test 7: acc(1:3) is exactly zero, orders 1 to 4. The acceleration
+! dv/dt at t2 does not depend on un, vn or an, so the coefficients are
+! set to zero and carry no round-off.
+SUBROUTINE Test7()
+  CHARACTER(1) :: label
+  INTEGER(I4B) :: order
+
+  DO order = 1, 4
+    WRITE (label, "(I1)") order
+    CALL GetTimeShapeData(order, elemsd, facetElemsd)
+    CALL obj%Initiate(elemsd=elemsd, facetElemsd=facetElemsd, &
+                      scalingOpt="I")
+    CALL OK(ALL(obj%acc(1:3) .EQ. 0.0_DFP), &
+            "order "//label//": acc(1:3) = 0 exactly")
+    CALL OK(ALL(obj%acc_zero(1:3)), "order "//label//": acc_zero(1:3)")
+  END DO
+END SUBROUTINE Test7
 
 ! Solves m a + c v + k u = f(t) for the velocity at the time nodes, with
 ! the initial values u0, v0 and a different force at each time node
