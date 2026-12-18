@@ -537,16 +537,18 @@ END INTERFACE
 ! @endnote
 !
 ! @note
-! The routine checks that `dt > 0`, that `theta` is not zero, that `beta`
-! is not zero in the u-form and that the method name is known. If a check
-! fails, it raises an error in every build, computes nothing and leaves
-! the object not initiated.
+! In debug builds the routine checks that `dt > 0`, that `theta` is not
+! zero, that `beta` is not zero in the u-form and that the method name is
+! known. If a check fails, it raises an error, computes nothing and
+! leaves the object not initiated. Release builds do not check the input.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-17: The initial guess of the u-form is the predictor of the
 !     displacement. Before, it was zero.
-!   - 2026-12-18: The checks raise errors in release builds too.
+!   - 2026-12-18: A failed check leaves the object not initiated. The
+!     checks run in debug builds only, as the classes convention
+!     requires (#1713).
 !
 ! Examples
 !
@@ -1013,8 +1015,8 @@ END INTERFACE
 !   - 2026-11-12: Added generalized-alpha method.
 !   - 2026-12-17: Added single-step Houbolt method.
 !   - 2026-12-17: A `methodName` with fewer than four letters is safe.
-!   - 2026-12-18: An unknown `methodName` is an error in every build. The
-!     routine then reads no other key.
+!   - 2026-12-18: In debug builds, the routine reads no other key after
+!     an unknown `methodName`.
 !
 ! Examples
 !

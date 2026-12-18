@@ -5,8 +5,7 @@
 ! The algorithm reads only the first letters of these strings. A string
 ! that is too short is padded with blanks, so it is an unknown option. It
 ! reads nothing outside the string. An empty form or force evaluation
-! option raises one error in a debug build. An unknown methodName raises
-! one error in every build.
+! option and an unknown methodName raise one error in a debug build.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -22,8 +21,6 @@ INTEGER(I4B), PARAMETER :: expectedErrors = 1
 #else
 INTEGER(I4B), PARAMETER :: expectedErrors = 0
 #endif
-! an unknown methodName is an error in every build
-INTEGER(I4B), PARAMETER :: nameErrors = 1
 
 CHARACTER(*), PARAMETER :: filename = "ImportFromToml_test_5.toml"
 TYPE(SDAlgorithm2_) :: obj
@@ -55,7 +52,7 @@ BLOCK
   CALL obj%ImportFromToml(tomlName="oneLetter", &
                           filename=filename)
   nerr = e%GetCounter(EXCEPTION_ERROR) - nerr
-  CALL OK(nerr .EQ. nameErrors, "one letter: one error")
+  CALL OK(nerr .EQ. expectedErrors, "one letter: one error in debug")
 END BLOCK
 
 ! Test 4: empty methodName
@@ -64,7 +61,8 @@ BLOCK
   CALL obj%ImportFromToml(tomlName="empty", &
                           filename=filename)
   nerr = e%GetCounter(EXCEPTION_ERROR) - nerr
-  CALL OK(nerr .EQ. nameErrors, "empty methodName: one error")
+  CALL OK(nerr .EQ. expectedErrors, &
+          "empty methodName: one error in debug")
 END BLOCK
 
 CALL obj%DEALLOCATE()

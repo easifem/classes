@@ -78,9 +78,10 @@ END TYPE UStfemAlgorithm2_
 ! - `"I"` uses the identity as the coefficient of the force.
 ! - `"M"` makes the coefficient of the mass matrix the identity.
 !
-! The letter may be in lower case. Any other letter raises an error in
-! every build. The routine then computes nothing and leaves the object
-! not initiated.
+! The letter may be in lower case. In debug builds, any other letter
+! raises an error; the routine then computes nothing and leaves the
+! object not initiated. Release builds do not check the letter and use
+! `"M"` for an unknown one.
 !
 ! The coefficient vectors have `nnt + 3` entries. With `x = [un, vn, an,
 ! sol(1), ..., sol(nnt)]`, a quantity is the dot product with `x`. `Tn`
@@ -100,8 +101,9 @@ END TYPE UStfemAlgorithm2_
 !
 ! Changes:
 !
-!   - 2026-12-18: An unknown `scalingOpt` is an error. Before, it gave
-!     the scaling `"M"` and kept the unknown letter.
+!   - 2026-12-18: In debug builds, an unknown `scalingOpt` is an error
+!     and leaves the object not initiated. Before, it gave the scaling
+!     `"M"` without a message. Release builds do not check it (#1713).
 !   - 2026-12-18: Computes `jumpDis`, `jumpVel` and `initialGuess`.
 !     Before, they were zero.
 !
