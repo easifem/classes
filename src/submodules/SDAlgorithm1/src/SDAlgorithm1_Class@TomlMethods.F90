@@ -115,7 +115,8 @@ CALL obj%DEALLOCATE()
 CALL GetValue(table=table, key="methodName", VALUE=astr, &
               default_value="alphaMethod", origin=origin, stat=stat)
 
-obj%name = UpperCase(astr%slice(1, 4))
+! the assignment cuts or pads the name to four characters
+obj%name = UpperCase(astr%chars())
 
 SELECT CASE (obj%name)
 
