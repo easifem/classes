@@ -7,7 +7,8 @@
 !
 !- Called with a name, it reads the first three characters of the
 !  name, case ignored: "UST" gives UStfemAlgorithm2_, "VST" gives
-!  VStfemAlgorithm2_, and any other name gives UStfemAlgorithm2_.
+!  VStfemAlgorithm2_. Any other name raises an error and the result
+!  is not associated.
 !- Called with a toml table, it reads the key "name" of the table.
 !  If the key is missing it uses "UStfemAlgorithm2".
 !
@@ -32,6 +33,7 @@ PROGRAM main
 USE AbstractStfemAlgorithm2_Class, ONLY: AbstractStfemAlgorithm2_
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
+USE ExceptionHandler_Class, ONLY: EXCEPTION_ERROR
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE StfemAlgorithm2FactoryUtility, ONLY: StfemAlgorithm2Factory
@@ -79,11 +81,17 @@ BLOCK
   CALL FreeObj(obj)
 END BLOCK
 
-! Test 4: by name, an unknown name gives UStfemAlgorithm2_
+! Test 4: by name, an unknown name is an error in every build
 BLOCK
+  INTEGER(I4B) :: nerr
+
+  CALL e%SetStopOnError(math%no)
+  nerr = e%GetCounter(EXCEPTION_ERROR)
   obj => StfemAlgorithm2Factory(name="TDGAlgorithm")
-  CALL OK(IsUStfem(obj), "name TDGAlgorithm: UStfemAlgorithm2_")
-  CALL FreeObj(obj)
+  nerr = e%GetCounter(EXCEPTION_ERROR) - nerr
+  CALL OK(nerr .EQ. 1, "name TDGAlgorithm: one error")
+  CALL OK(.NOT. ASSOCIATED(obj), "name TDGAlgorithm: not associated")
+  CALL e%SetStopOnError(math%yes)
 END BLOCK
 
 ! Test 5: by toml table, name = "UStfemAlgorithm2"
