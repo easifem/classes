@@ -538,10 +538,18 @@ END INTERFACE
 ! The routine reads the toml file, finds the table `tomlName`, and calls
 ! [[obj_ImportFromToml1]] with it.
 !
+! In a debug build, the routine also prints the table if `printToml` is
+! true.
+!
+! Changes:
+!
+!   - 2026-12-17: `printToml = .FALSE.` prints nothing
+!
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm1/examples/ImportFromToml_test_1.F90)
 ! - [test 2](|classes|SDAlgorithm1/examples/ImportFromToml_test_2.F90)
+! - [test 3](|classes|SDAlgorithm1/examples/ImportFromToml_test_3.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -557,7 +565,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file, used when afile is absent
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if present, print the table in debug mode
+    !! if true, print the table in debug mode; default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
