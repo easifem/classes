@@ -45,6 +45,7 @@ PUBLIC :: UStfemAlgorithm2_
 ! the coefficients `massMatCoeff`, `dampMatCoeff`, `stiffMatCoeff` and
 ! `forceCoeff`, and the update coefficients `dis`, `vel` and `acc`.
 !
+! The unknowns `sol` are the nodal displacements of the time element.
 ! The type overrides one method, `Initiate`. It fills the data from the
 ! shape functions of a time element.
 !
@@ -84,6 +85,17 @@ END TYPE UStfemAlgorithm2_
 ! every build. The routine then computes nothing and leaves the object
 ! not initiated.
 !
+! The coefficient vectors have `nnt + 3` entries. With `x = [un, vn, an,
+! sol(1), ..., sol(nnt)]`, a quantity is the dot product with `x`. `Tn`
+! is the vector of shape functions at `tn`. The velocity in the element
+! is the projection `kt_inv (mt sol - Tn un)`. These coefficients do not
+! depend on `scalingOpt`:
+!
+! - `jumpDis`: `u(tn+) - un = Tn . sol - un`.
+! - `jumpVel`: `v(tn+) - vn`, with `v` the projected velocity.
+! - `initialGuess = [1, 0, 0, ...]`: every nodal displacement starts
+!   at `un`.
+!
 ! @note
 ! If `scalingOpt` is absent, `obj%scalingOpt` keeps its current value.
 ! The initial value is `"M"`.
@@ -93,6 +105,8 @@ END TYPE UStfemAlgorithm2_
 !
 !   - 2026-12-18: An unknown `scalingOpt` is an error. Before, it gave
 !     the scaling `"M"` and kept the unknown letter.
+!   - 2026-12-18: Computes `jumpDis`, `jumpVel` and `initialGuess`.
+!     Before, they were zero.
 !
 ! Examples
 !
