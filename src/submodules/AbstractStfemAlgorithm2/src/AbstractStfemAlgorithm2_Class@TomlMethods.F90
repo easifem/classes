@@ -43,8 +43,8 @@ CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 #endif
 
 TYPE(String) :: astr
-LOGICAL(LGT) :: isok
 INTEGER(I4B) :: stat, origin
+CHARACTER(1) :: aopt
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -69,18 +69,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         'Reading scalingOpt...')
 #endif
 
+! the key is optional, its default is the default of the type
 CALL GetValue(table=table, key="scalingOpt", &
-              VALUE=astr, default_value="I", &
-              origin=origin, stat=stat, isFound=isok)
+              VALUE=astr, default_value="M", &
+              origin=origin, stat=stat)
 
-#ifdef DEBUG_VER
-IF (.NOT. isok) THEN
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-              'scalingOpt not found in toml table, it should be "I, K, or M"')
-END IF
-#endif
-
-obj%scalingOpt = UpperCase(astr%slice(1, 1))
+! the assignment cuts or pads the value to one character
+aopt = astr%chars()
+obj%scalingOpt = UpperCase(aopt)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

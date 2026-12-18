@@ -356,9 +356,11 @@ END INTERFACE
 ! Then it reads the key `scalingOpt` from `table`.
 ! It stores the first letter of the value, in upper case, in
 ! `obj%scalingOpt`.
-! If the key is missing, a debug build raises an error.
-! A release build then uses `"I"`.
-! The expected letters are `"I"`, `"K"` and `"M"`.
+! The key is optional. Its default is `"M"`, the same as for a new
+! object and after `Deallocate`.
+! The expected letters are `"I"`, `"K"` and `"M"`. `Initiate` of the
+! child types checks the letter. An empty value gives a blank, which is
+! not a valid letter.
 !
 ! The routine does not read the key `name`. It does not set `isInit`.
 !
@@ -371,9 +373,18 @@ END INTERFACE
 ! scalingOpt = "K"
 ! ```
 !
+! Changes:
+!
+!   - 2026-12-18: `scalingOpt` is optional with the default `"M"` in all
+!     builds. Before, a debug build raised an error and a release build
+!     used `"I"`. An empty value is safe.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractStfemAlgorithm2/examples/ImportFromToml_test_1.F90)
+!
+! - [test 2](|classes|AbstractStfemAlgorithm2/examples/ImportFromToml_test_2.F90)
+!   missing and empty `scalingOpt`
 !
 ! See also: [[AbstractStfemAlgorithm2_:ImportFromToml2]]
 
