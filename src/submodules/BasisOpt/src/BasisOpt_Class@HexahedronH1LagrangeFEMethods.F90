@@ -22,12 +22,16 @@ USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
 USE ElemshapeData_Method, ONLY: Elemsd_SetNormal => SetNormal
 USE HexahedronInterpolationUtility, ONLY: FacetConnectivity_Hexahedron
 USE HexahedronInterpolationUtility, ONLY: IJK2VEFC_Hexahedron
+USE InputUtility, ONLY: Input
 USE LineInterpolationUtility, ONLY: InterpolationPoint_Line_
 USE LineInterpolationUtility, ONLY: LagrangeEvalAll_Line_
 USE LineInterpolationUtility, ONLY: LagrangeGradientEvalAll_Line_
+USE LineInterpolationUtility, ONLY: QuadratureNumber_Line
+USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_
 USE QuadrangleInterpolationUtility, ONLY: IJ2VEFC_Quadrangle_AntiClockwise
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
+USE ReallocateUtility, ONLY: Reallocate
 USE ReverseUtility, ONLY: Reverse
 IMPLICIT NONE
 
@@ -319,6 +323,243 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE HexahedronH1LagFE_GetGlobalFacetElemShapeData
 
 !----------------------------------------------------------------------------
+!                                      HexahedronH1LagFE_GetEdgeElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE HexahedronH1LagFE_GetEdgeElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = &
+                           "HexahedronH1LagFE_GetEdgeElemShapeData()"
+#endif
+
+INTEGER(I4B) :: ax, ord(3), order, tdof, nips, nsd, jj, nrow, ncol, &
+                qorder(3), qtype(3), qnips(3)
+REAL(DFP) :: lo, hi, t, js, lineCoord(1, 2), qalpha(3), qbeta(3), &
+             qlambda(3)
+REAL(DFP), ALLOCATABLE :: n(:, :), dn(:, :)
+LOGICAL(LGT) :: isok, isOrder
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+IF (PRESENT(localEdgeNumber)) THEN
+  isok = (localEdgeNumber .GE. 1) .AND. (localEdgeNumber .LE. 12)
+  CALL AssertError1(isok, myName, &
+                    "localEdgeNumber should be from 1 to 12, but it is "// &
+                    ToString(localEdgeNumber))
+END IF
+#endif
+
+IF (PRESENT(localEdgeNumber)) THEN
+  ax = edgeAxis(localEdgeNumber)
+ELSE
+  ax = Input(default=1_I4B, option=idir)
+END IF
+
+ord = GetOrders(obj)
+order = ord(ax)
+
+#ifdef DEBUG_VER
+isok = (ax .GE. 1) .AND. (ax .LE. 3)
+CALL AssertError1(isok, myName, &
+                  "idir should be from 1 to 3, but it is "//ToString(ax))
+
+isok = order .GE. 1
+CALL AssertError1(isok, myName, &
+                  "The order should be at least 1, but it is "// &
+                  ToString(order))
+#endif
+
+! The line is the side of the reference cube along x. It takes the
+! quadrature rule of direction ax.
+CALL obj%quadOpt%GetParam( &
+  isOrder=isOrder, order=qorder, nips=qnips, quadratureType=qtype, &
+  alpha=qalpha, beta=qbeta, lambda=qlambda)
+
+nips = qnips(ax)
+IF (isOrder) nips = QuadratureNumber_Line(order=qorder(ax), &
+                                          quadType=qtype(ax))
+
+lo = obj%refelemCoord(1, 1)
+hi = obj%refelemCoord(1, 2)
+lineCoord(1, 1:2) = [lo, hi]
+
+CALL Reallocate(quad%points, 2, nips)
+CALL QuadraturePoint_Line_( &
+  nips=[nips], quadType=qtype(ax), layout="INCREASING", xij=lineCoord, &
+  alpha=qalpha(ax), beta=qbeta(ax), lambda=qlambda(ax), ans=quad%points, &
+  nrow=nrow, ncol=ncol)
+quad%txi = 1
+
+tdof = order + 1
+nsd = obj%nsd
+
+CALL Elemsd_Allocate(obj=elemsd, nsd=nsd, xidim=1_I4B, nns=tdof, nips=nips)
+CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
+
+ALLOCATE (n(nips, tdof), dn(nips, tdof))
+CALL GetLineShapes(obj=obj, order=order, idir=ax, x=quad%points(1, 1:nips), &
+                   lo=lo, hi=hi, n=n, dn=dn)
+
+! The line nodes are in increasing order. VEFC puts the two ends first.
+DO jj = 1, nips
+  elemsd%N(1, jj) = n(jj, 1)
+  elemsd%N(2, jj) = n(jj, tdof)
+  elemsd%N(3:tdof, jj) = n(jj, 2:tdof - 1)
+  elemsd%dNdXi(1, 1, jj) = dn(jj, 1)
+  elemsd%dNdXi(2, 1, jj) = dn(jj, tdof)
+  elemsd%dNdXi(3:tdof, 1, jj) = dn(jj, 2:tdof - 1)
+END DO
+
+! The interior functions follow the global DOFs of the edge
+isok = PRESENT(localEdgeNumber) .AND. (order .GT. 2) .AND. obj%isEdgeOrient
+IF (isok) isok = obj%edgeOrient(localEdgeNumber) .EQ. math%minus_one_i
+IF (isok) THEN
+  CALL Reverse(ans=elemsd%N, r1=3, r2=tdof, c1=1, c2=nips, dim=1)
+  CALL Reverse(ans=elemsd%dNdXi, r1=3, r2=tdof, c1=1, c2=1, d1=1, &
+               d2=nips, dim=1)
+END IF
+
+! Map the points to the physical edge
+js = NORM2(xij(1:nsd, 2) - xij(1:nsd, 1)) / (hi - lo)
+DO jj = 1, nips
+  t = (quad%points(1, jj) - lo) / (hi - lo)
+  elemsd%coord(1:nsd, jj) = (1.0_DFP - t) * xij(1:nsd, 1) + t * xij(1:nsd, 2)
+  elemsd%js(jj) = js
+END DO
+elemsd%thickness(1:nips) = 1.0_DFP
+
+DEALLOCATE (n, dn)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE HexahedronH1LagFE_GetEdgeElemShapeData
+
+!----------------------------------------------------------------------------
+!                                        HexahedronH1LagFE_GetFacePermutation
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE HexahedronH1LagFE_GetFacePermutation
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "HexahedronH1LagFE_GetFacePermutation()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: ord(3), ax(3), a, b, n0, ll, mm, kk, g(3), st(2), &
+                corner(3), sgn(2), faceCon(4, 6), vijk(3, 8), ii, jj
+REAL(DFP), ALLOCATABLE :: lattice(:, :), aindx(:, :), bindx(:, :), &
+                          flat(:, :)
+LOGICAL(LGT) :: isInside
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = (localFaceNumber .GE. 1) .AND. (localFaceNumber .LE. 6)
+CALL AssertError1(isok, myName, &
+                  "localFaceNumber should be from 1 to 6, but it is "// &
+                  ToString(localFaceNumber))
+#endif
+
+ord = GetOrders(obj)
+ax(1:2) = faceAxis(1:2, localFaceNumber)
+ax(3) = 6 - ax(1) - ax(2)
+a = ord(ax(1))
+b = ord(ax(2))
+
+tsize = MAX(a - 1, 0) * MAX(b - 1, 0)
+IF (MINVAL(ord) .LT. 1) tsize = 0
+
+IF (tsize .EQ. 0) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+#ifdef DEBUG_VER
+isok = SIZE(ans) .GE. tsize
+CALL AssertError1(isok, myName, &
+                  "SIZE(ans) should be at least "//ToString(tsize)// &
+                  ", but it is "//ToString(SIZE(ans)))
+#endif
+
+! Lattice indices of the cell vertices, as in IJK2VEFC_Hexahedron
+vijk = RESHAPE([1, 1, 1, ord(1) + 1, 1, 1, ord(1) + 1, ord(2) + 1, 1, &
+                1, ord(2) + 1, 1, 1, 1, ord(3) + 1, ord(1) + 1, 1, &
+                ord(3) + 1, ord(1) + 1, ord(2) + 1, ord(3) + 1, 1, &
+                ord(2) + 1, ord(3) + 1], [3, 8])
+
+! Face direction 1 runs from face vertex 1 to 2, direction 2 from 1 to 4
+faceCon = FacetConnectivity_Hexahedron(baseInterpol="LAGRANGE", &
+                                       baseContinuity="H1")
+corner = vijk(1:3, faceCon(1, localFaceNumber))
+sgn(1) = SIGN(1_I4B, vijk(ax(1), faceCon(2, localFaceNumber)) - &
+              corner(ax(1)))
+sgn(2) = SIGN(1_I4B, vijk(ax(2), faceCon(4, localFaceNumber)) - &
+              corner(ax(2)))
+
+! Lattice indices of the face quadrangle in VEFC order. The interior
+! nodes come after the 4 vertices and the 2 (a + b) - 4 edge nodes.
+ALLOCATE (aindx(a + 1, b + 1), bindx(a + 1, b + 1), &
+          flat(2, (a + 1) * (b + 1)))
+DO jj = 1, b + 1
+  DO ii = 1, a + 1
+    aindx(ii, jj) = REAL(ii, DFP)
+    bindx(ii, jj) = REAL(jj, DFP)
+  END DO
+END DO
+CALL IJ2VEFC_Quadrangle_AntiClockwise( &
+  xi=aindx, eta=bindx, temp=flat, p=a, q=b, startNode=1_I4B)
+n0 = 2 * (a + b)
+
+! The cell lists the interior nodes of the face in its local order
+CALL GetCellLattice(p=ord(1), q=ord(2), r=ord(3), lattice=lattice)
+
+kk = 0
+cellLoop: DO ll = 1, SIZE(lattice, 2)
+  g = NINT(lattice(1:3, ll), I4B)
+  isInside = (g(ax(3)) .EQ. corner(ax(3))) .AND. &
+             (g(ax(1)) .GT. 1) .AND. (g(ax(1)) .LE. a) .AND. &
+             (g(ax(2)) .GT. 1) .AND. (g(ax(2)) .LE. b)
+  IF (.NOT. isInside) CYCLE cellLoop
+
+  kk = kk + 1
+  st(1) = 1 + sgn(1) * (g(ax(1)) - corner(ax(1)))
+  st(2) = 1 + sgn(2) * (g(ax(2)) - corner(ax(2)))
+  faceLoop: DO mm = n0 + 1, SIZE(flat, 2)
+    IF ((NINT(flat(1, mm), I4B) .EQ. st(1)) .AND. &
+        (NINT(flat(2, mm), I4B) .EQ. st(2))) THEN
+      ans(kk) = mm - n0
+      EXIT faceLoop
+    END IF
+  END DO faceLoop
+END DO cellLoop
+
+#ifdef DEBUG_VER
+isok = kk .EQ. tsize
+CALL AssertError1(isok, myName, &
+                  "The cell has "//ToString(kk)//" interior nodes on "// &
+                  "the face, but it should have "//ToString(tsize))
+#endif
+
+DEALLOCATE (lattice, aindx, bindx, flat)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE HexahedronH1LagFE_GetFacePermutation
+
+!----------------------------------------------------------------------------
 !                                                                   GetOrders
 !----------------------------------------------------------------------------
 
@@ -427,8 +668,7 @@ SUBROUTINE GetCellShapes(obj, x, p, q, r, nips, elemsd)
 
   REAL(DFP) :: nx(nips, p + 1), ny(nips, q + 1), nz(nips, r + 1)
   REAL(DFP) :: dnx(nips, p + 1), dny(nips, q + 1), dnz(nips, r + 1)
-  REAL(DFP), ALLOCATABLE :: xindx(:, :, :), yindx(:, :, :), zindx(:, :, :), &
-                            lattice(:, :)
+  REAL(DFP), ALLOCATABLE :: lattice(:, :)
   INTEGER(I4B) :: ii, jj, kk, ll, ips, tdof
 
   tdof = (p + 1) * (q + 1) * (r + 1)
@@ -444,9 +684,48 @@ SUBROUTINE GetCellShapes(obj, x, p, q, r, nips, elemsd)
                      lo=obj%refelemCoord(3, 1), hi=obj%refelemCoord(3, 5), &
                      n=nz, dn=dnz)
 
-  ! Put the lattice indices, not the coordinates, in VEFC order
+  CALL GetCellLattice(p=p, q=q, r=r, lattice=lattice)
+
+  DO ips = 1, nips
+    DO ll = 1, tdof
+      ii = NINT(lattice(1, ll), I4B)
+      jj = NINT(lattice(2, ll), I4B)
+      kk = NINT(lattice(3, ll), I4B)
+      elemsd%N(ll, ips) = nx(ips, ii) * ny(ips, jj) * nz(ips, kk)
+      elemsd%dNdXi(ll, 1, ips) = dnx(ips, ii) * ny(ips, jj) * nz(ips, kk)
+      elemsd%dNdXi(ll, 2, ips) = nx(ips, ii) * dny(ips, jj) * nz(ips, kk)
+      elemsd%dNdXi(ll, 3, ips) = nx(ips, ii) * ny(ips, jj) * dnz(ips, kk)
+    END DO
+  END DO
+
+  DEALLOCATE (lattice)
+END SUBROUTINE GetCellShapes
+
+!----------------------------------------------------------------------------
+!                                                              GetCellLattice
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Lattice indices of the hexahedron nodes in VEFC order
+!
+! Column `j` of `lattice` holds the indices `(i, j, k)` of local node `j`
+! in the tensor grid of orders `p`, `q` and `r`. Each index starts at 1.
+! The order is the one of `IJK2VEFC_Hexahedron`. The entries are whole
+! numbers stored as reals.
+
+SUBROUTINE GetCellLattice(p, q, r, lattice)
+  INTEGER(I4B), INTENT(IN) :: p, q, r
+  !! Orders in x, y and z.
+  REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: lattice(:, :)
+  !! Lattice indices, shape (3, (p + 1)(q + 1)(r + 1)).
+
+  REAL(DFP), ALLOCATABLE :: xindx(:, :, :), yindx(:, :, :), zindx(:, :, :)
+  INTEGER(I4B) :: ii, jj, kk
+
   ALLOCATE (xindx(p + 1, q + 1, r + 1), yindx(p + 1, q + 1, r + 1), &
-            zindx(p + 1, q + 1, r + 1), lattice(3, tdof))
+            zindx(p + 1, q + 1, r + 1))
+  CALL Reallocate(lattice, 3, (p + 1) * (q + 1) * (r + 1))
 
   DO kk = 1, r + 1
     DO jj = 1, q + 1
@@ -461,20 +740,8 @@ SUBROUTINE GetCellShapes(obj, x, p, q, r, nips, elemsd)
   CALL IJK2VEFC_Hexahedron(xi=xindx, eta=yindx, zeta=zindx, temp=lattice, &
                            p=p, q=q, r=r)
 
-  DO ips = 1, nips
-    DO ll = 1, tdof
-      ii = NINT(lattice(1, ll), I4B)
-      jj = NINT(lattice(2, ll), I4B)
-      kk = NINT(lattice(3, ll), I4B)
-      elemsd%N(ll, ips) = nx(ips, ii) * ny(ips, jj) * nz(ips, kk)
-      elemsd%dNdXi(ll, 1, ips) = dnx(ips, ii) * ny(ips, jj) * nz(ips, kk)
-      elemsd%dNdXi(ll, 2, ips) = nx(ips, ii) * dny(ips, jj) * nz(ips, kk)
-      elemsd%dNdXi(ll, 3, ips) = nx(ips, ii) * ny(ips, jj) * dnz(ips, kk)
-    END DO
-  END DO
-
-  DEALLOCATE (xindx, yindx, zindx, lattice)
-END SUBROUTINE GetCellShapes
+  DEALLOCATE (xindx, yindx, zindx)
+END SUBROUTINE GetCellLattice
 
 !----------------------------------------------------------------------------
 !                                                                      Error

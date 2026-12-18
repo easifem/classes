@@ -459,6 +459,10 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: &
     HexahedronH1LagFE_GetGlobalFacetElemShapeData
   !! Map facet shapes and compute normals for Hexahedron H1 Lagrange.
+  PROCEDURE, PUBLIC, PASS(obj) :: HexahedronH1LagFE_GetEdgeElemShapeData
+  !! Evaluate line shapes on one edge for Hexahedron H1 Lagrange.
+  PROCEDURE, PUBLIC, PASS(obj) :: HexahedronH1LagFE_GetFacePermutation
+  !! Order of the interior nodes of a hexahedron face.
 END TYPE BasisOpt_
 
 !----------------------------------------------------------------------------
@@ -4877,6 +4881,116 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! One-based local number of the face, from 1 to 6.
   END SUBROUTINE HexahedronH1LagFE_GetGlobalFacetElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!         HexahedronH1LagFE_GetEdgeElemShapeData@HexahedronH1LagrangeFEMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Evaluate line shapes on one edge for Hexahedron H1 Lagrange
+!
+! Fills `elemsd` with the line Lagrange functions on a straight edge from
+! `xij(:, 1)` to `xij(:, 2)`. The functions are in VEFC order: the two
+! ends first, then the interior functions from the first end to the
+! second. The routine also maps the quadrature points to the edge and
+! sets the Jacobian.
+!
+! The line belongs to one cell direction. It gives the order, the basis
+! type and the quadrature rule of the line. If `localEdgeNumber` is
+! present, the direction is that of the edge. Otherwise it is `idir`, or
+! 1 if `idir` is absent.
+!
+! If `localEdgeNumber` is present, the interior functions follow the
+! edge orientation of the cell: they are reversed if
+! `obj%edgeOrient(localEdgeNumber)` is `-1`. Then `xij` must hold the two
+! vertices of this edge in the order of `EdgeConnectivity_Hexahedron`.
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Hexahedron/HexahedronH1LagFE_GetEdgeElemShapeData_test_1.F90)
+!
+! See also: [[HexahedronH1LagFE_GetGlobalElemShapeData]],
+! [[TetrahedronH1LagFE_GetEdgeElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE HexahedronH1LagFE_GetEdgeElemShapeData( &
+    obj, elemsd, quad, xij, localEdgeNumber, idir)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object of the solution.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Output line shape data on the edge, with `order + 1` functions.
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
+    !! Output line quadrature points on the reference line. The line is
+    !! the side of the reference hexahedron along x.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Coordinates of the start and the end of the edge, one column each.
+    !! Needs `SIZE(xij, 1) >= obj%nsd` and `SIZE(xij, 2) >= 2`.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: localEdgeNumber
+    !! One-based local number of the edge in the cell, from 1 to 12.
+    !! If present, the interior functions follow the edge orientation.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: idir
+    !! Cell direction of the line, from 1 to 3. Used only if
+    !! `localEdgeNumber` is absent. The default is 1.
+  END SUBROUTINE HexahedronH1LagFE_GetEdgeElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!           HexahedronH1LagFE_GetFacePermutation@HexahedronH1LagrangeFEMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Order of the interior nodes of a hexahedron face
+!
+! Returns, for each global DOF inside face `localFaceNumber`, the
+! interior node of the face quadrangle that sits at its point. Global
+! DOF `k` of the face is interior node `ans(k)` of the quadrangle. Both
+! counts start at one, at the first interior node of the face.
+!
+! The face quadrangle is the one of
+! [[HexahedronH1LagFE_GetLocalFacetElemShapeData]]. Its corners follow
+! the mesh listing of the face, and its interior nodes have the VEFC
+! order of a quadrangle. The cell numbers the interior nodes of a face
+! with `IJK2VEFC_Hexahedron`. The routine matches the two by their
+! lattice indices, so the result depends only on the node layout, not
+! on the type of interpolation points.
+!
+! The two orders agree for all six faces, so today `ans` is the
+! identity. The routine does not rely on this.
+!
+! A face spans two cell directions with orders `a` and `b`. It has
+! `(a - 1) * (b - 1)` interior nodes, and none if `a` or `b` is below 2.
+!
+! @note
+! The face orientation is not used yet: the global DOFs of a face are
+! taken in the order of the cell's local interior nodes, as in
+! [[Hexahedron_FixOrientOfNptrs]]. This is right if each element sees
+! the face with the same parametrization as the global face DOFs, for
+! example on a boundary face.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Hexahedron/HexahedronH1LagFE_GetFacePermutation_test_1.F90)
+!
+! See also: [[HexahedronH1LagFE_GetLocalFacetElemShapeData]],
+! [[TetrahedronH1LagFE_GetFacePermutation]]
+
+INTERFACE
+  MODULE SUBROUTINE HexahedronH1LagFE_GetFacePermutation( &
+    obj, localFaceNumber, ans, tsize)
+    CLASS(BasisOpt_), INTENT(IN) :: obj
+    !! Basis options object of the solution.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! One-based local number of the face, from 1 to 6.
+    INTEGER(I4B), INTENT(INOUT) :: ans(:)
+    !! Interior node of the face quadrangle for each global face DOF.
+    !! Needs `SIZE(ans) >= tsize`.
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! Number of interior nodes of the face.
+  END SUBROUTINE HexahedronH1LagFE_GetFacePermutation
 END INTERFACE
 
 !----------------------------------------------------------------------------
