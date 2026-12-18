@@ -20,8 +20,7 @@ USE Display_Method, ONLY: Display
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: &
-  modName = "AbstractSolidMechanicsModel_Class@IOMethods.F90"
+CHARACTER(*), PARAMETER :: modName = "AbstractSolidMechanicsModel_Class"
 #endif
 
 CONTAINS

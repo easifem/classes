@@ -20,8 +20,7 @@ USE AbstractMaterialModel_Class, ONLY: AbstractMaterialModelDeallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: &
-  modName = "AbstractSolidMechanicsModel_Class@ConstructorMethods.F90"
+CHARACTER(*), PARAMETER :: modName = "AbstractSolidMechanicsModel_Class"
 #endif
 
 CONTAINS

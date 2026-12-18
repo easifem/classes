@@ -20,15 +20,12 @@
 ! summary: Abstract class for solid mechanics material models
 
 MODULE AbstractSolidMechanicsModel_Class
-USE GlobalData, ONLY: I4B, LGT, DFP
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
-USE FPL, ONLY: ParameterList_
 USE AbstractMaterialModel_Class, ONLY: AbstractMaterialModel_
-USE tomlf, ONLY: toml_table
-USE TxtFile_Class, ONLY: TxtFile_
 USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 
 IMPLICIT NONE
 
@@ -293,9 +290,14 @@ END INTERFACE
 ! This function returns the plane stress flag of the model.
 ! The flag is false until you call `SetPlaneStress`.
 !
+! Changes:
+!   - 2026-12-18: [START] and [END] debug messages (#1248).
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStress_test_1.F90)
+! - [test 2](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStress_test_2.F90)
+!   debug messages
 !
 ! See also: [[AbstractSolidMechanicsModel_:SetPlaneStress]],
 ! [[AbstractSolidMechanicsModel_:isPlaneStrain]]
@@ -320,9 +322,14 @@ END INTERFACE
 ! This function returns the plane strain flag of the model.
 ! The flag is false until you call `SetPlaneStrain`.
 !
+! Changes:
+!   - 2026-12-18: [START] and [END] debug messages (#1248).
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStrain_test_1.F90)
+! - [test 2](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStress_test_2.F90)
+!   debug messages
 !
 ! See also: [[AbstractSolidMechanicsModel_:SetPlaneStrain]],
 ! [[AbstractSolidMechanicsModel_:isPlaneStress]]
@@ -351,12 +358,15 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-18: `.TRUE.` clears the plane strain flag (#1246).
+!   - 2026-12-18: [START] and [END] debug messages (#1248).
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStress_test_1.F90)
 ! - [test 2](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStrain_test_2.F90)
 !   the two flags are never both true
+! - [test 3](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStress_test_2.F90)
+!   debug messages
 !
 ! See also: [[AbstractSolidMechanicsModel_:isPlaneStress]],
 ! [[AbstractSolidMechanicsModel_:SetPlaneStrain]]
@@ -385,12 +395,15 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-18: `.TRUE.` clears the plane stress flag (#1246).
+!   - 2026-12-18: [START] and [END] debug messages (#1248).
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStrain_test_1.F90)
 ! - [test 2](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStrain_test_2.F90)
 !   the two flags are never both true
+! - [test 3](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStress_test_2.F90)
+!   debug messages
 !
 ! See also: [[AbstractSolidMechanicsModel_:isPlaneStrain]],
 ! [[AbstractSolidMechanicsModel_:SetPlaneStress]]

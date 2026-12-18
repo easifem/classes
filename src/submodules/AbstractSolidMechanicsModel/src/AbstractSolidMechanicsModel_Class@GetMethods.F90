@@ -19,8 +19,7 @@ SUBMODULE(AbstractSolidMechanicsModel_Class) GetMethods
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: &
-  modName = "AbstractSolidMechanicsModel_Class@GetMethods.F90"
+CHARACTER(*), PARAMETER :: modName = "AbstractSolidMechanicsModel_Class"
 #endif
 
 CONTAINS
@@ -30,7 +29,21 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_isPlaneStress
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_isPlaneStress()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = obj%isPStress
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_isPlaneStress
 
 !----------------------------------------------------------------------------
@@ -38,11 +51,21 @@ END PROCEDURE obj_isPlaneStress
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_isPlaneStrain
-ans = obj%isPStrain
-END PROCEDURE obj_isPlaneStrain
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_isPlaneStrain()"
+#endif
 
-!----------------------------------------------------------------------------
-!                                                            Include Error
-!----------------------------------------------------------------------------
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%isPStrain
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_isPlaneStrain
 
 END SUBMODULE GetMethods
