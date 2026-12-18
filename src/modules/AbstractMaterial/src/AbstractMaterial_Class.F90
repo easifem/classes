@@ -124,9 +124,9 @@ CONTAINS
 
   ! @HDFMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-  !! Export the name of the material to an HDF5 file
+  !! Export the material and its properties to an HDF5 file
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-  !! Import the name of the material from an HDF5 file
+  !! Import the material and its properties from an HDF5 file
 
   ! @TomlMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
@@ -496,19 +496,30 @@ END INTERFACE
 ! date: 2025-07-27
 ! summary: Import material from HDF5 file
 !
-! Reads the name of the material from the dataset `group/name`.
-! It then marks the material as initiated.
-! The material has no properties afterwards.
+! Reads a material that [[obj_Export]] wrote under `group`:
+!
+! 1. the name of the material from `group/name`,
+! 2. the property names from `group/StringR1/propNames`, if present,
+! 3. each property from `group/UserFunctionR0/<property name>` with
+!    `UserFunction_%Import`.
+!
+! It adds each property with `AddMaterial`, so the hash table and
+! `matProps` are restored. Without `propNames` the material has no
+! properties. The material is initiated afterwards.
 !
 ! @note
 ! Call `DEALLOCATE` on an initiated `obj` first.
 ! Debug builds check this.
 ! @endnote
 !
-! @warning
-! This routine is work in progress. In debug builds it raises an error
-! at the start.
-! @endwarning
+! Changes:
+!   - 2026-12-18: Imports the property names and the properties; no
+!     longer work in progress (#1266).
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMaterial/examples/Import_test_1.F90)
+!   export and import a material with and without properties
 !
 ! See also: [[obj_Export]]
 
@@ -531,13 +542,25 @@ END INTERFACE AbstractMaterialImport
 ! date: 2025-07-27
 ! summary: Export material to HDF5 file
 !
-! Writes the name of the material to the dataset `group/name`.
-! It writes nothing else. It does not export the properties.
+! Writes the material under `group`:
 !
-! @warning
-! This routine is work in progress. In debug builds it raises an error
-! at the start.
-! @endwarning
+! 1. the name of the material to `group/name`,
+! 2. the property names to `group/StringR1/propNames`,
+! 3. each property to `group/UserFunctionR0/<property name>` with
+!    `UserFunction_%Export`.
+!
+! A material without properties writes only its name.
+! `UserFunction_%Export` handles only constant functions without an
+! external callback. Debug builds check this.
+!
+! Changes:
+!   - 2026-12-18: Exports the property names and the properties; no
+!     longer work in progress (#1266).
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMaterial/examples/Import_test_1.F90)
+!   export and import a material with and without properties
 !
 ! See also: [[obj_Import]]
 
