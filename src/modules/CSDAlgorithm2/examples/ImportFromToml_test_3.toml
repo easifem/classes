@@ -1,0 +1,13 @@
+# methodName shorter than four characters
+[shortName]
+methodName = "TR"
+
+# empty methodName
+[emptyName]
+methodName = ""
+
+# empty form and forceEvaluation
+[emptyOptions]
+methodName = "Bathe"
+form = ""
+forceEvaluation = ""

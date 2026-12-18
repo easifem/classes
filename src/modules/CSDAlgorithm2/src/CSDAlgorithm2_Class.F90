@@ -441,6 +441,7 @@ END INTERFACE
 ! as the unknown. The a-form takes the acceleration as the unknown.
 !
 ! The routine reads the first letter of `form` and ignores the case.
+! An empty `form` is a blank, which is not a valid form.
 !
 ! @note
 ! The routine marks the object as not initiated.
@@ -508,6 +509,7 @@ END INTERFACE
 !   `GetForceTime(tn, k)` as `F2`.
 !
 ! The routine reads the first letter of `option` and ignores the case.
+! An empty `option` is a blank, which is not a valid option.
 !
 ! @note
 ! The routine marks the object as not initiated.
@@ -852,7 +854,9 @@ END INTERFACE
 !
 ! @note
 ! An unknown `methodName` raises an error in debug mode. Release builds
-! skip the check and keep the default parameters.
+! skip the check and keep the default parameters. The routine compares
+! the first four letters of `methodName`. A shorter name, also an empty
+! one, is padded with blanks and is unknown.
 ! @endnote
 !
 ! ```toml
@@ -869,10 +873,15 @@ END INTERFACE
 !   - 2026-11-13: Added form, forceEvaluation and dt keys, the Newmark
 !     method and the splittingRatio key. Removed the single step methods
 !     through SDAlgorithm2_.
+!   - 2026-12-18: A `methodName`, `form` or `forceEvaluation` shorter
+!     than the part that is read is padded with blanks. Before, the
+!     routine read past the end of the value.
 !
 ! Examples
 !
 ! - [test 1](|classes|CSDAlgorithm2/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|CSDAlgorithm2/examples/ImportFromToml_test_3.F90)
+!   short and empty values
 !
 ! See also: [[obj_ImportFromToml2]]
 
