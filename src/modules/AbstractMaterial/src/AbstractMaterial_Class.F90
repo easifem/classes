@@ -569,9 +569,14 @@ END INTERFACE AbstractMaterialExport
 ! 3. the name and index of each property,
 ! 4. each property function.
 !
+! Changes:
+!   - 2026-12-18: Raises `[END]` also when it returns early (#1267).
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractMaterial/examples/Display_test_1.F90)
+! - [test 2](|classes|AbstractMaterial/examples/Display_test_2.F90)
+!   `[START]` and `[END]` for a material that is not initiated
 
 INTERFACE AbstractMaterialDisplay
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
