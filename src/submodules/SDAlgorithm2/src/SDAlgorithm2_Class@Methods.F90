@@ -143,10 +143,8 @@ END PROCEDURE obj_HHTAlphaMethod
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GeneralizedAlphaMethod
-#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GeneralizedAlphaMethod()"
 LOGICAL(LGT) :: isok
-#endif
 
 REAL(DFP) :: rho, areal
 
@@ -162,10 +160,9 @@ obj%name = "GENA"
 ! optimal parameters for the spectral radius rhoInf at infinite frequency
 rho = Input(default=0.8_DFP, option=rhoInf)
 
-#ifdef DEBUG_VER
+! rhoInf is user input, so check it in all builds
 isok = (rho .GE. math%zero) .AND. (rho .LE. math%one)
-CALL AssertError1(isok, myName, "rhoInf must be in [0, 1]")
-#endif
+IF (.NOT. isok) CALL InputError(myName, "rhoInf must be in [0, 1]")
 
 areal = (math%two * rho - math%one) / (rho + math%one)
 obj%alphaM = Input(default=areal, option=alphaM)
@@ -173,10 +170,12 @@ obj%alphaM = Input(default=areal, option=alphaM)
 areal = rho / (rho + math%one)
 obj%alphaF = Input(default=areal, option=alphaF)
 
-#ifdef DEBUG_VER
-isok = (obj%alphaM .LT. math%one) .AND. (obj%alphaF .LT. math%one)
-CALL AssertError1(isok, myName, "alphaM and alphaF must be less than 1")
-#endif
+! a wrong rhoInf already gave an error, the alphas come from it
+IF (isok) THEN
+  isok = (obj%alphaM .LT. math%one) .AND. (obj%alphaF .LT. math%one)
+  IF (.NOT. isok) CALL InputError(myName, &
+                                  "alphaM and alphaF must be less than 1")
+END IF
 
 ! second order accuracy and maximal high frequency dissipation
 areal = math%one - obj%alphaM + obj%alphaF
@@ -1016,10 +1015,8 @@ END PROCEDURE obj_IsInitiated
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetForm
-#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetForm()"
 LOGICAL(LGT) :: isok
-#endif
 
 CHARACTER(1) :: aform
 
@@ -1032,10 +1029,17 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 aform = FORM
 aform = UpperCase(aform)
 
-#ifdef DEBUG_VER
+! the form is user input, so check it in all builds; a wrong form is
+! not stored
 isok = (aform .EQ. "U") .OR. (aform .EQ. "A")
-CALL AssertError1(isok, myName, 'form must be "U" or "A"')
+IF (.NOT. isok) THEN
+  CALL InputError(myName, 'form must be "U" or "A"')
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
 #endif
+  RETURN
+END IF
 
 obj%FORM = aform
 obj%isInit = math%no
@@ -1073,10 +1077,8 @@ END PROCEDURE obj_GetForm
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetForceEvaluation
-#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetForceEvaluation()"
 LOGICAL(LGT) :: isok
-#endif
 
 CHARACTER(1) :: aopt
 
@@ -1089,11 +1091,18 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 aopt = option
 aopt = UpperCase(aopt)
 
-#ifdef DEBUG_VER
+! the option is user input, so check it in all builds; a wrong option is
+! not stored
 isok = (aopt .EQ. "I") .OR. (aopt .EQ. "E")
-CALL AssertError1(isok, myName, &
+IF (.NOT. isok) THEN
+  CALL InputError(myName, &
                   'forceEvaluation must be "interpolate" or "evaluate"')
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
 #endif
+  RETURN
+END IF
 
 obj%forceEvaluation = aopt
 obj%isInit = math%no
@@ -1155,10 +1164,7 @@ END PROCEDURE obj_GetForceTime
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_HouboltMethod
-#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_HouboltMethod()"
-LOGICAL(LGT) :: isok
-#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -1173,10 +1179,10 @@ obj%name = "HOUB"
 obj%gamma = Input(default=1.5_DFP, option=gamma1)
 obj%beta = math%half * (math%half + obj%gamma)
 
-#ifdef DEBUG_VER
-isok = obj%gamma .GT. -math%half
-CALL AssertError1(isok, myName, "gamma1 must be greater than -1/2")
-#endif
+! gamma1 is user input, so check it in all builds
+IF (.NOT. (obj%gamma .GT. -math%half)) THEN
+  CALL InputError(myName, "gamma1 must be greater than -1/2")
+END IF
 
 IF (PRESENT(FORM)) CALL obj%SetForm(FORM)
 

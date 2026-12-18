@@ -395,8 +395,9 @@ END INTERFACE
 ! @endnote
 !
 ! @note
-! In debug builds the routine checks `0 <= rhoInf <= 1` and
-! `alphaM < 1`, `alphaF < 1`.
+! The routine checks `0 <= rhoInf <= 1` and, if `rhoInf` is valid,
+! `alphaM < 1`, `alphaF < 1`. A wrong value raises an error in every
+! build.
 ! @endnote
 !
 ! Formula:
@@ -407,10 +408,14 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-17: Keeps the form and the force evaluation option.
+!   - 2026-12-18: The checks of rhoInf, alphaM and alphaF raise an error
+!     in every build. Before, only in debug builds.
 !
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/GeneralizedAlphaMethod_test_1.F90)
+! - [test 3](|classes|SDAlgorithm2/examples/GeneralizedAlphaMethod_test_2.F90)
+!   wrong parameters
 ! - [test 2](|classes|SDAlgorithm2/examples/NewmarkBetaMethod_test_2.F90)
 !   the form and the force evaluation option are kept
 !
@@ -463,7 +468,7 @@ END INTERFACE
 ! @endnote
 !
 ! @note
-! `theta` must not be zero. In debug builds, `Initiate` checks it.
+! `theta` must not be zero. `Initiate` checks it in every build.
 ! @endnote
 !
 ! Changes:
@@ -616,7 +621,13 @@ END INTERFACE
 ! a-form, the unknown is the acceleration.
 !
 ! The routine uses only the first letter of `FORM`, in upper or lower
-! case. It marks the object as not initiated.
+! case. It marks the object as not initiated. Any other letter and an
+! empty string raise an error in every build; the form is then not
+! changed.
+!
+! Changes:
+!   - 2026-12-18: A wrong form raises an error in every build and is
+!     not stored. Before, the error was raised only in debug builds.
 !
 ! @note
 ! Call `Initiate(dt)` again after `SetForm`.
@@ -634,8 +645,7 @@ INTERFACE
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     CHARACTER(*), INTENT(IN) :: FORM
-    !! `"U"` or `"A"`, only the first letter is used. In debug builds,
-    !! any other letter and an empty string raise an error.
+    !! `"U"` or `"A"`, only the first letter is used
   END SUBROUTINE obj_SetForm
 END INTERFACE
 
@@ -692,7 +702,13 @@ END INTERFACE
 !   `rhs_f2 = 1`. Use `GetForceTime` to get the force time.
 !
 ! The routine uses only the first letter of `option`, in upper or lower
-! case. It marks the object as not initiated.
+! case. It marks the object as not initiated. Any other letter and an
+! empty string raise an error in every build; the option is then not
+! changed.
+!
+! Changes:
+!   - 2026-12-18: A wrong option raises an error in every build and is
+!     not stored. Before, the error was raised only in debug builds.
 !
 ! @note
 ! Call `Initiate(dt)` again after `SetForceEvaluation`.
@@ -715,9 +731,7 @@ INTERFACE
     CLASS(SDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     CHARACTER(*), INTENT(IN) :: option
-    !! `"interpolate"` or `"evaluate"`, only the first letter is used.
-    !! In debug builds, any other letter and an empty string raise an
-    !! error.
+    !! `"interpolate"` or `"evaluate"`, only the first letter is used
   END SUBROUTINE obj_SetForceEvaluation
 END INTERFACE
 
@@ -850,7 +864,8 @@ END INTERFACE
 !
 ! @note
 ! Call `Initiate(dt)` afterwards. Until then, `IsInitiated` returns
-! `.FALSE.`. In debug builds the routine checks `gamma1 > -1/2`.
+! `.FALSE.`. The routine checks `gamma1 > -1/2`; a wrong value raises
+! an error in every build.
 ! @endnote
 !
 ! With the default `gamma1`, `Initiate(dt)` gives these tangent
@@ -864,10 +879,14 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-17: Implemented and bound to the type; added gamma1 and
 !     FORM.
+!   - 2026-12-18: A wrong gamma1 raises an error in every build. Before,
+!     only in debug builds.
 !
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/HouboltMethod_test_1.F90)
+! - [test 2](|classes|SDAlgorithm2/examples/HouboltMethod_test_2.F90)
+!   wrong gamma1
 ! - [test 3](|classes|SDAlgorithm2/examples/ImportFromToml_test_3.F90)
 !   import from toml
 !
