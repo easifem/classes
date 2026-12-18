@@ -382,10 +382,22 @@ END INTERFACE
 ! Note that this method will not initiate obj(materialNo)%ptr
 ! After this call user has to call Initiate method on it
 !
+! Without materialName the routine only sets the region, so it can be
+! called again for a material that already exists. In debug builds it
+! checks `materialNo` against `tMaterials`, against the size of
+! `solidMaterialToMesh` when a region is set, and, when a material is
+! added, against the size of `obj` and that `obj(materialNo)` is free.
+!
+! Changes:
+!   - 2026-12-18: Setting only the region no longer fails the debug
+!     check of `obj(materialNo)` (#1284).
+!
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/AddSolidMaterial_test_1.F90)
 ! - [test 2](|classes|SolidMaterial/examples/AddSolidMaterial_test_2.F90)
+! - [test 3](|classes|SolidMaterial/examples/AddSolidMaterial_test_3.F90)
+!   set only the region of an existing material
 
 INTERFACE
   MODULE SUBROUTINE obj_AddSolidMaterial( &

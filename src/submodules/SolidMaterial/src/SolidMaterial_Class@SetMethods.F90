@@ -64,27 +64,28 @@ IF (abool) solidMaterialToMesh(materialNo) = region
 
 abool = PRESENT(materialName)
 
-#ifdef DEBUG_VER
-isok = .TRUE.
-tsize1 = 0
 IF (abool) THEN
+#ifdef DEBUG_VER
+  ! obj(materialNo) is used only when a new material is added
   tsize1 = SIZE(obj)
   isok = materialNo .LE. tsize1
-END IF
-CALL AssertError1(isok, myName, &
-     'Given MaterialNo [='//ToString(materialNo)//'] is greater than the &
-     &size of solidMaterial[='//ToString(tsize1)//']!')
+  CALL AssertError1(isok, myName, &
+       'Given MaterialNo [='//ToString(materialNo)//'] is greater than the &
+       &size of solidMaterial[='//ToString(tsize1)//']!')
 
-isok = .NOT. ASSOCIATED(obj(materialNo)%ptr)
-CALL AssertError1(isok, myName, &
+  isok = .NOT. ASSOCIATED(obj(materialNo)%ptr)
+  CALL AssertError1(isok, myName, &
        'solidMaterial('//ToString(materialNo)//')%ptr is already associated.')
 #endif
 
-IF (abool) THEN
   obj(materialNo)%ptr => SolidMaterialFactory(TRIM(materialName))
   !! Info: Solid material factory is defined in MaterialFactory.
 END IF
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_AddSolidMaterial
 
 !----------------------------------------------------------------------------
