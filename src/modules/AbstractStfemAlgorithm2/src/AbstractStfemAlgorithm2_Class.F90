@@ -69,6 +69,14 @@ PUBLIC :: AbstractStfemAlgorithm2_
 !
 ! [[AbstractStfemAlgorithm2_:AllocateData]] allocates the components.
 !
+! @note
+! This type is a base type for the children `UStfemAlgorithm2_` and
+! `VStfemAlgorithm2_`. It is not declared `ABSTRACT`, but its
+! [[AbstractStfemAlgorithm2_:Initiate]] computes nothing. Use a child,
+! for example from `StfemAlgorithm2Factory`. The children override
+! `Initiate`.
+! @endnote
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractStfemAlgorithm2/examples/AllocateData_test_1.F90)
@@ -139,7 +147,8 @@ CONTAINS
     IsInitiated => obj_IsInitiated
   !! Checks if the object is initiated
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiates the algorithm; under development
+  !! Initiates the algorithm; a child overrides it, this one
+  !! computes nothing
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     AllocateData => obj_AllocateData
   !! Allocates the data arrays
@@ -227,14 +236,28 @@ END INTERFACE
 ! date: 2025-11-06
 ! summary: Initiates the algorithm from element shape data.
 !
-! This routine is still under development. In a debug build it raises
-! an error. In a release build it does nothing.
+! This routine is a placeholder that a child type must override. The
+! base type does not know how to compute the coefficients, so this
+! routine computes nothing. In a debug build it raises an error. In a
+! release build it returns without a message.
+!
+! The children `UStfemAlgorithm2_` and `VStfemAlgorithm2_` override it.
+! Their `Initiate` computes the coefficients from `elemsd` and
+! `facetElemsd` and sets `obj%scalingOpt`.
 !
 ! @warning
-! Do not use this routine yet. It does not set any component of `obj`.
+! Do not call this routine on an object whose dynamic type is
+! `AbstractStfemAlgorithm2_`. It sets no component of `obj`, so
+! `obj%IsInitiated()` stays false. Use a child type instead.
 ! @endwarning
 !
-! See also: [[AbstractStfemAlgorithm2_:ImportFromToml]]
+! Changes:
+!
+!   - 2026-12-18: Documented as a routine that a child overrides. The
+!     type stays non-abstract.
+!
+! See also: [[AbstractStfemAlgorithm2_:ImportFromToml]],
+! [[UStfemAlgorithm2_:Initiate]], [[VStfemAlgorithm2_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, elemsd, facetElemsd, scalingOpt)
@@ -243,7 +266,7 @@ INTERFACE
     TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
     !! shape data of the element and of its facet
     CHARACTER(1), OPTIONAL, INTENT(IN) :: scalingOpt
-    !! scaling option, not used yet
+    !! scaling option, not used by this routine
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
