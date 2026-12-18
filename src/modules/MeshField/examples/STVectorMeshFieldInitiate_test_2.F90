@@ -48,7 +48,7 @@ BLOCK
   TYPE(UserFunction_) :: func
 
   CALL func%Initiate(name="f", returnType=fevaropt%vector, &
-                     argType=fevaropt%spaceTime, numArgs=nsd + 1, &
+                     argType=fevaropt%spaceTime, numArgs=4, &
                      numReturns=nsd)
   CALL STVectorMeshFieldInitiate4( &
     obj=obj, mesh=amesh, func=func, name="f", &

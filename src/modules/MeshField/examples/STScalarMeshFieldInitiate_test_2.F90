@@ -48,7 +48,7 @@ BLOCK
   TYPE(UserFunction_) :: func
 
   CALL func%Initiate(name="f", returnType=fevaropt%scalar, &
-                     argType=fevaropt%spaceTime, numArgs=nsd + 1)
+                     argType=fevaropt%spaceTime, numArgs=4)
   CALL STScalarMeshFieldInitiate4( &
     obj=obj, mesh=amesh, func=func, name="f", &
     engine=engineopt%native_serial, nnt=nnt)

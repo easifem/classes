@@ -96,7 +96,7 @@ MODULE PROCEDURE obj_Insert2
 CHARACTER(*), PARAMETER :: myName = "obj_Insert2()"
 #endif
 
-INTEGER(I4B) :: iel, telem, nns, nsd, tsize, nrow, ncol
+INTEGER(I4B) :: iel, telem, nns, tsize, nrow, ncol
 LOGICAL(LGT) :: bool1
 REAL(DFP), ALLOCATABLE :: xij(:, :)
 INTEGER(I4B), ALLOCATABLE :: nptrs(:)
@@ -127,7 +127,6 @@ telem = mesh%GetTotalElements()
 nns = mesh%GetMaxNNE()
 CALL Reallocate(nptrs, nns)
 
-nsd = mesh%GetNSD()
 ! GetNodeCoord writes 3 coordinates per node, also in 2D
 CALL Reallocate(xij, math%three_i, nns)
 
@@ -139,7 +138,9 @@ DO iel = 1, telem
     nodeCoord=xij(1:math%three_i, 1:tsize), nrow=nrow, &
     ncol=ncol, globalNode=nptrs(1:tsize), islocal=math%no)
 
-  CALL func%Get(fevar=fevar, xij=xij(1:nsd, 1:tsize), times=times)
+  ! func takes (x, y, z), or (x, y, z, t) for a space-time function
+  CALL func%Get(fevar=fevar, xij=xij(1:math%three_i, 1:tsize), &
+                times=times)
 
   CALL obj%Insert(fevar=fevar, globalElement=iel, islocal=math%yes)
 END DO
@@ -269,6 +270,7 @@ mesh => obj%mesh
 
 xij_j = mesh%GetMaxNNE()
 
+! GetNodeCoord writes 3 coordinates per node, also in 2D
 ALLOCATE (nptrs(xij_j), xij(3, xij_j))
 nptrs = 0
 xij = 0.0_DFP
@@ -282,6 +284,7 @@ CALL mesh%GetConnectivity_( &
 CALL mesh%GetNodeCoord(nodeCoord=xij, nrow=xij_i, ncol=xij_j, &
                        globalNode=nptrs(1:tnptrs), islocal=math%no)
 
+! func takes (x, y, z), or (x, y, z, t) for a space-time function
 CALL func%Get(fevar=fevar, xij=xij(1:3, 1:xij_j), times=times)
 
 CALL obj%Insert(fevar=fevar, globalElement=iel, islocal=math%yes)
@@ -510,6 +513,7 @@ CALL quadField%GetSpaceVectorField_( &
   globalElement=iel, ans=xij, nrow=xij_i, &
   ncol=xij_j, islocal=math%yes)
 
+! func takes (x, y, z), or (x, y, z, t) for a space-time function
 CALL func%Get(fevar=fevar, xij=xij(1:math%three_i, 1:xij_j), times=times)
 CALL obj%Insert(fevar=fevar, globalElement=iel, islocal=math%yes)
 
