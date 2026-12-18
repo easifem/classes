@@ -80,7 +80,7 @@ TYPE :: TDGAlgorithm1_
   !! Flag to check if the object is initiated
 
   CHARACTER(4) :: name = "TDG1"
-  !! name of the method, "TDG1" before Initiate and "TDG " after it
+  !! name of the method, always "TDG1"
 
   INTEGER(I4B) :: nrow = 0_I4B, ncol = 0_I4B
   !! number of time shape functions, rows and columns of mt and kt
