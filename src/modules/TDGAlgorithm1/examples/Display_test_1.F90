@@ -4,7 +4,8 @@
 !
 ! Display writes the message and isInit to a unit. If the object is
 ! initiated, it also writes nrow, ncol and the coefficients. The test
-! writes to a scratch file and reads it back.
+! writes to a scratch file and reads it back. Display only reads the
+! object, so it also works on an INTENT(IN) argument (Test 3).
 
 PROGRAM main
 USE BaseType, ONLY: ElemShapeData_
@@ -51,9 +52,25 @@ BLOCK
   CLOSE (unitno)
 END BLOCK
 
+! Test 3: Display of an INTENT(IN) argument
+BLOCK
+  OPEN (newunit=unitno, status="scratch", action="readwrite")
+  CALL ShowReadOnly(obj, unitno)
+  CALL OK(HasLine(unitno, "nrow:"), "INTENT(IN) object: nrow")
+  CLOSE (unitno)
+END BLOCK
+
 CALL obj%DEALLOCATE()
 
 CONTAINS
+
+! Displays an object that the caller may only read
+SUBROUTINE ShowReadOnly(algo, iunit)
+  TYPE(TDGAlgorithm1_), INTENT(IN) :: algo
+  INTEGER(I4B), INTENT(IN) :: iunit
+
+  CALL algo%Display("TDGAlgorithm1 test", unitno=iunit)
+END SUBROUTINE ShowReadOnly
 
 ! Shape data of a Lagrange time element on times and of its facets
 SUBROUTINE GetTimeShapeData(order, elemsd, facetElemsd)
