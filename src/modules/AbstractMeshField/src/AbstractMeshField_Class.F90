@@ -1578,7 +1578,10 @@ END INTERFACE
 ! Writes the mesh field to a VTK PolyData file (`.vtp`).
 !
 ! The routine writes scalar, vector and matrix fields. For any other
-! rank it writes nothing.
+! rank it writes nothing. A vector field gets `spaceCompo` components
+! per point. A matrix field of shape `[dim1, dim2, n]` gets
+! `dim1 * dim2` components per point, in the order of the stored
+! values (column-major: the first column of the matrix first).
 !
 ! `nodeCoordField` holds the coordinates of the points where the data of
 ! `obj` lives. These can be the interpolation points or the quadrature
@@ -1598,6 +1601,9 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-18: A vector field uses its stored elements, not the
 !     cells of the mesh, and is checked in a debug build (#1487).
+!   - 2026-12-18: A matrix field is written at the points of
+!     `nodeCoordField` with `dim1 * dim2` components; before, it wrote
+!     its values as the points (#1484).
 !
 ! Examples
 !
@@ -1605,6 +1611,8 @@ END INTERFACE
 !   with interpolation points and with quadrature points
 ! - [test 2](|classes|AbstractMeshField/examples/WriteData_test_2.F90)
 !   a vector field without a mesh, and a constant field
+! - [test 3](|classes|AbstractMeshField/examples/WriteData_test_3.F90)
+!   a matrix field
 
 INTERFACE
   MODULE SUBROUTINE obj_WriteData_vtk(obj, nodeCoordField, filename)

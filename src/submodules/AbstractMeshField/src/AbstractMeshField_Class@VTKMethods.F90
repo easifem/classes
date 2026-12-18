@@ -605,8 +605,95 @@ SUBROUTINE WriteVectorData_2(obj, nodeCoordField, filename)
 END SUBROUTINE WriteVectorData_2
 
 !----------------------------------------------------------------------------
+!                                                   CheckErrorWriteMatrixData
+!----------------------------------------------------------------------------
+
+SUBROUTINE CheckErrorWriteMatrixData(obj, nodeCoordField)
+  CLASS(AbstractMeshField_), INTENT(INOUT) :: obj
+  CLASS(AbstractMeshField_), INTENT(INOUT) :: nodeCoordField
+
+  ! Internal variables
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "CheckErrorWriteMatrixData()"
+  LOGICAL(LGT) :: isok
+  INTEGER(I4B) :: ii, jj, iel, ss(TypeFEVariableOpt%maxRank), &
+                  tpoints_obj, tpoints_xij
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  CALL CheckErrorNodeCoordField(nodeCoordField=nodeCoordField)
+
+#ifdef DEBUG_VER
+  isok = nodeCoordField%tsize .EQ. obj%tsize
+  CALL AssertError1(isok, myName, &
+                    "tsize of obj and nodeCoordField must be same.")
+#endif
+
+#ifdef DEBUG_VER
+  isok = obj%rank .EQ. TypeFEVariableOpt%Matrix
+  CALL AssertError1(isok, myName, &
+                    "obj must be a Matrix MeshField.")
+#endif
+
+#ifdef DEBUG_VER
+  isok = obj%totalShape .EQ. 3_I4B
+  CALL AssertError1(isok, myName, &
+                    "obj%totalShape should be 3.")
+#endif
+
+#ifdef DEBUG_VER
+  isok = obj%varType .EQ. TypeFEVariableOpt%Space
+  CALL AssertError1(isok, myName, &
+                    "obj must be a spatial mesh field.")
+#endif
+
+#ifdef DEBUG_VER
+  elems: DO iel = 1, MIN(obj%tsize, nodeCoordField%tsize)
+    ! shape of obj: [dim1, dim2, number of points]
+    ii = obj%indxShape(iel)
+    jj = obj%indxShape(iel + 1) - 1
+    isok = (jj - ii + 1) .EQ. 3
+    CALL AssertError1(isok, myName, &
+                      "In obj for iel = "//ToString(iel)// &
+                      " indxShape error(1)")
+    IF (.NOT. isok) CYCLE elems
+    ss(1:3) = obj%ss(ii:jj)
+    tpoints_obj = ss(3)
+
+    ! the values of obj: dim1 * dim2 * number of points
+    ii = obj%indxVal(iel)
+    jj = obj%indxVal(iel + 1) - 1
+    isok = (jj - ii + 1) .EQ. (ss(1) * ss(2) * ss(3))
+    CALL AssertError1(isok, myName, &
+                      "In obj for iel = "//ToString(iel)// &
+                      " indxVal error(3)")
+
+    ! the same number of points as nodeCoordField
+    ii = nodeCoordField%indxShape(iel)
+    tpoints_xij = nodeCoordField%ss(ii + 1)
+    isok = tpoints_obj .EQ. tpoints_xij
+    CALL AssertError1(isok, myName, &
+                      "In obj for iel = "//ToString(iel)// &
+                      " indxShape error(2)")
+  END DO elems
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE CheckErrorWriteMatrixData
+
+!----------------------------------------------------------------------------
 !                                                             WriteMatrixData
 !----------------------------------------------------------------------------
+
+! Writes a matrix field at the points of nodeCoordField. Each point
+! gets dim1 * dim2 components, in the order of obj%val (column-major).
 
 SUBROUTINE WriteMatrixData(obj, nodeCoordField, filename)
   CLASS(AbstractMeshField_), INTENT(INOUT) :: obj
@@ -622,13 +709,14 @@ SUBROUTINE WriteMatrixData(obj, nodeCoordField, filename)
   INTEGER(I4B) :: telements, iel, tpoints, ss(TypeFEVariableOpt%maxRank), &
                   ii, jj
   TYPE(String) :: node_str, open_str, close_str
+  INTEGER(I4B), ALLOCATABLE :: connectivity(:), offsets(:)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
 #endif
 
-! CALL obj%mesh%ExportToVTK(vtk=vtk, filename=filename)
+  CALL CheckErrorWriteMatrixData(obj=obj, nodeCoordField=nodeCoordField)
 
   node_str = String("node")
   open_str = String("open")
@@ -638,37 +726,55 @@ SUBROUTINE WriteMatrixData(obj, nodeCoordField, filename)
     filename=filename, mode="NEW", DataFormat=VTK_BINARY_APPENDED, &
     DataStructureType=VTK_POLYDATA)
 
-  telements = obj%mesh%GetTotalCells()
+  ! the stored elements; the field may have no mesh
+  telements = obj%tsize
 
+  tpoints = 0
   DO iel = 1, telements
-
-    ii = obj%indxShape(iel)
-    jj = obj%indxShape(iel + 1) - 1
-
-    ss(1:obj%totalShape) = obj%ss(ii:jj)
-
-    ii = obj%indxVal(iel)
-    jj = obj%indxVal(iel + 1) - 1
-    tpoints = obj%indxVal(iel + 1) - obj%indxVal(iel)
-    tpoints = tpoints / 3
-
-    CALL vtk%WritePiece( &
-      nPoints=tpoints, nVerts=0_I4B, nLines=0_I4B, nStrips=0_I4B, &
-      nPolys=0_I4B)
-
-    CALL vtk%WritePoints(x=obj%val(ii:jj:3), y=obj%val(ii + 1:jj:3), &
-                         z=obj%val(ii + 2:jj:3))
-    CALL vtk%WriteDataArray(location=node_str, action=open_str)
-    CALL vtk%WriteDataArray( &
-      name=obj%name, x=obj%val(ii:jj:3), y=obj%val(ii + 1:jj:3), &
-      z=obj%val(ii + 2:jj:3))
-    CALL vtk%WriteDataArray(location=node_str, action=close_str)
-
-    CALL vtk%WritePiece()
-
+    ii = nodeCoordField%indxShape(iel)
+    jj = nodeCoordField%indxShape(iel + 1) - 1
+    ss(1:nodeCoordField%totalShape) = nodeCoordField%ss(ii:jj)
+    tpoints = tpoints + ss(2)
   END DO
 
+  ALLOCATE (connectivity(tpoints), offsets(tpoints))
+
+  offsets = arange(1_I4B, tpoints)
+  connectivity = offsets - 1
+
+  CALL vtk%WritePiece( &
+    nPoints=tpoints, nVerts=tpoints, nLines=0_I4B, nStrips=0_I4B, &
+    nPolys=0_I4B)
+
+  ii = nodeCoordField%indxVal(1)
+  jj = nodeCoordField%indxVal(telements + 1) - 1
+
+  CALL vtk%WritePoints( &
+    x=nodeCoordField%val(ii:jj:3), y=nodeCoordField%val(ii + 1:jj:3), &
+    z=nodeCoordField%val(ii + 2:jj:3))
+
+  CALL vtk%WriteDataArray(location=node_str, action=open_str)
+
+  ! shape of obj: [dim1, dim2, number of points]
+  ii = obj%indxShape(1)
+  jj = obj%indxShape(2) - 1
+  ss(1:obj%totalShape) = obj%ss(ii:jj)
+
+  ii = obj%indxVal(1)
+  jj = obj%indxVal(telements + 1) - 1
+
+  CALL vtk%WriteDataArray( &
+    name=obj%name, x=obj%val(ii:jj), numberOfComponents=ss(1) * ss(2))
+
+  CALL vtk%WriteDataArray(location=node_str, action=close_str)
+
+  CALL vtk%WriteVerts(connectivity=connectivity, offsets=offsets)
+
+  CALL vtk%WritePiece()
+
   CALL vtk%DEALLOCATE()
+
+  DEALLOCATE (connectivity, offsets)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
