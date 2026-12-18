@@ -44,6 +44,19 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+isok = (varType .EQ. TypeFieldOpt%constant) .OR. &
+       (varType .EQ. TypeFieldOpt%space)
+IF (.NOT. isok) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+    '[ARG ERROR] :: varType must be constant or space; use '// &
+    'STScalarMeshFieldInitiate for time or spaceTime')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
 isok = varType .EQ. TypeFieldOpt%constant
 IF (isok) THEN
   s = 1
@@ -128,6 +141,19 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+isok = (varType .EQ. TypeFieldOpt%constant) .OR. &
+       (varType .EQ. TypeFieldOpt%space)
+IF (.NOT. isok) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+    '[ARG ERROR] :: varType must be constant or space; use '// &
+    'STVectorMeshFieldInitiate for time or spaceTime')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
 isok = varType .EQ. TypeFieldOpt%constant
 IF (isok) THEN
   s = spaceCompo
@@ -157,23 +183,26 @@ MODULE PROCEDURE STVectorMeshFieldInitiate
 CHARACTER(*), PARAMETER :: myName = "STVectorMeshFieldInitiate()"
 #endif
 INTEGER(I4B) :: s(3), n
-LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-isok = varType .EQ. TypeFieldOpt%constant
-IF (isok) THEN
+SELECT CASE (varType)
+CASE (TypeFieldOpt%constant)
   s = spaceCompo
   n = 1
-ELSE
+CASE (TypeFieldOpt%time)
+  s(1) = spaceCompo
+  s(2) = nnt
+  n = 2
+CASE DEFAULT
   s(1) = spaceCompo
   s(2) = nns
   s(3) = nnt
   n = 3
-END IF
+END SELECT
 
 CALL obj%Initiate( &
   name=name, fieldType=fieldType, varType=varType, engine=engine, &
@@ -200,6 +229,19 @@ LOGICAL(LGT) :: isok
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = (varType .EQ. TypeFieldOpt%constant) .OR. &
+       (varType .EQ. TypeFieldOpt%space)
+IF (.NOT. isok) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+    '[ARG ERROR] :: varType must be constant or space; use '// &
+    'STTensorMeshFieldInitiate for time or spaceTime')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
 #endif
 
 isok = varType .EQ. TypeFieldOpt%constant
@@ -234,25 +276,29 @@ CHARACTER(*), PARAMETER :: myName = "STTensorMeshFieldInitiate()"
 #endif
 
 INTEGER(I4B) :: s(4), n
-LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-isok = varType .EQ. TypeFieldOpt%constant
-IF (isok) THEN
+SELECT CASE (varType)
+CASE (TypeFieldOpt%constant)
   n = 2
   s(1) = dim1
   s(2) = dim2
-ELSE
+CASE (TypeFieldOpt%time)
+  n = 3
+  s(1) = dim1
+  s(2) = dim2
+  s(3) = nnt
+CASE DEFAULT
   n = 4
   s(1) = dim1
   s(2) = dim2
   s(3) = nns
   s(4) = nnt
-END IF
+END SELECT
 
 CALL obj%Initiate( &
   name=name, fieldType=fieldType, varType=varType, engine=engine, &

@@ -184,7 +184,13 @@ END INTERFACE MeshFieldDeallocate
 ! - If `varType` is constant, `s = [1]`.
 ! - Otherwise, `s = [nns]`.
 !
-! For a field that depends on time, use [[STScalarMeshFieldInitiate]].
+! `varType` must be constant or space. For a field that depends on
+! time, use [[STScalarMeshFieldInitiate]]. Debug builds raise an error
+! for time or `spaceTime`; release builds do not check.
+!
+! Changes:
+!   - 2026-12-18: Debug builds reject `varType` time and `spaceTime`
+!     (#1492).
 !
 ! Examples
 !
@@ -192,6 +198,8 @@ END INTERFACE MeshFieldDeallocate
 !   with a space dependent field
 ! - [test 2](|classes|MeshField/examples/ScalarMeshFieldInitiate_test_2.F90)
 !   with a constant field
+! - [test 4](|classes|MeshField/examples/ScalarMeshFieldInitiate_test_4.F90)
+!   time and `spaceTime` raise an error in debug builds
 !
 ! See also: [[STScalarMeshFieldInitiate]]
 
@@ -281,11 +289,19 @@ END INTERFACE
 ! - If `varType` is constant, `s = [spaceCompo]`.
 ! - Otherwise, `s = [spaceCompo, nns]`.
 !
-! For a field that depends on time, use [[STVectorMeshFieldInitiate]].
+! `varType` must be constant or space. For a field that depends on
+! time, use [[STVectorMeshFieldInitiate]]. Debug builds raise an error
+! for time or `spaceTime`; release builds do not check.
+!
+! Changes:
+!   - 2026-12-18: Debug builds reject `varType` time and `spaceTime`
+!     (#1492).
 !
 ! Examples
 !
 ! - [test 1](|classes|MeshField/examples/VectorMeshFieldInitiate_test_1.F90)
+! - [test 3](|classes|MeshField/examples/VectorMeshFieldInitiate_test_3.F90)
+!   time and `spaceTime` raise an error in debug builds
 !
 ! See also: [[STVectorMeshFieldInitiate]]
 
@@ -328,11 +344,18 @@ END INTERFACE
 ! The shape `s` of the data in each element depends on `varType`.
 !
 ! - If `varType` is constant, `s = [spaceCompo]`.
+! - If `varType` is time, `s = [spaceCompo, nnt]`.
 ! - Otherwise, `s = [spaceCompo, nns, nnt]`.
+!
+! Changes:
+!   - 2026-12-18: `varType` time gives `[spaceCompo, nnt]`, not
+!     `[spaceCompo, nns, nnt]` (#1492).
 !
 ! Examples
 !
 ! - [test 1](|classes|MeshField/examples/STVectorMeshFieldInitiate_test_1.F90)
+! - [test 3](|classes|MeshField/examples/STVectorMeshFieldInitiate_test_3.F90)
+!   with a time field
 !
 ! See also: [[VectorMeshFieldInitiate]]
 
@@ -347,7 +370,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: fieldType
     !! field type, normal or constant
     INTEGER(I4B), INTENT(IN) :: varType
-    !! variable type: constant or `spaceTime`
+    !! variable type: constant, time or `spaceTime`
     CHARACTER(*), INTENT(IN) :: engine
     !! engine of the field
     INTEGER(I4B), INTENT(IN) :: defineOn
@@ -380,11 +403,19 @@ END INTERFACE
 ! - If `varType` is constant, `s = [dim1, dim2]`.
 ! - Otherwise, `s = [dim1, dim2, nns]`.
 !
-! For a field that depends on time, use [[STTensorMeshFieldInitiate]].
+! `varType` must be constant or space. For a field that depends on
+! time, use [[STTensorMeshFieldInitiate]]. Debug builds raise an error
+! for time or `spaceTime`; release builds do not check.
+!
+! Changes:
+!   - 2026-12-18: Debug builds reject `varType` time and `spaceTime`
+!     (#1492).
 !
 ! Examples
 !
 ! - [test 1](|classes|MeshField/examples/TensorMeshFieldInitiate_test_1.F90)
+! - [test 3](|classes|MeshField/examples/TensorMeshFieldInitiate_test_3.F90)
+!   time and `spaceTime` raise an error in debug builds
 !
 ! See also: [[STTensorMeshFieldInitiate]]
 
@@ -430,14 +461,21 @@ END INTERFACE
 ! The shape `s` of the data in each element depends on `varType`.
 !
 ! - If `varType` is constant, `s = [dim1, dim2]`.
+! - If `varType` is time, `s = [dim1, dim2, nnt]`.
 ! - Otherwise, `s = [dim1, dim2, nns, nnt]`.
 !
 ! For a field that does not depend on time, use
 ! [[TensorMeshFieldInitiate]].
 !
+! Changes:
+!   - 2026-12-18: `varType` time gives `[dim1, dim2, nnt]`, not
+!     `[dim1, dim2, nns, nnt]` (#1492).
+!
 ! Examples
 !
 ! - [test 1](|classes|MeshField/examples/STTensorMeshFieldInitiate_test_1.F90)
+! - [test 3](|classes|MeshField/examples/STTensorMeshFieldInitiate_test_3.F90)
+!   with a time field
 !
 ! See also: [[TensorMeshFieldInitiate]]
 
@@ -452,7 +490,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: fieldType
     !! field type, normal or constant
     INTEGER(I4B), INTENT(IN) :: varType
-    !! variable type: constant or space-time
+    !! variable type: constant, time or space-time
     CHARACTER(*), INTENT(IN) :: engine
     !! engine of the field
     INTEGER(I4B), INTENT(IN) :: defineOn
@@ -463,6 +501,7 @@ INTERFACE
     !! number of columns of the tensor
     INTEGER(I4B), INTENT(IN) :: nns
     !! number of nodes in space in an element; not used if constant
+    !! or time
     INTEGER(I4B), INTENT(IN) :: nnt
     !! number of nodes in time in an element; not used if constant
     CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
