@@ -331,16 +331,18 @@ END INTERFACE
 ! summary: Sets the plane stress flag of the model
 !
 ! This subroutine sets the plane stress flag to `VALUE`.
-! It does not change the plane strain flag.
+! A 2D model is either plane stress or plane strain, so `VALUE = .TRUE.`
+! also sets the plane strain flag to false. `VALUE = .FALSE.` does not
+! change the plane strain flag. With both flags false the model is 3D.
 !
-! @note
-! The two flags are independent.
-! The routine does not stop you from setting both to true.
-! @endnote
+! Changes:
+!   - 2026-12-18: `.TRUE.` clears the plane strain flag (#1246).
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStress_test_1.F90)
+! - [test 2](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStrain_test_2.F90)
+!   the two flags are never both true
 !
 ! See also: [[AbstractSolidMechanicsModel_:isPlaneStress]],
 ! [[AbstractSolidMechanicsModel_:SetPlaneStrain]]
@@ -363,16 +365,18 @@ END INTERFACE
 ! summary: Sets the plane strain flag of the model
 !
 ! This subroutine sets the plane strain flag to `VALUE`.
-! It does not change the plane stress flag.
+! A 2D model is either plane stress or plane strain, so `VALUE = .TRUE.`
+! also sets the plane stress flag to false. `VALUE = .FALSE.` does not
+! change the plane stress flag. With both flags false the model is 3D.
 !
-! @note
-! The two flags are independent.
-! The routine does not stop you from setting both to true.
-! @endnote
+! Changes:
+!   - 2026-12-18: `.TRUE.` clears the plane stress flag (#1246).
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStrain_test_1.F90)
+! - [test 2](|classes|AbstractSolidMechanicsModel/examples/SetPlaneStrain_test_2.F90)
+!   the two flags are never both true
 !
 ! See also: [[AbstractSolidMechanicsModel_:isPlaneStrain]],
 ! [[AbstractSolidMechanicsModel_:SetPlaneStress]]
