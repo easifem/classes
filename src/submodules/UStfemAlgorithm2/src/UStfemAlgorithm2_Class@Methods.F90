@@ -123,9 +123,6 @@ SUBROUTINE InitiateUStfem_It(obj, elemsd, facetElemsd)
   ! make kt_inv
   CALL GetInvMat(A=obj%kt, invA=obj%kt_inv)
 
-  ! make kt_inv_tn
-  obj%kt_inv_tn = MATMUL(obj%kt_inv, facetElemsd%N(1:nnt, 1))
-
   ! make obj%mt: part 1: (T, dT/dt)_In
   obj%mt = math%zero
   CALL MassMatrix_(N=elemsd%N, M=elemsd%dNdXt(:, 1, :), &
@@ -233,9 +230,6 @@ SUBROUTINE InitiateUStfem_kt(obj, elemsd, facetElemsd)
 
   ! Calculate inverse of kt
   CALL GetInvMat(A=obj%kt, invA=obj%kt_inv)
-
-  ! make kt_inv_tn
-  obj%kt_inv_tn = MATMUL(obj%kt_inv, facetElemsd%N(1:nnt, 1))
 
   obj%forceCoeff = obj%kt_inv
 
@@ -357,9 +351,6 @@ SUBROUTINE InitiateUStfem_mt(obj, elemsd, facetElemsd)
 
   ! make kt_inv
   CALL GetInvMat(A=obj%kt, invA=obj%kt_inv)
-
-  ! make kt_inv_tn
-  obj%kt_inv_tn = MATMUL(obj%kt_inv, facetElemsd%N(1:nnt, 1))
 
   ! kt_inv_mt
   obj%kt_inv_mt = MATMUL(obj%kt_inv, obj%mt)

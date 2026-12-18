@@ -36,7 +36,6 @@ BLOCK
           "rhs_k_v1_zero deallocated")
   CALL OK(.NOT. ALLOCATED(obj%initialGuess), "initialGuess deallocated")
   CALL OK(.NOT. ALLOCATED(obj%acc_zero), "acc_zero deallocated")
-  CALL OK(.NOT. ALLOCATED(obj%kt_inv_tn), "kt_inv_tn deallocated")
   CALL OK(.NOT. ALLOCATED(obj%stvel_u0), "stvel_u0 deallocated")
   CALL OK(.NOT. ALLOCATED(obj%stdisp_u0), "stdisp_u0 deallocated")
 END BLOCK

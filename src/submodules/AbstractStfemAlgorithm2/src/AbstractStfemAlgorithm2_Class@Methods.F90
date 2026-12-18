@@ -97,8 +97,6 @@ CALL Reallocate(obj%rhs_c_u1, nnt)
 CALL Reallocate(obj%rhs_m_v1, nnt)
 CALL Reallocate(obj%rhs_k_v1, nnt)
 CALL Reallocate(obj%rhs_c_v1, nnt)
-! TODO: Remove the kt_inv_tn
-CALL Reallocate(obj%kt_inv_tn, nnt)
 CALL Reallocate(obj%stvel_u0, nnt)
 CALL Reallocate(obj%stdisp_u0, nnt)
 
@@ -208,7 +206,6 @@ IF (ALLOCATED(obj%jumpVel)) DEALLOCATE (obj%jumpVel)
 IF (ALLOCATED(obj%dis)) DEALLOCATE (obj%dis)
 IF (ALLOCATED(obj%vel)) DEALLOCATE (obj%vel)
 IF (ALLOCATED(obj%acc)) DEALLOCATE (obj%acc)
-IF (ALLOCATED(obj%kt_inv_tn)) DEALLOCATE (obj%kt_inv_tn)
 IF (ALLOCATED(obj%stvel_u0)) DEALLOCATE (obj%stvel_u0)
 IF (ALLOCATED(obj%stdisp_u0)) DEALLOCATE (obj%stdisp_u0)
 
