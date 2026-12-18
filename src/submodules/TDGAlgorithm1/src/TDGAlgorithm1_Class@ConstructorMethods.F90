@@ -19,12 +19,16 @@
 SUBMODULE(TDGAlgorithm1_Class) ConstructorMethods
 USE ApproxUtility, ONLY: OPERATOR(.approxeq.)
 USE BaseType, ONLY: math => TypeMathOpt
-USE InputUtility, ONLY: Input
 USE MassMatrix_Method, ONLY: MassMatrix_
 USE ProductUtility, ONLY: OuterProd_
 USE ReallocateUtility, ONLY: Reallocate
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "TDGAlgorithm1_Class()"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -77,6 +81,9 @@ DO i1 = 1, obj%nrow
   obj%vel(i1 + 2) = facetElemsd%dNdXt(i1, 1, 2)
   obj%rhs_m_u1(i1) = facetElemsd%N(i1, 1)
 END DO
+
+! the guess of every nodal value is u0
+obj%initialGuess(1) = math%one
 
 CALL obj%MakeZeros()
 

@@ -6,7 +6,8 @@
 ! is zero, and to false elsewhere. It does not change the coefficients.
 !
 ! The test initiates the object with a linear time element on [0, 1].
-! Then dis = [0, 0, 0, 1] and rhs_m_v1 = [0, 0]. It changes some
+! Then dis = [0, 0, 0, 1], initialGuess = [1, 0, 0, 0] and
+! rhs_m_v1 = [0, 0]. It changes some
 ! coefficients by hand and calls MakeZeros again.
 
 PROGRAM main
@@ -52,7 +53,7 @@ BLOCK
   CALL OK(ALL(obj%rhs_m_v1_zero .EQV. [.TRUE., .FALSE.]), &
           "after change: rhs_m_v1_zero")
   CALL OK(ALL(obj%initialGuess_zero .EQV. &
-              [.TRUE., .TRUE., .FALSE., .TRUE.]), &
+              [.FALSE., .TRUE., .FALSE., .TRUE.]), &
           "after change: initialGuess_zero")
 END BLOCK
 

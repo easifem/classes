@@ -11,6 +11,7 @@
 !- kt = h/6 [2, 1; 1, 2]
 !- mt(i, j) = int T_i dT_j/dt + T_i(t1) T_j(t1) = [1/2, 1/2; -1/2, 1/2]
 !- dis(3:4) = [0, 1], vel(3:4) = [-1/h, 1/h], rhs_m_u1 = [1, 0]
+!- initialGuess = [1, 0, 0, 0]: every nodal value starts at u0
 !
 ! For order 2 the test checks properties that hold for any order:
 ! the entries of kt sum to h, mt + mt^T = N(t1) N(t1)^T + N(t2) N(t2)^T,
@@ -76,7 +77,8 @@ SUBROUTINE Test1()
   CALL OK(ALL(ABS(obj%rhs_m_v1) .LT. tol), "order 1: rhs_m_v1 = 0")
   CALL OK(ALL(ABS(obj%rhs_k_u1) .LT. tol), "order 1: rhs_k_u1 = 0")
   CALL OK(ALL(ABS(obj%rhs_k_v1) .LT. tol), "order 1: rhs_k_v1 = 0")
-  CALL OK(ALL(ABS(obj%initialGuess) .LT. tol), "order 1: initialGuess = 0")
+  CALL OK(Same1(obj%initialGuess, [1.0_DFP, 0.0_DFP, 0.0_DFP, 0.0_DFP]), &
+          "order 1: initialGuess = [1, 0, 0, 0]")
   CALL CheckFlags(obj, "order 1")
 END SUBROUTINE Test1
 

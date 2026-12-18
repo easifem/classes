@@ -26,6 +26,10 @@ USE TomlUtility, ONLY: GetValue
 
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "TDGAlgorithm1_Class()"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
