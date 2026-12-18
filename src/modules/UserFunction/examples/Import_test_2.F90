@@ -3,8 +3,8 @@
 ! summary: Export a constant vector function and import it back
 !
 ! The program creates Import_test_2.h5 in the working directory.
-! Import does not restore numReturns or the engine, so the target is
-! initiated with matching metadata before the import.
+! The target is initiated with other values before the import; Import
+! initiates it again with the stored values.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
