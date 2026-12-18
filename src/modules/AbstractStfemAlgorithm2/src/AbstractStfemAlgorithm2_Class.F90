@@ -15,9 +15,7 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE AbstractStfemAlgorithm2_Class
-USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
 USE BaseType, ONLY: ElemShapeData_
-USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
@@ -300,8 +298,6 @@ INTERFACE
   MODULE SUBROUTINE obj_MakeZeros(obj)
     CLASS(AbstractStfemAlgorithm2_), INTENT(INOUT) :: obj
     !! the algorithm object
-    ! internal varibales
-    REAL(DFP), PARAMETER :: myzero = 0.0_DFP
   END SUBROUTINE obj_MakeZeros
 END INTERFACE
 
@@ -321,13 +317,17 @@ END INTERFACE
 ! matrices `massMatCoeff`, `dampMatCoeff` and `stiffMatCoeff`.
 ! It uses `nrow` as the number of time nodes.
 !
+! Changes:
+!
+!   - 2026-12-18: `obj` is `INTENT(IN)`; before, it was `INTENT(INOUT)`
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractStfemAlgorithm2/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
-    CLASS(AbstractStfemAlgorithm2_), INTENT(INOUT) :: obj
+    CLASS(AbstractStfemAlgorithm2_), INTENT(IN) :: obj
     !! the algorithm object
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the content
@@ -440,9 +440,18 @@ END INTERFACE
 ! is not in the file.
 ! @endnote
 !
+! In a debug build, the routine also prints the table if `printToml` is
+! true.
+!
+! Changes:
+!
+!   - 2026-12-18: `printToml` is used; before, it had no effect
+!
 ! Examples
 !
 ! - [test 2](|classes|AbstractStfemAlgorithm2/examples/ImportFromToml_test_2.F90)
+! - [test 3](|classes|AbstractStfemAlgorithm2/examples/ImportFromToml_test_3.F90)
+!   `printToml`
 !
 ! See also: [[AbstractStfemAlgorithm2_:ImportFromToml1]]
 
@@ -458,12 +467,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used by this routine
-    ! internal variables
-    CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
-    TYPE(toml_table), ALLOCATABLE :: table
-    TYPE(toml_table), POINTER :: node
-    INTEGER(I4B) :: origin, STAT
+    !! if true, print the table in debug mode; default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

@@ -20,10 +20,6 @@ SUBMODULE(AbstractStfemAlgorithm2_Class) Methods
 USE ApproxUtility, ONLY: OPERATOR(.approxeq.)
 USE BaseType, ONLY: math => TypeMathOpt
 USE Display_Method, ONLY: Display
-USE InputUtility, ONLY: Input
-USE Lapack_Method, ONLY: GetInvMat
-USE MassMatrix_Method, ONLY: MassMatrix_
-USE ProductUtility, ONLY: OuterProd_
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 

@@ -17,11 +17,18 @@
 !
 
 SUBMODULE(AbstractStfemAlgorithm2_Class) TomlMethods
-USE TomlUtility, ONLY: GetValue
-USE tomlf, ONLY: toml_get => get_value
 USE BaseType, ONLY: math => TypeMathOpt
+#ifdef DEBUG_VER
+USE Display_Method, ONLY: Display
+USE GlobalData, ONLY: CHAR_LF
+USE InputUtility, ONLY: Input
+#endif
 USE String_Class, ONLY: String
 USE StringUtility, ONLY: UpperCase
+USE tomlf, ONLY: toml_get => get_value
+#ifdef DEBUG_VER
+USE tomlf, ONLY: toml_serialize
+#endif
 USE TomlUtility, ONLY: GetValue
 
 IMPLICIT NONE
@@ -114,6 +121,11 @@ isok = ASSOCIATED(node)
 CALL AssertError1(isok, myName, &
                   'following error occured while reading the toml file :: &
                   &cannot find ['//tomlName//"] table in config.")
+
+isok = Input(default=math%no, option=printToml)
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
 #endif
 
 CALL obj%ImportFromToml(table=node)
