@@ -258,7 +258,8 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
   INTEGER(I4B) :: nrow, ncol, ii, jj, kk, quadOrder, subsetNipt
   REAL(DFP) :: tmpBt(obj%nrow, elemsd%nips), subsetRefTime(1, 2), &
                scale, t1, t2
-  REAL(DFP), ALLOCATABLE :: quadPoints(:, :)
+  REAL(DFP), ALLOCATABLE :: quadPoints(:, :), linearN(:, :), &
+                            linearDNdXi(:, :, :)
   TYPE(ElemShapeData_) :: linearElemsd, subsetElemsd
   TYPE(QuadraturePoint_) :: subsetQuad
   CLASS(AbstractOneDimFE_), POINTER :: subfe
@@ -297,6 +298,11 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
   CALL subfe%GetQuadraturePoints(subsetQuad)
   CALL subfe%GetLocalElemShapeData(linearElemsd, subsetQuad)
 
+  ! copies, because Set must not get components of linearElemsd as
+  ! arguments while it changes linearElemsd
+  linearN = linearElemsd%N
+  linearDNdXi = linearElemsd%dNdXi
+
   subsetRefTime(1, 1) = -math%one
   quadPoints = subsetQuad%points
   subsetNipt = SIZE(quadPoints, 2)
@@ -310,8 +316,8 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
     subsetRefTime(1, 2) = math%two * (elemsd%coord(1, ii) - t1) &
                           / (t2 - t1) - math%one
 
-    CALL Elemsd_Set(obj=linearElemsd, val=subsetRefTime, &
-                    N=linearElemsd%N, dNdXi=linearElemsd%dNdXi)
+    CALL Elemsd_Set(obj=linearElemsd, val=subsetRefTime, N=linearN, &
+                    dNdXi=linearDNdXi)
     quadPoints(1, 1:subsetNipt) = linearElemsd%coord(1, 1:subsetNipt)
     CALL QuadPoint_Initiate(obj=subsetQuad, &
                             points=quadPoints(:, 1:subsetNipt))
