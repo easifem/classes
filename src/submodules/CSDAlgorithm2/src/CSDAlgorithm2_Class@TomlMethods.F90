@@ -117,7 +117,9 @@ SUBROUTINE BatheMethodImportFromToml(obj, table, astr)
     CALL ReadOptionalReal(node, "beta2", beta2)
   END IF
 
-  variant = UpperCase(astr%slice(1, 4))
+  ! the assignment cuts or pads the name to four characters
+  variant = astr%chars()
+  variant = UpperCase(variant)
   SELECT CASE (variant)
   CASE ("RHOB", "RBAT")
     IF (.NOT. ALLOCATED(rhoInf)) rhoInf = math%zero
@@ -199,6 +201,7 @@ INTEGER(I4B) :: origin, stat
 LOGICAL(LGT) :: found
 TYPE(String) :: astr
 REAL(DFP) :: dt
+CHARACTER(4) :: name4
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -210,7 +213,11 @@ CALL obj%DEALLOCATE()
 CALL GetValue(table=table, key="methodName", VALUE=astr, &
               default_value="Bathe", origin=origin, stat=stat)
 
-SELECT CASE (UpperCase(astr%slice(1, 4)))
+! the assignment cuts or pads the name to four characters
+name4 = astr%chars()
+name4 = UpperCase(name4)
+
+SELECT CASE (name4)
 CASE ("BATH", "GAMM", "GBAT", "BETA", "BBAT", "RHOB", "RBAT")
   CALL BatheMethodImportFromToml(obj, table, astr)
 CASE ("NEWM", "TRAP")
