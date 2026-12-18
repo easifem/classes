@@ -186,13 +186,16 @@ END INTERFACE
 ! 3. the total number of parameters,
 ! 4. each parameter, labelled with its name.
 !
+! Changes:
+!   - 2026-12-18: `obj` is `INTENT(IN)` (#1245).
+!
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    CLASS(AbstractCapillaryModel_), INTENT(IN) :: obj
     !! capillary model
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the model

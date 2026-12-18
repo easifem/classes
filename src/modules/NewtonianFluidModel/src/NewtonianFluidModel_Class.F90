@@ -245,13 +245,16 @@ END INTERFACE
 ! Otherwise it also prints the data of the parent class and the
 ! dynamic viscosity.
 !
+! Changes:
+!   - 2026-12-18: `obj` is `INTENT(IN)` (#1245).
+!
 ! Examples
 !
 ! - [test 1](|classes|NewtonianFluidModel/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    CLASS(NewtonianFluidModel_), INTENT(IN) :: obj
     !! the Newtonian fluid model
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the content

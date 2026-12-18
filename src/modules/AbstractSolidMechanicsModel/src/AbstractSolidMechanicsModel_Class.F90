@@ -148,10 +148,13 @@ END INTERFACE AbstractSolidMechanicsModelDeallocate
 ! This subroutine prints `msg`.
 ! Then it prints the data of the parent material model.
 ! Last, it prints the plane stress and plane strain flags.
+!
+! Changes:
+!   - 2026-12-18: `obj` is `INTENT(IN)` (#1245).
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(AbstractSolidMechanicsModel_), INTENT(INOUT) :: obj
+    CLASS(AbstractSolidMechanicsModel_), INTENT(IN) :: obj
     !! the model
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the content
