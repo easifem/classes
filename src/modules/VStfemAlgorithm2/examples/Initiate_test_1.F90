@@ -20,6 +20,9 @@
 !- massMatCoeff = P mt, dampMatCoeff = P kt
 !- stiffMatCoeff = P kt mt^{-1} kt
 !- rhs_m_v1 = P T(t1), rhs_k_u1 = -P kt mt^{-1} T(t1)
+!
+! So the velocity of a one degree of freedom problem under an external
+! force does not depend on the scaling option.
 
 PROGRAM main
 USE BaseType, ONLY: ElemShapeData_
@@ -29,6 +32,7 @@ USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
+USE Lapack_Method, ONLY: GetInvMat
 USE OneDimLagrangeFE_Class, ONLY: OneDimLagrangeFE_
 USE Test_Method, ONLY: OK
 USE VStfemAlgorithm2_Class, ONLY: VStfemAlgorithm2_
@@ -56,6 +60,9 @@ CALL Test4()
 
 ! Test 5: Initiate again with order 1 gives the order 1 sizes
 CALL Test5()
+
+! Test 6: the scaling options give the same solution, orders 1 to 3
+CALL Test6()
 
 CALL obj%DEALLOCATE()
 
@@ -154,6 +161,50 @@ SUBROUTINE Test5()
           "order 2 then 1: scalingOpt kept from last call")
   CALL CheckUpdate(obj, "order 2 then 1")
 END SUBROUTINE Test5
+
+! Test 6: the scaling options give the same solution, orders 1 to 3
+SUBROUTINE Test6()
+  CHARACTER(1) :: label
+  INTEGER(I4B) :: order
+  REAL(DFP), ALLOCATABLE :: solI(:), solK(:), solM(:)
+
+  DO order = 1, 3
+    WRITE (label, "(I1)") order
+    CALL Solve(order, "I", solI)
+    CALL Solve(order, "K", solK)
+    CALL Solve(order, "M", solM)
+    CALL OK(Same1(solK, solI), "order "//label//": solution K = I")
+    CALL OK(Same1(solM, solI), "order "//label//": solution M = I")
+  END DO
+END SUBROUTINE Test6
+
+! Solves m a + c v + k u = f(t) for the velocity at the time nodes, with
+! the initial values u0, v0 and a different force at each time node
+SUBROUTINE Solve(order, scalingOpt, sol)
+  INTEGER(I4B), INTENT(IN) :: order
+  CHARACTER(1), INTENT(IN) :: scalingOpt
+  REAL(DFP), ALLOCATABLE, INTENT(OUT) :: sol(:)
+
+  REAL(DFP), PARAMETER :: m = 2.0_DFP, c = 0.3_DFP, k = 5.0_DFP
+  REAL(DFP), PARAMETER :: u0 = 0.4_DFP, v0 = -0.7_DFP
+  REAL(DFP), ALLOCATABLE :: mat(:, :), inv(:, :), rhs(:), force(:)
+  INTEGER(I4B) :: ii
+
+  CALL GetTimeShapeData(order, elemsd, facetElemsd)
+  CALL obj%Initiate(elemsd=elemsd, facetElemsd=facetElemsd, &
+                    scalingOpt=scalingOpt)
+
+  ! force integrated with the time shape functions
+  force = MATMUL(obj%kt, [(1.0_DFP + 2.0_DFP * ii, ii=1, obj%nrow)])
+  rhs = MATMUL(obj%forceCoeff, force) &
+        + m * (obj%rhs_m_v1 * v0 + obj%rhs_m_u1 * u0) &
+        + c * (obj%rhs_c_v1 * v0 + obj%rhs_c_u1 * u0) &
+        + k * (obj%rhs_k_v1 * v0 + obj%rhs_k_u1 * u0)
+  mat = m * obj%massMatCoeff + c * obj%dampMatCoeff + k * obj%stiffMatCoeff
+  ALLOCATE (inv(obj%nrow, obj%nrow))
+  CALL GetInvMat(A=mat, invA=inv)
+  sol = MATMUL(inv, rhs)
+END SUBROUTINE Solve
 
 ! Shape data of a Lagrange time element on times and of its facets
 SUBROUTINE GetTimeShapeData(order, elemsd, facetElemsd)
