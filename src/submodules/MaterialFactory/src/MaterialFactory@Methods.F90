@@ -46,6 +46,11 @@ MODULE PROCEDURE InfinitesimalStrainModelFactory
 CHARACTER(*), PARAMETER :: myName = "InfinitesimalStrainModelFactory()"
 #endif
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans => NULL()
 
 SELECT CASE (UpperCase(TRIM(name)))
@@ -71,6 +76,11 @@ CASE DEFAULT
                     'linearPoroElastic.')
 #endif
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE InfinitesimalStrainModelFactory
 
 !----------------------------------------------------------------------------
@@ -78,7 +88,21 @@ END PROCEDURE InfinitesimalStrainModelFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE SolidMechanicsModelFactory
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "SolidMechanicsModelFactory()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans => InfinitesimalStrainModelFactory(name)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE SolidMechanicsModelFactory
 
 !----------------------------------------------------------------------------
@@ -88,6 +112,11 @@ END PROCEDURE SolidMechanicsModelFactory
 MODULE PROCEDURE FluidMechanicsModelFactory
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "FluidMechanicsModelFactory()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
 #endif
 
 ans => NULL()
@@ -103,6 +132,11 @@ CASE DEFAULT
                     'newtonianFluidModel.')
 #endif
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE FluidMechanicsModelFactory
 
 !----------------------------------------------------------------------------
@@ -112,6 +146,11 @@ END PROCEDURE FluidMechanicsModelFactory
 MODULE PROCEDURE PoroMechanicsModelFactory
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "PoroMechanicsModelFactory()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
 #endif
 
 ans => NULL()
@@ -127,6 +166,11 @@ CASE DEFAULT
                     'linearPoroElasticModel.')
 #endif
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE PoroMechanicsModelFactory
 
 !----------------------------------------------------------------------------
@@ -136,6 +180,11 @@ END PROCEDURE PoroMechanicsModelFactory
 MODULE PROCEDURE SolidMaterialFactory
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "SolidMaterialFactory()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
 #endif
 
 ans => NULL()
@@ -150,6 +199,11 @@ CASE DEFAULT
                     TRIM(name)//'. It should be solidMaterial.')
 #endif
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE SolidMaterialFactory
 
 !----------------------------------------------------------------------------
@@ -159,6 +213,11 @@ END PROCEDURE SolidMaterialFactory
 MODULE PROCEDURE FluidMaterialFactory
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "FluidMaterialFactory()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
 #endif
 
 ans => NULL()
@@ -173,6 +232,11 @@ CASE DEFAULT
                     TRIM(name)//'. It should be fluidMaterial.')
 #endif
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE FluidMaterialFactory
 
 !----------------------------------------------------------------------------
@@ -182,6 +246,11 @@ END PROCEDURE FluidMaterialFactory
 MODULE PROCEDURE PorousMaterialFactory
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "PorousMaterialFactory()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
 #endif
 
 ans => NULL()
@@ -196,6 +265,11 @@ CASE DEFAULT
                     TRIM(name)//'. It should be porousMaterial.')
 #endif
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE PorousMaterialFactory
 
 END SUBMODULE Methods
