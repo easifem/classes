@@ -2111,6 +2111,8 @@ END INTERFACE
 !
 ! Otherwise, this routine evaluates `func` at the nodal coordinates of
 ! the element. It then inserts the result, see [[obj_Insert1]].
+! `func` gets `nsd` coordinates per node (and the time for a
+! space-time function), as in [[obj_Insert2]] and [[obj_Set5]].
 !
 ! If `islocal` is absent, `globalElement` is a global element number.
 !
@@ -2119,9 +2121,14 @@ END INTERFACE
 ! from 1.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-18: Passes `nsd` coordinate rows to `func`, not 3 (#1486).
+!
 ! Examples
 !
 ! - [test 2](|classes|AbstractMeshField/examples/Set_test_2.F90)
+! - [test 3](|classes|AbstractMeshField/examples/Insert_test_3.F90)
+!   a space-time function in 2D
 !
 ! See also: [[obj_Insert2]], [[obj_Set5]]
 
@@ -2272,7 +2279,8 @@ END INTERFACE
 !
 ! Otherwise, this routine reads the quadrature points of the element
 ! from `quadField`. It evaluates `func` there and inserts the result,
-! see [[obj_Insert1]].
+! see [[obj_Insert1]]. `func` gets `nsd` coordinates per point (and
+! the time for a space-time function).
 !
 ! If `islocal` is absent, `globalElement` is a global element number.
 !
@@ -2284,6 +2292,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-18: Converts `globalElement` to a local number first, so
 !     an absent `islocal` is not passed to a required argument (#1483).
+!   - 2026-12-18: Passes `nsd` coordinate rows to `func`, not 3 (#1486).
 !
 ! Examples
 !
@@ -2291,6 +2300,8 @@ END INTERFACE
 ! - [test 6](|classes|AbstractMeshField/examples/Initiate_test_6.F90)
 ! - [test 2](|classes|AbstractMeshField/examples/Insert_test_2.F90)
 !   global element numbers, `islocal` absent
+! - [test 3](|classes|AbstractMeshField/examples/Insert_test_3.F90)
+!   a space-time function in 2D
 !
 ! See also: [[obj_Initiate6]], [[obj_Insert8]]
 

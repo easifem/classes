@@ -240,7 +240,7 @@ MODULE PROCEDURE obj_Insert5
 CHARACTER(*), PARAMETER :: myName = "obj_Insert5()"
 #endif
 
-INTEGER(I4B) :: iel, xij_i, xij_j, tnptrs
+INTEGER(I4B) :: iel, xij_i, xij_j, tnptrs, nsd
 LOGICAL(LGT) :: isok
 REAL(DFP), ALLOCATABLE :: xij(:, :)
 INTEGER(I4B), ALLOCATABLE :: nptrs(:)
@@ -268,7 +268,9 @@ END IF
 mesh => obj%mesh
 
 xij_j = mesh%GetMaxNNE()
+nsd = mesh%GetNSD()
 
+! GetNodeCoord writes 3 coordinates per node, also in 2D
 ALLOCATE (nptrs(xij_j), xij(3, xij_j))
 nptrs = 0
 xij = 0.0_DFP
@@ -282,7 +284,8 @@ CALL mesh%GetConnectivity_( &
 CALL mesh%GetNodeCoord(nodeCoord=xij, nrow=xij_i, ncol=xij_j, &
                        globalNode=nptrs(1:tnptrs), islocal=math%no)
 
-CALL func%Get(fevar=fevar, xij=xij(1:3, 1:xij_j), times=times)
+! the function takes nsd coordinates (and the time)
+CALL func%Get(fevar=fevar, xij=xij(1:nsd, 1:xij_j), times=times)
 
 CALL obj%Insert(fevar=fevar, globalElement=iel, islocal=math%yes)
 
@@ -477,7 +480,7 @@ MODULE PROCEDURE obj_Insert9
 CHARACTER(*), PARAMETER :: myName = "obj_Insert9()"
 #endif
 
-INTEGER(I4B) :: iel, xij_i, xij_j
+INTEGER(I4B) :: iel, xij_i, xij_j, nsd
 LOGICAL(LGT) :: isok
 REAL(DFP), ALLOCATABLE :: xij(:, :)
 TYPE(FEVariable_) :: fevar
@@ -510,7 +513,9 @@ CALL quadField%GetSpaceVectorField_( &
   globalElement=iel, ans=xij, nrow=xij_i, &
   ncol=xij_j, islocal=math%yes)
 
-CALL func%Get(fevar=fevar, xij=xij(1:math%three_i, 1:xij_j), times=times)
+! quadField stores 3 rows; the function takes nsd coordinates
+nsd = MIN(xij_i, obj%mesh%GetNSD())
+CALL func%Get(fevar=fevar, xij=xij(1:nsd, 1:xij_j), times=times)
 CALL obj%Insert(fevar=fevar, globalElement=iel, islocal=math%yes)
 
 CALL FEVariableDeallocate(fevar)
