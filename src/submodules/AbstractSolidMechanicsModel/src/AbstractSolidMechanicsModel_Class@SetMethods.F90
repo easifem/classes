@@ -19,8 +19,7 @@ SUBMODULE(AbstractSolidMechanicsModel_Class) SetMethods
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: &
-  modName = "AbstractSolidMechanicsModel_Class@SetMethods.F90"
+CHARACTER(*), PARAMETER :: modName = "AbstractSolidMechanicsModel_Class"
 #endif
 
 CONTAINS
@@ -30,9 +29,23 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetPlaneStress
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetPlaneStress()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%isPStress = VALUE
 ! a 2D model is either plane stress or plane strain
 IF (VALUE) obj%isPStrain = .FALSE.
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetPlaneStress
 
 !----------------------------------------------------------------------------
@@ -40,9 +53,23 @@ END PROCEDURE obj_SetPlaneStress
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetPlaneStrain
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetPlaneStrain()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%isPStrain = VALUE
 ! a 2D model is either plane stress or plane strain
 IF (VALUE) obj%isPStress = .FALSE.
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetPlaneStrain
 
 END SUBMODULE SetMethods
