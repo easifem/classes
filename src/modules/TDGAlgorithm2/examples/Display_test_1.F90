@@ -52,10 +52,26 @@ BLOCK
   CLOSE (unitno)
 END BLOCK
 
+! Test 3: an INTENT(IN) object can be displayed
+BLOCK
+  OPEN (newunit=unitno, status="scratch", action="readwrite")
+  CALL Show(obj, unitno)
+  CALL OK(HasLine(unitno, "kt:"), "Display of an INTENT(IN) object")
+  CLOSE (unitno)
+END BLOCK
+
 CALL obj%DEALLOCATE()
 CALL fe%DEALLOCATE()
 
 CONTAINS
+
+! Displays an object that the routine cannot change
+SUBROUTINE Show(algo, iunit)
+  TYPE(TDGAlgorithm2_), INTENT(IN) :: algo
+  INTEGER(I4B), INTENT(IN) :: iunit
+
+  CALL algo%Display("TDGAlgorithm2 test", unitno=iunit)
+END SUBROUTINE Show
 
 ! Lagrange time element on times, its shape data and facet shape data
 SUBROUTINE GetTimeShapeData(order, fe, elemsd, facetElemsd)

@@ -17,12 +17,21 @@
 !
 
 SUBMODULE(TDGAlgorithm2_Class) TomlMethods
+USE BaseType, ONLY: math => TypeMathOpt
+USE Display_Method, ONLY: Display
+USE GlobalData, ONLY: CHAR_LF
+USE InputUtility, ONLY: Input
 USE String_Class, ONLY: String
 USE StringUtility, ONLY: UpperCase
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "TDGAlgorithm2_Class()"
+#endif
 
 CONTAINS
 
@@ -42,7 +51,6 @@ SUBROUTINE LCVMethodImportFromToml(obj, table, astr, origin, STAT)
 #endif
   LOGICAL(LGT) :: isok
   TYPE(toml_table), POINTER :: node
-  REAL(DFP) :: alpha
   REAL(DFP), PARAMETER :: defaultAlpha = 1.0_DFP
 
 #ifdef DEBUG_VER
@@ -52,8 +60,6 @@ SUBROUTINE LCVMethodImportFromToml(obj, table, astr, origin, STAT)
 
   CALL toml_get(table, astr%chars(), node, origin=origin, &
                 requested=.FALSE., STAT=STAT)
-
-  alpha = defaultAlpha
 
   isok = ASSOCIATED(node)
   IF (isok) THEN
@@ -79,8 +85,8 @@ CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 #endif
 
 INTEGER(I4B) :: origin, STAT
-LOGICAL(LGT) :: found
 TYPE(String) :: astr
+CHARACTER(1) :: aname
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -90,10 +96,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL obj%DEALLOCATE()
 
 CALL GetValue(table=table, key="methodName", VALUE=astr, &
-              default_value="UV", origin=origin, STAT=STAT, &
-              isfound=found)
+              default_value="UV", origin=origin, STAT=STAT)
 
-obj%name = UpperCase(astr%slice(1, 1))
+! the assignment cuts or pads the name to one character
+aname = astr%chars()
+obj%name = UpperCase(aname)
 
 SELECT CASE (obj%name)
 
@@ -109,6 +116,11 @@ CASE ("L")
                                origin=origin, STAT=STAT)
 CASE DEFAULT
   obj%alpha = 1.0_DFP
+#ifdef DEBUG_VER
+  CALL AssertError1(math%no, myName, &
+                    'unknown methodName "'//astr%chars()// &
+                    '", it should be UV, V or LCV')
+#endif
 END SELECT
 
 #ifdef DEBUG_VER
@@ -150,6 +162,13 @@ CALL AssertError1(isok, myName, &
 #endif
 
 CALL obj%ImportFromToml(table=node)
+
+#ifdef DEBUG_VER
+isok = Input(default=math%no, option=printToml)
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
+#endif
 
 node => NULL()
 DEALLOCATE (table)

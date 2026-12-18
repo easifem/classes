@@ -30,8 +30,6 @@ PRIVATE
 
 PUBLIC :: TDGAlgorithm2_
 
-CHARACTER(*), PARAMETER :: modName = "TDGAlgorithm2_Class()"
-
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
@@ -450,13 +448,17 @@ END INTERFACE
 ! it also displays `alpha`, the name, `nrow`, `ncol`, the coefficients
 ! and their zero flags.
 !
+! Changes:
+!
+!   - 2026-12-18: `obj` is `INTENT(IN)`
+!
 ! Examples
 !
 ! - [test 1](|classes|TDGAlgorithm2/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
-    CLASS(TDGAlgorithm2_), INTENT(INOUT) :: obj
+    CLASS(TDGAlgorithm2_), INTENT(IN) :: obj
     !! time integration object
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed first
@@ -509,8 +511,8 @@ END INTERFACE
 ! - "LCV": `alpha` is read from the sub table named after `methodName`.
 !   Its default is 1.
 !
-! Any other name gives `alpha = 1`. The kernel then calls `Initiate`,
-! which uses the stored `alpha`.
+! Any other name gives `alpha = 1`. A debug build raises an error for it.
+! The kernel then calls `Initiate`, which uses the stored `alpha`.
 !
 ! ```toml
 ! [timeIntegration]
@@ -524,9 +526,16 @@ END INTERFACE
 ! `methodName = "UV"` a sub table such as `lc.alpha` is not read.
 ! @endnote
 !
+! Changes:
+!
+!   - 2026-12-18: An unknown `methodName` is an error in a debug build.
+!     An empty `methodName` is safe.
+!
 ! Examples
 !
 ! - [test 1](|classes|TDGAlgorithm2/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|TDGAlgorithm2/examples/ImportFromToml_test_3.F90)
+!   unknown and empty `methodName`
 !
 ! See also: [[obj_Initiate]]
 
@@ -556,13 +565,17 @@ END INTERFACE
 ! raises an error.
 ! @endnote
 !
-! @note
-! The argument `printToml` is not used.
-! @endnote
+! In a debug build, the routine also prints the table if `printToml` is
+! true.
+!
+! Changes:
+!
+!   - 2026-12-18: `printToml` is used; before, it had no effect
 !
 ! Examples
 !
 ! - [test 1](|classes|TDGAlgorithm2/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|TDGAlgorithm2/examples/ImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -578,7 +591,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used
+    !! if true, print the table in debug mode; default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
