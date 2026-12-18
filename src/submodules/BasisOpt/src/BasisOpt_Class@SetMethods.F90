@@ -1000,7 +1000,8 @@ CHARACTER(*), PARAMETER :: myName = "Tetrahedron_FixOrientOfNptrs()"
 #endif
 
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: n1, n2, order, iedge
+INTEGER(I4B) :: n1, n2, order, iedge, iface, nIn
+INTEGER(I4B), ALLOCATABLE :: perm(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -1009,37 +1010,36 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
 
-#ifdef DEBUG_VER
-isok = (order .LE. 3_I4B) .OR. (.NOT. obj%isFaceOrient)
-CALL AssertError1(isok, myName, &
-                  "WIP: face nodes are not reordered for order > 3")
-#endif
-
 isok = (order .GT. math%two_i) .AND. obj%isEdgeOrient
 
-IF (.NOT. isok) THEN
-#ifdef DEBUG_VER
-  CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                    'Nothing to do here.')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-  RETURN
+! Edges 1-2, 1-3, 1-4, 2-3, 2-4 and 3-4 follow the four vertices
+IF (isok) THEN
+  n2 = 4
+  DO iedge = 1, 6
+    n1 = n2 + 1
+    n2 = n2 + order - 1
+    isok = obj%edgeOrient(iedge) .EQ. math%minus_one_i
+    IF (isok) THEN
+      CALL Reverse(ans=nptrs, n1=n1, n2=n2)
+    END IF
+  END DO
 END IF
 
-! Edges 1-2, 1-3, 1-4, 2-3, 2-4 and 3-4 follow the four vertices
-n2 = 4
-DO iedge = 1, 6
-  n1 = n2 + 1
-  n2 = n2 + order - 1
-  isok = obj%edgeOrient(iedge) .EQ. math%minus_one_i
-  IF (isok) THEN
-    CALL Reverse(ans=nptrs, n1=n1, n2=n2)
-  END IF
-END DO
+! The interior nodes of the four faces follow the edges
+isok = (order .GT. 3_I4B) .AND. obj%isFaceOrient
+IF (isok) THEN
+  ALLOCATE (perm((order - 1) * (order - 2) / 2))
+  n2 = 4 + 6 * (order - 1)
+  DO iface = 1, 4
+    CALL obj%TetrahedronH1LagFE_GetFacePermutation( &
+      localFaceNumber=iface, ans=perm, tsize=nIn)
+    n1 = n2
+    n2 = n2 + nIn
+    ! local node perm(k) holds global face DOF k
+    nptrs(n1 + perm(1:nIn)) = nptrs(n1 + 1:n2)
+  END DO
+  DEALLOCATE (perm)
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

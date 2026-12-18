@@ -8,7 +8,7 @@
 ! and 12 triangles. Some edges are seen in the opposite direction by
 ! the cells that hold them.
 !
-! For orders 1, 2 and 3 of a continuous Lagrange space the test checks:
+! For orders 1 to 5 of a continuous Lagrange space the test checks:
 !
 ! - GetTotalNodeNum gives the vertex entries plus 18 (p - 1) edge DOFs
 !   and 6 (p - 1)(p - 2) face DOFs,
@@ -88,7 +88,7 @@ CALL geofedof%Initiate(order=1_I4B, dom=dom, baseContinuity="H1", &
                        baseInterpolation="Lagrange", &
                        ipType=ipopt%Equidistance)
 
-DO p = 1, 3
+DO p = 1, 5
   label = "order="//ToString(p)//": "
   CALL fedof%Initiate( &
     order=p, dom=dom, baseContinuity="H1", baseInterpolation="Lagrange", &
@@ -122,8 +122,8 @@ CONTAINS
 ! One node for each global DOF
 SUBROUTINE SetDOFCoord()
   CLASS(AbstractFE_), POINTER :: fe
-  REAL(DFP) :: xij(3, 4), points(3, 20)
-  INTEGER(I4B) :: iel, k, nodes(4), nptrs(20), nv, ncon, nrow, ncol
+  REAL(DFP) :: xij(3, 4), points(3, 56)
+  INTEGER(I4B) :: iel, k, nodes(4), nptrs(56), nv, ncon, nrow, ncol
 
   IF (ALLOCATED(dofCoord)) DEALLOCATE (dofCoord)
   ALLOCATE (dofCoord(3, fedof%GetTotalDOF()))

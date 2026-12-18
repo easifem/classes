@@ -472,14 +472,13 @@ END INTERFACE
 !    edge values as [[obj_GetEdgeDOFValueFromSTFunc]].
 ! 3. It projects the function minus its vertex and edge parts on the
 !    interior functions of the face.
+! 4. It puts the face DOFs in global order, using the face orientation.
+!    See [[BasisOpt_:TetrahedronH1LagFE_GetFacePermutation]].
 !
 ! For a vector function, `icompo` selects the component.
 !
-! @note
-! With `onlyFaceBubble`, the order must be at most 3, because the face
-! DOFs are not yet reordered for the face orientation. Debug builds
-! check this.
-! @endnote
+! Changes:
+!   - 2026-12-17: Supports orders above 3 with `onlyFaceBubble`.
 !
 ! Examples
 !
@@ -536,10 +535,8 @@ END INTERFACE
 ! the result by a constant to get the DOFs of that constant. The steps
 ! are those of [[obj_GetFacetDOFValueFromSTFunc]].
 !
-! @note
-! With `onlyFaceBubble`, the order must be at most 3. Debug builds check
-! this.
-! @endnote
+! Changes:
+!   - 2026-12-17: Supports orders above 3 with `onlyFaceBubble`.
 !
 ! Examples
 !
