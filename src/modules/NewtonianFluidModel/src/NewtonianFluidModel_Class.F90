@@ -358,6 +358,9 @@ END INTERFACE
 !
 ! `DATA` must hold at least one entry.
 !
+! Changes:
+!   - 2026-12-18: `obj` is `INTENT(IN)` (#1738).
+!
 ! Examples
 !
 ! - [test 1](|classes|NewtonianFluidModel/examples/SetData_test_1.F90)
@@ -367,7 +370,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_GetData(obj, DATA, tsize)
-    CLASS(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    CLASS(NewtonianFluidModel_), INTENT(IN) :: obj
     !! the Newtonian fluid model
     REAL(DFP), INTENT(INOUT) :: DATA(:)
     !! receives the dynamic viscosity in `DATA(1)`, SIZE(DATA) >= 1

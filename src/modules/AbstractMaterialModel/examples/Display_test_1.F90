@@ -48,7 +48,7 @@ FUNCTION mock_GetDataSize(obj) RESULT(ans)
 END FUNCTION mock_GetDataSize
 
 SUBROUTINE mock_GetData(obj, DATA, tsize)
-  CLASS(MockModel_), INTENT(INOUT) :: obj
+  CLASS(MockModel_), INTENT(IN) :: obj
   REAL(DFP), INTENT(INOUT) :: DATA(:)
   INTEGER(I4B), INTENT(OUT) :: tsize
   tsize = 1

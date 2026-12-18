@@ -1046,13 +1046,18 @@ END INTERFACE
 !
 ! Writes the default parameters to `DATA(1:tsize)`.
 !
+! Changes:
+!   - 2026-12-18: `obj` is `INTENT(IN)` (#1738).
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractInfinitesimalStrainModel/examples/GetData_test_1.F90)
+! - [test 2](|classes|LinearElasticModel/examples/GetData_test_2.F90)
+!   a model given as `INTENT(IN)`
 
 INTERFACE
   MODULE SUBROUTINE obj_GetData(obj, DATA, tsize)
-    CLASS(AbstractInfinitesimalStrainModel_), INTENT(INOUT) :: obj
+    CLASS(AbstractInfinitesimalStrainModel_), INTENT(IN) :: obj
     !! model
     REAL(DFP), INTENT(INOUT) :: DATA(:)
     !! parameter data, size at least GetDataSize
