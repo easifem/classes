@@ -35,10 +35,11 @@ MODULE PROCEDURE obj_Import
 CHARACTER(*), PARAMETER :: myName = "obj_Import()"
 #endif
 
-TYPE(String) :: dsetname, strval
+TYPE(String) :: dsetname, strval, name
+REAL(DFP) :: scalarValue
 REAL(DFP), ALLOCATABLE :: vectorValue(:), matrixValue(:, :)
-INTEGER(I4B) :: tsize, nrow, ncol
-LOGICAL(LGT) :: isok
+INTEGER(I4B) :: returnType, argType
+LOGICAL(LGT) :: isok, isExternalFunc
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//"::"//myName//" - "// &
@@ -64,17 +65,17 @@ isok = hdf5%pathExists(dsetname%Chars())
 CALL AssertError1(isok, myName, &
                   dsetname//" is not present.")
 #endif
-CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%name)
+CALL hdf5%READ(dsetname=dsetname%chars(), vals=name)
 
 ! isUserFunctionSet
 dsetname = TRIM(group)//"/isExternalFunc"
 isok = hdf5%pathExists(dsetname%Chars())
-obj%isExternalFunc = math%no
+isExternalFunc = math%no
 IF (isok) &
-  CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%isExternalFunc)
+  CALL hdf5%READ(dsetname=dsetname%chars(), vals=isExternalFunc)
 
 #ifdef DEBUG_VER
-isok = .NOT. obj%isExternalFunc
+isok = .NOT. isExternalFunc
 CALL AssertError1(isok, myName, &
                   'Currently, import does not work for external func')
 #endif
@@ -87,7 +88,7 @@ CALL AssertError1(isok, myName, &
                   dsetname//" is not present.")
 #endif
 CALL hdf5%READ(dsetname=dsetname%Chars(), vals=strval)
-obj%returnType = UserFunctionGetReturnType(strval%Chars())
+returnType = UserFunctionGetReturnType(strval%Chars())
 
 !> argType
 dsetname = TRIM(group)//"/argType"
@@ -97,22 +98,26 @@ CALL AssertError1(isok, myName, &
                   dsetname//" is not present.")
 #endif
 CALL hdf5%READ(dsetname=dsetname%Chars(), vals=strval)
-obj%argType = UserFunctionGetArgType(strval%Chars())
+argType = UserFunctionGetArgType(strval%Chars())
 
 !> check the argType, and decide the importer
 #ifdef DEBUG_VER
-CALL AssertError2(obj%argType, varopt%constant, myName, &
-                  "a=obj%argType, b=varopt%constant")
+CALL AssertError2(argType, varopt%constant, myName, &
+                  "a=argType, b=varopt%constant")
 #endif
 
-!> scalarValue, vectorValue, matrixValue
-SELECT CASE (obj%returnType)
+! Initiate with the stored sizes, then set the constant value.
+! Initiate calls DEALLOCATE, which resets the name and the flags.
+SELECT CASE (returnType)
 
 CASE (varopt%scalar)
+  CALL obj%Initiate(name=name%chars(), returnType=returnType, &
+                    argType=argType)
   dsetname = TRIM(group)//"/scalarValue"
   isok = hdf5%pathExists(dsetname%chars())
   IF (isok) THEN
-    CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%scalarValue)
+    CALL hdf5%READ(dsetname=dsetname%chars(), vals=scalarValue)
+    CALL obj%SetScalarConstantVal(scalarValue)
   END IF
 
 CASE (varopt%vector)
@@ -120,27 +125,34 @@ CASE (varopt%vector)
   isok = hdf5%pathExists(dsetname%chars())
   IF (isok) THEN
     CALL hdf5%READ(dsetname=dsetname%chars(), vals=vectorValue)
-    tsize = SIZE(vectorValue)
-    obj%vectorValue(1:tsize) = vectorValue(1:tsize)
+    CALL obj%Initiate(name=name%chars(), returnType=returnType, &
+                      argType=argType, numReturns=SIZE(vectorValue))
+    CALL obj%SetVectorConstantVal(vectorValue)
     DEALLOCATE (vectorValue)
+  ELSE
+    CALL obj%Initiate(name=name%chars(), returnType=returnType, &
+                      argType=argType)
   END IF
 
 CASE (varopt%matrix)
   dsetname = TRIM(group)//"/matrixValue"
   isok = hdf5%pathExists(dsetname%chars())
-  IF (isok) THEN
-    CALL hdf5%READ(dsetname=dsetname%chars(), vals=matrixValue)
-    nrow = SIZE(matrixValue, 1)
-    ncol = SIZE(matrixValue, 2)
-    obj%matrixValue(1:nrow, 1:ncol) = matrixValue(1:nrow, 1:ncol)
-    DEALLOCATE (matrixValue)
-  END IF
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, &
+                    dsetname//" is not present; a matrix needs its shape.")
+#endif
+  CALL hdf5%READ(dsetname=dsetname%chars(), vals=matrixValue)
+  CALL obj%Initiate(name=name%chars(), returnType=returnType, &
+                    argType=argType, numReturns=SIZE(matrixValue), &
+                    returnShape=SHAPE(matrixValue))
+  CALL obj%SetMatrixConstantVal(matrixValue)
+  DEALLOCATE (matrixValue)
 
 CASE DEFAULT
 
 #ifdef DEBUG_VER
   CALL AssertError1(math%no, myName, &
-                    "no case found for varopt%rank...")
+                    "no case found for returnType")
 #endif
 
 END SELECT

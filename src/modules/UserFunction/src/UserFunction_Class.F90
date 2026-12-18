@@ -1505,7 +1505,7 @@ END INTERFACE UserFunctionDisplay
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2023-11-20
-! summary: Read stored constant-function fields from HDF5
+! summary: Import a constant function from HDF5
 !
 ! Reads a constant user function from an HDF5 file.
 ! The file must already be open for reading.
@@ -1522,22 +1522,30 @@ END INTERFACE UserFunctionDisplay
 ! callback. Debug builds check this.
 ! @endnote
 !
-! This is not a full restore. The routine does not call `Initiate`. It
-! does not set `isInit`, `engineID`, `numArgs`, `numReturns` or
-! `returnShape`. Initiate `obj` with matching values and select a
-! constant backend before you import into it.
+! The routine calls `Initiate` with the stored name and types, so any
+! old content of `obj` is lost. `numReturns` is 1 for a scalar and the
+! size of the stored value for a vector. A matrix takes `returnShape`
+! from the shape of `matrixValue`, which must exist. It then sets the
+! constant value, which selects the constant backend. `obj` need not be
+! initiated before the import.
+!
+! Changes:
+!   - 2026-12-18: Calls `Initiate` and restores `numReturns`,
+!     `returnShape` and the constant backend (#1733).
 !
 ! Examples
 !
 ! - [test 1](|classes|UserFunction/examples/Import_test_1.F90)
 ! - [test 2](|classes|UserFunction/examples/Import_test_2.F90)
+! - [test 3](|classes|UserFunction/examples/Import_test_3.F90)
+!   import into a function that was never initiated
 !
 ! See also: [[obj_Export]], [[obj_Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group)
     CLASS(UserFunction_), INTENT(INOUT) :: obj
-    !! Destination function; evaluation metadata is not restored
+    !! Destination function; it is initiated again
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
     !! HDF5 file already open for reading
     CHARACTER(*), INTENT(IN) :: group
