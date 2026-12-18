@@ -178,17 +178,18 @@ isPlaneStrain0 = Input(default=.TRUE., option=isPlaneStrain)
 
 SELECT CASE (nsd)
 CASE (1)
-  C(1, 1) = GetYoungsModulus(E=E, nu=nu, lambda=lambda, mu=mu, K=K)
+  C(1, 1) = GetYoungsModulus(E=E, G=G, nu=nu, lambda=lambda, mu=mu, &
+                            K=K)
 CASE (2)
   IF (isPlaneStrain0) THEN
-    CALL GetPlaneStrainC(C=C(1:3, 1:3), E=E, nu=nu, &
+    CALL GetPlaneStrainC(C=C(1:3, 1:3), E=E, G=G, nu=nu, &
                          lambda=lambda, mu=mu, K=K)
   ELSE
-    CALL GetPlaneStressC(C=C(1:3, 1:3), E=E, nu=nu, &
+    CALL GetPlaneStressC(C=C(1:3, 1:3), E=E, G=G, nu=nu, &
                          lambda=lambda, mu=mu, K=K)
   END IF
 CASE (3)
-  CALL Get3DC(C=C(1:6, 1:6), E=E, nu=nu, &
+  CALL Get3DC(C=C(1:6, 1:6), E=E, G=G, nu=nu, &
               lambda=lambda, mu=mu, K=K)
 CASE DEFAULT
 END SELECT
@@ -215,8 +216,8 @@ CALL err%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
 #endif
 
-E0 = GetYoungsModulus(E=E, nu=nu, lambda=lambda, mu=mu, K=K)
-nu0 = GetPoissonRatio(E=E, nu=nu, lambda=lambda, mu=mu, K=K)
+E0 = GetYoungsModulus(E=E, G=G, nu=nu, lambda=lambda, mu=mu, K=K)
+nu0 = GetPoissonRatio(E=E, G=G, nu=nu, lambda=lambda, mu=mu, K=K)
 
 C = math%zero
 a = E0 / (math%one + nu0) / (math%one - math%two * nu0)
@@ -255,8 +256,8 @@ CALL err%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
 #endif
 
-E0 = GetYoungsModulus(E=E, nu=nu, lambda=lambda, mu=mu, K=K)
-nu0 = GetPoissonRatio(E=E, nu=nu, lambda=lambda, mu=mu, K=K)
+E0 = GetYoungsModulus(E=E, G=G, nu=nu, lambda=lambda, mu=mu, K=K)
+nu0 = GetPoissonRatio(E=E, G=G, nu=nu, lambda=lambda, mu=mu, K=K)
 
 C = math%zero
 a = E0 / (math%one - nu0 * nu0)
@@ -289,8 +290,8 @@ CALL err%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
 #endif
 
-E0 = GetYoungsModulus(E=E, nu=nu, lambda=lambda, mu=mu, K=K)
-nu0 = GetPoissonRatio(E=E, nu=nu, lambda=lambda, mu=mu, K=K)
+E0 = GetYoungsModulus(E=E, G=G, nu=nu, lambda=lambda, mu=mu, K=K)
+nu0 = GetPoissonRatio(E=E, G=G, nu=nu, lambda=lambda, mu=mu, K=K)
 
 C = math%zero
 a = E0 / (math%one - math%two * nu0) / (math%one + nu0)

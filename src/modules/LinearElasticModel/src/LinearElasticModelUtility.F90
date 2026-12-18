@@ -94,9 +94,17 @@ END INTERFACE
 ! date: 2025-11-07
 ! summary:  master of Get C
 !
+! Give two elastic constants. The shear modulus can be given as `G` or
+! as `mu`.
+!
+! Changes:
+!   - 2026-12-18: `G` is passed on; before, it had no effect (#1250).
+!
 ! Examples
 !
 ! - [test 4](|classes|LinearElasticModel/examples/GetC_test_4.F90)
+! - [test 2](|classes|LinearElasticModel/examples/Get3DC_test_2.F90)
+!   the shear modulus as `G`
 
 INTERFACE
   MODULE SUBROUTINE GetC(C, E, G, lambda, mu, nu, K, &
@@ -115,6 +123,17 @@ END INTERFACE
 !> author: Shion Shimizu
 ! date: 2025-11-07
 ! summary:  master of Get C
+!
+! Give two elastic constants. The shear modulus can be given as `G` or
+! as `mu`.
+!
+! Changes:
+!   - 2026-12-18: `G` is passed on; before, it had no effect (#1250).
+!
+! Examples
+!
+! - [test 2](|classes|LinearElasticModel/examples/Get3DC_test_2.F90)
+!   the shear modulus as `G`
 
 INTERFACE
   MODULE SUBROUTINE Get3DC(C, E, G, lambda, mu, nu, K)
@@ -130,6 +149,17 @@ END INTERFACE
 !> author: Shion Shimizu
 ! date: 2025-11-07
 ! summary:  Get C for plane strain
+!
+! Give two elastic constants. The shear modulus can be given as `G` or
+! as `mu`.
+!
+! Changes:
+!   - 2026-12-18: `G` is passed on; before, it had no effect (#1250).
+!
+! Examples
+!
+! - [test 2](|classes|LinearElasticModel/examples/Get3DC_test_2.F90)
+!   the shear modulus as `G`
 
 INTERFACE
   MODULE SUBROUTINE GetPlaneStrainC(C, E, G, lambda, mu, nu, K)
@@ -141,6 +171,21 @@ END INTERFACE
 !----------------------------------------------------------------------------
 !                                                      GetPlaneStressC
 !----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2025-11-07
+! summary:  Get C for plane stress
+!
+! Give two elastic constants. The shear modulus can be given as `G` or
+! as `mu`.
+!
+! Changes:
+!   - 2026-12-18: `G` is passed on; before, it had no effect (#1250).
+!
+! Examples
+!
+! - [test 2](|classes|LinearElasticModel/examples/Get3DC_test_2.F90)
+!   the shear modulus as `G`
 
 INTERFACE
   MODULE SUBROUTINE GetPlaneStressC(C, E, G, lambda, mu, nu, K)
