@@ -1,0 +1,8 @@
+# Input file for ImportFromToml_test_5 (SDAlgorithm2_).
+# Both names are too short to select a method.
+
+[oneLetter]
+methodName = "a"
+
+[empty]
+methodName = ""
