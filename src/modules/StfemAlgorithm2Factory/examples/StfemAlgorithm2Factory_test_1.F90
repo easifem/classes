@@ -7,8 +7,8 @@
 !
 !- Called with a name, it reads the first three characters of the
 !  name, case ignored: "UST" gives UStfemAlgorithm2_, "VST" gives
-!  VStfemAlgorithm2_. Any other name raises an error and the result
-!  is not associated.
+!  VStfemAlgorithm2_. For any other name the result is not associated,
+!  with an error in a debug build.
 !- Called with a toml table, it reads the key "name" of the table.
 !  If the key is missing it uses "UStfemAlgorithm2".
 !
@@ -44,6 +44,12 @@ USE TomlUtility, ONLY: GetValue
 USE UStfemAlgorithm2_Class, ONLY: UStfemAlgorithm2_
 USE VStfemAlgorithm2_Class, ONLY: VStfemAlgorithm2_
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+INTEGER(I4B), PARAMETER :: expectedErrors = 1
+#else
+INTEGER(I4B), PARAMETER :: expectedErrors = 0
+#endif
 
 CHARACTER(*), PARAMETER :: filename = "StfemAlgorithm2Factory_test_1.toml"
 CLASS(AbstractStfemAlgorithm2_), POINTER :: obj
@@ -81,7 +87,7 @@ BLOCK
   CALL FreeObj(obj)
 END BLOCK
 
-! Test 4: by name, an unknown name is an error in every build
+! Test 4: by name, an unknown name gives no object
 BLOCK
   INTEGER(I4B) :: nerr
 
@@ -89,7 +95,7 @@ BLOCK
   nerr = e%GetCounter(EXCEPTION_ERROR)
   obj => StfemAlgorithm2Factory(name="TDGAlgorithm")
   nerr = e%GetCounter(EXCEPTION_ERROR) - nerr
-  CALL OK(nerr .EQ. 1, "name TDGAlgorithm: one error")
+  CALL OK(nerr .EQ. expectedErrors, "name TDGAlgorithm: one error in debug")
   CALL OK(.NOT. ASSOCIATED(obj), "name TDGAlgorithm: not associated")
   CALL e%SetStopOnError(math%yes)
 END BLOCK

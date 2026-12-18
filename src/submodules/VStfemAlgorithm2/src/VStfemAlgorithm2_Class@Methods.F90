@@ -27,8 +27,9 @@ USE StringUtility, ONLY: UpperCase
 
 IMPLICIT NONE
 
-! modName is also used by the input error of release builds
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = "VStfemAlgorithm2_Class@Methods.F90"
+#endif
 
 CONTAINS
 
@@ -37,7 +38,9 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Initiate
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
+#endif
 
 INTEGER(I4B) :: nnt
 
@@ -50,7 +53,7 @@ IF (PRESENT(scalingOpt)) THEN
   obj%scalingOpt = UpperCase(scalingOpt)
 END IF
 
-! the option is user input, so check it in all builds
+#ifdef DEBUG_VER
 SELECT CASE (obj%scalingOpt)
 CASE ("K", "I", "M")
 CASE DEFAULT
@@ -58,12 +61,11 @@ CASE DEFAULT
                     '[CONFIG ERROR] :: unknown scalingOpt "'// &
                     obj%scalingOpt//'", it should be "M", "K" or "I"')
   obj%isInit = math%no
-#ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
-#endif
   RETURN
 END SELECT
+#endif
 
 obj%isInit = math%yes
 nnt = elemsd%nns

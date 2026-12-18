@@ -39,8 +39,8 @@ PUBLIC :: StfemAlgorithm2Factory
 ! The type comes from the key `name` of `table`.
 ! If the key is missing, the name is `"UStfemAlgorithm2"`.
 !
-! The name is then handled as in [[StfemAlgorithm2Factory2]], so an
-! unknown name is an error and the result is not associated.
+! The name is then handled as in [[StfemAlgorithm2Factory2]], so for an
+! unknown name the result is not associated.
 ! The new object is not initiated.
 !
 ! @note
@@ -77,9 +77,9 @@ END INTERFACE StfemAlgorithm2Factory
 !
 ! - `"UST"` gives a `UStfemAlgorithm2_` object.
 ! - `"VST"` gives a `VStfemAlgorithm2_` object.
-! - Any other name raises an error in every build, and the result is
-!   not associated. This includes a name shorter than three characters,
-!   also an empty one.
+! - Any other name gives a result that is not associated, and raises an
+!   error in debug builds. This includes a name shorter than three
+!   characters, also an empty one.
 !
 ! The new object is not initiated.
 !
@@ -97,7 +97,8 @@ END INTERFACE StfemAlgorithm2Factory
 !
 !   - 2026-12-18: A name shorter than three characters is allowed.
 !     Before, the function read past the end of `name`.
-!   - 2026-12-18: An unknown name is an error. Before, it gave a
+!   - 2026-12-18: An unknown name gives a result that is not associated,
+!     with an error in debug builds only (#1713). Before, it gave a
 !     `UStfemAlgorithm2_` object without a message.
 !
 ! See also: [[StfemAlgorithm2Factory1]]

@@ -80,9 +80,10 @@ END TYPE VStfemAlgorithm2_
 ! - `"K"` uses `kt^{-1} mt kt^{-1}`, so `stiffMatCoeff` is the identity.
 ! - `"I"` uses the identity matrix, so `forceCoeff` is the identity.
 !
-! The routine converts a lower case letter to upper case. Any other
-! letter raises an error in every build. The routine then computes
-! nothing and leaves the object not initiated.
+! The routine converts a lower case letter to upper case. In debug
+! builds, any other letter raises an error; the routine then computes
+! nothing and leaves the object not initiated. Release builds do not
+! check the letter and use `"M"` for an unknown one.
 !
 ! If `scalingOpt` is absent, `obj%scalingOpt` keeps its current value.
 ! A new object has the value `"M"`.
@@ -103,8 +104,9 @@ END TYPE VStfemAlgorithm2_
 !
 !   - 2026-12-17: the scaling `"K"` also scales `forceCoeff` with
 !     `kt^{-1} mt kt^{-1}`; before, it used `kt^{-1}`
-!   - 2026-12-18: An unknown `scalingOpt` is an error. Before, it gave
-!     the scaling `"M"` and kept the unknown letter.
+!   - 2026-12-18: In debug builds, an unknown `scalingOpt` is an error
+!     and leaves the object not initiated. Before, it gave the scaling
+!     `"M"` without a message. Release builds do not check it (#1713).
 !   - 2026-12-18: `acc(1:3)` is set to zero. Before, `acc(1)` was
 !     computed and could hold round-off.
 !   - 2026-12-18: Computes `jumpDis`, `jumpVel` and `initialGuess`.
