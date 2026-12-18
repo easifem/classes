@@ -59,6 +59,12 @@ PUBLIC :: VectorMeshFieldInitiate
 PUBLIC :: STVectorMeshFieldInitiate
 PUBLIC :: TensorMeshFieldInitiate
 PUBLIC :: STTensorMeshFieldInitiate
+PUBLIC :: ScalarMeshFieldInitiate4
+PUBLIC :: STScalarMeshFieldInitiate4
+PUBLIC :: VectorMeshFieldInitiate4
+PUBLIC :: STVectorMeshFieldInitiate4
+PUBLIC :: TensorMeshFieldInitiate4
+PUBLIC :: STTensorMeshFieldInitiate4
 PUBLIC :: InitiateInterpolationPoints
 PUBLIC :: SetInterpolationPoints
 PUBLIC :: InitiateQuadraturePoints
@@ -487,15 +493,19 @@ END INTERFACE
 ! The return type of `func` must be a scalar.
 ! Debug builds check this. Release builds do not.
 !
-! @note
-! This routine is not public. It does not use `nnt`.
-! @endnote
+! Changes:
+!   - 2026-12-18: Public. `nnt` removed; it was not used (#1493).
+!
+! Examples
+!
+! - [test 3](|classes|MeshField/examples/ScalarMeshFieldInitiate_test_3.F90)
+!   from a space function and from a constant function
 !
 ! See also: [[ScalarMeshFieldInitiate]]
 
 INTERFACE
   MODULE SUBROUTINE ScalarMeshFieldInitiate4( &
-    obj, mesh, func, name, engine, nnt)
+    obj, mesh, func, name, engine)
     CLASS(MeshField_), INTENT(INOUT) :: obj
     !! mesh field to initiate
     CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
@@ -506,8 +516,6 @@ INTERFACE
     !! name of the field
     CHARACTER(*), INTENT(IN) :: engine
     !! engine of the field
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: nnt
-    !! not used
   END SUBROUTINE ScalarMeshFieldInitiate4
 END INTERFACE
 
@@ -531,12 +539,16 @@ END INTERFACE
 ! - `defineOn` is nodal.
 ! - `nns` is `mesh%GetMaxNNE()`.
 !
-! The return type of `func` must be a scalar. `nnt` must be present.
+! The return type of `func` must be a scalar.
 ! Debug builds check this. Release builds do not.
 !
-! @note
-! This routine is not public.
-! @endnote
+! Changes:
+!   - 2026-12-18: Public. `nnt` is required (#1493).
+!
+! Examples
+!
+! - [test 2](|classes|MeshField/examples/STScalarMeshFieldInitiate_test_2.F90)
+!   from a space-time function and from a constant function
 !
 ! See also: [[STScalarMeshFieldInitiate]]
 
@@ -553,8 +565,8 @@ INTERFACE
     !! name of the field
     CHARACTER(*), INTENT(IN) :: engine
     !! engine of the field
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: nnt
-    !! number of nodes in time; required
+    INTEGER(I4B), INTENT(IN) :: nnt
+    !! number of nodes in time
   END SUBROUTINE STScalarMeshFieldInitiate4
 END INTERFACE
 
@@ -582,15 +594,19 @@ END INTERFACE
 ! The return type of `func` must be a vector.
 ! Debug builds check this. Release builds do not.
 !
-! @note
-! This routine is not public. It does not use `nnt`.
-! @endnote
+! Changes:
+!   - 2026-12-18: Public. `nnt` removed; it was not used (#1493).
+!
+! Examples
+!
+! - [test 2](|classes|MeshField/examples/VectorMeshFieldInitiate_test_2.F90)
+!   from a space function and from a constant function
 !
 ! See also: [[VectorMeshFieldInitiate]]
 
 INTERFACE
   MODULE SUBROUTINE VectorMeshFieldInitiate4( &
-    obj, mesh, func, name, engine, nnt)
+    obj, mesh, func, name, engine)
     CLASS(MeshField_), INTENT(INOUT) :: obj
     !! mesh field to initiate
     CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
@@ -601,8 +617,6 @@ INTERFACE
     !! name of the field
     CHARACTER(*), INTENT(IN) :: engine
     !! engine of the field
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: nnt
-    !! not used
   END SUBROUTINE VectorMeshFieldInitiate4
 END INTERFACE
 
@@ -627,12 +641,16 @@ END INTERFACE
 ! - `spaceCompo` is `func%GetNumReturns()`.
 ! - `nns` is `mesh%GetMaxNNE()`.
 !
-! The return type of `func` must be a vector. `nnt` must be present.
+! The return type of `func` must be a vector.
 ! Debug builds check this. Release builds do not.
 !
-! @note
-! This routine is not public.
-! @endnote
+! Changes:
+!   - 2026-12-18: Public. `nnt` is required (#1493).
+!
+! Examples
+!
+! - [test 2](|classes|MeshField/examples/STVectorMeshFieldInitiate_test_2.F90)
+!   from a space-time function and from a constant function
 !
 ! See also: [[STVectorMeshFieldInitiate]]
 
@@ -649,8 +667,8 @@ INTERFACE
     !! name of the field
     CHARACTER(*), INTENT(IN) :: engine
     !! engine of the field
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: nnt
-    !! number of nodes in time; required
+    INTEGER(I4B), INTENT(IN) :: nnt
+    !! number of nodes in time
   END SUBROUTINE STVectorMeshFieldInitiate4
 END INTERFACE
 
@@ -678,15 +696,19 @@ END INTERFACE
 ! The return type of `func` must be a matrix.
 ! Debug builds check this. Release builds do not.
 !
-! @note
-! This routine is not public. It does not use `nnt`.
-! @endnote
+! Changes:
+!   - 2026-12-18: Public. `nnt` removed; it was not used (#1493).
+!
+! Examples
+!
+! - [test 2](|classes|MeshField/examples/TensorMeshFieldInitiate_test_2.F90)
+!   from a space function and from a constant function
 !
 ! See also: [[TensorMeshFieldInitiate]]
 
 INTERFACE
   MODULE SUBROUTINE TensorMeshFieldInitiate4( &
-    obj, mesh, func, name, engine, nnt)
+    obj, mesh, func, name, engine)
     CLASS(MeshField_), INTENT(INOUT) :: obj
     !! mesh field to initiate
     CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
@@ -697,8 +719,6 @@ INTERFACE
     !! name of the field
     CHARACTER(*), INTENT(IN) :: engine
     !! engine of the field
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: nnt
-    !! not used
   END SUBROUTINE TensorMeshFieldInitiate4
 END INTERFACE
 
@@ -723,12 +743,16 @@ END INTERFACE
 ! - `dim1` and `dim2` come from `func%GetReturnShape()`.
 ! - `nns` is `mesh%GetMaxNNE()`.
 !
-! The return type of `func` must be a matrix. `nnt` must be present.
+! The return type of `func` must be a matrix.
 ! Debug builds check this. Release builds do not.
 !
-! @note
-! This routine is not public.
-! @endnote
+! Changes:
+!   - 2026-12-18: Public. `nnt` is required (#1493).
+!
+! Examples
+!
+! - [test 2](|classes|MeshField/examples/STTensorMeshFieldInitiate_test_2.F90)
+!   from a space-time function and from a constant function
 !
 ! See also: [[STTensorMeshFieldInitiate]]
 
@@ -745,8 +769,8 @@ INTERFACE
     !! name of the field
     CHARACTER(*), INTENT(IN) :: engine
     !! engine of the field
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: nnt
-    !! number of nodes in time; required
+    INTEGER(I4B), INTENT(IN) :: nnt
+    !! number of nodes in time
   END SUBROUTINE STTensorMeshFieldInitiate4
 END INTERFACE
 
