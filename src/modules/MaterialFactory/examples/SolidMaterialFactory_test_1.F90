@@ -3,7 +3,8 @@
 ! summary: Create solid, fluid and porous materials from their names
 !
 ! The three material factories: each known name gives a material. An
-! unknown name raises one error and gives a null pointer.
+! unknown name gives a null pointer and, in debug builds, raises one
+! error.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -19,6 +20,13 @@ USE SolidMaterial_Class, ONLY: SolidMaterial_
 USE Test_Method, ONLY: OK
 
 IMPLICIT NONE
+
+! an unknown name is an error in debug builds only
+#ifdef DEBUG_VER
+INTEGER, PARAMETER :: one = 1
+#else
+INTEGER, PARAMETER :: one = 0
+#endif
 
 CALL e%SetQuietMode(math%yes)
 
@@ -60,7 +68,7 @@ SUBROUTINE TestUnknownNames()
   porous => PorousMaterialFactory("sand")
   CALL OK(.NOT. (ASSOCIATED(solid) .OR. ASSOCIATED(fluid) .OR. &
                  ASSOCIATED(porous)) .AND. &
-          e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + 3, &
+          e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + 3 * one, &
           "material factories: unknown names")
   CALL e%SetStopOnError(math%yes)
 END SUBROUTINE TestUnknownNames
