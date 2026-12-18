@@ -2145,7 +2145,7 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_GetEdgeDOFValue_test_1.F90)
+! - [test 1](|classes|TetrahedronH1LagrangeFE/examples/TetrahedronH1LagrangeFE_GetEdgeDOFValue_test_1.F90)
 !
 ! See also: [[obj_GetFacetDOFValueFromSTFunc]],
 ! [[obj_GetEdgeDOFValueFromConstant]]
@@ -2202,7 +2202,7 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 1](|classes|H1FE/examples/Tetrahedron/TetrahedronH1LagrangeFE_GetEdgeDOFValue_test_1.F90)
+! - [test 1](|classes|TetrahedronH1LagrangeFE/examples/TetrahedronH1LagrangeFE_GetEdgeDOFValue_test_1.F90)
 !
 ! See also: [[obj_GetEdgeDOFValueFromSTFunc]],
 ! [[obj_GetFacetDOFValueFromConstant]]

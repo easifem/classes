@@ -270,8 +270,119 @@ include(${CMAKE_CURRENT_LIST_DIR}/AbstractFE/CMakeLists.txt)
 # AbstractOneDimFE
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractOneDimFE/CMakeLists.txt)
 
-# H1FE
-include(${CMAKE_CURRENT_LIST_DIR}/H1FE/CMakeLists.txt)
+# OneDimLagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/OneDimLagrangeFE/CMakeLists.txt)
+
+# OneDimHierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/OneDimHierarchicalFE/CMakeLists.txt)
+
+# OneDimOrthogonalFE
+include(${CMAKE_CURRENT_LIST_DIR}/OneDimOrthogonalFE/CMakeLists.txt)
+
+# LineH1FE
+include(${CMAKE_CURRENT_LIST_DIR}/LineH1FE/CMakeLists.txt)
+
+# LineH1LagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/LineH1LagrangeFE/CMakeLists.txt)
+
+# LineH1HierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/LineH1HierarchicalFE/CMakeLists.txt)
+
+# LineH1DGLagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/LineH1DGLagrangeFE/CMakeLists.txt)
+
+# LineH1DGHierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/LineH1DGHierarchicalFE/CMakeLists.txt)
+
+# TriangleH1FE
+include(${CMAKE_CURRENT_LIST_DIR}/TriangleH1FE/CMakeLists.txt)
+
+# TriangleH1LagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/TriangleH1LagrangeFE/CMakeLists.txt)
+
+# TriangleH1HierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/TriangleH1HierarchicalFE/CMakeLists.txt)
+
+# TriangleH1DGLagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/TriangleH1DGLagrangeFE/CMakeLists.txt)
+
+# TriangleH1DGHierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/TriangleH1DGHierarchicalFE/CMakeLists.txt)
+
+# QuadrangleH1FE
+include(${CMAKE_CURRENT_LIST_DIR}/QuadrangleH1FE/CMakeLists.txt)
+
+# QuadrangleH1LagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/QuadrangleH1LagrangeFE/CMakeLists.txt)
+
+# QuadrangleH1HierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/QuadrangleH1HierarchicalFE/CMakeLists.txt)
+
+# QuadrangleH1DGLagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/QuadrangleH1DGLagrangeFE/CMakeLists.txt)
+
+# QuadrangleH1DGHierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/QuadrangleH1DGHierarchicalFE/CMakeLists.txt)
+
+# TetrahedronH1FE
+include(${CMAKE_CURRENT_LIST_DIR}/TetrahedronH1FE/CMakeLists.txt)
+
+# TetrahedronH1LagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/TetrahedronH1LagrangeFE/CMakeLists.txt)
+
+# TetrahedronH1HierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/TetrahedronH1HierarchicalFE/CMakeLists.txt)
+
+# TetrahedronH1DGLagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/TetrahedronH1DGLagrangeFE/CMakeLists.txt)
+
+# TetrahedronH1DGHierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/TetrahedronH1DGHierarchicalFE/CMakeLists.txt)
+
+# HexahedronH1FE
+include(${CMAKE_CURRENT_LIST_DIR}/HexahedronH1FE/CMakeLists.txt)
+
+# HexahedronH1LagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/HexahedronH1LagrangeFE/CMakeLists.txt)
+
+# HexahedronH1HierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/HexahedronH1HierarchicalFE/CMakeLists.txt)
+
+# HexahedronH1DGLagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/HexahedronH1DGLagrangeFE/CMakeLists.txt)
+
+# HexahedronH1DGHierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/HexahedronH1DGHierarchicalFE/CMakeLists.txt)
+
+# PrismH1FE
+include(${CMAKE_CURRENT_LIST_DIR}/PrismH1FE/CMakeLists.txt)
+
+# PrismH1LagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/PrismH1LagrangeFE/CMakeLists.txt)
+
+# PrismH1HierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/PrismH1HierarchicalFE/CMakeLists.txt)
+
+# PrismH1DGLagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/PrismH1DGLagrangeFE/CMakeLists.txt)
+
+# PrismH1DGHierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/PrismH1DGHierarchicalFE/CMakeLists.txt)
+
+# PyramidH1FE
+include(${CMAKE_CURRENT_LIST_DIR}/PyramidH1FE/CMakeLists.txt)
+
+# PyramidH1LagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/PyramidH1LagrangeFE/CMakeLists.txt)
+
+# PyramidH1HierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/PyramidH1HierarchicalFE/CMakeLists.txt)
+
+# PyramidH1DGLagrangeFE
+include(${CMAKE_CURRENT_LIST_DIR}/PyramidH1DGLagrangeFE/CMakeLists.txt)
+
+# PyramidH1DGHierarchicalFE
+include(${CMAKE_CURRENT_LIST_DIR}/PyramidH1DGHierarchicalFE/CMakeLists.txt)
 
 # FEFactory
 include(${CMAKE_CURRENT_LIST_DIR}/FEFactory/CMakeLists.txt)

@@ -5,7 +5,44 @@ project_download: https://github.com/easifem/classes
 project_github: https://github.com/easifem/classes
 project_website: https://www.easifem.com
 license: gfdl
-src_dir: src/modules/H1FE/src/
+src_dir: src/modules/OneDimLagrangeFE/src/
+         src/modules/OneDimHierarchicalFE/src/
+         src/modules/OneDimOrthogonalFE/src/
+         src/modules/LineH1FE/src/
+         src/modules/LineH1LagrangeFE/src/
+         src/modules/LineH1HierarchicalFE/src/
+         src/modules/LineH1DGLagrangeFE/src/
+         src/modules/LineH1DGHierarchicalFE/src/
+         src/modules/TriangleH1FE/src/
+         src/modules/TriangleH1LagrangeFE/src/
+         src/modules/TriangleH1HierarchicalFE/src/
+         src/modules/TriangleH1DGLagrangeFE/src/
+         src/modules/TriangleH1DGHierarchicalFE/src/
+         src/modules/QuadrangleH1FE/src/
+         src/modules/QuadrangleH1LagrangeFE/src/
+         src/modules/QuadrangleH1HierarchicalFE/src/
+         src/modules/QuadrangleH1DGLagrangeFE/src/
+         src/modules/QuadrangleH1DGHierarchicalFE/src/
+         src/modules/TetrahedronH1FE/src/
+         src/modules/TetrahedronH1LagrangeFE/src/
+         src/modules/TetrahedronH1HierarchicalFE/src/
+         src/modules/TetrahedronH1DGLagrangeFE/src/
+         src/modules/TetrahedronH1DGHierarchicalFE/src/
+         src/modules/HexahedronH1FE/src/
+         src/modules/HexahedronH1LagrangeFE/src/
+         src/modules/HexahedronH1HierarchicalFE/src/
+         src/modules/HexahedronH1DGLagrangeFE/src/
+         src/modules/HexahedronH1DGHierarchicalFE/src/
+         src/modules/PrismH1FE/src/
+         src/modules/PrismH1LagrangeFE/src/
+         src/modules/PrismH1HierarchicalFE/src/
+         src/modules/PrismH1DGLagrangeFE/src/
+         src/modules/PrismH1DGHierarchicalFE/src/
+         src/modules/PyramidH1FE/src/
+         src/modules/PyramidH1LagrangeFE/src/
+         src/modules/PyramidH1HierarchicalFE/src/
+         src/modules/PyramidH1DGLagrangeFE/src/
+         src/modules/PyramidH1DGHierarchicalFE/src/
          src/modules/AbstractOneDimFE/src/
          src/modules/BasisOpt/src/
          src/modules/AbstractFE/src/
