@@ -27,8 +27,6 @@ PRIVATE
 
 PUBLIC :: TDGAlgorithm1_
 
-CHARACTER(*), PARAMETER :: modName = "TDGAlgorithm1_Class()"
-
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
@@ -68,6 +66,9 @@ CHARACTER(*), PARAMETER :: modName = "TDGAlgorithm1_Class()"
 !   size.
 ! - `rhs_m_u1(i) = T_i(tn+)`.
 ! - `dis(i+2) = T_i(tn+1)` and `vel(i+2) = dT_i/dt(tn+1)`.
+! - `initialGuess(1) = 1`. The start value of `sol` is
+!   `sol(i) = initialGuess(1) u0 + initialGuess(2) dt v0`, so every
+!   nodal value starts at `u0`.
 !
 ! All other coefficients are zero. Each coefficient array has a flag
 ! array `*_zero`, which is true where the coefficient is zero. A kernel
@@ -87,6 +88,7 @@ TYPE :: TDGAlgorithm1_
 
   REAL(DFP), ALLOCATABLE :: initialGuess(:)
   !! coefficient for initial guess of solution, size nrow + 2
+  !! `Initiate` sets `initialGuess(1) = 1`, the guess `sol(i) = u0`
   LOGICAL(LGT), ALLOCATABLE :: initialGuess_zero(:)
   !! true where `initialGuess` is zero
 
@@ -205,11 +207,14 @@ END INTERFACE
 !
 ! - `kt = h/6 [2, 1; 1, 2]` and `mt = [1/2, 1/2; -1/2, 1/2]`;
 ! - `rhs_m_u1 = [1, 0]`;
-! - `dis = [0, 0, 0, 1]` and `vel = [0, 0, -1/h, 1/h]`.
+! - `dis = [0, 0, 0, 1]` and `vel = [0, 0, -1/h, 1/h]`;
+! - `initialGuess = [1, 0, 0, 0]`.
 !
 ! Call it again when the time step size or the time element changes.
 !
 ! Changes:
+!   - 2026-12-18: Sets `initialGuess(1) = 1`. Before, `initialGuess` was
+!     zero.
 !   - 2026-12-05: Allocates the arrays for `nrow` time shape functions.
 !     The order has no maximum.
 !
