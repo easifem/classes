@@ -2257,10 +2257,16 @@ END INTERFACE
 ! from 1.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-18: Converts `globalElement` to a local number first, so
+!     an absent `islocal` is not passed to a required argument (#1483).
+!
 ! Examples
 !
 ! - [test 4](|classes|AbstractMeshField/examples/Initiate_test_4.F90)
 ! - [test 6](|classes|AbstractMeshField/examples/Initiate_test_6.F90)
+! - [test 2](|classes|AbstractMeshField/examples/Insert_test_2.F90)
+!   global element numbers, `islocal` absent
 !
 ! See also: [[obj_Initiate6]], [[obj_Insert8]]
 
