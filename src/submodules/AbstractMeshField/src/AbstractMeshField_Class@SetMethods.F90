@@ -152,7 +152,7 @@ MODULE PROCEDURE obj_Set2
 CHARACTER(*), PARAMETER :: myName = "obj_Set2()"
 #endif
 
-INTEGER(I4B) :: iel, telem, nns, nsd, tsize, nrow, ncol
+INTEGER(I4B) :: iel, telem, nns, tsize, nrow, ncol
 LOGICAL(LGT) :: bool1
 REAL(DFP), ALLOCATABLE :: xij(:, :)
 INTEGER(I4B), ALLOCATABLE :: nptrs(:)
@@ -179,7 +179,6 @@ mesh => obj%mesh
 telem = mesh%GetTotalElements()
 
 nns = mesh%GetMaxNNE()
-nsd = mesh%GetNSD()
 ! GetNodeCoord writes 3 coordinates per node, also in 2D
 ALLOCATE (nptrs(nns), xij(math%three_i, nns))
 
@@ -191,7 +190,9 @@ DO iel = 1, telem
     nodeCoord=xij(1:math%three_i, 1:tsize), nrow=nrow, &
     ncol=ncol, globalNode=nptrs(1:tsize), islocal=math%no)
 
-  CALL func%Get(fevar=fevar, xij=xij(1:nsd, 1:tsize), times=times)
+  ! func takes (x, y, z), or (x, y, z, t) for a space-time function
+  CALL func%Get(fevar=fevar, xij=xij(1:math%three_i, 1:tsize), &
+                times=times)
 
   CALL obj%Set(fevar=fevar, globalElement=iel, islocal=math%yes)
 END DO
@@ -293,7 +294,7 @@ MODULE PROCEDURE obj_Set5
 CHARACTER(*), PARAMETER :: myName = "obj_Set5()"
 #endif
 
-INTEGER(I4B) :: iel, nns, nsd, tsize, nrow, ncol
+INTEGER(I4B) :: iel, nns, tsize, nrow, ncol
 
 LOGICAL(LGT) :: isok
 REAL(DFP), ALLOCATABLE :: xij(:, :)
@@ -327,7 +328,6 @@ END IF
 mesh => obj%mesh
 
 nns = mesh%GetMaxNNE()
-nsd = mesh%GetNSD()
 
 ! GetNodeCoord writes 3 coordinates per node, also in 2D
 ALLOCATE (nptrs(nns), xij(math%three_i, nns))
@@ -340,7 +340,8 @@ CALL mesh%GetConnectivity_(globalElement=iel, islocal=math%yes, ans=nptrs, &
 CALL mesh%GetNodeCoord(nodeCoord=xij(1:math%three_i, 1:tsize), nrow=nrow, &
                        ncol=ncol, globalNode=nptrs(1:tsize), islocal=math%no)
 
-CALL func%Get(fevar=fevar, xij=xij(1:nsd, 1:tsize), times=times)
+! func takes (x, y, z), or (x, y, z, t) for a space-time function
+CALL func%Get(fevar=fevar, xij=xij(1:math%three_i, 1:tsize), times=times)
 
 CALL obj%Set(fevar=fevar, globalElement=iel, islocal=math%yes)
 

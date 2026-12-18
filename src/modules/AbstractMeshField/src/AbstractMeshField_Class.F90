@@ -1674,10 +1674,20 @@ END INTERFACE
 ! 2. It evaluates `func` at these coordinates.
 ! 3. It stores the result in the element.
 !
+! `func` gets the three coordinates (x, y, z) of each point, also in
+! 1D and 2D; a space-time function gets the time last, (x, y, z, t).
+! So a space-time function has `numArgs = 4`.
+!
+! Changes:
+!   - 2026-12-18: Passes 3 coordinate rows to `func`, not `nsd`, as
+!     the other Insert and Set methods do (#1486).
+!
 ! Examples
 !
 ! - [test 3](|classes|AbstractMeshField/examples/Initiate_test_3.F90)
 !   calls `Set(func)` after `Initiate`
+! - [test 3](|classes|AbstractMeshField/examples/Insert_test_3.F90)
+!   a space-time function in 2D
 !
 ! See also: [[obj_Set5]], [[obj_Insert2]]
 
@@ -1774,10 +1784,20 @@ END INTERFACE
 ! from `func` and stores it once. `globalElement` and `times` are not
 ! used in this case.
 !
+! `func` gets the three coordinates (x, y, z) of each point, also in
+! 1D and 2D; a space-time function gets the time last, (x, y, z, t).
+! So a space-time function has `numArgs = 4`.
+!
+! Changes:
+!   - 2026-12-18: Passes 3 coordinate rows to `func`, not `nsd`, as
+!     the other Insert and Set methods do (#1486).
+!
 ! Examples
 !
 ! - [test 2](|classes|AbstractMeshField/examples/Set_test_2.F90)
 !   with one element and with all elements
+! - [test 3](|classes|AbstractMeshField/examples/Insert_test_3.F90)
+!   a space-time function in 2D
 !
 ! See also: [[obj_Set2]], [[obj_Insert5]]
 
@@ -2019,9 +2039,19 @@ END INTERFACE
 ! 2. It evaluates `func` at these coordinates.
 ! 3. It inserts the result, see [[obj_Insert1]].
 !
+! `func` gets the three coordinates (x, y, z) of each point, also in
+! 1D and 2D; a space-time function gets the time last, (x, y, z, t).
+! So a space-time function has `numArgs = 4`.
+!
+! Changes:
+!   - 2026-12-18: Passes 3 coordinate rows to `func`, not `nsd`, as
+!     the other Insert and Set methods do (#1486).
+!
 ! Examples
 !
 ! - [test 3](|classes|AbstractMeshField/examples/Initiate_test_3.F90)
+! - [test 3](|classes|AbstractMeshField/examples/Insert_test_3.F90)
+!   a space-time function in 2D
 !
 ! See also: [[obj_Insert5]], [[obj_Set2]]
 
@@ -2111,8 +2141,9 @@ END INTERFACE
 !
 ! Otherwise, this routine evaluates `func` at the nodal coordinates of
 ! the element. It then inserts the result, see [[obj_Insert1]].
-! `func` gets `nsd` coordinates per node (and the time for a
-! space-time function), as in [[obj_Insert2]] and [[obj_Set5]].
+! `func` gets the three coordinates (x, y, z) of each point, also in
+! 1D and 2D; a space-time function gets the time last, (x, y, z, t).
+! So a space-time function has `numArgs = 4`.
 !
 ! If `islocal` is absent, `globalElement` is a global element number.
 !
@@ -2120,9 +2151,6 @@ END INTERFACE
 ! Insert the elements in increasing local element number, starting
 ! from 1.
 ! @endnote
-!
-! Changes:
-!   - 2026-12-18: Passes `nsd` coordinate rows to `func`, not 3 (#1486).
 !
 ! Examples
 !
@@ -2279,8 +2307,10 @@ END INTERFACE
 !
 ! Otherwise, this routine reads the quadrature points of the element
 ! from `quadField`. It evaluates `func` there and inserts the result,
-! see [[obj_Insert1]]. `func` gets `nsd` coordinates per point (and
-! the time for a space-time function).
+! see [[obj_Insert1]].
+! `func` gets the three coordinates (x, y, z) of each point, also in
+! 1D and 2D; a space-time function gets the time last, (x, y, z, t).
+! So a space-time function has `numArgs = 4`.
 !
 ! If `islocal` is absent, `globalElement` is a global element number.
 !
@@ -2292,7 +2322,6 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-18: Converts `globalElement` to a local number first, so
 !     an absent `islocal` is not passed to a required argument (#1483).
-!   - 2026-12-18: Passes `nsd` coordinate rows to `func`, not 3 (#1486).
 !
 ! Examples
 !
