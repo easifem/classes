@@ -29,9 +29,8 @@ USE StringUtility, ONLY: UpperCase
 
 IMPLICIT NONE
 
-#ifdef DEBUG_VER
+! modName is also used by the input error of release builds
 CHARACTER(*), PARAMETER :: modName = "UStfemAlgorithm2_Class@Methods.F90"
-#endif
 
 CONTAINS
 
@@ -40,9 +39,7 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Initiate
-#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
-#endif
 
 INTEGER(I4B) :: nnt
 
@@ -51,15 +48,30 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+IF (PRESENT(scalingOpt)) THEN
+  obj%scalingOpt = UpperCase(scalingOpt)
+END IF
+
+! the option is user input, so check it in all builds
+SELECT CASE (obj%scalingOpt)
+CASE ("K", "I", "M")
+CASE DEFAULT
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: unknown scalingOpt "'// &
+                    obj%scalingOpt//'", it should be "M", "K" or "I"')
+  obj%isInit = math%no
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END SELECT
+
 obj%isInit = math%yes
 nnt = elemsd%nns
 obj%nrow = nnt
 obj%ncol = nnt
 CALL obj%AllocateData(nnt=nnt)
-
-IF (PRESENT(scalingOpt)) THEN
-  obj%scalingOpt = UpperCase(scalingOpt)
-END IF
 
 SELECT CASE (obj%scalingOpt)
 CASE ("K")
@@ -67,6 +79,7 @@ CASE ("K")
 CASE ("I")
   CALL InitiateUStfem_It(obj=obj, elemsd=elemsd, facetElemsd=facetElemsd)
 CASE DEFAULT
+  ! "M"
   CALL InitiateUStfem_mt(obj=obj, elemsd=elemsd, facetElemsd=facetElemsd)
 END SELECT
 

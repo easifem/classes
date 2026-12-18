@@ -80,16 +80,25 @@ END TYPE UStfemAlgorithm2_
 ! - `"I"` uses the identity as the coefficient of the force.
 ! - `"M"` makes the coefficient of the mass matrix the identity.
 !
-! Any other letter selects `"M"`.
+! The letter may be in lower case. Any other letter raises an error in
+! every build. The routine then computes nothing and leaves the object
+! not initiated.
 !
 ! @note
 ! If `scalingOpt` is absent, `obj%scalingOpt` keeps its current value.
 ! The initial value is `"M"`.
 ! @endnote
 !
+! Changes:
+!
+!   - 2026-12-18: An unknown `scalingOpt` is an error. Before, it gave
+!     the scaling `"M"` and kept the unknown letter.
+!
 ! Examples
 !
 ! - [test 1](|classes|UStfemAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 2](|classes|UStfemAlgorithm2/examples/Initiate_test_2.F90)
+!   unknown `scalingOpt`
 !
 ! See also: [[AbstractStfemAlgorithm2_:Initiate]]
 

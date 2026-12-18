@@ -83,8 +83,9 @@ END TYPE VStfemAlgorithm2_
 ! - `"K"` uses `kt^{-1} mt kt^{-1}`, so `stiffMatCoeff` is the identity.
 ! - `"I"` uses the identity matrix, so `forceCoeff` is the identity.
 !
-! Any other value behaves like `"M"`. The routine converts a lower case
-! letter to upper case.
+! The routine converts a lower case letter to upper case. Any other
+! letter raises an error in every build. The routine then computes
+! nothing and leaves the object not initiated.
 !
 ! If `scalingOpt` is absent, `obj%scalingOpt` keeps its current value.
 ! A new object has the value `"M"`.
@@ -93,10 +94,14 @@ END TYPE VStfemAlgorithm2_
 !
 !   - 2026-12-17: the scaling `"K"` also scales `forceCoeff` with
 !     `kt^{-1} mt kt^{-1}`; before, it used `kt^{-1}`
+!   - 2026-12-18: An unknown `scalingOpt` is an error. Before, it gave
+!     the scaling `"M"` and kept the unknown letter.
 !
 ! Examples
 !
 ! - [test 1](|classes|VStfemAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 2](|classes|VStfemAlgorithm2/examples/Initiate_test_2.F90)
+!   unknown `scalingOpt`
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, elemsd, facetElemsd, scalingOpt)
