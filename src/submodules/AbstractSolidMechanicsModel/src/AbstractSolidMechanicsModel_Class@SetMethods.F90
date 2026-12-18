@@ -31,6 +31,8 @@ CONTAINS
 
 MODULE PROCEDURE obj_SetPlaneStress
 obj%isPStress = VALUE
+! a 2D model is either plane stress or plane strain
+IF (VALUE) obj%isPStrain = .FALSE.
 END PROCEDURE obj_SetPlaneStress
 
 !----------------------------------------------------------------------------
@@ -39,6 +41,8 @@ END PROCEDURE obj_SetPlaneStress
 
 MODULE PROCEDURE obj_SetPlaneStrain
 obj%isPStrain = VALUE
+! a 2D model is either plane stress or plane strain
+IF (VALUE) obj%isPStress = .FALSE.
 END PROCEDURE obj_SetPlaneStrain
 
 END SUBMODULE SetMethods
