@@ -1,3 +1,0 @@
-BuildType = "Debug"
-BuildDir = "/tmp/easifemClasses/H1FE/Line"
-TargetLibs = ["easifemClasses"]

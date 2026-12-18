@@ -1,0 +1,3 @@
+BuildType = "Debug"
+BuildDir = "/tmp/easifemClasses/PrismH1HierarchicalFE"
+TargetLibs = ["easifemClasses"]

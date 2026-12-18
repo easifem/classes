@@ -58,8 +58,13 @@ plugin (skill `easifem-conventions`) for the coding rules.
   `Polynomial*`, `Lagrange*`, `AbstractOrthopol1D` (Jacobi, Chebyshev,
   Legendre, Ultraspherical), `PolynomialFactory`.
 - `RefElement`: reference elements and topology of each shape.
-- `AbstractFE` → `H1FE` (Lagrange, hierarchical and DG elements for each
-  shape); `AbstractOneDimFE` (1D and time elements); `FEFactory`.
+- `AbstractFE` → H1 elements, one module folder each. For each shape
+  (`Line`, `Triangle`, `Quadrangle`, `Tetrahedron`, `Hexahedron`, `Prism`,
+  `Pyramid`): `<Shape>H1FE` (abstract base) → `<Shape>H1LagrangeFE`,
+  `<Shape>H1HierarchicalFE` → `<Shape>H1DGLagrangeFE`,
+  `<Shape>H1DGHierarchicalFE`. `AbstractOneDimFE` (1D and time elements)
+  → `OneDimLagrangeFE`, `OneDimHierarchicalFE`, `OneDimOrthogonalFE`.
+  `FEFactory`.
 
 **Mesh, domain and DOF**
 - `AbstractMesh` → `FEMesh`: mesh, node/element/face/edge data and their
@@ -105,7 +110,7 @@ easifemBase (GlobalData, BaseType, *_Method, HDF5, toml-f, Sparsekit)
   └─ ExceptionHandler, CPUTime
       └─ AbstractFile → TxtFile / HDF5File → VTKFile / VtkHDF5File
           └─ Opt classes, EquationParser → UserFunction
-              └─ Polynomials → RefElement → AbstractFE → H1FE
+              └─ Polynomials → RefElement → AbstractFE → <Shape>H1*FE
               └─ AbstractMesh → FEMesh
                   └─ AbstractDomain → FEDomain, MeshSelection
                       └─ FEDOF (domain + mesh + FE), TimeFEDOF
@@ -149,8 +154,7 @@ it is one library target, so the build tool resolves the module order.
 - Legacy modules are still built (`Field`, `BoundaryCondition`, `Element`,
   `ElementFactory`, `Files`, `Plot`). Prefer the `Abstract*` hierarchies.
 - Some module folders hold many types: `AbstractMesh` (node/elem/face/edge
-  data, lists, trees), `RefElement` (all shapes), `H1FE` (one folder per
-  shape), `GmshAPI`.
+  data, lists, trees), `RefElement` (all shapes), `GmshAPI`.
 - Some full modules live under `src/submodules/` (`AbstractMeshUtility`,
   `BasisOptUtility`, `MatrixFieldUtility`, `GmshUtility`, `CapillaryFactory`).
 - Surprising inheritance: `NeumannBC_` extends `DirichletBC_`;
