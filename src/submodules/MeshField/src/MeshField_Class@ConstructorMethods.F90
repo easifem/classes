@@ -271,9 +271,9 @@ END PROCEDURE STTensorMeshFieldInitiate
 MODULE PROCEDURE ScalarMeshFieldInitiate4
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "ScalarMeshFieldInitiate4()"
+LOGICAL(LGT) :: isok
 #endif
 
-LOGICAL(LGT) :: isok
 INTEGER(I4B) :: returnType, argType, nns, varType, fieldType
 
 #ifdef DEBUG_VER
@@ -315,9 +315,9 @@ END PROCEDURE ScalarMeshFieldInitiate4
 MODULE PROCEDURE STScalarMeshFieldInitiate4
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "STScalarMeshFieldInitiate4()"
+LOGICAL(LGT) :: isok
 #endif
 
-LOGICAL(LGT) :: isok
 INTEGER(I4B) :: returnType, argType, nns, varType, fieldType
 
 #ifdef DEBUG_VER
@@ -342,13 +342,6 @@ IF (argType .EQ. TypeFieldOpt%constant) THEN
   varType = fieldType
 END IF
 
-#ifdef DEBUG_VER
-isok = PRESENT(nnt)
-CALL AssertError1(isok, myName, &
-   'NNT should be present when varType in &
-  &userFunction is Time or SpaceTime.')
-#endif
-
 CALL STScalarMeshFieldInitiate( &
   obj=obj, name=name, fieldType=fieldType, &
   varType=varType, engine=engine, &
@@ -367,8 +360,11 @@ END PROCEDURE STScalarMeshFieldInitiate4
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VectorMeshFieldInitiate4
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "VectorMeshFieldInitiate4()"
 LOGICAL(LGT) :: isok
+#endif
+
 INTEGER(I4B) :: returnType, argType, nns, varType, fieldType, numReturns
 
 #ifdef DEBUG_VER
@@ -415,8 +411,9 @@ END PROCEDURE VectorMeshFieldInitiate4
 MODULE PROCEDURE STVectorMeshFieldInitiate4
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "STVectorMeshFieldInitiate4()"
-#endif
 LOGICAL(LGT) :: isok
+#endif
+
 INTEGER(I4B) :: returnType, argType, nns, varType, fieldType, numReturns
 
 #ifdef DEBUG_VER
@@ -442,12 +439,6 @@ IF (argType .EQ. TypeFieldOpt%constant) THEN
   varType = fieldType
 END IF
 
-#ifdef DEBUG_VER
-isok = PRESENT(nnt)
-CALL AssertError1(isok, myName, &
-                  'nnt should be present when varType is Time or SpaceTime.')
-#endif
-
 CALL STVectorMeshFieldInitiate( &
   obj=obj, name=name, fieldType=fieldType, &
   varType=varType, engine=engine, &
@@ -468,11 +459,10 @@ END PROCEDURE STVectorMeshFieldInitiate4
 MODULE PROCEDURE TensorMeshFieldInitiate4
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "TensorMeshFieldInitiate4()"
+LOGICAL(LGT) :: isok
 #endif
 
-LOGICAL(LGT) :: isok
-INTEGER(I4B) :: returnType, argType, nns, varType, fieldType, &
-                numReturns, dims(2)
+INTEGER(I4B) :: returnType, argType, nns, varType, fieldType, dims(2)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -489,7 +479,6 @@ CALL AssertError1(isok, myName, 'Return type should be Matrix.')
 #endif
 
 argType = func%GetArgType()
-numReturns = func%GetNumReturns()
 dims = func%GetReturnShape()
 fieldType = TypeFieldOpt%normal
 varType = argType
@@ -516,10 +505,12 @@ END PROCEDURE TensorMeshFieldInitiate4
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE STTensorMeshFieldInitiate4
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "STTensorMeshFieldInitiate4()"
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: returnType, argType, nns, varType, fieldType, &
-                numReturns, dims(2)
+#endif
+
+INTEGER(I4B) :: returnType, argType, nns, varType, fieldType, dims(2)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -536,7 +527,6 @@ CALL AssertError1(isok, myName, 'returnType should be Matrix')
 #endif
 
 argType = func%GetArgType()
-numReturns = func%GetNumReturns()
 dims = func%GetReturnShape()
 fieldType = TypeFieldOpt%normal
 varType = argType
@@ -544,11 +534,6 @@ IF (argType .EQ. TypeFieldOpt%constant) THEN
   fieldType = argType
   varType = argType
 END IF
-
-#ifdef DEBUG_VER
-isok = PRESENT(nnt)
-CALL AssertError1(isok, myName, 'nnt should be present')
-#endif
 
 CALL STTensorMeshFieldInitiate( &
   obj=obj, name=name, fieldType=fieldType, &
