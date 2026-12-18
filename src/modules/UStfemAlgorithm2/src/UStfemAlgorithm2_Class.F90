@@ -17,12 +17,9 @@
 MODULE UStfemAlgorithm2_Class
 USE AbstractStfemAlgorithm2_Class, ONLY: AbstractStfemAlgorithm2_
 USE BaseType, ONLY: ElemShapeData_
-USE BaseType, ONLY: QuadraturePoint_
-USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
-USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 PRIVATE
 
