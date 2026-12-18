@@ -19,6 +19,8 @@
 ! summary: Input and output methods of AbstractInfinitesimalStrainModel_
 
 SUBMODULE(AbstractInfinitesimalStrainModel_Class) IOMethods
+USE AbstractSolidMechanicsModel_Class, ONLY: &
+  AbstractSolidMechanicsModelDisplay
 USE Display_Method, ONLY: Display
 IMPLICIT NONE
 
@@ -46,8 +48,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL Display(msg, unitNo=unitNo)
-CALL Display("name: "//obj%GetName(), unitNo=unitNo)
+! message, name and plane flags
+CALL AbstractSolidMechanicsModelDisplay(obj=obj, msg=msg, unitNo=unitNo)
 
 props = obj%GetDefaultProps()
 DO ii = 1, SIZE(props)

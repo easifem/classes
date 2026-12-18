@@ -309,13 +309,16 @@ END INTERFACE AbstractInfinitesimalStrainModelDeallocate
 ! date: 2026-11-23
 ! summary: Display the name, the parameters and the internal variables
 !
-! Prints `msg`, the name, every default parameter with its name, the
-! number of internal variables and whether the tangent is symmetric. Child
-! classes call `AbstractInfinitesimalStrainModelDisplay` and then print their
-! options.
+! First it calls `AbstractSolidMechanicsModelDisplay`, which prints
+! `msg`, the initiation flag, the name and the plane flags. Then it prints
+! every default parameter with its name, the number of internal variables
+! and whether the tangent is symmetric. Child classes call
+! `AbstractInfinitesimalStrainModelDisplay` and then print their options.
 !
 ! Changes:
 !   - 2026-12-18: `obj` is `INTENT(IN)` (#1245).
+!   - 2026-12-18: Prints the initiation and plane flags through
+!     `AbstractSolidMechanicsModelDisplay` (#1247).
 !
 ! Examples
 !

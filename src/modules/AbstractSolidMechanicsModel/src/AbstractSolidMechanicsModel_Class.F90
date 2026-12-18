@@ -37,6 +37,7 @@ PRIVATE
 PUBLIC :: AbstractSolidMechanicsModel_
 PUBLIC :: AbstractSolidMechanicsModelPointer_
 PUBLIC :: AbstractSolidMechanicsModelDeallocate
+PUBLIC :: AbstractSolidMechanicsModelDisplay
 
 !----------------------------------------------------------------------------
 !                                              AbstractSolidMechanicsModel_
@@ -145,14 +146,24 @@ END INTERFACE AbstractSolidMechanicsModelDeallocate
 ! date: 2021-08-27
 ! summary: Displays the content of the model
 !
-! This subroutine prints `msg`.
-! Then it prints the data of the parent material model.
-! Last, it prints the plane stress and plane strain flags.
+! This subroutine prints `msg`, the initiation flag, the name of the
+! model, and the plane stress and plane strain flags.
+!
+! A child that overrides `Display` calls it first through the generic
+! `AbstractSolidMechanicsModelDisplay`, then prints its own data.
+! `AbstractInfinitesimalStrainModel_` does so.
 !
 ! Changes:
 !   - 2026-12-18: `obj` is `INTENT(IN)` (#1245).
+!   - 2026-12-18: Public as `AbstractSolidMechanicsModelDisplay`, and
+!     called by the children; prints the name, not the `Display` of
+!     `AbstractMaterialModel_` with a wrong label (#1247).
+!
+! Examples
+!
+! - [test 1](|classes|AbstractSolidMechanicsModel/examples/Display_test_1.F90)
 
-INTERFACE
+INTERFACE AbstractSolidMechanicsModelDisplay
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(AbstractSolidMechanicsModel_), INTENT(IN) :: obj
     !! the model
@@ -161,7 +172,7 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
     !! unit number to print on, the code passes it on to `Display`
   END SUBROUTINE obj_Display
-END INTERFACE
+END INTERFACE AbstractSolidMechanicsModelDisplay
 
 !----------------------------------------------------------------------------
 !                                                GetElasticParam@GetMethods

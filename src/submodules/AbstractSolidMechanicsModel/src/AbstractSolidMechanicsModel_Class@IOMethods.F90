@@ -17,7 +17,6 @@
 
 SUBMODULE(AbstractSolidMechanicsModel_Class) IOMethods
 USE Display_Method, ONLY: Display
-USE AbstractMaterialModel_Class, ONLY: AbstractMaterialModelDisplay
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -42,11 +41,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 CALL Display(msg, unitNo=unitNo)
-CALL AbstractMaterialModelDisplay(obj=obj, &
-                                  msg="AbstractSolidMaterialModel: ", &
-                                  unitNo=unitNo)
-CALL Display(obj%isPStress, msg="isPStress: ", unitNo=unitNo)
-CALL Display(obj%isPStrain, msg="isPStrain: ", unitNo=unitNo)
+CALL Display(obj%isInitiated(), "isInit: ", unitNo=unitNo)
+CALL Display("name: "//obj%GetName(), unitNo=unitNo)
+CALL Display(obj%isPStress, "isPlaneStress: ", unitNo=unitNo)
+CALL Display(obj%isPStrain, "isPlaneStrain: ", unitNo=unitNo)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
