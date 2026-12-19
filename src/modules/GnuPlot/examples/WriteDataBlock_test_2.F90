@@ -12,7 +12,9 @@ USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE GnuPlot_Class, ONLY: GnuPlot_
+USE String_Class, ONLY: String
 USE Test_Method, ONLY: OK
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: fname = "gp_writedatablock2"
@@ -44,27 +46,30 @@ FUNCTION FindLine(text, start) RESULT(ans)
   CHARACTER(*), INTENT(IN) :: text
   INTEGER(I4B), INTENT(IN) :: start
   INTEGER(I4B) :: ans
-  CHARACTER(1024) :: line
-  CHARACTER(256) :: iomsg
-  INTEGER(I4B) :: unitno, ios, ii
-  LOGICAL(LGT) :: isok
+  TYPE(String), ALLOCATABLE :: lines(:)
+  INTEGER(I4B) :: ii
 
   ans = 0
-  ii = 0
-  OPEN (newunit=unitno, file=fname//".plt", status="OLD", &
-        action="READ", iostat=ios, iomsg=iomsg)
-  IF (ios .NE. 0) RETURN
-  readLines: DO
-    READ (unitno, "(A)", iostat=ios, iomsg=iomsg) line
-    IF (ios .NE. 0) EXIT readLines
-    ii = ii + 1
-    isok = ii .GT. start .AND. TRIM(ADJUSTL(line)) .EQ. TRIM(text)
-    IF (isok) THEN
+  CALL ReadAll(fname//".plt", lines)
+  lineLoop: DO ii = start + 1, SIZE(lines)
+    IF (TRIM(ADJUSTL(lines(ii)%chars())) .EQ. TRIM(text)) THEN
       ans = ii
-      EXIT readLines
+      EXIT lineLoop
     END IF
-  END DO readLines
-  CLOSE (unitno)
+  END DO lineLoop
 END FUNCTION FindLine
+
+!> Lines of the text file filepath
+SUBROUTINE ReadAll(filepath, lines)
+  CHARACTER(*), INTENT(IN) :: filepath
+  TYPE(String), ALLOCATABLE, INTENT(OUT) :: lines(:)
+  TYPE(TxtFile_) :: afile
+
+  CALL afile%Initiate(filename=filepath, status="OLD", action="READ")
+  CALL afile%OPEN()
+  CALL afile%READ(val=lines)
+  CALL afile%DEALLOCATE()
+  IF (.NOT. ALLOCATED(lines)) ALLOCATE (lines(0))
+END SUBROUTINE ReadAll
 
 END PROGRAM main

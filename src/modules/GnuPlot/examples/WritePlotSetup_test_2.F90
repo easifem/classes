@@ -16,7 +16,9 @@ USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE GnuPlot_Class, ONLY: GnuPlot_
+USE String_Class, ONLY: String
 USE Test_Method, ONLY: OK
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: fname = "gp_writeplotsetup2"
@@ -79,21 +81,27 @@ FUNCTION CountText(filepath, text) RESULT(ans)
   CHARACTER(*), INTENT(IN) :: filepath
   CHARACTER(*), INTENT(IN) :: text
   INTEGER(I4B) :: ans
-  CHARACTER(1024) :: line
-  INTEGER(I4B) :: unitno, ios
-  LOGICAL(LGT) :: isok
+  TYPE(String), ALLOCATABLE :: lines(:)
+  INTEGER(I4B) :: ii
 
   ans = 0
-  OPEN (NEWUNIT=unitno, FILE=filepath, STATUS="OLD", ACTION="READ", &
-        IOSTAT=ios)
-  IF (ios .NE. 0) RETURN
-  DO
-    READ (unitno, "(A)", IOSTAT=ios) line
-    IF (ios .NE. 0) EXIT
-    isok = INDEX(line, text) .GT. 0
-    IF (isok) ans = ans + 1
+  CALL ReadAll(filepath, lines)
+  DO ii = 1, SIZE(lines)
+    IF (INDEX(lines(ii)%chars(), text) .GT. 0) ans = ans + 1
   END DO
-  CLOSE (unitno)
 END FUNCTION CountText
+
+!> Lines of the text file filepath
+SUBROUTINE ReadAll(filepath, lines)
+  CHARACTER(*), INTENT(IN) :: filepath
+  TYPE(String), ALLOCATABLE, INTENT(OUT) :: lines(:)
+  TYPE(TxtFile_) :: afile
+
+  CALL afile%Initiate(filename=filepath, status="OLD", action="READ")
+  CALL afile%OPEN()
+  CALL afile%READ(val=lines)
+  CALL afile%DEALLOCATE()
+  IF (.NOT. ALLOCATED(lines)) ALLOCATE (lines(0))
+END SUBROUTINE ReadAll
 
 END PROGRAM main
