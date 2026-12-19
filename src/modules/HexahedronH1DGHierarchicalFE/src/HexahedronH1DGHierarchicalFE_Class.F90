@@ -62,7 +62,9 @@ PUBLIC :: HexahedronH1DGHierarchicalFEPointer
 ! To free it, call its `DEALLOCATE` binding, then the intrinsic
 ! `DEALLOCATE`.
 !
-! No test calls these bindings on an object of this type yet.
+! Examples
+!
+! - [test 1](|classes|HexahedronH1DGHierarchicalFE/examples/HexahedronH1DGHierarchicalFE_FixOrientOfNptrs_test_1.F90)
 !
 ! See also: [[HexahedronH1HierarchicalFE_]], [[AbstractFE_]]
 TYPE, EXTENDS(HexahedronH1HierarchicalFE_) :: HexahedronH1DGHierarchicalFE_
