@@ -26,7 +26,6 @@ SUBMODULE(RayleighDamping_Class) ConstructorMethods
 USE Display_Method, ONLY: ToString
 USE EngineOpt_Class, ONLY: engineopt => TypeEngineOpt
 USE ExceptionHandler_Class, ONLY: e
-USE FEVariable_Method, ONLY: FEVariableDeallocate => DEALLOCATE
 USE FieldOpt_Class, ONLY: TypeFieldOpt
 USE MeshField_Class, ONLY: InitiateQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
@@ -94,6 +93,7 @@ CALL ImportFrequency(obj=obj, node=node)
 ! alpha is nonzero if given, or from dampingRatio with f1 > 0
 obj%isDamped = ANY(obj%matSpec .GT. 0)
 obj%isAlpha = math%no
+
 mat_loop: DO ii = 1, nmat
   ispec = obj%matSpec(ii)
   IF (ispec .EQ. 0) CYCLE mat_loop
@@ -175,6 +175,7 @@ FUNCTION CountSolidSpecs(obj, keys) RESULT(ans)
   INTEGER(I4B) :: ii
 
   ans = 0
+
   key_loop: DO ii = 1, SIZE(keys)
     IF (.NOT. IsSolidKey(keys(ii)%key)) CYCLE key_loop
     IF (SolidIndex(obj, keys(ii)%key) .EQ. 0) THEN
@@ -394,13 +395,13 @@ END FUNCTION SolidIndex
 !                                                                   Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Initiate8
+MODULE PROCEDURE obj_EvaluateCoeff1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Initiate8()"
+CHARACTER(*), PARAMETER :: myName = "obj_EvaluateCoeff1()"
 #endif
 
 INTEGER(I4B) :: nelem
-INTEGER(I4B), ALLOCATABLE :: elemMat(:), ncol(:)
+INTEGER(I4B), ALLOCATABLE :: elemMat(:), ncol(:), blockShape(:, :)
 #ifdef DEBUG_VER
 LOGICAL(LGT) :: isok
 #endif
@@ -428,24 +429,34 @@ CALL ElementMaterial(obj=obj, mesh=mesh, medium=medium, ans=elemMat)
 CALL ElementColumns(obj=obj, quadField=quadField, elemMat=elemMat, &
                     ans=ncol)
 
-CALL InitiateField(obj=obj, mesh=mesh, ncol=ncol)
+! one vector field on the quadrature points: block [2, ncol(iel)] per
+! element, row 1 alpha, row 2 beta
+ALLOCATE (blockShape(2, nelem))
+blockShape(1, :) = 2
+blockShape(2, :) = ncol
+CALL obj%MeshField_%Initiate( &
+  name="rayleighCoeff", fieldType=TypeFieldOpt%normal, &
+  engine=engineopt%native_serial, defineOn=TypeFieldOpt%quadrature, &
+  varType=TypeFieldOpt%space, RANK=TypeFieldOpt%vector, &
+  elemShape=blockShape, mesh=mesh)
+
 CALL FillField(obj=obj, quadField=quadField, elemMat=elemMat, ncol=ncol)
 
-DEALLOCATE (elemMat, ncol)
+DEALLOCATE (elemMat, ncol, blockShape)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_Initiate8
+END PROCEDURE obj_EvaluateCoeff1
 
 !----------------------------------------------------------------------------
 !                                                                   Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Initiate9
+MODULE PROCEDURE obj_EvaluateCoeff2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Initiate9()"
+CHARACTER(*), PARAMETER :: myName = "obj_EvaluateCoeff2()"
 #endif
 
 CLASS(AbstractMesh_), POINTER :: mesh
@@ -467,7 +478,7 @@ IF (isVarying) THEN
                                 engine=engineopt%native_serial)
 END IF
 
-CALL obj%Initiate(mesh=mesh, medium=medium, quadField=quadField)
+CALL obj%EvaluateCoeff(mesh=mesh, medium=medium, quadField=quadField)
 
 IF (isVarying) CALL quadField%DEALLOCATE()
 NULLIFY (mesh)
@@ -476,7 +487,7 @@ NULLIFY (mesh)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_Initiate9
+END PROCEDURE obj_EvaluateCoeff2
 
 !----------------------------------------------------------------------------
 !                                                             ElementColumns
@@ -536,33 +547,6 @@ SUBROUTINE ElementMaterial(obj, mesh, medium, ans)
     IF (obj%matSpec(imat) .GT. 0) ans(iel) = imat
   END DO iel_loop
 END SUBROUTINE ElementMaterial
-
-!----------------------------------------------------------------------------
-!                                                              InitiateField
-!----------------------------------------------------------------------------
-
-!> One vector field on the quadrature points: block [2, ncol(iel)] per
-! element, row 1 alpha, row 2 beta
-
-SUBROUTINE InitiateField(obj, mesh, ncol)
-  CLASS(RayleighDamping_), INTENT(INOUT) :: obj
-  CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
-  INTEGER(I4B), INTENT(IN) :: ncol(:)
-
-  INTEGER(I4B), ALLOCATABLE :: blockShape(:, :)
-
-  ALLOCATE (blockShape(2, SIZE(ncol)))
-  blockShape(1, :) = 2
-  blockShape(2, :) = ncol
-
-  CALL obj%MeshField_%Initiate( &
-    name="rayleighCoeff", fieldType=TypeFieldOpt%normal, &
-    engine=engineopt%native_serial, defineOn=TypeFieldOpt%quadrature, &
-    varType=TypeFieldOpt%space, RANK=TypeFieldOpt%vector, &
-    elemShape=blockShape, mesh=mesh)
-
-  DEALLOCATE (blockShape)
-END SUBROUTINE InitiateField
 
 !----------------------------------------------------------------------------
 !                                                                  FillField
@@ -763,7 +747,8 @@ END PROCEDURE obj_Deallocate_Ptr_Vector
 
 !> alpha (ans(1, ip)) and beta (ans(2, ip)) of a spec at the points
 ! xij(1:3, ip). Form 1 converts the damping ratio with omega; form 2
-! evaluates alpha and beta. Missing functions give 0.
+! evaluates alpha and beta. Missing functions give 0. A function of
+! space takes (x, y, z, t), as in the BC classes; t is a dummy 0.
 
 SUBROUTINE EvalSpec(obj, ispec, xij, ans)
   CLASS(RayleighDamping_), INTENT(INOUT) :: obj
@@ -771,16 +756,19 @@ SUBROUTINE EvalSpec(obj, ispec, xij, ans)
   REAL(DFP), INTENT(IN) :: xij(:, :)
   REAL(DFP), INTENT(INOUT) :: ans(:, :)
 
-  INTEGER(I4B) :: np
-  REAL(DFP) :: wsum
+  INTEGER(I4B) :: np, nrow, tsize
+  REAL(DFP) :: wsum, xyzt(4, SIZE(xij, 2))
 
   np = SIZE(xij, 2)
+  nrow = MIN(SIZE(xij, 1), 3)
+  xyzt = math%zero
+  xyzt(1:nrow, 1:np) = xij(1:nrow, 1:np)
   ans(1:2, 1:np) = math%zero
 
   ! form 1: the damping ratio xi goes to row 2, then alpha and beta
   IF (obj%spec(ispec)%isRatio) THEN
-    CALL FuncValues(func=obj%spec(ispec)%ratio, xij=xij, &
-                    vals=ans(2, 1:np))
+    CALL obj%spec(ispec)%ratio%GetScalarValue_(val=ans(2, 1:np), &
+                                               tsize=tsize, args=xyzt)
     wsum = obj%omega(1) + obj%omega(2)
     ans(1, 1:np) = math%two * ans(2, 1:np) * obj%omega(1) * obj%omega(2) &
                    /wsum
@@ -788,49 +776,15 @@ SUBROUTINE EvalSpec(obj, ispec, xij, ans)
   END IF
 
   IF (obj%spec(ispec)%isAlpha) THEN
-    CALL FuncValues(func=obj%spec(ispec)%alpha, xij=xij, &
-                    vals=ans(1, 1:np))
+    CALL obj%spec(ispec)%alpha%GetScalarValue_(val=ans(1, 1:np), &
+                                               tsize=tsize, args=xyzt)
   END IF
 
   IF (obj%spec(ispec)%isBeta) THEN
-    CALL FuncValues(func=obj%spec(ispec)%beta, xij=xij, vals=ans(2, 1:np))
+    CALL obj%spec(ispec)%beta%GetScalarValue_(val=ans(2, 1:np), &
+                                              tsize=tsize, args=xyzt)
   END IF
 END SUBROUTINE EvalSpec
-
-!----------------------------------------------------------------------------
-!                                                                 FuncValues
-!----------------------------------------------------------------------------
-
-!> Values of a scalar function at the points xij(1:3, ip). A function of
-! space takes (x, y, z, t), as in the BC classes; t is a dummy 0.
-
-SUBROUTINE FuncValues(func, xij, vals)
-  TYPE(UserFunction_), INTENT(INOUT) :: func
-  REAL(DFP), INTENT(IN) :: xij(:, :)
-  REAL(DFP), INTENT(INOUT) :: vals(:)
-
-  TYPE(FEVariable_) :: fv
-  INTEGER(I4B) :: np, nrow
-  REAL(DFP), ALLOCATABLE :: xyzt(:, :)
-
-  np = SIZE(xij, 2)
-  IF (func%GetArgType() .EQ. TypeFieldOpt%space) THEN
-    nrow = MIN(SIZE(xij, 1), 3)
-    ALLOCATE (xyzt(4, np))
-    xyzt = 0.0_DFP
-    xyzt(1:nrow, 1:np) = xij(1:nrow, 1:np)
-    CALL func%Get(fevar=fv, xij=xyzt)
-    DEALLOCATE (xyzt)
-  ELSE
-    CALL func%Get(fevar=fv, xij=xij)
-  END IF
-  IF (fv%varType .EQ. TypeFieldOpt%constant) THEN
-    vals(1:np) = fv%val(1)
-  ELSE
-    vals(1:np) = fv%val(1:np)
-  END IF
-  CALL FEVariableDeallocate(fv)
-END SUBROUTINE FuncValues
 
 !----------------------------------------------------------------------------
 !                                                              Include error

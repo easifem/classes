@@ -22,6 +22,7 @@
 SUBMODULE(RayleighDamping_Class) GetMethods
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
 USE ExceptionHandler_Class, ONLY: e
+USE FEVariable_Method, ONLY: FEVariableInitiate => Initiate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -44,7 +45,7 @@ INTEGER(I4B) :: nrow
 
 #ifdef DEBUG_VER
 CALL AssertError1(obj%IsInitiated(), myName, &
-                  "call Initiate or IMPORT first.")
+                  "call EvaluateCoeff or IMPORT first.")
 CALL AssertError3(SIZE(alpha), SIZE(beta), myName, &
                   "a=SIZE(alpha), b=SIZE(beta)")
 #endif
@@ -53,6 +54,7 @@ CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, ans=ab, &
                           nrow=nrow, ncol=tsize)
 alpha(1:tsize) = ab(1, 1:tsize)
 beta(1:tsize) = ab(2, 1:tsize)
+
 END PROCEDURE obj_GetCoeff_1
 
 !----------------------------------------------------------------------------
@@ -65,11 +67,11 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetCoeff_2()"
 #endif
 
 REAL(DFP) :: ab(2, MAX(alpha%capacity, 1))
-INTEGER(I4B) :: nrow, ncol
+INTEGER(I4B) :: nrow, ncol, varType
 
 #ifdef DEBUG_VER
 CALL AssertError1(obj%IsInitiated(), myName, &
-                  "call Initiate or IMPORT first.")
+                  "call EvaluateCoeff or IMPORT first.")
 CALL CheckFEVariable(fevar=alpha, rank=fevaropt%scalar, myName=myName)
 CALL CheckFEVariable(fevar=beta, rank=fevaropt%scalar, myName=myName)
 CALL AssertError2(alpha%capacity, beta%capacity, myName, &
@@ -78,8 +80,22 @@ CALL AssertError2(alpha%capacity, beta%capacity, myName, &
 
 CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, ans=ab, &
                           nrow=nrow, ncol=ncol)
-CALL SetScalar(fevar=alpha, vals=ab(1, 1:ncol))
-CALL SetScalar(fevar=beta, vals=ab(2, 1:ncol))
+
+! an element without damping gives one value 0
+IF (ncol .EQ. 0) THEN
+  ab(1:2, 1) = math%zero
+  ncol = 1
+END IF
+varType = MERGE(fevaropt%space, fevaropt%constant, ncol .GT. 1)
+
+! Initiate keeps the allocation of val when its capacity is enough
+CALL FEVariableInitiate(obj=alpha, s=[ncol], &
+                        defineon=fevaropt%quadrature, vartype=varType, &
+                        rank=fevaropt%scalar, len=ncol, val=ab(1, 1:ncol))
+CALL FEVariableInitiate(obj=beta, s=[ncol], defineon=fevaropt%quadrature, &
+                        vartype=varType, rank=fevaropt%scalar, len=ncol, &
+                        val=ab(2, 1:ncol))
+
 END PROCEDURE obj_GetCoeff_2
 
 !----------------------------------------------------------------------------
@@ -91,57 +107,33 @@ MODULE PROCEDURE obj_GetCoeff_3
 CHARACTER(*), PARAMETER :: myName = "obj_GetCoeff_3()"
 #endif
 
-REAL(DFP) :: ab(2, MAX(fevar%capacity / 2, 1))
-INTEGER(I4B) :: nrow, ncol, ip
+INTEGER(I4B) :: ncol
 
 #ifdef DEBUG_VER
 CALL AssertError1(obj%IsInitiated(), myName, &
-                  "call Initiate or IMPORT first.")
+                  "call EvaluateCoeff or IMPORT first.")
 CALL CheckFEVariable(fevar=fevar, rank=fevaropt%vector, myName=myName)
+CALL AssertError3(2, fevar%capacity, myName, "a=2, b=fevar%capacity")
 #endif
 
-CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, ans=ab, &
-                          nrow=nrow, ncol=ncol)
+! the block [2, ncol] in column major order is the layout of a vector
+! variable; Get_ copies it with its values, len and s
+CALL obj%Get_(globalElement=iel, fevar=fevar, islocal=math%yes)
+ncol = fevar%len / 2
 
-fevar%val(1:2) = math%zero
-fevar%s(1) = 2
-IF (ncol .LE. 1) THEN
-  fevar%varType = fevaropt%constant
-  fevar%tshape = 1
-  fevar%len = 2
-ELSE
+IF (ncol .GT. 1) THEN
   fevar%varType = fevaropt%space
   fevar%tshape = 2
-  fevar%s(2) = ncol
-  fevar%len = 2 * ncol
-END IF
-! component i at point ip sits at val(i + 2 * (ip - 1))
-DO ip = 1, ncol
-  fevar%val(2 * ip - 1:2 * ip) = ab(1:2, ip)
-END DO
-END PROCEDURE obj_GetCoeff_3
-
-!----------------------------------------------------------------------------
-!                                                                  SetScalar
-!----------------------------------------------------------------------------
-
-!> Values of a scalar quadrature variable: constant 0 for no values,
-! constant for one value, space for more
-
-SUBROUTINE SetScalar(fevar, vals)
-  TYPE(FEVariable_), INTENT(INOUT) :: fevar
-  REAL(DFP), INTENT(IN) :: vals(:)
-
-  INTEGER(I4B) :: n
-
-  n = SIZE(vals)
+ELSE
+  ! one column, or an element without damping ([0, 0])
+  IF (ncol .EQ. 0) fevar%val(1:2) = math%zero
+  fevar%varType = fevaropt%constant
   fevar%tshape = 1
-  fevar%varType = MERGE(fevaropt%space, fevaropt%constant, n .GT. 1)
-  fevar%len = MAX(n, 1)
-  fevar%s(1) = fevar%len
-  fevar%val(1) = math%zero
-  IF (n .GT. 0) fevar%val(1:n) = vals
-END SUBROUTINE SetScalar
+  fevar%s(1) = 2
+  fevar%len = 2
+END IF
+
+END PROCEDURE obj_GetCoeff_3
 
 !----------------------------------------------------------------------------
 !                                                            CheckFEVariable
@@ -191,10 +183,12 @@ INTEGER(I4B) :: imat
 
 ans = math%no
 IF (.NOT. ALLOCATED(obj%matSpec)) RETURN
+
 mat_loop: DO imat = 1, SIZE(obj%matSpec)
   IF (obj%matSpec(imat) .EQ. 0) CYCLE mat_loop
   ans = ans .OR. obj%spec(obj%matSpec(imat))%isVarying
 END DO mat_loop
+
 END PROCEDURE obj_IsVarying
 
 !----------------------------------------------------------------------------

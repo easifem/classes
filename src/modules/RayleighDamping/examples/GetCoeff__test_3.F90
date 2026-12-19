@@ -50,7 +50,7 @@ CALL FEVariableInitiate(obj=fevar, s=[2, nmax], &
                         len=2 * nmax)
 
 CALL ReadTable("constant", obj)
-CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
+CALL obj%EvaluateCoeff(mesh=mesh, medium=1, quadField=quadField)
 CALL obj%GetCoeff_(iel=2, fevar=fevar)
 isok = fevar%varType .EQ. fevaropt%constant .AND. fevar%len .EQ. 2 .AND. &
        fevar%tshape .EQ. 1 .AND. fevar%s(1) .EQ. 2 .AND. &
@@ -59,7 +59,7 @@ isok = fevar%varType .EQ. fevaropt%constant .AND. fevar%len .EQ. 2 .AND. &
 CALL OK(isok, "constant: solid2 [0, 0.01], shape [2]")
 
 CALL ReadTable("space", obj)
-CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
+CALL obj%EvaluateCoeff(mesh=mesh, medium=1, quadField=quadField)
 isok = .TRUE.
 iel_loop: DO iel = 1, SIZE(nips)
   CALL obj%GetCoeff_(iel=iel, fevar=fevar)

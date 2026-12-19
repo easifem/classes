@@ -43,7 +43,7 @@ LOGICAL(LGT) :: isok, isSame
 
 CALL Setup()
 CALL ReadTable("space", obj)
-CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
+CALL obj%EvaluateCoeff(mesh=mesh, medium=1, quadField=quadField)
 
 isok = .TRUE.
 isSame = .TRUE.
