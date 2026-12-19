@@ -10,9 +10,6 @@
 ! First the object reads very_small_quad4_mesh.h5 (the unit square, 2D).
 ! Then it reads small_hexa8_mesh.h5 (the unit cube, 3D). In the cube,
 ! the node nearest to (0, 0, 0.9) is node 5 at (0, 0, 1).
-!
-! Expected to fail: Deallocate does not free the kdtree, so
-! GetNearestNode searches the tree of the old mesh.
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt

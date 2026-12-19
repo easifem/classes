@@ -821,10 +821,11 @@ END INTERFACE
 ! Frees all data of the mesh and resets its counters to zero.
 ! Afterwards `IsEmpty` is true and `IsInit` is false.
 !
-! @note
-! This routine does not free the kdtree. Call [[obj_DeallocateKdtree]]
-! for that.
-! @endnote
+! The routine also frees the kdtree, see [[obj_DeallocateKdtree]].
+!
+! Changes:
+!   - 2026-12-19: The routine frees the kdtree. Before, a mesh read into the
+!     same object was searched with the tree of the old mesh.
 !
 ! Examples
 !
@@ -961,6 +962,19 @@ END INTERFACE
 ! Use [[obj_Initiate]] for that.
 ! @endnote
 !
+! The file stores the node coordinates in any order. Its dataset
+! `local_nptrs` gives the column of each global node.
+!
+! Changes:
+!   - 2026-12-19: The coordinates follow `local_nptrs`. Before, the nodes
+!     got wrong coordinates if the file did not list them as 1, 2, 3, ...
+!     If `dim` is absent, the routine also counts the element topologies.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/Import_test_1.F90)
+! - [test 2](|classes|AbstractMesh/examples/Import_test_2.F90)
+!
 ! See also: [[obj_Initiate]]
 
 INTERFACE AbstractMeshImport
@@ -1004,6 +1018,13 @@ END INTERFACE AbstractMeshImport
 ! `GetNodeCoord` is a generic method. Other forms return the coordinates
 ! of all nodes. They also return the coordinates of the nodes of an
 ! element or of a list of nodes.
+!
+! Changes:
+!   - 2026-12-19: The coordinates follow the dataset `local_nptrs`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/Import_test_1.F90)
 !
 ! See also: [[obj_GetNodeCoord2]], [[obj_GetNodeCoord3]],
 !   [[obj_GetNodeCoord4]], [[obj_GetNodeCoord5]]
@@ -5840,6 +5861,14 @@ END INTERFACE
 ! A face shared by two elements gets the same global face number in both.
 !
 ! The method does nothing for other meshes.
+!
+! Changes:
+!   - 2026-12-19: Elements with triangle and quadrangle faces share their
+!     triangle faces. Before, such a face could get two numbers.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/InitiateFaceConnectivity_test_1.F90)
 !
 ! See also: [[obj_GetGlobalFaceNumber]], [[obj_GetTotalFaces]],
 !   [[obj_isFaceConnectivity]]

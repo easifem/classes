@@ -501,6 +501,17 @@ END INTERFACE
 ! with read access. Debug builds check both conditions.
 ! @endnote
 !
+! The columns of the node coordinates follow the global node numbers.
+! The dataset `local_nptrs` of the file gives the column of each node.
+!
+! Changes:
+!   - 2026-12-19: The coordinates follow `local_nptrs`. Before, the nodes
+!     got wrong coordinates if the file did not list them as 1, 2, 3, ...
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/Import_test_1.F90)
+!
 ! See also: [[obj_Initiate]], [[FEDomain_:Import]]
 
 INTERFACE AbstractDomainImport

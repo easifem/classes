@@ -152,6 +152,7 @@ SUBROUTINE AbstractDomainImportMetaData(obj, hdf5, group)
   ! nodeCoord
   CALL HDF5ReadMatrix(hdf5=hdf5, check=math%yes, group=group, &
                       VALUE=obj%nodeCoord, fieldname="nodeCoord")
+  CALL SortNodeCoord(obj=obj, hdf5=hdf5, group=group)
 
   ! is node number sparse
   isok = (obj%maxNptrs - obj%minNptrs) .EQ. (obj%tNodes - 1)
@@ -201,6 +202,57 @@ SUBROUTINE AbstractDomainImportMetaData(obj, hdf5, group)
                           '[END] ')
 #endif
 END SUBROUTINE AbstractDomainImportMetaData
+
+!----------------------------------------------------------------------------
+!                                                              SortNodeCoord
+!----------------------------------------------------------------------------
+
+! Put the columns of nodeCoord in the order of the global node numbers.
+!
+! The columns in the file follow the order of the nodes in the mesh file.
+! local_nptrs gives the column of each global node, and zero for numbers
+! that are not in use. If it is absent, the columns are kept.
+
+SUBROUTINE SortNodeCoord(obj, hdf5, group)
+  CLASS(AbstractDomain_), INTENT(INOUT) :: obj
+  TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+  CHARACTER(*), INTENT(IN) :: group
+
+  ! Internal variables
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "SortNodeCoord()"
+#endif
+  INTEGER(I4B), ALLOCATABLE :: nodeCol(:)
+  INTEGER(I4B) :: ii, jj, nrow
+  REAL(DFP), ALLOCATABLE :: xij(:, :)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  CALL HDF5ReadVector(hdf5=hdf5, check=math%no, group=group, &
+                      VALUE=nodeCol, fieldname="local_nptrs")
+
+  IF (ALLOCATED(nodeCol)) THEN
+    nrow = SIZE(obj%nodeCoord, 1)
+    CALL MOVE_ALLOC(from=obj%nodeCoord, to=xij)
+    ALLOCATE (obj%nodeCoord(nrow, SIZE(xij, 2)))
+
+    jj = 0
+    DO ii = 1, SIZE(nodeCol)
+      IF (nodeCol(ii) .NE. 0) THEN
+        jj = jj + 1
+        obj%nodeCoord(1:nrow, jj) = xij(1:nrow, nodeCol(ii))
+      END IF
+    END DO
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE SortNodeCoord
 
 !----------------------------------------------------------------------------
 !                                                               Include error

@@ -614,12 +614,11 @@ END FUNCTION Elemdata_Pointer
 ! date: 2026-12-13
 ! summary: Compares the global numbers of two elements
 !
-! Returns `.TRUE.` if `obj%globalElemNum` is greater than
+! Returns `.TRUE.` if `obj%globalElemNum` is less than
 ! `obj2%globalElemNum`.
 !
-! @warning
-! Despite its name, the result is "greater than", not "less than".
-! @endwarning
+! Changes:
+!   - 2026-12-19: The result is "less than". It was "greater than" before.
 !
 ! Examples
 !
@@ -633,8 +632,8 @@ FUNCTION Elemdata_lt(obj, obj2) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj2
   !! second element
   LOGICAL(LGT) :: ans
-  !! `.TRUE.` if `obj` has the larger global element number
-  ans = obj%globalElemNum .GT. obj2%globalElemNum
+  !! `.TRUE.` if `obj` has the smaller global element number
+  ans = obj%globalElemNum .LT. obj2%globalElemNum
 END FUNCTION Elemdata_lt
 
 !----------------------------------------------------------------------------

@@ -256,6 +256,9 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
       face0(1:aint) = &
         obj%elementData(iel)%ptr%globalNodes(localFaces(1:aint, iface))
 
+      ! the key of a triangle face has only three nodes
+      sorted_face(4) = 0
+
       isok = IsQuadrangle(faceElemType(iface))
       IF (isok) THEN
         CALL FaceShapeMetaData_Quadrangle(face=face0(1:aint), &
