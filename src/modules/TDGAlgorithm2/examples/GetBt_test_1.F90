@@ -14,6 +14,7 @@ PROGRAM main
 USE BaseType, ONLY: ElemShapeData_
 USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: QuadraturePoint_
+USE Display_Method, ONLY: ToString
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
@@ -31,7 +32,6 @@ TYPE(OneDimLagrangeFE_) :: fe
 TYPE(ElemShapeData_) :: elemsd, facetElemsd
 TYPE(QuadraturePoint_) :: quad
 INTEGER(I4B) :: order, ia
-CHARACTER(32) :: label
 
 CALL e%SetQuietMode(math%yes)
 
@@ -40,9 +40,8 @@ DO order = 1, 3
   DO ia = 1, SIZE(alphas)
     CALL obj%Initiate(elemsd=elemsd, facetElemsd=facetElemsd, fe=fe, &
                       alpha=alphas(ia))
-    WRITE (label, "(A, I1, A, F3.1)") "order ", order, ", alpha ", &
-      alphas(ia)
-    CALL Check(TRIM(label))
+    CALL Check("order "//ToString(order)//", alpha "// &
+               ToString(alphas(ia)))
   END DO
 END DO
 
