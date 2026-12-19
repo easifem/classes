@@ -549,6 +549,189 @@ END DO
 END PROCEDURE obj_SetElementValue
 
 !----------------------------------------------------------------------------
+!                                                                        Set
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Set8
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Set8()"
+#endif
+
+INTEGER(I4B) :: iel, imat, nmat, nprop, nrow, ncol, maxcol, nargs
+LOGICAL(LGT), ALLOCATABLE :: isDone(:)
+INTEGER(I4B), ALLOCATABLE :: nptrs(:)
+REAL(DFP), ALLOCATABLE :: vals(:, :), cval(:, :), args(:, :)
+TYPE(UserFunctionPointer_), ALLOCATABLE :: func(:, :)
+CLASS(AbstractMesh_), POINTER :: mesh
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+CALL CheckPropNames(material=material, propNames=propNames, &
+                    myName=myName)
+#endif
+
+mesh => obj%mesh
+nmat = SIZE(material)
+nprop = SIZE(propNames)
+ALLOCATE (func(nprop, nmat))
+CALL GetPropFunctions(material=material, propNames=propNames, &
+                      func=func, nargs=nargs)
+
+maxcol = mesh%GetMaxNNE()
+IF (PRESENT(quadField)) maxcol = MAX(maxcol, quadField%GetMaxNNE())
+ALLOCATE (vals(nprop, maxcol), cval(nprop, nmat), args(nargs, maxcol), &
+          nptrs(mesh%GetMaxNNE()), isDone(nmat))
+isDone = math%no
+
+iel_loop: DO iel = 1, mesh%GetTotalElements()
+  IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=math%yes)) THEN
+    CYCLE iel_loop
+  END IF
+  imat = mesh%GetMaterial(medium=medium, globalElement=iel, &
+                          islocal=math%yes)
+  IF (imat .LT. 1 .OR. imat .GT. nmat) CYCLE iel_loop
+
+  CALL ElementBlockShape(obj, ElementIndex(obj, iel, math%yes), nrow, &
+                         ncol)
+#ifdef DEBUG_VER
+  CALL AssertError2(nrow, nprop, myName, &
+                    "a=rows of the block, b=SIZE(propNames)")
+#endif
+  IF (ncol .EQ. 0) CYCLE iel_loop
+
+  IF (ncol .EQ. 1) THEN
+    ! constant on the element: once per material, at the origin
+    IF (.NOT. isDone(imat)) THEN
+      args(:, 1) = math%zero
+      CALL EvalProps(func=func(:, imat), args=args(:, 1:1), &
+                     vals=cval(:, imat:imat))
+      isDone(imat) = math%yes
+    END IF
+    vals(1:nprop, 1) = cval(1:nprop, imat)
+  ELSE
+    CALL PointArgs(obj=obj, mesh=mesh, iel=iel, ncol=ncol, nptrs=nptrs, &
+                   args=args, quadField=quadField)
+    CALL EvalProps(func=func(:, imat), args=args(:, 1:ncol), &
+                   vals=vals(:, 1:ncol))
+  END IF
+
+  CALL obj%SetElementValue(globalElement=iel, islocal=math%yes, &
+                           val=vals(1:nprop, 1:ncol))
+END DO iel_loop
+
+CALL NullifyFunctions(func)
+DEALLOCATE (func, vals, cval, args, nptrs, isDone)
+mesh => NULL()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Set8
+
+!----------------------------------------------------------------------------
+!                                                           GetPropFunctions
+!----------------------------------------------------------------------------
+
+!> The function of every property of every material, and the number of
+! arguments for the evaluation: at least 3 (x, y, z), more if a function
+! takes more (t = 0)
+
+SUBROUTINE GetPropFunctions(material, propNames, func, nargs)
+  CLASS(AbstractMaterialPointer_), INTENT(INOUT) :: material(:)
+  TYPE(String), INTENT(IN) :: propNames(:)
+  TYPE(UserFunctionPointer_), INTENT(INOUT) :: func(:, :)
+  INTEGER(I4B), INTENT(OUT) :: nargs
+
+  INTEGER(I4B) :: imat, kk
+
+  nargs = math%three_i
+  mat_loop: DO imat = 1, SIZE(material)
+    prop_loop: DO kk = 1, SIZE(propNames)
+      func(kk, imat)%ptr => &
+        material(imat)%ptr%GetMaterialPointer(propNames(kk)%chars())
+      nargs = MAX(nargs, func(kk, imat)%ptr%GetNumArgs())
+    END DO prop_loop
+  END DO mat_loop
+END SUBROUTINE GetPropFunctions
+
+!----------------------------------------------------------------------------
+!                                                                  PointArgs
+!----------------------------------------------------------------------------
+
+!> Arguments of the functions at the points of an element: the nodes
+! (nodal field) or the quadrature points (quadrature field); rows 1-3
+! (x, y, z), the other rows 0
+
+SUBROUTINE PointArgs(obj, mesh, iel, ncol, nptrs, args, quadField)
+  CLASS(AbstractMeshField_), INTENT(IN) :: obj
+  CLASS(AbstractMesh_), INTENT(IN) :: mesh
+  INTEGER(I4B), INTENT(IN) :: iel
+  INTEGER(I4B), INTENT(IN) :: ncol
+  INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
+  REAL(DFP), INTENT(INOUT) :: args(:, :)
+  CLASS(AbstractMeshField_), OPTIONAL, INTENT(IN) :: quadField
+
+  INTEGER(I4B) :: tsize, nrow, mcol
+
+  args(:, 1:ncol) = math%zero
+  IF (obj%defineOn .EQ. typefield%quadrature) THEN
+    CALL quadField%GetSpaceVectorField_(globalElement=iel, &
+                                        ans=args(1:math%three_i, :), &
+                                        nrow=nrow, ncol=mcol, &
+                                        islocal=math%yes)
+  ELSE
+    ! GetNodeCoord writes 3 coordinates per node, also in 2D
+    CALL mesh%GetConnectivity_(globalElement=iel, islocal=math%yes, &
+                               ans=nptrs, tsize=tsize)
+    CALL mesh%GetNodeCoord(nodeCoord=args(1:math%three_i, 1:tsize), &
+                           nrow=nrow, ncol=mcol, globalNode=nptrs(1:tsize), &
+                           islocal=math%no)
+  END IF
+END SUBROUTINE PointArgs
+
+!----------------------------------------------------------------------------
+!                                                                  EvalProps
+!----------------------------------------------------------------------------
+
+!> vals(kk, ip): property kk at the point with the arguments args(:, ip)
+
+SUBROUTINE EvalProps(func, args, vals)
+  TYPE(UserFunctionPointer_), INTENT(INOUT) :: func(:)
+  REAL(DFP), INTENT(IN) :: args(:, :)
+  REAL(DFP), INTENT(INOUT) :: vals(:, :)
+
+  INTEGER(I4B) :: kk, tsize
+
+  prop_loop: DO kk = 1, SIZE(func)
+    CALL func(kk)%ptr%GetScalarValue_(val=vals(kk, :), tsize=tsize, &
+                                      args=args)
+  END DO prop_loop
+END SUBROUTINE EvalProps
+
+!----------------------------------------------------------------------------
+!                                                           NullifyFunctions
+!----------------------------------------------------------------------------
+
+!> Nullify the function pointers (the materials own the functions)
+
+SUBROUTINE NullifyFunctions(func)
+  TYPE(UserFunctionPointer_), INTENT(INOUT) :: func(:, :)
+
+  INTEGER(I4B) :: imat, kk
+
+  mat_loop: DO imat = 1, SIZE(func, 2)
+    prop_loop: DO kk = 1, SIZE(func, 1)
+      func(kk, imat)%ptr => NULL()
+    END DO prop_loop
+  END DO mat_loop
+END SUBROUTINE NullifyFunctions
+
+!----------------------------------------------------------------------------
 !                                                             Include Errors
 !----------------------------------------------------------------------------
 
@@ -556,5 +739,6 @@ END PROCEDURE obj_SetElementValue
 #include "./include/GetTotalRow.F90"
 #include "./include/ElementIndex.F90"
 #include "./include/ElementBlockShape.F90"
+#include "./include/CheckPropNames.F90"
 
 END SUBMODULE SetMethods
