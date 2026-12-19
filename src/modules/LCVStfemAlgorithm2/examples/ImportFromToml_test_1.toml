@@ -1,0 +1,10 @@
+# Input file for ImportFromToml_test_1 (LCVStfemAlgorithm2_).
+
+[lcv]
+scalingOpt = "K"
+alpha = 0.25
+
+[default]
+
+[wrong]
+alpha = 2.0

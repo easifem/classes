@@ -18,6 +18,7 @@
 
 SUBMODULE(StfemAlgorithm2FactoryUtility) Methods
 USE ExceptionHandler_Class, ONLY: e
+USE LCVStfemAlgorithm2_Class, ONLY: LCVStfemAlgorithm2_
 USE String_Class, ONLY: String
 USE StringUtility, ONLY: UpperCase
 USE TomlUtility, ONLY: GetValue
@@ -101,11 +102,13 @@ CASE ("UST")
   ALLOCATE (UStfemAlgorithm2_ :: ans)
 CASE ("VST")
   ALLOCATE (VStfemAlgorithm2_ :: ans)
+CASE ("LCV")
+  ALLOCATE (LCVStfemAlgorithm2_ :: ans)
 CASE DEFAULT
 #ifdef DEBUG_VER
   CALL e%RaiseError(modName//'::'//myName//' - '// &
                     '[CONFIG ERROR] :: unknown name "'//name// &
-                    '", it should start with "UST" or "VST"')
+                    '", it should start with "UST", "VST" or "LCV"')
 #endif
 END SELECT
 
