@@ -15,6 +15,7 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE VStfemAlgorithm2_Class
+USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
 USE AbstractStfemAlgorithm2_Class, ONLY: AbstractStfemAlgorithm2_
 USE BaseType, ONLY: ElemShapeData_
 USE ExceptionHandler_Class, ONLY: e
@@ -64,11 +65,12 @@ END TYPE VStfemAlgorithm2_
 !
 ! This routine sets up `obj` for one time element.
 !
-! 1. It marks `obj` as initiated.
-! 2. It sets `nrow` and `ncol` to the number of time nodes, `elemsd%nns`.
-! 3. It allocates the data of `obj`.
-! 4. It computes the coefficients for the chosen scaling.
-! 5. It sets the zero flags of the coefficients.
+! 1. It calls [[AbstractStfemAlgorithm2_:Initiate]] of the parent. The
+!    parent stores `scalingOpt` and `dt`, sets `nrow` and `ncol` to the
+!    number of time nodes `elemsd%nns`, allocates the data and computes
+!    `kt`, `mt` and their inverses. It marks `obj` as initiated.
+! 2. It computes the coefficients for the chosen scaling.
+! 3. It sets the zero flags of the coefficients.
 !
 ! The scaling multiplies the equation from the left by a matrix. The
 ! option `scalingOpt` selects it. The matrix is stored in `forceCoeff`,
@@ -100,8 +102,14 @@ END TYPE VStfemAlgorithm2_
 ! - `initialGuess = [0, 1, 0, ...]`: every nodal velocity starts at
 !   `vn`.
 !
+! `fe` and `alpha` are not used. They are in the interface because the
+! parent has them.
+!
 ! Changes:
 !
+!   - 2026-12-19: Calls the `Initiate` of the parent for `kt`, `mt`,
+!     their inverses and the check of `scalingOpt`. It stores `dt`. New
+!     optional arguments `fe` and `alpha`, not used (#1771).
 !   - 2026-12-17: the scaling `"K"` also scales `forceCoeff` with
 !     `kt^{-1} mt kt^{-1}`; before, it used `kt^{-1}`
 !   - 2026-12-18: In debug builds, an unknown `scalingOpt` is an error
@@ -119,13 +127,18 @@ END TYPE VStfemAlgorithm2_
 !   unknown `scalingOpt`
 
 INTERFACE
-  MODULE SUBROUTINE obj_Initiate(obj, elemsd, facetElemsd, scalingOpt)
+  MODULE SUBROUTINE obj_Initiate(obj, elemsd, facetElemsd, scalingOpt, &
+                                 fe, alpha)
     CLASS(VStfemAlgorithm2_), INTENT(INOUT) :: obj
     !! the algorithm to initiate
     TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
     !! shape data of the time element and of its facets
     CHARACTER(1), OPTIONAL, INTENT(IN) :: scalingOpt
     !! scaling option, "M", "K" or "I"; default is the current value
+    CLASS(AbstractOneDimFE_), OPTIONAL, INTENT(INOUT) :: fe
+    !! time element, not used
+    REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
+    !! method parameter, not used
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
