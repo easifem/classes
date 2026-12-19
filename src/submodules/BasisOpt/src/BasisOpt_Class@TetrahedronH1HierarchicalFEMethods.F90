@@ -20,6 +20,8 @@ USE Display_Method, ONLY: ToString
 USE ElemshapeData_Method, ONLY: Elemsd_Allocate => ALLOCATE
 USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
 USE ElemshapeData_Method, ONLY: Elemsd_SetNormal => SetNormal
+USE LineInterpolationUtility, ONLY: HeirarchicalBasis_Line_
+USE LineInterpolationUtility, ONLY: HeirarchicalBasisGradient_Line_
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
@@ -295,6 +297,93 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE TetrahedronH1HieFE_GetGlobalFacetElemShapeData
+
+!----------------------------------------------------------------------------
+!                                     TetrahedronH1HieFE_GetEdgeElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE TetrahedronH1HieFE_GetEdgeElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = &
+                           "TetrahedronH1HieFE_GetEdgeElemShapeData()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: order, tdof, nips, nsd, ii, jj, indx(3)
+REAL(DFP) :: xi1, side, t, js
+CHARACTER(6) :: refLine
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = (localEdgeNumber .GE. 1) .AND. (localEdgeNumber .LE. 6)
+CALL AssertError1(isok, myName, &
+                  "localEdgeNumber should be from 1 to 6, but it is "// &
+                  ToString(localEdgeNumber))
+#endif
+
+order = obj%edgeOrder(localEdgeNumber)
+
+#ifdef DEBUG_VER
+isok = order .GE. 1
+CALL AssertError1(isok, myName, &
+                  "The order should be at least 1, but it is "// &
+                  ToString(order))
+#endif
+
+CALL obj%quadOpt%Line_GetQuadraturePoints(quad=quad)
+
+nips = GetTotalQuadraturePoints(obj=quad)
+tdof = order + 1
+nsd = obj%nsd
+
+CALL Elemsd_Allocate(obj=elemsd, nsd=nsd, xidim=1_I4B, nns=tdof, nips=nips)
+CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
+
+! The quadrature points lie on the first edge of the reference cell,
+! which runs along the first coordinate.
+refLine = "BIUNIT"
+IF (obj%refelemDomain .EQ. "U") refLine = "UNIT"
+xi1 = obj%refelemCoord(1, 1)
+side = obj%refelemCoord(1, 2) - xi1
+
+CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
+
+CALL HeirarchicalBasis_Line_( &
+  order=order, xij=quad%points(1:1, 1:nips), refLine=refLine, &
+  orient=obj%edgeOrient(localEdgeNumber), ans=obj%temp(:, :, 1), &
+  nrow=indx(1), ncol=indx(2))
+
+DO CONCURRENT(ii=1:tdof, jj=1:nips)
+  elemsd%N(ii, jj) = obj%temp(jj, ii, 1)
+END DO
+
+CALL HeirarchicalBasisGradient_Line_( &
+  order=order, xij=quad%points(1:1, 1:nips), refLine=refLine, &
+  orient=obj%edgeOrient(localEdgeNumber), ans=obj%temp, &
+  dim1=indx(1), dim2=indx(2), dim3=indx(3))
+
+DO CONCURRENT(ii=1:tdof, jj=1:nips)
+  elemsd%dNdXi(ii, 1, jj) = obj%temp(jj, ii, 1)
+END DO
+
+! Map the points to the physical edge
+js = NORM2(xij(1:nsd, 2) - xij(1:nsd, 1)) / side
+DO jj = 1, nips
+  t = (quad%points(1, jj) - xi1) / side
+  elemsd%coord(1:nsd, jj) = (1.0_DFP - t) * xij(1:nsd, 1) + t * xij(1:nsd, 2)
+  elemsd%js(jj) = js
+END DO
+elemsd%thickness(1:nips) = 1.0_DFP
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE TetrahedronH1HieFE_GetEdgeElemShapeData
 
 !----------------------------------------------------------------------------
 !                                                                       Error
