@@ -17,6 +17,7 @@
 *.hdf
 *.hdf5
 *.vtu
+*.vtp
 
 vscode-settings
 media/

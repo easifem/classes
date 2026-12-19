@@ -177,8 +177,10 @@ CONTAINS
   !! Initiate from user function and quadrature field
   PROCEDURE, PASS(obj) :: Initiate7 => obj_Initiate7
   !! Initiate from the shape of the data of each element
+  PROCEDURE, PASS(obj) :: Initiate8 => obj_Initiate8
+  !! Initiate one row per material property, blocks from the materials
   GENERIC, PUBLIC :: Initiate => Initiate1, Initiate2, Initiate3, &
-    Initiate4, Initiate5, Initiate6, Initiate7
+    Initiate4, Initiate5, Initiate6, Initiate7, Initiate8
   !! Generic initiate method
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Deallocate the field
@@ -265,8 +267,11 @@ CONTAINS
   !! Set the values by using `AbstractMaterialPointer_`
   PROCEDURE, NON_OVERRIDABLE, PASS(obj) :: Set7 => obj_Set7
   !! Set the values by using user function pointers
+  PROCEDURE, NON_OVERRIDABLE, PASS(obj) :: Set8 => obj_Set8
+  !! Set one row per material property from the materials
 
-  GENERIC, PUBLIC :: Set => Set1, Set2, Set3, Set4, Set5, Set6, Set7
+  GENERIC, PUBLIC :: Set => Set1, Set2, Set3, Set4, Set5, Set6, Set7, &
+    Set8
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: CopyValue => &
     obj_CopyValue
   !! Copy the values of another field with the same blocks
@@ -542,6 +547,71 @@ INTERFACE AbstractMeshFieldInitiate
     CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
     !! mesh
   END SUBROUTINE obj_Initiate7
+END INTERFACE AbstractMeshFieldInitiate
+
+!----------------------------------------------------------------------------
+!                                                Initiate@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-19
+! summary: Initiate one row per material property, blocks from the
+!   materials
+!
+! Initiates a vector field with one row per material property. Row `k`
+! holds the property `propNames(k)`. The method allocates memory. It
+! does not fill the values; call [[obj_Set8]] for that.
+!
+! The material of medium `medium` in an element gives the size of its
+! block. With `n = SIZE(propNames)` the block has one of three shapes.
+!
+! - Empty if the element has no material, or a material number larger
+!   than `SIZE(material)`.
+! - `[n, 1]` if all functions `propNames(:)` of its material are
+!   constant.
+! - `[n, nns]` if `defineOn` is nodal and a function varies in space.
+!   `nns` is the number of nodes of the element.
+! - `[n, nips]` if `defineOn` is quadrature and a function varies in
+!   space. `quadField` gives the number of quadrature points `nips`.
+!
+! The functions must be scalar, constant or functions of space. Every
+! material that occurs must have all the properties.
+!
+! @note
+! The method reads `quadField` only for quadrature values with a function
+! of space. A debug build checks the functions and `quadField`; a release
+! build does not.
+! @endnote
+!
+! Examples
+!
+! - [test 7](|classes|AbstractMeshField/examples/Initiate_test_7.F90)
+!
+! See also: [[obj_Set8]], [[obj_Initiate7]]
+
+INTERFACE AbstractMeshFieldInitiate
+  MODULE SUBROUTINE obj_Initiate8(obj, name, mesh, medium, material, &
+                                  propNames, defineOn, engine, quadField)
+    CLASS(AbstractMeshField_), INTENT(INOUT) :: obj
+    !! mesh field
+    CHARACTER(*), INTENT(IN) :: name
+    !! name of the field
+    CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
+    !! mesh
+    INTEGER(I4B), INTENT(IN) :: medium
+    !! medium of the mesh with the material of every element
+    CLASS(AbstractMaterialPointer_), INTENT(INOUT) :: material(:)
+    !! materials, indexed by the material number
+    TYPE(String), INTENT(IN) :: propNames(:)
+    !! names of the material properties, one row each
+    INTEGER(I4B), INTENT(IN) :: defineOn
+    !! nodal or quadrature
+    CHARACTER(*), INTENT(IN) :: engine
+    !! engine of the field
+    CLASS(AbstractMeshField_), OPTIONAL, INTENT(INOUT) :: quadField
+    !! coordinates of the quadrature points, used for quadrature values
+    !! with a function of space
+  END SUBROUTINE obj_Initiate8
 END INTERFACE AbstractMeshFieldInitiate
 
 !----------------------------------------------------------------------------
@@ -1905,6 +1975,53 @@ INTERFACE
     !! times at which to evaluate the functions, for the variable
     !! types `Time` and `SpaceTime`
   END SUBROUTINE obj_Set7
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                              Set@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-19
+! summary: Set one row per material property from the materials
+!
+! Fills a field built by [[obj_Initiate8]] with the same `medium`,
+! `material` and `propNames`. Row `k` of the block of an element holds
+! the property `propNames(k)` of its material.
+!
+! - A block with one column gets the values at the origin. The method
+!   evaluates them once per material.
+! - Otherwise it evaluates the functions at the nodes of the element
+!   (nodal field) or at the points of `quadField` (quadrature field).
+!
+! A function of space gets the arguments (x, y, z), and t = 0 if it
+! takes four arguments. Call this method again to refill the field, for
+! example after the properties change.
+!
+! @note
+! A debug build checks the functions, `quadField` and the rows and
+! columns of every block; a release build does not.
+! @endnote
+!
+! Examples
+!
+! - [test 5](|classes|AbstractMeshField/examples/Set_test_5.F90)
+!
+! See also: [[obj_Initiate8]], [[obj_Set6]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Set8(obj, medium, material, propNames, quadField)
+    CLASS(AbstractMeshField_), INTENT(INOUT) :: obj
+    !! mesh field, after `Initiate8`
+    INTEGER(I4B), INTENT(IN) :: medium
+    !! medium of the mesh with the material of every element
+    CLASS(AbstractMaterialPointer_), INTENT(INOUT) :: material(:)
+    !! materials, indexed by the material number
+    TYPE(String), INTENT(IN) :: propNames(:)
+    !! names of the material properties, one row each
+    CLASS(AbstractMeshField_), OPTIONAL, INTENT(INOUT) :: quadField
+    !! coordinates of the quadrature points, for a quadrature field
+  END SUBROUTINE obj_Set8
 END INTERFACE
 
 !----------------------------------------------------------------------------

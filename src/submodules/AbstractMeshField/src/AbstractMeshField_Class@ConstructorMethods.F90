@@ -427,9 +427,133 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_Initiate6
 
 !----------------------------------------------------------------------------
+!                                                                   Initiate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Initiate8
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate8()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: iel, nelem, imat
+LOGICAL(LGT), ALLOCATABLE :: isVarying(:)
+INTEGER(I4B), ALLOCATABLE :: elemShape(:, :), nptrs(:)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+CALL CheckPropNames(material=material, propNames=propNames, &
+                    myName=myName)
+#endif
+
+! a material varies if one of its functions depends on space
+ALLOCATE (isVarying(SIZE(material)))
+CALL MaterialIsVarying(material=material, propNames=propNames, &
+                       ans=isVarying)
+
+#ifdef DEBUG_VER
+IF (defineOn .EQ. typefield%quadrature .AND. ANY(isVarying)) THEN
+  isok = PRESENT(quadField)
+  IF (isok) isok = quadField%IsInitiated()
+  CALL AssertError1(isok, myName, "quadField should hold the "// &
+                    "quadrature points: a property varies in space.")
+END IF
+#endif
+
+nelem = mesh%GetTotalElements()
+ALLOCATE (elemShape(2, nelem), nptrs(mesh%GetMaxNNE()))
+elemShape(1, :) = SIZE(propNames)
+elemShape(2, :) = 0
+
+iel_loop: DO iel = 1, nelem
+  IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=math%yes)) THEN
+    CYCLE iel_loop
+  END IF
+  imat = mesh%GetMaterial(medium=medium, globalElement=iel, &
+                          islocal=math%yes)
+  IF (imat .LT. 1 .OR. imat .GT. SIZE(material)) CYCLE iel_loop
+
+  elemShape(2, iel) = 1
+  IF (.NOT. isVarying(imat)) CYCLE iel_loop
+  elemShape(2, iel) = ElementColumns(mesh=mesh, iel=iel, &
+                                     defineOn=defineOn, nptrs=nptrs, &
+                                     quadField=quadField)
+END DO iel_loop
+
+CALL obj%Initiate(name=name, fieldType=typefield%normal, engine=engine, &
+                  defineOn=defineOn, varType=typefield%space, &
+                  RANK=typefield%vector, elemShape=elemShape, mesh=mesh)
+
+DEALLOCATE (isVarying, elemShape, nptrs)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate8
+
+!----------------------------------------------------------------------------
+!                                                          MaterialIsVarying
+!----------------------------------------------------------------------------
+
+!> True for a material whose function of some property depends on space
+
+SUBROUTINE MaterialIsVarying(material, propNames, ans)
+  CLASS(AbstractMaterialPointer_), INTENT(INOUT) :: material(:)
+  TYPE(String), INTENT(IN) :: propNames(:)
+  LOGICAL(LGT), INTENT(INOUT) :: ans(:)
+
+  TYPE(UserFunction_), POINTER :: func
+  INTEGER(I4B) :: imat, kk
+
+  ans = math%no
+  mat_loop: DO imat = 1, SIZE(material)
+    prop_loop: DO kk = 1, SIZE(propNames)
+      func => material(imat)%ptr%GetMaterialPointer(propNames(kk)%chars())
+      IF (func%GetArgType() .NE. fevaropt%space) CYCLE prop_loop
+      ans(imat) = math%yes
+      EXIT prop_loop
+    END DO prop_loop
+  END DO mat_loop
+  func => NULL()
+END SUBROUTINE MaterialIsVarying
+
+!----------------------------------------------------------------------------
+!                                                             ElementColumns
+!----------------------------------------------------------------------------
+
+!> Columns of an element whose material varies in space: its number of
+! nodes (nodal) or of quadrature points (quadrature)
+
+FUNCTION ElementColumns(mesh, iel, defineOn, nptrs, quadField) RESULT(ans)
+  CLASS(AbstractMesh_), INTENT(IN) :: mesh
+  INTEGER(I4B), INTENT(IN) :: iel
+  INTEGER(I4B), INTENT(IN) :: defineOn
+  INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
+  CLASS(AbstractMeshField_), OPTIONAL, INTENT(IN) :: quadField
+  INTEGER(I4B) :: ans
+
+  INTEGER(I4B) :: blockShape(4), tsize
+
+  IF (defineOn .EQ. typefield%quadrature) THEN
+    CALL quadField%GetShape(globalElement=iel, islocal=math%yes, &
+                            ans=blockShape, tsize=tsize)
+    ans = blockShape(tsize)
+  ELSE
+    CALL mesh%GetConnectivity_(globalElement=iel, islocal=math%yes, &
+                               ans=nptrs, tsize=ans)
+  END IF
+END FUNCTION ElementColumns
+
+!----------------------------------------------------------------------------
 !                                                              Include Error
 !----------------------------------------------------------------------------
 
 #include "../../include/errors.F90"
+#include "./include/CheckPropNames.F90"
 
 END SUBMODULE ConstructorMethods
