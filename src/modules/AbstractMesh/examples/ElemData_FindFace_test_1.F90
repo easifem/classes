@@ -10,9 +10,6 @@
 ! The element is element 35 of the unit cube mesh small_hexa8_mesh.h5,
 ! a Hexahedron8 with nodes [1,9,10,3,5,11,12,7]. Face [9,10,12,11] is
 ! its local face 4. Edge [9,10] is its local edge 4.
-!
-! Expected to fail: Test 4, Elemdata_FindEdge with
-! onlyBoundaryElement=.TRUE. skips DOMAIN_BOUNDARY_ELEMENT elements.
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt
