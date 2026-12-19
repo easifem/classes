@@ -1,6 +1,6 @@
-! Initiate_test_2: Initiate from fedof and geofedof
+! EvaluateCoeff_test_2: EvaluateCoeff with fedof and geofedof
 ! - space (a function of space) and ratio (constant): every element has
-!   the same columns and values as with Initiate from the quadrature
+!   the same columns and values as with EvaluateCoeff from the quadrature
 !   points
 
 PROGRAM main
@@ -46,9 +46,9 @@ CALL Setup()
 
 DO ii = 1, SIZE(names)
   CALL ReadTable(TRIM(names(ii)), obj)
-  CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
+  CALL obj%EvaluateCoeff(mesh=mesh, medium=1, quadField=quadField)
   CALL ReadTable(TRIM(names(ii)), obj2)
-  CALL obj2%Initiate(fedof=fedof, geofedof=geofedof, medium=1)
+  CALL obj2%EvaluateCoeff(fedof=fedof, geofedof=geofedof, medium=1)
 
   isok = .TRUE.
   DO iel = 1, SIZE(nips)

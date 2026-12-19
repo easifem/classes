@@ -42,7 +42,7 @@ LOGICAL(LGT) :: isok
 
 CALL Setup()
 CALL ReadTable("space", obj)
-CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
+CALL obj%EvaluateCoeff(mesh=mesh, medium=1, quadField=quadField)
 
 CALL hdf5%Initiate(filename="./Import_test_1.h5", mode="NEW")
 CALL hdf5%OPEN()

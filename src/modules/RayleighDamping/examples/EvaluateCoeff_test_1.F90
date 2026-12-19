@@ -1,4 +1,4 @@
-! Initiate_test_1: field of specs that do not vary in space
+! EvaluateCoeff_test_1: field of specs that do not vary in space
 ! - constant: solid1 (odd elements) alpha = 0.4, solid2 (even) beta = 0.01;
 !   every element has one column
 ! - ratio: xi = 0.05 at 1 Hz and 10 Hz in both solids,
@@ -44,7 +44,7 @@ LOGICAL(LGT) :: isok
 CALL Setup()
 
 CALL ReadTable("constant", obj)
-CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
+CALL obj%EvaluateCoeff(mesh=mesh, medium=1, quadField=quadField)
 isok = .TRUE.
 DO iel = 1, SIZE(nips)
   CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, &
@@ -60,7 +60,7 @@ END DO
 CALL OK(isok, "constant: one column, alpha in solid1, beta in solid2")
 
 CALL ReadTable("ratio", obj)
-CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
+CALL obj%EvaluateCoeff(mesh=mesh, medium=1, quadField=quadField)
 w1 = 8.0_DFP * ATAN(1.0_DFP) * 1.0_DFP
 w2 = 8.0_DFP * ATAN(1.0_DFP) * 10.0_DFP
 a0 = 2.0_DFP * 0.05_DFP * w1 * w2 / (w1 + w2)
@@ -76,7 +76,7 @@ END DO
 CALL OK(isok, "ratio: alpha and beta from xi, f1, f2")
 
 CALL ReadTableNoNames("ratio", obj)
-CALL obj%Initiate(mesh=mesh, medium=1, quadField=quadField)
+CALL obj%EvaluateCoeff(mesh=mesh, medium=1, quadField=quadField)
 isok = .TRUE.
 DO iel = 1, SIZE(nips)
   CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, &

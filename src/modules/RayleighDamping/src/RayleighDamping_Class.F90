@@ -90,8 +90,8 @@
 ! 1. `ImportFromToml(table, materialNames)` reads the table.
 !    `materialNames` is optional; without it only the default spec is
 !    allowed.
-! 2. In the pre-processing, `Initiate` builds the field and the
-!    inherited `Export` writes it to a hdf5 file. `Initiate` takes the
+! 2. In the pre-processing, `EvaluateCoeff` builds the field and the
+!    inherited `Export` writes it to a hdf5 file. `EvaluateCoeff` takes the
 !    quadrature points, or `fedof` and `geofedof` if the caller has no
 !    such field.
 ! 3. In the simulation, the inherited `IMPORT` reads the field back.
@@ -165,8 +165,8 @@ END TYPE RayleighSpec_
 ! - Empty if the element has no damping.
 !
 ! @note
-! Build the field only with `Initiate` of this class. The inherited
-! `Set`, `Add`, `Insert` and the `Initiate` of [[MeshField_]] do not
+! Build the field only with `EvaluateCoeff`. The inherited `Initiate`
+! only allocates, and the inherited `Set`, `Add` and `Insert` do not
 ! follow the specs.
 ! @endnote
 
@@ -190,12 +190,12 @@ CONTAINS
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml => obj_ImportFromToml
   !! Read the Rayleigh damping table
-  PROCEDURE, PASS(obj) :: Initiate8 => obj_Initiate8
-  !! Build the field from the mesh and the quadrature points
-  PROCEDURE, PASS(obj) :: Initiate9 => obj_Initiate9
-  !! Build the field from `fedof` and `geofedof`
-  GENERIC, PUBLIC :: Initiate => Initiate8, Initiate9
-  !! Build the field of `alpha` and `beta`, added to the parent generic
+  PROCEDURE, PASS(obj) :: EvaluateCoeff1 => obj_EvaluateCoeff1
+  !! Evaluate the coefficients at the quadrature points of the mesh
+  PROCEDURE, PASS(obj) :: EvaluateCoeff2 => obj_EvaluateCoeff2
+  !! Evaluate the coefficients with `fedof` and `geofedof`
+  GENERIC, PUBLIC :: EvaluateCoeff => EvaluateCoeff1, EvaluateCoeff2
+  !! Build the field of `alpha` and `beta` from the specs
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Deallocate the input and the field (overrides the parent)
   FINAL :: obj_Final
@@ -262,7 +262,7 @@ END TYPE RayleighDampingPointer_
 !
 ! - [test 1](|classes|RayleighDamping/examples/ImportFromToml_test_1.F90)
 !
-! See also: [[obj_Initiate8]]
+! See also: [[obj_EvaluateCoeff1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml(obj, table, materialNames)
@@ -276,14 +276,15 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                               Initiate@ConstructorMethods
+!                                          EvaluateCoeff@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-12-17
-! summary: Build the field of alpha and beta from quadrature points
+! summary: Evaluate alpha and beta at the quadrature points
 !
-! Builds the field on the quadrature points of `mesh`. The
+! Evaluates the specs and builds the field on the quadrature points of
+! `mesh`. The
 ! material of medium `medium` in an element gives its solid. The spec
 ! of that solid gives the values.
 !
@@ -308,12 +309,12 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 1](|classes|RayleighDamping/examples/Initiate_test_1.F90)
+! - [test 1](|classes|RayleighDamping/examples/EvaluateCoeff_test_1.F90)
 !
-! See also: [[obj_Initiate9]], [[obj_ImportFromToml]], [[obj_GetCoeff_1]]
+! See also: [[obj_EvaluateCoeff2]], [[obj_ImportFromToml]], [[obj_GetCoeff_1]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Initiate8(obj, mesh, medium, quadField)
+  MODULE SUBROUTINE obj_EvaluateCoeff1(obj, mesh, medium, quadField)
     CLASS(RayleighDamping_), INTENT(INOUT) :: obj
     !! Rayleigh damping, after `ImportFromToml`
     CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
@@ -322,19 +323,19 @@ INTERFACE
     !! medium of the mesh with the solid material of every element
     TYPE(MeshField_), INTENT(INOUT) :: quadField
     !! coordinates of the quadrature points, used if `IsVarying`
-  END SUBROUTINE obj_Initiate8
+  END SUBROUTINE obj_EvaluateCoeff1
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                               Initiate@ConstructorMethods
+!                                          EvaluateCoeff@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-12-17
-! summary: Build the field of alpha and beta from fedof and geofedof
+! summary: Evaluate alpha and beta with fedof and geofedof
 !
-! Builds the field like [[obj_Initiate8]]. Use it when the
-! caller has no field of quadrature points. The mesh comes from
+! Evaluates the specs and builds the field like [[obj_EvaluateCoeff1]]. Use it
+! when the caller has no field of quadrature points. The mesh comes from
 ! `fedof`.
 !
 ! - If `IsVarying` is true, the method builds the quadrature points of
@@ -345,12 +346,12 @@ END INTERFACE
 !
 ! Examples
 !
-! - [test 2](|classes|RayleighDamping/examples/Initiate_test_2.F90)
+! - [test 2](|classes|RayleighDamping/examples/EvaluateCoeff_test_2.F90)
 !
-! See also: [[obj_Initiate8]], [[InitiateQuadraturePoints]]
+! See also: [[obj_EvaluateCoeff1]], [[InitiateQuadraturePoints]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Initiate9(obj, fedof, geofedof, medium)
+  MODULE SUBROUTINE obj_EvaluateCoeff2(obj, fedof, geofedof, medium)
     CLASS(RayleighDamping_), INTENT(INOUT) :: obj
     !! Rayleigh damping, after `ImportFromToml`
     TYPE(FEDOF_), INTENT(INOUT) :: fedof
@@ -360,7 +361,7 @@ INTERFACE
     !! degrees of freedom of the geometry
     INTEGER(I4B), INTENT(IN) :: medium
     !! medium of the mesh with the solid material of every element
-  END SUBROUTINE obj_Initiate9
+  END SUBROUTINE obj_EvaluateCoeff2
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -479,7 +480,7 @@ END INTERFACE RayleighDampingDeallocate
 INTERFACE
   MODULE SUBROUTINE obj_GetCoeff_1(obj, iel, alpha, beta, tsize)
     CLASS(RayleighDamping_), INTENT(IN) :: obj
-    !! Rayleigh damping, after `Initiate` or `IMPORT`
+    !! Rayleigh damping, after `EvaluateCoeff` or `IMPORT`
     INTEGER(I4B), INTENT(IN) :: iel
     !! local element number
     REAL(DFP), INTENT(INOUT) :: alpha(:)
@@ -525,7 +526,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE obj_GetCoeff_2(obj, iel, alpha, beta)
     CLASS(RayleighDamping_), INTENT(IN) :: obj
-    !! Rayleigh damping, after `Initiate` or `IMPORT`
+    !! Rayleigh damping, after `EvaluateCoeff` or `IMPORT`
     INTEGER(I4B), INTENT(IN) :: iel
     !! local element number
     TYPE(FEVariable_), INTENT(INOUT) :: alpha
@@ -569,7 +570,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE obj_GetCoeff_3(obj, iel, fevar)
     CLASS(RayleighDamping_), INTENT(IN) :: obj
-    !! Rayleigh damping, after `Initiate` or `IMPORT`
+    !! Rayleigh damping, after `EvaluateCoeff` or `IMPORT`
     INTEGER(I4B), INTENT(IN) :: iel
     !! local element number
     TYPE(FEVariable_), INTENT(INOUT) :: fevar
@@ -623,7 +624,7 @@ END INTERFACE
 ! summary: True if a coefficient of some solid varies in space
 !
 ! If it is true, the caller gives the coordinates of the quadrature
-! points to `Initiate`.
+! points to `EvaluateCoeff`.
 
 INTERFACE
   MODULE PURE FUNCTION obj_IsVarying(obj) RESULT(ans)
