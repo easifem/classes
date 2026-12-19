@@ -87,6 +87,18 @@ PUBLIC :: AbstractStfemAlgorithm2_
 ! `testQP(:, q) velQP(4:, q)^T` is `dampMatCoeff` and the sum of
 ! `testQP(:, q) velQP(1, q)` is `-rhs_c_u1`.
 !
+! `Initiate` of each child also fills the coefficients of the velocity
+! and displacement in the time basis, the "nodal" values:
+!
+! - `vNodal = stvel_u0 u0 + stvel_sol sol`, `v_h(t) = T(t) . vNodal`
+! - `uNodal = stdisp_u0 u0 + stdisp_sol sol`, `u_h(t) = T(t) . uNodal`
+!
+! They are the L2 projection of `v` and `u` onto the time shape
+! functions: `stdisp_sol = kt_inv SUM_q w_q T(t_q) disQP(4:, q)^T`, and
+! the same for the others. When `u` is in the span of `T` the projection
+! is exact. They do not depend on `scalingOpt`. For a Lagrange time
+! element the entries are the values at the time nodes.
+!
 ! @note
 ! This type is the concrete parent of `UStfemAlgorithm2_` and
 ! `VStfemAlgorithm2_`. Its methods do the part that is common to all
@@ -104,6 +116,8 @@ PUBLIC :: AbstractStfemAlgorithm2_
 !   - 2026-12-19: New components `nips`, `disQP`, `velQP` and `testQP`:
 !     the solution and the test functions at the time quadrature
 !     points (#1775).
+!   - 2026-12-19: The children fill `stvel_u0`, `stvel_sol`,
+!     `stdisp_u0` and `stdisp_sol`. Before, they stayed zero (#1788).
 !
 ! Examples
 !
@@ -111,6 +125,8 @@ PUBLIC :: AbstractStfemAlgorithm2_
 ! - [test 2](|classes|AbstractStfemAlgorithm2/examples/Initiate_test_1.F90)
 ! - [test 3](|classes|AbstractStfemAlgorithm2/examples/SetTestQP_test_1.F90)
 !   values at the time quadrature points
+! - [test 4](|classes|AbstractStfemAlgorithm2/examples/Initiate_test_2.F90)
+!   nodal velocity and displacement
 !
 ! See also: [[AbstractStfemAlgorithm2_:Initiate]]
 
@@ -157,6 +173,8 @@ TYPE :: AbstractStfemAlgorithm2_
   !! `vel` and `acc` have `nnt + 3` entries. The others have `nnt`
   !! entries. The `rhs_` vectors hold right-hand side coefficients.
   !! Their name gives the matrix (m, k, c) and the quantity (u1, v1).
+  !! `stvel_u0` and `stdisp_u0` are the `u0` parts of the nodal
+  !! velocity and displacement, see `stvel_sol` and `stdisp_sol`.
   REAL(DFP), ALLOCATABLE, DIMENSION(:, :) :: massMatCoeff, &
                                              dampMatCoeff, &
                                              stiffMatCoeff, &
@@ -175,6 +193,9 @@ TYPE :: AbstractStfemAlgorithm2_
   !! `dampMatCoeff`, `stiffMatCoeff` and `forceCoeff` multiply the mass,
   !! damping and stiffness matrices and the force vector. `kt` and `mt`
   !! are the time matrices. Names with `inv` hold inverses and products.
+  !! `stvel_sol` and `stdisp_sol` give the nodal velocity
+  !! `stvel_u0 u0 + stvel_sol sol` and displacement
+  !! `stdisp_u0 u0 + stdisp_sol sol`.
   REAL(DFP), ALLOCATABLE, DIMENSION(:, :) :: disQP, velQP, testQP
   !! values at the time quadrature points, one column per point.
   !! `disQP` and `velQP` have `nnt + 3` rows: column `q` gives `u(t_q)`
