@@ -2,7 +2,7 @@
 ! date: 2026-12-17
 ! summary: Display the settings of the gnuplot options
 !
-! The tests write the display output to a scratch unit and check that:
+! The tests write the display output to a text file and check that:
 !
 ! - it shows the main settings, labels and ticks,
 ! - it leaves out labels and limits that are not set.
@@ -15,21 +15,21 @@ USE GlobalData, ONLY: I4B
 USE GnuPlotOpt_Class, ONLY: GnuPlotOpt_
 USE String_Class, ONLY: String
 USE Test_Method, ONLY: OK
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
+CHARACTER(*), PARAMETER :: fname = "./Display_test_2_out.txt"
 TYPE(GnuPlotOpt_) :: obj
-INTEGER(I4B) :: unitno
+TYPE(String), ALLOCATABLE :: lines(:)
 
 CALL e%SetQuietMode(math%yes)
 
 ! Test 1: an object without settings
 BLOCK
-  OPEN (newunit=unitno, status="SCRATCH", action="READWRITE")
-  CALL obj%Display("empty", unitno=unitno)
+  CALL Capture("empty")
   CALL OK(HasText("useDefaultTerm"), "empty: useDefaultTerm")
   CALL OK(.NOT. HasText("title"), "empty: no title")
   CALL OK(.NOT. HasText("limits"), "empty: no limits")
-  CLOSE (unitno)
 END BLOCK
 
 ! Test 2: an object with settings
@@ -45,8 +45,7 @@ BLOCK
   CALL obj%SetXScale("log", logBase=2)
   CALL obj%SetYLim([0.0_DFP, 1.0_DFP])
 
-  OPEN (newunit=unitno, status="SCRATCH", action="READWRITE")
-  CALL obj%Display("full", unitno=unitno)
+  CALL Capture("full")
   CALL OK(HasText("full"), "full: message")
   CALL OK(HasText("filename: my_plot"), "full: filename")
   CALL OK(HasText("output: my_plot.png"), "full: output")
@@ -60,25 +59,37 @@ BLOCK
   CALL OK(HasText("x scale: log, base 2"), "full: x scale")
   CALL OK(.NOT. HasText("x limits"), "full: no x limits")
   CALL OK(HasText("y limits: "), "full: y limits")
-  CLOSE (unitno)
 END BLOCK
 
 CONTAINS
 
-!> True if a line of the scratch unit contains text
+!> Displays obj in a text file and reads the file into lines
+SUBROUTINE Capture(msg)
+  CHARACTER(*), INTENT(IN) :: msg
+  TYPE(TxtFile_) :: afile
+
+  CALL afile%Initiate(filename=fname, status="REPLACE", action="WRITE")
+  CALL afile%OPEN()
+  CALL obj%Display(msg, unitno=afile%GetUnitNo())
+  CALL afile%DEALLOCATE()
+
+  CALL afile%Initiate(filename=fname, status="OLD", action="READ")
+  CALL afile%OPEN()
+  CALL afile%READ(val=lines)
+  CALL afile%DEALLOCATE(Delete=math%yes)
+END SUBROUTINE Capture
+
+!> True if a line of the displayed text contains text
 FUNCTION HasText(text) RESULT(ans)
   CHARACTER(*), INTENT(IN) :: text
   LOGICAL :: ans
-  CHARACTER(256) :: line, iomsg
-  INTEGER(I4B) :: ios
+  INTEGER(I4B) :: ii
 
   ans = .FALSE.
-  REWIND (unitno)
-  readLines: DO
-    READ (unitno, "(A)", iostat=ios, iomsg=iomsg) line
-    IF (ios .NE. 0) EXIT readLines
-    IF (INDEX(line, text) .GT. 0) ans = .TRUE.
-  END DO readLines
+  IF (.NOT. ALLOCATED(lines)) RETURN
+  DO ii = 1, SIZE(lines)
+    IF (INDEX(lines(ii)%chars(), text) .GT. 0) ans = .TRUE.
+  END DO
 END FUNCTION HasText
 
 END PROGRAM main
