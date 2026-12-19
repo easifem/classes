@@ -8,6 +8,7 @@
 ! stepping a single degree of freedom with very large omega dt.
 
 PROGRAM main
+USE Display_Method, ONLY: ToString
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
@@ -155,7 +156,6 @@ SUBROUTINE CheckSpectralRadius(rhoInf, form)
   TYPE(SDAlgorithm2_) :: obj
   REAL(DFP) :: x(3), y(3), s0, s1, logGrowth, rho
   INTEGER(I4B) :: n
-  CHARACTER(32) :: label
 
   CALL obj%GeneralizedAlphaMethod(rhoInf=rhoInf, form=form)
   CALL obj%Initiate(dt=h)
@@ -174,9 +174,9 @@ SUBROUTINE CheckSpectralRadius(rhoInf, form)
   END DO
   rho = EXP(logGrowth / (nstep - nstep / 2))
 
-  WRITE (label, "(A, F4.2)") form//"-form rhoInf = ", rhoInf
   CALL OK(ABS(rho - rhoInf) .LT. 0.02_DFP, &
-          TRIM(label)//": spectral radius at infinite frequency")
+          form//"-form rhoInf = "//ToString(rhoInf)// &
+          ": spectral radius at infinite frequency")
 END SUBROUTINE CheckSpectralRadius
 
 !----------------------------------------------------------------------------
