@@ -98,10 +98,6 @@ SUBROUTINE InitiateVStfem_It(obj, facetElemsd)
 
   CALL Reallocate(tempVec, nnt)
 
-
-
-
-
   ! make kt_mt_inv
   obj%kt_mt_inv = MATMUL(obj%kt, obj%mt_inv)
 
@@ -185,11 +181,6 @@ SUBROUTINE InitiateVStfem_kt(obj, facetElemsd)
 
   CALL Reallocate(kt_inv_mt_kt_inv, nnt, nnt)
   CALL Reallocate(tempVec, nnt)
-
-
-
-
-
 
   ! make kt_inv_mt
   obj%kt_inv_mt = MATMUL(obj%kt_inv, obj%mt)
@@ -277,10 +268,6 @@ SUBROUTINE InitiateVStfem_mt(obj, facetElemsd)
 
   CALL Reallocate(mt_inv_kt_mt_inv, nnt, nnt)
   CALL Reallocate(tempVec, nnt)
-
-
-
-
 
   ! make mt_inv_kt
   obj%mt_inv_kt = MATMUL(obj%mt_inv, obj%kt)
