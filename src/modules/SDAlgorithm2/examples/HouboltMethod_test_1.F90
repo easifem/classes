@@ -24,6 +24,7 @@
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
+USE Display_Method, ONLY: ToString
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
@@ -35,7 +36,6 @@ REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
 REAL(DFP), PARAMETER :: gammas(3) = [1.5_DFP, 1.0_DFP, 0.5_DFP]
 TYPE(SDAlgorithm2_) :: obj
 INTEGER(I4B) :: ii
-CHARACTER(16) :: label
 
 CALL e%SetQuietMode(math%yes)
 
@@ -60,14 +60,13 @@ BLOCK
 END BLOCK
 
 DO ii = 1, SIZE(gammas)
-  WRITE (label, "(A, F3.1)") "gamma1 = ", gammas(ii)
   ! Test 2: u, v and a of Box 1
-  CALL CompareWithBox1(gammas(ii), "U", TRIM(label))
-  CALL CompareWithBox1(gammas(ii), "A", TRIM(label))
+  CALL CompareWithBox1(gammas(ii), "U", GammaLabel(gammas(ii)))
+  CALL CompareWithBox1(gammas(ii), "A", GammaLabel(gammas(ii)))
   ! Test 3: recurrence of the classical method
-  CALL CheckRecurrence(gammas(ii), TRIM(label))
+  CALL CheckRecurrence(gammas(ii), GammaLabel(gammas(ii)))
   ! Test 5: order of accuracy
-  CALL CheckOrder(gammas(ii), TRIM(label))
+  CALL CheckOrder(gammas(ii), GammaLabel(gammas(ii)))
 END DO
 
 ! Test 4: generalized-alpha with rhoInf = 0
@@ -158,6 +157,14 @@ FUNCTION Box1Step(gamma1, h, mck, x, f2) RESULT(ans)
 END FUNCTION Box1Step
 
 ! Compares 50 steps with Box 1
+! Returns the label of the tests for gamma1
+FUNCTION GammaLabel(gamma1) RESULT(ans)
+  REAL(DFP), INTENT(IN) :: gamma1
+  CHARACTER(:), ALLOCATABLE :: ans
+
+  ans = "gamma1 = "//ToString(gamma1)
+END FUNCTION GammaLabel
+
 SUBROUTINE CompareWithBox1(gamma1, form, label)
   REAL(DFP), INTENT(IN) :: gamma1
   CHARACTER(*), INTENT(IN) :: form, label
