@@ -2,7 +2,7 @@
 ! date: 2026-12-17
 ! summary: ImportFromToml prints the table only if printToml is true
 !
-! Reads ImportFromToml_test_1.toml. The display unit is set to a scratch
+! Reads ImportFromToml_test_1.toml. The display unit is set to a text
 ! file, so that the test can read the printed table. The table is printed
 ! only in a debug build.
 
@@ -14,7 +14,9 @@ USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE SDAlgorithm1_Class, ONLY: SDAlgorithm1_
+USE String_Class, ONLY: String
 USE Test_Method, ONLY: OK
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -57,25 +59,31 @@ SUBROUTINE ImportAndCapture(isFound, printToml)
   !! true if the output has the key methodName
   LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
   !! passed to ImportFromToml
-  INTEGER(I4B) :: unitno, ios
-  CHARACTER(256) :: line, iomsg
+  CHARACTER(*), PARAMETER :: fname = "./ImportFromToml_test_3_out.txt"
+  TYPE(TxtFile_) :: afile
+  TYPE(String), ALLOCATABLE :: lines(:)
+  INTEGER(I4B) :: ii
 
-  OPEN (newunit=unitno, status="SCRATCH", action="READWRITE")
-  CALL setDisplayProfile(DisplayProfileTerminal, unit=unitno)
+  CALL afile%Initiate(filename=fname, status="REPLACE", action="WRITE")
+  CALL afile%OPEN()
+  CALL setDisplayProfile(DisplayProfileTerminal, unit=afile%GetUnitNo())
 
   CALL obj%ImportFromToml(tomlName="algo", filename=filename, &
                           printToml=printToml)
 
   CALL setDisplayProfile(DisplayProfileTerminal)
+  CALL afile%DEALLOCATE()
+
+  CALL afile%Initiate(filename=fname, status="OLD", action="READ")
+  CALL afile%OPEN()
+  CALL afile%READ(val=lines)
+  CALL afile%DEALLOCATE(Delete=math%yes)
 
   isFound = .FALSE.
-  REWIND (unitno)
-  readLines: DO
-    READ (unitno, "(A)", iostat=ios, iomsg=iomsg) line
-    IF (ios .NE. 0) EXIT readLines
-    IF (INDEX(line, "methodName") .GT. 0) isFound = .TRUE.
-  END DO readLines
-  CLOSE (unitno)
+  IF (.NOT. ALLOCATED(lines)) RETURN
+  DO ii = 1, SIZE(lines)
+    IF (INDEX(lines(ii)%chars(), "methodName") .GT. 0) isFound = .TRUE.
+  END DO
 END SUBROUTINE ImportAndCapture
 
 END PROGRAM main
