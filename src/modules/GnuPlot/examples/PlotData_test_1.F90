@@ -18,6 +18,7 @@ USE GlobalData, ONLY: LGT
 USE GnuPlot_Class, ONLY: GnuPlot_
 USE String_Class, ONLY: String
 USE Test_Method, ONLY: OK
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: fname = "gp_user"
@@ -99,34 +100,35 @@ CONTAINS
 !> Deletes a file if it exists
 SUBROUTINE DeleteFile(filepath)
   CHARACTER(*), INTENT(IN) :: filepath
-  INTEGER(I4B) :: unitno, ios
+  TYPE(TxtFile_) :: afile
 
-  OPEN (NEWUNIT=unitno, FILE=filepath, STATUS="OLD", IOSTAT=ios)
-  IF (ios .EQ. 0) CLOSE (unitno, STATUS="DELETE")
+  CALL afile%Initiate(filename=filepath, status="OLD", action="READ")
+  CALL afile%DEALLOCATE(Delete=math%yes)
 END SUBROUTINE DeleteFile
 
 !> Checks the range of an axis in the script
 SUBROUTINE CheckRange(axis, low, high)
   CHARACTER(*), INTENT(IN) :: axis
   REAL(DFP), INTENT(IN) :: low, high
-  CHARACTER(1024) :: line
-  INTEGER(I4B) :: unitno, ios, i1, i2, i3
+  TYPE(String), ALLOCATABLE :: lines(:)
+  TYPE(String) :: aval
+  CHARACTER(:), ALLOCATABLE :: line
+  INTEGER(I4B) :: ii, i1, i2, i3
   REAL(DFP) :: lims(2)
 
   lims = 0.0_DFP
-  OPEN (NEWUNIT=unitno, FILE=dname//".plt", STATUS="OLD", &
-        ACTION="READ")
-  DO
-    READ (unitno, "(A)", IOSTAT=ios) line
-    IF (ios .NE. 0) EXIT
-    IF (INDEX(line, "set "//axis//"range [") .EQ. 0) CYCLE
+  CALL ReadAll(dname//".plt", lines)
+  lineLoop: DO ii = 1, SIZE(lines)
+    line = lines(ii)%chars()
+    IF (INDEX(line, "set "//axis//"range [") .EQ. 0) CYCLE lineLoop
     i1 = INDEX(line, "[")
     i2 = INDEX(line, ":")
     i3 = INDEX(line, "]")
-    READ (line(i1 + 1:i2 - 1), *) lims(1)
-    READ (line(i2 + 1:i3 - 1), *) lims(2)
-  END DO
-  CLOSE (unitno)
+    aval = line(i1 + 1:i2 - 1)
+    lims(1) = aval%to_number(kind=1.0_DFP)
+    aval = line(i2 + 1:i3 - 1)
+    lims(2) = aval%to_number(kind=1.0_DFP)
+  END DO lineLoop
   CALL OK(ALL(ABS(lims - [low, high]) .LT. tol), axis//" range")
 END SUBROUTINE CheckRange
 
@@ -136,21 +138,16 @@ FUNCTION CountLine(filepath, text) RESULT(ans)
   CHARACTER(*), INTENT(IN) :: filepath
   CHARACTER(*), INTENT(IN) :: text
   INTEGER(I4B) :: ans
-  CHARACTER(1024) :: line
-  INTEGER(I4B) :: unitno, ios
+  TYPE(String), ALLOCATABLE :: lines(:)
+  INTEGER(I4B) :: ii
   LOGICAL(LGT) :: isok
 
   ans = 0
-  OPEN (NEWUNIT=unitno, FILE=filepath, STATUS="OLD", ACTION="READ", &
-        IOSTAT=ios)
-  IF (ios .NE. 0) RETURN
-  DO
-    READ (unitno, "(A)", IOSTAT=ios) line
-    IF (ios .NE. 0) EXIT
-    isok = TRIM(ADJUSTL(line)) .EQ. TRIM(ADJUSTL(text))
+  CALL ReadAll(filepath, lines)
+  DO ii = 1, SIZE(lines)
+    isok = TRIM(ADJUSTL(lines(ii)%chars())) .EQ. TRIM(ADJUSTL(text))
     IF (isok) ans = ans + 1
   END DO
-  CLOSE (unitno)
 END FUNCTION CountLine
 
 !> Number of lines of file filepath that contain text
@@ -158,21 +155,27 @@ FUNCTION CountText(filepath, text) RESULT(ans)
   CHARACTER(*), INTENT(IN) :: filepath
   CHARACTER(*), INTENT(IN) :: text
   INTEGER(I4B) :: ans
-  CHARACTER(1024) :: line
-  INTEGER(I4B) :: unitno, ios
-  LOGICAL(LGT) :: isok
+  TYPE(String), ALLOCATABLE :: lines(:)
+  INTEGER(I4B) :: ii
 
   ans = 0
-  OPEN (NEWUNIT=unitno, FILE=filepath, STATUS="OLD", ACTION="READ", &
-        IOSTAT=ios)
-  IF (ios .NE. 0) RETURN
-  DO
-    READ (unitno, "(A)", IOSTAT=ios) line
-    IF (ios .NE. 0) EXIT
-    isok = INDEX(line, text) .GT. 0
-    IF (isok) ans = ans + 1
+  CALL ReadAll(filepath, lines)
+  DO ii = 1, SIZE(lines)
+    IF (INDEX(lines(ii)%chars(), text) .GT. 0) ans = ans + 1
   END DO
-  CLOSE (unitno)
 END FUNCTION CountText
+
+!> Lines of the text file filepath
+SUBROUTINE ReadAll(filepath, lines)
+  CHARACTER(*), INTENT(IN) :: filepath
+  TYPE(String), ALLOCATABLE, INTENT(OUT) :: lines(:)
+  TYPE(TxtFile_) :: afile
+
+  CALL afile%Initiate(filename=filepath, status="OLD", action="READ")
+  CALL afile%OPEN()
+  CALL afile%READ(val=lines)
+  CALL afile%DEALLOCATE()
+  IF (.NOT. ALLOCATED(lines)) ALLOCATE (lines(0))
+END SUBROUTINE ReadAll
 
 END PROGRAM main

@@ -17,7 +17,9 @@ USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE GnuPlot_Class, ONLY: GnuPlot_
+USE String_Class, ONLY: String
 USE Test_Method, ONLY: OK
+USE TxtFile_Class, ONLY: TxtFile_
 USE UserFunction_Class, ONLY: UserFunction_
 IMPLICIT NONE
 
@@ -90,7 +92,7 @@ SUBROUTINE CheckRow(irow, expected, label)
   CHARACTER(1024) :: line
 
   line = LineAfter(fname//".plt", 'plot "-"', irow)
-  READ (line, *) row
+  row = ParseRow(line, SIZE(row))
   CALL OK(ALL(ABS(row - expected) .LT. tol), label)
 END SUBROUTINE CheckRow
 
@@ -114,23 +116,52 @@ FUNCTION LineAfter(filepath, text, offset) RESULT(ans)
   CHARACTER(*), INTENT(IN) :: text
   INTEGER(I4B), INTENT(IN) :: offset
   CHARACTER(1024) :: ans
-  INTEGER(I4B) :: unitno, ios, irow
+  TYPE(String), ALLOCATABLE :: lines(:)
+  INTEGER(I4B) :: ii
   LOGICAL(LGT) :: isok
 
   ans = ""
-  OPEN (NEWUNIT=unitno, FILE=filepath, STATUS="OLD", ACTION="READ", &
-        IOSTAT=ios)
-  IF (ios .NE. 0) RETURN
-  DO
-    READ (unitno, "(A)", IOSTAT=ios) ans
-    IF (ios .NE. 0) EXIT
-    isok = TRIM(ADJUSTL(ans)) .EQ. TRIM(ADJUSTL(text))
-    IF (isok) EXIT
-  END DO
-  DO irow = 1, offset
-    READ (unitno, "(A)", IOSTAT=ios) ans
-  END DO
-  CLOSE (unitno)
+  CALL ReadAll(filepath, lines)
+  lineLoop: DO ii = 1, SIZE(lines)
+    isok = TRIM(ADJUSTL(lines(ii)%chars())) .EQ. TRIM(ADJUSTL(text))
+    IF (.NOT. isok) CYCLE lineLoop
+    IF (ii + offset .LE. SIZE(lines)) ans = lines(ii + offset)%chars()
+    EXIT lineLoop
+  END DO lineLoop
 END FUNCTION LineAfter
+
+!> Lines of the text file filepath
+SUBROUTINE ReadAll(filepath, lines)
+  CHARACTER(*), INTENT(IN) :: filepath
+  TYPE(String), ALLOCATABLE, INTENT(OUT) :: lines(:)
+  TYPE(TxtFile_) :: afile
+
+  CALL afile%Initiate(filename=filepath, status="OLD", action="READ")
+  CALL afile%OPEN()
+  CALL afile%READ(val=lines)
+  CALL afile%DEALLOCATE()
+  IF (.NOT. ALLOCATED(lines)) ALLOCATE (lines(0))
+END SUBROUTINE ReadAll
+
+!> The first n numbers of line; the numbers are separated by blanks
+FUNCTION ParseRow(line, n) RESULT(ans)
+  CHARACTER(*), INTENT(IN) :: line
+  INTEGER(I4B), INTENT(IN) :: n
+  REAL(DFP) :: ans(n)
+  TYPE(String) :: aline
+  TYPE(String), ALLOCATABLE :: tokens(:)
+  INTEGER(I4B) :: ii, jj
+
+  ans = 0.0_DFP
+  aline = TRIM(line)
+  CALL aline%split(tokens=tokens, sep=" ")
+  jj = 0
+  tokenLoop: DO ii = 1, SIZE(tokens)
+    IF (tokens(ii)%LEN_TRIM() .EQ. 0) CYCLE tokenLoop
+    IF (jj .EQ. n) EXIT tokenLoop
+    jj = jj + 1
+    ans(jj) = tokens(ii)%to_number(kind=1.0_DFP)
+  END DO tokenLoop
+END FUNCTION ParseRow
 
 END PROGRAM main
