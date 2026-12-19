@@ -801,7 +801,8 @@ END SUBROUTINE EvalSpec
 !                                                                 FuncValues
 !----------------------------------------------------------------------------
 
-!> Values of a scalar function at the points xij(1:3, ip)
+!> Values of a scalar function at the points xij(1:3, ip). A function of
+! space takes (x, y, z, t), as in the BC classes; t is a dummy 0.
 
 SUBROUTINE FuncValues(func, xij, vals)
   TYPE(UserFunction_), INTENT(INOUT) :: func
@@ -809,10 +810,20 @@ SUBROUTINE FuncValues(func, xij, vals)
   REAL(DFP), INTENT(INOUT) :: vals(:)
 
   TYPE(FEVariable_) :: fv
-  INTEGER(I4B) :: np
+  INTEGER(I4B) :: np, nrow
+  REAL(DFP), ALLOCATABLE :: xyzt(:, :)
 
   np = SIZE(xij, 2)
-  CALL func%Get(fevar=fv, xij=xij)
+  IF (func%GetArgType() .EQ. TypeFieldOpt%space) THEN
+    nrow = MIN(SIZE(xij, 1), 3)
+    ALLOCATE (xyzt(4, np))
+    xyzt = 0.0_DFP
+    xyzt(1:nrow, 1:np) = xij(1:nrow, 1:np)
+    CALL func%Get(fevar=fv, xij=xyzt)
+    DEALLOCATE (xyzt)
+  ELSE
+    CALL func%Get(fevar=fv, xij=xij)
+  END IF
   IF (fv%varType .EQ. TypeFieldOpt%constant) THEN
     vals(1:np) = fv%val(1)
   ELSE

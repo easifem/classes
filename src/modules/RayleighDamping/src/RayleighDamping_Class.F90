@@ -59,7 +59,8 @@
 ! - A spec is one set of Rayleigh input. It gives `dampingRatio`
 !   (form 1), or `alpha` and/or `beta` (form 2). A missing `alpha` or
 !   `beta` is 0. All are `UserFunction_` tables, constant or a function
-!   of space.
+!   of space. A function of space gets `(x, y, z, t)` with a dummy
+!   `t = 0`, as in the BC classes, so its `numArgs` may be 3 or 4.
 ! - `spec(1)` is the default. The keys written directly under
 !   `[kernel.rayleighDamping]` give it. It applies to every solid without
 !   its own subtable.
@@ -292,6 +293,13 @@ END INTERFACE
 !   `quadField` gives the points and their coordinates.
 !
 ! A negative `alpha` or `beta` at a point is a configuration error.
+!
+! A function of space gets `(x, y, z, t)` at each point, with a dummy
+! `t = 0`.
+!
+! Changes:
+!   - 2026-12-19: A function of space gets `(x, y, z, t)`, so
+!     `numArgs = 4` works; before it got only `(x, y, z)` (#1750).
 !
 ! @note
 ! `quadField` is used only if `IsVarying` is true. Then it must hold the

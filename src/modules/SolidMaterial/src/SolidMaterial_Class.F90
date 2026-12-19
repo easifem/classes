@@ -636,9 +636,19 @@ END INTERFACE
 ! caller decides how to report them. Without a model, or before
 ! `CheckModelInputs`, `nrow` is 0.
 !
+! A property that is a function of space gets `(x, y, z, t)` at each
+! point, with a dummy `t = 0`, as in the BC classes. So its `numArgs`
+! may be 3 or 4.
+!
+! Changes:
+!   - 2026-12-19: A function of space gets `(x, y, z, t)`, so
+!     `numArgs = 4` works; before it got only `(x, y, z)` (#1750).
+!
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/GetModelProps_test_1.F90)
+! - [test 2](|classes|SolidMaterial/examples/GetModelProps_test_2.F90)
+!   a function of space with `numArgs = 4`
 
 INTERFACE
   MODULE SUBROUTINE obj_GetModelProps(obj, xij, ans, nrow, ncol, nbad, msg)
