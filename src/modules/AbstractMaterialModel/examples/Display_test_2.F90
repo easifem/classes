@@ -16,21 +16,24 @@ USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE LinearElasticModel_Class, ONLY: LinearElasticModel_
+USE String_Class, ONLY: String
 USE Test_Method, ONLY: OK
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: outFile = "Display_test_2.txt"
 TYPE(LinearElasticModel_) :: obj
-INTEGER(I4B) :: unitNo
+TYPE(TxtFile_) :: afile
 
 CALL e%SetQuietMode(math%yes)
 
 CALL obj%SetName("linearElastic")
 CALL obj%SetElasticParam(youngsModulus=2.5_DFP, poissonRatio=0.25_DFP)
 
-OPEN (newunit=unitNo, file=outFile, status="replace", action="write")
-CALL ShowReadOnly(obj, unitNo)
-CLOSE (unitNo)
+CALL afile%Initiate(filename=outFile, status="REPLACE", action="WRITE")
+CALL afile%OPEN()
+CALL ShowReadOnly(obj, afile%GetUnitNo())
+CALL afile%DEALLOCATE()
 
 ! Test 1: the message and the name are printed
 CALL OK(CountLines(outFile, "read-only model") .GE. 1, "message printed")
@@ -42,8 +45,8 @@ CALL OK(CountLines(outFile, "shearModulus") .GE. 1, &
 
 CALL obj%DEALLOCATE()
 
-OPEN (newunit=unitNo, file=outFile, status="old", action="readwrite")
-CLOSE (unitNo, status="delete")
+CALL afile%Initiate(filename=outFile, status="OLD", action="READ")
+CALL afile%DEALLOCATE(Delete=math%yes)
 
 CONTAINS
 
@@ -59,17 +62,20 @@ FUNCTION CountLines(filename, substr) RESULT(ans)
   CHARACTER(*), INTENT(IN) :: filename, substr
   INTEGER(I4B) :: ans
 
-  CHARACTER(256) :: line, iomsg
-  INTEGER(I4B) :: iunit, iostat
+  TYPE(TxtFile_) :: infile
+  TYPE(String), ALLOCATABLE :: lines(:)
+  INTEGER(I4B) :: ii
+
+  CALL infile%Initiate(filename=filename, status="OLD", action="READ")
+  CALL infile%OPEN()
+  CALL infile%READ(val=lines)
+  CALL infile%DEALLOCATE()
 
   ans = 0
-  OPEN (newunit=iunit, file=filename, status="old", action="read")
-  read_loop: DO
-    READ (iunit, "(A)", iostat=iostat, iomsg=iomsg) line
-    IF (iostat .NE. 0) EXIT read_loop
-    IF (INDEX(line, substr) .GT. 0) ans = ans + 1
-  END DO read_loop
-  CLOSE (iunit)
+  IF (.NOT. ALLOCATED(lines)) RETURN
+  DO ii = 1, SIZE(lines)
+    IF (INDEX(lines(ii)%chars(), substr) .GT. 0) ans = ans + 1
+  END DO
 END FUNCTION CountLines
 
 END PROGRAM main
