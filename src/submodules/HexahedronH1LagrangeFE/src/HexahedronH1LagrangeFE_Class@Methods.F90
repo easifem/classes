@@ -17,6 +17,8 @@
 !
 
 SUBMODULE(HexahedronH1LagrangeFE_Class) Methods
+USE BaseType, ONLY: TypeElemNameOpt
+USE BaseType, ONLY: TypeFEVariableOpt
 USE Display_Method, ONLY: ToString
 
 IMPLICIT NONE
@@ -65,10 +67,16 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
+ALLOCATE (ans)
+CALL ans%Initiate( &
+  elemType=TypeElemNameOpt%Hexahedron, nsd=nsd, baseContinuity="H1", &
+  baseInterpolation="Lagrange", fetype=TypeFEVariableOpt%scalar, &
+  ipType=ipType, basisType=basisType, alpha=alpha, beta=beta, &
+  lambda=lambda, order=order, cellOrient=cellOrient, tCell=3_I4B, &
+  quadratureIsHomogeneous=.TRUE., quadratureIsOrder=.TRUE., &
+  quadratureOrder=quadratureOrder, quadratureType=quadratureType, &
+  quadratureAlpha=quadratureAlpha, quadratureBeta=quadratureBeta, &
+  quadratureLambda=quadratureLambda)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -104,6 +112,55 @@ CHARACTER(*), PARAMETER :: myName = "Deallocate_Ptr_Vector()"
 END PROCEDURE Deallocate_Ptr_Vector
 
 !----------------------------------------------------------------------------
+!                                                                    SetOrder
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetOrder
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetOrder()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: ord(3), ii
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = PRESENT(order) .OR. PRESENT(anisoOrder) .OR. PRESENT(cellOrder)
+CALL AssertError1(isok, myName, &
+                  "order, anisoOrder, or cellOrder must be provided")
+#endif
+
+! A shorter argument repeats its last entry in the remaining directions
+IF (PRESENT(order)) THEN
+  ord = order
+ELSE IF (PRESENT(anisoOrder)) THEN
+  DO ii = 1, 3
+    ord(ii) = anisoOrder(MIN(ii, SIZE(anisoOrder)))
+  END DO
+ELSE
+  DO ii = 1, 3
+    ord(ii) = cellOrder(MIN(ii, SIZE(cellOrder)))
+  END DO
+END IF
+
+! Both setters also update the total number of DOFs
+IF (ALL(ord .EQ. ord(1))) THEN
+  CALL obj%opt%SetIsotropicOrder(order=ord(1))
+ELSE
+  CALL obj%opt%SetAnisotropicOrder(anisoOrder=ord)
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_SetOrder
+
+!----------------------------------------------------------------------------
 !                                                       GetLocalElemShapeData
 !----------------------------------------------------------------------------
 
@@ -117,10 +174,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
+CALL obj%opt%HexahedronH1LagFE_GetLocalElemShapeData(elemsd=elemsd, &
+                                                    quad=quad)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -129,12 +184,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetLocalElemShapeData
 
 !----------------------------------------------------------------------------
-!                                                                    SetOrder
+!                                                  GetLocalFacetElemShapeData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_SetOrder
+MODULE PROCEDURE obj_GetLocalFacetElemShapeData
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_SetOrder()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetLocalFacetElemShapeData()"
 #endif
 
 #ifdef DEBUG_VER
@@ -142,16 +197,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
+CALL obj%opt%HexahedronH1LagFE_GetLocalFacetElemShapeData( &
+  elemsd=elemsd, facetElemsd=facetElemsd, quad=quad, facetQuad=facetQuad, &
+  localFaceNumber=localFaceNumber)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_SetOrder
+END PROCEDURE obj_GetLocalFacetElemShapeData
 
 !----------------------------------------------------------------------------
 !                                                      GetGlobalElemShapeData
@@ -167,16 +221,38 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
+CALL obj%opt%HexahedronH1LagFE_GetGlobalElemShapeData( &
+  elemsd=elemsd, xij=xij, geoelemsd=geoelemsd)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_GetGlobalElemShapeData
+
+!----------------------------------------------------------------------------
+!                                                 GetGlobalFacetElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetGlobalFacetElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalFacetElemShapeData()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%opt%HexahedronH1LagFE_GetGlobalFacetElemShapeData( &
+  elemsd=elemsd, facetElemsd=facetElemsd, localFaceNumber=localFaceNumber, &
+  geoElemsd=geoElemsd, geoFacetElemsd=geoFacetElemsd, xij=xij)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetGlobalFacetElemShapeData
 
 !----------------------------------------------------------------------------
 !                                                              Include Error
