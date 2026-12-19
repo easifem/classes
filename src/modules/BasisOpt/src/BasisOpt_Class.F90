@@ -463,6 +463,18 @@ CONTAINS
   !! Evaluate line shapes on one edge for Hexahedron H1 Lagrange.
   PROCEDURE, PUBLIC, PASS(obj) :: HexahedronH1LagFE_GetFacePermutation
   !! Order of the interior nodes of a hexahedron face.
+
+  !@ HexahedronH1HierarchicalFEMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: HexahedronH1HieFE_GetLocalElemShapeData
+  !! Evaluate local cell shapes for Hexahedron H1 hierarchical.
+  PROCEDURE, PUBLIC, PASS(obj) :: &
+    HexahedronH1HieFE_GetLocalFacetElemShapeData
+  !! Evaluate local facet shapes for Hexahedron H1 hierarchical.
+  PROCEDURE, PUBLIC, PASS(obj) :: HexahedronH1HieFE_GetGlobalElemShapeData
+  !! Map cell shapes to physical coordinates for Hexahedron H1 hierarchical.
+  PROCEDURE, PUBLIC, PASS(obj) :: &
+    HexahedronH1HieFE_GetGlobalFacetElemShapeData
+  !! Map facet shapes and compute normals for Hexahedron H1 hierarchical.
 END TYPE BasisOpt_
 
 !----------------------------------------------------------------------------
@@ -5014,6 +5026,227 @@ INTERFACE
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! Number of interior nodes of the face.
   END SUBROUTINE HexahedronH1LagFE_GetFacePermutation
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!   HexahedronH1HieFE_GetLocalElemShapeData@HexahedronH1HierarchicalFEMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Evaluate local cell shapes for Hexahedron H1 hierarchical
+!
+! Fills `elemsd` with the hierarchical shape functions on the reference
+! hexahedron. The functions are evaluated at the points of `quad`.
+! The routine also copies the quadrature weights into `elemsd`.
+!
+! It sets these arrays:
+!
+! 1. `elemsd%N(i, q)`, the value of function `i` at point `q`.
+! 2. `elemsd%dNdXi(i, k, q)`, its reference derivative in direction `k`.
+!
+! The basis uses the orders of the cell, the six faces and the twelve
+! edges. For a face with vertices (v1, v2, v3, v4), `obj%faceOrder(1, f)`
+! is the order from v1 to v2 and `obj%faceOrder(2, f)` the order from v1
+! to v4. Row 3 is not used. Opposite faces may have different orders, as
+! in a mesh whose cells have different orders.
+!
+! The functions come in this order: vertices, edges, faces, cell. The
+! edges are 1-2, 1-4, 1-5, 2-3, 2-6, 3-4, 3-7, 4-8, 5-6, 5-8, 6-7 and
+! 7-8. The faces are `[1,4,3,2]`, `[5,6,7,8]`, `[1,5,8,4]`, `[2,3,7,6]`,
+! `[1,2,6,5]` and `[3,4,8,7]`.
+!
+! The functions already follow `obj%edgeOrient` and `obj%faceOrient`, so
+! two cells give the same functions on a shared edge or face. Their DOFs
+! need no reordering.
+!
+! The routine does not compute physical coordinates or derivatives.
+! Use [[HexahedronH1HieFE_GetGlobalElemShapeData]] for them.
+!
+! Formula:
+!   $$ N_{iq} = N_i(\xi_q), \qquad
+!   (dNdXi)_{ikq} = \frac{\partial N_i}{\partial \xi_k}(\xi_q) $$
+!
+! Examples
+!
+! - [test 1](|classes|HexahedronH1HierarchicalFE/examples/HexahedronH1HierarchicalFE_GetLocalElemShapeData_test_1.F90)
+!
+! See also: [[Hexahedron_GetQuadraturePoints]],
+! [[HexahedronH1HieFE_GetGlobalElemShapeData]],
+! [[HexahedronH1HieFE_GetLocalFacetElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE HexahedronH1HieFE_GetLocalElemShapeData(obj, elemsd, &
+                                                            quad)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Output shape data of the hexahedron cell.
+    !! It holds `obj%GetTotalDOF()` functions at the points of `quad`.
+    TYPE(QuadraturePoint_), INTENT(IN) :: quad
+    !! Quadrature points on the reference hexahedron.
+  END SUBROUTINE HexahedronH1HieFE_GetLocalElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                           HexahedronH1HieFE_GetLocalFacetElemShapeData@...
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Evaluate local facet shapes for Hexahedron H1 hierarchical
+!
+! Evaluates the shape functions on one face of a reference hexahedron.
+! The routine does two things.
+!
+! 1. It fills `elemsd` with the cell shape functions at the points of
+!    `quad`. These are the cell functions on the face.
+! 2. It fills `facetElemsd` with the hierarchical quadrangle functions of
+!    the face at the points of `facetQuad`. It also copies the weights of
+!    `facetQuad`.
+!
+! Face direction 1 runs from face vertex 1 to 2, direction 2 from face
+! vertex 1 to 4. The face functions come in this order: the four
+! vertices, the edges 1-2, 2-3, 3-4 and 4-1 of the face, the face
+! interior. They use the orders and orientations of the cell edges and of
+! the face, so each one is the trace of a cell function.
+!
+! @note
+! The caller must build `quad` and `facetQuad` for the same face, for
+! example with [[Hexahedron_GetFacetQuadraturePoints]].
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|HexahedronH1HierarchicalFE/examples/HexahedronH1HierarchicalFE_GetLocalElemShapeData_test_1.F90)
+!   compares the face functions with the cell functions
+!
+! See also: [[HexahedronH1HieFE_GetLocalElemShapeData]],
+! [[HexahedronH1HieFE_GetGlobalFacetElemShapeData]],
+! [[Hexahedron_GetFacetQuadraturePoints]]
+
+INTERFACE
+  MODULE SUBROUTINE HexahedronH1HieFE_GetLocalFacetElemShapeData( &
+    obj, elemsd, facetElemsd, quad, facetQuad, localFaceNumber)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Output cell shape data at the points of `quad`.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
+    !! Output shape data of the face at the points of `facetQuad`.
+    TYPE(QuadraturePoint_), INTENT(IN) :: quad
+    !! Cell quadrature points on the selected face.
+    TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
+    !! Quadrature points on the face in its own reference coordinates.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! One-based local number of the face, from 1 to 6.
+  END SUBROUTINE HexahedronH1HieFE_GetLocalFacetElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!  HexahedronH1HieFE_GetGlobalElemShapeData@HexahedronH1HierarchicalFEMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Map cell shapes to physical coordinates for Hexahedron H1
+!   hierarchical
+!
+! Completes the shape data `elemsd` of a hexahedron in physical space.
+! It uses the nodal coordinates `xij` and the geometry shape data
+! `geoelemsd`. It sets the physical coordinates, the Jacobian and the
+! physical derivatives of `elemsd`.
+!
+! Call [[HexahedronH1HieFE_GetLocalElemShapeData]] first, for the
+! solution and for the geometry. Both must use the same quadrature
+! points. The local functions already follow the orientation, so the
+! routine does not reorder them.
+!
+! Examples
+!
+! - [test 1](|classes|HexahedronH1HierarchicalFE/examples/HexahedronH1HierarchicalFE_GetGlobalElemShapeData_test_1.F90)
+!
+! See also: [[HexahedronH1HieFE_GetLocalElemShapeData]],
+! [[HexahedronH1HieFE_GetGlobalFacetElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE HexahedronH1HieFE_GetGlobalElemShapeData( &
+    obj, xij, elemsd, geoelemsd)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object of the solution.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Nodal coordinates of the cell, one column per geometry node.
+    !! Needs `SIZE(xij, 1) >= geoelemsd%nsd` and
+    !! `SIZE(xij, 2) >= geoelemsd%nns`.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Shape data of the solution.
+    !! On input it holds the local shapes of the cell.
+    !! On output it also holds the physical data.
+    TYPE(ElemShapeData_), INTENT(INOUT) :: geoelemsd
+    !! Local shape data of the geometry at the same quadrature points.
+  END SUBROUTINE HexahedronH1HieFE_GetGlobalElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                          HexahedronH1HieFE_GetGlobalFacetElemShapeData@...
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Map facet shapes and compute normals for Hexahedron H1
+!   hierarchical
+!
+! Completes the shape data of one face of a hexahedron in physical
+! space. It maps the cell data and the face data, and computes the face
+! normal.
+!
+! 1. It maps `elemsd` as [[HexahedronH1HieFE_GetGlobalElemShapeData]]
+!    does, using `geoElemsd`.
+! 2. It takes the four vertices of face `localFaceNumber` from `xij`. The
+!    normal points out of a positively oriented cell.
+! 3. It sets the physical coordinates, the Jacobian and the physical
+!    derivatives of `facetElemsd` from `geoFacetElemsd`.
+! 4. It computes the normal vectors of `facetElemsd`.
+!
+! Call [[HexahedronH1HieFE_GetLocalFacetElemShapeData]] first, for the
+! solution and for the geometry.
+!
+! @note
+! The geometry face must be bilinear, so `geoFacetElemsd` must hold four
+! functions. Debug builds check this.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|HexahedronH1HierarchicalFE/examples/HexahedronH1HierarchicalFE_GetGlobalElemShapeData_test_1.F90)
+!
+! See also: [[HexahedronH1HieFE_GetGlobalElemShapeData]],
+! [[HexahedronH1HieFE_GetLocalFacetElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE HexahedronH1HieFE_GetGlobalFacetElemShapeData( &
+    obj, elemsd, facetElemsd, localFaceNumber, geoElemsd, geoFacetElemsd, xij)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object of the solution.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Shape data of the solution cell at the points of the face.
+    !! On input it holds the local shapes of the cell.
+    !! On output it also holds the physical data.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: facetElemsd
+    !! Shape data of the solution on the face.
+    !! On input it holds the local shapes of the face.
+    !! On output it also holds the physical data and the normals.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: geoElemsd
+    !! Local shape data of the geometry cell at the same points as `elemsd`.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: geoFacetElemsd
+    !! Local shape data of the geometry face, with four functions.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Nodal coordinates of the cell, one column per geometry node.
+    !! Needs `SIZE(xij, 1) >= geoFacetElemsd%nsd` and
+    !! `SIZE(xij, 2) >= geoElemsd%nns`.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! One-based local number of the face, from 1 to 6.
+  END SUBROUTINE HexahedronH1HieFE_GetGlobalFacetElemShapeData
 END INTERFACE
 
 !----------------------------------------------------------------------------
