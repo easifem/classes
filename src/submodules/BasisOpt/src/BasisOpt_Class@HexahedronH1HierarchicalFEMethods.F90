@@ -24,6 +24,10 @@ USE HexahedronInterpolationUtility, ONLY: FacetConnectivity_Hexahedron
 USE HexahedronInterpolationUtility, ONLY: HeirarchicalBasis_Hexahedron_
 USE HexahedronInterpolationUtility, ONLY: &
   HeirarchicalBasisGradient_Hexahedron_
+USE LineInterpolationUtility, ONLY: HeirarchicalBasis_Line_
+USE LineInterpolationUtility, ONLY: HeirarchicalBasisGradient_Line_
+USE LineInterpolationUtility, ONLY: QuadratureNumber_Line
+USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_
 USE QuadrangleInterpolationUtility, ONLY: HeirarchicalBasis_Quadrangle_
 USE QuadrangleInterpolationUtility, ONLY: &
   HeirarchicalBasisGradient_Quadrangle_
@@ -37,6 +41,11 @@ IMPLICIT NONE
 CHARACTER(*), PARAMETER :: modName = &
                            "BasisOpt_Class@HexahedronH1HierarchicalFEMethods.F90"
 #endif
+
+! Cell direction of each edge. The edges are 1-2, 1-4, 1-5, 2-3, 2-6,
+! 3-4, 3-7, 4-8, 5-6, 5-8, 6-7 and 7-8.
+INTEGER(I4B), PARAMETER :: edgeAxis(12) = [1, 2, 3, 2, 3, 1, 3, 3, 1, 2, &
+                                           2, 1]
 
 ! Cell edge on each edge of a face. Face edge k runs from face vertex k to
 ! the next one. A negative number means that the cell edge runs the other
@@ -260,6 +269,103 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE HexahedronH1HieFE_GetGlobalFacetElemShapeData
+
+!----------------------------------------------------------------------------
+!                                      HexahedronH1HieFE_GetEdgeElemShapeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE HexahedronH1HieFE_GetEdgeElemShapeData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = &
+                           "HexahedronH1HieFE_GetEdgeElemShapeData()"
+LOGICAL(LGT) :: isok
+#endif
+
+REAL(DFP), PARAMETER :: lineCoord(1, 2) = RESHAPE( &
+                        [-1.0_DFP, 1.0_DFP], [1, 2])
+
+INTEGER(I4B) :: ax, order, tdof, nips, nsd, ii, jj, indx(3), qorder(3), &
+                qtype(3), qnips(3)
+REAL(DFP) :: t, js, qalpha(3), qbeta(3), qlambda(3)
+LOGICAL(LGT) :: isOrder
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = (localEdgeNumber .GE. 1) .AND. (localEdgeNumber .LE. 12)
+CALL AssertError1(isok, myName, &
+                  "localEdgeNumber should be from 1 to 12, but it is "// &
+                  ToString(localEdgeNumber))
+#endif
+
+ax = edgeAxis(localEdgeNumber)
+order = obj%edgeOrder(localEdgeNumber)
+
+#ifdef DEBUG_VER
+isok = order .GE. 1
+CALL AssertError1(isok, myName, &
+                  "The order should be at least 1, but it is "// &
+                  ToString(order))
+#endif
+
+CALL obj%quadOpt%GetParam( &
+  isOrder=isOrder, order=qorder, nips=qnips, quadratureType=qtype, &
+  alpha=qalpha, beta=qbeta, lambda=qlambda)
+
+nips = qnips(ax)
+IF (isOrder) nips = QuadratureNumber_Line(order=qorder(ax), &
+                                          quadType=qtype(ax))
+
+CALL Reallocate(quad%points, 2, nips)
+CALL QuadraturePoint_Line_( &
+  nips=[nips], quadType=qtype(ax), layout="INCREASING", xij=lineCoord, &
+  alpha=qalpha(ax), beta=qbeta(ax), lambda=qlambda(ax), ans=quad%points, &
+  nrow=indx(1), ncol=indx(2))
+quad%txi = 1
+
+tdof = order + 1
+nsd = obj%nsd
+
+CALL Elemsd_Allocate(obj=elemsd, nsd=nsd, xidim=1_I4B, nns=tdof, nips=nips)
+CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
+
+CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
+
+CALL HeirarchicalBasis_Line_( &
+  order=order, xij=quad%points(1:1, 1:nips), refLine="BIUNIT", &
+  orient=obj%edgeOrient(localEdgeNumber), ans=obj%temp(:, :, 1), &
+  nrow=indx(1), ncol=indx(2))
+
+DO CONCURRENT(ii=1:tdof, jj=1:nips)
+  elemsd%N(ii, jj) = obj%temp(jj, ii, 1)
+END DO
+
+CALL HeirarchicalBasisGradient_Line_( &
+  order=order, xij=quad%points(1:1, 1:nips), refLine="BIUNIT", &
+  orient=obj%edgeOrient(localEdgeNumber), ans=obj%temp, &
+  dim1=indx(1), dim2=indx(2), dim3=indx(3))
+
+DO CONCURRENT(ii=1:tdof, jj=1:nips)
+  elemsd%dNdXi(ii, 1, jj) = obj%temp(jj, ii, 1)
+END DO
+
+! Map the points to the physical edge
+js = 0.5_DFP * NORM2(xij(1:nsd, 2) - xij(1:nsd, 1))
+DO jj = 1, nips
+  t = 0.5_DFP * (1.0_DFP + quad%points(1, jj))
+  elemsd%coord(1:nsd, jj) = (1.0_DFP - t) * xij(1:nsd, 1) + t * xij(1:nsd, 2)
+  elemsd%js(jj) = js
+END DO
+elemsd%thickness(1:nips) = 1.0_DFP
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE HexahedronH1HieFE_GetEdgeElemShapeData
 
 !----------------------------------------------------------------------------
 !                                                                      Error
