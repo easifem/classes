@@ -298,17 +298,29 @@ SUBROUTINE EvalInputs(obj, model, xij, vals)
   REAL(DFP), INTENT(IN) :: xij(:, :)
   REAL(DFP), INTENT(INOUT) :: vals(:, :)
 
-  INTEGER(I4B) :: ii, npts, nval, off
+  INTEGER(I4B) :: ii, npts, nval, off, nrow
   TYPE(FEVariable_) :: fv
+  REAL(DFP), ALLOCATABLE :: xyzt(:, :)
 
   npts = SIZE(xij, 2)
   vals(:, 1:npts) = math%zero
   off = 0
 
+  ! a function of space takes (x, y, z, t), as in the BC classes;
+  ! t is a dummy 0
+  nrow = MIN(SIZE(xij, 1), 3)
+  ALLOCATE (xyzt(4, npts))
+  xyzt = math%zero
+  xyzt(1:nrow, 1:npts) = xij(1:nrow, 1:npts)
+
   input_loop: DO ii = 1, SIZE(obj%modelInput)
     nval = model%GetInputSize(ii)
     IF (obj%isModelInputGiven(ii)) THEN
-      CALL obj%modelInput(ii)%ptr%Get(fevar=fv, xij=xij)
+      IF (obj%modelInput(ii)%ptr%GetArgType() .EQ. TypeFieldOpt%space) THEN
+        CALL obj%modelInput(ii)%ptr%Get(fevar=fv, xij=xyzt)
+      ELSE
+        CALL obj%modelInput(ii)%ptr%Get(fevar=fv, xij=xij)
+      END IF
       CALL CopyFunctionValues(fv=fv, &
                               vals=vals(off + 1:off + nval, 1:npts))
     END IF
@@ -316,6 +328,7 @@ SUBROUTINE EvalInputs(obj, model, xij, vals)
   END DO input_loop
 
   CALL FEVariableDeallocate(fv)
+  DEALLOCATE (xyzt)
 END SUBROUTINE EvalInputs
 
 !----------------------------------------------------------------------------

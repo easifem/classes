@@ -47,6 +47,31 @@ name = "linearElastic"
 youngsModulusName = "E"
 poissonRatioName = "nu"
 
+# E = 100 (1 + x) + 1000 t, a function of space with numArgs = 4
+# (x, y, z, t); t must be the dummy value 0
+[spaceE4]
+name = "spaceE4"
+propNames = ["E", "nu"]
+stressStrainModel = "model"
+
+[spaceE4.E]
+returnType = "Scalar"
+numReturns = 1
+argType = "Space"
+numArgs = 4
+luaScript = "./toml/functions.lua"
+luaFunctionName = "youngsModulusXT"
+
+[spaceE4.nu]
+returnType = "Scalar"
+argType = "Constant"
+value = 0.25
+
+[spaceE4.model]
+name = "linearElastic"
+youngsModulusName = "E"
+poissonRatioName = "nu"
+
 # nu = 0.6 is not admissible
 [badNu]
 name = "badNu"
