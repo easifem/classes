@@ -54,16 +54,26 @@ PUBLIC :: VanGenuchtenMualemModelPointer_
 ! The model computes `mg` from `ng` as `mg = 1 - 1/ng`.
 ! The type adds no components to [[AbstractCapillaryModel_]].
 !
-! Formula:
+! Formula, for a suction `s > 0`:
 !   $$ s_e = \left[1 + (s/p_g)^{n_g}\right]^{-m_g} $$
 !   $$ s_w = (s_{max} - s_{min}) s_e + s_{min} $$
 !   $$ k_{rw} = s_e^{k} \left[1 - (1 - s_e^{1/m_g})^{m_g}\right]^2 $$
+!
+! A suction `s <= 0` is a fluid pressure `>= 0`: the soil is saturated,
+! so `s_e = 1`, `sw = smax` and `krw = 1`.
+!
+! Changes:
+!
+!   - 2026-12-20: A negative suction gives `sw = smax` and `krw = 1`.
+!     Before, it gave NaN for a non-integer `ng` (#1259).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_1.F90)
 ! - [test 2](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
 !   reads the parameters from toml
+! - [test 3](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_2.F90)
+!   negative suction and positive pressure
 !
 ! See also: [[AbstractCapillaryModel_]], [[GardnerModel_]]
 
@@ -109,10 +119,19 @@ END TYPE VanGenuchtenMualemModelPointer_
 !
 ! If `isSuction` is false, `suction` holds the fluid pressure.
 ! The routine then uses `-suction` as the suction.
+! A suction `<= 0` (a fluid pressure `>= 0`) gives `sw = smax` and
+! `krw = 1`.
+!
+! Changes:
+!
+!   - 2026-12-20: A negative suction gives `sw = smax` and `krw = 1`.
+!     Before, it gave NaN for a non-integer `ng` (#1259).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_1.F90)
+! - [test 2](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_2.F90)
+!   negative suction and positive pressure
 !
 ! See also: [[VanGenuchtenMualemModel_:GetValue2]]
 
@@ -149,10 +168,19 @@ END INTERFACE
 !
 ! If `isSuction` is false, `suction` holds fluid pressures.
 ! The routine then uses `-suction` as the suction.
+! A suction `<= 0` (a fluid pressure `>= 0`) gives `sw = smax` and
+! `krw = 1`.
+!
+! Changes:
+!
+!   - 2026-12-20: A negative suction gives `sw = smax` and `krw = 1`.
+!     Before, it gave NaN for a non-integer `ng` (#1259).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_1.F90)
+! - [test 2](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_2.F90)
+!   negative suction and positive pressure
 !
 ! See also: [[VanGenuchtenMualemModel_:GetValue1]]
 
