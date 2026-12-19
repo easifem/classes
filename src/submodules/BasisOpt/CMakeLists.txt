@@ -33,5 +33,6 @@ target_sources(
         ${src_path}/BasisOpt_Class@LineH1HierarchicalFEMethods.F90
         ${src_path}/BasisOpt_Class@TriangleH1HierarchicalFEMethods.F90
         ${src_path}/BasisOpt_Class@QuadrangleH1HierarchicalFEMethods.F90
+        ${src_path}/BasisOpt_Class@TetrahedronH1HierarchicalFEMethods.F90
         ${src_path}/BasisOpt_Class@HexahedronH1HierarchicalFEMethods.F90
 )
