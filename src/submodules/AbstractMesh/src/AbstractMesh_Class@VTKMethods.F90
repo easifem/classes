@@ -41,7 +41,8 @@ MODULE PROCEDURE obj_ExportToVTK
 
   LOGICAL(LGT) :: opentag_, closetag_, content_, isok, isNodeCoord
   INTEGER(INT8), ALLOCATABLE :: types(:)
-  INTEGER(I4B) :: ncells, npoints, ii, jj, nne, maxnne, elemtype, tsize
+  INTEGER(I4B) :: ncells, npoints, ii, jj, nne, maxnne, elemtype, tsize, &
+    tElements, icell
   INTEGER(I4B), ALLOCATABLE :: vtkindx(:), connectivity(:), &
     offsets(:), cellcon(:)
   REAL(DFP), ALLOCATABLE :: xij(:, :)
@@ -66,7 +67,14 @@ MODULE PROCEDURE obj_ExportToVTK
                              DataStructureType=VTK_UNSTRUCTUREDGRID)
   END IF
 
-  ncells = obj%GetTotalElements()
+  ! the file contains only the active elements
+  tElements = obj%GetTotalElements()
+  ncells = 0
+  DO ii = 1, tElements
+    isok = obj%isElementActive(globalElement=ii, islocal=.TRUE.)
+    IF (isok) ncells = ncells + 1
+  END DO
+
   npoints = obj%GetTotalNodes()
 
   opentag_ = Input(DEFAULT=.TRUE., option=OpenTag)
@@ -111,17 +119,19 @@ MODULE PROCEDURE obj_ExportToVTK
              connectivity(maxnne * ncells), cellcon(maxnne), vtkindx(maxnne))
 
     offsets(0) = 0
+    icell = 0
 
-    cell_loop: DO ii = 1, ncells
+    cell_loop: DO ii = 1, tElements
       isok = obj%isElementActive(globalElement=ii, islocal=.TRUE.)
       IF (.NOT. isok) CYCLE cell_loop
 
+      icell = icell + 1
       elemtype = obj%GetElemType(globalElement=ii, islocal=.TRUE.)
 
-      CALL GetVTKelementType_(elemtype=elemtype, vtk_type=types(ii), &
+      CALL GetVTKelementType_(elemtype=elemtype, vtk_type=types(icell), &
                               nptrs=vtkindx, tsize=nne)
 
-      offsets(ii) = offsets(ii - 1) + nne
+      offsets(icell) = offsets(icell - 1) + nne
 
       CALL obj%GetConnectivity_(globalElement=ii, islocal=.TRUE., &
                                 ans=cellcon, tsize=tsize)
@@ -136,7 +146,7 @@ MODULE PROCEDURE obj_ExportToVTK
                                    ans=cellcon(1:tsize), islocal=.FALSE.)
 
       DO jj = 1, nne
-        connectivity(offsets(ii) - nne + jj) = cellcon(vtkindx(jj)) - 1
+        connectivity(offsets(icell - 1) + jj) = cellcon(vtkindx(jj)) - 1
       END DO
 
     END DO cell_loop
@@ -233,6 +243,7 @@ MODULE PROCEDURE obj_WriteData_vtk_r1
 
   CALL vtk%WritePiece()
   CALL vtk%CLOSE()
+  CALL vtk%DEALLOCATE()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -294,6 +305,7 @@ MODULE PROCEDURE obj_WriteData_vtk_r2
 
   CALL vtk%WritePiece()
   CALL vtk%CLOSE()
+  CALL vtk%DEALLOCATE()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -343,6 +355,7 @@ MODULE PROCEDURE obj_WriteData_vtk_r3
 
   CALL vtk%WritePiece()
   CALL vtk%CLOSE()
+  CALL vtk%DEALLOCATE()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

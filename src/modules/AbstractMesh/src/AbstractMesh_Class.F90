@@ -1095,10 +1095,21 @@ END INTERFACE
 !
 ! All three flags are true by default.
 !
+! The file has all nodes of the mesh, but only the active elements.
+!
 ! @note
 ! `nodeCoord` must have the shape `[3, n]`, where `n` is the number of
 ! nodes of the mesh.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The cells are the active elements. Before, the file
+!     counted the inactive elements, and their data were undefined.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ExportToVTK_test_1.F90)
+! - [test 2](|classes|FEMesh/examples/WriteData_test_1.F90)
 !
 ! See also: [[obj_WriteData_vtk]]
 
@@ -1142,6 +1153,13 @@ END INTERFACE
 ! Give `filename`. The routine does not check that it is present.
 ! @endnote
 !
+! The file has only the active elements, see [[obj_ExportToVTK]].
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ExportToVTK_test_1.F90)
+! - [test 2](|classes|FEMesh/examples/WriteData_test_1.F90)
+!
 ! See also: [[obj_WriteData_vtk_r1]], [[obj_WriteData_vtk_r2]],
 !   [[obj_WriteData_vtk_r3]], [[obj_ExportToVTK]]
 
@@ -1164,6 +1182,15 @@ END INTERFACE
 !
 ! Writes the mesh and one scalar value per node to a new VTK file.
 ! The file holds the data as point data named `dataName`.
+!
+! Changes:
+!   - 2026-12-20: The file has only the active elements. The routine
+!     deallocates its VTK file object.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ExportToVTK_test_1.F90)
+! - [test 2](|classes|FEMesh/examples/WriteData_test_1.F90)
 !
 ! See also: [[obj_WriteData_vtk]]
 
@@ -1194,6 +1221,15 @@ END INTERFACE
 ! - By default, row `i` of `DATA` is one scalar data named `dataNames(i)`.
 ! - If `isSingleData` is true, `DATA` is one data with `SIZE(DATA, 1)`
 !   components per node. Its name is `dataNames(1)`.
+!
+! Changes:
+!   - 2026-12-20: The file has only the active elements. The routine
+!     deallocates its VTK file object.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ExportToVTK_test_1.F90)
+! - [test 2](|classes|FEMesh/examples/WriteData_test_1.F90)
 !
 ! See also: [[obj_WriteData_vtk]]
 
@@ -1229,6 +1265,15 @@ END INTERFACE
 !
 ! `DATA(i, :, :)` is data `i`. It has `SIZE(DATA, 2)` components at each
 ! node. Its name is `dataNames(i)`.
+!
+! Changes:
+!   - 2026-12-20: The file has only the active elements. The routine
+!     deallocates its VTK file object.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ExportToVTK_test_1.F90)
+! - [test 2](|classes|FEMesh/examples/WriteData_test_1.F90)
 !
 ! See also: [[obj_WriteData_vtk]]
 
@@ -5127,10 +5172,16 @@ END INTERFACE
 ! Each present argument receives the component of `obj` with the same
 ! name. The routine ignores absent arguments.
 !
-! @note
-! The arguments `xidim`, `elemType`, `x`, `y` and `z` are not set
-! by this routine. They keep their input value.
-! @endnote
+! Use [[obj_GetElemType]] for the type of an element.
+!
+! Changes:
+!   - 2026-12-20: The routine returns `xidim`, `x`, `y` and `z`. Before,
+!     it did not set them. The argument `elemType` is removed, because a
+!     mesh can have several element types.
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/GetParam_test_1.F90)
 !
 ! See also: [[obj_SetParam]], [[obj_SetBoundingBox1]], [[obj_SetBoundingBox2]]
 
@@ -5141,7 +5192,7 @@ INTERFACE AbstractMeshGetParam
                                  isExtraNodeToNodesInitiated, &
                                  isElementToElementsInitiated, &
                                  isBoundaryDataInitiated, &
-                                 isFacetDataInitiated, uid, xidim, elemType, &
+                                 isFacetDataInitiated, uid, xidim, &
                                  nsd, maxNptrs, minNptrs, maxElemNum, &
                                  minElemNum, tNodes, tElements, minX, minY, &
                                  minZ, maxX, maxY, maxZ, x, y, z, &
@@ -5158,7 +5209,7 @@ INTERFACE AbstractMeshGetParam
                                            isBoundaryDataInitiated, &
                                            isFacetDataInitiated
     !! status flags of the mesh
-    INTEGER(I4B), INTENT(OUT), OPTIONAL :: uid, xidim, elemType, nsd, &
+    INTEGER(I4B), INTENT(OUT), OPTIONAL :: uid, xidim, nsd, &
                                            maxNptrs, minNptrs, maxElemNum, &
                                            minElemNum, tNodes, tElements, &
                                            tElements_topology_wise(8), &
@@ -6402,15 +6453,19 @@ END INTERFACE
 ! Each present argument sets the component of the same name.
 ! Absent arguments leave their components unchanged.
 !
-! @note
-! The method does not use `x`, `y`, `z` and `xidim`, `elemType`.
-! Passing them has no effect.
-! @endnote
-!
 ! @warning
 ! The method writes the values without any check.
 ! Wrong values leave the mesh in an inconsistent state.
 ! @endwarning
+!
+! Changes:
+!   - 2026-12-20: The routine sets `xidim`, `x`, `y` and `z`. Before, it
+!     ignored them. The argument `elemType` is removed, because a mesh can
+!     have several element types.
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/GetParam_test_1.F90)
 !
 ! See also: [[obj_GetParam]]
 
@@ -6421,7 +6476,7 @@ INTERFACE
                                  isExtraNodeToNodesInitiated, &
                                  isElementToElementsInitiated, &
                                  isBoundaryDataInitiated, &
-                                 isFacetDataInitiated, uid, xidim, elemType, &
+                                 isFacetDataInitiated, uid, xidim, &
                                  nsd, maxNptrs, minNptrs, maxElemNum, &
                                  minElemNum, tNodes, tElements, minX, minY, &
                                  minZ, maxX, maxY, maxZ, x, y, z, &
@@ -6438,17 +6493,15 @@ INTERFACE
                                           isBoundaryDataInitiated, &
                                           isFacetDataInitiated
     !! status flags of the mesh
-    INTEGER(I4B), INTENT(IN), OPTIONAL :: uid, xidim, elemType, nsd, &
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: uid, xidim, nsd, &
                                           maxNptrs, minNptrs, maxElemNum, &
                                           minElemNum, tNodes, tElements, &
                                           tElements_topology_wise(8), &
                                           tElemTopologies, elemTopologies(8)
-    !! integer parameters of the mesh.
-    !! `xidim` and `elemType` are not used.
+    !! integer parameters of the mesh
     REAL(DFP), INTENT(IN), OPTIONAL :: minX, minY, minZ, maxX, maxY, maxZ, &
                                        x, y, z
-    !! limits of the bounding box of the mesh.
-    !! `x`, `y` and `z` are not used.
+    !! bounding box and centroid of the mesh
   END SUBROUTINE obj_SetParam
 END INTERFACE
 
