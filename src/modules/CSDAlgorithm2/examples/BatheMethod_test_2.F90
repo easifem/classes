@@ -8,6 +8,7 @@
 
 PROGRAM main
 USE CSDAlgorithm2_Class, ONLY: CSDAlgorithm2_
+USE Display_Method, ONLY: ToString
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE Test_Method, ONLY: OK
@@ -84,7 +85,6 @@ SUBROUTINE CheckSpectralRadius(rhoInf, splittingRatio)
   TYPE(CSDAlgorithm2_) :: obj
   REAL(DFP) :: x(3), y(3), logGrowth, rho, scal(3)
   INTEGER(I4B) :: n
-  CHARACTER(64) :: label
 
   CALL obj%BatheMethod(splittingRatio=splittingRatio, rhoInf=rhoInf)
   CALL obj%Initiate(dt=dt)
@@ -104,10 +104,10 @@ SUBROUTINE CheckSpectralRadius(rhoInf, splittingRatio)
   END DO
   rho = EXP(logGrowth / (nstep - nstep / 2))
 
-  WRITE (label, "(A, F4.2, A, F4.2)") "rhoInf = ", rhoInf, &
-    ", splittingRatio = ", splittingRatio
   CALL OK(ABS(rho - rhoInf) .LT. 0.02_DFP, &
-          TRIM(label)//": spectral radius at infinite frequency")
+          "rhoInf = "//ToString(rhoInf)//", splittingRatio = "// &
+          ToString(splittingRatio)// &
+          ": spectral radius at infinite frequency")
 END SUBROUTINE CheckSpectralRadius
 
 !----------------------------------------------------------------------------
