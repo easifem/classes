@@ -100,6 +100,14 @@ obj%nrow = nnt
 obj%ncol = nnt
 CALL obj%AllocateData(nnt=nnt)
 
+obj%nips = nips
+CALL Reallocate(obj%disQP, nnt + 3, nips)
+CALL Reallocate(obj%velQP, nnt + 3, nips)
+CALL Reallocate(obj%testQP, nnt, nips)
+obj%disQP = math%zero
+obj%velQP = math%zero
+obj%testQP = math%zero
+
 ! kt = (T, T)_In
 obj%kt = math%zero
 CALL MassMatrix_(N=elemsd%N, M=elemsd%N, js=elemsd%js, ws=elemsd%ws, &
@@ -193,6 +201,22 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_AllocateData
 
 !----------------------------------------------------------------------------
+!                                                                   SetTestQP
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetTestQP
+INTEGER(I4B) :: nnt, ii
+REAL(DFP) :: w
+
+nnt = obj%nrow
+DO ii = 1, obj%nips
+  w = elemsd%ws(ii) * elemsd%js(ii) * elemsd%thickness(ii)
+  obj%testQP(1:nnt, ii) = MATMUL(obj%forceCoeff(1:nnt, 1:nnt), &
+                                 elemsd%N(1:nnt, ii)) * w
+END DO
+END PROCEDURE obj_SetTestQP
+
+!----------------------------------------------------------------------------
 !                                                                   MakeZeros
 !----------------------------------------------------------------------------
 
@@ -245,6 +269,10 @@ obj%isInit = math%no
 obj%nrow = math%zero_i
 obj%ncol = math%zero_i
 obj%dt = math%zero
+obj%nips = math%zero_i
+IF (ALLOCATED(obj%disQP)) DEALLOCATE (obj%disQP)
+IF (ALLOCATED(obj%velQP)) DEALLOCATE (obj%velQP)
+IF (ALLOCATED(obj%testQP)) DEALLOCATE (obj%testQP)
 
 IF (ALLOCATED(obj%rhs_m_u1_zero)) DEALLOCATE (obj%rhs_m_u1_zero)
 IF (ALLOCATED(obj%rhs_k_u1_zero)) DEALLOCATE (obj%rhs_k_u1_zero)
@@ -326,6 +354,7 @@ CALL Display(obj%scalingOpt, "scalingOpt: ", unitno=unitno)
 CALL Display(obj%dt, "dt: ", unitno=unitno)
 CALL Display(obj%nrow, "nrow: ", unitno=unitno)
 CALL Display(obj%ncol, "ncol: ", unitno=unitno)
+CALL Display(obj%nips, "nips: ", unitno=unitno)
 
 nns = obj%nrow
 
