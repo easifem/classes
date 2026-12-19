@@ -734,6 +734,29 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE Tetrahedron_SetQuadratureOrder
 
 !----------------------------------------------------------------------------
+!                                               Hexahedron_SetQuadratureOrder
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Hexahedron_SetQuadratureOrder
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Hexahedron_SetQuadratureOrder()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%quadOpt%Hexahedron_SetOrder(order=order, order1=order1, &
+                                     order2=order2, order3=order3)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Hexahedron_SetQuadratureOrder
+
+!----------------------------------------------------------------------------
 !                                               Quadrangle_SetQuadratureOrder
 !----------------------------------------------------------------------------
 
@@ -821,6 +844,30 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE Tetrahedron_SetQuadratureType
+
+!----------------------------------------------------------------------------
+!                                                Hexahedron_SetQuadratureType
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Hexahedron_SetQuadratureType
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Hexahedron_SetQuadratureType()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%quadOpt%Hexahedron_SetQuadratureType( &
+  quadratureType=quadratureType, quadratureType1=quadratureType1, &
+  quadratureType2=quadratureType2, quadratureType3=quadratureType3)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Hexahedron_SetQuadratureType
 
 !----------------------------------------------------------------------------
 !                                                Quadrangle_SetQuadratureType

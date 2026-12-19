@@ -279,6 +279,8 @@ CONTAINS
   !! Set Quadrature Order for a quadrangle.
   PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_SetQuadratureOrder
   !! Set Quadrature Order for a tetrahedron.
+  PROCEDURE, PUBLIC, PASS(obj) :: Hexahedron_SetQuadratureOrder
+  !! Set Quadrature Order for a hexahedron.
   PROCEDURE, PUBLIC, PASS(obj) :: Line_SetQuadratureType
   !! Set Quadrature Type for a line.
   PROCEDURE, PUBLIC, PASS(obj) :: Triangle_SetQuadratureType
@@ -287,6 +289,8 @@ CONTAINS
   !! Set Quadrature Type for a quadrangle.
   PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_SetQuadratureType
   !! Set Quadrature Type for a tetrahedron.
+  PROCEDURE, PUBLIC, PASS(obj) :: Hexahedron_SetQuadratureType
+  !! Set Quadrature Type for a hexahedron.
   PROCEDURE, PUBLIC, PASS(obj) :: SetCellOrientation => obj_SetCellOrientation
   !! Set cell orientation data and activity state.
   !! It does nothing when `isBrokenSpace` is true.
@@ -354,6 +358,8 @@ CONTAINS
   !! Get Quadrature Points for a quadrangle.
   PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_GetQuadraturePoints
   !! Get Quadrature Points for a tetrahedron.
+  PROCEDURE, PUBLIC, PASS(obj) :: Hexahedron_GetQuadraturePoints
+  !! Get Quadrature Points for a hexahedron.
   PROCEDURE, PUBLIC, PASS(obj) :: Line_GetFacetQuadraturePoints
   !! Get Facet Quadrature Points for a line. Not implemented yet.
   PROCEDURE, PUBLIC, PASS(obj) :: Triangle_GetFacetQuadraturePoints
@@ -362,6 +368,8 @@ CONTAINS
   !! Get Facet Quadrature Points for a quadrangle.
   PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_GetFacetQuadraturePoints
   !! Get Facet Quadrature Points for a tetrahedron.
+  PROCEDURE, PUBLIC, PASS(obj) :: Hexahedron_GetFacetQuadraturePoints
+  !! Get Facet Quadrature Points for a hexahedron.
 
   !@ LineH1LagrangeFEMethods
   PROCEDURE, PUBLIC, PASS(obj) :: LineH1LagFE_GetLocalElemShapeData
@@ -1649,6 +1657,42 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                    Hexahedron_SetQuadratureOrder@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Set the quadrature order of accuracy for a hexahedron
+!
+! Sets the order of accuracy of the quadrature rule of the hexahedron.
+! The call is passed on to the quadrature options stored in `obj`.
+! [[QuadratureOpt_:Hexahedron_SetOrder]] describes how the arguments
+! set the three directions.
+! The approximation orders do not change.
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Hexahedron/Hexahedron_GetQuadraturePoints_test_1.F90)
+!
+! See also: [[obj_Initiate]], [[Quadrangle_SetQuadratureOrder]]
+
+INTERFACE
+  MODULE SUBROUTINE Hexahedron_SetQuadratureOrder(obj, order, order1, &
+                                                  order2, order3)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: order(:)
+    !! Order of accuracy with one entry or one entry per direction.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: order1
+    !! Order of accuracy in direction 1.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: order2
+    !! Order of accuracy in direction 2.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: order3
+    !! Order of accuracy in direction 3.
+  END SUBROUTINE Hexahedron_SetQuadratureOrder
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                    Quadrangle_SetQuadratureOrder@SetMethods
 !----------------------------------------------------------------------------
 
@@ -1854,6 +1898,42 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: quadratureType
     !! Quadrature type code.
   END SUBROUTINE Tetrahedron_SetQuadratureType
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                     Hexahedron_SetQuadratureType@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Set Quadrature Type for a hexahedron
+!
+! Sets the quadrature type of a hexahedron.
+! The call goes to the quadrature options stored in `obj`.
+! [[QuadratureOpt_:Hexahedron_SetQuadratureType]] describes how the
+! arguments set the three directions.
+! The basis family does not change.
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Hexahedron/Hexahedron_GetQuadraturePoints_test_1.F90)
+!
+! See also: [[Quadrangle_SetQuadratureType]]
+
+INTERFACE
+  MODULE SUBROUTINE Hexahedron_SetQuadratureType( &
+    obj, quadratureType, quadratureType1, quadratureType2, quadratureType3)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
+    !! Quadrature type codes, one entry or one entry per direction.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType1
+    !! Quadrature type code in direction 1.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType2
+    !! Quadrature type code in direction 2.
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType3
+    !! Quadrature type code in direction 3.
+  END SUBROUTINE Hexahedron_SetQuadratureType
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -2265,6 +2345,47 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! Local face number of the tetrahedron, from 1 to 4.
   END SUBROUTINE Tetrahedron_GetFacetQuadraturePoints
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                       Hexahedron_GetFacetQuadraturePoints@QuadratureMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Get Facet Quadrature Points for a hexahedron
+!
+! Builds the quadrature points on one quadrilateral face of a reference
+! hexahedron. It returns them in the cell coordinates and in the
+! coordinates of the reference quadrangle.
+!
+! The call goes to the quadrature options stored in `obj`.
+! Those options decide the number of points and the rule.
+! Set them with [[obj_Initiate]] or `Hexahedron_SetQuadratureOrder`.
+! The face numbering is described in
+! [[QuadratureOpt_:Hexahedron_GetFacetQuadraturePoints]].
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Hexahedron/Hexahedron_GetQuadraturePoints_test_1.F90)
+!
+! See also: [[Quadrangle_GetQuadraturePoints]],
+! [[Hexahedron_GetQuadraturePoints]]
+
+INTERFACE
+  MODULE SUBROUTINE Hexahedron_GetFacetQuadraturePoints( &
+    obj, quad, facetQuad, localFaceNumber)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object.
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
+    !! Quadrature points on the face in the cell coordinates.
+    !! The last row holds the weights.
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: facetQuad
+    !! Quadrature points on the reference quadrangle.
+    !! Rows 1 and 2 hold the coordinates and row 3 the weights.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! Local face number of the hexahedron, from 1 to 6.
+  END SUBROUTINE Hexahedron_GetFacetQuadraturePoints
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -2871,6 +2992,40 @@ INTERFACE
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
     !! Cell quadrature points of the reference tetrahedron.
   END SUBROUTINE Tetrahedron_GetQuadraturePoints
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                    Hexahedron_GetQuadraturePoints@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Get Quadrature Points for a hexahedron
+!
+! Fills `quad` with the cell quadrature points of the reference
+! hexahedron. The rule follows the quadrature settings stored in `obj`.
+! It is a tensor product of three line rules.
+! Each column of `quad` is one point.
+! Rows 1 to 3 hold the coordinates and row 4 holds the weight.
+!
+! @note
+! Set the quadrature settings first, with `Initiate` or the
+! `Hexahedron_SetQuadrature*` methods.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Hexahedron/Hexahedron_GetQuadraturePoints_test_1.F90)
+!
+! See also: [[obj_Initiate]], [[Hexahedron_GetFacetQuadraturePoints]]
+
+INTERFACE
+  MODULE SUBROUTINE Hexahedron_GetQuadraturePoints(obj, quad)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object with the quadrature settings.
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
+    !! Cell quadrature points of the reference hexahedron.
+  END SUBROUTINE Hexahedron_GetQuadraturePoints
 END INTERFACE
 
 !----------------------------------------------------------------------------
