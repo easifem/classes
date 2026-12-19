@@ -139,9 +139,9 @@ END PROCEDURE obj_GetCoeff_3
 !                                                            CheckFEVariable
 !----------------------------------------------------------------------------
 
-#ifdef DEBUG_VER
 !> A quadrature variable of the given rank with some capacity
 
+#ifdef DEBUG_VER
 SUBROUTINE CheckFEVariable(fevar, rank, myName)
   TYPE(FEVariable_), INTENT(IN) :: fevar
   INTEGER(I4B), INTENT(IN) :: rank

@@ -85,6 +85,11 @@
 ! - A function of time.
 ! - A negative `alpha` or `beta` at a point.
 !
+! @note
+! A debug build reports these errors. A release build does not check the
+! input, so check a new input file with a debug build first.
+! @endnote
+!
 ! A kernel uses the class in four steps.
 !
 ! 1. `ImportFromToml(table, materialNames)` reads the table.
@@ -254,7 +259,8 @@ END TYPE RayleighDampingPointer_
 !
 ! `materialNames` is optional. Without it, the class knows no solid
 ! names. Then only the default spec is allowed, and it applies to every
-! element with a material. A solid subtable is a configuration error.
+! element with a material. A solid subtable is a configuration error;
+! a release build ignores it.
 ! Call this method again to read another table. It deallocates the
 ! old data first.
 !
@@ -293,7 +299,8 @@ END INTERFACE
 ! - Otherwise the element gets one value per quadrature point.
 !   `quadField` gives the points and their coordinates.
 !
-! A negative `alpha` or `beta` at a point is a configuration error.
+! A debug build reports a negative `alpha` or `beta` at a point as a
+! configuration error.
 !
 ! A function of space gets `(x, y, z, t)` at each point, with a dummy
 ! `t = 0`.
