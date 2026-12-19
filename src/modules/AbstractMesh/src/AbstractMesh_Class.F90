@@ -823,9 +823,16 @@ END INTERFACE
 !
 ! The routine also frees the kdtree, see [[obj_DeallocateKdtree]].
 !
+! @warning
+! The routine frees the node and element data. Do not use a pointer from
+! [[obj_GetElemDataPointer]] afterwards.
+! @endwarning
+!
 ! Changes:
 !   - 2026-12-19: The routine frees the kdtree. Before, a mesh read into the
 !     same object was searched with the tree of the old mesh.
+!   - 2026-12-20: The routine frees the node and element data. Before, each
+!     mesh leaked them.
 !
 ! Examples
 !
@@ -971,6 +978,8 @@ END INTERFACE
 !     If `dim` is absent, the routine also counts the element topologies.
 !   - 2026-12-20: If several entities are read, the bounding box covers
 !     all of them. Before, it was the box of the last one.
+!     The numbers of the bounding entities can have gaps. Before, the
+!     routine wrote outside an array.
 !
 ! Examples
 !

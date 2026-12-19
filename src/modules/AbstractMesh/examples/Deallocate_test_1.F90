@@ -66,5 +66,13 @@ PROGRAM main
             "hexa mesh: coordinates")
   END BLOCK
 
-  CALL obj%DEALLOCATE()
+  ! Test 4: the linked lists and binary trees share the node and element
+  ! data of the mesh, so the data must be freed only once
+  BLOCK
+    CALL obj%InitiateDynamicDataStructure()
+    CALL obj%DEALLOCATE()
+    CALL OK(obj%IsEmpty(), "Deallocate: after the dynamic data")
+    CALL obj%DEALLOCATE()
+    CALL OK(obj%IsEmpty(), "Deallocate: second call")
+  END BLOCK
 END PROGRAM main
