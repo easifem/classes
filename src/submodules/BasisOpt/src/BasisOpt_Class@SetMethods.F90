@@ -1107,7 +1107,8 @@ CHARACTER(*), PARAMETER :: myName = "Hexahedron_FixOrientOfNptrs()"
 INTEGER(I4B), PARAMETER :: edgeAxis(12) = [1, 2, 3, 2, 3, 1, 3, 3, 1, 2, &
                                            2, 1]
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: n1, n2, ord(3), iedge
+INTEGER(I4B) :: n1, n2, ord(3), iedge, iface, nIn
+INTEGER(I4B), ALLOCATABLE :: perm(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -1135,6 +1136,24 @@ IF (isok) THEN
       CALL Reverse(ans=nptrs, n1=n1, n2=n2)
     END IF
   END DO
+END IF
+
+! The interior nodes of the six faces follow the edges. Four edges run
+! along each direction.
+isok = (MAXVAL(ord) .GT. math%two_i) .AND. (MINVAL(ord) .GT. math%zero_i) &
+       .AND. obj%isFaceOrient
+IF (isok) THEN
+  ALLOCATE (perm((MAXVAL(ord) - 1)**2))
+  n2 = 8 + 4 * (SUM(ord) - 3)
+  DO iface = 1, 6
+    CALL obj%HexahedronH1LagFE_GetFacePermutation( &
+      localFaceNumber=iface, ans=perm, tsize=nIn)
+    n1 = n2
+    n2 = n2 + nIn
+    ! local node perm(k) holds global face DOF k
+    nptrs(n1 + perm(1:nIn)) = nptrs(n1 + 1:n2)
+  END DO
+  DEALLOCATE (perm)
 END IF
 
 #ifdef DEBUG_VER

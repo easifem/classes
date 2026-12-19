@@ -550,15 +550,14 @@ END INTERFACE
 !
 ! For a vector function, `icompo` selects the component.
 !
-! @note
-! The face orientation is not used yet. From order 3 on, the face DOFs
-! are right if the cell sees the face with the same parametrization as
-! the global face DOFs, as on a boundary face.
-! @endnote
+! Changes:
+!   - 2026-12-19: The face DOFs follow the face orientation.
 !
 ! Examples
 !
 ! - [test 1](|classes|HexahedronH1LagrangeFE/examples/HexahedronH1LagrangeFE_GetFacetDOFValue_test_1.F90)
+! - [test 2](|classes|HexahedronH1LagrangeFE/examples/HexahedronH1LagrangeFE_GetFacetDOFValue_test_2.F90)
+!   all face orientations
 !
 ! See also: [[obj_GetEdgeDOFValueFromSTFunc]],
 ! [[obj_GetFacetDOFValueFromConstant]]

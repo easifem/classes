@@ -4,19 +4,17 @@
 !
 ! The mesh small_hexa8_mesh.h5 has two Hexahedron8 elements which share
 ! one face. From order 3 on, the edge orientation reverses the interior
-! DOFs of some edges. For orders 1 to 3 the test checks two things.
+! DOFs of some edges. The two elements see the shared face with
+! transposed parametrizations, so the face orientation reorders its
+! interior DOFs. For orders 1 to 5 the test checks two things.
 !
 ! - Test 1: FixOrientOfNptrs puts the global DOF numbers of an element in
 !   the order of its local interpolation points. Each global DOF then
-!   gets the same point from every element that holds it. At order 3 the
-!   test checks the vertex and edge DOFs only: the two elements see the
-!   shared face with transposed parametrizations, and its interior DOFs
-!   are not reordered for the face orientation yet.
-! - Test 2: in each element, the values of f = (1 + x + 2y - z)**p at the
-!   interpolation points, stored at the global DOFs given by
-!   FixOrientOfNptrs, give back f and its gradient at the quadrature
-!   points. The shape functions from GetGlobalElemShapeData follow the
-!   same order as FixOrientOfNptrs.
+!   gets the same point from every element that holds it.
+! - Test 2: the values of f = (1 + x + 2y - z)**p at the points of Test 1,
+!   stored once for each global DOF, give back f and its gradient at the
+!   quadrature points of each element. The shape functions from
+!   GetGlobalElemShapeData follow the same order as FixOrientOfNptrs.
 
 PROGRAM main
 USE AbstractFE_Class, ONLY: AbstractFE_
@@ -47,9 +45,9 @@ CLASS(AbstractMesh_), POINTER :: mesh
 CLASS(AbstractFE_), POINTER :: fe, geo
 REAL(DFP), ALLOCATABLE :: dofCoord(:, :), dofVal(:)
 LOGICAL, ALLOCATABLE :: isSet(:)
-REAL(DFP) :: xij(3, 8), points(3, 64), coord(3), s, uh, grad(3)
-INTEGER(I4B) :: p, iel, ii, q, k, tdof, ncon, nrow, ncol, ncoord, nv, nve
-INTEGER(I4B) :: con(64), nptrs(64), nodes(8)
+REAL(DFP) :: xij(3, 8), points(3, 216), coord(3), s, uh, grad(3)
+INTEGER(I4B) :: p, iel, ii, q, k, tdof, ncon, nrow, ncol, ncoord, nv
+INTEGER(I4B) :: con(216), nptrs(216), nodes(8)
 CHARACTER(:), ALLOCATABLE :: msg
 LOGICAL :: isok1, isok2
 
@@ -64,7 +62,7 @@ CALL geometry%Initiate(order=1_I4B, dom=dom, baseContinuity="H1", &
                        baseInterpolation="Lagrange", &
                        ipType=TypeInterpolationOpt%Equidistance)
 
-DO p = 1, 3
+DO p = 1, 5
   msg = "order "//ToString(p)//": "
   CALL obj%Initiate(order=p, dom=dom, baseContinuity="H1", &
                     baseInterpolation="Lagrange", &
@@ -76,9 +74,7 @@ DO p = 1, 3
   isok1 = .TRUE.
   DO iel = 1, 2
     CALL GetCellPoints(iel)
-    ! Vertex and edge DOFs; from order 3 on the face DOFs follow them
-    nve = MERGE(8 + 12 * (p - 1), ncon, p .GT. 2)
-    DO k = 1, nve
+    DO k = 1, ncon
       ii = nptrs(k)
       IF (isSet(ii)) THEN
         isok1 = isok1 .AND. ALL(ABS(dofCoord(:, ii) - points(:, k)) .LT. tol)
@@ -88,16 +84,14 @@ DO p = 1, 3
       END IF
     END DO
   END DO
-  IF (p .LE. 2) isok1 = isok1 .AND. ALL(isSet)
+  isok1 = isok1 .AND. ALL(isSet)
   CALL OK(isok1, msg//"one point per global DOF")
 
   ! Test 2: interpolation of f with the global shape functions
   isok2 = .TRUE.
+  dofVal = (1.0_DFP + MATMUL(c, dofCoord))**p
   DO iel = 1, 2
-    CALL GetCellPoints(iel)
-    DO k = 1, ncon
-      dofVal(nptrs(k)) = (1.0_DFP + DOT_PRODUCT(c, points(:, k)))**p
-    END DO
+    CALL GetCell(iel)
     CALL fe%GetQuadraturePoints(quad)
     CALL geo%GetLocalElemShapeData(elemsd=geoShapes, quad=quad)
     CALL fe%GetLocalElemShapeData(elemsd=shapes, quad=quad)
@@ -129,6 +123,7 @@ SUBROUTINE Reallocate_(n)
   IF (ALLOCATED(dofCoord)) DEALLOCATE (dofCoord, dofVal, isSet)
   ALLOCATE (dofCoord(3, n), dofVal(n), isSet(n))
   isSet = .FALSE.
+  dofCoord = 0.0_DFP
 END SUBROUTINE Reallocate_
 
 ! Sets fe, geo, xij, con, the interpolation points of element iel and

@@ -120,7 +120,7 @@ LOGICAL(LGT) :: isok
 INTEGER(I4B) :: nips, tdof, xidim, ord(3), a, b, ii, jj, kk, ips
 REAL(DFP) :: lo, hi
 REAL(DFP), ALLOCATABLE :: na(:, :), nb(:, :), dna(:, :), dnb(:, :), &
-                          aindx(:, :), bindx(:, :), lattice(:, :)
+                          lattice(:, :)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -165,29 +165,14 @@ lo = obj%refelemCoord(1, 1)
 hi = obj%refelemCoord(1, 2)
 
 ALLOCATE (na(nips, a + 1), dna(nips, a + 1), nb(nips, b + 1), &
-          dnb(nips, b + 1), aindx(a + 1, b + 1), bindx(a + 1, b + 1), &
-          lattice(2, tdof))
+          dnb(nips, b + 1), lattice(2, tdof))
 
 CALL GetLineShapes(obj=obj, order=a, idir=faceAxis(1, localFaceNumber), &
                    x=facetQuad%points(1, 1:nips), lo=lo, hi=hi, n=na, dn=dna)
 CALL GetLineShapes(obj=obj, order=b, idir=faceAxis(2, localFaceNumber), &
                    x=facetQuad%points(2, 1:nips), lo=lo, hi=hi, n=nb, dn=dnb)
 
-! Put the lattice indices, not the coordinates, in VEFC order
-DO jj = 1, b + 1
-  DO ii = 1, a + 1
-    aindx(ii, jj) = REAL(ii, DFP)
-    bindx(ii, jj) = REAL(jj, DFP)
-  END DO
-END DO
-
-IF (MIN(a, b) .GT. 0) THEN
-  CALL IJ2VEFC_Quadrangle_AntiClockwise( &
-    xi=aindx, eta=bindx, temp=lattice, p=a, q=b, startNode=1_I4B)
-ELSE
-  lattice(1, :) = RESHAPE(aindx, [tdof])
-  lattice(2, :) = RESHAPE(bindx, [tdof])
-END IF
+CALL GetFaceLattice(p=a, q=b, lattice=lattice)
 
 DO ips = 1, nips
   DO kk = 1, tdof
@@ -199,7 +184,7 @@ DO ips = 1, nips
   END DO
 END DO
 
-DEALLOCATE (na, dna, nb, dnb, aindx, bindx, lattice)
+DEALLOCATE (na, dna, nb, dnb, lattice)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -217,7 +202,8 @@ CHARACTER(*), PARAMETER :: myName = &
                            "HexahedronH1LagFE_GetGlobalElemShapeData()"
 #endif
 
-INTEGER(I4B) :: nns, nips, nsd, xidim, n1, n2, ord(3), iedge
+INTEGER(I4B) :: nns, nips, nsd, xidim, n1, n2, ord(3), iedge, iface, nIn
+INTEGER(I4B), ALLOCATABLE :: perm(:)
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -236,10 +222,10 @@ CALL Elemsd_Set(obj=elemsd, val=xij(1:nsd, 1:nns), &
 
 ord = GetOrders(obj)
 
-! Edges have interior functions only if every order is positive, and
-! reversing changes something only if an edge has two of them.
+! Edges and faces have interior functions only if every order is
+! positive. An edge or a face has two of them only if an order is above 2.
 isok = (nns .NE. elemsd%nns) .AND. (MAXVAL(ord) .GT. 2_I4B) .AND. &
-       (MINVAL(ord) .GT. 0_I4B) .AND. obj%isEdgeOrient
+       (MINVAL(ord) .GT. 0_I4B)
 
 IF (.NOT. isok) THEN
 #ifdef DEBUG_VER
@@ -251,18 +237,38 @@ END IF
 
 ! Each edge has ord(edgeAxis) - 1 interior functions after the eight
 ! vertex functions.
-n2 = 8
-DO iedge = 1, 12
-  n1 = n2 + 1
-  n2 = n2 + ord(edgeAxis(iedge)) - 1
-  IF (obj%edgeOrient(iedge) .EQ. -1_I4B) THEN
-    CALL Reverse(ans=elemsd%N, r1=n1, r2=n2, c1=1, c2=elemsd%nips, dim=1)
-    CALL Reverse(ans=elemsd%dNdXi, r1=n1, r2=n2, c1=1, c2=elemsd%xidim, &
-                 d1=1, d2=elemsd%nips, dim=1)
-    CALL Reverse(ans=elemsd%dNdXt, r1=n1, r2=n2, c1=1, c2=elemsd%nsd, &
-                 d1=1, d2=elemsd%nips, dim=1)
-  END IF
-END DO
+IF (obj%isEdgeOrient) THEN
+  n2 = 8
+  DO iedge = 1, 12
+    n1 = n2 + 1
+    n2 = n2 + ord(edgeAxis(iedge)) - 1
+    IF (obj%edgeOrient(iedge) .EQ. -1_I4B) THEN
+      CALL Reverse(ans=elemsd%N, r1=n1, r2=n2, c1=1, c2=elemsd%nips, dim=1)
+      CALL Reverse(ans=elemsd%dNdXi, r1=n1, r2=n2, c1=1, &
+                   c2=elemsd%xidim, d1=1, d2=elemsd%nips, dim=1)
+      CALL Reverse(ans=elemsd%dNdXt, r1=n1, r2=n2, c1=1, c2=elemsd%nsd, &
+                   d1=1, d2=elemsd%nips, dim=1)
+    END IF
+  END DO
+END IF
+
+! The interior functions of each face follow its global DOFs
+IF (obj%isFaceOrient) THEN
+  ALLOCATE (perm((MAXVAL(ord) - 1)**2))
+  n2 = 8 + 4 * (SUM(ord) - 3)
+  DO iface = 1, 6
+    CALL obj%HexahedronH1LagFE_GetFacePermutation( &
+      localFaceNumber=iface, ans=perm, tsize=nIn)
+    n1 = n2
+    n2 = n2 + nIn
+    elemsd%N(n1 + 1:n2, 1:nips) = elemsd%N(n1 + perm(1:nIn), 1:nips)
+    elemsd%dNdXi(n1 + 1:n2, 1:xidim, 1:nips) = &
+      elemsd%dNdXi(n1 + perm(1:nIn), 1:xidim, 1:nips)
+    elemsd%dNdXt(n1 + 1:n2, 1:nsd, 1:nips) = &
+      elemsd%dNdXt(n1 + perm(1:nIn), 1:nsd, 1:nips)
+  END DO
+  DEALLOCATE (perm)
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -450,11 +456,10 @@ CHARACTER(*), PARAMETER :: myName = "HexahedronH1LagFE_GetFacePermutation()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: ord(3), ax(3), a, b, n0, ll, mm, kk, g(3), st(2), &
-                corner(3), sgn(2), faceCon(4, 6), vijk(3, 8), ii, jj
-REAL(DFP), ALLOCATABLE :: lattice(:, :), aindx(:, :), bindx(:, :), &
-                          flat(:, :)
-LOGICAL(LGT) :: isInside
+INTEGER(I4B) :: ord(3), a, b, p, q, n0, kk, ii, jj, st(2), orient(3)
+INTEGER(I4B), ALLOCATABLE :: indx(:, :)
+REAL(DFP), ALLOCATABLE :: loc(:, :), glb(:, :)
+LOGICAL(LGT) :: isSwap
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -468,22 +473,13 @@ CALL AssertError1(isok, myName, &
                   ToString(localFaceNumber))
 #endif
 
+! Orders along the two directions of the face quadrangle
 ord = GetOrders(obj)
-ax(1:2) = faceAxis(1:2, localFaceNumber)
-ax(3) = 6 - ax(1) - ax(2)
-a = ord(ax(1))
-b = ord(ax(2))
+a = ord(faceAxis(1, localFaceNumber))
+b = ord(faceAxis(2, localFaceNumber))
 
 tsize = MAX(a - 1, 0) * MAX(b - 1, 0)
 IF (MINVAL(ord) .LT. 1) tsize = 0
-
-IF (tsize .EQ. 0) THEN
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-  RETURN
-END IF
 
 #ifdef DEBUG_VER
 isok = SIZE(ans) .GE. tsize
@@ -492,66 +488,51 @@ CALL AssertError1(isok, myName, &
                   ", but it is "//ToString(SIZE(ans)))
 #endif
 
-! Lattice indices of the cell vertices, as in IJK2VEFC_Hexahedron
-vijk = RESHAPE([1, 1, 1, ord(1) + 1, 1, 1, ord(1) + 1, ord(2) + 1, 1, &
-                1, ord(2) + 1, 1, 1, 1, ord(3) + 1, ord(1) + 1, 1, &
-                ord(3) + 1, ord(1) + 1, ord(2) + 1, ord(3) + 1, 1, &
-                ord(2) + 1, ord(3) + 1], [3, 8])
-
-! Face direction 1 runs from face vertex 1 to 2, direction 2 from 1 to 4
-faceCon = FacetConnectivity_Hexahedron(baseInterpol="LAGRANGE", &
-                                       baseContinuity="H1")
-corner = vijk(1:3, faceCon(1, localFaceNumber))
-sgn(1) = SIGN(1_I4B, vijk(ax(1), faceCon(2, localFaceNumber)) - &
-              corner(ax(1)))
-sgn(2) = SIGN(1_I4B, vijk(ax(2), faceCon(4, localFaceNumber)) - &
-              corner(ax(2)))
-
-! Lattice indices of the face quadrangle in VEFC order. The interior
-! nodes come after the 4 vertices and the 2 (a + b) - 4 edge nodes.
-ALLOCATE (aindx(a + 1, b + 1), bindx(a + 1, b + 1), &
-          flat(2, (a + 1) * (b + 1)))
-DO jj = 1, b + 1
-  DO ii = 1, a + 1
-    aindx(ii, jj) = REAL(ii, DFP)
-    bindx(ii, jj) = REAL(jj, DFP)
-  END DO
+DO ii = 1, tsize
+  ans(ii) = ii
 END DO
-CALL IJ2VEFC_Quadrangle_AntiClockwise( &
-  xi=aindx, eta=bindx, temp=flat, p=a, q=b, startNode=1_I4B)
+
+orient = 1
+IF (obj%isFaceOrient) orient = obj%faceOrient(1:3, localFaceNumber)
+
+IF ((tsize .LT. 2) .OR. ALL(orient .EQ. 1)) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+! Orders along the two global directions of the face
+isSwap = orient(3) .EQ. math%minus_one_i
+p = MERGE(b, a, isSwap)
+q = MERGE(a, b, isSwap)
+
+! The interior nodes come after the 4 vertices and the 2 (a + b) - 4
+! edge nodes
 n0 = 2 * (a + b)
 
-! The cell lists the interior nodes of the face in its local order
-CALL GetCellLattice(p=ord(1), q=ord(2), r=ord(3), lattice=lattice)
+ALLOCATE (loc(2, (a + 1) * (b + 1)), glb(2, (a + 1) * (b + 1)), &
+          indx(a + 1, b + 1))
+CALL GetFaceLattice(p=a, q=b, lattice=loc)
+CALL GetFaceLattice(p=p, q=q, lattice=glb)
 
-kk = 0
-cellLoop: DO ll = 1, SIZE(lattice, 2)
-  g = NINT(lattice(1:3, ll), I4B)
-  isInside = (g(ax(3)) .EQ. corner(ax(3))) .AND. &
-             (g(ax(1)) .GT. 1) .AND. (g(ax(1)) .LE. a) .AND. &
-             (g(ax(2)) .GT. 1) .AND. (g(ax(2)) .LE. b)
-  IF (.NOT. isInside) CYCLE cellLoop
+! indx(i, j) is the interior node of the face quadrangle at (i, j)
+indx = 0
+DO kk = 1, tsize
+  indx(NINT(loc(1, n0 + kk), I4B), NINT(loc(2, n0 + kk), I4B)) = kk
+END DO
 
-  kk = kk + 1
-  st(1) = 1 + sgn(1) * (g(ax(1)) - corner(ax(1)))
-  st(2) = 1 + sgn(2) * (g(ax(2)) - corner(ax(2)))
-  faceLoop: DO mm = n0 + 1, SIZE(flat, 2)
-    IF ((NINT(flat(1, mm), I4B) .EQ. st(1)) .AND. &
-        (NINT(flat(2, mm), I4B) .EQ. st(2))) THEN
-      ans(kk) = mm - n0
-      EXIT faceLoop
-    END IF
-  END DO faceLoop
-END DO cellLoop
+DO kk = 1, tsize
+  st = NINT(glb(1:2, n0 + kk), I4B)
+  ii = MERGE(st(2), st(1), isSwap)
+  jj = MERGE(st(1), st(2), isSwap)
+  IF (orient(1) .EQ. math%minus_one_i) ii = a + 2 - ii
+  IF (orient(2) .EQ. math%minus_one_i) jj = b + 2 - jj
+  ans(kk) = indx(ii, jj)
+END DO
 
-#ifdef DEBUG_VER
-isok = kk .EQ. tsize
-CALL AssertError1(isok, myName, &
-                  "The cell has "//ToString(kk)//" interior nodes on "// &
-                  "the face, but it should have "//ToString(tsize))
-#endif
-
-DEALLOCATE (lattice, aindx, bindx, flat)
+DEALLOCATE (loc, glb, indx)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -742,6 +723,46 @@ SUBROUTINE GetCellLattice(p, q, r, lattice)
 
   DEALLOCATE (xindx, yindx, zindx)
 END SUBROUTINE GetCellLattice
+
+!----------------------------------------------------------------------------
+!                                                              GetFaceLattice
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Lattice indices of the nodes of a face quadrangle in VEFC order
+!
+! Column `k` of `lattice` holds the indices `(i, j)` of node `k` in the
+! tensor grid of orders `p` and `q`. Each index starts at 1. The order is
+! the one of `IJ2VEFC_Quadrangle_AntiClockwise` from vertex 1. If an
+! order is zero, the first index runs fastest. The entries are whole
+! numbers stored as reals.
+
+SUBROUTINE GetFaceLattice(p, q, lattice)
+  INTEGER(I4B), INTENT(IN) :: p, q
+  !! Orders along the two directions of the quadrangle.
+  REAL(DFP), INTENT(INOUT) :: lattice(:, :)
+  !! Lattice indices, shape (2, (p + 1)(q + 1)).
+
+  REAL(DFP) :: xindx(p + 1, q + 1), yindx(p + 1, q + 1)
+  INTEGER(I4B) :: ii, jj, tsize
+
+  DO jj = 1, q + 1
+    DO ii = 1, p + 1
+      xindx(ii, jj) = REAL(ii, DFP)
+      yindx(ii, jj) = REAL(jj, DFP)
+    END DO
+  END DO
+
+  IF (MIN(p, q) .GT. 0) THEN
+    CALL IJ2VEFC_Quadrangle_AntiClockwise( &
+      xi=xindx, eta=yindx, temp=lattice, p=p, q=q, startNode=1_I4B)
+  ELSE
+    tsize = (p + 1) * (q + 1)
+    lattice(1, 1:tsize) = RESHAPE(xindx, [tsize])
+    lattice(2, 1:tsize) = RESHAPE(yindx, [tsize])
+  END IF
+END SUBROUTINE GetFaceLattice
 
 !----------------------------------------------------------------------------
 !                                                                      Error

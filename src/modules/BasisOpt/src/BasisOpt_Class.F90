@@ -1296,12 +1296,12 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-18
-! summary: Reorder hexahedron node numbers for the edge orientation
+! summary: Reorder hexahedron node numbers for the orientation
 !
 ! On input, `nptrs` holds the node numbers of a hexahedron, in the order
-! of its global DOFs. The routine puts the edge nodes in the order of the
-! local interpolation points: afterwards, `nptrs(j)` is the global DOF of
-! local node `j` for every vertex and edge node.
+! of its global DOFs. The routine puts them in the order of the local
+! interpolation points: afterwards, `nptrs(j)` is the global DOF of local
+! node `j`.
 !
 ! The array `nptrs` holds 8 vertices, then the nodes inside each of the
 ! twelve edges, then the nodes inside the six faces and the cell. The
@@ -1310,28 +1310,33 @@ END INTERFACE
 ! orders are `obj%anisoOrder(1:3)` if the anisotropic order is set, else
 ! `obj%order` in every direction.
 !
-! If all orders are positive, one is above 2 and the edge orientation is
-! active, the routine reverses the nodes of each edge `i` with
-! `obj%edgeOrient(i)` equal to `-1`. The vertex, face and cell entries
-! stay unchanged.
+! The routine changes `nptrs` only if all orders are positive and one is
+! above 2. The vertex and cell entries stay unchanged.
+!
+! 1. If the edge orientation is active, it reverses the nodes of each
+!    edge `i` with `obj%edgeOrient(i)` equal to `-1`.
+! 2. If the face orientation is active, it reorders the nodes of each
+!    face by [[HexahedronH1LagFE_GetFacePermutation]]. Entry `k` of a
+!    face block moves to its entry `perm(k)`, because local node
+!    `perm(k)` sits at global face DOF `k`.
+!
+! Changes:
+!   - 2026-12-19: Reorders the face nodes from order 3 on.
 !
 ! @note
-! The interior nodes of a face are not reordered for the face
-! orientation yet. From order 3 on, a face has more than one interior
-! node. The result is right only if each element sees the face with the
-! same parametrization as the global face DOFs.
-! @endnote
-!
-! @note
-! In a broken space the edge orientation is never active, so `nptrs`
-! stays as it is.
+! In a broken space the edge and face orientations are never active, so
+! `nptrs` stays as it is.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Hexahedron/Hexahedron_FixOrientOfNptrs_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Hexahedron/Hexahedron_FixOrientOfNptrs_test_2.F90)
+!   face nodes
 !
-! See also: [[obj_SetEdgeOrientation]], [[Quadrangle_FixOrientOfNptrs]],
+! See also: [[obj_SetEdgeOrientation]], [[obj_SetFaceOrientation]],
+! [[Quadrangle_FixOrientOfNptrs]],
+! [[HexahedronH1LagFE_GetFacePermutation]],
 ! [[HexahedronH1LagFE_GetGlobalElemShapeData]]
 
 INTERFACE
@@ -4783,25 +4788,34 @@ END INTERFACE
 ! `geoelemsd`. It sets the physical coordinates, the Jacobian and the
 ! physical derivatives of `elemsd`.
 !
-! If the edge orientation is active, the routine reverses the interior
-! functions of each edge with orientation `-1`, so that they follow the
+! The routine then puts the edge and face functions in the order of the
 ! global DOFs. It does so only if `elemsd` and `geoelemsd` have different
 ! numbers of functions, all orders are positive and one is above 2.
+!
+! 1. If the edge orientation is active, it reverses the interior
+!    functions of each edge with orientation `-1`.
+! 2. If the face orientation is active, it reorders the interior
+!    functions of each face by
+!    [[HexahedronH1LagFE_GetFacePermutation]].
+!
+! Changes:
+!   - 2026-12-19: Reorders the face functions from order 3 on.
 !
 ! @note
 ! Call [[HexahedronH1LagFE_GetLocalElemShapeData]] first, for the
 ! solution and for the geometry. Both must use the same quadrature
 ! points.
-! The routine does not reorder the interior functions of the faces for
-! the face orientation yet. This matters from order 3 on.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Hexahedron/HexahedronH1LagFE_GetGlobalElemShapeData_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Hexahedron/HexahedronH1LagFE_GetGlobalElemShapeData_test_2.F90)
+!   face orientation
 !
 ! See also: [[HexahedronH1LagFE_GetLocalElemShapeData]],
-! [[HexahedronH1LagFE_GetGlobalFacetElemShapeData]]
+! [[HexahedronH1LagFE_GetGlobalFacetElemShapeData]],
+! [[HexahedronH1LagFE_GetFacePermutation]]
 
 INTERFACE
   MODULE SUBROUTINE HexahedronH1LagFE_GetGlobalElemShapeData( &
@@ -4944,36 +4958,45 @@ END INTERFACE
 ! date: 2026-12-19
 ! summary: Order of the interior nodes of a hexahedron face
 !
-! Returns, for each global DOF inside face `localFaceNumber`, the
-! interior node of the face quadrangle that sits at its point. Global
-! DOF `k` of the face is interior node `ans(k)` of the quadrangle. Both
-! counts start at one, at the first interior node of the face.
+! Returns, for each global DOF inside face `localFaceNumber`, the local
+! interior node of the face that sits at its point. Global DOF `k` of
+! the face is local interior node `ans(k)`. Both counts start at one, at
+! the first interior node of the face.
 !
-! The face quadrangle is the one of
-! [[HexahedronH1LagFE_GetLocalFacetElemShapeData]]. Its corners follow
-! the mesh listing of the face, and its interior nodes have the VEFC
-! order of a quadrangle. The cell numbers the interior nodes of a face
-! with `IJK2VEFC_Hexahedron`. The routine matches the two by their
-! lattice indices, so the result depends only on the node layout, not
-! on the type of interpolation points.
+! The local interior nodes are those of the face quadrangle of
+! [[HexahedronH1LagFE_GetLocalFacetElemShapeData]], in VEFC order. Its
+! corners follow the mesh listing of the face. The cell lists the
+! interior nodes of the face in the same order.
 !
-! The two orders agree for all six faces, so today `ans` is the
-! identity. The routine does not rely on this.
+! The global DOFs are the interior nodes, in VEFC order, of a quadrangle
+! that all cells of the face share. Its first corner is the vertex with
+! the smallest global number. Its first direction runs to the neighbour
+! with the smaller number, the second to the other neighbour.
+! `obj%faceOrient(1:3, localFaceNumber)` relates the two quadrangles:
+!
+! - entry 3 is 1 if local direction 1 lies along the first global
+!   direction, and -1 if it lies along the second,
+! - entry 1 is -1 if local direction 1 is reversed,
+! - entry 2 is -1 if local direction 2 is reversed.
+!
+! The routine matches the nodes by their lattice indices. The result
+! does not depend on the type of interpolation points, which must lie
+! symmetrically in each direction. It is the identity if the face
+! orientation is not active or if its three entries are 1.
 !
 ! A face spans two cell directions with orders `a` and `b`. It has
-! `(a - 1) * (b - 1)` interior nodes, and none if `a` or `b` is below 2.
+! `(a - 1) * (b - 1)` interior nodes, and none if an order of the cell
+! is zero. If entry 3 is -1, the orders along the global directions are
+! `b` and `a`.
 !
-! @note
-! The face orientation is not used yet: the global DOFs of a face are
-! taken in the order of the cell's local interior nodes, as in
-! [[Hexahedron_FixOrientOfNptrs]]. This is right if each element sees
-! the face with the same parametrization as the global face DOFs, for
-! example on a boundary face.
-! @endnote
+! Changes:
+!   - 2026-12-19: Uses the face orientation.
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Hexahedron/HexahedronH1LagFE_GetFacePermutation_test_1.F90)
+! - [test 2](|classes|BasisOpt/examples/Hexahedron/HexahedronH1LagFE_GetFacePermutation_test_2.F90)
+!   all face orientations
 !
 ! See also: [[HexahedronH1LagFE_GetLocalFacetElemShapeData]],
 ! [[TetrahedronH1LagFE_GetFacePermutation]]
@@ -4986,7 +5009,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! One-based local number of the face, from 1 to 6.
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! Interior node of the face quadrangle for each global face DOF.
+    !! Local interior node of the face for each global face DOF.
     !! Needs `SIZE(ans) >= tsize`.
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! Number of interior nodes of the face.
