@@ -35,9 +35,10 @@ USE TomlUtility, ONLY: GetValue
 
 IMPLICIT NONE
 
-! also used by the configuration errors of a release build
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
                            "RayleighDamping_Class@ConstructorMethods.F90"
+#endif
 
 CONTAINS
 
@@ -73,6 +74,7 @@ ELSE
   ALLOCATE (obj%matName(1))
   obj%matName(1) = "all solids"
 END IF
+
 CALL Reallocate(obj%matSpec, nmat)
 
 node => NULL()
@@ -120,34 +122,48 @@ SUBROUTINE ImportSpecs(obj, node)
   CLASS(RayleighDamping_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: node
 
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportSpecs()"
+#endif
   TYPE(toml_key), ALLOCATABLE :: keys(:)
   TYPE(toml_table), POINTER :: sub
   INTEGER(I4B) :: ii, imat, nspec, origin, STAT
 
   CALL node%get_keys(keys)
+#ifdef DEBUG_VER
+  CALL CheckKeys(obj=obj, keys=keys)
+#endif
+
   nspec = CountSolidSpecs(obj, keys) + 1
 
   ALLOCATE (obj%spec(nspec))
   obj%spec(1)%name = "default"
-  CALL ImportSpec(sp=obj%spec(1), node=node, isSolid=math%no)
+  CALL ImportSpec(sp=obj%spec(1), node=node)
 
   nspec = 1
+
   solid_loop: DO ii = 1, SIZE(keys)
     IF (.NOT. IsSolidKey(keys(ii)%key)) CYCLE solid_loop
     imat = SolidIndex(obj, keys(ii)%key)
+    IF (imat .EQ. 0) CYCLE solid_loop
     nspec = nspec + 1
     obj%spec(nspec)%name = keys(ii)%key
     sub => NULL()
     CALL toml_get(node, keys(ii)%key, sub, origin=origin, &
                   requested=math%no, STAT=STAT)
+#ifdef DEBUG_VER
     IF (.NOT. ASSOCIATED(sub)) THEN
       CALL e%RaiseError(modName//'::'//myName//' - '// &
                         '[CONFIG ERROR] :: [rayleighDamping.'// &
                         keys(ii)%key//'] should be a table.')
       RETURN
     END IF
-    CALL ImportSpec(sp=obj%spec(nspec), node=sub, isSolid=math%yes)
+#endif
+
+#ifdef DEBUG_VER
+    CALL CheckSpecKeys(name=keys(ii)%key, node=sub)
+#endif
+    CALL ImportSpec(sp=obj%spec(nspec), node=sub)
     obj%matSpec(imat) = nspec
   END DO solid_loop
 
@@ -163,63 +179,69 @@ END SUBROUTINE ImportSpecs
 !                                                           CountSolidSpecs
 !----------------------------------------------------------------------------
 
-!> Number of solid subtables; a key that is neither an entry of the
-! default nor a solid name is a configuration error
+!> Number of solid subtables: keys that name a solid
 
 FUNCTION CountSolidSpecs(obj, keys) RESULT(ans)
   CLASS(RayleighDamping_), INTENT(IN) :: obj
   TYPE(toml_key), INTENT(IN) :: keys(:)
   INTEGER(I4B) :: ans
 
-  CHARACTER(*), PARAMETER :: myName = "CountSolidSpecs()"
   INTEGER(I4B) :: ii
 
   ans = 0
 
   key_loop: DO ii = 1, SIZE(keys)
     IF (.NOT. IsSolidKey(keys(ii)%key)) CYCLE key_loop
-    IF (SolidIndex(obj, keys(ii)%key) .EQ. 0) THEN
-      CALL e%RaiseError(modName//'::'//myName//' - '// &
-                        '[CONFIG ERROR] :: [rayleighDamping.'// &
-                        keys(ii)%key//']: '//keys(ii)%key//' is not '// &
-                        'frequency, dampingRatio, alpha, beta or the '// &
-                        'name of a solid material (solidMaterialNames; '// &
-                        'without materialNames only the default spec '// &
-                        'is allowed).')
-      RETURN
-    END IF
-    ans = ans + 1
+    IF (SolidIndex(obj, keys(ii)%key) .GT. 0) ans = ans + 1
   END DO key_loop
+
 END FUNCTION CountSolidSpecs
+
+!----------------------------------------------------------------------------
+!                                                                  CheckKeys
+!----------------------------------------------------------------------------
+
+#ifdef DEBUG_VER
+!> A key that is neither an entry of the default nor a solid name is a
+! configuration error
+
+SUBROUTINE CheckKeys(obj, keys)
+  CLASS(RayleighDamping_), INTENT(IN) :: obj
+  TYPE(toml_key), INTENT(IN) :: keys(:)
+
+  CHARACTER(*), PARAMETER :: myName = "CheckKeys()"
+  INTEGER(I4B) :: ii
+
+  key_loop: DO ii = 1, SIZE(keys)
+    IF (.NOT. IsSolidKey(keys(ii)%key)) CYCLE key_loop
+    IF (SolidIndex(obj, keys(ii)%key) .GT. 0) CYCLE key_loop
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[CONFIG ERROR] :: [rayleighDamping.'// &
+                      keys(ii)%key//']: '//keys(ii)%key//' is not '// &
+                      'frequency, dampingRatio, alpha, beta or the '// &
+                      'name of a solid material (solidMaterialNames; '// &
+                      'without materialNames only the default spec '// &
+                      'is allowed).')
+    RETURN
+  END DO key_loop
+
+END SUBROUTINE CheckKeys
+#endif
 
 !----------------------------------------------------------------------------
 !                                                                ImportSpec
 !----------------------------------------------------------------------------
 
-!> dampingRatio, alpha and beta of one spec; both forms in one spec are
-! a configuration error
+!> dampingRatio, alpha and beta of one spec; a debug build reports both
+! forms in one spec
 
-SUBROUTINE ImportSpec(sp, node, isSolid)
+SUBROUTINE ImportSpec(sp, node)
   TYPE(RayleighSpec_), INTENT(INOUT) :: sp
   TYPE(toml_table), INTENT(INOUT) :: node
-  LOGICAL(LGT), INTENT(IN) :: isSolid
 
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportSpec()"
-  TYPE(toml_key), ALLOCATABLE :: keys(:)
-  INTEGER(I4B) :: ii
-
-  ! a solid subtable holds only the entries of a spec
-  IF (isSolid) THEN
-    CALL node%get_keys(keys)
-    key_loop: DO ii = 1, SIZE(keys)
-      IF (IsSpecKey(keys(ii)%key)) CYCLE key_loop
-      CALL e%RaiseError(modName//'::'//myName//' - '// &
-                        '[CONFIG ERROR] :: [rayleighDamping.'// &
-                        sp%name%chars()//'.'//keys(ii)%key//']: a '// &
-                        'solid can give dampingRatio, alpha or beta only.')
-      RETURN
-    END DO key_loop
-  END IF
+#endif
 
   CALL ImportFunc(node=node, key="dampingRatio", sp=sp, &
                   func=sp%ratio, isGiven=sp%isRatio)
@@ -228,6 +250,7 @@ SUBROUTINE ImportSpec(sp, node, isSolid)
   CALL ImportFunc(node=node, key="beta", sp=sp, func=sp%beta, &
                   isGiven=sp%isBeta)
 
+#ifdef DEBUG_VER
   IF (sp%isRatio .AND. (sp%isAlpha .OR. sp%isBeta)) THEN
     CALL e%RaiseError(modName//'::'//myName//' - '// &
                       '[CONFIG ERROR] :: [rayleighDamping] '// &
@@ -235,7 +258,37 @@ SUBROUTINE ImportSpec(sp, node, isSolid)
                       'and alpha or beta; give either dampingRatio '// &
                       '(alpha and beta are computed) or alpha and beta.')
   END IF
+#endif
+
 END SUBROUTINE ImportSpec
+
+!----------------------------------------------------------------------------
+!                                                              CheckSpecKeys
+!----------------------------------------------------------------------------
+
+#ifdef DEBUG_VER
+!> A solid subtable holds only the entries of a spec
+
+SUBROUTINE CheckSpecKeys(name, node)
+  CHARACTER(*), INTENT(IN) :: name
+  TYPE(toml_table), INTENT(INOUT) :: node
+
+  CHARACTER(*), PARAMETER :: myName = "CheckSpecKeys()"
+  TYPE(toml_key), ALLOCATABLE :: keys(:)
+  INTEGER(I4B) :: ii
+
+  CALL node%get_keys(keys)
+  key_loop: DO ii = 1, SIZE(keys)
+    IF (IsSpecKey(keys(ii)%key)) CYCLE key_loop
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[CONFIG ERROR] :: [rayleighDamping.'// &
+                      name//'.'//keys(ii)%key//']: a solid can '// &
+                      'give dampingRatio, alpha or beta only.')
+    RETURN
+  END DO key_loop
+
+END SUBROUTINE CheckSpecKeys
+#endif
 
 !----------------------------------------------------------------------------
 !                                                                 ImportFunc
@@ -251,7 +304,9 @@ SUBROUTINE ImportFunc(node, key, sp, func, isGiven)
   TYPE(UserFunction_), INTENT(INOUT) :: func
   LOGICAL(LGT), INTENT(OUT) :: isGiven
 
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportFunc()"
+#endif
   TYPE(toml_table), POINTER :: sub
   INTEGER(I4B) :: origin, STAT, argType
 
@@ -265,9 +320,11 @@ SUBROUTINE ImportFunc(node, key, sp, func, isGiven)
   NULLIFY (sub)
 
   argType = func%GetArgType()
-  IF (argType .EQ. TypeFieldOpt%space) THEN
-    sp%isVarying = math%yes
-  ELSE IF (argType .NE. TypeFieldOpt%constant) THEN
+  IF (argType .EQ. TypeFieldOpt%space) sp%isVarying = math%yes
+
+#ifdef DEBUG_VER
+  IF (argType .NE. TypeFieldOpt%space .AND. &
+      argType .NE. TypeFieldOpt%constant) THEN
     CALL e%RaiseError(modName//'::'//myName//' - '// &
                       '[CONFIG ERROR] :: [rayleighDamping] '// &
                       key//' of spec '//sp%name%chars()//' should '// &
@@ -282,6 +339,8 @@ SUBROUTINE ImportFunc(node, key, sp, func, isGiven)
                       key//' of spec '//sp%name%chars()//' should '// &
                       'have returnType = "Scalar".')
   END IF
+#endif
+
 END SUBROUTINE ImportFunc
 
 !----------------------------------------------------------------------------
@@ -295,36 +354,42 @@ SUBROUTINE ImportFrequency(obj, node)
   CLASS(RayleighDamping_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: node
 
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportFrequency()"
+  LOGICAL(LGT) :: isok
+#endif
   REAL(DFP), ALLOCATABLE :: freq(:)
   INTEGER(I4B) :: origin, STAT
-  LOGICAL(LGT) :: isFound, isRatio, isok
+  LOGICAL(LGT) :: isFound, isRatio
 
   isRatio = ANY(obj%spec(:)%isRatio)
   CALL GetValue(table=node, key="frequency", VALUE=freq, origin=origin, &
                 stat=STAT, isFound=isFound)
 
-  IF (.NOT. isRatio) THEN
-    IF (isFound) THEN
-      CALL e%RaiseWarning(modName//'::'//myName//' - '// &
-                          '[rayleighDamping] frequency is used '// &
-                          'only with dampingRatio; it is ignored.')
+#ifdef DEBUG_VER
+  IF (.NOT. isRatio .AND. isFound) THEN
+    CALL e%RaiseWarning(modName//'::'//myName//' - '// &
+                        '[rayleighDamping] frequency is used '// &
+                        'only with dampingRatio; it is ignored.')
+  END IF
+#endif
+
+#ifdef DEBUG_VER
+  IF (isRatio) THEN
+    isok = isFound
+    IF (isok) isok = SIZE(freq) .EQ. 2
+    IF (isok) isok = freq(1) .GE. math%zero .AND. freq(2) .GT. freq(1)
+    IF (.NOT. isok) THEN
+      CALL e%RaiseError(modName//'::'//myName//' - '// &
+                        '[CONFIG ERROR] :: [rayleighDamping] '// &
+                        'dampingRatio needs frequency = [f1, f2] (Hz) '// &
+                        'with 0 <= f1 < f2.')
+      RETURN
     END IF
-    RETURN
   END IF
+#endif
 
-  isok = isFound
-  IF (isok) isok = SIZE(freq) .EQ. 2
-  IF (isok) isok = freq(1) .GE. math%zero .AND. freq(2) .GT. freq(1)
-  IF (.NOT. isok) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[CONFIG ERROR] :: [rayleighDamping] '// &
-                      'dampingRatio needs frequency = [f1, f2] (Hz) '// &
-                      'with 0 <= f1 < f2.')
-    RETURN
-  END IF
-
-  obj%omega = math%two_pi * freq(1:2)
+  IF (isRatio) obj%omega = math%two_pi * freq(1:2)
 
 END SUBROUTINE ImportFrequency
 
@@ -389,6 +454,7 @@ FUNCTION SolidIndex(obj, name) RESULT(ans)
       RETURN
     END IF
   END DO
+
 END FUNCTION SolidIndex
 
 !----------------------------------------------------------------------------
@@ -434,6 +500,7 @@ CALL ElementColumns(obj=obj, quadField=quadField, elemMat=elemMat, &
 ALLOCATE (blockShape(2, nelem))
 blockShape(1, :) = 2
 blockShape(2, :) = ncol
+
 CALL obj%MeshField_%Initiate( &
   name="rayleighCoeff", fieldType=TypeFieldOpt%normal, &
   engine=engineopt%native_serial, defineOn=TypeFieldOpt%quadrature, &
@@ -441,6 +508,11 @@ CALL obj%MeshField_%Initiate( &
   elemShape=blockShape, mesh=mesh)
 
 CALL FillField(obj=obj, quadField=quadField, elemMat=elemMat, ncol=ncol)
+
+#ifdef DEBUG_VER
+CALL CheckNegative(obj=obj, quadField=quadField, elemMat=elemMat, &
+                   ncol=ncol)
+#endif
 
 DEALLOCATE (elemMat, ncol, blockShape)
 
@@ -507,6 +579,7 @@ SUBROUTINE ElementColumns(obj, quadField, elemMat, ans)
   INTEGER(I4B) :: iel, tsize, blockShape(4)
 
   ans = 0
+
   iel_loop: DO iel = 1, SIZE(elemMat)
     IF (elemMat(iel) .EQ. 0) CYCLE iel_loop
     ans(iel) = 1
@@ -517,6 +590,7 @@ SUBROUTINE ElementColumns(obj, quadField, elemMat, ans)
                             ans=blockShape, tsize=tsize)
     ans(iel) = blockShape(tsize)
   END DO iel_loop
+
 END SUBROUTINE ElementColumns
 
 !----------------------------------------------------------------------------
@@ -535,6 +609,7 @@ SUBROUTINE ElementMaterial(obj, mesh, medium, ans)
   INTEGER(I4B) :: iel, imat
 
   ans = 0
+
   iel_loop: DO iel = 1, SIZE(ans)
     IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=math%yes)) THEN
       CYCLE iel_loop
@@ -546,6 +621,7 @@ SUBROUTINE ElementMaterial(obj, mesh, medium, ans)
     IF (imat .GT. SIZE(obj%matSpec)) CYCLE iel_loop
     IF (obj%matSpec(imat) .GT. 0) ans(iel) = imat
   END DO iel_loop
+
 END SUBROUTINE ElementMaterial
 
 !----------------------------------------------------------------------------
@@ -554,7 +630,7 @@ END SUBROUTINE ElementMaterial
 
 !> Values of every element: the spec of its solid at the points of the
 ! element, or, if the spec does not vary, its value at the origin
-! (evaluated once per solid). Negative values: configuration error.
+! (evaluated once per solid)
 
 SUBROUTINE FillField(obj, quadField, elemMat, ncol)
   CLASS(RayleighDamping_), INTENT(INOUT) :: obj
@@ -563,14 +639,11 @@ SUBROUTINE FillField(obj, quadField, elemMat, ncol)
   INTEGER(I4B), INTENT(IN) :: ncol(:)
 
   INTEGER(I4B) :: iel, imat, ispec, np, nmat, nrow, nc
-  INTEGER(I4B), ALLOCATABLE :: nbad(:)
   LOGICAL(LGT), ALLOCATABLE :: isConstDone(:)
-  REAL(DFP), ALLOCATABLE :: ab(:, :), cval(:, :), xij(:, :), badPoint(:, :)
+  REAL(DFP), ALLOCATABLE :: ab(:, :), cval(:, :), xij(:, :)
 
   nmat = SIZE(obj%matSpec)
-  ALLOCATE (ab(2, MAX(MAXVAL(ncol), 1)), cval(2, nmat), nbad(nmat), &
-            badPoint(5, nmat), isConstDone(nmat))
-  nbad = 0
+  ALLOCATE (ab(2, MAX(MAXVAL(ncol), 1)), cval(2, nmat), isConstDone(nmat))
   isConstDone = math%no
   IF (obj%IsVarying()) THEN
     ALLOCATE (xij(3, MAX(quadField%GetMaxNNE(), SIZE(ab, 2))))
@@ -588,12 +661,9 @@ SUBROUTINE FillField(obj, quadField, elemMat, ncol)
                                           islocal=math%yes)
       CALL EvalSpec(obj=obj, ispec=ispec, xij=xij(1:3, 1:np), &
                     ans=ab(1:2, 1:np))
-      CALL CountNegative(xij=xij(1:3, 1:np), ab=ab(1:2, 1:np), &
-                         nbad=nbad(imat), badPoint=badPoint(:, imat))
     ELSE
       IF (.NOT. isConstDone(imat)) THEN
-        CALL EvalConstant(obj=obj, ispec=ispec, ab=cval(1:2, imat), &
-                          nbad=nbad(imat), badPoint=badPoint(:, imat))
+        CALL EvalConstant(obj=obj, ispec=ispec, ab=cval(1:2, imat))
         isConstDone(imat) = math%yes
       END IF
       ab(1:2, 1) = cval(1:2, imat)
@@ -603,8 +673,7 @@ SUBROUTINE FillField(obj, quadField, elemMat, ncol)
                              val=ab(1:2, 1:np))
   END DO iel_loop
 
-  CALL RaiseIfNegative(obj=obj, nbad=nbad, badPoint=badPoint)
-  DEALLOCATE (ab, cval, nbad, badPoint, isConstDone)
+  DEALLOCATE (ab, cval, isConstDone)
   IF (ALLOCATED(xij)) DEALLOCATE (xij)
 END SUBROUTINE FillField
 
@@ -614,73 +683,83 @@ END SUBROUTINE FillField
 
 !> alpha, beta of a spec that does not vary, evaluated at the origin
 
-SUBROUTINE EvalConstant(obj, ispec, ab, nbad, badPoint)
+SUBROUTINE EvalConstant(obj, ispec, ab)
   CLASS(RayleighDamping_), INTENT(INOUT) :: obj
   INTEGER(I4B), INTENT(IN) :: ispec
   REAL(DFP), INTENT(INOUT) :: ab(2)
-  INTEGER(I4B), INTENT(INOUT) :: nbad
-  REAL(DFP), INTENT(INOUT) :: badPoint(:)
 
   REAL(DFP) :: xij(3, 1), val(2, 1)
 
   xij = math%zero
   CALL EvalSpec(obj=obj, ispec=ispec, xij=xij, ans=val)
-  CALL CountNegative(xij=xij, ab=val, nbad=nbad, badPoint=badPoint)
   ab = val(1:2, 1)
 END SUBROUTINE EvalConstant
 
 !----------------------------------------------------------------------------
-!                                                              CountNegative
+!                                                              CheckNegative
 !----------------------------------------------------------------------------
 
-!> Count the points with a negative alpha or beta; keep the first one
-! (x, y, z, alpha, beta)
+#ifdef DEBUG_VER
+!> A negative alpha or beta in the field is a configuration error. The
+! message names the first solid with negative values, their number and
+! the first point (the origin for a spec that does not vary).
 
-PURE SUBROUTINE CountNegative(xij, ab, nbad, badPoint)
-  REAL(DFP), INTENT(IN) :: xij(:, :)
-  REAL(DFP), INTENT(IN) :: ab(:, :)
-  INTEGER(I4B), INTENT(INOUT) :: nbad
-  REAL(DFP), INTENT(INOUT) :: badPoint(:)
+SUBROUTINE CheckNegative(obj, quadField, elemMat, ncol)
+  CLASS(RayleighDamping_), INTENT(INOUT) :: obj
+  TYPE(MeshField_), INTENT(INOUT) :: quadField
+  INTEGER(I4B), INTENT(IN) :: elemMat(:)
+  INTEGER(I4B), INTENT(IN) :: ncol(:)
 
-  INTEGER(I4B) :: ip
+  CHARACTER(*), PARAMETER :: myName = "CheckNegative()"
+  INTEGER(I4B) :: iel, imat, ip, nrow, nc, mrow, mcol, nmat
+  INTEGER(I4B), ALLOCATABLE :: nbad(:)
+  REAL(DFP), ALLOCATABLE :: ab(:, :), xij(:, :), first(:, :)
 
-  point_loop: DO ip = 1, SIZE(ab, 2)
-    IF (ALL(ab(1:2, ip) .GE. math%zero)) CYCLE point_loop
-    IF (nbad .EQ. 0) badPoint(1:5) = [xij(1:3, ip), ab(1:2, ip)]
-    nbad = nbad + 1
-  END DO point_loop
-END SUBROUTINE CountNegative
+  nmat = SIZE(obj%matSpec)
+  ALLOCATE (ab(2, MAX(MAXVAL(ncol), 1)), nbad(nmat), first(5, nmat), &
+            xij(3, MAX(MAXVAL(ncol), 1)))
+  nbad = 0
+  first = math%zero
 
-!----------------------------------------------------------------------------
-!                                                            RaiseIfNegative
-!----------------------------------------------------------------------------
+  iel_loop: DO iel = 1, SIZE(elemMat)
+    imat = elemMat(iel)
+    IF (imat .EQ. 0) CYCLE iel_loop
+    CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, &
+                              ans=ab, nrow=nrow, ncol=nc)
+    point_loop: DO ip = 1, nc
+      IF (ALL(ab(1:2, ip) .GE. math%zero)) CYCLE point_loop
+      IF (nbad(imat) .EQ. 0) THEN
+        xij(1:3, ip) = math%zero
+        IF (nc .GT. 1) THEN
+          CALL quadField%GetSpaceVectorField_(globalElement=iel, ans=xij, &
+                                              nrow=mrow, ncol=mcol, &
+                                              islocal=math%yes)
+        END IF
+        first(1:5, imat) = [xij(1:3, ip), ab(1:2, ip)]
+      END IF
+      nbad(imat) = nbad(imat) + 1
+    END DO point_loop
+  END DO iel_loop
 
-!> Configuration error for the first solid with negative values
-
-SUBROUTINE RaiseIfNegative(obj, nbad, badPoint)
-  CLASS(RayleighDamping_), INTENT(IN) :: obj
-  INTEGER(I4B), INTENT(IN) :: nbad(:)
-  REAL(DFP), INTENT(IN) :: badPoint(:, :)
-
-  CHARACTER(*), PARAMETER :: myName = "RaiseIfNegative()"
-  INTEGER(I4B) :: imat
-
-  mat_loop: DO imat = 1, SIZE(nbad)
+  mat_loop: DO imat = 1, nmat
     IF (nbad(imat) .EQ. 0) CYCLE mat_loop
     CALL e%RaiseError(modName//'::'//myName//' - '// &
                       '[CONFIG ERROR] :: [rayleighDamping] '// &
                       'negative alpha or beta in solid '// &
                       obj%matName(imat)%chars()//' at '// &
-                      ToString(nbad(imat))//' points, the first at ('// &
-                      ToString(badPoint(1, imat))//', '// &
-                      ToString(badPoint(2, imat))//', '// &
-                      ToString(badPoint(3, imat))//'): alpha = '// &
-                      ToString(badPoint(4, imat))//', beta = '// &
-                      ToString(badPoint(5, imat))//' (a negative '// &
+                      ToString(nbad(imat))//' values, the first at ('// &
+                      ToString(first(1, imat))//', '// &
+                      ToString(first(2, imat))//', '// &
+                      ToString(first(3, imat))//'): alpha = '// &
+                      ToString(first(4, imat))//', beta = '// &
+                      ToString(first(5, imat))//' (a negative '// &
                       'dampingRatio gives negative values).')
-    RETURN
+    EXIT mat_loop
   END DO mat_loop
-END SUBROUTINE RaiseIfNegative
+
+  DEALLOCATE (ab, nbad, first, xij)
+END SUBROUTINE CheckNegative
+#endif
 
 !----------------------------------------------------------------------------
 !                                                                 Deallocate

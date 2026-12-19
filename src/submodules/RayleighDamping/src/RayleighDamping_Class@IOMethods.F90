@@ -53,10 +53,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL Display(msg, unitNo=unitNo)
 CALL Display(obj%isDamped, "isActive: ", unitNo=unitNo)
 IF (.NOT. obj%isDamped) THEN
+
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
+
   RETURN
 END IF
 
