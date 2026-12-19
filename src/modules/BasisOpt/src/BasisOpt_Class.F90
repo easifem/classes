@@ -475,6 +475,8 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: &
     HexahedronH1HieFE_GetGlobalFacetElemShapeData
   !! Map facet shapes and compute normals for Hexahedron H1 hierarchical.
+  PROCEDURE, PUBLIC, PASS(obj) :: HexahedronH1HieFE_GetEdgeElemShapeData
+  !! Evaluate line shapes on one edge for Hexahedron H1 hierarchical.
 END TYPE BasisOpt_
 
 !----------------------------------------------------------------------------
@@ -5247,6 +5249,54 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! One-based local number of the face, from 1 to 6.
   END SUBROUTINE HexahedronH1HieFE_GetGlobalFacetElemShapeData
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!    HexahedronH1HieFE_GetEdgeElemShapeData@HexahedronH1HierarchicalFEMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Evaluate line shapes on one edge for Hexahedron H1 hierarchical
+!
+! Fills `elemsd` with the traces of the cell functions on edge
+! `localEdgeNumber`: the functions of its two vertices first, then its
+! interior functions in increasing degree. The edge runs from `xij(:, 1)`
+! to `xij(:, 2)`. These are the two vertices of the edge in the order of
+! `EdgeConnectivity_Hexahedron`.
+!
+! The edge has the order `obj%edgeOrder(localEdgeNumber)`. It uses the
+! quadrature rule of the cell direction that it follows. The interior
+! functions follow the edge orientation of the cell: if
+! `obj%edgeOrient(localEdgeNumber)` is `-1`, the functions of odd degree
+! change sign.
+!
+! The routine also maps the quadrature points to the edge and sets the
+! Jacobian.
+!
+! Examples
+!
+! - [test 1](|classes|BasisOpt/examples/Hexahedron/HexahedronH1HieFE_GetEdgeElemShapeData_test_1.F90)
+!
+! See also: [[HexahedronH1HieFE_GetLocalElemShapeData]],
+! [[HexahedronH1LagFE_GetEdgeElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE HexahedronH1HieFE_GetEdgeElemShapeData( &
+    obj, elemsd, quad, xij, localEdgeNumber)
+    CLASS(BasisOpt_), INTENT(INOUT) :: obj
+    !! Basis options object of the solution.
+    TYPE(ElemShapedata_), INTENT(INOUT) :: elemsd
+    !! Output line shape data on the edge, with
+    !! `obj%edgeOrder(localEdgeNumber) + 1` functions.
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
+    !! Output line quadrature points on the biunit line.
+    REAL(DFP), INTENT(IN) :: xij(:, :)
+    !! Coordinates of the start and the end of the edge, one column each.
+    !! Needs `SIZE(xij, 1) >= obj%nsd` and `SIZE(xij, 2) >= 2`.
+    INTEGER(I4B), INTENT(IN) :: localEdgeNumber
+    !! One-based local number of the edge in the cell, from 1 to 12.
+  END SUBROUTINE HexahedronH1HieFE_GetEdgeElemShapeData
 END INTERFACE
 
 !----------------------------------------------------------------------------
