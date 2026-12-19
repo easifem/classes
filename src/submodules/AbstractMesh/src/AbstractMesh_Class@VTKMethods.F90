@@ -44,7 +44,7 @@ MODULE PROCEDURE obj_ExportToVTK
   INTEGER(I4B) :: ncells, npoints, ii, jj, nne, maxnne, elemtype, tsize, &
     tElements, icell
   INTEGER(I4B), ALLOCATABLE :: vtkindx(:), connectivity(:), &
-    offsets(:), cellcon(:)
+    offsets(:), cellcon(:), localcon(:)
   REAL(DFP), ALLOCATABLE :: xij(:, :)
 
 #ifdef DEBUG_VER
@@ -116,7 +116,8 @@ MODULE PROCEDURE obj_ExportToVTK
 #endif
 
     ALLOCATE(types(ncells), offsets(0:ncells), &
-             connectivity(maxnne * ncells), cellcon(maxnne), vtkindx(maxnne))
+             connectivity(maxnne * ncells), cellcon(maxnne), &
+             localcon(maxnne), vtkindx(maxnne))
 
     offsets(0) = 0
     icell = 0
@@ -143,10 +144,10 @@ MODULE PROCEDURE obj_ExportToVTK
 #endif
 
       CALL obj%GetLocalNodeNumber_(globalNode=cellcon(1:tsize), &
-                                   ans=cellcon(1:tsize), islocal=.FALSE.)
+                                   ans=localcon(1:tsize), islocal=.FALSE.)
 
       DO jj = 1, nne
-        connectivity(offsets(icell - 1) + jj) = cellcon(vtkindx(jj)) - 1
+        connectivity(offsets(icell - 1) + jj) = localcon(vtkindx(jj)) - 1
       END DO
 
     END DO cell_loop
@@ -170,6 +171,7 @@ MODULE PROCEDURE obj_ExportToVTK
   IF (ALLOCATED(connectivity)) DEALLOCATE(connectivity)
   IF (ALLOCATED(offsets)) DEALLOCATE(offsets)
   IF (ALLOCATED(cellcon)) DEALLOCATE(cellcon)
+  IF (ALLOCATED(localcon)) DEALLOCATE(localcon)
   IF (ALLOCATED(xij)) DEALLOCATE(xij)
 
 #ifdef DEBUG_VER

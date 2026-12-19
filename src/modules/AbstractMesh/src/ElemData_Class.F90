@@ -77,6 +77,7 @@ PUBLIC :: Elemdata_meshID
 PUBLIC :: Elemdata_GetTotalMaterial
 PUBLIC :: Elemdata_GetTotalGlobalNodes
 PUBLIC :: Elemdata_GetTotalGlobalVertexNodes
+PUBLIC :: Elemdata_GetTotalGlobalEdges
 PUBLIC :: Elemdata_GetTotalEdgeOrient
 PUBLIC :: Elemdata_GetTotalGlobalFaces
 PUBLIC :: Elemdata_GetTotalFaceOrient
@@ -312,11 +313,6 @@ SUBROUTINE Elemdata_Display(obj, msg, unitno)
   abool = ALLOCATED(obj%material)
   CALL Display(abool, "material ALLOCATED: ", unitno=unitno)
   IF (abool) THEN
-    CALL Display(obj%material, msg="material: ", unitno=unitno)
-  END IF
-
-  ! display material if it is allocated
-  IF (ALLOCATED(obj%material)) THEN
     CALL Display(obj%material, msg="material: ", unitno=unitno)
   END IF
 
@@ -768,11 +764,15 @@ END SUBROUTINE Elemdata_GetGlobalFaceCon
 ! - `"A"` or `"a"`: vertices, edges, faces and cell, in this order.
 !
 ! The routine reads the first character of `opt` and ignores the rest.
-! Any other character writes nothing, and `tsize` stays undefined.
+! Any other character writes nothing, and `tsize` is 0.
 !
 ! @note
 ! `con` must be large enough. The routine does not check its size.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: `tsize` is 0 for an unknown `opt`. Before, it was
+!     undefined.
 !
 ! Examples
 !
@@ -843,6 +843,9 @@ SUBROUTINE Elemdata_GetConnectivity(obj, con, tsize, opt)
     aint = tsize + 1
     tsize = tsize + 1
     con(aint) = obj%globalElemNum
+
+  CASE DEFAULT
+    tsize = 0
 
   END SELECT
 
@@ -1711,6 +1714,13 @@ END FUNCTION Elemdata_GetTotalGlobalVertexNodes
 !
 ! Returns:
 !   ans : INTEGER(I4B) - size of `obj%globalEdges`
+!
+! Changes:
+!   - 2026-12-20: The function is public.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetConnectivity_test_1.F90)
 !
 ! See also: [[Elemdata_GetTotalEdgeOrient]]
 
