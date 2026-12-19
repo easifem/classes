@@ -22,6 +22,7 @@ PROGRAM main
   USE NodeData_Class, ONLY: NodeData_GetGlobalNodes
   USE NodeData_Class, ONLY: NodeData_GetGlobalNodes2
   USE NodeData_Class, ONLY: NodeData_GetLocalNodeNum
+  USE NodeData_Class, ONLY: NodeData_GetNodeNum
   USE NodeData_Class, ONLY: NodeData_GetNodeCoord
   USE NodeData_Class, ONLY: NodeData_GetNodeType
   USE NodeData_Class, ONLY: NodeData_GetTotalExtraGlobalNodes
@@ -51,6 +52,10 @@ PROGRAM main
   BLOCK
     CALL OK(NodeData_GetGlobalNodeNum(obj) .EQ. 9_I4B, "global number")
     CALL OK(NodeData_GetLocalNodeNum(obj) .EQ. 5_I4B, "local number")
+    CALL OK(NodeData_GetNodeNum(obj, islocal=.FALSE.) .EQ. 9_I4B, &
+            "GetNodeNum: global")
+    CALL OK(NodeData_GetNodeNum(obj, islocal=.TRUE.) .EQ. 5_I4B, &
+            "GetNodeNum: local")
     CALL OK(NodeData_GetNodeType(obj) .EQ. BOUNDARY_NODE, "node type")
   END BLOCK
 

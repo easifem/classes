@@ -5944,8 +5944,9 @@ END INTERFACE
 ! Call `GetTotalEdges` to get the number of edges.
 !
 ! Changes:
-!   - 2026-12-20: The routine frees its edge data. Before, it leaked one
-!     object for each edge of each element.
+!   - 2026-12-20: The routine finds the edges with buckets. Before, it used
+!     a binary tree, which was slow for large meshes and leaked one object
+!     for each edge of each element. The edge numbers are the same.
 !
 ! Examples
 !
@@ -5978,8 +5979,12 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-19: Elements with triangle and quadrangle faces share their
 !     triangle faces. Before, such a face could get two numbers.
-!   - 2026-12-20: The routine frees its face data. Before, it leaked one
-!     object for each face of each volume element.
+!   - 2026-12-20: The routine finds the faces of a volume mesh with
+!     buckets. Before, it used a binary tree, which was slow for large
+!     meshes and leaked one object for each face of each element. The face
+!     numbers are the same.
+!   - 2026-12-20: The third entry of the orientation of a triangle face is
+!     zero. Before, it was not set.
 !
 ! Examples
 !
