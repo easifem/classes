@@ -20,7 +20,15 @@ SUBMODULE(AbstractStfemAlgorithm2_Class) Methods
 USE ApproxUtility, ONLY: OPERATOR(.approxeq.)
 USE BaseType, ONLY: math => TypeMathOpt
 USE Display_Method, ONLY: Display
+USE Lapack_Method, ONLY: GetInvMat
+USE MassMatrix_Method, ONLY: MassMatrix_
+USE ProductUtility, ONLY: OuterProd_
 USE ReallocateUtility, ONLY: Reallocate
+USE StringUtility, ONLY: UpperCase
+
+#ifdef DEBUG_VER
+USE Display_Method, ONLY: ToString
+#endif
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -45,17 +53,73 @@ END PROCEDURE obj_IsInitiated
 MODULE PROCEDURE obj_Initiate
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
+LOGICAL(LGT) :: isok
 #endif
+
+INTEGER(I4B) :: nnt, nips, ii, jj
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+obj%isInit = math%no
+IF (PRESENT(scalingOpt)) obj%scalingOpt = UpperCase(scalingOpt)
+
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+SELECT CASE (obj%scalingOpt)
+CASE ("K", "I", "M")
+CASE DEFAULT
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: unknown scalingOpt "'// &
+                    obj%scalingOpt//'", it should be "M", "K" or "I"')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END SELECT
 #endif
+
+obj%dt = facetElemsd%coord(1, 2) - facetElemsd%coord(1, 1)
+
+#ifdef DEBUG_VER
+isok = obj%dt .GT. math%zero
+IF (.NOT. isok) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: dt = '//ToString(obj%dt)// &
+                    ' is not positive; facetElemsd%coord must hold '// &
+                    'the global times tn and tn+1')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
+nnt = elemsd%nns
+nips = elemsd%nips
+obj%nrow = nnt
+obj%ncol = nnt
+CALL obj%AllocateData(nnt=nnt)
+
+! kt = (T, T)_In
+obj%kt = math%zero
+CALL MassMatrix_(N=elemsd%N, M=elemsd%N, js=elemsd%js, ws=elemsd%ws, &
+                 thickness=elemsd%thickness, nips=nips, nns1=nnt, &
+                 nns2=nnt, ans=obj%kt, nrow=ii, ncol=jj)
+
+! mt = (T, dT/dt)_In + Tn x Tn
+obj%mt = math%zero
+CALL MassMatrix_(N=elemsd%N, M=elemsd%dNdXt(:, 1, :), &
+                 js=elemsd%js, ws=elemsd%ws, thickness=elemsd%thickness, &
+                 nips=nips, nns1=nnt, nns2=nnt, ans=obj%mt, nrow=ii, &
+                 ncol=jj)
+CALL OuterProd_(a=facetElemsd%N(1:nnt, 1), b=facetElemsd%N(1:nnt, 1), &
+                ans=obj%mt, nrow=ii, ncol=jj, scale=math%one, &
+                anscoeff=math%one)
+
+CALL GetInvMat(A=obj%kt, invA=obj%kt_inv)
+CALL GetInvMat(A=obj%mt, invA=obj%mt_inv)
+
+obj%isInit = math%yes
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -180,6 +244,7 @@ obj%scalingOpt = "M"
 obj%isInit = math%no
 obj%nrow = math%zero_i
 obj%ncol = math%zero_i
+obj%dt = math%zero
 
 IF (ALLOCATED(obj%rhs_m_u1_zero)) DEALLOCATE (obj%rhs_m_u1_zero)
 IF (ALLOCATED(obj%rhs_k_u1_zero)) DEALLOCATE (obj%rhs_k_u1_zero)
@@ -257,6 +322,8 @@ IF (.NOT. obj%isInit) THEN
   RETURN
 END IF
 
+CALL Display(obj%scalingOpt, "scalingOpt: ", unitno=unitno)
+CALL Display(obj%dt, "dt: ", unitno=unitno)
 CALL Display(obj%nrow, "nrow: ", unitno=unitno)
 CALL Display(obj%ncol, "ncol: ", unitno=unitno)
 

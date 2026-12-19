@@ -15,6 +15,7 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE UStfemAlgorithm2_Class
+USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
 USE AbstractStfemAlgorithm2_Class, ONLY: AbstractStfemAlgorithm2_
 USE BaseType, ONLY: ElemShapeData_
 USE ExceptionHandler_Class, ONLY: e
@@ -59,7 +60,7 @@ CONTAINS
 END TYPE UStfemAlgorithm2_
 
 !----------------------------------------------------------------------------
-!                                                                Set@Methods
+!                                                           Initiate@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -67,7 +68,10 @@ END TYPE UStfemAlgorithm2_
 ! summary: Initiate UStfemAlgorithm2
 !
 ! Builds all coefficients of the algorithm from the shape functions of
-! one time element.
+! one time element. It first calls [[AbstractStfemAlgorithm2_:Initiate]]
+! of the parent. The parent stores `scalingOpt` and `dt`, allocates the
+! data and computes `kt`, `mt` and their inverses. This routine then
+! computes the scaled coefficients and sets the zero flags.
 !
 ! The number of time nodes is `elemsd%nns`. The matrices `kt` and `mt`
 ! have this size in each direction.
@@ -99,8 +103,14 @@ END TYPE UStfemAlgorithm2_
 ! The initial value is `"M"`.
 ! @endnote
 !
+! `fe` and `alpha` are not used. They are in the interface because the
+! parent has them.
+!
 ! Changes:
 !
+!   - 2026-12-19: Calls the `Initiate` of the parent for `kt`, `mt`,
+!     their inverses and the check of `scalingOpt`. It stores `dt`. New
+!     optional arguments `fe` and `alpha`, not used (#1771).
 !   - 2026-12-18: In debug builds, an unknown `scalingOpt` is an error
 !     and leaves the object not initiated. Before, it gave the scaling
 !     `"M"` without a message. Release builds do not check it (#1713).
@@ -116,7 +126,8 @@ END TYPE UStfemAlgorithm2_
 ! See also: [[AbstractStfemAlgorithm2_:Initiate]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Initiate(obj, elemsd, facetElemsd, scalingOpt)
+  MODULE SUBROUTINE obj_Initiate(obj, elemsd, facetElemsd, scalingOpt, &
+                                 fe, alpha)
     CLASS(UStfemAlgorithm2_), INTENT(INOUT) :: obj
     !! the algorithm object to fill
     TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
@@ -125,6 +136,10 @@ INTERFACE
     CHARACTER(1), OPTIONAL, INTENT(IN) :: scalingOpt
     !! scaling option: `"K"`, `"I"` or `"M"`, in upper or lower case
     !! default: the current `obj%scalingOpt`, which starts as `"M"`
+    CLASS(AbstractOneDimFE_), OPTIONAL, INTENT(INOUT) :: fe
+    !! time element, not used
+    REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
+    !! method parameter, not used
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
