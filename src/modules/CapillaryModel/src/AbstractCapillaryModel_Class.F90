@@ -17,12 +17,14 @@
 !
 
 MODULE AbstractCapillaryModel_Class
-USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: FEVariable_
-USE GlobalData, ONLY: DFP, I4B, LGT
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
-USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
 
 PRIVATE
@@ -47,15 +49,19 @@ INTEGER(I4B), PARAMETER :: MAX_STRING_LEN = 256_I4B
 ! The components store the name of the model and its parameters. The
 ! first `totalParameters` entries of `params` and `paramNames` are in use.
 ! [[AbstractCapillaryModel_:Initiate]] or `ImportFromToml` sets them.
-! A concrete model, such as `GardnerModel_`, overrides `SetParamNames`,
-! `GetValue1`, `GetValue2` and `ImportFromToml1`, which reads a toml
-! table. It inherits `ImportFromToml2`, which reads a table of a toml
-! file and calls `ImportFromToml1`.
+! A concrete model, such as `GardnerModel_`, implements the deferred
+! bindings `GetValue1`, `GetValue2` and `ImportFromToml1`, which reads a
+! toml table, and overrides `SetParamNames`. It inherits
+! `ImportFromToml2`, which reads a table of a toml file and calls
+! `ImportFromToml1`.
 !
 ! Changes:
 !
 !   - 2026-12-20: `ImportFromToml2` reads the model from a toml file; the
 !     concrete models inherit it (#1262).
+!   - 2026-12-20: `GetValue1`, `GetValue2` and `ImportFromToml1` are
+!     deferred. Before, they were unfinished routines that raised an
+!     error in a debug build, and a concrete model overrode them (#1264).
 !
 ! Examples
 !
@@ -90,11 +96,11 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetParameters => obj_GetParameters
   !! Copies the parameters into an array
-  PROCEDURE, PUBLIC, PASS(obj) :: GetValue1 => obj_GetValue1
-  !! Gets `sw` and `krw` for one suction; a concrete model overrides it
-  PROCEDURE, PUBLIC, PASS(obj) :: GetValue2 => obj_GetValue2
+  PROCEDURE(obj_GetValue1), DEFERRED, PUBLIC, PASS(obj) :: GetValue1
+  !! Gets `sw` and `krw` for one suction; a concrete model implements it
+  PROCEDURE(obj_GetValue2), DEFERRED, PUBLIC, PASS(obj) :: GetValue2
   !! Gets `sw` and `krw` for a vector of suctions; a concrete model
-  !! overrides it
+  !! implements it
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetValue3 => &
     obj_GetValue3
   !! Gets `sw` and `krw` for an `FEVariable_` suction
@@ -115,8 +121,9 @@ CONTAINS
   GENERIC, PUBLIC :: GetValue => GetValue1, GetValue2, &
     GetValue3, GetValue4, GetValue5, GetValue6, GetValue7
   !! Generic name of the `GetValue` methods
-  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
-  !! Reads the model from a toml table; a concrete model overrides it
+  PROCEDURE(obj_ImportFromToml1), DEFERRED, PUBLIC, PASS(obj) :: &
+    ImportFromToml1
+  !! Reads the model from a toml table; a concrete model implements it
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
   !! Reads the model from a table of a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
@@ -343,11 +350,7 @@ END INTERFACE
 ! debug build. To use the parameters stored in `obj`, call `GetValue`
 ! without `params`, see [[obj_GetValue5]].
 !
-! @note
-! This routine is not finished in `AbstractCapillaryModel_`. It sets
-! nothing and raises an error in a debug build. A concrete model
-! overrides it.
-! @endnote
+! This is a deferred binding: every concrete model implements it.
 !
 ! Examples
 !
@@ -358,9 +361,9 @@ END INTERFACE
 ! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
 !   too few parameters
 
-INTERFACE
-  MODULE SUBROUTINE obj_GetValue1(obj, params, suction, isSuction, sw, &
-                                  krw)
+ABSTRACT INTERFACE
+  SUBROUTINE obj_GetValue1(obj, params, suction, isSuction, sw, krw)
+    IMPORT :: AbstractCapillaryModel_, DFP, LGT
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
     !! capillary model
     REAL(DFP), INTENT(IN) :: params(:)
@@ -392,11 +395,7 @@ END INTERFACE
 ! debug build. To use the parameters stored in `obj`, call `GetValue`
 ! without `params`, see [[obj_GetValue6]].
 !
-! @note
-! This routine is not finished in `AbstractCapillaryModel_`. It sets
-! nothing and raises an error in a debug build. A concrete model
-! overrides it.
-! @endnote
+! This is a deferred binding: every concrete model implements it.
 !
 ! Examples
 !
@@ -407,9 +406,9 @@ END INTERFACE
 !
 ! See also: [[obj_GetValue3]]
 
-INTERFACE
-  MODULE SUBROUTINE obj_GetValue2(obj, params, suction, isSuction, &
-                                  sw, krw)
+ABSTRACT INTERFACE
+  SUBROUTINE obj_GetValue2(obj, params, suction, isSuction, sw, krw)
+    IMPORT :: AbstractCapillaryModel_, DFP, LGT
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
     !! capillary model
     REAL(DFP), INTENT(IN) :: params(:)
@@ -672,11 +671,8 @@ END INTERFACE
 !
 ! Reads the capillary model from a toml table.
 !
-! @note
-! This routine is not finished in `AbstractCapillaryModel_`. It sets
-! nothing and raises an error in a debug build. A concrete model, such
-! as `GardnerModel_`, overrides it.
-! @endnote
+! This is a deferred binding: every concrete model, such as
+! `GardnerModel_`, implements it.
 !
 ! Examples
 !
@@ -685,8 +681,9 @@ END INTERFACE
 !
 ! See also: [[obj_ImportFromToml2]]
 
-INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
+ABSTRACT INTERFACE
+  SUBROUTINE obj_ImportFromToml1(obj, table)
+    IMPORT :: AbstractCapillaryModel_, toml_table
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
     !! capillary model
     TYPE(toml_table), INTENT(INOUT) :: table
