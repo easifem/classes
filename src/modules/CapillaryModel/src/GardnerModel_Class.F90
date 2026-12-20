@@ -100,13 +100,21 @@ END TYPE GardnerModelPointer_
 ! `krw` of water for one value of suction.
 !
 ! The routine reads `pe`, `pg`, `smin` and `smax` from `params(1:4)`.
-! It does not use the parameters stored in `obj`.
+! It does not use the parameters stored in `obj`; `GetValue` without
+! `params` does, see [[AbstractCapillaryModel_:GetValue5]].
+! In a debug build, fewer than 4 values in `params` raise an error.
+!
+! Changes:
+!
+!   - 2026-12-20: Debug check of the size of `params` (#1263).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/GardnerGetValue_test_1.F90)
 ! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
 !   with parameters read from toml
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   stored parameters and too few parameters
 !
 ! See also: [[GardnerModel_Class:obj_GetValue2]]
 
@@ -140,16 +148,24 @@ END INTERFACE
 ! `krw` of water for a vector of suctions.
 !
 ! The routine reads `pe`, `pg`, `smin` and `smax` from `params(1:4)`.
-! It does not use the parameters stored in `obj`.
+! It does not use the parameters stored in `obj`; `GetValue` without
+! `params` does, see [[AbstractCapillaryModel_:GetValue6]].
+! In a debug build, fewer than 4 values in `params` raise an error.
 !
 ! @note
 ! `sw` and `krw` must have at least `SIZE(suction)` entries. The routine
 ! does not allocate them.
 ! @endnote
 !
+! Changes:
+!
+!   - 2026-12-20: Debug check of the size of `params` (#1263).
+!
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/GardnerGetValue_test_1.F90)
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   stored parameters and too few parameters
 !
 ! See also: [[GardnerModel_Class:obj_GetValue1]]
 

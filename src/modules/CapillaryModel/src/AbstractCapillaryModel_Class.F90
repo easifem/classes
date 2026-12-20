@@ -92,8 +92,19 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetValue4 => &
     obj_GetValue4
   !! Gets `sw` and `krw` for `FEVariable_` parameters and suction
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetValue5 => &
+    obj_GetValue5
+  !! Gets `sw` and `krw` for one suction with the stored parameters
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetValue6 => &
+    obj_GetValue6
+  !! Gets `sw` and `krw` for a vector of suctions with the stored
+  !! parameters
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetValue7 => &
+    obj_GetValue7
+  !! Gets `sw` and `krw` for an `FEVariable_` suction with the stored
+  !! parameters
   GENERIC, PUBLIC :: GetValue => GetValue1, GetValue2, &
-    GetValue3, GetValue4
+    GetValue3, GetValue4, GetValue5, GetValue6, GetValue7
   !! Generic name of the `GetValue` methods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
   !! Reads the model from a toml table; a concrete model overrides it
@@ -318,7 +329,10 @@ END INTERFACE
 !
 ! Computes the degree of saturation `sw` and the relative permeability
 ! `krw` of water for one value of suction. The model parameters come
-! from `params`, not from `obj`.
+! from `params`, not from `obj`. `params` holds at least the parameters
+! of the model, in its order; a concrete model checks the size in a
+! debug build. To use the parameters stored in `obj`, call `GetValue`
+! without `params`, see [[obj_GetValue5]].
 !
 ! @note
 ! This routine is not finished in `AbstractCapillaryModel_`. It sets
@@ -332,6 +346,8 @@ END INTERFACE
 !   with the Gardner model
 ! - [test 1](|classes|CapillaryModel/examples/GardnerGetValue_test_1.F90)
 !   with the Gardner model
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   too few parameters
 
 INTERFACE
   MODULE SUBROUTINE obj_GetValue1(obj, params, suction, isSuction, sw, &
@@ -362,7 +378,10 @@ END INTERFACE
 !
 ! Computes the degree of saturation `sw` and the relative permeability
 ! `krw` of water for a vector of suctions. The model parameters come
-! from `params`, not from `obj`.
+! from `params`, not from `obj`. `params` holds at least the parameters
+! of the model, in its order; a concrete model checks the size in a
+! debug build. To use the parameters stored in `obj`, call `GetValue`
+! without `params`, see [[obj_GetValue6]].
 !
 ! @note
 ! This routine is not finished in `AbstractCapillaryModel_`. It sets
@@ -374,6 +393,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|CapillaryModel/examples/GetValue_test_1.F90)
 !   with the Gardner model
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   too few parameters
 !
 ! See also: [[obj_GetValue3]]
 
@@ -416,7 +437,8 @@ END INTERFACE
 !    `suction`. The results go into `sw%val(1:len)` and
 !    `krw%val(1:len)`.
 !
-! `sw` and `krw` need not be initiated.
+! `sw` and `krw` need not be initiated. To use the parameters stored in
+! `obj`, call `GetValue` without `params`, see [[obj_GetValue7]].
 !
 ! Changes:
 !
@@ -465,14 +487,17 @@ END INTERFACE
 ! `krw` of water. The model parameters and the suction are both given as
 ! `FEVariable_`.
 !
-! The routine takes the values `params%val` and calls the version of
-! `GetValue` that has real parameters and an `FEVariable_` suction.
-! `sw` and `krw` get the fields of `suction`; they need not be
+! The routine takes the values `params%val(1:params%len)` and calls the
+! version of `GetValue` that has real parameters and an `FEVariable_`
+! suction. `sw` and `krw` get the fields of `suction`; they need not be
 ! initiated, see [[obj_GetValue3]].
 !
 ! Changes:
 !
 !   - 2026-12-20: `sw` and `krw` need not be initiated (#1260).
+!   - 2026-12-20: Only the first `params%len` values are used. Before,
+!     the whole `params%val` was passed, so a short `params` used old
+!     values beyond `len` (#1263).
 !
 ! Examples
 !
@@ -480,6 +505,8 @@ END INTERFACE
 !   with the Gardner model
 ! - [test 2](|classes|CapillaryModel/examples/GetValue_test_2.F90)
 !   `sw` and `krw` not initiated
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   `params%val` larger than `params%len`
 !
 ! See also: [[obj_GetValue3]]
 
@@ -488,7 +515,7 @@ INTERFACE
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
     !! capillary model
     TYPE(FEVariable_), INTENT(IN) :: params
-    !! model parameters; the routine reads `params%val`
+    !! model parameters; the routine reads `params%val(1:params%len)`
     TYPE(FEVariable_), INTENT(IN) :: suction
     !! suction, or the fluid pressure when `isSuction` is false
     LOGICAL(LGT), INTENT(IN) :: isSuction
@@ -500,6 +527,130 @@ INTERFACE
     !! relative permeability of water, with the shape and length of
     !! `suction`
   END SUBROUTINE obj_GetValue4
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           GetValue@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-20
+! summary: Get Sw and Krw from the stored parameters and one suction
+!
+! Computes the degree of saturation `sw` and the relative permeability
+! `krw` of water for one value of suction. The model parameters are the
+! ones stored in `obj` by [[AbstractCapillaryModel_:Initiate]] or
+! `ImportFromToml`, that is `obj%params(1:obj%totalParameters)`.
+!
+! The routine calls the version of `GetValue` with `params`, so it gives
+! the same result as `GetValue` with the parameters of `GetParameters`.
+! In a debug build, a model without parameters raises the error of the
+! concrete model about too few parameters.
+!
+! Examples
+!
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   Gardner and van Genuchten-Mualem models
+!
+! See also: [[obj_GetValue1]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetValue5(obj, suction, isSuction, sw, krw)
+    CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model with stored parameters
+    REAL(DFP), INTENT(IN) :: suction
+    !! suction, or the fluid pressure when `isSuction` is false
+    LOGICAL(LGT), INTENT(IN) :: isSuction
+    !! if true, `suction` is the suction. Otherwise `suction` is the
+    !! fluid pressure and the suction is `-suction`.
+    REAL(DFP), INTENT(OUT) :: sw
+    !! degree of saturation
+    REAL(DFP), INTENT(OUT) :: krw
+    !! relative permeability of water
+  END SUBROUTINE obj_GetValue5
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           GetValue@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-20
+! summary: Get Sw and Krw from the stored parameters and suctions
+!
+! Computes the degree of saturation `sw` and the relative permeability
+! `krw` of water for a vector of suctions. The model parameters are the
+! ones stored in `obj`, that is `obj%params(1:obj%totalParameters)`.
+!
+! The routine calls the vector version of `GetValue` with `params`, so
+! it gives the same result as that version with the parameters of
+! `GetParameters`. In a debug build, a model without parameters raises
+! the error of the concrete model about too few parameters.
+!
+! Examples
+!
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   Gardner and van Genuchten-Mualem models
+!
+! See also: [[obj_GetValue2]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetValue6(obj, suction, isSuction, sw, krw)
+    CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model with stored parameters
+    REAL(DFP), INTENT(IN) :: suction(:)
+    !! suctions, or fluid pressures when `isSuction` is false
+    LOGICAL(LGT), INTENT(IN) :: isSuction
+    !! if true, `suction` holds suctions. Otherwise `suction` holds
+    !! fluid pressures and the suction is `-suction`.
+    REAL(DFP), INTENT(INOUT) :: sw(:)
+    !! degree of saturation, same size as `suction`
+    REAL(DFP), INTENT(INOUT) :: krw(:)
+    !! relative permeability of water, same size as `suction`
+  END SUBROUTINE obj_GetValue6
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           GetValue@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-20
+! summary: Get FEVariable of Sw and Krw from the stored parameters
+!
+! Computes the degree of saturation `sw` and the relative permeability
+! `krw` of water from a suction given as an `FEVariable_`. The model
+! parameters are the ones stored in `obj`, that is
+! `obj%params(1:obj%totalParameters)`.
+!
+! The routine calls the version of `GetValue` with real parameters and
+! an `FEVariable_` suction, see [[obj_GetValue3]]. So `sw` and `krw` get
+! the fields of `suction` and need not be initiated. In a debug build, a
+! model without parameters raises the error of the concrete model about
+! too few parameters.
+!
+! Examples
+!
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   Gardner and van Genuchten-Mualem models
+!
+! See also: [[obj_GetValue3]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetValue7(obj, suction, isSuction, sw, krw)
+    CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model with stored parameters
+    TYPE(FEVariable_), INTENT(IN) :: suction
+    !! suction, or the fluid pressure when `isSuction` is false
+    LOGICAL(LGT), INTENT(IN) :: isSuction
+    !! if true, `suction` holds suctions. Otherwise `suction` holds
+    !! fluid pressures and the suction is `-suction`.
+    TYPE(FEVariable_), INTENT(INOUT) :: sw
+    !! degree of saturation, with the shape and length of `suction`
+    TYPE(FEVariable_), INTENT(INOUT) :: krw
+    !! relative permeability of water, with the shape and length of
+    !! `suction`
+  END SUBROUTINE obj_GetValue7
 END INTERFACE
 
 !----------------------------------------------------------------------------

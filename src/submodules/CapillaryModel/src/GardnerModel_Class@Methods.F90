@@ -19,6 +19,9 @@
 SUBMODULE(GardnerModel_Class) Methods
 USE TomlUtility, ONLY: GetValue
 USE tomlf, ONLY: toml_get => get_value
+#ifdef DEBUG_VER
+USE Display_Method, ONLY: ToString
+#endif
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -64,6 +67,18 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+IF (SIZE(params) .LT. 4) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[ARG ERROR] :: SIZE(params) = '// &
+                    ToString(SIZE(params))//' is smaller than 4, '// &
+                    'the number of parameters of the Gardner model')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
 IF (isSuction) THEN
   areal = suction
 ELSE
@@ -94,6 +109,18 @@ REAL(DFP) :: areal
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+IF (SIZE(params) .LT. 4) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[ARG ERROR] :: SIZE(params) = '// &
+                    ToString(SIZE(params))//' is smaller than 4, '// &
+                    'the number of parameters of the Gardner model')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
 #endif
 
 tsize = SIZE(suction)
