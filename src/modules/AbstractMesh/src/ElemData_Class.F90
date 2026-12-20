@@ -21,7 +21,7 @@ USE BaseType, ONLY: elemopt => TypeElemNameOpt
 USE BaseType, ONLY: TypeMeshOpt
 USE Display_Method, ONLY: Display
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, INT8, LGT
+USE GlobalData, ONLY: I4B, INT8, LGT
 USE IntegerUtility, ONLY: OPERATOR(.IN.)
 USE InterpolationUtility, ONLY: GetTotalInDOF
 USE ReallocateUtility, ONLY: Reallocate
@@ -32,8 +32,6 @@ USE ReferenceElement_Method, ONLY: GetEdgeConnectivity
 USE ReferenceElement_Method, ONLY: GetElementIndex
 USE ReferenceElement_Method, ONLY: GetFaceElemType
 USE ReferenceElement_Method, ONLY: RefElemGetGeoParam
-USE ReferenceQuadrangle_Method, ONLY: FaceShapeMetaData_Quadrangle
-USE ReferenceQuadrangle_Method, ONLY: HelpFaceData_Quadrangle
 USE SortUtility, ONLY: QuickSort, Sort
 IMPLICIT NONE
 
@@ -51,7 +49,6 @@ PUBLIC :: Elemdata_lt
 PUBLIC :: Elemdata_eq
 PUBLIC :: Elemdata_SetID
 PUBLIC :: Elemdata_Copy
-PUBLIC :: Elemdata_GetGlobalFaceCon
 PUBLIC :: Elemdata_SetTotalMedium
 PUBLIC :: ASSIGNMENT(=)
 PUBLIC :: Elemdata_GetConnectivity
@@ -105,8 +102,6 @@ INTEGER(I4B), PARAMETER, PUBLIC :: INTERNAL_ELEMENT = 1
 INTEGER(I4B), PARAMETER, PUBLIC :: BOUNDARY_ELEMENT = -1
 INTEGER(I4B), PARAMETER, PUBLIC :: DOMAIN_BOUNDARY_ELEMENT = -2
 INTEGER(I4B), PARAMETER, PUBLIC :: GHOST_ELEMENT = -4
-
-! INTEGER(I4B), PARAMETER :: MAX_NUM_OVERLAPPED_CONTINNUM = 4
 
 CHARACTER(*), PARAMETER :: modName = "Elemdata_Class"
 
@@ -517,9 +512,6 @@ PURE SUBROUTINE Elemdata_Set(obj, globalElemNum, localElemNum, &
                              boundaryData, globalEdges, &
                              globalFaces, name, topoName, isActive, meshID, &
                              medium, material, materials)
-  ! obj%elementData(ii)%globalElemNum = elemNumber(ii)
-  ! obj%elementData(ii)%localElemNum = ii
-  ! obj%elementData(ii)%globalNodes = connectivity(:, ii)
   TYPE(Elemdata_), INTENT(INOUT) :: obj
   !! element data object
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: globalElemNum
@@ -682,68 +674,6 @@ SUBROUTINE Elemdata_SetID(obj, id)
   !! local element number
   obj%localElemNum = id
 END SUBROUTINE Elemdata_SetID
-
-!----------------------------------------------------------------------------
-!                                                 Elemdata_GetGlobalFaceCon
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2024-03-12
-! summary: Returns the vertex numbers of each face of an element
-!
-! Fills column `iface` of `globalFaceCon` with the global vertex numbers
-! of local face `iface`, in canonical order.
-! It also fills the same column of `localFaceCon` with the vertex
-! numbers rotated to start at the smallest one.
-!
-! @warning
-! This routine is under development.
-! A debug build raises an error.
-! It treats every face as a quadrangle.
-! It always writes `localFaceCon`, although the argument is optional.
-! @endwarning
-!
-! See also: [[Elemdata_GetFace]]
-
-SUBROUTINE Elemdata_GetGlobalFaceCon(obj, globalFaceCon, localFaceCon)
-  TYPE(Elemdata_), INTENT(INOUT) :: obj
-  !! element data
-  INTEGER(I4B), INTENT(INOUT) :: globalFaceCon(:, :)
-  !! vertex numbers of the faces, one column per face, 4 rows
-  INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: localFaceCon(:, :)
-  !! rotated vertex numbers of the faces, same shape as `globalFaceCon`
-
-  INTEGER(I4B) :: tFaces, &
-                  tNodes, localFaces0(4_I4B, TypeRefelemOpt%maxFaces), &
-                  faceElemType(TypeRefelemOpt%maxFaces), &
-                  tFaceNodes(TypeRefelemOpt%maxFaces), &
-                  iface, face_temp(4), aint
-
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "Elemdata_GetGlobalFaceCon()"
-#endif
-
-  CALL RefElemGetGeoParam(elemType=obj%name, &
-                          tFaces=tFaces, tNodes=tNodes, faceCon=localFaces0, &
-                          faceOpt=1_I4B, faceElemType=faceElemType, &
-                          tFaceNodes=tFaceNodes)
-
-#ifdef DEBUG_VER
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[WIP ERROR] :: This routine is under development')
-#endif
-
-  DO iface = 1, tFaces
-    aint = tFaceNodes(iface)
-    face_temp(1:aint) = obj%globalNodes(localFaces0(1:aint, iface))
-
-    CALL FaceShapeMetaData_Quadrangle(face=face_temp(1:aint), &
-                                      sorted_face=globalFaceCon(1:aint, &
-                                                                iface), &
-                                      localFaces=localFaceCon(1:aint, iface))
-  END DO
-
-END SUBROUTINE Elemdata_GetGlobalFaceCon
 
 !----------------------------------------------------------------------------
 !                                                   Elemdata_GetConnectivity
@@ -2454,9 +2384,6 @@ SUBROUTINE Elemdata_FindFace(obj, faceCon, isFace, &
 
   DO iface = 1, tFaces
     found_size = tFaceNodes(iface)
-    ! isok = found_size .EQ. want_size
-    ! IF (.NOT. isok) CYCLE
-
     found(1:found_size) = obj%globalNodes(localFaces0(1:found_size, iface))
     CALL QuickSort(found, 1, found_size)
 

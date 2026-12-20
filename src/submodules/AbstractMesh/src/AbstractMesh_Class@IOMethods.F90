@@ -16,14 +16,10 @@
 !
 
 SUBMODULE(AbstractMesh_Class) IOMethods
-USE GlobalData, ONLY: stdout
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 USE Display_Method, ONLY: EqualLine
 USE Display_Method, ONLY: BlankLines
-USE ReallocateUtility, ONLY: Reallocate
-USE ArangeUtility, ONLY: Arange
-USE InputUtility, ONLY: Input
 USE ReferenceElement_Method, ONLY: ElementName
 USE ElemData_Class, ONLY: INTERNAL_ELEMENT
 USE ElemData_Class, ONLY: BOUNDARY_ELEMENT

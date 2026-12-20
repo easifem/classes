@@ -21,14 +21,12 @@ USE GlobalData, ONLY: MaxDFP, MinDFP
 USE ReallocateUtility, ONLY: Reallocate
 USE IntegerUtility, ONLY: RemoveDuplicates
 USE IntegerUtility, ONLY: RemoveDuplicates_
-USE AppendUtility, ONLY: Append
 USE BoundingBox_Method, ONLY: BoundingBoxCenter => Center
 USE BoundingBox_Method, ONLY: BoundingBoxGetRadiusSqr => GetRadiusSqr
 USE BoundingBox_Method, ONLY: BoundingBoxIsInside => IsInside
 USE BoundingBox_Method, ONLY: BoundingBoxInitiate => Initiate
 USE InputUtility, ONLY: Input
-USE Display_Method, ONLY: Display, ToString
-USE ReferenceElement_Method, ONLY: GetEdgeConnectivity
+USE Display_Method, ONLY: ToString
 USE ReferenceElement_Method, ONLY: GetFaceConnectivity
 USE ReferenceElement_Method, ONLY: ElementOrder
 USE ReferenceElement_Method, ONLY: TotalEntities
@@ -70,7 +68,6 @@ USE NodeData_Class, ONLY: NodeData_GetTotalGlobalElements
 USE NodeData_Class, ONLY: NodeData_GetGlobalElements
 USE NodeData_Class, ONLY: NodeData_GetTotalGlobalNodes
 USE NodeData_Class, ONLY: NodeData_GetGlobalNodes
-USE NodeData_Class, ONLY: NodeData_GetGlobalNodes2
 USE NodeData_Class, ONLY: NodeData_GetExtraGlobalNodes
 USE NodeData_Class, ONLY: NodeData_GetTotalExtraGlobalNodes
 USE NodeData_Class, ONLY: NodeData_GetNodeCoord
@@ -1032,8 +1029,6 @@ MODULE PROCEDURE obj_GetBoundaryNptrs
     IF (nodeType .NE. INTERNAL_NODE) THEN
       dummy = dummy + 1
       ans(dummy) = NodeData_GetGlobalNodeNum(obj%nodeData(ii)%ptr)
-      ! ans(dummy) = obj%nodeData(ii)%ptr%globalNodeNum
-
     END IF
   END DO
 
@@ -1153,7 +1148,6 @@ MODULE PROCEDURE obj_GetNodeMask
 
     tsize = SIZE(obj%nodeData)
     DO CONCURRENT(ii=1:tsize)
-      ! jj = obj%nodeData(ii)%ptr%globalNodeNum
       jj = NodeData_GetGlobalNodeNum(obj%nodeData(ii)%ptr)
       mask(jj) = math%yes
     END DO
@@ -1169,7 +1163,6 @@ MODULE PROCEDURE obj_GetNodeMask
 
   tsize = SIZE(obj%nodeData)
   DO CONCURRENT(ii=1:tsize)
-    ! jj = obj%nodeData(ii)%ptr%globalNodeNum
     jj = NodeData_GetGlobalNodeNum(obj%nodeData(ii)%ptr)
     kk = local_nptrs(jj)
     mask(kk) = math%yes
@@ -2315,7 +2308,6 @@ MODULE PROCEDURE obj_GetglobalNodeNumber2
   END IF
 #endif
 
-! ans = obj%nodeData(localNode)%ptr%globalNodeNum
   ans = NodeData_GetGlobalNodeNum(obj%nodeData(localNode)%ptr)
 
 #ifdef DEBUG_VER
@@ -2489,7 +2481,6 @@ MODULE PROCEDURE obj_GetNodeToElements1
   IF (.NOT. obj%isNodeToElementsInitiated) CALL obj%InitiateNodeToElements()
 
   ii = obj%GetLocalNodeNumber(globalNode, islocal=islocal)
-  ! ans = obj%nodeData(ii)%ptr%globalElements
 
   tsize = NodeData_GetTotalGlobalElements(obj%nodeData(ii)%ptr)
   ALLOCATE(ans(tsize))

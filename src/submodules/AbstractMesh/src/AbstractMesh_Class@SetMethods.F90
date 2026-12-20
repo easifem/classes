@@ -15,7 +15,6 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractMesh_Class) SetMethods
-USE GlobalData, ONLY: INT8
 USE BoundingBox_Method, ONLY: DeallocateBox => DEALLOCATE
 USE BoundingBox_Method, ONLY: OPERATOR(.Xmin.)
 USE BoundingBox_Method, ONLY: OPERATOR(.Ymin.)
@@ -23,7 +22,6 @@ USE BoundingBox_Method, ONLY: OPERATOR(.Zmin.)
 USE BoundingBox_Method, ONLY: OPERATOR(.Xmax.)
 USE BoundingBox_Method, ONLY: OPERATOR(.Ymax.)
 USE BoundingBox_Method, ONLY: OPERATOR(.Zmax.)
-USE ReallocateUtility, ONLY: Reallocate
 USE CSRMatrix_Method, ONLY: SetSparsity
 USE FacetData_Class, ONLY: FacetData_SetParam
 USE ElemData_Class, ONLY: ElemData_SetTotalMedium
@@ -610,78 +608,6 @@ MODULE PROCEDURE obj_SetQuality
                           '[END] ')
 #endif
 END PROCEDURE obj_SetQuality
-
-!----------------------------------------------------------------------------
-!                                                                 SetQuality
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_SetQuality
-! CHARACTER(*), PARAMETER :: myName = "obj_SetQuality()"
-! CALL e%RaiseError(modName//'::'//myName//' - '// &
-!   & '[WIP ERROR] :: This routine is under development')
-! END PROCEDURE obj_SetQuality
-
-! MODULE PROCEDURE obj_setQuality
-! CHARACTER(*), PARAMETER :: myName = "obj_setQuality()"
-! INTEGER(I4B) :: a, b, c, tsize, telements, iel, ii, nsd
-! INTEGER(I4B), ALLOCATABLE :: indx(:), nptrs(:)
-! REAL(DFP), ALLOCATABLE :: xij(:, :)
-
-! a = SIZE(measures)
-! b = SIZE(max_measures)
-! c = SIZE(min_measures)
-
-! IF (a .NE. b &
-!   & .OR. a .NE. c) THEN
-!   CALL e%RaiseError(modName//'::'//myName//' - '// &
-!     & 'size of measures, max_measures, min_measures are not same.')
-! END IF
-
-! tsize = a
-! telements = obj%getTotalElements()
-
-! IF (ALLOCATED(obj%quality)) THEN
-!   tsize = SIZE(obj%quality, 1)
-!   IF (tsize .NE. a) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!       & 'Mesh_::obj%quality is allocated row size is not same as '// &
-!     & CHAR_LF//" the size of measures")
-!   END IF
-! ELSE
-!   CALL Reallocate(obj%quality, tsize, telements)
-! END IF
-
-! a = .NNE.obj%refelem
-
-! CALL Reallocate(indx, a, nptrs, a)
-
-! nsd = obj%getNSD()
-! CALL Reallocate(xij, nsd, a)
-
-! b = 0
-
-! DO iel = obj%GetMinElemNumber() , obj%GetMaxElemNumber()
-!   IF (.NOT. obj%isElementPresent(iel)) CYCLE
-!   b = b + 1
-!   nptrs = obj%getConnectivity(globalElement=iel)
-!   indx = local_nptrs(nptrs)
-!   xij = nodeCoord(1:nsd, indx)
-
-!   DO ii = 1, tsize
-!     obj%quality(ii, b) = ElementQuality(refelem=obj%refelem, &
-!     & xij=xij, measure=measures(ii))
-!   END DO
-
-! END DO
-
-! max_measures = MAXVAL(obj%quality, dim=2)
-! min_measures = MINVAL(obj%quality, dim=2)
-
-! IF (ALLOCATED(indx)) DEALLOCATE (indx)
-! IF (ALLOCATED(nptrs)) DEALLOCATE (nptrs)
-! IF (ALLOCATED(xij)) DEALLOCATE (xij)
-
-! END PROCEDURE obj_setQuality
 
 !----------------------------------------------------------------------------
 !                                                                 SetParam

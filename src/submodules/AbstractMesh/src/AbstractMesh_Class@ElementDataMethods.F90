@@ -17,14 +17,10 @@
 
 SUBMODULE(AbstractMesh_Class) ElementDataMethods
 USE AbstractMeshUtility, ONLY: InitiateElementToElements3D
-USE AbstractMeshUtility, ONLY: InitiateElementToElements2D
 USE AbstractMeshUtility, ONLY: InitiateElementToElements1D
-USE BaseType, ONLY: TypeRefelemOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: ToString
 USE NodeData_Class, ONLY: TypeNode
 USE NodeData_Class, ONLY: NodeData_SetNodeType
-USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -150,7 +146,6 @@ SUBROUTINE MarkDomainBoundaryNodes(obj)
                                  iface=iface, isLocal=.TRUE.)
       DO kk = 1, SIZE(nptrs)
         ll = obj%GetLocalNodeNumber(globalNode=nptrs(kk), islocal=.FALSE.)
-        ! obj%nodeData(ll)%ptr%nodeType = TypeNode%domainBoundary
         CALL NodeData_SetNodeType(obj%nodeData(ll)%ptr, &
                                   TypeNode%domainBoundary)
       END DO
