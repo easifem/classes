@@ -304,6 +304,10 @@ END INTERFACE
 ! The `engine` argument is ignored. The engine is always `"LIS_OMP"`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-20: Removed the eight flag arguments, such as
+!     `isSpaceCompo` and `isTNodesScalar`. The routine never read them.
+!
 ! Examples
 !
 ! - [test 1](|classes|BlockNodeFieldLis/examples/Initiate_test_1.F90)
@@ -313,11 +317,9 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate2( &
-    obj, name, engine, storageFMT, spaceCompo, isSpaceCompo, &
-    isSpaceCompoScalar, timeCompo, isTimeCompo, isTimeCompoScalar, &
-    tPhysicalVarNames, physicalVarNames, isPhysicalVarNames, &
-    isPhysicalVarNamesScalar, tNodes, isTNodes, isTNodesScalar, &
-    tSize, fedof, geofedof, fieldType, comm, local_n, global_n, timefedof)
+    obj, name, engine, storageFMT, spaceCompo, timeCompo, &
+    tPhysicalVarNames, physicalVarNames, tNodes, tSize, fedof, geofedof, &
+    fieldType, comm, local_n, global_n, timefedof)
     CLASS(BlockNodeFieldLis_), INTENT(INOUT) :: obj
     !! LIS block node field
     CHARACTER(*), INTENT(IN) :: name
@@ -328,30 +330,14 @@ INTERFACE
     !! storage format, see [[FieldOpt_Class:TypeFieldOpt]]
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
     !! space components, size `tPhysicalVarNames`
-    LOGICAL(LGT), INTENT(IN) :: isSpaceCompo
-    !! if true, `spaceCompo` is read
-    LOGICAL(LGT), INTENT(IN) :: isSpaceCompoScalar
-    !! if true, `spaceCompo` is a scalar and `spaceCompo(1)` is read
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
     !! time components, size `tPhysicalVarNames`
-    LOGICAL(LGT), INTENT(IN) :: isTimeCompo
-    !! if true, `timeCompo` is read
-    LOGICAL(LGT), INTENT(IN) :: isTimeCompoScalar
-    !! if true, `timeCompo` is a scalar and `timeCompo(1)` is read
     INTEGER(I4B), INTENT(IN) :: tPhysicalVarNames
     !! total number of physical variables
     CHARACTER(*), INTENT(IN) :: physicalVarNames(:)
     !! names of the physical variables, size `tPhysicalVarNames`
-    LOGICAL(LGT), INTENT(IN) :: isPhysicalVarNames
-    !! if true, `physicalVarNames` is read
-    LOGICAL(LGT), INTENT(IN) :: isPhysicalVarNamesScalar
-    !! if true, `physicalVarNames` is a scalar
     INTEGER(I4B), INTENT(IN)  :: tNodes(:)
     !! total number of nodes in each physical variable
-    LOGICAL(LGT), INTENT(IN) :: isTNodes
-    !! if true, `tNodes` is read
-    LOGICAL(LGT), INTENT(IN) :: isTNodesScalar
-    !! if true, `tNodes` is a scalar
     INTEGER(I4B), INTENT(IN) :: tSize
     !! total size of node field
     TYPE(FEDOFPointer_), INTENT(IN) :: fedof(:)

@@ -24,7 +24,6 @@ USE RealVector_Method, ONLY: Norm2
 USE RealVector_Method, ONLY: Normi
 USE RealVector_Method, ONLY: DOT_PRODUCT
 USE RealVector_Method, ONLY: PMUL
-USE RealVector_Method, ONLY: Reciprocal
 USE RealVector_Method, ONLY: SCAL
 USE RealVector_Method, ONLY: Swap
 IMPLICIT NONE
@@ -393,7 +392,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL Reciprocal(obj1=obj%realvec, obj2=obj%realvec)
+! base Reciprocal needs two different vectors, so compute in place here
+obj%realVec%val(:) = math%one / obj%realVec%val(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

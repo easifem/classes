@@ -225,7 +225,7 @@ END PROCEDURE obj_GetTotalNodeLoc1
 
 MODULE PROCEDURE obj_GetTotalNodeLoc2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetNodeLoc2()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetTotalNodeLoc2()"
 #endif
 
 #ifdef DEBUG_VER

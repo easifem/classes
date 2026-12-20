@@ -134,15 +134,11 @@ END IF
 ! the values are stored in the LIS vector, whatever engine was given
 CALL AbstractNodeFieldInitiate( &
   obj=obj, name=name, engine="LIS_OMP", storageFMT=storageFMT, &
-  spaceCompo=spaceCompo, isSpaceCompo=isSpaceCompo, &
-  isSpaceCompoScalar=isSpaceCompoScalar, timeCompo=timeCompo, &
-  isTimeCompo=isTimeCompo, isTimeCompoScalar=isTimeCompoScalar, &
+  spaceCompo=spaceCompo, timeCompo=timeCompo, &
   tPhysicalVarNames=tPhysicalVarNames, physicalVarNames=physicalVarNames, &
-  isPhysicalVarNames=isPhysicalVarNames, &
-  isPhysicalVarNamesScalar=isPhysicalVarNamesScalar, tNodes=tNodes, &
-  isTNodes=isTNodes, isTNodesScalar=isTNodesScalar, &
-  tSize=tSize, fedof=fedof, geofedof=geofedof, fieldType=fieldType, &
-  comm=comm, local_n=local_n, global_n=global_n, timefedof=timefedof)
+  tNodes=tNodes, tSize=tSize, fedof=fedof, geofedof=geofedof, &
+  fieldType=fieldType, comm=comm, local_n=local_n, global_n=global_n, &
+  timefedof=timefedof)
 
 CALL lis_vector_create(obj%comm, obj%lis_ptr, ierr)
 

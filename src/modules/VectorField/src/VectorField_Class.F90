@@ -2155,7 +2155,7 @@ END INTERFACE
 ! table from a file or from a table name.
 !
 ! See also: [[obj_Initiate2]],
-! [[AbstractNodeField_:obj_ReadOptsFromToml]]
+! [[AbstractNodeField_:obj_ReadOptsFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, fedof, geofedof, &

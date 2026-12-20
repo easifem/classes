@@ -43,13 +43,9 @@ fedofs(1)%ptr => fedof
 geofedofs(1)%ptr => geofedof
 
 CALL u%Initiate( &
-  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[1, 1], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=18, &
-  fedof=fedofs, geofedof=geofedofs)
+  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[1, 1], tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
+  tNodes=[6, 6], tSize=18, fedof=fedofs, geofedof=geofedofs)
 
 ! all DOFs of V at nodes 2, 3 to one value (obj_Set4)
 u = 0.0_DFP

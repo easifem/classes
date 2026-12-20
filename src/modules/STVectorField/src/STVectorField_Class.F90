@@ -515,7 +515,7 @@ END INTERFACE
 !   reads the field `u` from `STVectorField_test.toml`
 !
 ! See also: [[obj_Initiate2]],
-! [[AbstractNodeField_:obj_ReadOptsFromToml]]
+! [[AbstractNodeField_:obj_ReadOptsFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, fedof, geofedof, &
