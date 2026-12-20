@@ -712,6 +712,8 @@ MODULE PROCEDURE obj_SetParam
 
   IF (PRESENT(uid)) obj%uid = uid
 
+  IF (PRESENT(xidim)) obj%xidim = xidim
+
   IF (PRESENT(tElements_topology_wise)) THEN
     obj%tElements_topology_wise = tElements_topology_wise
   END IF
@@ -745,6 +747,12 @@ MODULE PROCEDURE obj_SetParam
   IF (PRESENT(maxY)) obj%maxY = maxY
 
   IF (PRESENT(maxZ)) obj%maxZ = maxZ
+
+  IF (PRESENT(x)) obj%x = x
+
+  IF (PRESENT(y)) obj%y = y
+
+  IF (PRESENT(z)) obj%z = z
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
