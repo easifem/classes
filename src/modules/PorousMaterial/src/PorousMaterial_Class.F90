@@ -411,17 +411,34 @@ END INTERFACE PorousMaterialDisplay
 ! Note that this method will not initiate obj(materialNo)%ptr
 ! After this call user has to call Initiate method on it
 !
+! Without `materialName`, the routine only sets the region: it may be
+! called again with `region` and `PorousMaterialToMesh` for a material
+! that already exists, and it keeps that material. In a debug build,
+! `obj` is checked (size, pointer not yet associated) only when
+! `materialName` is present.
+!
+! Changes:
+!   - 2026-12-20: The debug checks of `obj` run only with
+!     `materialName`. Before, a call with only `region` raised an error
+!     for an existing material and could index `obj` out of bounds
+!     (#1295).
+!
 ! Examples
 !
 ! - [test 1](|classes|PorousMaterial/examples/AddPorousMaterial_test_1.F90)
+! - [test 2](|classes|PorousMaterial/examples/AddPorousMaterial_test_2.F90)
+!   set only the region of an existing material
 
 INTERFACE AddPorousMaterial
   MODULE SUBROUTINE obj_AddPorousMaterial( &
     obj, tMaterials, materialNo, materialName, PorousMaterialToMesh, &
     region)
     TYPE(PorousMaterialPointer_), INTENT(INOUT) :: obj(:)
+    !! vector of porous materials
     INTEGER(I4B), INTENT(IN) :: tMaterials
+    !! total number of porous materials; used only in debug checks
     INTEGER(I4B), INTENT(IN) :: materialNo
+    !! index of the material in `obj` and `PorousMaterialToMesh`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: materialName
     !! Name of the material
     !! If it is provided then we call PorousMaterialFactory to
