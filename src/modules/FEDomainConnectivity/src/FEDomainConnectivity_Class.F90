@@ -778,7 +778,7 @@ END INTERFACE
 ! to fill both sides. Use the same `facetFEMesh` in both calls. A call
 ! changes only the data of its side.
 !
-! The routine uses [[DomainConnectivity_Class:dc_InitiateFacetToCellData1]].
+! The routine uses [[DomainConnectivity_Class:obj_InitiateFacetToCellData1]].
 !
 ! Changes:
 !   - 2026-12-20: The routine is implemented. Before, it did nothing.
@@ -827,7 +827,7 @@ END INTERFACE
 ! than the dimension of `facetFEMesh`.
 ! If `obj%isFacetToCell` is true, the routine does nothing.
 !
-! The routine uses [[DomainConnectivity_Class:dc_InitiateFacetToCellData2]].
+! The routine uses [[DomainConnectivity_Class:obj_InitiateFacetToCellData2]].
 !
 ! Changes:
 !   - 2026-12-20: The routine is implemented. Before, it did nothing.
@@ -869,7 +869,7 @@ END INTERFACE
 ! slave cell.
 ! If `obj%isFacetToCell` is true, the routine does nothing.
 !
-! The routine uses [[DomainConnectivity_Class:dc_InitiateFacetToCellData3]].
+! The routine uses [[DomainConnectivity_Class:obj_InitiateFacetToCellData3]].
 !
 ! Changes:
 !   - 2026-12-20: The routine is implemented. Before, it did nothing.
@@ -914,7 +914,7 @@ END INTERFACE
 ! slave cell.
 ! If `obj%isFacetToCell` is true, the routine does nothing.
 !
-! The routine uses [[DomainConnectivity_Class:dc_InitiateFacetToCellData4]].
+! The routine uses [[DomainConnectivity_Class:obj_InitiateFacetToCellData4]].
 !
 ! Changes:
 !   - 2026-12-20: The routine is implemented. Before, it did nothing.

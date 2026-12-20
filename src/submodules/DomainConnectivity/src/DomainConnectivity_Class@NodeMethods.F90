@@ -130,9 +130,9 @@ END SUBROUTINE KeepNodesOfMesh
 !                                                     InitiateNodeToNodeData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_InitiateNodeToNodeData1
+MODULE PROCEDURE obj_InitiateNodeToNodeData1
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_InitiateNodeToNodeData1()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateNodeToNodeData1()"
 #endif
   CLASS(AbstractMesh_), POINTER :: mesh1, mesh2
   TYPE(BoundingBox_) :: box, box1, box2
@@ -202,15 +202,15 @@ MODULE PROCEDURE dc_InitiateNodeToNodeData1
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_InitiateNodeToNodeData1
+END PROCEDURE obj_InitiateNodeToNodeData1
 
 !----------------------------------------------------------------------------
 !                                                     InitiateNodeToNodeData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_InitiateNodeToNodeData2
+MODULE PROCEDURE obj_InitiateNodeToNodeData2
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_InitiateNodeToNodeData2()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateNodeToNodeData2()"
 #endif
   TYPE(BoundingBox_) :: box, box1, box2
   LOGICAL(LGT) :: isok
@@ -284,15 +284,15 @@ MODULE PROCEDURE dc_InitiateNodeToNodeData2
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_InitiateNodeToNodeData2
+END PROCEDURE obj_InitiateNodeToNodeData2
 
 !----------------------------------------------------------------------------
 !                                                       GetNodeToNodePointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_GetNodeToNodePointer
+MODULE PROCEDURE obj_GetNodeToNodePointer
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_GetNodeToNodePointer()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNodeToNodePointer()"
 #endif
 
 #ifdef DEBUG_VER
@@ -307,7 +307,7 @@ MODULE PROCEDURE dc_GetNodeToNodePointer
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_GetNodeToNodePointer
+END PROCEDURE obj_GetNodeToNodePointer
 
 !----------------------------------------------------------------------------
 !                                                              Include Error

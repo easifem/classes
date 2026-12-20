@@ -205,9 +205,9 @@ END SUBROUTINE FacetToCellHelper
 !                                                    InitiateFacetToCellData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_InitiateFacetToCellData1
+MODULE PROCEDURE obj_InitiateFacetToCellData1
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_InitiateFacetToCellData1()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData1()"
   LOGICAL(LGT) :: isok
 #endif
   INTEGER(I4B) :: icol, lostFacet
@@ -236,15 +236,15 @@ MODULE PROCEDURE dc_InitiateFacetToCellData1
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_InitiateFacetToCellData1
+END PROCEDURE obj_InitiateFacetToCellData1
 
 !----------------------------------------------------------------------------
 !                                                    InitiateFacetToCellData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_InitiateFacetToCellData2
+MODULE PROCEDURE obj_InitiateFacetToCellData2
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_InitiateFacetToCellData2()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData2()"
   LOGICAL(LGT) :: isok
 #endif
   INTEGER(I4B) :: dim, lostFacet
@@ -290,15 +290,15 @@ MODULE PROCEDURE dc_InitiateFacetToCellData2
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_InitiateFacetToCellData2
+END PROCEDURE obj_InitiateFacetToCellData2
 
 !----------------------------------------------------------------------------
 !                                                    InitiateFacetToCellData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_InitiateFacetToCellData3
+MODULE PROCEDURE obj_InitiateFacetToCellData3
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_InitiateFacetToCellData3()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData3()"
   LOGICAL(LGT) :: isok
 #endif
   INTEGER(I4B) :: lostFacet
@@ -331,15 +331,15 @@ MODULE PROCEDURE dc_InitiateFacetToCellData3
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_InitiateFacetToCellData3
+END PROCEDURE obj_InitiateFacetToCellData3
 
 !----------------------------------------------------------------------------
 !                                                    InitiateFacetToCellData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_InitiateFacetToCellData4
+MODULE PROCEDURE obj_InitiateFacetToCellData4
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_InitiateFacetToCellData4()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData4()"
   LOGICAL(LGT) :: isok
 #endif
   INTEGER(I4B) :: dim, lostFacet
@@ -388,33 +388,33 @@ MODULE PROCEDURE dc_InitiateFacetToCellData4
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_InitiateFacetToCellData4
+END PROCEDURE obj_InitiateFacetToCellData4
 
 !----------------------------------------------------------------------------
-!                                                          masterCellNumber
+!                                                          MasterCellNumber
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_masterCellNumber1
+MODULE PROCEDURE obj_MasterCellNumber1
   ans = obj%facetToCell(localElement)%GlobalCellData(1, 1)
-END PROCEDURE dc_masterCellNumber1
+END PROCEDURE obj_MasterCellNumber1
 
 !----------------------------------------------------------------------------
-!                                                           masterCellNumber
+!                                                           MasterCellNumber
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_masterCellNumber2
+MODULE PROCEDURE obj_MasterCellNumber2
   INTEGER(I4B) :: ii
 !
   DO ii = 1, SIZE(localElement)
     ans(ii) = obj%facetToCell(localElement(ii))%GlobalCellData(1, 1)
   END DO
-END PROCEDURE dc_masterCellNumber2
+END PROCEDURE obj_MasterCellNumber2
 
 !----------------------------------------------------------------------------
-!                                                           masterCellNumber
+!                                                           MasterCellNumber
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_masterCellNumber3
+MODULE PROCEDURE obj_MasterCellNumber3
   INTEGER(I4B) :: ii
   IF (ALLOCATED(obj%facetToCell)) THEN
     CALL Reallocate(ans, SIZE(obj%facetToCell))
@@ -425,32 +425,32 @@ MODULE PROCEDURE dc_masterCellNumber3
   DO ii = 1, SIZE(ans)
     ans(ii) = obj%facetToCell(ii)%GlobalCellData(1, 1)
   END DO
-END PROCEDURE dc_masterCellNumber3
+END PROCEDURE obj_MasterCellNumber3
 
 !----------------------------------------------------------------------------
-!                                                            slaveCellNumber
+!                                                            SlaveCellNumber
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_slaveCellNumber1
+MODULE PROCEDURE obj_SlaveCellNumber1
   ans = obj%facetToCell(localElement)%GlobalCellData(1, 2)
-END PROCEDURE dc_slaveCellNumber1
+END PROCEDURE obj_SlaveCellNumber1
 
 !----------------------------------------------------------------------------
-!                                                            slaveCellNumber
+!                                                            SlaveCellNumber
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_slaveCellNumber2
+MODULE PROCEDURE obj_SlaveCellNumber2
   INTEGER(I4B) :: ii
   DO ii = 1, SIZE(localElement)
     ans(ii) = obj%facetToCell(localElement(ii))%GlobalCellData(1, 2)
   END DO
-END PROCEDURE dc_slaveCellNumber2
+END PROCEDURE obj_SlaveCellNumber2
 
 !----------------------------------------------------------------------------
-!                                                            slaveCellNumber
+!                                                            SlaveCellNumber
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_slaveCellNumber3
+MODULE PROCEDURE obj_SlaveCellNumber3
   INTEGER(I4B) :: ii
   IF (ALLOCATED(obj%facetToCell)) THEN
     CALL Reallocate(ans, SIZE(obj%facetToCell))
@@ -461,32 +461,32 @@ MODULE PROCEDURE dc_slaveCellNumber3
   DO ii = 1, SIZE(ans)
     ans(ii) = obj%facetToCell(ii)%GlobalCellData(1, 2)
   END DO
-END PROCEDURE dc_slaveCellNumber3
+END PROCEDURE obj_SlaveCellNumber3
 
 !----------------------------------------------------------------------------
-!                                                       masterFacetLocalID
+!                                                       MasterFacetLocalID
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_masterFacetLocalID1
+MODULE PROCEDURE obj_MasterFacetLocalID1
   ans = obj%facetToCell(localElement)%GlobalCellData(2, 1)
-END PROCEDURE dc_masterFacetLocalID1
+END PROCEDURE obj_MasterFacetLocalID1
 
 !----------------------------------------------------------------------------
-!                                                       masterFacetLocalID
+!                                                       MasterFacetLocalID
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_masterFacetLocalID2
+MODULE PROCEDURE obj_MasterFacetLocalID2
   INTEGER(I4B) :: ii
   DO ii = 1, SIZE(localElement)
     ans(ii) = obj%facetToCell(localElement(ii))%GlobalCellData(2, 1)
   END DO
-END PROCEDURE dc_masterFacetLocalID2
+END PROCEDURE obj_MasterFacetLocalID2
 
 !----------------------------------------------------------------------------
-!                                                       masterFacetLocalID
+!                                                       MasterFacetLocalID
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_masterFacetLocalID3
+MODULE PROCEDURE obj_MasterFacetLocalID3
   INTEGER(I4B) :: ii
   IF (ALLOCATED(obj%facetToCell)) THEN
     CALL Reallocate(ans, SIZE(obj%facetToCell))
@@ -497,32 +497,32 @@ MODULE PROCEDURE dc_masterFacetLocalID3
   DO ii = 1, SIZE(ans)
     ans(ii) = obj%facetToCell(ii)%GlobalCellData(2, 1)
   END DO
-END PROCEDURE dc_masterFacetLocalID3
+END PROCEDURE obj_MasterFacetLocalID3
 
 !----------------------------------------------------------------------------
-!                                                       slaveFacetLocalID
+!                                                       SlaveFacetLocalID
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_slaveFacetLocalID1
+MODULE PROCEDURE obj_SlaveFacetLocalID1
   ans = obj%facetToCell(localElement)%GlobalCellData(2, 2)
-END PROCEDURE dc_slaveFacetLocalID1
+END PROCEDURE obj_SlaveFacetLocalID1
 
 !----------------------------------------------------------------------------
-!                                                       slaveFacetLocalID
+!                                                       SlaveFacetLocalID
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_slaveFacetLocalID2
+MODULE PROCEDURE obj_SlaveFacetLocalID2
   INTEGER(I4B) :: ii
   DO ii = 1, SIZE(localElement)
     ans(ii) = obj%facetToCell(localElement(ii))%GlobalCellData(2, 2)
   END DO
-END PROCEDURE dc_slaveFacetLocalID2
+END PROCEDURE obj_SlaveFacetLocalID2
 
 !----------------------------------------------------------------------------
-!                                                       slaveFacetLocalID
+!                                                       SlaveFacetLocalID
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_slaveFacetLocalID3
+MODULE PROCEDURE obj_SlaveFacetLocalID3
   INTEGER(I4B) :: ii
   IF (ALLOCATED(obj%facetToCell)) THEN
     CALL Reallocate(ans, SIZE(obj%facetToCell))
@@ -533,32 +533,32 @@ MODULE PROCEDURE dc_slaveFacetLocalID3
   DO ii = 1, SIZE(ans)
     ans(ii) = obj%facetToCell(ii)%GlobalCellData(2, 2)
   END DO
-END PROCEDURE dc_slaveFacetLocalID3
+END PROCEDURE obj_SlaveFacetLocalID3
 
 !----------------------------------------------------------------------------
-!                                                               masterDimTag
+!                                                               MasterDimTag
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_masterDimTag1
+MODULE PROCEDURE obj_MasterDimTag1
   ans = obj%facetToCell(localElement)%GlobalCellData(3:4, 1)
-END PROCEDURE dc_masterDimTag1
+END PROCEDURE obj_MasterDimTag1
 
 !----------------------------------------------------------------------------
-!                                                               masterDimTag
+!                                                               MasterDimTag
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_masterDimTag2
+MODULE PROCEDURE obj_MasterDimTag2
   INTEGER(I4B) :: ii
   DO ii = 1, SIZE(localElement)
     ans(:, ii) = obj%facetToCell(localElement(ii))%GlobalCellData(3:4, 1)
   END DO
-END PROCEDURE dc_masterDimTag2
+END PROCEDURE obj_MasterDimTag2
 
 !----------------------------------------------------------------------------
-!                                                               slaveDimTag
+!                                                               SlaveDimTag
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_masterDimTag3
+MODULE PROCEDURE obj_MasterDimTag3
   INTEGER(I4B) :: ii
   IF (isTranspose) THEN
     IF (ALLOCATED(obj%facetToCell)) THEN
@@ -581,32 +581,32 @@ MODULE PROCEDURE dc_masterDimTag3
       ans(:, ii) = obj%facetToCell(ii)%GlobalCellData(3:4, 1)
     END DO
   END IF
-END PROCEDURE dc_masterDimTag3
+END PROCEDURE obj_MasterDimTag3
 
 !----------------------------------------------------------------------------
-!                                                               slaveDimTag
+!                                                               SlaveDimTag
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_slaveDimTag1
+MODULE PROCEDURE obj_SlaveDimTag1
   ans = obj%facetToCell(localElement)%GlobalCellData(3:4, 2)
-END PROCEDURE dc_slaveDimTag1
+END PROCEDURE obj_SlaveDimTag1
 
 !----------------------------------------------------------------------------
-!                                                               slaveDimTag
+!                                                               SlaveDimTag
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_slaveDimTag2
+MODULE PROCEDURE obj_SlaveDimTag2
   INTEGER(I4B) :: ii
   DO ii = 1, SIZE(localElement)
     ans(:, ii) = obj%facetToCell(localElement(ii))%GlobalCellData(3:4, 2)
   END DO
-END PROCEDURE dc_slaveDimTag2
+END PROCEDURE obj_SlaveDimTag2
 
 !----------------------------------------------------------------------------
-!                                                               slaveDimTag
+!                                                               SlaveDimTag
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_slaveDimTag3
+MODULE PROCEDURE obj_SlaveDimTag3
   INTEGER(I4B) :: ii
   IF (isTranspose) THEN
     IF (ALLOCATED(obj%facetToCell)) THEN
@@ -629,32 +629,32 @@ MODULE PROCEDURE dc_slaveDimTag3
       ans(:, ii) = obj%facetToCell(ii)%GlobalCellData(3:4, 2)
     END DO
   END IF
-END PROCEDURE dc_slaveDimTag3
+END PROCEDURE obj_SlaveDimTag3
 
 !----------------------------------------------------------------------------
 !                                                             GlobalFacetID
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_GlobalFacetID1
+MODULE PROCEDURE obj_GlobalFacetID1
   ans = obj%facetToCell(localElement)%facetID
-END PROCEDURE dc_GlobalFacetID1
+END PROCEDURE obj_GlobalFacetID1
 
 !----------------------------------------------------------------------------
 !                                                             GlobalFacetID
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_GlobalFacetID2
+MODULE PROCEDURE obj_GlobalFacetID2
   INTEGER(I4B) :: ii
   DO ii = 1, SIZE(localElement)
     ans(ii) = obj%facetToCell(localElement(ii))%facetID
   END DO
-END PROCEDURE dc_GlobalFacetID2
+END PROCEDURE obj_GlobalFacetID2
 
 !----------------------------------------------------------------------------
 !                                                             GlobalFacetID
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_GlobalFacetID3
+MODULE PROCEDURE obj_GlobalFacetID3
   INTEGER(I4B) :: ii
   IF (ALLOCATED(obj%facetToCell)) THEN
     CALL Reallocate(ans, SIZE(obj%facetToCell))
@@ -665,19 +665,19 @@ MODULE PROCEDURE dc_GlobalFacetID3
   DO ii = 1, SIZE(ans)
     ans(ii) = obj%facetToCell(ii)%facetID
   END DO
-END PROCEDURE dc_GlobalFacetID3
+END PROCEDURE obj_GlobalFacetID3
 
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_GetTotalFacet
+MODULE PROCEDURE obj_GetTotalFacet
   IF (ALLOCATED(obj%facetToCell)) THEN
     ans = SIZE(obj%facetToCell)
   ELSE
     ans = 0
   END IF
-END PROCEDURE dc_GetTotalFacet
+END PROCEDURE obj_GetTotalFacet
 
 !----------------------------------------------------------------------------
 !                                                              Include Error
