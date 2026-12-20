@@ -308,13 +308,13 @@ CONTAINS
   PROCEDURE(obj_GetColumn3), PUBLIC, DEFERRED, PASS(obj) :: GetColumn3
   !! Get a column given by node and components
   PROCEDURE(obj_GetColumn4), PUBLIC, DEFERRED, PASS(obj) :: GetColumn4
-  !! Get columns of a node for several time components
+  !! Get the sum of the columns of a node for several time components
   PROCEDURE(obj_GetColumn5), PUBLIC, DEFERRED, PASS(obj) :: GetColumn5
-  !! Get columns of a node for several space components
+  !! Get the sum of the columns of a node for several space components
   PROCEDURE(obj_GetColumn6), PUBLIC, DEFERRED, PASS(obj) :: GetColumn6
-  !! Get columns of several nodes and time components
+  !! Get the sum of the columns of several nodes and time components
   PROCEDURE(obj_GetColumn7), PUBLIC, DEFERRED, PASS(obj) :: GetColumn7
-  !! Get columns of several nodes and space components
+  !! Get the sum of the columns of several nodes and space components
   GENERIC, PUBLIC :: GetColumn => GetColumn1, GetColumn2, &
     GetColumn3, GetColumn4, GetColumn5, GetColumn6, GetColumn7
   !! Generic method to get columns
@@ -327,13 +327,13 @@ CONTAINS
   PROCEDURE(obj_GetRow3), PUBLIC, DEFERRED, PASS(obj) :: GetRow3
   !! Get a row given by node and components
   PROCEDURE(obj_GetRow4), PUBLIC, DEFERRED, PASS(obj) :: GetRow4
-  !! Get rows of a node for several time components
+  !! Get the sum of the rows of a node for several time components
   PROCEDURE(obj_GetRow5), PUBLIC, DEFERRED, PASS(obj) :: GetRow5
-  !! Get rows of a node for several space components
+  !! Get the sum of the rows of a node for several space components
   PROCEDURE(obj_GetRow6), PUBLIC, DEFERRED, PASS(obj) :: GetRow6
-  !! Get rows of several nodes and time components
+  !! Get the sum of the rows of several nodes and time components
   PROCEDURE(obj_GetRow7), PUBLIC, DEFERRED, PASS(obj) :: GetRow7
-  !! Get rows of several nodes and space components
+  !! Get the sum of the rows of several nodes and space components
   GENERIC, PUBLIC :: GetRow => GetRow1, GetRow2, &
     GetRow3, GetRow4, GetRow5, GetRow6, GetRow7
   !! Generic method to get rows
@@ -499,6 +499,14 @@ END INTERFACE
 ! An unallocated array or a disassociated pointer passed as an actual
 ! argument counts as absent.
 ! @endnote
+!
+! The arguments can be the arrays of `obj` itself. For example, pass
+! `rowFedofs=obj%rowFedofs` to keep the rows and change the columns.
+!
+! Changes:
+!   - 2026-12-20: Copy the array arguments before the old pointers of
+!     `obj` are nullified, so they can be the arrays of `obj`
+!     (easifem/classes#1498).
 !
 ! Examples
 !
@@ -2825,7 +2833,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get rows of a node for several time components
+! summary: Get the sum of the rows of a node for several time components
 !
 ! This routine gets the rows of `(globalNode, spacecompo, timecompo(:))`
 ! of the physical variable `ivar`.
@@ -2872,7 +2880,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get rows of a node for several space components
+! summary: Get the sum of the rows of a node for several space components
 !
 ! This routine gets the rows of `(globalNode, spacecompo(:), timecompo)`
 ! of the physical variable `ivar`.
@@ -2919,7 +2927,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get rows of several nodes and time components
+! summary: Get the sum of the rows of several nodes and time components
 !
 ! This routine gets the rows of `(globalNode(:), spacecompo,
 ! timecompo(:))` of the physical variable `ivar`.
@@ -2966,7 +2974,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get rows of several nodes and space components
+! summary: Get the sum of the rows of several nodes and space components
 !
 ! This routine gets the rows of `(globalNode(:), spacecompo(:),
 ! timecompo)` of the physical variable `ivar`.
@@ -3149,7 +3157,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get columns of a node for several time components
+! summary: Get the sum of the columns of a node for several time components
 !
 ! This routine gets the columns of `(globalNode, spacecompo, timecompo(:))`
 ! of the physical variable `ivar`.
@@ -3196,7 +3204,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get columns of a node for several space components
+! summary: Get the sum of the columns of a node for several space components
 !
 ! This routine gets the columns of `(globalNode, spacecompo(:), timecompo)`
 ! of the physical variable `ivar`.
@@ -3243,7 +3251,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get columns of several nodes and time components
+! summary: Get the sum of the columns of several nodes and time components
 !
 ! This routine gets the columns of `(globalNode(:), spacecompo,
 ! timecompo(:))` of the physical variable `ivar`.
@@ -3290,7 +3298,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get columns of several nodes and space components
+! summary: Get the sum of the columns of several nodes and space components
 !
 ! This routine gets the columns of `(globalNode(:), spacecompo(:),
 ! timecompo)` of the physical variable `ivar`.
@@ -3400,6 +3408,13 @@ END INTERFACE
 ! - The row and column FEDOFs use the same mesh.
 ! - The order of an element is the same in all directions.
 ! - `FixOrientOfNptrs` exists for the element type of the column FE.
+! - In each element, the row FEDOF has one dof per VTK point. It is the
+!   broken Lagrange FEDOF of the same order as the column FEDOF. In
+!   debug mode the routine checks this.
+!
+! Changes:
+!   - 2026-12-20: Check the sizes of the element block in debug mode
+!     (easifem/classes#1499).
 !
 ! Formula:
 !
