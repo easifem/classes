@@ -651,7 +651,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: VALUE
     !! scalar value
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if `addContribution` is true; default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set1
@@ -687,7 +687,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: VALUE(:)
     !! values, `SIZE(VALUE) = obj%SIZE()`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if `addContribution` is true; default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set2
@@ -731,7 +731,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: idof
     !! local degree of freedom number in `ivar`, 1 to `tdof(ivar)`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if `addContribution` is true; default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set3
@@ -751,14 +751,15 @@ END INTERFACE
 ! If `addContribution` is true, it adds `scale * VALUE` to the current
 ! entries instead.
 !
-! @note
-! A physical variable can have at most 128 DOFs here.
-! @endnote
+! Changes:
+!   - 2026-12-20: A physical variable can have any number of DOFs. The
+!     limit was 128, see easifem/classes#1515.
 !
 ! Examples
 !
 ! - [test 3](|classes|BlockNodeField/examples/Set_test_3.F90)
 ! - [test 7](|classes|BlockNodeField/examples/Set_test_7.F90)
+! - [test 8](|classes|BlockNodeField/examples/Set_test_8.F90)
 !
 ! See also: [[obj_Set5]]
 
@@ -776,7 +777,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if `addContribution` is true; default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set4
@@ -800,10 +801,9 @@ END INTERFACE
 ! If `addContribution` is true, it adds `scale * VALUE` to the current
 ! entries instead.
 !
-! @note
-! In this method `VALUE` comes before `islocal`. The other `Set`
-! methods take `islocal` first. Use keyword arguments.
-! @endnote
+! Changes:
+!   - 2026-12-20: `islocal` comes before `VALUE`, as in the other `Set`
+!     methods, see easifem/classes#1516.
 !
 ! Examples
 !
@@ -814,7 +814,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_Set5( &
-    obj, globalNode, VALUE, islocal, ivar, scale, addContribution)
+    obj, globalNode, islocal, VALUE, ivar, scale, addContribution)
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
@@ -827,7 +827,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: ivar
     !! physical variable number
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if `addContribution` is true; default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set5
@@ -870,7 +870,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: idof
     !! local degree of freedom number in `ivar`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if `addContribution` is true; default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set6
@@ -913,7 +913,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: idof
     !! local degree of freedom number in `ivar`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if `addContribution` is true; default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set7
@@ -960,7 +960,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component number in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if `addContribution` is true; default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set8
@@ -1007,7 +1007,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component number in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if `addContribution` is true; default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set9
@@ -1057,7 +1057,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
     !! time component numbers in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used only if `addContribution` is true; default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`; otherwise set; default false
   END SUBROUTINE obj_Set10
@@ -1107,7 +1107,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
     !! time components in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used if `addContribution` is true, default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set11
@@ -1160,7 +1160,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used if `addContribution` is true, default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set12
@@ -1210,7 +1210,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used if `addContribution` is true, default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set13
@@ -1230,10 +1230,8 @@ END INTERFACE
 !
 ! If `addContribution` is true, it adds `scale * VALUE` instead.
 !
-! @note
-! This method has no `islocal` argument. `globalNode` is a local node
-! number.
-! @endnote
+! Changes:
+!   - 2026-12-20: New argument `islocal`, see easifem/classes#1516.
 !
 ! Examples
 !
@@ -1243,12 +1241,14 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_Set14( &
-    obj, globalNode, VALUE, ivar, spaceCompo, timeCompo, scale, &
-    addContribution)
+    obj, globalNode, islocal, VALUE, ivar, spaceCompo, timeCompo, &
+    scale, addContribution)
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number
+    LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true, as `globalNode` is a local node number
     REAL(DFP), INTENT(IN) :: VALUE
     !! value
     INTEGER(I4B), INTENT(IN) :: ivar
@@ -1258,7 +1258,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used if `addContribution` is true, default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set14
@@ -1279,10 +1279,8 @@ END INTERFACE
 !
 ! If `addContribution` is true, it adds `scale * VALUE` instead.
 !
-! @note
-! This method has no `islocal` argument. `globalNode` is a local node
-! number.
-! @endnote
+! Changes:
+!   - 2026-12-20: New argument `islocal`, see easifem/classes#1516.
 !
 ! Examples
 !
@@ -1292,12 +1290,14 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_Set15( &
-    obj, globalNode, VALUE, ivar, spaceCompo, timeCompo, scale, &
-    addContribution)
+    obj, globalNode, islocal, VALUE, ivar, spaceCompo, timeCompo, &
+    scale, addContribution)
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number
+    LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true, as `globalNode` is a local node number
     REAL(DFP), INTENT(IN) :: VALUE
     !! value
     INTEGER(I4B), INTENT(IN) :: ivar
@@ -1307,7 +1307,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
     !! time components in the physical variable
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used if `addContribution` is true, default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set15
@@ -1327,10 +1327,8 @@ END INTERFACE
 !
 ! If `addContribution` is true, it adds `scale * VALUE` instead.
 !
-! @note
-! This method has no `islocal` argument. `globalNode` is a local node
-! number.
-! @endnote
+! Changes:
+!   - 2026-12-20: New argument `islocal`, see easifem/classes#1516.
 !
 ! Examples
 !
@@ -1340,12 +1338,14 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_Set16( &
-    obj, globalNode, VALUE, ivar, spaceCompo, timeCompo, scale, &
-    addContribution)
+    obj, globalNode, islocal, VALUE, ivar, spaceCompo, timeCompo, &
+    scale, addContribution)
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! block node field
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! local node number
+    LOGICAL(LGT), INTENT(IN) :: islocal
+    !! must be true, as `globalNode` is a local node number
     REAL(DFP), INTENT(IN) :: VALUE
     !! value
     INTEGER(I4B), INTENT(IN) :: ivar
@@ -1355,7 +1355,7 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: timeCompo
     !! time component number in `ivar`
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used if `addContribution` is true, default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
     !! if true, add `scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set16
@@ -1369,14 +1369,15 @@ END INTERFACE
 ! date: 2022-01-06
 ! summary: Set a block node field from another block node field
 !
-! Copies the values of another block node field into `obj`.
+! Sets `obj` to `scale * VALUE`.
 ! If `addContribution` is true, it adds `scale * VALUE` to `obj` instead.
 !
 ! Both fields must have the same layout and the same size.
 ! They can use different engines, for example a LIS and a native field.
-! `scale` has no effect when `addContribution` is false.
 !
 ! Changes:
+!   - 2026-12-20: `scale` is also used when the values are set, see
+!     easifem/classes#1304.
 !   - 2026-11-16: Uses SetMultiple instead of COPY and AXPY, so it
 !     works between engines (issue #612).
 !
@@ -1393,9 +1394,9 @@ INTERFACE
     CLASS(BlockNodeField_), INTENT(INOUT) :: VALUE
     !! block node field with the same layout as `obj`, any engine
     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-    !! scale, used if `addContribution` is true, default 1
+    !! scale of `VALUE`, default 1
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-    !! if true, `obj = obj + scale * VALUE`, else copy; default false
+    !! if true, `obj = obj + scale * VALUE`, else set; default false
   END SUBROUTINE obj_Set17
 END INTERFACE
 
