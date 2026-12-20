@@ -30,6 +30,12 @@ PUBLIC :: FacetData_Iselement
 PUBLIC :: FacetData_GetParam
 PUBLIC :: FacetData_SetParam
 
+PUBLIC :: InternalFacetData_
+PUBLIC :: InternalFacetData_Display
+
+PUBLIC :: BoundaryFacetData_
+PUBLIC :: BoundaryFacetData_Display
+
 !----------------------------------------------------------------------------
 !                                                                FacetData_
 !----------------------------------------------------------------------------
@@ -52,6 +58,45 @@ TYPE FacetData_
   !! `BOUNDARY_ELEMENT`
   !! `DOMAIN_BOUNDARY_ELEMENT`
 END TYPE FacetData_
+
+!----------------------------------------------------------------------------
+!                                                         InternalFacetData_
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2024-01-26
+! summary: Data storage for internal facets of mesh
+
+TYPE InternalFacetData_
+  INTEGER(I4B) :: masterCellNumber = 0
+  !! master cell nubmer
+  INTEGER(I4B) :: slaveCellNumber = 0
+  !! slave cell number
+  INTEGER(I4B) :: masterLocalFacetID = 0
+  !! local facet ID in master cell
+  INTEGER(I4B) :: slaveLocalFacetID = 0
+  !! slave facet ID in slave cell
+END TYPE InternalFacetData_
+
+!----------------------------------------------------------------------------
+!                                                         BoundaryFacetData_
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 18 May 2022
+! summary: Data storage for Domain facet data
+!
+!# Introduction
+!
+! A `domainFacet` element is a boundary element on the boundary of
+! the domain. It also lies on the mesh boundary, but it has no
+! `slaveCellNumber`.
+
+TYPE BoundaryFacetData_
+  INTEGER(I4B) :: masterCellNumber = 0
+  INTEGER(I4B) :: masterLocalFacetID = 0
+  INTEGER(I4B) :: elementType = 0
+END TYPE BoundaryFacetData_
 
 !----------------------------------------------------------------------------
 !
@@ -252,5 +297,73 @@ PURE ELEMENTAL FUNCTION FacetData_Iselement(obj, filter) RESULT(ans)
   !! `.TRUE.` if the element type of `obj` is `filter`
   ans = obj%elementType .EQ. filter
 END FUNCTION FacetData_Iselement
+
+!----------------------------------------------------------------------------
+!                                                         Display@IOMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-04-13
+! summary: Displays the data of an internal facet
+!
+! Prints `msg`, then the element type `INTERNAL_ELEMENT`, the master and
+! slave cell numbers and the master and slave local facet numbers.
+
+SUBROUTINE InternalFacetData_Display(obj, msg, unitno)
+  CLASS(InternalFacetData_), INTENT(IN) :: obj
+  !! internal facet data
+  CHARACTER(*), INTENT(IN) :: msg
+  !! title printed first
+  INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+  !! unit number of the output; default is the standard output
+
+  CALL Display(TRIM(msg), unitno=unitno)
+  CALL Display("elementType: INTERNAL_ELEMENT", unitno=unitno)
+  CALL Display(obj%masterCellNumber, msg="masterCellNumber: ", &
+    & unitno = unitno)
+  CALL Display(obj%slaveCellNumber, msg="slaveCellNumber: ", &
+    & unitno = unitno)
+  CALL Display(obj%masterlocalFacetID, msg="masterlocalFacetID: ", &
+    & unitno = unitno)
+  CALL Display(obj%slavelocalFacetID, msg="slavelocalFacetID: ", &
+    & unitno = unitno)
+END SUBROUTINE InternalFacetData_Display
+
+!----------------------------------------------------------------------------
+!                                                         Display@IOMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2022-04-13
+! summary: Displays the data of a boundary facet
+!
+! Prints `msg`, then the element type, the master cell number and the
+! master local facet number.
+! It prints the element type as `INTERNAL_ELEMENT`, `BOUNDARY_ELEMENT`
+! or `DOMAIN_BOUNDARY_ELEMENT`.
+! For any other type, it prints no element type line.
+
+SUBROUTINE BoundaryFacetData_Display(obj, msg, unitno)
+  CLASS(BoundaryFacetData_), INTENT(IN) :: obj
+  !! boundary facet data
+  CHARACTER(*), INTENT(IN) :: msg
+  !! title printed first
+  INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
+  !! unit number of the output; default is the standard output
+
+  CALL Display(TRIM(msg), unitno=unitno)
+  SELECT CASE (obj%elementType)
+  CASE (INTERNAL_ELEMENT)
+    CALL Display("elementType: INTERNAL_ELEMENT", unitno=unitno)
+  CASE (BOUNDARY_ELEMENT)
+    CALL Display("elementType: BOUNDARY_ELEMENT", unitno=unitno)
+  CASE (DOMAIN_BOUNDARY_ELEMENT)
+    CALL Display("elementType: DOMAIN_BOUNDARY_ELEMENT", unitno=unitno)
+  END SELECT
+  CALL Display(obj%masterCellNumber, msg="masterCellNumber: ", &
+    & unitno = unitno)
+  CALL Display(obj%masterLocalFacetID, msg="masterlocalFacetID: ", &
+    & unitno = unitno)
+END SUBROUTINE BoundaryFacetData_Display
 
 END MODULE FacetData_Class

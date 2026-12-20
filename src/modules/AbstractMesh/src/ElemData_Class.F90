@@ -32,6 +32,8 @@ USE ReferenceElement_Method, ONLY: GetEdgeConnectivity
 USE ReferenceElement_Method, ONLY: GetElementIndex
 USE ReferenceElement_Method, ONLY: GetFaceElemType
 USE ReferenceElement_Method, ONLY: RefElemGetGeoParam
+USE ReferenceQuadrangle_Method, ONLY: FaceShapeMetaData_Quadrangle
+USE ReferenceTriangle_Method, ONLY: FaceShapeMetaData_Triangle
 USE SortUtility, ONLY: QuickSort, Sort
 IMPLICIT NONE
 
@@ -49,6 +51,7 @@ PUBLIC :: Elemdata_lt
 PUBLIC :: Elemdata_eq
 PUBLIC :: Elemdata_SetID
 PUBLIC :: Elemdata_Copy
+PUBLIC :: Elemdata_GetGlobalFaceCon
 PUBLIC :: Elemdata_SetTotalMedium
 PUBLIC :: ASSIGNMENT(=)
 PUBLIC :: Elemdata_GetConnectivity
@@ -674,6 +677,111 @@ SUBROUTINE Elemdata_SetID(obj, id)
   !! local element number
   obj%localElemNum = id
 END SUBROUTINE Elemdata_SetID
+
+!----------------------------------------------------------------------------
+!                                                 Elemdata_GetGlobalFaceCon
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date:  2024-03-12
+! summary: Returns the vertex numbers of each face of an element
+!
+! Fills column `iface` of `globalFaceCon` with the global vertex numbers
+! of local face `iface`, in canonical order. Two elements that share a face
+! get the same column for it.
+!
+! The canonical order depends on the shape of the face:
+!
+! 1. Quadrangle: the smallest vertex, its smaller neighbour, the opposite
+!    vertex, its other neighbour.
+! 2. Triangle and line: the vertices in ascending order.
+! 3. Point: the vertex.
+!
+! If present, `localFaceCon` gets the same vertices in the order of the
+! element, rotated to start at the smallest one.
+!
+! The rows after the last vertex of a face are zero. For example, row 4 is
+! zero for a triangle face. Columns after the last face are not changed.
+!
+! The routine returns only the vertices, also for an element of higher
+! order. The faces of a surface element are its sides, and the faces of a
+! line element are its end points.
+!
+! Changes:
+!   - 2026-12-20: The routine works for all face shapes. Before, it was
+!     under development: it treated each face as a quadrangle and needed
+!     `localFaceCon`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetGlobalFaceCon_test_1.F90)
+!
+! See also: [[Elemdata_GetFace]], [[Elemdata_FindFace]]
+
+SUBROUTINE Elemdata_GetGlobalFaceCon(obj, globalFaceCon, localFaceCon)
+  TYPE(Elemdata_), INTENT(IN) :: obj
+  !! element data
+  INTEGER(I4B), INTENT(INOUT) :: globalFaceCon(:, :)
+  !! vertex numbers of the faces in canonical order, one column per face.
+  !! 4 rows are enough for all elements
+  INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: localFaceCon(:, :)
+  !! rotated vertex numbers of the faces, same shape as `globalFaceCon`
+
+  INTEGER(I4B), PARAMETER :: faceOpt = 1, order = 1
+  INTEGER(I4B) :: tFaces, localFaces0(4, TypeRefelemOpt%maxFaces), &
+                  faceElemType(TypeRefelemOpt%maxFaces), iface, tsize, &
+                  face0(4), sorted0(4), rotated0(4)
+  LOGICAL(LGT) :: isok
+
+  ! tFaceNodes of RefElemGetGeoParam also counts the nodes of higher order,
+  ! so the number of vertices comes from the shape of the face
+  CALL RefElemGetGeoParam(elemType=obj%name, tFaces=tFaces, &
+                          faceCon=localFaces0, faceOpt=faceOpt, &
+                          faceElemType=faceElemType, order=order)
+
+  isok = PRESENT(localFaceCon)
+
+  DO iface = 1, tFaces
+
+    SELECT CASE (ElementTopology(faceElemType(iface)))
+
+    CASE (elemopt%quadrangle)
+      tsize = 4
+      face0(1:4) = obj%globalNodes(localFaces0(1:4, iface))
+      CALL FaceShapeMetaData_Quadrangle(face=face0, sorted_face=sorted0, &
+                                        localFaces=rotated0)
+
+    CASE (elemopt%triangle)
+      tsize = 3
+      face0(1:3) = obj%globalNodes(localFaces0(1:3, iface))
+      CALL FaceShapeMetaData_Triangle(face=face0(1:3), &
+                                      sorted_face=sorted0(1:3), &
+                                      localFaces=rotated0(1:3))
+
+    CASE (elemopt%line)
+      tsize = 2
+      face0(1:2) = obj%globalNodes(localFaces0(1:2, iface))
+      sorted0(1:2) = Sort(face0(1:2))
+      rotated0(1:2) = sorted0(1:2)
+
+    CASE DEFAULT
+      tsize = 1
+      sorted0(1) = obj%globalNodes(localFaces0(1, iface))
+      rotated0(1) = sorted0(1)
+
+    END SELECT
+
+    globalFaceCon(1:tsize, iface) = sorted0(1:tsize)
+    globalFaceCon(tsize + 1:, iface) = 0
+
+    IF (isok) THEN
+      localFaceCon(1:tsize, iface) = rotated0(1:tsize)
+      localFaceCon(tsize + 1:, iface) = 0
+    END IF
+
+  END DO
+
+END SUBROUTINE Elemdata_GetGlobalFaceCon
 
 !----------------------------------------------------------------------------
 !                                                   Elemdata_GetConnectivity
