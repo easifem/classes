@@ -437,15 +437,15 @@ END INTERFACE STVectorFieldDeallocate
 ! Makes sure `obj` has at least `newsize` elements.
 !
 ! 1. If `obj` is not allocated, it allocates `obj` with `newsize`.
-! 2. If `SIZE(obj)` is less than `newsize`, it deallocates `obj` with
-!    `STVectorFieldDeallocate`. Then it allocates `obj` again with
-!    `newsize`.
-! 3. Otherwise it does nothing.
+! 2. If `obj` has fewer than `newsize` entries, it grows to `newsize`
+!    entries. The old pointers are kept and the new ones are null.
+! 3. Otherwise `obj` is not changed.
 !
-! @warning
-! In case 2 the routine deallocates the old pointers and loses the old
-! content.
-! @endwarning
+! The routine never changes the fields of the pointers.
+!
+! Changes:
+!   - 2026-12-20: Keep the pointers when `obj` grows. Before, the
+!     routine deallocated their fields (easifem/classes#1523).
 !
 ! Examples
 !

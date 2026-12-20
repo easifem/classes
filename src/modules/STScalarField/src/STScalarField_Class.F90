@@ -393,13 +393,15 @@ END INTERFACE STScalarFieldDeallocate
 ! Makes sure `obj` has at least `newsize` entries.
 !
 ! 1. If `obj` is not allocated, it is allocated with `newsize` entries.
-! 2. If `obj` has fewer than `newsize` entries, it is deallocated and
-!    allocated again with `newsize` entries.
+! 2. If `obj` has fewer than `newsize` entries, it grows to `newsize`
+!    entries. The old pointers are kept and the new ones are null.
 ! 3. Otherwise `obj` is not changed.
 !
-! @note
-! In case 2, the old entries are lost.
-! @endnote
+! The routine never changes the fields of the pointers.
+!
+! Changes:
+!   - 2026-12-20: Keep the pointers when `obj` grows. Before, the
+!     routine deallocated their fields (easifem/classes#1523).
 !
 ! Examples
 !

@@ -144,23 +144,46 @@ END PROCEDURE obj_Deallocate_ptr_vector
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_VectorFieldSafeAllocate1
-LOGICAL(LGT) :: isalloc
-INTEGER(I4B) :: tsize
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_VectorFieldSafeAllocate1()"
+#endif
 
-isalloc = ALLOCATED(obj)
+TYPE(VectorFieldPointer_), ALLOCATABLE :: temp(:)
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: ii, tsize
 
-IF (.NOT. isalloc) THEN
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+isok = ALLOCATED(obj)
+IF (.NOT. isok) THEN
   ALLOCATE (obj(newsize))
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 END IF
 
 tsize = SIZE(obj)
-
-IF (tsize .LT. newsize) THEN
-  CALL VectorFieldDeallocate(obj)
-  ALLOCATE (obj(newsize))
+isok = tsize .LT. newsize
+IF (isok) THEN
+  ! grow the vector and keep its pointers; the fields are not changed
+  ALLOCATE (temp(newsize))
+  DO ii = 1, tsize
+    temp(ii)%ptr => obj(ii)%ptr
+  END DO
+  CALL MOVE_ALLOC(FROM=temp, TO=obj)
 END IF
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_VectorFieldSafeAllocate1
 
 !----------------------------------------------------------------------------
