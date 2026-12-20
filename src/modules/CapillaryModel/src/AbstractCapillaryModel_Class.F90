@@ -48,12 +48,21 @@ INTEGER(I4B), PARAMETER :: MAX_STRING_LEN = 256_I4B
 ! first `totalParameters` entries of `params` and `paramNames` are in use.
 ! [[AbstractCapillaryModel_:Initiate]] or `ImportFromToml` sets them.
 ! A concrete model, such as `GardnerModel_`, overrides `SetParamNames`,
-! `GetValue1`, `GetValue2` and `ImportFromToml`.
+! `GetValue1`, `GetValue2` and `ImportFromToml1`, which reads a toml
+! table. It inherits `ImportFromToml2`, which reads a table of a toml
+! file and calls `ImportFromToml1`.
+!
+! Changes:
+!
+!   - 2026-12-20: `ImportFromToml2` reads the model from a toml file; the
+!     concrete models inherit it (#1262).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
 !   reads a Gardner model and a van Genuchten-Mualem model
+! - [test 2](|classes|CapillaryModel/examples/ImportFromToml_test_2.F90)
+!   reads them from a toml file
 
 TYPE, ABSTRACT :: AbstractCapillaryModel_
   INTEGER(I4B) :: totalParameters = math%zero_i
@@ -98,7 +107,7 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
   !! Reads the model from a toml table; a concrete model overrides it
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
-  !! Reads the model from a toml file; a concrete model overrides it
+  !! Reads the model from a table of a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
   !! Generic name of the `ImportFromToml` methods
 END TYPE AbstractCapillaryModel_
@@ -544,11 +553,30 @@ END INTERFACE
 !
 ! Reads the capillary model from the table `tomlName` of a toml file.
 !
-! @note
-! This routine is not finished in `AbstractCapillaryModel_`. It sets
-! nothing and raises an error in a debug build. A concrete model
-! overrides it.
-! @endnote
+! 1. It reads the toml file, given either as an open `afile` or by its
+!    `filename`. `afile` must be open with read access.
+! 2. It gets the table `tomlName` of the file.
+! 3. If `printToml` is true, it prints the table.
+! 4. It calls `ImportFromToml` with the table, that is the
+!    `ImportFromToml1` of the concrete model.
+!
+! The concrete models inherit this routine. For example, with the table
+! `[gardner]` of a file, a `GardnerModel_` gets the same name and
+! parameters as from `ImportFromToml1` with that table.
+!
+! In a debug build, a missing table `tomlName` raises an error and
+! leaves `obj` unchanged. A release build does not check it.
+!
+! Changes:
+!
+!   - 2026-12-20: The routine reads the model. Before, it did nothing and
+!     the concrete models had the same unfinished routine (#1262).
+!
+! Examples
+!
+! - [test 2](|classes|CapillaryModel/examples/ImportFromToml_test_2.F90)
+!   Gardner and van Genuchten-Mualem models, `filename`, `afile` and
+!   `printToml`
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -564,7 +592,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if true, prints the toml table; not used yet
+    !! if true, prints the table `tomlName`; default false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

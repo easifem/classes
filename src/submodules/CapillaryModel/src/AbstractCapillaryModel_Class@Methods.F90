@@ -20,6 +20,11 @@ SUBMODULE(AbstractCapillaryModel_Class) Methods
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 USE FEVariable_Method, ONLY: FEVariable_Copy => Copy
+USE GlobalData, ONLY: CHAR_LF
+USE InputUtility, ONLY: Input
+USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -322,15 +327,41 @@ MODULE PROCEDURE obj_ImportFromToml2
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
 #endif
 
+TYPE(toml_table), ALLOCATABLE :: table
+TYPE(toml_table), POINTER :: node
+INTEGER(I4B) :: origin, stat
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+CALL GetValue(table=table, afile=afile, filename=filename)
+
+node => NULL()
+CALL toml_get(table, tomlName, node, origin=origin, requested=math%no, &
+              stat=stat)
+
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+IF (.NOT. ASSOCIATED(node)) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: cannot find the table ['// &
+                    tomlName//'] in the toml file')
+  DEALLOCATE (table)
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
 #endif
+
+IF (Input(default=math%no, option=printToml)) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
+
+CALL obj%ImportFromToml(table=node)
+
+NULLIFY (node)
+DEALLOCATE (table)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

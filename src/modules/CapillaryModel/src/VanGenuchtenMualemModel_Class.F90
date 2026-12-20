@@ -21,7 +21,6 @@ USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: FEVariable_
 USE GlobalData, ONLY: DFP, I4B, LGT
 USE tomlf, ONLY: toml_table
-USE TxtFile_Class, ONLY: TxtFile_
 USE ExceptionHandler_Class, ONLY: e
 USE AbstractCapillaryModel_Class, ONLY: AbstractCapillaryModel_
 IMPLICIT NONE
@@ -87,8 +86,6 @@ CONTAINS
   !! Gets `sw` and `krw` for a vector of suction values
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
   !! Reads the model from a toml table
-  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
-  !! Reads the model from a toml file; not implemented yet
 END TYPE VanGenuchtenMualemModel_
 
 !----------------------------------------------------------------------------
@@ -251,7 +248,8 @@ END INTERFACE
 ! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
 !   reads the table `[vgm]` of the toml file
 !
-! See also: [[VanGenuchtenMualemModel_:ImportFromToml2]]
+! See also: [[AbstractCapillaryModel_:ImportFromToml2]], which reads
+! the table from a toml file and calls this routine.
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
@@ -260,40 +258,6 @@ INTERFACE
     TYPE(toml_table), INTENT(INOUT) :: table
     !! toml table that holds the keys `ng`, `pg`, `smin`, `smax`, `k`
   END SUBROUTINE obj_ImportFromToml1
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                 ImportFromToml@TomlMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-08
-! summary:  Import the model from a toml file
-!
-! This routine will read the model from a toml file.
-!
-! @warning
-! This routine is not implemented yet.
-! It does nothing, and raises an error in debug builds.
-! Use `ImportFromToml1` with a toml table instead.
-! @endwarning
-!
-! See also: [[VanGenuchtenMualemModel_:ImportFromToml1]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml2( &
-    obj, tomlName, afile, filename, printToml)
-    CLASS(VanGenuchtenMualemModel_), INTENT(INOUT) :: obj
-    !! capillary model
-    CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the toml table that holds the model
-    TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! toml file that is already open
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! name of the toml file
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if true, prints the toml table; not used yet
-  END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
 END MODULE VanGenuchtenMualemModel_Class
