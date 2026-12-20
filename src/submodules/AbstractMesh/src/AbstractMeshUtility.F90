@@ -29,13 +29,12 @@ USE ElemData_Class, ONLY: INTERNAL_ELEMENT
 USE ElemData_Class, ONLY: ElemData_GetGlobalFaces
 USE ExceptionHandler_Class, ONLY: e
 USE FacetData_Class, ONLY: FacetData_
-USE GlobalData, ONLY: DFP, I4B, LGT, stdout
+USE GlobalData, ONLY: I4B, LGT, stdout
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 PRIVATE
 
 PUBLIC :: InitiateElementToElements3D
-PUBLIC :: InitiateElementToElements2D
 PUBLIC :: InitiateElementToElements1D
 PUBLIC :: GetFacetDataFromElemData
 
@@ -62,15 +61,13 @@ CONTAINS
 !
 ! See also: [[Help_GetFacetDataFromElemData]]
 
-SUBROUTINE GetFacetDataFromElemData(elementData, facetData, masks, nsd)
+SUBROUTINE GetFacetDataFromElemData(elementData, facetData, masks)
   TYPE(ElemData_), INTENT(IN) :: elementData
   !! data of one element; its global faces must have values
   TYPE(FacetData_), INTENT(INOUT) :: facetData(:)
   !! facet data, one entry per global facet number of the mesh
   LOGICAL(LGT), INTENT(INOUT) :: masks(:)
   !! `.TRUE.` for the facets that are already filled, same size as `facetData`
-  INTEGER(I4B), INTENT(IN) :: nsd
-  !! spatial dimension; not used
 
   INTEGER(I4B) :: faces(32), tsize
 
@@ -100,11 +97,6 @@ END SUBROUTINE GetFacetDataFromElemData
 !    The neighbour is its slave cell.
 !
 ! The routine marks each filled facet in `masks`.
-!
-! @note
-! `faces` is optional in the interface, but the routine always uses it.
-! Pass it in every call.
-! @endnote
 !
 ! See also: [[GetFacetDataFromElemData]]
 
@@ -212,8 +204,7 @@ END SUBROUTINE Help_GetFacetDataFromElemData
 ! Each face must belong to at most two elements.
 ! @endnote
 !
-! See also: [[InitiateElementToElements1D]],
-! [[InitiateElementToElements2D]]
+! See also: [[InitiateElementToElements1D]]
 
 SUBROUTINE InitiateElementToElements3D(elementData, tFaceInMesh, showTime)
   TYPE(ElemDataPointer_), INTENT(INOUT) :: elementData(:)
@@ -358,178 +349,6 @@ SUBROUTINE InitiateElementToElements3D(elementData, tFaceInMesh, showTime)
 END SUBROUTINE InitiateElementToElements3D
 
 !----------------------------------------------------------------------------
-!                                                InitiateElementToElements2D
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2024-04-19
-! summary: Finds the neighbours of each element in a 2D mesh
-!
-! Fills `globalElements` and `boundaryData` of every active element.
-! Two elements are neighbours when they share an edge.
-! The edges of an element are its local facets.
-!
-! 1. `globalElements` gets three numbers per neighbour.
-!    They are the neighbour, this element's local edge
-!    and the neighbour's local edge.
-! 2. `boundaryData` gets the local edges that have no neighbour.
-! 3. `elementType` becomes `DOMAIN_BOUNDARY_ELEMENT` if the element has
-!    such an edge, and `INTERNAL_ELEMENT` otherwise.
-!
-! The routine skips inactive elements and leaves them unchanged.
-!
-! @note
-! Each element can have at most four edges.
-! Each edge must belong to at most two elements.
-! @endnote
-!
-! See also: [[InitiateElementToElements1D]],
-! [[InitiateElementToElements3D]]
-
-SUBROUTINE InitiateElementToElements2D(elementData, tEdgeInMesh, showTime)
-  TYPE(ElemDataPointer_), INTENT(INOUT) :: elementData(:)
-  !! pointers to the element data of the mesh, ordered by local element
-  !! number; `globalEdges` of each element must have values
-  INTEGER(I4B), INTENT(IN) :: tEdgeInMesh
-  !! total number of edges in the mesh; must be greater than zero
-  LOGICAL(LGT), INTENT(IN) :: showTime
-  !! if `.TRUE.`, a debug build displays the CPU time
-
-  ! internal variables
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "InitiateElementToElements2D()"
-  TYPE(CPUTime_) :: TypeCPUTime
-#endif
-  LOGICAL(LGT) :: problem, isok1, isok2, isbndy
-  INTEGER(I4B) :: telems, iel, aint, bint, tedges, ii, jj, temp1(3 * 4), &
-                  cint, bndyflag(4)
-  INTEGER(I4B), ALLOCATABLE :: edge2elem(:, :)
-  LOGICAL(LGT), ALLOCATABLE :: amask(:)
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  IF (showTime) CALL TypeCPUTime%SetStartTime()
-#endif
-
-#ifdef DEBUG_VER
-  problem = tEdgeInMesh .EQ. 0
-  IF (problem) THEN
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[INTERNAL ERROR] :: Total number of edges are zero.')
-    RETURN
-  END IF
-#endif
-
-  telems = SIZE(elementData)
-
-  CALL Reallocate(edge2elem, 4, tEdgeInMesh)
-  CALL Reallocate(amask, tEdgeInMesh)
-  amask = math%no
-
-  elemloop: DO iel = 1, telems
-
-    problem = .NOT. elementData(iel)%ptr%isActive
-    IF (problem) CYCLE elemloop
-
-    tedges = SIZE(elementData(iel)%ptr%globalEdges)
-    DO ii = 1, tedges
-      aint = ABS(elementData(iel)%ptr%globalEdges(ii))
-      IF (amask(aint)) THEN
-        edge2elem(2, aint) = iel
-        edge2elem(4, aint) = ii
-        amask(aint) = math%no
-      ELSE
-        edge2elem(1, aint) = iel
-        edge2elem(3, aint) = ii
-        amask(aint) = math%yes
-      END IF
-    END DO
-
-  END DO elemloop
-
-  elemloop2: DO iel = 1, telems
-
-    problem = .NOT. elementData(iel)%ptr%isActive
-    IF (problem) CYCLE elemloop2
-
-    tedges = SIZE(elementData(iel)%ptr%globalEdges)
-    jj = 0
-    temp1 = 0
-    bndyflag = 0
-
-    edgeloop2: DO ii = 1, tedges
-      aint = ABS(elementData(iel)%ptr%globalEdges(ii))
-      bint = edge2elem(1, aint)
-      isok1 = bint .NE. iel
-      isok2 = bint .NE. 0
-
-      IF (amask(aint)) bndyflag(ii) = 1_I4B
-
-      IF (isok1 .AND. isok2) THEN
-        jj = jj + 1
-        temp1(1 + (jj - 1) * 3) = elementData(bint)%ptr%globalElemNum
-        temp1(2 + (jj - 1) * 3) = edge2elem(4, aint)
-        temp1(3 + (jj - 1) * 3) = edge2elem(3, aint)
-
-      ELSE
-        cint = edge2elem(2, aint)
-        IF (cint .NE. 0) THEN
-          jj = jj + 1
-          temp1(1 + (jj - 1) * 3) = elementData(cint)%ptr%globalElemNum
-          temp1(2 + (jj - 1) * 3) = edge2elem(3, aint)
-          temp1(3 + (jj - 1) * 3) = edge2elem(4, aint)
-        END IF
-      END IF
-
-    END DO edgeloop2
-
-    aint = jj * 3
-    CALL Reallocate(elementData(iel)%ptr%globalElements, aint)
-    elementData(iel)%ptr%globalElements = temp1(1:aint)
-
-    aint = tedges - jj
-    CALL Reallocate(elementData(iel)%ptr%boundaryData, aint)
-    isbndy = jj .NE. tedges
-
-    IF (isbndy) THEN
-      elementData(iel)%ptr%elementType = TypeElem%domainBoundary
-      jj = 0
-      DO ii = 1, tedges
-        IF (bndyflag(ii) .NE. 0) THEN
-          jj = jj + 1
-          elementData(iel)%ptr%boundaryData(jj) = ii
-        END IF
-      END DO
-    ELSE
-      elementData(iel)%ptr%elementType = TypeElem%internal
-    END IF
-
-  END DO elemloop2
-
-  IF (ALLOCATED(amask)) DEALLOCATE (amask)
-  IF (ALLOCATED(edge2elem)) DEALLOCATE (edge2elem)
-
-#ifdef DEBUG_VER
-  IF (showTime) THEN
-    CALL TypeCPUTime%SetEndTime()
-    CALL Display(modName//" : "//myName// &
-                 " : time : "// &
-                 ToString(TypeCPUTime%GetTime()), unitno=stdout)
-  END IF
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-END SUBROUTINE InitiateElementToElements2D
-
-!----------------------------------------------------------------------------
 !                                               InitiateElementToElements1D
 !----------------------------------------------------------------------------
 
@@ -554,8 +373,7 @@ END SUBROUTINE InitiateElementToElements2D
 ! Each node must belong to at most two elements.
 ! @endnote
 !
-! See also: [[InitiateElementToElements2D]],
-! [[InitiateElementToElements3D]]
+! See also: [[InitiateElementToElements3D]]
 
 SUBROUTINE InitiateElementToElements1D(elementData, tNodesInMesh, &
                                        showTime, local_nptrs)

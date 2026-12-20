@@ -26,7 +26,6 @@
 MODULE AbstractMesh_Class
 USE Basetype, ONLY: BoundingBox_
 USE BaseType, ONLY: CSRMatrix_
-USE BaseType, ONLY: TypeMeshOpt
 USE BaseType, ONLY: math => TypeMathOpt
 USE CPUTime_Class, ONLY: CPUTime_
 USE ElemData_Class, ONLY: ElemData_
@@ -40,7 +39,6 @@ USE GlobalData, ONLY: INT8
 USE HDF5File_Class, ONLY: HDF5File_
 USE Kdtree2_Module, ONLY: Kdtree2_
 USE Kdtree2_Module, ONLY: Kdtree2Result_
-USE NodeData_Class, ONLY: NodeData_
 USE NodeData_Class, ONLY: NodeDataPointer_
 USE NodeDataBinaryTree_Class, ONLY: NodeDataBinaryTree_
 USE NodeDataList_Class, ONLY: NodeDataList_

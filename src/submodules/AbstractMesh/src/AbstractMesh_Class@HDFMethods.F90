@@ -24,7 +24,7 @@ USE Display_Method, ONLY: EqualLine
 USE Display_Method, ONLY: ToString
 USE ElemData_Class, ONLY: ElemData_Set
 USE ElemData_Class, ONLY: ElemData_Deallocate
-USE GlobalData, ONLY: INT8, stdout
+USE GlobalData, ONLY: stdout
 USE HDF5FileUtility, ONLY: HDF5GetEntities
 USE HDF5FileUtility, ONLY: HDF5ReadScalar
 USE HDF5FileUtility, ONLY: HDF5ReadVector
@@ -37,7 +37,6 @@ USE NodeData_Class, ONLY: NodeData_SetNodeCoord
 USE ReallocateUtility, ONLY: Reallocate
 USE ReferenceElement_Method, ONLY: GetElementIndex
 USE ReferenceElement_Method, ONLY: GetTotalNodes
-USE ReferenceElement_Method, ONLY: GetVTKelementType_
 USE StringUtility, ONLY: PathJoin
 USE StringUtility, ONLY: PathDir
 IMPLICIT NONE
@@ -916,7 +915,6 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
                   nsd(tEntities), uid(tEntities), elemType(tEntities), &
                   nne(tEntities), aint, bint, maxBoundingEntities, &
                   xidim(tEntities)
-  ! TYPE(CPUTime_) :: TypeCPUTime
   CHARACTER(:), ALLOCATABLE :: dsetname, prefix
   REAL(DFP), DIMENSION(3, tEntities) :: min_xyz, max_xyz
   TYPE(CPUTime_) :: TypeCPUTime

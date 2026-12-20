@@ -17,7 +17,6 @@
 
 SUBMODULE(AbstractMesh_Class) NodeDataMethods
 USE AppendUtility, ONLY: Append
-USE AppendUtility, ONLY: Expand
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: tostring
 USE GlobalData, ONLY: stdout
@@ -222,9 +221,6 @@ LOGICAL(LGT) :: problem
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
-
-! problem = obj%elemType .EQ. 0 .OR. obj%elemType .EQ. Point1
-! IF (problem) RETURN
 
 problem = obj%isExtraNodeToNodesInitiated
 IF (problem) THEN

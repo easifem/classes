@@ -19,12 +19,8 @@ SUBMODULE(AbstractMesh_Class) ConstructorMethods
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: EqualLine
 USE Display_Method, ONLY: ToString
-USE ElemData_Class, ONLY: ElemData_Pointer
-USE ElemData_Class, ONLY: ElemData_Copy
 USE GlobalData, ONLY: stdout
 USE Kdtree2_Module, ONLY: Kdtree2_Destroy
-USE NodeData_Class, ONLY: NodeData_Pointer
-USE NodeData_Class, ONLY: NodeData_Copy
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
