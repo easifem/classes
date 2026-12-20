@@ -25,26 +25,17 @@
 ! It stores the matrix in the `DOF_FMT` storage format.
 
 MODULE BlockMatrixField_Class
-USE AbstractField_Class, ONLY: AbstractField_
-USE AbstractMatrixField_Class, ONLY: AbstractMatrixField_
-USE AbstractNodeField_Class, ONLY: AbstractNodeField_
 USE ExceptionHandler_Class, ONLY: e
 USE FEDOF_Class, ONLY: FEDOF_
 USE FEDOF_Class, ONLY: FEDOFPointer_
-USE GlobalData, ONLY: DFP
-USE GlobalData, ONLY: DOF_FMT
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE HDF5File_Class, ONLY: HDF5File_
 USE MatrixField_Class, ONLY: MatrixField_
-USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-USE TimeFEDOF_Class, ONLY: TimeFEDOFPointer_
 IMPLICIT NONE
 PRIVATE
 
 PUBLIC :: BlockMatrixField_
-
-INTEGER(I4B), PARAMETER :: mystorageformat = DOF_FMT
 
 !----------------------------------------------------------------------------
 !                                                          BlockMatrixField_
@@ -84,75 +75,6 @@ CONTAINS
 END TYPE BlockMatrixField_
 
 !----------------------------------------------------------------------------
-!                                SetBlockMatrixFieldParam@ConstructorMethods
-!----------------------------------------------------------------------------
-
-! Removed API, kept for reference: SetBlockMatrixFieldParam set the
-! parameters of a ParameterList_ for creating a BlockMatrixField_ with
-! several physical variables. The sizes of physicalVarNames, spaceCompo
-! and timeCompo were the same.
-
-! INTERFACE
-!   MODULE SUBROUTINE SetBlockMatrixFieldParam( &
-!     param, name, matrixProp, physicalVarNames, spaceCompo, timeCompo, &
-!     engine, fieldType, comm, local_n, global_n)
-!     TYPE(ParameterList_), INTENT(INOUT) :: param
-!     !! Options to create [[BlockMatrixField_]] will be stored in this
-!     CHARACTER(*), INTENT(IN) :: name
-!     !! Name of the matrix field
-!     CHARACTER(*), INTENT(IN) :: matrixProp
-!     !! Matrix property, "SYM" or "UNSYM"
-!     CHARACTER(*), INTENT(IN) :: physicalVarNames(:)
-!     !! Name of physical variables
-!     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
-!     !! Number of space-components in each physicalVarNames, see [[DOF_]]
-!     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
-!     !! Number of time-components in each physicalVarNames, see [[DOF_]]
-!     CHARACTER(*), INTENT(IN) :: engine
-!     !! engine
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fieldType
-!     !! fieldType can be following
-!     !! FIELD_TYPE_NORMAL <-- DEFAULT
-!     !! FIELD_TYPE_CONSTANT
-!     !! FIELD_TYPE_CONSTANT_SPACE
-!     !! FIELD_TYPE_CONSTANT_TIME
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: comm
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: local_n
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: global_n
-!   END SUBROUTINE SetBlockMatrixFieldParam
-! END INTERFACE
-
-!----------------------------------------------------------------------------
-!                       SetBlockMatrixFieldPrecondParam@sConstructorMethods
-!----------------------------------------------------------------------------
-
-! Removed API, kept for reference: SetBlockMatrixFieldPrecondParam set
-! the parameters of a ParameterList_ for the preconditioner.
-
-! INTERFACE
-!   MODULE SUBROUTINE SetBlockMatrixFieldPrecondParam( &
-!     param, name, engine, lfil, mbloc, droptol, permtol, alpha, comm, &
-!     local_n, global_n)
-!     TYPE(ParameterList_), INTENT(INOUT) :: param
-!     !! Options to create precondition of [[BlockMatrixField_]]
-!     INTEGER(I4B), INTENT(IN) :: name
-!     !! Name of precondition
-!     CHARACTER(*), INTENT(IN) :: engine
-!     !! engine
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: lfil
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: mbloc
-!     REAL(DFP), OPTIONAL, INTENT(IN) :: droptol
-!     !! Droptoleranace
-!     REAL(DFP), OPTIONAL, INTENT(IN) :: permtol
-!     !! permutation tolerance
-!     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: comm
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: local_n
-!     INTEGER(I4B), OPTIONAL, INTENT(IN) :: global_n
-!   END SUBROUTINE SetBlockMatrixFieldPrecondParam
-! END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                   Final@ConstructorMethods
 !----------------------------------------------------------------------------
 
@@ -190,15 +112,13 @@ END INTERFACE
 !
 ! The routine does the following steps.
 !
-! 1. It reads the data of [[AbstractField_]] from `group`. This is the
-!    name, engine, field type, communicator and sizes.
-! 2. It reads the matrix property and the rectangle flag from `group`.
-! 3. It reads the number of physical variables from
-!    `group/tPhysicalVarNames`.
-! 4. It sets the row and column FEDOF pointers of `obj`.
-! 5. It reads the CSR matrix from `group/mat`.
-! 6. It reads the preconditioner from `group/pmat`, if that dataset
-!    exists.
+! 1. It reads the number of physical variables of the rows and the
+!    columns from `group/tPhysicalVarNames`. For a rectangle matrix it
+!    reads them from `group/ivar` and `group/jvar`.
+! 2. It makes one row and one column FEDOF pointer per physical
+!    variable.
+! 3. It calls the `Import` method of [[MatrixField_]]. This reads the
+!    header, the CSR matrix, the Dirichlet state and the preconditioner.
 !
 ! If you give `rowFedof`, the routine uses it for every physical
 ! variable. The same holds for `colFedof`.
@@ -213,13 +133,6 @@ END INTERFACE
 ! imported yet.
 ! @endnote
 !
-! @warning
-! The routine does not read the Dirichlet state `IntR1/dbcPtrs` and
-! `RealR1/submatA`. After the import, `IsSubmatInitiated` is false.
-! It also needs `group/tPhysicalVarNames`, which the export of a
-! rectangle matrix does not write.
-! @endwarning
-!
 ! Changes:
 !   - 2026-11-10: Keep the name, engine and fieldType read by
 !     AbstractFieldImport. Allocate fedofs only when fedofs is absent.
@@ -228,6 +141,10 @@ END INTERFACE
 !     pointer per physical variable. The arguments are rowFedof(s),
 !     rowGeoFedof(s), colFedof(s) and colGeoFedof(s) instead of
 !     fedof(s), geofedof(s) and timefedof(s).
+!   - 2026-12-20: Call the `Import` method of [[MatrixField_]], which
+!     also reads the Dirichlet state (easifem/classes#1531).
+!   - 2026-12-20: Import a rectangle matrix. The columns have their own
+!     number of physical variables (easifem/classes#1532).
 !
 ! Examples
 !
@@ -235,6 +152,8 @@ END INTERFACE
 !   with one FEDOF for all variables, and one pointer per variable
 ! - [test 2](|classes|BlockMatrixField/examples/Import_test_2.F90)
 !   with explicit column FEDOFs, and an export and import round trip
+! - [test 3](|classes|BlockMatrixField/examples/Import_test_3.F90)
+!   after the Dirichlet boundary condition, and a rectangle matrix
 !
 ! See also: [[MatrixField_:obj_Export]], [[MatrixField_:obj_Import]]
 
