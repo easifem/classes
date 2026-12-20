@@ -14,6 +14,7 @@
 ! The tests check that:
 !
 ! - [constValue] sets all 12 values to 3.5,
+! - [vectorValue] sets the vector of each node to (1, -2),
 ! - [defaultValue] has no value key, so all values become 0,
 ! - [userFunc] (lua function, f = (x + 2y, 3 - x)) sets the vector of
 !   each node to f at the node.
@@ -97,6 +98,22 @@ BLOCK
   END DO
   CALL OK(isok, "user function: u = f at the nodes")
   NULLIFY (mesh)
+END BLOCK
+
+! Test 4: constant vector, one number for each component
+BLOCK
+  INTEGER(I4B) :: ii
+  REAL(DFP) :: vec(2)
+
+  CALL u%Set(VALUE=0.0_DFP)
+  node => NULL()
+  CALL toml_get(table, "vectorValue", node)
+  CALL u%SetFromToml(table=node)
+  DO ii = 1, 6
+    CALL u%Get(VALUE=vec, tsize=tsize, globalNode=ii)
+    raw(2 * ii - 1:2 * ii) = vec - [1.0_DFP, -2.0_DFP]
+  END DO
+  CALL OK(ALL(ABS(raw) .LT. tol), "constant vector")
 END BLOCK
 
 node => NULL()

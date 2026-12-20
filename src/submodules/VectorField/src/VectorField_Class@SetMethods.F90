@@ -21,21 +21,16 @@ USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE BaseType, ONLY: ElemShapeData_
 USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: TypeFEVariableOpt
-USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: Display
-USE DOF_Method, ONLY: GetIDOF
 USE DOF_Method, ONLY: GetIndex_
 USE DOF_Method, ONLY: GetNodeLoc
 USE DOF_Method, ONLY: GetNodeLoc_
 USE DOF_Method, ONLY: OPERATOR(.tNodes.)
 USE ElemShapeData_Method, ONLY: ElemShapeDataDeallocate => DEALLOCATE
 USE ElemShapeData_Method, ONLY: GetInterpolation_
-USE InputUtility, ONLY: Input
 USE QuadraturePoint_Method, ONLY: QuadraturePointDeallocate => DEALLOCATE
 USE QuadraturePoint_Method, ONLY: QuadraturePointInitiate => Initiate
 USE ReallocateUtility, ONLY: Reallocate
-USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -832,6 +827,9 @@ SUBROUTINE Help_SetByScalarFunction(obj, func, times, spaceCompo)
   telements = meshptr%GetTotalElements()
 
   DO iel = 1, telements
+    IF (.NOT. meshptr%isElementActive(globalElement=iel, &
+                                      islocal=math%yes)) CYCLE
+
     CALL obj%fedof%SetFE(globalElement=iel, islocal=.TRUE.)
     feptr => obj%fedof%GetFEPointer(globalElement=iel, islocal=.TRUE.)
 
@@ -947,6 +945,9 @@ SUBROUTINE Help_SetByVectorFunction(obj, func, times)
   telements = meshptr%GetTotalElements()
 
   DO iel = 1, telements
+    IF (.NOT. meshptr%isElementActive(globalElement=iel, &
+                                      islocal=math%yes)) CYCLE
+
     CALL obj%fedof%SetFE(globalElement=iel, islocal=.TRUE.)
     feptr => obj%fedof%GetFEPointer(globalElement=iel, islocal=.TRUE.)
 
@@ -1142,7 +1143,7 @@ CALL AssertError2(obj%spaceCompo, obj2%spaceCompo, myName, &
 
 CALL Reallocate(fecon, maxCon)
 CALL Reallocate(nodalValue1, obj%spaceCompo, maxCon)
-CALL Reallocate(xij, obj%spaceCompo + 1, maxCon)
+CALL Reallocate(xij, math%four_i, maxCon)
 
 CALL Reallocate(refElemCoord2, math%three_i, maxGeoNNS2)
 CALL Reallocate(fecon2, maxCon2)
@@ -1178,7 +1179,7 @@ cell_loop: DO iel = 1, tElements
                                      order=cellOrder, ipType=ipType)
 
   ! Create quadrature points
-  CALL QuadraturePointInitiate(obj=quad, points=xij(:, 1:xij_j))
+  CALL QuadraturePointInitiate(obj=quad, points=xij(1:4, 1:xij_j))
 
   ! Get elemCoord2 from mesh2
   CALL mesh2%GetNodeCoord(nodeCoord=elemCoord2, nrow=elemCoord2_i, &
@@ -1209,6 +1210,9 @@ cell_loop: DO iel = 1, tElements
 
   CALL fedof%GetConnectivity_(globalElement=iel, islocal=math%yes, &
                               ans=fecon, tsize=tfecon, opt="A")
+
+  ! Fix the orientation of fecon, tsize is read only
+  CALL feptr%FixOrientOfNptrs(nptrs=fecon, tsize=tfecon)
 
   ! Set the values in obj
   CALL obj%Set(VALUE=nodalValue1(1:nodalValue1_i, 1:nodalValue1_j), &
