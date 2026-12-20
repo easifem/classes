@@ -50,8 +50,8 @@ CHARACTER(*), PARAMETER :: myName = "obj_Get1()"
 LOGICAL(LGT) :: isok
 #endif
 LOGICAL(LGT) :: isnode, isspace, istime
-INTEGER(I4B), PARAMETER :: indx_size = 128
-INTEGER(I4B) :: indx(indx_size), ii, s(3)
+INTEGER(I4B) :: ii, s(3), mysize
+INTEGER(I4B) :: indx(obj%spaceCompo * obj%timeCompo)
 CHARACTER(3) :: mycase
 
 #ifdef DEBUG_VER
@@ -134,8 +134,8 @@ CASE ("NYN")
                       tspaceCompo=obj%spaceCompo)
     s = GetNodeLoc(obj=obj%dof, idof=indx(1))
     CALL obj%GetMultiple(VALUE=VALUE(tsize + 1:), istart=s(1), iend=s(2), &
-                         stride=s(3), tsize=indx(2))
-    tsize = tsize + indx(2)
+                         stride=s(3), tsize=mysize)
+    tsize = tsize + mysize
   END DO
 
 CASE ("NNY")
@@ -147,8 +147,8 @@ CASE ("NNY")
                       tspaceCompo=obj%spaceCompo)
     s = GetNodeLoc(obj=obj%dof, idof=indx(1))
     CALL obj%GetMultiple(VALUE=VALUE(tsize + 1:), istart=s(1), iend=s(2), &
-                         stride=s(3), tsize=indx(2))
-    tsize = tsize + indx(2)
+                         stride=s(3), tsize=mysize)
+    tsize = tsize + mysize
   END DO
 
 CASE DEFAULT

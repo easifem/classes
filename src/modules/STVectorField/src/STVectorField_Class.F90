@@ -1388,6 +1388,7 @@ END INTERFACE
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-20: It skips inactive elements.
 !   - 2026-11-15: interpolate element by element. Before, the method
 !     set the mesh nodes (order 1 Lagrange) and nothing else. Debug
 !     checks on the time basis.
@@ -1858,6 +1859,10 @@ END INTERFACE
 ! Applies the Dirichlet boundary conditions stored in `obj%dbc`.
 ! Each condition acts as in [[obj_ApplyDirichletBC1]].
 !
+! Changes:
+!   - 2026-12-20: It does nothing if the field has no Dirichlet boundary
+!     condition.
+!
 ! Examples
 !
 ! - [test 1](|classes|STVectorField/examples/ApplyDirichletBC_test_1.F90)
@@ -1895,6 +1900,9 @@ END INTERFACE
 !
 ! The source function must return `obj%spaceCompo` values. Hence
 ! `obj%spaceCompo` can differ from the dimension of the mesh.
+!
+! Changes:
+!   - 2026-12-20: It skips inactive elements.
 !
 ! Examples
 !
@@ -1947,7 +1955,7 @@ END INTERFACE
 ! [[obj_ApplyBodySource1]]. Here `f_c` is the interpolated source.
 !
 ! Changes:
-!
+!   - 2026-12-20: It skips inactive elements.
 ! - 2026-11-15: implemented (it was a WIP stub); times argument added.
 !
 ! Examples
