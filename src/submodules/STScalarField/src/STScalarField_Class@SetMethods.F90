@@ -16,20 +16,20 @@
 !
 
 SUBMODULE(STScalarField_Class) SetMethods
+USE AbstractFE_Class, ONLY: AbstractFE_
 USE AbstractMesh_Class, ONLY: AbstractMesh_
-USE ArangeUtility, ONLY: Arange
-USE Display_Method, ONLY: tostring
-USE DOF_Method, ONLY: GetIDOF
+USE BaseType, ONLY: ElemShapeData_
+USE BaseType, ONLY: QuadraturePoint_
+USE Display_Method, ONLY: ToString
 USE DOF_Method, ONLY: GetIndex_
 USE DOF_Method, ONLY: GetNodeLoc
 USE DOF_Method, ONLY: GetNodeLoc_
 USE DOF_Method, ONLY: OPERATOR(.tNodes.)
+USE ElemShapeData_Method, ONLY: ElemShapeDataDeallocate => DEALLOCATE
 USE FieldOpt_Class, ONLY: TypeField => TypeFieldOpt
-USE FieldOpt_Class, ONLY: TypeFieldOpt
-USE GlobalData, ONLY: NONE, Scalar, SpaceTime
-USE InputUtility, ONLY: Input
+USE GlobalData, ONLY: SpaceTime
+USE QuadraturePoint_Method, ONLY: QuadraturePointDeallocate => DEALLOCATE
 USE ReallocateUtility, ONLY: Reallocate
-USE RealVector_Method, ONLY: Add, GetPointer, Set
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -729,8 +729,7 @@ CALL AssertError2(VALUE%SIZE(), obj%SIZE(), myName, &
 #endif
 
 ! Native engines store the values in realVec, other engines (LIS) do
-! not: their values are first read into obj%tempVec. VALUE is
-! INTENT(IN), so SetMultiple5 (VALUE INTENT(INOUT)) cannot be used.
+! not: their values are first read into obj%tempVec.
 isNative = INDEX(VALUE%GetEngineName(), "NATIVE") .EQ. 1
 tsize = VALUE%SIZE()
 
@@ -882,89 +881,125 @@ END PROCEDURE obj_SetToScalarField
 MODULE PROCEDURE obj_SetByFunction
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetByFunction()"
+LOGICAL(LGT) :: isok
 #endif
-LOGICAL(LGT) :: istimes, isok
-INTEGER(I4B) :: ttime, nsd, tnodes, ii, itime, i1(1), nrow, ncol
-REAL(DFP) :: args(4), VALUE(obj%timeCompo), aval, xij(3, 1)
-! INTEGER(I4B), PARAMETER :: needed_returnType = Scalar
+
+INTEGER(I4B), PARAMETER :: MAX_TOPO_SIZE = 8
 CLASS(AbstractMesh_), POINTER :: meshptr
-CHARACTER(:), ALLOCATABLE :: baseInterpolation
+CLASS(AbstractFE_), POINTER :: feptr, geofeptr
+INTEGER(I4B) :: telements, iel, maxNNS, maxGeoNNS, maxNips, tans, &
+                xij_i, xij_j, tcon, ii, itime, ttime, aa
+TYPE(QuadraturePoint_) :: cellQuad
+TYPE(QuadraturePoint_) :: quad(MAX_TOPO_SIZE), facetQuad(MAX_TOPO_SIZE)
+TYPE(ElemShapeData_) :: cellElemsd, geoCellElemsd
+TYPE(ElemShapeData_) :: geoElemsd(MAX_TOPO_SIZE), &
+                        geoFacetElemsd(MAX_TOPO_SIZE), &
+                        elemsd(MAX_TOPO_SIZE), &
+                        facetElemsd(MAX_TOPO_SIZE)
+REAL(DFP) :: times0
+REAL(DFP), ALLOCATABLE :: xij(:, :), ans(:), massMat(:, :), &
+                          funcValue(:), temp(:)
+INTEGER(I4B), ALLOCATABLE :: ipiv(:), con(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-baseInterpolation = obj%fedof%GetBaseInterpolation()
-
 #ifdef DEBUG_VER
-isok = baseInterpolation .EQ. "LAGR"
-CALL AssertError1(isok, myName, &
-                  'This routine is only valid for Lagrange interpolation.')
-#endif
-
-istimes = PRESENT(times)
-isok = math%yes
-
-args = math%zero
-IF (istimes) THEN
-  ttime = SIZE(times)
-  isok = ttime .EQ. obj%timeCompo
+IF (PRESENT(times)) THEN
+  isok = SIZE(times) .EQ. obj%timeCompo
+  CALL AssertError1(isok, myName, &
+                    'size of times should be obj%timeCompo='// &
+                    ToString(obj%timeCompo))
 END IF
-
-#ifdef DEBUG_VER
-CALL AssertError1(isok, myName, &
-                  'size of times should be obj%timeCompo='// &
-                  tostring(obj%timeCompo))
 #endif
 
-meshptr => NULL()
 meshptr => obj%fedof%GetMeshPointer()
 
 #ifdef DEBUG_VER
 isok = ASSOCIATED(meshptr)
-CALL AssertError1(isok, myName, &
-                  "meshptr is not associated.")
+CALL AssertError1(isok, myName, "meshptr is not associated.")
 #endif
 
-nsd = meshptr%GetNSD()
-tnodes = meshptr%GetTotalNodes()
+! with times, time component itime gets f(x, times(itime)); without
+! times, f(x, 0) is set at all time components
+ttime = 1
+IF (PRESENT(times)) ttime = obj%timeCompo
+times0 = math%zero
 
-IF (istimes) THEN
+maxNNS = obj%fedof%GetMaxTotalConnectivity()
+maxGeoNNS = obj%geofedof%GetMaxTotalConnectivity()
+maxNips = obj%fedof%GetMaxTotalQuadraturePoints()
 
-  DO ii = 1, tnodes
-    i1(1) = ii
-    CALL meshptr%GetNodeCoord(globalNode=i1, nodeCoord=xij, &
-                              islocal=math%yes, nrow=nrow, ncol=ncol)
+CALL Reallocate(massMat, maxNNS, maxNNS)
+CALL Reallocate(ipiv, maxNNS)
+CALL Reallocate(xij, 3, maxGeoNNS)
+CALL Reallocate(ans, maxNNS)
+CALL Reallocate(temp, maxNNS)
+CALL Reallocate(con, maxNNS)
+CALL Reallocate(funcValue, maxNips)
 
-    args(1:nsd) = xij(1:nsd, 1)
+telements = meshptr%GetTotalElements()
 
-    DO itime = 1, obj%timeCompo
-      args(4) = times(itime)
-      CALL func%Get(val=VALUE(itime), args=args)
-    END DO
+DO iel = 1, telements
+  IF (.NOT. meshptr%isElementActive(globalElement=iel, &
+                                    islocal=math%yes)) CYCLE
 
-    CALL obj%Set(globalNode=ii, VALUE=VALUE, islocal=math%yes)
+  CALL obj%fedof%SetFE(globalElement=iel, islocal=math%yes)
+  feptr => obj%fedof%GetFEPointer(globalElement=iel, islocal=math%yes)
 
+  CALL obj%geofedof%SetFE(globalElement=iel, islocal=math%yes)
+  geofeptr => obj%geofedof%GetFEPointer(globalElement=iel, &
+                                        islocal=math%yes)
+
+  CALL meshptr%GetNodeCoord(nodeCoord=xij, nrow=xij_i, ncol=xij_j, &
+                            globalElement=iel, islocal=math%yes)
+
+  CALL obj%fedof%GetConnectivity_(ans=con, tsize=tcon, opt="A", &
+                                  globalElement=iel, islocal=math%yes)
+
+  DO itime = 1, ttime
+    IF (PRESENT(times)) times0 = times(itime)
+
+    CALL feptr%GetDOFValue(geofeptr=geofeptr, elemsd=elemsd, &
+                           geoElemsd=geoElemsd, facetElemsd=facetElemsd, &
+                           geoFacetElemsd=geoFacetElemsd, &
+                           cellElemsd=cellElemsd, &
+                           geoCellElemsd=geoCellElemsd, quad=quad, &
+                           facetQuad=facetQuad, cellQuad=cellQuad, &
+                           xij=xij, times=times0, func=func, ans=ans, &
+                           tsize=tans, massMat=massMat, ipiv=ipiv, &
+                           funcValue=funcValue, temp=temp)
+
+    IF (PRESENT(times)) THEN
+      CALL obj%Set(VALUE=ans(1:tans), globalNode=con(1:tcon), &
+                   islocal=math%yes, timeCompo=itime)
+    ELSE
+      DO aa = 1, obj%timeCompo
+        CALL obj%Set(VALUE=ans(1:tans), globalNode=con(1:tcon), &
+                     islocal=math%yes, timeCompo=aa)
+      END DO
+    END IF
   END DO
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-  RETURN
-END IF
-
-DO ii = 1, tnodes
-  i1(1) = ii
-  CALL meshptr%GetNodeCoord(globalNode=i1, nodeCoord=xij, &
-                            islocal=math%yes, nrow=nrow, ncol=ncol)
-  args(1:nsd) = xij(1:nsd, 1)
-  CALL func%Get(val=aval, args=args)
-  VALUE = aval
-  CALL obj%Set(globalNode=ii, VALUE=VALUE, islocal=math%yes)
 END DO
+
+DEALLOCATE (massMat, ipiv, xij, ans, temp, con, funcValue)
+
+DO ii = 1, MAX_TOPO_SIZE
+  CALL QuadraturePointDeallocate(quad(ii))
+  CALL QuadraturePointDeallocate(facetQuad(ii))
+  CALL ElemShapeDataDeallocate(elemsd(ii))
+  CALL ElemShapeDataDeallocate(facetElemsd(ii))
+  CALL ElemShapeDataDeallocate(geoElemsd(ii))
+  CALL ElemShapeDataDeallocate(geoFacetElemsd(ii))
+END DO
+
+CALL QuadraturePointDeallocate(cellQuad)
+CALL ElemShapeDataDeallocate(cellElemsd)
+CALL ElemShapeDataDeallocate(geoCellElemsd)
+
+NULLIFY (meshptr, feptr, geofeptr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

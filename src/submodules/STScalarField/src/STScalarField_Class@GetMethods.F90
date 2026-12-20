@@ -16,23 +16,14 @@
 !
 
 SUBMODULE(STScalarField_Class) GetMethods
-USE ArangeUtility, ONLY: Arange
 USE BaseType, ONLY: TypeFEVariableScalar
 USE BaseType, ONLY: TypeFEVariableSpaceTime
-USE Display_Method, ONLY: ToString
-USE DOF_Method, ONLY: GetIDOF
 USE DOF_Method, ONLY: GetNodeLoc
 USE DOF_Method, ONLY: GetNodeLoc_
 USE DOF_Method, ONLY: OPERATOR(.tnodes.)
 USE FEVariable_Method, ONLY: NodalVariable
 USE FieldOpt_Class, ONLY: TypeField => TypeFieldOpt
 USE RealVector_Method, ONLY: GetValue_
-USE ScalarField_Class, ONLY: ScalarField_
-USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
-USE STScalarField_Class, ONLY: STScalarField_
-USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
-USE VectorField_Class, ONLY: VectorField_
-USE VectorFieldLis_Class, ONLY: VectorFieldLis_
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -54,6 +45,11 @@ LOGICAL(LGT) :: isok
 
 LOGICAL(LGT) :: bool1, bool2
 INTEGER(I4B) :: s(3), indx(obj%timeCompo)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 bool1 = PRESENT(globalNode)
 bool2 = PRESENT(timeCompo)
@@ -92,6 +88,12 @@ IF (bool1) THEN
                    ans=indx, tsize=tsize)
 
   CALL obj%GetMultiple(indx=indx, VALUE=VALUE, tsize=tsize)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 END IF
 
@@ -106,6 +108,11 @@ CALL obj%GetMultiple(istart=s(1), iend=s(2), stride=s(3), VALUE=VALUE, &
                      tsize=tsize)
 
 ! END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Get1
 
 !----------------------------------------------------------------------------
@@ -206,9 +213,17 @@ END PROCEDURE obj_Get2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Get3
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Get3()"
+#endif
+
 LOGICAL(LGT) :: isok
 INTEGER(I4B) :: jj, mynrow
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 #include "./include/localNodeError.F90"
 
@@ -257,6 +272,11 @@ IF (storageFMT .EQ. TypeFieldOpt%storageFormatDOF) THEN
   END DO
 !$OMP END PARALLEL DO
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 END IF
 
@@ -270,6 +290,10 @@ DO jj = 1, ncol
 END DO
 !$OMP END PARALLEL DO
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Get3
 
 !----------------------------------------------------------------------------
@@ -277,8 +301,16 @@ END PROCEDURE obj_Get3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Get4
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Get4()"
+#endif
+
 LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 #include "./include/localNodeError.F90"
 
@@ -294,6 +326,11 @@ ELSE
   CALL me_if_not_native
 
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 
 CONTAINS
 
@@ -311,14 +348,26 @@ END PROCEDURE obj_Get4
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Get5
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Get5()"
+#endif
+
 INTEGER(I4B) :: indx
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 #include "./include/localNodeError.F90"
 
 indx = GetNodeLoc(obj=obj%dof, nodenum=globalNode, idof=timeCompo)
 CALL obj%GetSingle(indx=indx, VALUE=VALUE)
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Get5
 
 !----------------------------------------------------------------------------
@@ -326,9 +375,17 @@ END PROCEDURE obj_Get5
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Get6
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Get6()"
+#endif
+
 REAL(DFP), ALLOCATABLE :: v(:, :)
 INTEGER(I4B) :: nrow, ncol
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 ! v(j, a): node globalNode(j), time component a (easifemBase layout)
 nrow = SIZE(globalNode)
@@ -341,6 +398,11 @@ CALL obj%Get(VALUE=v, nrow=nrow, ncol=ncol, globalNode=globalNode, &
 VALUE = NodalVariable(v, TypeFEVariableScalar, TypeFEVariableSpaceTime)
 
 DEALLOCATE (v)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Get6
 
 !----------------------------------------------------------------------------
@@ -348,7 +410,21 @@ END PROCEDURE obj_Get6
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetFEVariable
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetFEVariable()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%Get(globalNode=globalNode, VALUE=VALUE, islocal=islocal)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetFEVariable
 
 !----------------------------------------------------------------------------

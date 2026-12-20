@@ -261,8 +261,12 @@ END TYPE STScalarFieldPointer_
 !
 ! The copy covers the name, engine, sizes, DOF data, FEDOF pointers,
 ! boundary condition pointers and values of `obj2`.
-! If `obj2` is a `STScalarField_`, the routine copies `timeCompo` and
-! `idofs` too.
+! `obj2` must be a `STScalarField_` or a child of it. The routine copies
+! `timeCompo` and `idofs` too.
+!
+! Changes:
+!   - 2026-12-20: Debug builds raise an error if `obj2` is not a
+!     `STScalarField_`, see easifem/classes#1275.
 !
 ! Examples
 !
@@ -1413,6 +1417,8 @@ END INTERFACE
 !   with and without `times`
 ! - [test 2](|classes|STScalarField/examples/SetByFunction_test_2.F90)
 !   order 2 in space
+! - [test 5](|classes|STScalarField/examples/ApplyBodySource_test_5.F90)
+!   with an inactive element
 !
 ! See also: [[obj_Set1]]
 
@@ -1827,10 +1833,16 @@ END INTERFACE
 ! them from the `dirichletBC` tables of a toml file. The routine
 ! applies them as [[obj_ApplyDirichletBC2]] does.
 !
+! Changes:
+!   - 2026-12-20: It does nothing if the field has no Dirichlet boundary
+!     condition.
+!
 ! Examples
 !
 ! - [test 1](|classes|STScalarField/examples/ApplyDirichletBC_test_1.F90)
 !   the internal list
+! - [test 2](|classes|STScalarField/examples/ApplyDirichletBC_test_2.F90)
+!   a field without boundary conditions
 !
 ! See also: [[obj_ApplyDirichletBC1]], [[obj_ApplyDirichletBC2]]
 
@@ -1862,6 +1874,9 @@ END INTERFACE
 !
 ! The routine adds to the current values. It does not reset them.
 !
+! Changes:
+!   - 2026-12-20: It skips inactive elements.
+!
 ! Formula:
 !   $$ u_{Ia} = u_{Ia} + s \int_{t} \int_{\Omega} N_I T_a f(x, y, z, t)
 !      \, d\Omega \, dt $$
@@ -1870,6 +1885,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|STScalarField/examples/ApplyBodySource_test_1.F90)
 !   body sources `1` and `t`
+! - [test 5](|classes|STScalarField/examples/ApplyBodySource_test_5.F90)
+!   with an inactive element
 !
 ! See also: [[obj_ApplyBodySource2]], [[obj_ApplyBodySource3]]
 
@@ -1918,6 +1935,9 @@ END INTERFACE
 ! `obj` and `bodySource` must be defined on the same mesh. In debug
 ! mode, any other case raises an error.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: It skips inactive elements.
 !
 ! Examples
 !
@@ -2082,6 +2102,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|STScalarField/examples/ApplyPointNeumannBC_test_1.F90)
+! - [test 2](|classes|STScalarField/examples/ApplyDirichletBC_test_2.F90)
+!   a field without boundary conditions
 !
 ! See also: [[obj_ApplySurfaceNeumannBC]]
 

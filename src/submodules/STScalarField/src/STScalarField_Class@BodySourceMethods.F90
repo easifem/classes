@@ -104,6 +104,7 @@ forceVar = QuadratureVariable( &
 args = 0.0_DFP
 
 DO iel = 1, tElements
+  IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=math%yes)) CYCLE
 
   CALL obj%fedof%SetFE(globalElement=iel, islocal=math%yes)
   CALL obj%geofedof%SetFE(globalElement=iel, islocal=math%yes)
@@ -271,6 +272,7 @@ args = 0.0_DFP
 args(4) = times
 
 DO iel = 1, tElements
+  IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=math%yes)) CYCLE
 
   CALL obj%fedof%SetFE(globalElement=iel, islocal=math%yes)
   CALL obj%geofedof%SetFE(globalElement=iel, islocal=math%yes)
@@ -387,6 +389,8 @@ SUBROUTINE ApplyBodySource2_SameFEDOF(obj, bodySource, scale, times)
              vartype=TypeFEVariableSpaceTime)
 
   DO iel = 1, tElements
+    IF (.NOT. mesh%isElementActive(globalElement=iel, &
+                                   islocal=math%yes)) CYCLE
 
     CALL obj%fedof%SetFE(globalElement=iel, islocal=math%yes)
     CALL obj%geofedof%SetFE(globalElement=iel, islocal=math%yes)
@@ -540,6 +544,8 @@ SUBROUTINE ApplyBodySource2_DiffFEDOF(obj, bodySource, scale, times)
              vartype=TypeFEVariableSpaceTime)
 
   DO iel = 1, tElements
+    IF (.NOT. mesh%isElementActive(globalElement=iel, &
+                                   islocal=math%yes)) CYCLE
 
     CALL obj%fedof%SetFE(globalElement=iel, islocal=math%yes)
     CALL obj%geofedof%SetFE(globalElement=iel, islocal=math%yes)
