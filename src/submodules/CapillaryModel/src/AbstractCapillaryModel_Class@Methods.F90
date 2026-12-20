@@ -34,6 +34,7 @@ CONTAINS
 MODULE PROCEDURE obj_Initiate
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
+LOGICAL(LGT) :: isok
 #endif
 
 #ifdef DEBUG_VER
@@ -41,16 +42,43 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+CALL obj%DEALLOCATE()
+
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+isok = (totalParameters .GE. 0) .AND. &
+       (totalParameters .LE. SIZE(params)) .AND. &
+       (totalParameters .LE. MAX_CAPILLARY_PARAMETERS)
+IF (.NOT. isok) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[ARG ERROR] :: totalParameters = '// &
+                    ToString(totalParameters)//' must be in [0, '// &
+                    ToString(MIN(SIZE(params), MAX_CAPILLARY_PARAMETERS)) &
+                    //'], SIZE(params) = '//ToString(SIZE(params)))
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
 #endif
+
+obj%name = modelName
+obj%totalParameters = totalParameters
+obj%params(1:totalParameters) = params(1:totalParameters)
+CALL obj%SetParamNames()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Initiate
+
+!----------------------------------------------------------------------------
+!                                                               SetParamNames
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetParamNames
+! the abstract model has no parameter names
+obj%paramNames(1:obj%totalParameters) = ""
+END PROCEDURE obj_SetParamNames
 
 !----------------------------------------------------------------------------
 !                                                                 Deallocate

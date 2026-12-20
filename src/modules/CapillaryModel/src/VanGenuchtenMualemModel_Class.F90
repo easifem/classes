@@ -69,6 +69,8 @@ PUBLIC :: VanGenuchtenMualemModelPointer_
 
 TYPE, EXTENDS(AbstractCapillaryModel_) :: VanGenuchtenMualemModel_
 CONTAINS
+  PROCEDURE, PUBLIC, PASS(obj) :: SetParamNames => obj_SetParamNames
+  !! Sets the names of the parameters
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue1 => obj_GetValue1
   !! Gets `sw` and `krw` for one suction value
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue2 => obj_GetValue2
@@ -177,6 +179,29 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                       SetParamNames@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-20
+! summary: Sets the names of the parameters
+!
+! Sets `paramNames(1:5)` to `ng`, `pg`, `smin`, `smax` and `k`, the
+! order of `params` in the van Genuchten-Mualem model. `Initiate` and
+! `ImportFromToml` call it.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Initiate_test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetParamNames(obj)
+    CLASS(VanGenuchtenMualemModel_), INTENT(INOUT) :: obj
+    !! van Genuchten-Mualem model
+  END SUBROUTINE obj_SetParamNames
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                                             ImportFromToml
 !----------------------------------------------------------------------------
 
@@ -187,7 +212,8 @@ END INTERFACE
 ! This routine reads the model parameters from a toml table.
 !
 ! 1. It deallocates `obj`.
-! 2. It sets the name to `"VanGenuchtenMualem"`.
+! 2. It sets the name to `"VanGenuchtenMualem"` and the number of
+!    parameters to 5, and calls `SetParamNames`.
 ! 3. It reads the keys `ng`, `pg`, `smin`, `smax` and `k` from `table`.
 !
 ! A key that is missing gets the value 0.

@@ -46,8 +46,9 @@ INTEGER(I4B), PARAMETER :: MAX_STRING_LEN = 256_I4B
 !
 ! The components store the name of the model and its parameters. The
 ! first `totalParameters` entries of `params` and `paramNames` are in use.
-! A concrete model, such as `GardnerModel_`, sets them in `ImportFromToml`
-! and overrides `GetValue1` and `GetValue2`.
+! [[AbstractCapillaryModel_:Initiate]] or `ImportFromToml` sets them.
+! A concrete model, such as `GardnerModel_`, overrides `SetParamNames`,
+! `GetValue1`, `GetValue2` and `ImportFromToml`.
 !
 ! Examples
 !
@@ -66,7 +67,9 @@ TYPE, ABSTRACT :: AbstractCapillaryModel_
 CONTAINS
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiates the capillary model (not finished)
+  !! Initiates the model from its name and its parameters
+  PROCEDURE, PUBLIC, PASS(obj) :: SetParamNames => obj_SetParamNames
+  !! Sets the names of the parameters; a concrete model overrides it
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     DEALLOCATE => obj_Deallocate
   !! Deallocate the capillary model
@@ -124,13 +127,34 @@ END TYPE AbstractCapillaryModelPointer_
 ! date: 2026-07-09
 ! summary: Initiate capillary model
 !
-! Initiates the capillary model from its name and its parameters.
+! Initiates the capillary model from its name and its parameters,
+! without a toml table.
 !
-! @note
-! This routine is not finished yet. It does not set any component of
-! `obj`. In a debug build it raises an error. Use `ImportFromToml` of
-! a concrete model to set up the model.
-! @endnote
+! 1. It calls `DEALLOCATE`.
+! 2. It stores `modelName` in `name`, `totalParameters`, and
+!    `params(1:totalParameters)`. Entries of `params` after
+!    `totalParameters` are ignored.
+! 3. It calls [[AbstractCapillaryModel_:SetParamNames]], so the concrete
+!    model sets the names of its parameters.
+!
+! `params` must be in the order of the model: `pe, pg, smin, smax` for
+! `GardnerModel_`, and `ng, pg, smin, smax, k` for
+! `VanGenuchtenMualemModel_`.
+!
+! In a debug build the routine raises an error and leaves the model
+! empty if `totalParameters` is negative, larger than `SIZE(params)` or
+! larger than the capacity of the model (20).
+!
+! Changes:
+!
+!   - 2026-12-20: Implemented. Before, it set nothing and raised a WIP
+!     error in debug builds (#1261).
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Initiate_test_1.F90)
+!
+! See also: [[AbstractCapillaryModel_:SetParamNames]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, modelName, params, totalParameters)
@@ -143,6 +167,30 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: totalParameters
     !! total number of parameters
   END SUBROUTINE obj_Initiate
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                       SetParamNames@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-20
+! summary: Sets the names of the parameters
+!
+! A concrete model overrides this routine and sets
+! `paramNames(1:totalParameters)` to the names of its parameters.
+! [[AbstractCapillaryModel_:Initiate]] and `ImportFromToml` call it.
+! This default sets the names to blanks.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Initiate_test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetParamNames(obj)
+    CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model
+  END SUBROUTINE obj_SetParamNames
 END INTERFACE
 
 !----------------------------------------------------------------------------
