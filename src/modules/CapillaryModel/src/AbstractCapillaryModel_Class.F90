@@ -359,19 +359,30 @@ END INTERFACE
 ! Computes the degree of saturation `sw` and the relative permeability
 ! `krw` of water from a suction given as an `FEVariable_`.
 !
-! 1. It calls the vector version of `GetValue` with the values of
-!    `suction`. The results go into `sw%val` and `krw%val`.
-! 2. It copies the shape and the length of `suction` to `sw` and `krw`.
+! 1. It copies `suction` to `sw` and `krw` with `Copy` of
+!    `FEVariable_Method`. So `sw` and `krw` get `isInit`, `s`, `tshape`,
+!    `defineOn`, `varType`, `rank` and `len` of `suction`. `val` is
+!    reallocated only if its capacity is smaller than `suction%len`;
+!    otherwise the allocation and the capacity are kept.
+! 2. It calls the vector version of `GetValue` with the values of
+!    `suction`. The results go into `sw%val(1:len)` and
+!    `krw%val(1:len)`.
 !
-! @note
-! `sw%val` and `krw%val` must already be large enough to hold
-! `suction%len` values. The routine does not allocate them.
-! @endnote
+! `sw` and `krw` need not be initiated.
+!
+! Changes:
+!
+!   - 2026-12-20: `sw` and `krw` get all fields of `suction`, and `val`
+!     is allocated when needed. Before, `val` had to be allocated by the
+!     caller, and `isInit`, `rank`, `varType` and `defineOn` were not
+!     set (#1260).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/GetValue_test_1.F90)
 !   with the Gardner model
+! - [test 2](|classes|CapillaryModel/examples/GetValue_test_2.F90)
+!   `sw` and `krw` not initiated, too small or reused
 !
 ! See also: [[obj_GetValue2]], [[obj_GetValue4]]
 
@@ -408,16 +419,19 @@ END INTERFACE
 !
 ! The routine takes the values `params%val` and calls the version of
 ! `GetValue` that has real parameters and an `FEVariable_` suction.
+! `sw` and `krw` get the fields of `suction`; they need not be
+! initiated, see [[obj_GetValue3]].
 !
-! @note
-! `sw%val` and `krw%val` must already be large enough to hold
-! `suction%len` values. The routine does not allocate them.
-! @endnote
+! Changes:
+!
+!   - 2026-12-20: `sw` and `krw` need not be initiated (#1260).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/GetValue_test_1.F90)
 !   with the Gardner model
+! - [test 2](|classes|CapillaryModel/examples/GetValue_test_2.F90)
+!   `sw` and `krw` not initiated
 !
 ! See also: [[obj_GetValue3]]
 

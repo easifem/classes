@@ -19,6 +19,7 @@
 SUBMODULE(AbstractCapillaryModel_Class) Methods
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
+USE FEVariable_Method, ONLY: FEVariable_Copy => Copy
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -221,14 +222,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! sw and krw get the fields of suction. Copy reallocates val only if
+! its capacity is smaller than suction%len.
+CALL FEVariable_Copy(sw, suction)
+CALL FEVariable_Copy(krw, suction)
+
 CALL obj%GetValue(params=params, suction=suction%val(1:suction%len), &
-                  isSuction=isSuction, sw=sw%val, krw=krw%val)
-sw%tshape = suction%tshape
-krw%tshape = suction%tshape
-sw%s(1:suction%tshape) = suction%s(1:suction%tshape)
-krw%s(1:krw%tshape) = suction%s(1:suction%tshape)
-sw%len = suction%len
-krw%len = suction%len
+                  isSuction=isSuction, sw=sw%val(1:sw%len), &
+                  krw=krw%val(1:krw%len))
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
