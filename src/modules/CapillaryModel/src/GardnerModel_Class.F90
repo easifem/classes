@@ -61,6 +61,8 @@ PUBLIC :: GardnerModelPointer_
 
 TYPE, EXTENDS(AbstractCapillaryModel_) :: GardnerModel_
 CONTAINS
+  PROCEDURE, PUBLIC, PASS(obj) :: SetParamNames => obj_SetParamNames
+  !! Sets the names of the parameters
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue1 => obj_GetValue1
   !! Gets `sw` and `krw` for one suction
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue2 => obj_GetValue2
@@ -171,6 +173,29 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                       SetParamNames@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-20
+! summary: Sets the names of the parameters
+!
+! Sets `paramNames(1:4)` to `pe`, `pg`, `smin` and `smax`, the order of
+! `params` in the Gardner model. `Initiate` and `ImportFromToml` call
+! it.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Initiate_test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetParamNames(obj)
+    CLASS(GardnerModel_), INTENT(INOUT) :: obj
+    !! Gardner model
+  END SUBROUTINE obj_SetParamNames
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                                             ImportFromToml
 !----------------------------------------------------------------------------
 
@@ -181,7 +206,8 @@ END INTERFACE
 ! Reads the four parameters of the Gardner model from a toml table.
 !
 ! 1. It deallocates `obj`.
-! 2. It sets `obj%name` to `"Gardner"` and `obj%totalParameters` to 4.
+! 2. It sets `obj%name` to `"Gardner"` and `obj%totalParameters` to 4,
+!    and calls `SetParamNames`.
 ! 3. It reads the keys `pe`, `pg`, `smin` and `smax` into `obj%params`.
 !
 ! A key that is missing gets the value 0. In a debug build, a missing

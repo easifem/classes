@@ -120,6 +120,17 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetValue2
 
 !----------------------------------------------------------------------------
+!                                                               SetParamNames
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetParamNames
+obj%paramNames(1) = "pe"
+obj%paramNames(2) = "pg"
+obj%paramNames(3) = "smin"
+obj%paramNames(4) = "smax"
+END PROCEDURE obj_SetParamNames
+
+!----------------------------------------------------------------------------
 !                                                             ImportFromToml
 !----------------------------------------------------------------------------
 
@@ -139,10 +150,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL obj%DEALLOCATE()
 obj%name = "Gardner"
 obj%totalParameters = 4_I4B
-obj%paramNames(1) = "pe"
-obj%paramNames(2) = "pg"
-obj%paramNames(3) = "smin"
-obj%paramNames(4) = "smax"
+CALL obj%SetParamNames()
 
 DO ii = 1, obj%totalParameters
 
