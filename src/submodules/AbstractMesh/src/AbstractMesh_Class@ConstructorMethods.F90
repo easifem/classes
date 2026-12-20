@@ -125,6 +125,8 @@ CALL obj%elementDataBinaryTree%DEALLOCATE()
 CALL obj%nodeDataList%DEALLOCATE()
 CALL obj%nodeDataBinaryTree%DEALLOCATE()
 
+CALL obj%DeallocateKdtree()
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
