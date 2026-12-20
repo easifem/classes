@@ -364,7 +364,8 @@ END INTERFACE
 !
 ! The domain keeps one mesh for each dimension.
 ! That mesh holds all entities of the dimension.
-! The pointer is not associated if the domain has no such mesh.
+! The pointer is null if the domain has no such mesh, also for `dim` outside
+! the range 0 to 3.
 !
 ! @note
 ! The domain owns the meshes. Do not deallocate the pointer. It becomes
@@ -374,6 +375,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-10-23: Removed the unused `entityNum`, `globalElement` and
 !     `islocal` arguments
+!   - 2026-12-20: The pointer is null for `dim` outside the range 0 to 3
 !
 ! Returns:
 !   ans : `CLASS(AbstractMesh_)`, pointer - pointer to the mesh
@@ -681,11 +683,14 @@ END INTERFACE
 ! The argument `tsize` returns the number of entries written.
 !
 ! @note
-! The routine does nothing if `dim` is outside the range 0 to 3.
+! In debug builds the routine raises an error if the domain has no mesh of
+! dimension `dim`.
 ! @endnote
 !
 ! Changes:
 !   - 2026-10-23: Removed the unused `entityNum` argument
+!   - 2026-12-20: Debug builds raise an error if the mesh does not exist.
+!     Before, the program crashed.
 !
 ! Examples
 !
@@ -734,11 +739,14 @@ END INTERFACE
 ! the number of entries written in each array.
 !
 ! @note
-! The routine does nothing if `dim` is outside the range 0 to 3.
+! In debug builds the routine raises an error if the domain has no mesh of
+! dimension `dim`.
 ! @endnote
 !
 ! Changes:
 !   - 2026-10-23: Removed the unused `entityNum` argument
+!   - 2026-12-20: Debug builds raise an error if the mesh does not exist.
+!     Before, the program crashed.
 !
 ! Examples
 !
@@ -799,6 +807,15 @@ END INTERFACE
 !    entity.
 ! 3. Otherwise, it counts the vertex nodes of the whole mesh.
 !
+! @note
+! In debug builds the routine raises an error if the domain has no mesh of
+! dimension `dim`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-20: Debug builds raise an error if the mesh does not exist.
+!     Before, the program crashed.
+!
 ! Returns:
 !   ans : INTEGER(I4B) - number of vertex nodes
 !
@@ -844,8 +861,15 @@ END INTERFACE
 ! It uses the mesh of dimension `dim`, or of dimension `nsd` if `dim` is
 ! absent.
 !
+! @note
+! In debug builds the routine raises an error if the domain has no mesh of
+! dimension `dim`.
+! @endnote
+!
 ! Changes:
 !   - 2026-10-23: Removed the unused `entityNum` argument
+!   - 2026-12-20: Debug builds raise an error if the mesh does not exist.
+!     Before, the program crashed.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of vertex nodes of the elements
