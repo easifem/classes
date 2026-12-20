@@ -21,7 +21,6 @@ USE BaseType, ONLY: BoundingBox_
 USE BaseType, ONLY: math => TypeMathOpt
 USE BoundingBox_Method, ONLY: OPERATOR(.INTERSECTION.)
 USE BoundingBox_Method, ONLY: OPERATOR(.isIntersect.)
-USE Display_Method, ONLY: ToString
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
@@ -41,9 +40,9 @@ MODULE PROCEDURE obj_InitiateNodeToNodeData1
   CHARACTER(*), PARAMETER :: myName = "obj_InitiateNodeToNodeData1()"
 #endif
   TYPE(BoundingBox_) :: box, box1, box2
-  LOGICAL(LGT) :: isvar, isok
+  LOGICAL(LGT) :: isok
   INTEGER(I4B), ALLOCATABLE :: nptrs1(:)
-  INTEGER(I4B) :: ii, nsd, tnodes1, node1, node2, tsize, gnode1
+  INTEGER(I4B) :: ii, tnodes1, node1, node2, tsize, gnode1
   REAL(DFP) :: x1(3), x2(3)
 
 #ifdef DEBUG_VER
@@ -85,10 +84,10 @@ MODULE PROCEDURE obj_InitiateNodeToNodeData1
 
   box1 = domain1%GetBoundingBox()
   box2 = domain2%GetBoundingBox()
-  isvar = box1.IsIntersect.box2
 
 #ifdef DEBUG_VER
-  CALL AssertError1(isvar, myName, &
+  isok = box1.IsIntersect.box2
+  CALL AssertError1(isok, myName, &
                     'The two domains (domain1 and domain2) ' // &
                     "does not overlap each other.")
 #endif
@@ -96,7 +95,6 @@ MODULE PROCEDURE obj_InitiateNodeToNodeData1
   box = box1.INTERSECTION.box2
 
   CALL domain1%GetNptrsInBox(nptrs=nptrs1, box=box, isStrict=math%no)
-  nsd = domain1%GetNSD()
   tnodes1 = SIZE(nptrs1)
 
   x1 = 0.0_DFP
@@ -111,7 +109,7 @@ MODULE PROCEDURE obj_InitiateNodeToNodeData1
     ! INFO: node2 is a global node number of domain2
     CALL domain2%GetNearestNode(qv=x1(1:tsize), x=x2, globalNode=node2)
 
-    ! only the first nsd (tsize) components are set
+    ! only the first tsize components are set
     isok = ALL(x1(1:tsize) .APPROXEQ. x2(1:tsize))
 
     gnode1 = domain1%GetGlobalNodeNumber(localNode=node1)
@@ -135,9 +133,9 @@ MODULE PROCEDURE obj_InitiateNodeToNodeData2
   CHARACTER(*), PARAMETER :: myName = "obj_InitiateNodeToNodeData2()"
 #endif
   TYPE(BoundingBox_) :: box, box1, box2
-  LOGICAL(LGT) :: isvar, isok
+  LOGICAL(LGT) :: isok
   INTEGER(I4B), ALLOCATABLE :: nptrs1(:)
-  INTEGER(I4B) :: ii, nsd, tnodes1, node1(1), node2(1), nrow, ncol
+  INTEGER(I4B) :: ii, tnodes1, node1(1), node2(1), nrow, ncol
   REAL(DFP) :: x1(3, 1), x2(3, 1)
 
 #ifdef DEBUG_VER
@@ -181,8 +179,8 @@ MODULE PROCEDURE obj_InitiateNodeToNodeData2
   box2 = mesh2%GetBoundingBox()
 
 #ifdef DEBUG_VER
-  isvar = box1.IsIntersect.box2
-  CALL AssertError1(isvar, myName, &
+  isok = box1.IsIntersect.box2
+  CALL AssertError1(isok, myName, &
                     'The two mesh does not overlap each other.')
 #endif
 
@@ -190,7 +188,6 @@ MODULE PROCEDURE obj_InitiateNodeToNodeData2
 
 ! INFO: These nptrs are global node number in mesh1
   CALL mesh1%GetNptrsInBox(nptrs=nptrs1, box=box, isStrict=math%no)
-  nsd = mesh1%GetNSD()
 
   tnodes1 = SIZE(nptrs1)
 
@@ -207,7 +204,7 @@ MODULE PROCEDURE obj_InitiateNodeToNodeData2
     CALL mesh2%GetNearestNode(qv=x1(1:nrow, 1), x=x2(:, 1), &
                               globalNode=node2(1))
 
-    ! only the first nrow (nsd) components of x1 are set
+    ! only the first nrow components of x1 are set
     isok = ALL(x1(1:nrow, 1) .APPROXEQ. x2(1:nrow, 1))
 
     IF (isok) obj%nodeToNode(node1(1)) = node2(1)
@@ -235,7 +232,8 @@ MODULE PROCEDURE obj_GetNodeToNodePointer
                           '[START] ')
 #endif
 
-  ans => obj%NodeToNode
+  ans => NULL()
+  IF (ALLOCATED(obj%nodeToNode)) ans => obj%nodeToNode
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

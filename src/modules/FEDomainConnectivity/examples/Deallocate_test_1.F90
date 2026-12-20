@@ -112,8 +112,8 @@ FUNCTION IsEmpty(obj) RESULT(ans)
   LOGICAL(LGT) :: ans
   !! true if obj is empty
 
-  ans = .NOT. (obj%isInitiated .OR. obj%isNodeToNode .OR. &
-               obj%isCellToCell .OR. obj%isFacetToCell)
+  ans = .NOT. (obj%isNodeToNode .OR. obj%isCellToCell .OR. &
+               obj%isFacetToCell)
   ans = ans .AND. (obj%GetTotalFacet() .EQ. 0_I4B)
 END FUNCTION IsEmpty
 
