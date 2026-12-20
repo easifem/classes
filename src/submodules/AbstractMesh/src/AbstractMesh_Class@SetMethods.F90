@@ -116,7 +116,9 @@ END PROCEDURE obj_SetBoundingBox2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetSparsity1
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_SetSparsity1()"
+#endif
   INTEGER(I4B) :: tsize
   LOGICAL(LGT) :: problem
   INTEGER(I4B) :: i, j, k, tNodes, ii
@@ -190,7 +192,9 @@ END PROCEDURE obj_SetSparsity1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetSparsity2
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_SetSparsity2()"
+#endif
   LOGICAL(LGT) :: problem
   INTEGER(I4B) :: i, j, tNodes, tsize
   INTEGER(I4B) :: n2n(TypeMeshOpt%maxNodeToNode)
@@ -251,7 +255,9 @@ END PROCEDURE obj_SetSparsity2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetSparsity3
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_SetSparsity3()"
+#endif
   LOGICAL(LGT) :: problem, isok
 
   INTEGER(I4B) :: n2n(TypeMeshOpt%maxNodeToNode), tsize, ii, &
@@ -326,7 +332,9 @@ END PROCEDURE obj_SetSparsity3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetSparsity4
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_SetSparsity4()"
+#endif
   LOGICAL(LGT) :: isok
 
   INTEGER(I4B) :: n2n(TypeMeshOpt%maxNodeToNode), tsize, ii, &

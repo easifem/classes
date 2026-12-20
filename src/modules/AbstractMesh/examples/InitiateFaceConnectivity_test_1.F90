@@ -10,9 +10,13 @@
 ! [4, 5, 6, 7, 8, 9] lies on top of 102 = [1, 2, 3, 4, 5, 6]. They share
 ! the triangle [4, 5, 6], which is face 1 of 101 and face 5 of 102. So
 ! the mesh has 5 + 5 - 1 = 9 faces and 9 + 9 - 3 = 15 edges.
+!
+! The orientation of a triangle face has two entries, the rotation and the
+! sign. The third entry is only for quadrangle faces, so it must be zero.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
+USE ElemData_Class, ONLY: ElemData_
 USE ExceptionHandler_Class, ONLY: e
 USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
 USE FEMesh_Class, ONLY: FEMesh_
@@ -26,6 +30,7 @@ IMPLICIT NONE
 CHARACTER(*), PARAMETER :: h5Name = "InitiateFaceConnectivity_test_1.h5"
 TYPE(FEMesh_) :: obj
 TYPE(HDF5File_) :: meshfile
+TYPE(ElemData_), POINTER :: elem
 INTEGER(I4B) :: ii, jj, upper(5), lower(5)
 
 CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
@@ -57,6 +62,16 @@ CALL OK(COUNT([((upper(ii) .EQ. lower(jj), ii=1, 5), jj=1, 5)]) .EQ. 1, &
 ! Test 4: number of edges
 CALL obj%InitiateEdgeConnectivity()
 CALL OK(obj%GetTotalEdges() .EQ. 15_I4B, "total edges")
+
+! Test 5: third entry of the face orientation
+DO ii = 101, 102
+  elem => obj%GetElemDataPointer(globalElement=ii)
+  CALL OK(ALL(elem%faceOrient(3, [1, 5]) .EQ. 0), &
+          "faceOrient(3) of the triangle faces")
+  CALL OK(ALL(ABS(elem%faceOrient(3, 2:4)) .EQ. 1), &
+          "faceOrient(3) of the quadrangle faces")
+END DO
+NULLIFY (elem)
 
 CALL obj%DEALLOCATE()
 

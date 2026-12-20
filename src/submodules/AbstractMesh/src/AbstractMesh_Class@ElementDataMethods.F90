@@ -54,7 +54,15 @@ isok = ALLOCATED(obj%elementData)
 CALL AssertError1(isok, myName, "elementData not allocated.")
 #endif
 
-IF (obj%isElementToElementsInitiated) RETURN
+isok = obj%isElementToElementsInitiated
+IF (isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
 obj%isElementToElementsInitiated = .TRUE.
 
 SELECT CASE (obj%xidim)
@@ -89,7 +97,7 @@ CASE DEFAULT
 
 END SELECT
 
-CALL MarkInternalNodes(obj=obj)
+CALL MarkDomainBoundaryNodes(obj=obj)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -98,10 +106,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_InitiateElementToElements
 
 !----------------------------------------------------------------------------
-!                                                         MarkInternalNodes
+!                                                   MarkDomainBoundaryNodes
 !----------------------------------------------------------------------------
 
-SUBROUTINE MarkInternalNodes(obj)
+! Marks the nodes of the boundary facets as domain boundary nodes.
+
+SUBROUTINE MarkDomainBoundaryNodes(obj)
   CLASS(AbstractMesh_), INTENT(INOUT) :: obj
 
   INTEGER(I4B) :: ii, jj, tsize, tElements, kk, ll, iface
@@ -109,7 +119,7 @@ SUBROUTINE MarkInternalNodes(obj)
   INTEGER(I4B), ALLOCATABLE :: nptrs(:)
 
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "MarkInternalNodes()"
+  CHARACTER(*), PARAMETER :: myName = "MarkDomainBoundaryNodes()"
 #endif
 
 #ifdef DEBUG_VER
@@ -151,7 +161,7 @@ SUBROUTINE MarkInternalNodes(obj)
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-END SUBROUTINE MarkInternalNodes
+END SUBROUTINE MarkDomainBoundaryNodes
 
 !----------------------------------------------------------------------------
 !                                                             Include errors

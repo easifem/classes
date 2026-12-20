@@ -115,7 +115,7 @@ SUBROUTINE Help_GetFacetDataFromElemData(elementData, facetData, masks, faces)
   !! facet data, one entry per global facet number of the mesh
   LOGICAL(LGT), INTENT(INOUT) :: masks(:)
   !! `.TRUE.` for the facets that are already filled, same size as `facetData`
-  INTEGER(I4B), INTENT(IN), OPTIONAL :: faces(:)
+  INTEGER(I4B), INTENT(IN) :: faces(:)
   !! global facet numbers of the element, ordered by local facet number
 
   ! internal variables

@@ -33,7 +33,7 @@ USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "AbstractMesh_Class@NodeMethods.F90"
+CHARACTER(*), PARAMETER :: modName = "AbstractMesh_Class@NodeDataMethods.F90"
 #endif
 
 CONTAINS
