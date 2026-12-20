@@ -25,14 +25,10 @@
 ! It copies the node coordinates of a mesh into a vector field.
 
 MODULE FieldUtility
-USE GlobalData, ONLY: DFP, LGT, I4B
-USE VectorField_Class, ONLY: VectorField_
 USE AbstractMesh_Class, ONLY: AbstractMesh_
-USE ExceptionHandler_Class, ONLY: e
+USE VectorField_Class, ONLY: VectorField_
 
 IMPLICIT NONE
-
-CHARACTER(*), PARAMETER :: modName = "FieldUtility"
 
 PRIVATE
 PUBLIC :: VectorFieldSetNodeCoord
@@ -48,24 +44,30 @@ PUBLIC :: VectorFieldSetNodeCoord
 ! This routine copies the coordinates of each mesh node into the vector
 ! field `obj`.
 !
-! 1. It loops over the node numbers from the smallest to the largest
-!    node number of `mesh`.
-! 2. It skips numbers that are not nodes of `mesh`.
-! 3. It reads the coordinates of each node and stores them as the value
-!    of `obj` at that node.
+! The routine loops over the local node numbers of `mesh`. It reads the
+! coordinates of each node and stores them as the value of `obj` at that
+! node. So the global node numbers of the mesh can start at any number
+! and can have gaps.
 !
 ! Let `n` be the number of coordinates the mesh gives per node. Let
 ! `nsd` be the number of space components of `obj`. The routine stores
-! `MIN(n, nsd)` components at each node. It ignores extra coordinates.
+! `MIN(n, nsd)` coordinates at each node. It ignores extra coordinates,
+! and it sets the extra components of `obj` to zero.
 !
 ! @note
-! Initiate `obj` before the call. `nsd` must not be larger than `n`:
-! the Set method of [[VectorField_]] expects `nsd` values per node.
+! Initiate `obj` on the same mesh before the call.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: Global node numbers no longer have to be `1` to the
+!     number of nodes, see easifem/classes#1313.
+!   - 2026-12-20: Extra components of `obj` are set to zero, see
+!     easifem/classes#1314.
 !
 ! Examples
 !
 ! - [test 1](|classes|FieldUtility/examples/VectorFieldSetNodeCoord_test_1.F90)
+! - [test 2](|classes|FieldUtility/examples/VectorFieldSetNodeCoord_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE VectorFieldSetNodeCoord(obj, mesh)
