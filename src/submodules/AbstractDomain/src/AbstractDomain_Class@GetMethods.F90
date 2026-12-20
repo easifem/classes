@@ -19,6 +19,7 @@
 ! summary: This submodule contains methods for domain object
 
 SUBMODULE(AbstractDomain_Class) GetMethods
+USE InputUtility, ONLY: Input
 USE ReallocateUtility, ONLY: Reallocate
 USE BaseType, ONLY: math => TypeMathOpt
 USE ElemData_Class, ONLY: Elemdata_meshID
@@ -569,13 +570,15 @@ MODULE PROCEDURE obj_GetTotalEntities
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetTotalEntities()"
 #endif
+  INTEGER(I4B) :: dim0
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  ans = obj%tEntities(DIM)
+  dim0 = Input(option=dim, DEFAULT=obj%nsd)
+  ans = obj%tEntities(dim0)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

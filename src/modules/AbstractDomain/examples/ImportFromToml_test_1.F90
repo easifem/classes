@@ -42,5 +42,14 @@ BLOCK
           .EQ. 2_I4B, "totalMedium of the curve mesh")
 END BLOCK
 
+! Test 3: import again into the same domain, and print the table
+BLOCK
+  CALL obj%ImportFromToml(tomlName="domain", &
+                          filename="ImportFromToml_test_1.toml", &
+                          printToml=math%yes)
+  CALL OK(obj%IsInitiated(), "import again: IsInitiated")
+  CALL OK(obj%GetTotalNodes() .EQ. 9_I4B, "import again: GetTotalNodes")
+END BLOCK
+
 CALL obj%DEALLOCATE()
 END PROGRAM main

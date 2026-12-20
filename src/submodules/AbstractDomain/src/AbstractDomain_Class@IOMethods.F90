@@ -40,6 +40,7 @@ MODULE PROCEDURE obj_Display
                           '[START] ')
 #endif
 
+  CALL Display(msg, unitno=unitno)
   CALL Display(obj%isInit, "AbstractDomain_::obj Initiated: ", unitno=unitno)
   IF (.NOT. obj%isInit) THEN
 #ifdef DEBUG_VER
@@ -92,6 +93,7 @@ MODULE PROCEDURE obj_DisplayDomainInfo
                           '[START] ')
 #endif
 
+  CALL Display(msg, unitno=unitno)
   CALL Display(obj%isInit, "AbstractDomain_::obj Initiated: ", unitno=unitno)
   IF (.NOT. obj%isInit) THEN
 #ifdef DEBUG_VER
