@@ -22,12 +22,14 @@
 MODULE DomainConnectivity_Class
 USE AbstractDomain_Class, ONLY: AbstractDomain_
 USE AbstractMesh_Class, ONLY: AbstractMesh_
-USE BaseType
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, LGT
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 PRIVATE
 
+! types of relation between two domains, not used yet, see issue #90
 INTEGER(I4B), PUBLIC, PARAMETER :: pType = 1
 INTEGER(I4B), PUBLIC, PARAMETER :: hType = 2
 INTEGER(I4B), PUBLIC, PARAMETER :: rType = 3
@@ -56,17 +58,6 @@ TYPE :: FacetConnectivity_
 END TYPE FacetConnectivity_
 
 !----------------------------------------------------------------------------
-!                                                      ElementConnectivity_
-!----------------------------------------------------------------------------
-
-TYPE :: ElementConnectivity_
-  INTEGER(I4B) :: masterGlobalElemNum = 0
-  INTEGER(I4B) :: masterLocalFacetID = 0
-  INTEGER(I4B) :: slaveGlobalElemNum = 0
-  INTEGER(I4B) :: slaveLocalFacetID = 0
-END TYPE ElementConnectivity_
-
-!----------------------------------------------------------------------------
 !                                                       DomainConnectivity_
 !----------------------------------------------------------------------------
 
@@ -89,25 +80,18 @@ END TYPE ElementConnectivity_
 ! A facet element lies between two cells. The master cell and the slave
 ! cell are those two cells.
 !
-! @note
-! The `initiateCellToCellData` methods have no active code.
-! They do not fill `cellToCell` yet.
-! @endnote
-!
 ! Use `Deallocate` to release the data.
 !
 ! See also: [[dc_Deallocate]]
 
 TYPE :: DomainConnectivity_
   PRIVATE
-  LOGICAL(LGT), PUBLIC :: isInitiated = .FALSE.
-  !! Reserved flag, `.FALSE.` by default. No method sets it to `.TRUE.`.
   LOGICAL(LGT), PUBLIC :: isFacetToCell = .FALSE.
   !! `.TRUE.` once `initiateFacetToCellData` has filled `facetToCell`
   LOGICAL(LGT), PUBLIC :: isNodeToNode = .FALSE.
   !! `.TRUE.` once `initiateNodeToNodeData` has filled `nodeToNode`
   LOGICAL(LGT), PUBLIC :: isCellToCell = .FALSE.
-  !! `.FALSE.` by default. No method sets it to `.TRUE.` yet.
+  !! `.TRUE.` once `initiateCellToCellData` has filled `cellToCell`
   INTEGER(I4B), ALLOCATABLE :: nodeToNode(:)
   !! Node to node connectivity.
   !! Its size is the largest node number in domain 1 or mesh 1.
@@ -117,17 +101,15 @@ TYPE :: DomainConnectivity_
   !! Cell to cell connectivity.
   !! `cellToCell(ielem)` is the global cell number in domain 2
   !! that matches the global cell number `ielem` in domain 1.
+  !! It is zero if no cell matches.
   INTEGER(I4B), ALLOCATABLE :: cellToCellExtraData(:, :)
   !! Extra data for `cellToCell`, with two rows.
   !! Row 1 is the dimension of the mesh that holds the matching cell.
-  !! Row 2 is the entity number of that mesh.
+  !! Row 2 is the entity number (mesh id) of the matching cell.
   !! Column `iel1` belongs to the cell `iel1` in domain 1.
   !! The matching cell in domain 2 is `cellToCell(iel1)`.
-  !! Pass both rows to `getMeshPointer` of domain 2 to get that mesh.
   TYPE(FacetConnectivity_), ALLOCATABLE :: facetToCell(:)
   !! Facet to cell data, one entry for each facet element
-  TYPE(ElementConnectivity_), ALLOCATABLE :: elemToElem(:)
-  !! Element to element data. No method fills it.
 CONTAINS
   PRIVATE
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => dc_Deallocate
@@ -164,8 +146,8 @@ CONTAINS
   !! Returns a pointer to `cellToCell`
   PROCEDURE, PUBLIC, PASS(obj) :: getDimEntityNum => &
     dc_getDimEntityNum
-  !! Returns the dimension and entity number of a mesh in domain 2.
-  !! The mesh holds the cell that matches a cell of domain 1.
+  !! Returns the dimension and entity number of the cell of domain 2
+  !! that matches a cell of domain 1.
   !
   ! @FacetMethods
   !
@@ -281,11 +263,14 @@ END TYPE DomainConnectivityPointer_
 ! summary: Deallocates the data stored in [[DomainConnectivity_]]
 !
 ! This subroutine frees `facetToCell`, `nodeToNode`, `cellToCell` and
-! `elemToElem`.
-! It also sets `isInitiated`, `isFacetToCell`, `isNodeToNode` and
-! `isCellToCell` to `.FALSE.`.
+! `cellToCellExtraData`.
+! It also sets `isFacetToCell`, `isNodeToNode` and `isCellToCell` to
+! `.FALSE.`.
 !
 ! You can initiate the object again after calling it.
+!
+! Changes:
+!   - 2026-12-20: The routine also frees `cellToCellExtraData`.
 !
 ! Examples
 !
@@ -422,16 +407,25 @@ END INTERFACE
 ! Then `obj%nodeToNode(i)` holds the global node number in `domain2`
 ! of the node that matches the node `i` of `domain1`.
 ! The value is zero when no node matches.
+! Only the nodes of the two meshes are used. The other nodes of the
+! domains have no match.
 !
-! The subroutine raises an error if a domain is not initiated.
-! It also raises an error if the bounding boxes of the two meshes do
-! not overlap.
+! In a debug build, the subroutine raises an error if a domain is not
+! initiated, or if the bounding boxes of the two meshes do not overlap.
 ! It raises a warning if `obj%nodeToNode` is already initiated.
 !
 ! @note
 ! The size of `obj%nodeToNode` is the largest node number of the mesh
 ! in `domain1`. The lower bound is 1.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine uses only the nodes of the two meshes.
+!     Before, it used all nodes of the domains in the overlap of the
+!     bounding boxes, and it wrote past the end of `nodeToNode` for a
+!     mesh of lower dimension.
+!   - 2026-12-20: The routine raises errors and warnings only in a debug
+!     build. Without an overlap, `nodeToNode` is zero.
 !
 ! Examples
 !
@@ -475,15 +469,19 @@ END INTERFACE
 ! The value is zero when no node matches.
 ! If both domains share the same coordinates, each node maps to itself.
 !
-! The subroutine raises an error if a domain is not initiated.
-! It also raises an error if the bounding boxes of the two domains do
-! not overlap.
+! In a debug build, the subroutine raises an error if a domain is not
+! initiated, or if the bounding boxes of the two domains do not overlap.
 ! It raises a warning if `obj%nodeToNode` is already initiated.
 !
 ! @note
 ! The size of `obj%nodeToNode` is the largest node number of `domain1`.
 ! The lower bound is 1.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine does not print progress messages. It raises
+!     errors and warnings only in a debug build. Without an overlap,
+!     `nodeToNode` is zero.
 !
 ! Examples
 !
@@ -515,6 +513,7 @@ END INTERFACE
 !
 ! This function returns a pointer to `obj%nodeToNode`.
 ! The pointer is not a copy, so do not change the values through it.
+! The pointer is not associated if `nodeToNode` is not initiated.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - pointer to `obj%nodeToNode`
@@ -542,23 +541,35 @@ END INTERFACE
 ! date: 2021-11-10
 ! summary: Generate cell to cell connectivity between two meshes
 !
-! This subroutine is meant to initiate `obj%cellToCell` for the mesh of
-! dimension `dim1` in `domain1` and the mesh of dimension `dim2` in
-! `domain2`.
+! This subroutine initiates `obj%cellToCell` for the mesh of dimension
+! `dim1` in `domain1` and the mesh of dimension `dim2` in `domain2`.
 ! The mesh of a dimension holds all entities of that dimension.
 !
-! @warning
-! This routine is not implemented yet. It does not change `obj`.
-! In a debug build it raises an error.
-! @endwarning
+! Two cells match when they have the same topology and the same vertices.
+! The order of the two cells can be different, for example `Triangle3`
+! and `Triangle6`.
+! `obj%cellToCell(iel)` is then the global element number in `domain2` of
+! the cell that matches the cell `iel` of `domain1`. It is zero if no cell
+! matches.
 !
-! The intended rules are as follows.
+! The routine also stores `dim2` and the entity number of the matching
+! cell. Use `GetDimEntityNum` to get them.
 !
-! - Cells of both meshes have the same topology. A triangle mesh
-!   pairs with a triangle mesh.
-! - Both meshes have the same dimension of elements. A surface mesh
-!   pairs with a surface mesh.
-! - `obj%nodeToNode` is initiated before the call.
+! The map of the nodes, `obj%nodeToNode`, gives the matching vertices. If
+! it is not initiated, the routine calls `InitiateNodeToNodeData` with the
+! same arguments.
+!
+! @note
+! The size of `obj%cellToCell` is the largest element number of the mesh
+! in `domain1`. The lower bound is 1.
+! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented. Before, it did nothing.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/InitiateCellToCellData_test_1.F90)
 !
 ! See also: [[dc_InitiateCellToCellData2]]
 
@@ -567,7 +578,7 @@ INTERFACE
                                                dim1, dim2)
     CLASS(DomainConnectivity_), INTENT(INOUT) :: obj
     !! Domain connectivity object.
-    !! Its `cellToCell` is meant to be initiated.
+    !! Its `cellToCell` is initiated.
     CLASS(AbstractDomain_), INTENT(IN) :: domain1
     !! Primary domain. The index `i` of `cellToCell(i)` is a global
     !! element number in `domain1`.
@@ -582,19 +593,20 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                        InitiateCellToCellData@NodeMethods
+!                                         InitiateCellToCellData@CellMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-11-10
 ! summary: Generate cell to cell connectivity between two domains
 !
-! This subroutine is meant to map each cell of `domain1` to a cell of
-! `domain2` and store the map in `obj%cellToCell`.
-! Two domains of the same region with different element orders are
-! allowed, for example a domain of `Triangle3` and one of `Triangle6`.
+! This subroutine maps each cell of `domain1` to a cell of `domain2` and
+! stores the map in `obj%cellToCell`. A cell of dimension 1, 2 or 3 is
+! mapped to a cell of the same dimension. Point elements are skipped.
 !
-! The intended result is as follows.
+! Two cells match when they have the same topology and the same vertices.
+! The order of the two cells can be different, for example a domain of
+! `Triangle3` and one of `Triangle6` elements of the same region.
 !
 ! - `obj%cellToCell(iel)` is the global element number in `domain2`
 !   of the cell that matches the cell `iel` of `domain1`.
@@ -602,10 +614,15 @@ END INTERFACE
 ! - The size of `obj%cellToCell` is the largest element number of
 !   `domain1`. The lower bound is 1.
 !
-! @warning
-! This routine is not implemented yet. It does not change `obj`.
-! In a debug build it raises an error.
-! @endwarning
+! If `obj%nodeToNode` is not initiated, the routine calls
+! `InitiateNodeToNodeData` with the same arguments.
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented. Before, it did nothing.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/InitiateCellToCellData_test_1.F90)
 !
 ! See also: [[dc_InitiateCellToCellData1]]
 
@@ -613,7 +630,7 @@ INTERFACE
   MODULE SUBROUTINE dc_InitiateCellToCellData2(obj, domain1, domain2)
     CLASS(DomainConnectivity_), INTENT(INOUT) :: obj
     !! Domain connectivity object.
-    !! Its `cellToCell` is meant to be initiated.
+    !! Its `cellToCell` is initiated.
     CLASS(AbstractDomain_), INTENT(IN) :: domain1
     !! Primary domain. The index `i` of `cellToCell(i)` is a global
     !! element number in `domain1`.
@@ -638,12 +655,13 @@ END INTERFACE
 ! The pointer is not a copy. Changing it changes `obj`.
 !
 ! @note
-! Call `InitiateCellToCellData` first. Otherwise `cellToCell` is not
-! allocated and the pointer is not associated.
+! Call `InitiateCellToCellData` first. Otherwise the pointer is not
+! associated.
 ! @endnote
 !
-! Changes:
-!   - 2021-11-10: Initial version
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/InitiateCellToCellData_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION dc_getCellToCellPointer(obj) RESULT(ans)
@@ -660,32 +678,38 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-11-10
-! summary: Returns the dimension and entity number of the matching mesh
+! summary: Returns the dimension and entity number of the matching cell
 !
-! Takes an element of domain 1 and returns two integers. They locate the
-! mesh in domain 2 that holds the matching element.
+! Takes a cell of domain 1 and returns two integers for the matching cell
+! of domain 2.
 !
-! 1. `ans(1)` is the dimension of that mesh.
-! 2. `ans(2)` is the entity number of that mesh.
+! 1. `ans(1)` is the dimension of the cell.
+! 2. `ans(2)` is the entity number (mesh id) of the cell.
 !
-! Use both numbers to get the mesh from domain 2.
+! Both are zero if no cell matches.
 !
 ! @note
-! Call `InitiateCellToCellData` first. Otherwise the extra data is not
-! allocated.
+! Call `InitiateCellToCellData` first. In a debug build, the routine
+! raises an error if the data is not there or if `globalElement` is out
+! of bounds.
 ! @endnote
 !
 ! Changes:
-!   - 2021-11-10: Initial version
+!   - 2026-12-20: The function checks its input in a debug build, so it is
+!     not pure anymore.
+!
+! Examples
+!
+! - [test 1](|classes|DomainConnectivity/examples/InitiateCellToCellData_test_1.F90)
 
 INTERFACE
-  MODULE PURE FUNCTION dc_getDimEntityNum(obj, globalElement) RESULT(ans)
+  MODULE FUNCTION dc_getDimEntityNum(obj, globalElement) RESULT(ans)
     CLASS(DomainConnectivity_), INTENT(IN) :: obj
     !! Domain connectivity data
     INTEGER(I4B), INTENT(IN) :: globalElement
     !! global element number in domain 1
     INTEGER(I4B) :: ans(2)
-    !! dimension and entity number of the mesh in domain 2
+    !! dimension and entity number of the cell in domain 2
   END FUNCTION dc_getDimEntityNum
 END INTERFACE
 
@@ -704,17 +728,28 @@ END INTERFACE
 ! 1. If `isMaster` is true, the routine stores the cell as the master cell.
 ! 2. If `isMaster` is false, the routine stores the cell as the slave cell.
 !
+! Call the routine once with the mesh of the master cells and once with the
+! mesh of the slave cells to fill both sides. Use the same `facetMesh` in
+! both calls. A call changes only the data of its side.
+!
 ! If `cellMesh` has no node-to-elements data, the routine builds it.
-! If `obj%isFacetToCell` is true, the routine does nothing.
 !
 ! @note
 ! `facetMesh` must be a boundary of `cellMesh`. Do not use this routine
 ! for an internal boundary. Use [[dc_InitiateFacetToCellData3]] instead.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-20: The second call fills the other side. Before, it did
+!     nothing.
+!   - 2026-12-20: The facet elements of `cellMesh` are not needed anymore.
+!     The local facet comes from `FindFace` of the mesh.
+!
 ! Examples
 !
 ! - [test 1](|classes|DomainConnectivity/examples/InitiateFacetToCellData_test_1.F90)
+! - [test 5](|classes|DomainConnectivity/examples/InitiateFacetToCellData_test_5.F90)
+!   master and slave cells with two calls
 !
 ! See also: [[dc_InitiateFacetToCellData2]]
 
@@ -757,6 +792,10 @@ END INTERFACE
 ! spatial dimension of `masterDomain`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-20: The facet elements of the cell mesh are not needed
+!     anymore. The local facet comes from `FindFace` of the mesh.
+!
 ! Examples
 !
 ! - [test 2](|classes|DomainConnectivity/examples/InitiateFacetToCellData_test_2.F90)
@@ -794,13 +833,21 @@ END INTERFACE
 ! If `obj%isFacetToCell` is true, the routine does nothing.
 !
 ! @note
-! The routine raises an error if a facet has no cell in `cellMesh`.
-! It also raises an error if a facet has more than two cells.
+! In a debug build, the routine raises an error if a facet has its nodes
+! in `cellMesh` but no cell, or if a facet has more than two cells.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine sets `isFacetToCell`, so that a second call
+!     does nothing. Before, it stopped with a runtime error.
+!   - 2026-12-20: The facet elements of the cell mesh are not needed
+!     anymore. The local facet comes from `FindFace` of the mesh.
 !
 ! Examples
 !
 ! - [test 3](|classes|DomainConnectivity/examples/InitiateFacetToCellData_test_3.F90)
+! - [test 5](|classes|DomainConnectivity/examples/InitiateFacetToCellData_test_5.F90)
+!   second call
 !
 ! See also: [[dc_InitiateFacetToCellData1]]
 
@@ -838,13 +885,22 @@ END INTERFACE
 !
 ! @note
 ! The dimension of `facetMesh` must be less than the spatial dimension
-! of `cellDomain`. A facet with no cell gives a warning.
-! A facet with more than two cells gives an error.
+! of `cellDomain`. In a debug build, a facet that has its nodes in the
+! cell mesh but no cell gives a warning. A facet with more than two cells
+! gives an error.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine sets `isFacetToCell`, so that a second call
+!     does nothing. Before, it stopped with a runtime error.
+!   - 2026-12-20: The facet elements of the cell mesh are not needed
+!     anymore. The local facet comes from `FindFace` of the mesh.
 !
 ! Examples
 !
 ! - [test 4](|classes|DomainConnectivity/examples/InitiateFacetToCellData_test_4.F90)
+! - [test 5](|classes|DomainConnectivity/examples/InitiateFacetToCellData_test_5.F90)
+!   second call, elements of order 2, point facets
 !
 ! See also: [[dc_InitiateFacetToCellData3]]
 
