@@ -301,17 +301,44 @@ END INTERFACE PorousMaterialReallocate
 
 !> authors: Vikas Sharma, Ph. D.
 ! date: 27 Aug 2021
-! summary: This routine initiates the instance from hdf5 file
+! summary: Import the porous material from an HDF5 file
 !
-!# Introduction
-! This routine also deallocates the data associated
-! summary: This routine initiates the instance from hdf5 file
+! Reads a porous material that [[PorousMaterial_:Export]] wrote under
+! `group`.
+!
+! 1. It frees the stress-strain model and the capillary model of `obj`.
+! 2. It reads the data of `AbstractMaterial_` with
+!    [[AbstractMaterialImport]]: the name and the properties.
+! 3. If `group/stressStrainModel` exists, it creates the model named by
+!    `group/stressStrainModel/name` with `PoroMechanicsModelFactory`
+!    and calls its `Import` with `group/stressStrainModel`. Otherwise
+!    the stress-strain model stays null.
+!
+! @note
+! The models are not restored yet (#1292, #1293).
+!
+! - The capillary model is not read; it stays null.
+! - No stress-strain model writes `group/stressStrainModel` today:
+!   `LinearPoroElasticModel_` has no HDF5 methods, see
+!   [[PorousMaterial_:Export]]. So the stress-strain model stays null
+!   after an `Export` and `Import`.
+! @endnote
+!
+! @note
+! Call `DEALLOCATE` on an initiated `obj` first.
+! Debug builds check this in [[AbstractMaterialImport]].
+! @endnote
+!
+! See also: [[PorousMaterial_:Export]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group)
     CLASS(PorousMaterial_), INTENT(INOUT) :: obj
+    !! porous material
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with read access
     CHARACTER(*), INTENT(IN) :: group
+    !! group that holds the material
   END SUBROUTINE obj_Import
 END INTERFACE
 
@@ -321,13 +348,40 @@ END INTERFACE
 
 !> authors: Vikas Sharma, Ph. D.
 ! date: 27 Aug 2021
-! summary: This routine exports the information to external hdf5 file
+! summary: Export the porous material to an HDF5 file
+!
+! Writes the porous material under `group`.
+!
+! 1. It writes the data of `AbstractMaterial_` with
+!    [[AbstractMaterialExport]]: `group/name` and the properties.
+! 2. If the stress-strain model is associated, it calls its `Export`
+!    with `group/stressStrainModel`.
+!
+! @note
+! The models are not written yet (#1292, #1293).
+!
+! - The capillary model is not written.
+! - `LinearPoroElasticModel_`, the only stress-strain model of a porous
+!   material, has no HDF5 methods. Its `Export` is the one of
+!   `AbstractMaterialModel_`: it raises an error in a debug build and
+!   writes nothing in a release build.
+! @endnote
+!
+! @note
+! `obj` must be initiated, and `hdf5` open with write access.
+! Debug builds check this in [[AbstractMaterialExport]].
+! @endnote
+!
+! See also: [[PorousMaterial_:Import]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(PorousMaterial_), INTENT(IN) :: obj
+    !! porous material
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with write access
     CHARACTER(*), INTENT(IN) :: group
+    !! group in which the material is written
   END SUBROUTINE obj_Export
 END INTERFACE
 
