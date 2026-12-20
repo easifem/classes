@@ -7,6 +7,10 @@
 ! and then deallocates the array. Calling it on an array that is not
 ! allocated does nothing. The generic name DEALLOCATE calls it too.
 !
+! Each mesh is deallocated once, by its finalizer. The test counts the
+! information messages of a debug build to check it. A release build
+! raises no messages, and the counts are zero.
+!
 ! The mesh very_small_quad4_mesh.h5 is the unit square with four
 ! Quadrangle4 elements and nine nodes.
 
@@ -69,6 +73,31 @@ PROGRAM main
 
     CALL DEALLOCATE(fptrs)
     CALL OK(.NOT. ALLOCATED(fptrs), "generic DEALLOCATE")
+  END BLOCK
+
+  ! Test 4: the data of a mesh is deallocated once
+  BLOCK
+    TYPE(FEMeshPointer_), ALLOCATABLE :: fptrs(:)
+    INTEGER(I4B) :: start, tmesh, tptrs
+    LOGICAL :: isok
+
+    ALLOCATE (fptrs(2))
+    fptrs(1)%ptr => FEMesh_Pointer()
+    fptrs(2)%ptr => FEMesh_Pointer()
+    CALL fptrs(1)%ptr%Initiate(hdf5=meshfile, DIM=2)
+    CALL fptrs(2)%ptr%Initiate(hdf5=meshfile, DIM=2)
+
+    ! messages for one mesh
+    start = e%GetCounter(EXCEPTION_INFORMATION)
+    DEALLOCATE (fptrs(1)%ptr)
+    tmesh = e%GetCounter(EXCEPTION_INFORMATION) - start
+
+    ! the routine itself raises [START] and [END]
+    start = e%GetCounter(EXCEPTION_INFORMATION)
+    CALL FEMeshPointerDeallocate(fptrs)
+    tptrs = e%GetCounter(EXCEPTION_INFORMATION) - start
+    isok = tptrs .EQ. tmesh + 2_I4B .OR. tmesh .EQ. 0_I4B
+    CALL OK(isok, "mesh deallocated once")
   END BLOCK
 
   CALL meshfile%DEALLOCATE()
