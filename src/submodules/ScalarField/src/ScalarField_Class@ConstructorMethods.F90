@@ -136,6 +136,12 @@ isalloc = ALLOCATED(obj)
 
 IF (.NOT. isalloc) THEN
   ALLOCATE (obj(newsize))
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 END IF
 

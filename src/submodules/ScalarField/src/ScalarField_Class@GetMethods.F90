@@ -144,7 +144,7 @@ END PROCEDURE obj_Get4
 
 MODULE PROCEDURE obj_GetFEVariable
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetFEVarible()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetFEVariable()"
 #endif
 
 #ifdef DEBUG_VER
@@ -152,7 +152,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "./include/localNodeError.F90"
 
 CALL obj%Get(VALUE=VALUE, globalNode=globalNode, islocal=islocal)
 
