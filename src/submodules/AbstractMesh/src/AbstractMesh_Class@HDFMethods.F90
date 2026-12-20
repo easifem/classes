@@ -911,14 +911,14 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
 #endif
   INTEGER(I4B), ALLOCATABLE :: connectivity(:, :), elemNumber(:), &
                                temp_int_2d(:, :), temp_int_1d(:), &
-                               boundingEntity(:)
+                               boundingEntity(:), tBounds(:)
   INTEGER(I4B) :: ii, jj, kk, tElements(tEntities), &
                   nsd(tEntities), uid(tEntities), elemType(tEntities), &
                   nne(tEntities), aint, bint, maxBoundingEntities, &
                   xidim(tEntities)
   ! TYPE(CPUTime_) :: TypeCPUTime
   CHARACTER(:), ALLOCATABLE :: dsetname, prefix
-  REAL(DFP), DIMENSION(3, tEntities) :: xyz, min_xyz, max_xyz
+  REAL(DFP), DIMENSION(3, tEntities) :: min_xyz, max_xyz
   TYPE(CPUTime_) :: TypeCPUTime
   LOGICAL(LGT) :: isok
 
@@ -971,9 +971,12 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
     max_xyz(1, ii) = obj%maxX
     max_xyz(2, ii) = obj%maxY
     max_xyz(3, ii) = obj%maxZ
-    xyz(1, ii) = obj%x
-    xyz(2, ii) = obj%y
-    xyz(3, ii) = obj%z
+
+    ! the file gives no box for a point entity, only the point
+    IF (dim .EQ. 0) THEN
+      min_xyz(1:3, ii) = [obj%x, obj%y, obj%z]
+      max_xyz(1:3, ii) = min_xyz(1:3, ii)
+    END IF
 
     aint = GetElementIndex(elemType(ii))
     obj%tElements_topology_wise(aint) = obj%tElements_topology_wise(aint) &
@@ -1004,6 +1007,14 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
 
   CALL SetElemTopologies(obj)
 
+  ! the bounding box of all entities
+  obj%minX = MINVAL(min_xyz(1, :))
+  obj%minY = MINVAL(min_xyz(2, :))
+  obj%minZ = MINVAL(min_xyz(3, :))
+  obj%maxX = MAXVAL(max_xyz(1, :))
+  obj%maxY = MAXVAL(max_xyz(2, :))
+  obj%maxZ = MAXVAL(max_xyz(3, :))
+
   obj%maxNNE = MAXVAL(nne)
   obj%tElements = SUM(tElements)
 
@@ -1024,6 +1035,7 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
   END IF
 
   CALL Reallocate(boundingEntity, maxBoundingEntities)
+  CALL Reallocate(tBounds, maxBoundingEntities)
 
   aint = 0
   bint = 0
@@ -1038,24 +1050,15 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
 
     DO jj = 1, SIZE(obj%boundingEntity)
       kk = ABS(obj%boundingEntity(jj))
-      boundingEntity(kk) = boundingEntity(kk) + obj%boundingEntity(jj)
+      boundingEntity(kk) = obj%boundingEntity(jj)
+      tBounds(kk) = tBounds(kk) + 1
     END DO
   END DO
 
-  aint = 0
-  DO ii = 1, SIZE(boundingEntity)
-    IF (boundingEntity(ii) .NE. 0) aint = aint + 1
-  END DO
-
+  ! an entity used more than once lies inside the mesh, so it is left out
+  aint = COUNT(tBounds .EQ. 1)
   CALL Reallocate(obj%boundingEntity, aint)
-
-  aint = 0
-  DO ii = 1, SIZE(boundingEntity)
-    IF (boundingEntity(ii) .NE. 0) THEN
-      aint = aint + 1
-      obj%boundingEntity(aint) = boundingEntity(ii)
-    END IF
-  END DO
+  obj%boundingEntity(1:aint) = PACK(boundingEntity, tBounds .EQ. 1)
 
   obj%maxElemNum = MAXVAL(elemNumber)
   obj%minElemNum = MINVAL(elemNumber)
@@ -1119,6 +1122,7 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
   IF (ALLOCATED(temp_int_2d)) DEALLOCATE (temp_int_2d)
   IF (ALLOCATED(temp_int_1d)) DEALLOCATE (temp_int_1d)
   IF (ALLOCATED(boundingEntity)) DEALLOCATE (boundingEntity)
+  IF (ALLOCATED(tBounds)) DEALLOCATE (tBounds)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &

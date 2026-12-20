@@ -2482,11 +2482,15 @@ END SUBROUTINE Elemdata_FindFace
 ! that case `localEdgeNumber` stays 0.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-20: `onlyBoundaryElement` also accepts an element of type
+!     `DOMAIN_BOUNDARY_ELEMENT`. Before, the routine skipped it.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractMesh/examples/ElemData_FindFace_test_1.F90)
 !
-! See also: [[Elemdata_FindFace]]
+! See also: [[Elemdata_FindFace]], [[Elemdata_IsBoundaryElement]]
 
 SUBROUTINE Elemdata_FindEdge(obj, edgeCon, isEdge, localEdgeNumber, &
                              onlyBoundaryElement)
@@ -2510,7 +2514,7 @@ SUBROUTINE Elemdata_FindEdge(obj, edgeCon, isEdge, localEdgeNumber, &
   localEdgeNumber = 0
 
   IF (onlyBoundaryElement) THEN
-    isok = obj%elementType .EQ. BOUNDARY_ELEMENT
+    isok = Elemdata_IsBoundaryElement(obj=obj)
     IF (.NOT. isok) RETURN
   END IF
 

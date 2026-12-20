@@ -19,7 +19,6 @@ SUBMODULE(AbstractMesh_Class) FaceDataMethods
 USE BaseType, ONLY: TypeRefelemOpt
 USE BaseType, ONLY: math => TypeMathOpt
 USE FaceData_Class, ONLY: FaceData_
-USE FaceData_Class, ONLY: FaceData_Pointer
 USE FaceData_Class, ONLY: Initiate
 USE FaceDataBinaryTree_Class, ONLY: FaceDataBinaryTree_
 USE GlobalData, ONLY: INT8
@@ -206,7 +205,8 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
     tFaceNodes(TypeRefelemOpt%maxFaces), aint, faceOrient(3_I4B)
   LOGICAL(LGT) :: isok
   TYPE(FaceDataBinaryTree_) :: faceTree
-  TYPE(FaceData_) :: faceValue
+  TYPE(FaceData_), ALLOCATABLE, TARGET :: faceValues(:)
+  !! faces of the mesh, the tree only points to them
   TYPE(FaceData_), POINTER :: facePtr
 
 #ifdef DEBUG_VER
@@ -231,6 +231,9 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
   tElements = obj%GetTotalElements()
 
   CALL faceTree%Initiate()
+
+  ! every face of every element is a new face in the worst case
+  ALLOCATE (faceValues(tElements * TypeRefelemOpt%maxFaces))
 
   obj%isFaceConnectivityInitiated = .TRUE.
 
@@ -270,9 +273,10 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
                                         faceOrient=faceOrient)
       END IF
 
-      facePtr => FaceData_Pointer(sorted_face)
-
+      ! a face already in the tree leaves this entry free for the next one
       tsize1 = faceTree%SIZE()
+      facePtr => faceValues(tsize1 + 1)
+      CALL Initiate(facePtr, sorted_face)
       CALL faceTree%Insert(facePtr)
       tsize2 = faceTree%SIZE()
 
@@ -284,8 +288,7 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
         obj%elementData(iel)%ptr%globalFaces(iface) = tsize2
         facePtr%id = tsize2
       ELSE
-        CALL Initiate(faceValue, sorted_face)
-        facePtr => faceTree%GetValuePointer(faceValue)
+        facePtr => faceTree%GetValuePointer(facePtr)
         obj%elementData(iel)%ptr%globalFaces(iface) = facePtr%id
       END IF
 
@@ -295,6 +298,7 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
 
   CALL faceTree%DEALLOCATE()
   facePtr => NULL()
+  DEALLOCATE (faceValues)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

@@ -969,11 +969,14 @@ END INTERFACE
 !   - 2026-12-19: The coordinates follow `local_nptrs`. Before, the nodes
 !     got wrong coordinates if the file did not list them as 1, 2, 3, ...
 !     If `dim` is absent, the routine also counts the element topologies.
+!   - 2026-12-20: If several entities are read, the bounding box covers
+!     all of them. Before, it was the box of the last one.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractMesh/examples/Import_test_1.F90)
 ! - [test 2](|classes|AbstractMesh/examples/Import_test_2.F90)
+! - [test 3](|classes|AbstractMesh/examples/Import_test_3.F90)
 !
 ! See also: [[obj_Initiate]]
 
@@ -2193,8 +2196,20 @@ END INTERFACE
 ! The sign of a number gives the orientation.
 ! The result is empty if the mesh has no bounding entities.
 !
+! If the mesh has several entities, an entity that bounds two or more of
+! them lies inside the mesh. The result does not contain it.
+!
+! Changes:
+!   - 2026-12-20: A shared entity is left out for every sign. Before, two
+!     equal signs gave twice its number.
+!
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - bounding entity numbers
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/GetBoundingEntity_test_1.F90)
+! - [test 2](|classes|AbstractMesh/examples/Import_test_3.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetBoundingEntity(obj) RESULT(ans)
@@ -5838,6 +5853,14 @@ END INTERFACE
 ! The method does nothing if the edge connectivity already exists.
 ! Call `GetTotalEdges` to get the number of edges.
 !
+! Changes:
+!   - 2026-12-20: The routine frees its edge data. Before, it leaked one
+!     object for each edge of each element.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/InitiateFaceConnectivity_test_1.F90)
+!
 ! See also: [[obj_GetGlobalEdgeNumber]], [[obj_GetTotalEdges]],
 !   [[obj_isEdgeConnectivity]]
 
@@ -5865,6 +5888,8 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-19: Elements with triangle and quadrangle faces share their
 !     triangle faces. Before, such a face could get two numbers.
+!   - 2026-12-20: The routine frees its face data. Before, it leaked one
+!     object for each face of each volume element.
 !
 ! Examples
 !

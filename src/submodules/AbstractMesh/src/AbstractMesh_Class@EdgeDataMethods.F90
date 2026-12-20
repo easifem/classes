@@ -21,7 +21,6 @@ USE BaseType, ONLY: math => TypeMathOpt
 USE EdgeDataBinaryTree_Class, ONLY: EdgeDataBinaryTree_
 USE EdgeData_Class, ONLY: EdgeDataInitiate => Initiate
 USE EdgeData_Class, ONLY: EdgeData_
-USE EdgeData_Class, ONLY: EdgeData_Pointer
 USE GlobalData, ONLY: INT8
 USE ReallocateUtility, ONLY: Reallocate
 USE ReferenceElement_Method, ONLY: RefElemGetGeoParam
@@ -50,7 +49,8 @@ MODULE PROCEDURE obj_InitiateEdgeConnectivity
     tNodes, tsize1, tsize2, iedge
   LOGICAL(LGT) :: isok
   TYPE(EdgeDataBinaryTree_) :: edgeTree
-  TYPE(EdgeData_) :: edgeValue
+  TYPE(EdgeData_), ALLOCATABLE, TARGET :: edgeValues(:)
+  !! edges of the mesh, the tree only points to them
   TYPE(EdgeData_), POINTER :: edgePtr
 
 #ifdef DEBUG_VER
@@ -78,6 +78,9 @@ MODULE PROCEDURE obj_InitiateEdgeConnectivity
 
   CALL edgeTree%Initiate()
 
+  ! every edge of every element is a new edge in the worst case
+  ALLOCATE (edgeValues(tElements * TypeRefelemOpt%maxEdges))
+
   obj%isEdgeConnectivityInitiated = math%yes
 
   DO iel = 1, tElements
@@ -96,9 +99,10 @@ MODULE PROCEDURE obj_InitiateEdgeConnectivity
       edge = obj%elementData(iel)%ptr%globalNodes(localEdges(1:2, iedge))
       sorted_edge = SORT(edge)
 
-      edgePtr => EdgeData_Pointer(sorted_edge)
-
+      ! an edge already in the tree leaves this entry free for the next one
       tsize1 = edgeTree%SIZE()
+      edgePtr => edgeValues(tsize1 + 1)
+      CALL EdgeDataInitiate(edgePtr, sorted_edge)
       CALL edgeTree%Insert(edgePtr)
       tsize2 = edgeTree%SIZE()
 
@@ -114,8 +118,7 @@ MODULE PROCEDURE obj_InitiateEdgeConnectivity
         obj%elementData(iel)%ptr%globalEdges(iedge) = tsize2
         edgePtr%id = tsize2
       ELSE
-        CALL EdgeDataInitiate(edgeValue, sorted_edge)
-        edgePtr => edgeTree%GetValuePointer(edgeValue)
+        edgePtr => edgeTree%GetValuePointer(edgePtr)
         obj%elementData(iel)%ptr%globalEdges(iedge) = edgePtr%id
       END IF
 
@@ -124,7 +127,8 @@ MODULE PROCEDURE obj_InitiateEdgeConnectivity
   END DO
 
   CALL edgeTree%DEALLOCATE()
-  NULLIFY(edgePtr)
+  NULLIFY (edgePtr)
+  DEALLOCATE (edgeValues)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

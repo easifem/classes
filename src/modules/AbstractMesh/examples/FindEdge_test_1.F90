@@ -11,9 +11,6 @@
 ! Hexahedron8 elements, 35 = [1,9,10,3,5,11,12,7] and
 ! 36 = [9,2,4,10,11,6,8,12]. Both lie on the domain boundary. Edge
 ! [9,10] is local edge 4 of element 35.
-!
-! Expected to fail: Test 1, FindEdge with onlyBoundaryElement=.TRUE.
-! skips elements of type DOMAIN_BOUNDARY_ELEMENT.
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt
