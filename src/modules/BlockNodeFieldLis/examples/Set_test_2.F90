@@ -69,10 +69,10 @@ CALL u%Set(VALUE=n, scale=2.0_DFP, addContribution=math%yes)
 CALL u%Get(VALUE=found, tsize=tsize)
 CALL OK(ALL(ABS(found - 3.0_DFP * src) .LT. tol), "LIS <- native: add")
 
-! scale is not used when the values are copied
+! scale is also used when the values are set
 CALL u%Set(VALUE=n, scale=5.0_DFP)
 CALL u%Get(VALUE=found, tsize=tsize)
-CALL OK(ALL(ABS(found - src) .LT. tol), "LIS <- native: copy, no scale")
+CALL OK(ALL(ABS(found - 5.0_DFP * src) .LT. tol), "LIS <- native: scale")
 
 ! native <- LIS: copy, then add -1 * u
 CALL u%Set(VALUE=10.0_DFP * src)

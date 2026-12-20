@@ -1413,8 +1413,7 @@ END INTERFACE
 ! The source is local DOF `idof_value` of variable `ivar_value` of
 ! `VALUE`. The target is local DOF `idof` of variable `ivar` of `obj`.
 !
-! `VALUE` can be a scalar, vector, space-time scalar or space-time
-! vector field. Each can have the native or the LIS engine.
+! `VALUE` can be any node field, with the native or the LIS engine.
 !
 ! If `addContribution` is true, it adds `scale * VALUE` to the target.
 ! Otherwise it sets the target to `scale * VALUE`.
@@ -1423,11 +1422,12 @@ END INTERFACE
 ! `idof`, `VALUE`, `ivar_value` and `idof_value`.
 !
 ! @note
-! For a `ScalarField_`, `ivar_value` and `idof_value` are not used.
-! For a `ScalarFieldLis_`, the first DOF is used.
+! For a scalar field, `ivar_value` and `idof_value` are not used.
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-20: LIS values are copied for the nodes of one DOF. Before,
+!     the copy was twice too long, see easifem/classes#1303.
 !   - 2026-11-16: Added to the Set generic (issue #654).
 !
 ! Examples
