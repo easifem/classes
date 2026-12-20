@@ -314,7 +314,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 IF (ASSOCIATED(obj%kdtree)) THEN
+  ! Kdtree2_Destroy frees only the content of the tree
   CALL Kdtree2_Destroy(obj%kdtree)
+  DEALLOCATE (obj%kdtree)
   obj%kdtree => NULL()
 END IF
 

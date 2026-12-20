@@ -5,7 +5,8 @@
 ! FacetData_SetParam sets the data of a facet: its element type and its
 ! master and slave cells with their local facet numbers.
 ! FacetData_GetParam returns them. FacetData_Iselement checks the
-! element type of a facet; it is elemental.
+! element type of a facet; it is elemental. FacetData_Display_Filter
+! prints a facet only if it has the given element type.
 !
 ! The facet is the internal facet [5,9] of the mesh
 ! very_small_quad4_mesh.h5: local facet 2 of element 13 (master) and
@@ -18,6 +19,7 @@ PROGRAM main
   USE ExceptionHandler_Class, ONLY: e
   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
   USE FacetData_Class, ONLY: FacetData_
+  USE FacetData_Class, ONLY: FacetData_Display_Filter
   USE FacetData_Class, ONLY: FacetData_GetParam
   USE FacetData_Class, ONLY: FacetData_Iselement
   USE FacetData_Class, ONLY: FacetData_SetParam
@@ -76,5 +78,48 @@ PROGRAM main
     CALL OK(ALL(ans .EQV. [.FALSE., .TRUE., .FALSE.]), &
             "Iselement: elemental")
   END BLOCK
+
+  ! Test 4: print the facet only if it has the element type of the filter
+  BLOCK
+    CALL OK(CountLines(objs(1), DOMAIN_BOUNDARY_ELEMENT) .EQ. 0, &
+            "Display_Filter: another type")
+    CALL OK(CountLines(objs(1), INTERNAL_ELEMENT) .GT. 0, &
+            "Display_Filter: internal")
+    CALL OK(CountLines(objs(2), DOMAIN_BOUNDARY_ELEMENT) .GT. 0, &
+            "Display_Filter: domain boundary")
+  END BLOCK
+
+CONTAINS
+
+!----------------------------------------------------------------------------
+!                                                                CountLines
+!----------------------------------------------------------------------------
+
+! Number of lines that FacetData_Display_Filter prints
+
+FUNCTION CountLines(facet, filter) RESULT(ans)
+  TYPE(FacetData_), INTENT(IN) :: facet
+  !! facet to print
+  INTEGER(I4B), INTENT(IN) :: filter
+  !! element type
+  INTEGER(I4B) :: ans
+  !! number of lines
+
+  INTEGER(I4B) :: unitno
+  INTEGER :: ierr
+  CHARACTER(256) :: errmsg
+
+  OPEN (NEWUNIT=unitno, STATUS="scratch", ACTION="readwrite")
+  CALL FacetData_Display_Filter(obj=facet, filter=filter, msg="facet", &
+                                unitno=unitno)
+  REWIND (unitno)
+  ans = 0
+  readloop: DO
+    READ (unitno, *, IOSTAT=ierr, IOMSG=errmsg)
+    IF (ierr .NE. 0) EXIT readloop
+    ans = ans + 1
+  END DO readloop
+  CLOSE (unitno)
+END FUNCTION CountLines
 
 END PROGRAM main

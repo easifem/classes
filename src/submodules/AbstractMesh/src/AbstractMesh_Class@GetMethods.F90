@@ -84,7 +84,7 @@ INTEGER(I4B), PARAMETER :: MaxNodesInElement = TypeMeshOpt%maxNNE
 INTEGER(I4B), PARAMETER :: MAX_VTK_NODES = 1331
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "AbstractMesh_Classs@GetMethods.F90"
+CHARACTER(*), PARAMETER :: modName = "AbstractMesh_Class@GetMethods.F90"
 #endif
 
 CONTAINS
@@ -392,6 +392,7 @@ MODULE PROCEDURE obj_GetElemNum1
 #endif
 
   INTEGER(I4B) :: tsize
+  INTEGER(I4B), ALLOCATABLE :: tempAns(:)
   LOGICAL(LGT) :: islocal0
 
 #ifdef DEBUG_VER
@@ -400,11 +401,15 @@ MODULE PROCEDURE obj_GetElemNum1
 #endif
 
   tsize = obj%GetTotalElements()
-  ALLOCATE(ans(tsize))
+  ALLOCATE(tempAns(tsize))
   islocal0 = math%no
   IF (PRESENT(islocal)) islocal0 = islocal
 
-  CALL obj%GetElemNum_(ans=ans, tsize=tsize, islocal=islocal0)
+  CALL obj%GetElemNum_(ans=tempAns, tsize=tsize, islocal=islocal0)
+
+  ! tempAns has room for the inactive elements too, ans has only the active
+  ALLOCATE(ans(tsize))
+  ans(1:tsize) = tempAns(1:tsize)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -451,24 +456,28 @@ MODULE PROCEDURE obj_GetElemNum1_
   CHARACTER(*), PARAMETER :: myName = "obj_GetElemNum1_()"
 #endif
 
-  INTEGER(I4B) :: ii
+  INTEGER(I4B) :: ii, tElements
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  tsize = obj%GetTotalElements()
-  IF (islocal) THEN
-    DO ii = 1, tsize
-      ans(ii) = Elemdata_localElemNum(obj%elementData(ii)%ptr)
-    END DO
+  tElements = obj%GetTotalElements()
+  tsize = 0
 
-  ELSE
-    DO ii = 1, tsize
-      ans(ii) = Elemdata_globalElemNum(obj%elementData(ii)%ptr)
-    END DO
-  END IF
+  elemloop: DO ii = 1, tElements
+    isok = obj%IsElementActive(globalElement=ii, islocal=math%yes)
+    IF (.NOT. isok) CYCLE elemloop
+
+    tsize = tsize + 1
+    IF (islocal) THEN
+      ans(tsize) = Elemdata_localElemNum(obj%elementData(ii)%ptr)
+    ELSE
+      ans(tsize) = Elemdata_globalElemNum(obj%elementData(ii)%ptr)
+    END IF
+  END DO elemloop
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -2347,7 +2356,7 @@ END PROCEDURE obj_GetglobalElemNumber1
 MODULE PROCEDURE obj_GetglobalElemNumber2
 
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_GetglobalNodeNumber2()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetglobalElemNumber2()"
   LOGICAL(LGT) :: problem
 #endif
 
@@ -4500,7 +4509,7 @@ MODULE PROCEDURE obj_GetVtkUnstructuredGridData
   CHARACTER(*), PARAMETER :: myName = "obj_GetVtkUnstructuredGridData()"
   LOGICAL(LGT) :: isok
 #endif
-  INTEGER(I4B), ALLOCATABLE :: cellcon(:), vtkindx(:)
+  INTEGER(I4B), ALLOCATABLE :: cellcon(:), localcon(:), vtkindx(:)
   INTEGER(I4B) :: ii, jj, nrow, ncol, maxnne, nne, tsize, icell, &
     elemtype, nPoints, nCells
   INTEGER(INT8) :: vtktype
@@ -4522,6 +4531,7 @@ MODULE PROCEDURE obj_GetVtkUnstructuredGridData
 
   maxnne = obj%GetMaxNNE()
   CALL Reallocate(cellcon, maxnne)
+  CALL Reallocate(localcon, maxnne)
   CALL Reallocate(vtkindx, MAX(maxnne, MAX_VTK_NODES))
   CALL Reallocate(connectivity, maxnne * nCells)
   CALL Reallocate(offsets, nCells + 1)
@@ -4553,10 +4563,10 @@ MODULE PROCEDURE obj_GetVtkUnstructuredGridData
     CALL obj%GetConnectivity_(globalElement=ii, islocal=math%yes, &
                               ans=cellcon, tsize=jj)
     CALL obj%GetLocalNodeNumber_(globalNode=cellcon(1:jj), &
-                                 ans=cellcon(1:jj), islocal=math%no)
+                                 ans=localcon(1:jj), islocal=math%no)
 
     DO jj = 1, nne
-      connectivity(tsize + jj) = cellcon(vtkindx(jj)) - 1
+      connectivity(tsize + jj) = localcon(vtkindx(jj)) - 1
     END DO
 
     tsize = tsize + nne
@@ -4569,7 +4579,7 @@ MODULE PROCEDURE obj_GetVtkUnstructuredGridData
   offsets = offsets(1:icell + 1)
   types = types(1:icell)
 
-  DEALLOCATE(cellcon, vtkindx)
+  DEALLOCATE(cellcon, localcon, vtkindx)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

@@ -905,8 +905,15 @@ END INTERFACE
 ! Frees the kdtree of the mesh and the stored search results.
 ! The routine does nothing if there is no kdtree.
 !
-! [[obj_Deallocate]] does not call this routine. Call it yourself before
-! you read another mesh into the same object.
+! [[obj_Deallocate]] calls this routine.
+!
+! Changes:
+!   - 2026-12-20: The routine frees the tree object. Before, it freed only
+!     the content of the tree.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/Deallocate_test_1.F90)
 !
 ! See also: [[obj_InitiateKdtree]], [[obj_GetNearestNode1]]
 
@@ -1158,11 +1165,11 @@ END INTERFACE
 ! [[obj_WriteData_vtk_r1]], [[obj_WriteData_vtk_r2]] and
 ! [[obj_WriteData_vtk_r3]].
 !
-! @note
-! Give `filename`. The routine does not check that it is present.
-! @endnote
-!
 ! The file has only the active elements, see [[obj_ExportToVTK]].
+!
+! Changes:
+!   - 2026-12-20: `filename` is not optional. Before, the routine used it
+!     without a check.
 !
 ! Examples
 !
@@ -1176,7 +1183,7 @@ INTERFACE
   MODULE SUBROUTINE obj_WriteData_vtk(obj, filename)
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
-    CHARACTER(*), INTENT(IN), OPTIONAL :: filename
+    CHARACTER(*), INTENT(IN) :: filename
     !! name of the VTK file
   END SUBROUTINE obj_WriteData_vtk
 END INTERFACE
@@ -1194,7 +1201,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-20: The file has only the active elements. The routine
-!     deallocates its VTK file object.
+!     deallocates its VTK file object. `filename` is not optional.
 !
 ! Examples
 !
@@ -1207,7 +1214,7 @@ INTERFACE
   MODULE SUBROUTINE obj_WriteData_vtk_r1(obj, filename, DATA, dataName)
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
-    CHARACTER(*), INTENT(IN), OPTIONAL :: filename
+    CHARACTER(*), INTENT(IN) :: filename
     !! name of the VTK file
     REAL(DFP), INTENT(IN) :: DATA(:)
     !! nodal data, `SIZE(DATA)` is the number of nodes
@@ -1233,7 +1240,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-20: The file has only the active elements. The routine
-!     deallocates its VTK file object.
+!     deallocates its VTK file object. `filename` is not optional.
 !
 ! Examples
 !
@@ -1247,7 +1254,7 @@ INTERFACE
                                          isSingleData)
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
-    CHARACTER(*), INTENT(IN), OPTIONAL :: filename
+    CHARACTER(*), INTENT(IN) :: filename
     !! name of the VTK file
     REAL(DFP), INTENT(IN) :: DATA(:, :)
     !! nodal data, rows are data (or components), columns are nodes
@@ -1277,7 +1284,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-20: The file has only the active elements. The routine
-!     deallocates its VTK file object.
+!     deallocates its VTK file object. `filename` is not optional.
 !
 ! Examples
 !
@@ -1290,7 +1297,7 @@ INTERFACE
   MODULE SUBROUTINE obj_WriteData_vtk_r3(obj, filename, DATA, dataNames)
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
-    CHARACTER(*), INTENT(IN), OPTIONAL :: filename
+    CHARACTER(*), INTENT(IN) :: filename
     !! name of the VTK file
     REAL(DFP), INTENT(IN) :: DATA(:, :, :)
     !! nodal data, `DATA(i, :, :)` is data `i` with `SIZE(DATA, 2)`
@@ -1412,6 +1419,10 @@ END INTERFACE
 ! The routine first reports whether the facet data exists. If it does
 ! not, it prints nothing else. Call [[obj_InitiateFacetElements]] first.
 !
+! Changes:
+!   - 2026-12-20: The routine prints only the internal facets. Before, it
+!     printed every facet.
+!
 ! See also: [[obj_Display]]
 
 INTERFACE
@@ -1465,6 +1476,10 @@ END INTERFACE
 !
 ! The routine first reports whether the facet data exists. If it does
 ! not, it prints nothing else. Call [[obj_InitiateFacetElements]] first.
+!
+! Changes:
+!   - 2026-12-20: The routine prints only the boundary facets. Before, it
+!     printed every facet.
 !
 ! See also: [[obj_Display]]
 
@@ -2084,7 +2099,7 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the element numbers of the mesh
 !
-! Returns the numbers of all elements of the mesh.
+! Returns the numbers of the active elements of the mesh.
 ! By default these are global element numbers.
 ! Pass `islocal=.TRUE.` to get local element numbers.
 !
@@ -2093,6 +2108,14 @@ END INTERFACE
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - element numbers
+!
+! Changes:
+!   - 2026-12-20: The result has only the active elements, as in the form
+!     that takes a mesh id.
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/GetElemNum_test_1.F90)
 !
 ! See also: [[obj_GetElemNum2]], [[obj_GetElemNum1_]], [[obj_GetElemNum2_]],
 !   [[obj_GetElemNum3_]]
@@ -2147,13 +2170,20 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Get the element numbers of the mesh, without allocation
 !
-! Writes the element numbers of all elements into `ans`.
+! Writes the element numbers of the active elements into `ans`.
 ! Pass `islocal=.TRUE.` to get local element numbers.
 ! `tsize` returns the number of entries written.
 !
 ! @note
-! `ans` must hold at least one entry for each element of the mesh.
+! `ans` must hold at least one entry for each active element.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine skips the inactive elements.
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/GetElemNum_test_1.F90)
 !
 ! See also: [[obj_GetElemNum1]], [[obj_GetElemNum2_]]
 
@@ -2490,8 +2520,8 @@ INTERFACE
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
     !! global node numbers in the box, `SIZE(nptrs)` must be at least
     !! the number of nodes of the mesh
-    INTEGER(I4B), INTENT(INOUT) :: tnodes
-    !! number of nodes found, the routine sets it
+    INTEGER(I4B), INTENT(OUT) :: tnodes
+    !! number of nodes found
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isStrict
     !! if true, the routine drops the nodes outside the box.
     !! Default is true.
