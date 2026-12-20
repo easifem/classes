@@ -196,7 +196,7 @@ CONTAINS
   !! Get the preconditioning matrix
   PROCEDURE(obj_reversePermutation), DEFERRED, PUBLIC, PASS(obj) :: &
     reversePermutation
-  !! Undo the permutation of the preconditioner on `rhs` and `sol`
+  !! Undo the column permutation of the preconditioner
   PROCEDURE(obj_DiagonalScaling), DEFERRED, PUBLIC, PASS(obj) :: &
     DiagonalScaling
   !! Scale the matrix by a diagonal
@@ -886,7 +886,8 @@ END INTERFACE
 ! `isTranspose` is true, it solves `(LU)^T * sol = rhs`.
 !
 ! The LU factors are the incomplete LU preconditioner of the matrix
-! field. Set the preconditioner first.
+! field. Set the preconditioner first. `sol` and `rhs` are in the order
+! of the matrix, also when the preconditioner permutes the columns.
 !
 ! The caller allocates `sol` with `SIZE(sol) = SIZE(rhs)`.
 !
@@ -946,8 +947,9 @@ END INTERFACE
 ! date: 2021-07-18
 ! summary: Get the preconditioning matrix
 !
-! This deferred routine copies the preconditioning matrix of `obj` into
-! `Pmat`.
+! This deferred routine writes the factors of the incomplete LU
+! preconditioner of `obj` into `Pmat`. `Pmat` is `L + U` without the unit
+! diagonal of `L`.
 !
 ! See also: [[MatrixField_:obj_GetPrecondition]]
 
@@ -969,14 +971,12 @@ END INTERFACE
 ! date: 2021-07-18
 ! summary: Undo the permutation of the preconditioner
 !
-! This deferred routine undoes the permutation of the preconditioner.
+! An incomplete LU preconditioner can permute the columns of the matrix.
+! Then the solution of `(LU) rhs = b` is in the order of the factors.
+! This deferred routine writes it into `sol` in the order of the matrix.
+! Without a permutation, it copies `rhs` into `sol`.
 !
-! An incomplete LU preconditioner can permute rows or columns to keep
-! the factors sparse. After a column permutation, the solution must be
-! permuted back. After a row permutation, the right hand side must be
-! permuted back.
-!
-! This routine applies the needed steps to `rhs` and `sol`.
+! `ILUSOLVE` already does this step.
 !
 ! See also: [[MatrixField_:obj_ReversePermutation]]
 
@@ -986,9 +986,9 @@ ABSTRACT INTERFACE
     CLASS(AbstractMatrixField_), INTENT(INOUT) :: obj
     !! matrix field with the preconditioner
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: rhs
-    !! right hand side node field
+    !! node field in the order of the factors
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: sol
-    !! solution node field
+    !! node field in the order of the matrix
   END SUBROUTINE obj_reversePermutation
 END INTERFACE
 

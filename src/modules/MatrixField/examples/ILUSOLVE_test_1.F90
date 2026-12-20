@@ -2,11 +2,13 @@
 ! date: 2026-12-14
 ! summary: Solve (LU) sol = rhs with the stored preconditioner
 !
-! There is no routine yet that builds the preconditioner `pmat`, so this
-! test writes it by hand. The matrix field is initiated from the scalar
-! field u (6 x 6). Its preconditioner holds the factors L = I and an
-! upper triangular U with diagonal d = [1, 2, 3, 4, 5, 6] and one
-! off-diagonal entry U(1, 2) = 1.
+! This test writes the preconditioner `pmat` by hand, so the factors are
+! known. SetPrecondition_test_1.F90 builds them with SetPrecondition.
+!
+! The matrix field is initiated from the scalar field u (6 x 6). Its
+! preconditioner holds the factors L = I and an upper triangular U with
+! diagonal d = [1, 2, 3, 4, 5, 6] and one off-diagonal entry
+! U(1, 2) = 1.
 !
 ! `pmat` uses the MSR format of Sparsekit, as written by ILUT:
 !
