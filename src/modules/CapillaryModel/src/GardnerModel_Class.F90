@@ -21,7 +21,6 @@ USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: FEVariable_
 USE GlobalData, ONLY: DFP, I4B, LGT
 USE tomlf, ONLY: toml_table
-USE TxtFile_Class, ONLY: TxtFile_
 USE ExceptionHandler_Class, ONLY: e
 USE AbstractCapillaryModel_Class, ONLY: AbstractCapillaryModel_
 IMPLICIT NONE
@@ -69,8 +68,6 @@ CONTAINS
   !! Gets `sw` and `krw` for a vector of suctions
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
   !! Reads the model from a toml table
-  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
-  !! Reads the model from a toml file (not finished)
 END TYPE GardnerModel_
 
 !----------------------------------------------------------------------------
@@ -217,7 +214,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
 !
-! See also: [[GardnerModel_Class:obj_ImportFromToml2]]
+! See also: [[AbstractCapillaryModel_:ImportFromToml2]], which reads
+! the table from a toml file and calls this routine.
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
@@ -226,39 +224,6 @@ INTERFACE
     TYPE(toml_table), INTENT(INOUT) :: table
     !! toml table with the keys `pe`, `pg`, `smin` and `smax`
   END SUBROUTINE obj_ImportFromToml1
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                 ImportFromToml@TomlMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-08
-! summary: Import the Gardner model from a toml file
-!
-! Reads the Gardner model from the table `tomlName` of a toml file.
-!
-! @note
-! This routine is not finished. It sets nothing and raises an error in
-! a debug build. Use `ImportFromToml` with a toml table instead.
-! @endnote
-!
-! See also: [[GardnerModel_Class:obj_ImportFromToml1]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml2( &
-    obj, tomlName, afile, filename, printToml)
-    CLASS(GardnerModel_), INTENT(INOUT) :: obj
-    !! Gardner model
-    CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the toml table that holds the model
-    TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! toml file that is already open
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! name of the toml file
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if true, prints the toml table; not used yet
-  END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
 END MODULE GardnerModel_Class
