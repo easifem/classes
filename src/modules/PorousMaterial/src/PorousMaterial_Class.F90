@@ -28,17 +28,19 @@
 ! object.
 
 MODULE PorousMaterial_Class
-USE GlobalData, ONLY: I4B, LGT, DFP
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
+USE AbstractCapillaryModel_Class, ONLY: AbstractCapillaryModel_
+USE AbstractDomain_Class, ONLY: AbstractDomain_
 USE AbstractMaterial_Class, ONLY: AbstractMaterial_
 USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
-USE MeshSelection_Class, ONLY: MeshSelectionPointer_, MeshSelection_
-USE AbstractDomain_Class, ONLY: AbstractDomain_
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
+USE MeshSelection_Class, ONLY: MeshSelection_
+USE MeshSelection_Class, ONLY: MeshSelectionPointer_
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
-USE AbstractCapillaryModel_Class, ONLY: AbstractCapillaryModel_
 IMPLICIT NONE
 PRIVATE
 
@@ -625,35 +627,37 @@ INTERFACE PorousMaterialImportFromToml
 END INTERFACE PorousMaterialImportFromToml
 
 !----------------------------------------------------------------------------
-!                                             ReadPorousMaterialNamesFromToml
+!                                                PorousMaterialNamesFromToml
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-30
-! summary:  Read PorousMaterialNames from the toml table
+! summary:  Read porousMaterialNames from the toml table
 !
 !# Introduction
 !
-! This routine reads the PorousMaterialNames (a String) from the toml table
-! It will reallocate materialNames and return the size of it in tsize.
+! This routine reads the names of the porous materials, the string
+! array `porousMaterialNames`, from the toml table. It reallocates
+! `materialNames` and returns its size in `tsize`.
 !
 ! Then you can allocate a vector of PorousMaterialPointer_ with tsize
-! Then you can call PorousMaterialImportFromToml to read the materials
+! and call PorousMaterialImportFromToml to read the materials.
 !
-! Your toml table looks something like the following (For details
-! see PorousMaterial2.toml):
+! The table looks like the table `[kernel]` of
+! `PorousMaterial/examples/PorousMaterial.toml`:
 !
 ! ```toml
-! PorousMaterialNames = ['Porous1', 'Porous2', 'Porous3']
-! # other data
+! [kernel]
+! porousMaterialNames = ["sand", "clay"]
+! # one sub-table per name: [kernel.sand] and [kernel.clay]
 ! ```
 !
-! To read PorousMaterial2.toml you will do the following tasks:
+! To read the materials:
 !
-! 1. CALL ReadPorousMaterialNamesFromToml(table, materialNames, tsize)
+! 1. CALL PorousMaterialNamesFromToml(table, materialNames, tsize)
 ! 2. ALLOCATE(obj(tsize), region(tsize))
-! 3. CALL PorousMaterialImportFromToml(obj,table,materialNames,tsize,&
-!                                     region,dom)
+! 3. CALL PorousMaterialImportFromToml(obj, table, materialNames, tsize, &
+!                                     region, dom)
 !
 ! Examples
 !

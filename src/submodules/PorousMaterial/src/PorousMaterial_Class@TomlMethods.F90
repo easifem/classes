@@ -16,21 +16,18 @@
 !
 
 SUBMODULE(PorousMaterial_Class) TomlMethods
-USE MeshSelection_Class, ONLY: MeshSelectionReallocate
-USE Display_Method, ONLY: ToString
-USE Display_Method, ONLY: Display
-USE MaterialFactory, ONLY: PoroMechanicsModelFactory
-USE MaterialFactory, ONLY: PorousMaterialFactory
-USE CapillaryFactory, ONLY: CapillaryModelFactory
-USE TomlUtility, ONLY: GetValue
-USE tomlf, ONLY: toml_get => get_value
 USE AbstractMaterial_Class, ONLY: AbstractMaterialImportFromToml
-USE StringUtility, ONLY: StringDeallocate => DEALLOCATE
 USE BaseType, ONLY: math => TypeMathOpt
+USE CapillaryFactory, ONLY: CapillaryModelFactory
+USE MaterialFactory, ONLY: PoroMechanicsModelFactory
+USE MeshSelection_Class, ONLY: MeshSelectionReallocate
+USE StringUtility, ONLY: StringDeallocate => DEALLOCATE
+USE tomlf, ONLY: toml_get => get_value
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "PorousMaterial_Class@TomlMethods.F90"
+CHARACTER(*), PARAMETER :: modName = "PorousMaterial_Class"
 #endif
 
 CONTAINS
