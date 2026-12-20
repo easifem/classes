@@ -16,12 +16,12 @@
 !
 
 MODULE MeshFacetData_Class
-USE GlobalData, ONLY: DFP, I4B, LGT
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 
 PRIVATE
-
-CHARACTER(*), PARAMETER :: modName = "MeshFacetData_Class"
 
 PUBLIC :: MeshFacetData_
 PUBLIC :: MeshFacetDataDeallocate
@@ -46,6 +46,7 @@ PUBLIC :: MeshFacetDataDeallocate
 !
 ! Use `Initiate` to allocate the arrays.
 ! Use `DEALLOCATE` to free them.
+! The finalizer `obj_Final` calls `DEALLOCATE`.
 !
 ! @note
 ! `masterMesh` and `slaveMesh` are not set by `Initiate`.
@@ -67,10 +68,11 @@ TYPE MeshFacetData_
   !! local facet number in the master cell, one entry per facet
   INTEGER(I4B), ALLOCATABLE :: slaveLocalFacetID(:)
   !! local facet number in the slave cell, one entry per facet
-  ! CLASS( Halo_ ), POINTER :: halo => NULL()
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate1
-  !! Frees the four arrays
+  !! Frees the four arrays and resets the mesh numbers
+  FINAL :: obj_Final
+  !! Finalizer, calls `DEALLOCATE`
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Displays the facet data
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
@@ -79,15 +81,6 @@ CONTAINS
   !! Returns true if the arrays are allocated
   PROCEDURE, PUBLIC, PASS(obj) :: Size => obj_Size
   !! Returns the number of facets
-  ! PROCEDURE, PUBLIC, PASS( obj ) :: Set => MeshFacet_Set
-  ! PROCEDURE, PUBLIC, PASS( obj ) :: Size => MeshFacet_Size
-  ! PROCEDURE, PUBLIC, PASS( obj ) :: SetSlaveCellNumber => &
-  !   & MeshFacet_SetSlaveCellNumber
-  ! PROCEDURE, PUBLIC, PASS( obj ) :: SetSlaveLocalFacetID => &
-  !   & MeshFacet_SetSlaveLocalFacetID
-  ! PROCEDURE, PUBLIC, PASS( obj ) :: SetSlaveData => &
-  !   & MeshFacet_SetSlaveData
-  ! !!
 END TYPE MeshFacetData_
 
 !----------------------------------------------------------------------------
@@ -96,11 +89,15 @@ END TYPE MeshFacetData_
 
 !> author: Vikas Sharma, Ph. D.
 ! date:  2024-04-16
-! summary:  Frees the arrays of one `MeshFacetData_` object
+! summary:  Resets one `MeshFacetData_` object
 !
 ! Frees `masterCellNumber`, `slaveCellNumber`, `masterLocalFacetID` and
 ! `slaveLocalFacetID`, if they are allocated.
-! It does not change `masterMesh` and `slaveMesh`.
+! Sets `masterMesh` and `slaveMesh` to 0.
+!
+! Changes:
+!   - 2026-12-20: The routine sets `masterMesh` and `slaveMesh` to 0.
+!     Before, they kept their old values.
 !
 ! Examples
 !
@@ -116,6 +113,29 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                             Final@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-20
+! summary: Finalizer of `MeshFacetData_`
+!
+! Calls `DEALLOCATE`. It also works for arrays of any rank.
+!
+! Examples
+!
+! - [test 1](|classes|MeshFacetData/examples/Final_test_1.F90)
+!
+! See also: [[MeshFacetData_Class:obj_Deallocate1]]
+
+INTERFACE
+  IMPURE ELEMENTAL MODULE SUBROUTINE obj_Final(obj)
+    TYPE(MeshFacetData_), INTENT(INOUT) :: obj
+    !! the object to finalize
+  END SUBROUTINE obj_Final
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                                       Deallocate@Methods
 !----------------------------------------------------------------------------
 
@@ -123,13 +143,14 @@ END INTERFACE
 ! date:  2024-04-16
 ! summary:  Frees a vector of `MeshFacetData_` objects
 !
-! Frees the arrays of each element of `obj`.
-! Then it deallocates `obj` itself.
+! Deallocates `obj`. The finalizer `obj_Final` frees each element.
 ! If `obj` is not allocated, it does nothing.
 !
 ! Examples
 !
 ! - [test 1](|classes|MeshFacetData/examples/MeshFacetDataDeallocate_test_1.F90)
+! - [test 2](|classes|MeshFacetData/examples/Final_test_1.F90)
+!   each element is freed once
 !
 ! See also: [[MeshFacetData_Class:obj_Deallocate1]]
 
@@ -141,7 +162,7 @@ INTERFACE MeshFacetDataDeallocate
 END INTERFACE MeshFacetDataDeallocate
 
 !----------------------------------------------------------------------------
-!                                                Initaite@ConstructorMethods
+!                                                           Initiate@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -169,7 +190,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                Initaite@ConstructorMethods
+!                                                        isInitiated@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -197,7 +218,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                Initaite@ConstructorMethods
+!                                                               Size@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -226,7 +247,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                          Display@IOMethods
+!                                                            Display@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -234,7 +255,12 @@ END INTERFACE
 ! summary: Displays the facet data
 !
 ! Prints `msg`, then `masterMesh` and `slaveMesh`.
-! Then it prints each array that is allocated.
+! For each array it prints whether it is allocated, and then the array
+! itself if it is allocated.
+!
+! Changes:
+!   - 2026-12-20: The routine also prints the flag of `slaveLocalFacetID`.
+!     It does not print a fixed `elementType` line anymore.
 !
 ! Examples
 !
