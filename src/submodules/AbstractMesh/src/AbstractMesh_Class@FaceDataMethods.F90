@@ -203,9 +203,8 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
 #endif
   INTEGER(I4B) :: tElements, iel, elemType, tFaces, &
     localFaces(4_I4B, TypeRefelemOpt%maxFaces), face0(4), sorted_face(4), &
-    tNodes, iface, faceElemType(TypeRefelemOpt%maxFaces), &
-    tFaceNodes(TypeRefelemOpt%maxFaces), aint, faceOrient(3_I4B), &
-    faceId, totalFaces
+    tNodes, iface, faceElemType(TypeRefelemOpt%maxFaces), aint, &
+    faceOrient(3_I4B), faceId, totalFaces
   INTEGER(I4B), ALLOCATABLE :: head(:), nextFace(:), faceNodes(:, :)
   !! buckets of faces, see the comment above
   LOGICAL(LGT) :: isok
@@ -248,15 +247,18 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
 
     CALL RefElemGetGeoParam(elemType=elemType, tFaces=tFaces, tNodes=tNodes, &
                             faceCon=localFaces, faceOpt=1_I4B, &
-                            faceElemType=faceElemType, &
-                            tFaceNodes=tFaceNodes, order=1_I4B)
+                            faceElemType=faceElemType, order=1_I4B)
 
     CALL Reallocate(obj%elementData(iel)%ptr%globalFaces, tFaces)
     CALL Reallocate(obj%elementData(iel)%ptr%faceOrient, 3_I4B, tFaces)
 
     DO iface = 1, tFaces
 
-      aint = tFaceNodes(iface)
+      ! number of vertices; tFaceNodes of RefElemGetGeoParam also counts the
+      ! other nodes of a face of higher order
+      isok = IsQuadrangle(faceElemType(iface))
+      aint = 3
+      IF (isok) aint = 4
 
       face0(1:aint) = &
         obj%elementData(iel)%ptr%globalNodes(localFaces(1:aint, iface))
@@ -265,7 +267,6 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
       sorted_face(4) = 0
       faceOrient(3) = 0
 
-      isok = IsQuadrangle(faceElemType(iface))
       IF (isok) THEN
         CALL FaceShapeMetaData_Quadrangle(face=face0(1:aint), &
                                           sorted_face=sorted_face(1:aint), &

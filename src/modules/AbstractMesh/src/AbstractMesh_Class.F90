@@ -5983,10 +5983,13 @@ END INTERFACE
 !     numbers are the same.
 !   - 2026-12-20: The third entry of the orientation of a triangle face is
 !     zero. Before, it was not set.
+!   - 2026-12-20: The routine works for volume elements of higher order.
+!     Before, it wrote past its arrays.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractMesh/examples/InitiateFaceConnectivity_test_1.F90)
+! - [test 2](|classes|AbstractMesh/examples/InitiateFaceConnectivity_test_2.F90)
 !
 ! See also: [[obj_GetGlobalFaceNumber]], [[obj_GetTotalFaces]],
 !   [[obj_isFaceConnectivity]]
