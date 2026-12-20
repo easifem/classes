@@ -23,7 +23,9 @@ MODULE FEDomainConnectivity_Class
 USE AbstractDomain_Class, ONLY: AbstractDomain_
 USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, LGT
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 
 IMPLICIT NONE
 
@@ -32,11 +34,6 @@ PRIVATE
 PUBLIC :: FEDomainConnectivity_
 PUBLIC :: FEDomainConnectivityPointer_
 PUBLIC :: FEDomainConnectivityDeallocate
-
-INTEGER(I4B), PARAMETER :: pType = 1
-INTEGER(I4B), PARAMETER :: hType = 2
-INTEGER(I4B), PARAMETER :: rType = 3
-INTEGER(I4B), PARAMETER :: oversetType = 4
 
 !----------------------------------------------------------------------------
 !                                                        FacetConnectivity_
@@ -52,21 +49,6 @@ TYPE :: FacetConnectivity_
   !! Row 3 is the dimension of the mesh that holds the cell.
   !! Row 4 is the entity number of the mesh that holds the cell.
 END TYPE FacetConnectivity_
-
-!----------------------------------------------------------------------------
-!                                                      ElementConnectivity_
-!----------------------------------------------------------------------------
-
-TYPE :: ElementConnectivity_
-  INTEGER(I4B) :: masterGlobalElemNum = 0
-  !! global element number of the master cell
-  INTEGER(I4B) :: masterLocalFacetID = 0
-  !! local facet number in the master cell
-  INTEGER(I4B) :: slaveGlobalElemNum = 0
-  !! global element number of the slave cell
-  INTEGER(I4B) :: slaveLocalFacetID = 0
-  !! local facet number in the slave cell
-END TYPE ElementConnectivity_
 
 !----------------------------------------------------------------------------
 !                                                       FEDomainConnectivity_
@@ -85,25 +67,22 @@ END TYPE ElementConnectivity_
 ! 3. A facet to cell map, `facetToCell`. It gives the master and slave
 !    cells that share a facet element.
 !
-! Build the maps with `InitiateNodeToNodeData` and
-! `InitiateCellToCellData`. Read them with the `Get...` methods.
-! The flags `isNodeToNode` and `isCellToCell` tell which maps exist.
-! Call `DEALLOCATE` to remove all the data.
+! Build the maps with `InitiateNodeToNodeData`, `InitiateCellToCellData`
+! and `InitiateFacetToCellData`. Read them with the `Get...` methods.
+! The flags `isNodeToNode`, `isCellToCell` and `isFacetToCell` tell which
+! maps exist. Call `DEALLOCATE` to remove all the data.
 !
 ! @note
-! No routine fills `facetToCell`, `elemToElem` or `cellToCellExtraData`
-! yet. The `InitiateFacetToCellData` routines do nothing, so the facet
-! getters work on empty data.
+! An object holds the node map and the cell map of one pair of domains or
+! meshes only. Call `DEALLOCATE` before you use it for another pair.
 ! @endnote
 !
 !{!pages/docs-api/FEDomainConnectivity/FEDomainConnectivity_.md!}
 
 TYPE :: FEDomainConnectivity_
   PRIVATE
-  LOGICAL(LGT), PUBLIC :: isInitiated = .FALSE.
-  !! no routine sets this flag to true yet; `DEALLOCATE` resets it
   LOGICAL(LGT), PUBLIC :: isFacetToCell = .FALSE.
-  !! true if the facet to cell data exists; no routine sets it yet
+  !! true if the facet to cell data `facetToCell` exists
   LOGICAL(LGT), PUBLIC :: isNodeToNode = .FALSE.
   !! true if the node to node map `nodeToNode` exists
   LOGICAL(LGT), PUBLIC :: isCellToCell = .FALSE.
@@ -119,15 +98,13 @@ TYPE :: FEDomainConnectivity_
   !! domain or mesh for the cell with local number `ielem` in the first
   !! one. It is 0 if there is no such cell.
   INTEGER(I4B), ALLOCATABLE :: cellToCellExtraData(:, :)
-  !! extra data for each mapped cell; no routine fills it yet
-  !! Column `iel1` belongs to cell `iel1` of the first domain.
-  !! Row 1 is the dimension of the mesh that holds `cellToCell(iel1)`.
-  !! Row 2 is the entity number of that mesh.
-  !! With these two numbers you can get the mesh from the second domain.
+  !! extra data for each mapped cell
+  !! Column `iel1` belongs to the cell with local number `iel1` of the
+  !! first domain.
+  !! Row 1 is the dimension of the cell `cellToCell(iel1)`.
+  !! Row 2 is the entity number (mesh id) of that cell.
   TYPE(FacetConnectivity_), ALLOCATABLE :: facetToCell(:)
   !! facet to cell data, one entry for each facet element
-  TYPE(ElementConnectivity_), ALLOCATABLE :: elemToElem(:)
-  !! element to element data; no routine fills it yet
 
 CONTAINS
   PRIVATE
@@ -335,15 +312,14 @@ END TYPE FEDomainConnectivityPointer_
 ! date: 2024-04-08
 ! summary: Deallocates the data stored in [[FEDomainConnectivity_]]
 !
-! Frees the arrays `nodeToNode`, `cellToCell`, `facetToCell` and
-! `elemToElem`. It also sets `isInitiated`, `isFacetToCell`,
-! `isNodeToNode` and `isCellToCell` to `.FALSE.`.
+! Frees the arrays `nodeToNode`, `cellToCell`, `cellToCellExtraData` and
+! `facetToCell`. It also sets `isFacetToCell`, `isNodeToNode` and
+! `isCellToCell` to `.FALSE.`.
 !
 ! After this call you can initiate the maps again.
 !
-! @note
-! This routine does not free `cellToCellExtraData`.
-! @endnote
+! Changes:
+!   - 2026-12-20: The routine also frees `cellToCellExtraData`.
 !
 ! Examples
 !
@@ -479,7 +455,8 @@ END INTERFACE
 !
 ! @note
 ! If `obj%isNodeToNode` is true, the routine does nothing.
-! Call `DEALLOCATE` first to build the map again.
+! Call `DEALLOCATE` first to build the map again, also for another pair of
+! domains.
 ! @endnote
 !
 ! Examples
@@ -518,7 +495,8 @@ END INTERFACE
 !
 ! @note
 ! If `obj%isNodeToNode` is true, the routine does nothing.
-! Call `DEALLOCATE` first to build the map again.
+! Call `DEALLOCATE` first to build the map again, also for another pair of
+! meshes.
 ! @endnote
 !
 ! Examples
@@ -548,10 +526,15 @@ END INTERFACE
 ! Returns a pointer to `obj%nodeToNode`. The pointer does not copy the
 ! data, so it stays valid while `obj` keeps the array.
 !
+! The pointer is not associated if the map does not exist.
+!
 ! @warning
-! Do not use the pointer after `DEALLOCATE`. Call
-! `InitiateNodeToNodeData` before this function.
+! Do not use the pointer after `DEALLOCATE`.
 ! @endwarning
+!
+! Changes:
+!   - 2026-12-20: The pointer is null if the map does not exist. Before,
+!     it pointed to an array that was not allocated.
 !
 ! Returns:
 !   ans : INTEGER(I4B), POINTER - the array `obj%nodeToNode`
@@ -573,7 +556,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                        InitiateCellToCellData@NodeMethods
+!                                        InitiateCellToCellData@CellMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -582,16 +565,20 @@ END INTERFACE
 !
 ! Fills `obj%cellToCell`. For the cell with local number `iel` in
 ! `domain1`, `obj%cellToCell(iel)` is the global element number of the
-! cell of `domain2` that covers the same region. The map covers the cells of the highest
-! dimension of `domain1`.
+! cell of `domain2` that covers the same region. The map covers the cells
+! of the highest dimension of `domain1`.
 !
-! The routine first maps the nodes of `domain1` to nodes of `domain2`.
-! It skips this step if `obj%isNodeToNode` is already true. It then
-! looks for a cell of `domain2` that uses the mapped nodes of the cell
-! in `domain1`.
+! The routine first maps the nodes of `domain1` to nodes of `domain2`. It
+! keeps the node map if `obj%isNodeToNode` is already true, so that map
+! must be of the same pair. A debug build raises an error if the size of
+! the node map is not the largest node number of `domain1`. The routine then
+! looks for a cell of `domain2` with the same topology and the same vertices.
+!
+! The routine also stores the dimension and the entity number of the
+! mapped cell. Use `GetDimEntityNum` to get them.
 !
 ! The array has one entry for each cell of `domain1`. An entry is 0
-! when `domain2` has no matching cell.
+! when the cell is not active or `domain2` has no matching cell.
 !
 ! @note
 ! The two domains must cover the same region with one to one matching
@@ -604,9 +591,19 @@ END INTERFACE
 ! Call `DEALLOCATE` first to build the map again.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-20: The routine compares only the vertices of two cells of the
+!     same topology, and it stores the dimension and the entity number of
+!     the mapped cell. It checks the size of the node map in a debug
+!     build.
+!   - 2026-12-20: The routine skips the cells of `domain1` that are not
+!     active, like the routine for two meshes.
+!
 ! Examples
 !
 ! - [test 1](|classes|FEDomainConnectivity/examples/InitiateCellToCellData_test_1.F90)
+! - [test 3](|classes|FEDomainConnectivity/examples/InitiateCellToCellData_test_3.F90)
+!   inactive cells, extra data, node map of another pair
 !
 ! See also: [[FEDomainConnectivity_:InitiateNodeToNodeData]]
 
@@ -622,7 +619,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                        InitiateCellToCellData@NodeMethods
+!                                        InitiateCellToCellData@CellMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -633,10 +630,14 @@ END INTERFACE
 ! in `mesh1`, `obj%cellToCell(iel)` is the global element number of the
 ! cell of `mesh2` that covers the same region.
 !
-! The routine first maps the nodes of `mesh1` to nodes of `mesh2`.
-! It skips this step if `obj%isNodeToNode` is already true. It then
-! looks for a cell of `mesh2` that uses the mapped nodes of the cell
-! in `mesh1`.
+! The routine first maps the nodes of `mesh1` to nodes of `mesh2`. It
+! keeps the node map if `obj%isNodeToNode` is already true, so that map
+! must be of the same pair. A debug build raises an error if the size of
+! the node map is not the largest node number of `mesh1`. The routine then
+! looks for a cell of `mesh2` with the same topology and the same vertices.
+!
+! The routine also stores the dimension and the entity number of the
+! mapped cell. Use `GetDimEntityNum` to get them.
 !
 ! The array has one entry for each cell of `mesh1`. An entry is 0
 ! when the cell is not active or `mesh2` has no matching cell.
@@ -652,9 +653,17 @@ END INTERFACE
 ! Call `DEALLOCATE` first to build the map again.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-20: The routine compares only the vertices of two cells of the
+!     same topology, and it stores the dimension and the entity number of
+!     the mapped cell. It checks the size of the node map in a debug
+!     build.
+!
 ! Examples
 !
 ! - [test 2](|classes|FEDomainConnectivity/examples/InitiateCellToCellData_test_2.F90)
+! - [test 3](|classes|FEDomainConnectivity/examples/InitiateCellToCellData_test_3.F90)
+!   inactive cells, extra data, node map of another pair
 !
 ! See also: [[FEDomainConnectivity_:InitiateNodeToNodeData]]
 
@@ -680,10 +689,15 @@ END INTERFACE
 ! Returns a pointer to `obj%cellToCell`. The pointer does not copy the
 ! data, so it stays valid while `obj` keeps the array.
 !
+! The pointer is not associated if the map does not exist.
+!
 ! @warning
-! Do not use the pointer after `DEALLOCATE`. Call
-! `InitiateCellToCellData` before this function.
+! Do not use the pointer after `DEALLOCATE`.
 ! @endwarning
+!
+! Changes:
+!   - 2026-12-20: The pointer is null if the map does not exist. Before,
+!     it pointed to an array that was not allocated.
 !
 ! Returns:
 !   ans : INTEGER(I4B), POINTER - the array `obj%cellToCell`
@@ -712,30 +726,38 @@ END INTERFACE
 ! date: 2021-11-10
 ! summary: Returns the dimension and entity number of a mapped cell
 !
-! Returns the first two rows of `obj%cellToCellExtraData` for the cell
-! `globalElement`. The first value is the dimension of the mesh that
-! holds the mapped cell in the second domain. The second value is the
-! entity number of that mesh.
+! Returns two integers for the cell of the second domain that is mapped to
+! the cell with local number `localElement` of the first domain. The first
+! value is the dimension of the mapped cell. The second value is its entity
+! number (mesh id). Both are 0 if there is no mapped cell.
 !
-! @warning
-! `InitiateCellToCellData` does not fill `obj%cellToCellExtraData`.
-! Do not call this function unless your code has allocated and filled
-! that array.
-! @endwarning
+! @note
+! Call `InitiateCellToCellData` first. In a debug build, the routine raises
+! an error if the data is not there or if `localElement` is out of bounds.
+! @endnote
 !
 ! Returns:
 !   ans : INTEGER(I4B) - `[dim, entityNum]`, size 2
 !
+! Changes:
+!   - 2026-12-20: `InitiateCellToCellData` fills the data. The argument is
+!     a local cell number, like the index of `cellToCell`. The function
+!     checks its input in a debug build, so it is not pure anymore.
+!
+! Examples
+!
+! - [test 3](|classes|FEDomainConnectivity/examples/InitiateCellToCellData_test_3.F90)
+!
 ! See also: [[FEDomainConnectivity_:GetCellToCellPointer]]
 
 INTERFACE
-  MODULE PURE FUNCTION obj_GetDimEntityNum(obj, globalElement) RESULT(ans)
+  MODULE FUNCTION obj_GetDimEntityNum(obj, localElement) RESULT(ans)
     CLASS(FEDomainConnectivity_), INTENT(IN) :: obj
     !! connectivity object that holds the data
-    INTEGER(I4B), INTENT(IN) :: globalElement
-    !! cell number in the first domain
+    INTEGER(I4B), INTENT(IN) :: localElement
+    !! local cell number in the first domain
     INTEGER(I4B) :: ans(2)
-    !! dimension and entity number of the mesh of the mapped cell
+    !! dimension and entity number of the mapped cell
   END FUNCTION obj_GetDimEntityNum
 END INTERFACE
 
@@ -752,17 +774,26 @@ END INTERFACE
 ! lies on the boundary of `cellFEMesh`. Do not use it for an internal
 ! boundary.
 !
-! @warning
-! This routine is under development. It does nothing yet. A build with
-! `DEBUG_VER` raises an error when you call it.
-! @endwarning
+! Call the routine once for the master cells and once for the slave cells
+! to fill both sides. Use the same `facetFEMesh` in both calls. A call
+! changes only the data of its side.
+!
+! The routine uses [[DomainConnectivity_Class:dc_InitiateFacetToCellData1]].
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented. Before, it did nothing.
+!   - 2026-12-20: There is no argument `entityNum` anymore. A mesh holds all
+!     entities of its dimension, and the entity comes from the cell.
+!
+! Examples
+!
+! - [test 1](|classes|FEDomainConnectivity/examples/InitiateFacetToCellData_test_1.F90)
 !
 ! See also: [[FEDomainConnectivity_:InitiateFacetToCellData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_InitiateFacetToCellData1(obj, facetFEMesh, &
-                                                 cellFEMesh, dim, entityNum, &
-                                                 isMaster)
+                                                 cellFEMesh, dim, isMaster)
     CLASS(FEDomainConnectivity_), INTENT(INOUT) :: obj
     !! connectivity object to fill
     CLASS(AbstractMesh_), INTENT(INOUT) :: facetFEMesh
@@ -771,8 +802,6 @@ INTERFACE
     !! mesh of cell elements
     INTEGER(I4B), INTENT(IN) :: dim
     !! dimension of `cellFEMesh`
-    INTEGER(I4B), INTENT(IN) :: entityNum
-    !! entity number of `cellFEMesh`
     LOGICAL(LGT), INTENT(IN) :: isMaster
     !! if true, the cells of `cellFEMesh` are master cells
     !! if false, they are slave cells
@@ -794,10 +823,18 @@ END INTERFACE
 ! Use this routine when `facetFEMesh` lies on the boundary of both
 ! domains. It cannot represent an internal boundary.
 !
-! @warning
-! This routine is under development. It does nothing yet. A build with
-! `DEBUG_VER` raises an error when you call it.
-! @endwarning
+! The cells come from the meshes of the domains whose dimension is one more
+! than the dimension of `facetFEMesh`.
+! If `obj%isFacetToCell` is true, the routine does nothing.
+!
+! The routine uses [[DomainConnectivity_Class:dc_InitiateFacetToCellData2]].
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented. Before, it did nothing.
+!
+! Examples
+!
+! - [test 1](|classes|FEDomainConnectivity/examples/InitiateFacetToCellData_test_1.F90)
 !
 ! See also: [[FEDomainConnectivity_:InitiateFacetToCellData]]
 
@@ -828,16 +865,26 @@ END INTERFACE
 ! using the cells of `cellFEMesh`. The facet mesh may be an internal
 ! boundary of `cellFEMesh`. A facet can then have two cells.
 !
-! @warning
-! This routine is under development. It does nothing yet. A build with
-! `DEBUG_VER` raises an error when you call it.
-! @endwarning
+! The cell with the lowest number is the master cell, the other one is the
+! slave cell.
+! If `obj%isFacetToCell` is true, the routine does nothing.
+!
+! The routine uses [[DomainConnectivity_Class:dc_InitiateFacetToCellData3]].
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented. Before, it did nothing.
+!   - 2026-12-20: There is no argument `entityNum` anymore. A mesh holds all
+!     entities of its dimension, and the entity comes from the cell.
+!
+! Examples
+!
+! - [test 1](|classes|FEDomainConnectivity/examples/InitiateFacetToCellData_test_1.F90)
 !
 ! See also: [[FEDomainConnectivity_:InitiateFacetToCellData]]
 
 INTERFACE
   MODULE SUBROUTINE obj_InitiateFacetToCellData3(obj, facetFEMesh, &
-                                                 cellFEMesh, dim, entityNum)
+                                                 cellFEMesh, dim)
     CLASS(FEDomainConnectivity_), INTENT(INOUT) :: obj
     !! connectivity object to fill
     CLASS(AbstractMesh_), INTENT(INOUT) :: facetFEMesh
@@ -846,8 +893,6 @@ INTERFACE
     !! mesh of cell elements
     INTEGER(I4B), INTENT(IN) :: dim
     !! dimension of `cellFEMesh`
-    INTEGER(I4B), INTENT(IN) :: entityNum
-    !! entity number of `cellFEMesh`
   END SUBROUTINE obj_InitiateFacetToCellData3
 END INTERFACE
 
@@ -863,10 +908,20 @@ END INTERFACE
 ! using the cells of `cellFEDomain`. The facet mesh may be an internal
 ! boundary of the domain. A facet can then have two cells.
 !
-! @warning
-! This routine is under development. It does nothing yet. A build with
-! `DEBUG_VER` raises an error when you call it.
-! @endwarning
+! The cells come from the mesh of `cellFEDomain` whose dimension is one more
+! than the dimension of `facetFEMesh`.
+! The cell with the lowest number is the master cell, the other one is the
+! slave cell.
+! If `obj%isFacetToCell` is true, the routine does nothing.
+!
+! The routine uses [[DomainConnectivity_Class:dc_InitiateFacetToCellData4]].
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented. Before, it did nothing.
+!
+! Examples
+!
+! - [test 1](|classes|FEDomainConnectivity/examples/InitiateFacetToCellData_test_1.F90)
 !
 ! See also: [[FEDomainConnectivity_:InitiateFacetToCellData]]
 
@@ -1339,11 +1394,9 @@ END INTERFACE
 ! slave cell that touches it. The order follows `obj%facetToCell`.
 ! The result is empty when `obj%facetToCell` holds no data.
 !
-! @bug
-! The routine fills `ans` with the slave cell numbers, not with the local
-! facet IDs. Use [[FEDomainConnectivity_:GetSlaveFacetLocalID]] until
-! the bug gets a fix. See issue #991.
-! @endbug
+! Changes:
+!   - 2026-12-20: The function returns the local facet IDs. Before, it
+!     returned the slave cell numbers.
 !
 ! Returns:
 !   ans : INTEGER(I4B), ALLOCATABLE - local facet IDs, one per facet
@@ -1351,6 +1404,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|FEDomainConnectivity/examples/GetTotalFacet_test_1.F90)
+! - [test 2](|classes|FEDomainConnectivity/examples/InitiateFacetToCellData_test_1.F90)
 !
 ! See also: [[FEDomainConnectivity_:GetSlaveFacetLocalID]]
 
@@ -1629,12 +1683,9 @@ END INTERFACE
 ! The first entry of each pair is the dimension. The second is the entity
 ! number. The result is empty when `obj%facetToCell` holds no data.
 !
-! @bug
-! The routine allocates `ans` with 0 rows or columns for the dimension
-! and entity number, so the result is always empty. Use
-! [[FEDomainConnectivity_:GetSlaveDimTag]] with your own array until
-! the bug gets a fix. See issue #992.
-! @endbug
+! Changes:
+!   - 2026-12-20: `ans` has two rows (columns) for the dimension and the
+!     entity number. Before, it had none.
 !
 ! Returns:
 !   ans : INTEGER(I4B), ALLOCATABLE - dimension and entity number pairs
@@ -1642,6 +1693,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|FEDomainConnectivity/examples/GetTotalFacet_test_1.F90)
+! - [test 2](|classes|FEDomainConnectivity/examples/InitiateFacetToCellData_test_1.F90)
 !
 ! See also: [[FEDomainConnectivity_:GetSlaveDimTag]]
 
