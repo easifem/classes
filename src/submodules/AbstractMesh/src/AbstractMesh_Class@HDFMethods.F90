@@ -911,7 +911,7 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
 #endif
   INTEGER(I4B), ALLOCATABLE :: connectivity(:, :), elemNumber(:), &
                                temp_int_2d(:, :), temp_int_1d(:), &
-                               boundingEntity(:), tBounds(:)
+                               boundingEntity(:), tBounds(:), allBounds(:)
   INTEGER(I4B) :: ii, jj, kk, tElements(tEntities), &
                   nsd(tEntities), uid(tEntities), elemType(tEntities), &
                   nne(tEntities), aint, bint, maxBoundingEntities, &
@@ -939,7 +939,6 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
   SELECT CASE (dim)
   CASE (0_I4B)
     prefix = group//"/pointEntities_"
-    maxBoundingEntities = 0_I4B
   CASE (1_I4B)
     prefix = group//"/curveEntities_"
   CASE (2_I4B)
@@ -1027,15 +1026,7 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
   CALL Reallocate(connectivity, obj%maxNNE, obj%tElements)
   CALL Reallocate(elemNumber, obj%tElements)
 
-  IF (dim .GT. 0) THEN
-    CALL HDF5GetEntities(hdf5=hdf5, group=group, dim=dim - 1, &
-                         tEntities=maxBoundingEntities)
-  ELSE
-    maxBoundingEntities = 0
-  END IF
-
-  CALL Reallocate(boundingEntity, maxBoundingEntities)
-  CALL Reallocate(tBounds, maxBoundingEntities)
+  ALLOCATE (allBounds(0))
 
   aint = 0
   bint = 0
@@ -1048,11 +1039,18 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
       temp_int_2d(1:nne(ii), 1:tElements(ii))
     elemNumber(aint:bint) = temp_int_1d(1:tElements(ii))
 
-    DO jj = 1, SIZE(obj%boundingEntity)
-      kk = ABS(obj%boundingEntity(jj))
-      boundingEntity(kk) = obj%boundingEntity(jj)
-      tBounds(kk) = tBounds(kk) + 1
-    END DO
+    allBounds = [allBounds, obj%boundingEntity]
+  END DO
+
+  ! the entity numbers can have gaps, so the largest one gives the size
+  maxBoundingEntities = MAX(0_I4B, MAXVAL(ABS(allBounds)))
+  CALL Reallocate(boundingEntity, maxBoundingEntities)
+  CALL Reallocate(tBounds, maxBoundingEntities)
+
+  DO jj = 1, SIZE(allBounds)
+    kk = ABS(allBounds(jj))
+    boundingEntity(kk) = allBounds(jj)
+    tBounds(kk) = tBounds(kk) + 1
   END DO
 
   ! an entity used more than once lies inside the mesh, so it is left out
@@ -1123,6 +1121,7 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
   IF (ALLOCATED(temp_int_1d)) DEALLOCATE (temp_int_1d)
   IF (ALLOCATED(boundingEntity)) DEALLOCATE (boundingEntity)
   IF (ALLOCATED(tBounds)) DEALLOCATE (tBounds)
+  IF (ALLOCATED(allBounds)) DEALLOCATE (allBounds)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &

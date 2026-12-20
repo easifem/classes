@@ -17,6 +17,10 @@
 ! Surface 1 has the curves [1, 9, 7, 8], surface 2 [10, -5, -4, -3] and
 ! surface 3 [9, -6, -10, -2]. So curve 9 is shared with the same sign
 ! and curve 10 with opposite signs.
+!
+! The mesh two_quads_sparse_curves.msh.txt has two surfaces and seven
+! curves. The curve numbers are 1001 to 1006 and 2000, so they are much
+! larger than the number of curves. The surfaces share curve 2000.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -62,6 +66,17 @@ CALL obj%DEALLOCATE()
 ! Test 4: the points
 CALL obj%Initiate(hdf5=meshfile, DIM=0_I4B)
 CALL CheckBox([0.0_DFP, 3.0_DFP, 0.0_DFP, 1.0_DFP], "points")
+CALL obj%DEALLOCATE()
+
+CALL meshfile%DEALLOCATE()
+CALL DeleteFile(h5Name)
+
+! Test 5: the curve numbers have gaps
+CALL MakeFile("./meshdata/two_quads_sparse_curves.msh.txt", h5Name, &
+              meshfile)
+CALL obj%Initiate(hdf5=meshfile, DIM=2_I4B)
+CALL CheckBox([0.0_DFP, 2.0_DFP, 0.0_DFP, 1.0_DFP], "sparse curves")
+CALL CheckEntities([1001, 1002, 1003, 1004, 1005, 1006], "sparse curves")
 CALL obj%DEALLOCATE()
 
 CALL meshfile%DEALLOCATE()
