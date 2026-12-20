@@ -392,6 +392,7 @@ MODULE PROCEDURE obj_GetElemNum1
 #endif
 
   INTEGER(I4B) :: tsize
+  INTEGER(I4B), ALLOCATABLE :: tempAns(:)
   LOGICAL(LGT) :: islocal0
 
 #ifdef DEBUG_VER
@@ -400,14 +401,15 @@ MODULE PROCEDURE obj_GetElemNum1
 #endif
 
   tsize = obj%GetTotalElements()
-  ALLOCATE(ans(tsize))
+  ALLOCATE(tempAns(tsize))
   islocal0 = math%no
   IF (PRESENT(islocal)) islocal0 = islocal
 
-  CALL obj%GetElemNum_(ans=ans, tsize=tsize, islocal=islocal0)
+  CALL obj%GetElemNum_(ans=tempAns, tsize=tsize, islocal=islocal0)
 
-  ! inactive elements are not counted
-  IF (tsize .LT. SIZE(ans)) ans = ans(1:tsize)
+  ! tempAns has room for the inactive elements too, ans has only the active
+  ALLOCATE(ans(tsize))
+  ans(1:tsize) = tempAns(1:tsize)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
