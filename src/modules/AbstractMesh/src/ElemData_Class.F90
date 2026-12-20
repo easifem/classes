@@ -34,7 +34,7 @@ USE ReferenceElement_Method, ONLY: GetFaceElemType
 USE ReferenceElement_Method, ONLY: RefElemGetGeoParam
 USE ReferenceQuadrangle_Method, ONLY: FaceShapeMetaData_Quadrangle
 USE ReferenceTriangle_Method, ONLY: FaceShapeMetaData_Triangle
-USE SortUtility, ONLY: QuickSort, Sort
+USE SortUtility, ONLY: Sort
 IMPLICIT NONE
 
 PRIVATE
@@ -2436,6 +2436,10 @@ END SUBROUTINE Elemdata_GetOrientation
 ! If the face exists, `isFace` is true and `localFaceNumber` holds its
 ! local number.
 !
+! `faceCon` can also have the other nodes of a face of higher order. The
+! vertices must come first. The routine does not compare the other nodes
+! with the face.
+!
 ! If `onlyBoundaryElement` is true and the element is not a boundary
 ! element, the routine returns at once with `isFace` false.
 !
@@ -2444,6 +2448,10 @@ END SUBROUTINE Elemdata_GetOrientation
 ! The routine does not check that they form a face of the element. In
 ! that case `localFaceNumber` stays 0.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine compares only the vertices of a face, so it
+!     works for elements of higher order. Before, it read past its arrays.
 !
 ! Examples
 !
@@ -2456,7 +2464,7 @@ SUBROUTINE Elemdata_FindFace(obj, faceCon, isFace, &
   TYPE(Elemdata_), INTENT(IN) :: obj
   !! element data
   INTEGER(I4B), INTENT(IN) :: faceCon(:)
-  !! global vertex numbers of the face, the routine uses at most four
+  !! global node numbers of the face, vertices first
   LOGICAL(LGT), INTENT(OUT) :: isFace
   !! true if the vertices of `faceCon` belong to the element
   INTEGER(I4B), INTENT(OUT) :: localFaceNumber
@@ -2467,8 +2475,8 @@ SUBROUTINE Elemdata_FindFace(obj, faceCon, isFace, &
   LOGICAL(LGT) :: isok
   INTEGER(I4B), PARAMETER :: faceopt = 1
   INTEGER(I4B) :: tFaces, localFaces0(4, TypeRefelemOpt%maxFaces), &
-                  tFaceNodes(TypeRefelemOpt%maxFaces), iface, &
-                  found(4), want(4), found_size, want_size
+                  faceElemType(TypeRefelemOpt%maxFaces), iface, &
+                  found(4), want(4), tsize
 
   isFace = .FALSE.
   localFaceNumber = 0
@@ -2485,23 +2493,37 @@ SUBROUTINE Elemdata_FindFace(obj, faceCon, isFace, &
   ! get the local face number
   CALL RefElemGetGeoParam(elemType=obj%name, &
                           tFaces=tFaces, faceCon=localFaces0, &
-                          faceOpt=faceopt, tFaceNodes=tFaceNodes)
+                          faceOpt=faceopt, faceElemType=faceElemType, &
+                          order=1_I4B)
 
-  want_size = MIN(SIZE(faceCon), 4)
-  want(1:want_size) = Sort(faceCon(1:want_size))
+  faceloop: DO iface = 1, tFaces
 
-  DO iface = 1, tFaces
-    found_size = tFaceNodes(iface)
-    found(1:found_size) = obj%globalNodes(localFaces0(1:found_size, iface))
-    CALL QuickSort(found, 1, found_size)
+    ! number of vertices; tFaceNodes of RefElemGetGeoParam also counts the
+    ! other nodes of a face of higher order
+    SELECT CASE (ElementTopology(faceElemType(iface)))
+    CASE (elemopt%quadrangle)
+      tsize = 4
+    CASE (elemopt%triangle)
+      tsize = 3
+    CASE (elemopt%line)
+      tsize = 2
+    CASE DEFAULT
+      tsize = 1
+    END SELECT
 
-    isok = ALL(found(1:found_size) .EQ. want(1:found_size))
+    isok = SIZE(faceCon) .LT. tsize
+    IF (isok) CYCLE faceloop
+
+    want(1:tsize) = Sort(faceCon(1:tsize))
+    found(1:tsize) = Sort(obj%globalNodes(localFaces0(1:tsize, iface)))
+
+    isok = ALL(found(1:tsize) .EQ. want(1:tsize))
     IF (isok) THEN
       localFaceNumber = iface
-      EXIT
+      EXIT faceloop
     END IF
 
-  END DO
+  END DO faceloop
 
 END SUBROUTINE Elemdata_FindFace
 
