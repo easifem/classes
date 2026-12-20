@@ -16,12 +16,11 @@
 !
 
 SUBMODULE(DomainConnectivity_Class) ConstructorMethods
-USE BaseMethod
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: &
-  modName = "Domain_Connectivity_Class@ContructorMethods.F90"
+CHARACTER(*), PARAMETER :: modName = &
+  "DomainConnectivity_Class@ConstructorMethods.F90"
 #endif
 
 CONTAINS
@@ -40,14 +39,13 @@ MODULE PROCEDURE dc_Deallocate
                           '[START] ')
 #endif
 
-  obj%isInitiated = .FALSE.
   obj%isFacetToCell = .FALSE.
   obj%isNodeToNode = .FALSE.
   obj%isCellToCell = .FALSE.
   IF (ALLOCATED(obj%facetToCell)) DEALLOCATE(obj%facetToCell)
   IF (ALLOCATED(obj%nodeToNode)) DEALLOCATE(obj%nodeToNode)
   IF (ALLOCATED(obj%cellToCell)) DEALLOCATE(obj%cellToCell)
-  IF (ALLOCATED(obj%elemToElem)) DEALLOCATE(obj%elemToElem)
+  IF (ALLOCATED(obj%cellToCellExtraData)) DEALLOCATE(obj%cellToCellExtraData)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
