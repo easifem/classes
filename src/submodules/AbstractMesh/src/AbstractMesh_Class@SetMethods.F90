@@ -26,6 +26,10 @@ USE CSRMatrix_Method, ONLY: SetSparsity
 USE FacetData_Class, ONLY: FacetData_SetParam
 USE ElemData_Class, ONLY: ElemData_SetTotalMedium
 USE ElemData_Class, ONLY: ElemData_Set
+USE InputUtility, ONLY: Input
+USE NodeData_Class, ONLY: NodeData_GetNodeCoord
+USE NodeData_Class, ONLY: NodeData_SetNodeCoord
+USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: TypeMeshOpt
 IMPLICIT NONE
 
@@ -55,6 +59,96 @@ MODULE PROCEDURE obj_SetShowTime
                           '[END] ')
 #endif
 END PROCEDURE obj_SetShowTime
+
+!----------------------------------------------------------------------------
+!                                                               SetNodeCoord
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetNodeCoord1
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_SetNodeCoord1()"
+#endif
+  INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  CALL AssertError2(SIZE(nodeCoord, 2), obj%tNodes, myName, &
+                    "a=ncol in nodeCoord, b=total nodes of the mesh")
+#endif
+
+  CALL obj%SetNodeCoord(nodeCoord=nodeCoord, &
+                        globalNode=[(ii, ii=1, obj%tNodes)], &
+                        islocal=math%yes, scale=scale, &
+                        addContribution=addContribution)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_SetNodeCoord1
+
+!----------------------------------------------------------------------------
+!                                                               SetNodeCoord
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetNodeCoord2
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_SetNodeCoord2()"
+  LOGICAL(LGT) :: isok
+#endif
+  TYPE(BoundingBox_) :: box
+  REAL(DFP) :: x(3), scale0
+  INTEGER(I4B) :: ii, jj, nsd, tsize
+  LOGICAL(LGT) :: add0
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  scale0 = Input(option=scale, DEFAULT=math%one)
+  add0 = Input(option=addContribution, DEFAULT=math%no)
+  nsd = obj%nsd
+
+#ifdef DEBUG_VER
+  CALL AssertError3(nsd, SIZE(nodeCoord, 1), myName, &
+                    "rows of nodeCoord are not enough, a=nsd, "// &
+                    "b=SIZE(nodeCoord, 1)")
+  CALL AssertError3(SIZE(globalNode), SIZE(nodeCoord, 2), myName, &
+                    "columns of nodeCoord are not enough, "// &
+                    "a=SIZE(globalNode), b=SIZE(nodeCoord, 2)")
+  isok = ALL(obj%IsNodePresent(globalNode=globalNode, islocal=islocal))
+  CALL AssertError1(isok, myName, &
+                    "a node of globalNode is not in the mesh")
+#endif
+
+  DO ii = 1, SIZE(globalNode)
+    jj = obj%GetLocalNodeNumber(globalNode(ii), islocal=islocal)
+    CALL NodeData_GetNodeCoord(obj=obj%nodeData(jj)%ptr, ans=x, tsize=tsize)
+
+    IF (add0) THEN
+      x(1:nsd) = x(1:nsd) + scale0 * nodeCoord(1:nsd, ii)
+    ELSE
+      x(1:nsd) = nodeCoord(1:nsd, ii)
+    END IF
+
+    CALL NodeData_SetNodeCoord(obj=obj%nodeData(jj)%ptr, ans=x)
+  END DO
+
+  ! the search tree and the bounding box belong to the old coordinates
+  CALL obj%DeallocateKdtree()
+  box = obj%GetBoundingBox()
+  CALL obj%SetBoundingBox(box=box)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_SetNodeCoord2
 
 !----------------------------------------------------------------------------
 !

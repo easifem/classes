@@ -67,50 +67,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetMeshPointer1
 
 !----------------------------------------------------------------------------
-!                                                         GetLocalNodeNumber
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetLocalNodeNumber1
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetLocalNodeNumber1()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-ans = obj%mesh%GetLocalNodeNumber(globalNode=globalNode, islocal=islocal)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_GetLocalNodeNumber1
-
-!----------------------------------------------------------------------------
-!                                                         getLocalNodeNumber
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetLocalNodeNumber2
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetLocalNodeNumber2()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-ans = obj%mesh%GetLocalNodeNumber(globalNode=globalNode, islocal=islocal)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_GetLocalNodeNumber2
-
-!----------------------------------------------------------------------------
 !                                                        GetGlobalEdgeNumber
 !----------------------------------------------------------------------------
 

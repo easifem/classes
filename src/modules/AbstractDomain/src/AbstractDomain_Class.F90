@@ -31,8 +31,6 @@ USE ElemData_Class, ONLY: ElemData_
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP, I4B, LGT
 USE HDF5File_Class, ONLY: HDF5File_
-USE Kdtree2_Module, ONLY: Kdtree2_
-USE Kdtree2_Module, ONLY: Kdtree2Result_
 USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
@@ -57,20 +55,28 @@ PUBLIC :: AbstractDomainDisplayDomainInfo
 ! date: 2024-03-31
 ! summary: Abstract class for domains
 !
-! `AbstractDomain_` holds the meta data and the node coordinates of a
-! domain. It reads them from a HDF5 mesh file.
+! A domain is a collection of meshes. `AbstractDomain_` holds the meta data
+! of the domain. It reads them from a HDF5 mesh file.
 !
-! The child class `FEDomain_` also holds the meshes of the domain. It has
+! The child class `FEDomain_` holds the meshes of the domain. It has
 ! one mesh for each dimension up to `nsd`: points, curves, surfaces and
 ! volumes.
 !
-! - `nodeCoord(:, :)` has one column for each node.
+! - The domain does not store node coordinates. Each mesh has the
+!   coordinates and the numbers of its own nodes, and its own search tree.
 ! - `tEntities(0:3)` is the number of entities of each dimension.
 ! - The number of elements is not stored. Read it from the meshes with
 !   `GetTotalElements` or `GetParam(tElements=...)`.
 ! - Most methods take `dim` to select a mesh. The default is `nsd`.
-! - `kdtree` is a search tree of the node coordinates. The methods
-!   `GetNearestNode` and `GetNptrsInBox` use it.
+! - A local node number is a number of the selected mesh. A node has the
+!   same global number in all meshes.
+! - Some nodes of the file can be in no element of dimension `nsd`. You get
+!   them only from the mesh that has them, with `dim`.
+!
+! Changes:
+!   - 2026-12-20: The domain has no `nodeCoord` and no kdtree anymore. The
+!     methods `GetNodeCoordPointer`, `InitiateKdtree` and `DeallocateKdtree`
+!     do not exist anymore. The other node methods call the meshes.
 !
 ! See also: [[obj_Initiate]], [[obj_Import]]
 
@@ -95,7 +101,7 @@ TYPE, ABSTRACT :: AbstractDomain_
   INTEGER(I4B) :: minNptrs = 0
   !! Smallest node number in the domain
   INTEGER(I4B) :: tNodes = 0
-  !! Total number of nodes in the mesh
+  !! Total number of nodes in the mesh file
   LOGICAL(LGT) :: isNodeNumberSparse = .FALSE.
   !! True if node numbers are not continuous
   INTEGER(I4B) :: maxElemNum = 0
@@ -114,17 +120,6 @@ TYPE, ABSTRACT :: AbstractDomain_
   !! `tEntities(1)` is the number of line entities.
   !! `tEntities(2)` is the number of surface entities.
   !! `tEntities(3)` is the number of volume entities.
-  REAL(DFP), ALLOCATABLE :: nodeCoord(:, :)
-  !! Nodal coordinates in XiJ format.
-  !! Each column holds the coordinates of one node.
-  !! It has the rows stored in the mesh file, three for gmsh meshes,
-  !! even if `nsd` is smaller.
-  !! The columns follow the order of the nodes in the mesh file.
-
-  TYPE(Kdtree2_), POINTER :: kdtree => NULL()
-  !! kdtree of the node coordinates
-  TYPE(Kdtree2Result_), ALLOCATABLE :: kdresult(:)
-  !! results of kdtree searches
 
 CONTAINS
   ! @ConstructorMethods
@@ -132,8 +127,6 @@ CONTAINS
   !! Initiate the domain from a HDF5 mesh file
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Deallocate the data of the domain
-  PROCEDURE, PUBLIC, PASS(obj) :: DeallocateKdtree => obj_DeallocateKdtree
-  !! Deallocate the kdtree of the domain
 
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
@@ -260,9 +253,6 @@ CONTAINS
   GENERIC, PUBLIC :: GetNodeCoord => GetNodeCoord1, GetNodeCoord2, &
     GetNodeCoord3, GetNodeCoord4
   !! Get node coordinates
-  PROCEDURE, PUBLIC, PASS(obj) :: GetNodeCoordPointer => &
-    obj_GetNodeCoordPointer
-  !! Get a pointer to the node coordinates
   PROCEDURE, PUBLIC, PASS(obj) :: GetNearestNode1 => obj_GetNearestNode1
   !! Get the node nearest to a point
   PROCEDURE, PUBLIC, PASS(obj) :: GetNearestNode2 => obj_GetNearestNode2
@@ -344,8 +334,6 @@ CONTAINS
   !! Set the node coordinates of the domain
 
   ! @MeshDataMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: InitiateKdtree => obj_InitiateKdtree
-  !! Initiate the kdtree of the domain
   PROCEDURE, PUBLIC, PASS(obj) :: InitiateNodeToElements => &
     obj_InitiateNodeToElements
   !! Initiate the node to elements data of the meshes
@@ -395,10 +383,9 @@ END TYPE AbstractDomainPointer_
 ! 1. It deallocates `obj`.
 ! 2. It imports the domain from the file.
 !
-! Step 2 calls `Import`. In `FEDomain_` it reads the meta data and the
-! node coordinates. It also makes one mesh for each dimension up to
-! `nsd`. The mesh of a dimension holds the elements of all entities of
-! that dimension.
+! Step 2 calls `Import`. In `FEDomain_` it reads the meta data and makes one
+! mesh for each dimension up to `nsd`. The mesh of a dimension holds the
+! elements of all entities of that dimension.
 !
 ! @note
 ! Open `hdf5` with read access before the call.
@@ -432,7 +419,7 @@ END INTERFACE AbstractDomainInitiate
 !
 ! Resets the domain to the empty state.
 !
-! It sets the meta data to zero, frees `nodeCoord` and frees the kdtree.
+! It sets the meta data to zero.
 ! It keeps the value of `showTime`.
 !
 ! After the call, `IsInitiated` returns false.
@@ -441,7 +428,7 @@ END INTERFACE AbstractDomainInitiate
 !
 ! - [test 1](|classes|AbstractDomain/examples/Deallocate_test_1.F90)
 !
-! See also: [[obj_Initiate]], [[obj_DeallocateKdtree]]
+! See also: [[obj_Initiate]]
 
 INTERFACE AbstractDomainDeallocate
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -451,34 +438,6 @@ INTERFACE AbstractDomainDeallocate
 END INTERFACE AbstractDomainDeallocate
 
 !----------------------------------------------------------------------------
-!                                              Deallocate@ConstructorMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2024-04-10
-! summary: Deallocate the kdtree of the domain
-!
-! Frees the kdtree and the kdtree search results of the domain.
-! The rest of the domain stays unchanged.
-!
-! Methods that need the kdtree build it again when you call them.
-!
-! Examples
-!
-! - [test 1](|classes|AbstractDomain/examples/Deallocate_test_1.F90)
-! - [test 2](|classes|AbstractDomain/examples/GetNearestNode_test_1.F90)
-!   nearest node after the kdtree is rebuilt
-!
-! See also: [[obj_InitiateKdtree]], [[obj_GetNearestNode1]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_DeallocateKdtree(obj)
-    CLASS(AbstractDomain_), INTENT(INOUT) :: obj
-    !! domain object
-  END SUBROUTINE obj_DeallocateKdtree
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                           Import@IOMethods
 !----------------------------------------------------------------------------
 
@@ -486,8 +445,7 @@ END INTERFACE
 ! date: 2024-03-28
 ! summary: Import the meta data of the domain
 !
-! Reads the meta data and the node coordinates of the domain from the
-! mesh file.
+! Reads the meta data of the domain from the mesh file.
 !
 ! The meta data are the engine, the version and `nsd`.
 ! They also include the range of node and element numbers.
@@ -501,12 +459,10 @@ END INTERFACE
 ! with read access. Debug builds check both conditions.
 ! @endnote
 !
-! The columns of the node coordinates follow the global node numbers.
-! The dataset `local_nptrs` of the file gives the column of each node.
+! The routine does not read the node coordinates. The meshes read them.
 !
 ! Changes:
-!   - 2026-12-19: The coordinates follow `local_nptrs`. Before, the nodes
-!     got wrong coordinates if the file did not list them as 1, 2, 3, ...
+!   - 2026-12-20: The routine does not read the node coordinates anymore.
 !
 ! Examples
 !
@@ -624,8 +580,7 @@ END INTERFACE
 ! prints nothing else.
 !
 ! Otherwise it prints the meta data and the number of elements of each
-! dimension. It also reports whether `nodeCoord`, `kdtree` and `kdresult`
-! exist.
+! dimension.
 !
 ! `FEDomain_` also displays the information of each mesh.
 !
@@ -662,9 +617,6 @@ END INTERFACE AbstractDomainDisplay
 ! Otherwise it prints the engine, version, `nsd`, and the node and element
 ! number ranges. It also prints the number of elements and the number of
 ! entities of each dimension.
-!
-! Unlike [[obj_Display]], it does not report whether `nodeCoord` and
-! `kdtree` exist.
 !
 ! Examples
 !
@@ -764,9 +716,10 @@ END INTERFACE
 ! date: 2021-09-21
 ! summary: Returns true if a node is present in the domain
 !
-! Checks a node of the whole domain.
+! Checks a node of the mesh of dimension `nsd`.
 ! The node number is a global number, unless `islocal` is true.
 ! A local number is present if it lies between 1 and the number of nodes.
+! The result is false if the domain is not initiated.
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - true if the node is present
@@ -774,6 +727,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/IsNodePresent_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNodeCoord_test_2.F90)
+!   node numbers with gaps
 !
 ! See also: [[obj_IsElementPresent]]
 
@@ -1082,13 +1037,16 @@ END INTERFACE
 ! summary: Get the total number of nodes
 !
 ! Returns the number of nodes of the mesh of dimension `dim`.
-! Without `dim`, it returns the number of nodes of the whole domain.
+! Without `dim`, it uses the mesh of dimension `nsd`. This is the number of
+! columns that [[obj_GetNodeCoord1]] returns.
 ! It returns 0 if the domain has no mesh of dimension `dim`.
 !
 ! The operators `.tNodes.` call this method.
 !
 ! Changes:
 !   - 2026-10-23: Removed the unused `entityNum` argument
+!   - 2026-12-20: Without `dim`, nodes that are in no element of dimension
+!     `nsd` do not count. Before, the routine counted all nodes of the file.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of nodes
@@ -1096,6 +1054,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/GetTotalNodes_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNodeCoord_test_2.F90)
+!   node numbers with gaps
 !
 ! See also: [[obj_tNodes1]], [[obj_tNodes2]]
 
@@ -1105,7 +1065,7 @@ INTERFACE
     !! domain object
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! default is the whole domain
+    !! default is `nsd`
     INTEGER(I4B) :: ans
     !! number of nodes
   END FUNCTION obj_GetTotalNodes
@@ -1151,7 +1111,7 @@ END INTERFACE
 ! date: 2021-06-28
 ! summary: Get the number of nodes of the domain (operator)
 !
-! Returns the number of nodes of the domain.
+! Returns the number of nodes of the mesh of dimension `nsd`.
 ! The expression `.tNodes. obj` is the same as `obj%GetTotalNodes()`.
 !
 ! Returns:
@@ -1318,28 +1278,38 @@ END INTERFACE
 ! summary: Get the local number of a global node
 !
 ! Returns the local number of the node `globalNode`.
-! `FEDomain_` takes the number from its mesh.
-! `AbstractDomain_` returns the given number unchanged.
+! The local number belongs to the mesh of dimension `dim`.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - local node number
 !
+! Changes:
+!   - 2026-12-20: `AbstractDomain_` implements the method with its meshes.
+!   - 2026-12-20: New optional argument `dim`.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/GetLocalNodeNumber_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNodeCoord_test_2.F90)
+!   node numbers with gaps
+! - [test 3](|classes|AbstractDomain/examples/GetNodeCoord_test_3.F90)
+!   nodes of another mesh with `dim`
 !
 ! See also: [[obj_GetLocalNodeNumber2]], [[obj_GetGlobalNodeNumber1]],
 !   [[obj_GetLocalElemNumber1]]
 
 INTERFACE
-  MODULE FUNCTION obj_GetLocalNodeNumber1(obj, globalNode, islocal) &
-    RESULT(ans)
+  MODULE FUNCTION obj_GetLocalNodeNumber1(obj, globalNode, islocal, &
+                                          dim) RESULT(ans)
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalNode
     !! global node number, or local node number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
     !! if true, `globalNode` is a local node number; default is false
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is `nsd`
     INTEGER(I4B) :: ans
     !! local node number
   END FUNCTION obj_GetLocalNodeNumber1
@@ -1354,27 +1324,37 @@ END INTERFACE
 ! summary: Get the local numbers of global nodes
 !
 ! Returns the local numbers of the nodes `globalNode`.
-! `FEDomain_` takes the numbers from its mesh.
-! `AbstractDomain_` returns the given numbers unchanged.
+! The local numbers belong to the mesh of dimension `dim`.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - local node numbers, one for each `globalNode`
 !
+! Changes:
+!   - 2026-12-20: `AbstractDomain_` implements the method with its meshes.
+!   - 2026-12-20: New optional argument `dim`.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/GetLocalNodeNumber_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNodeCoord_test_2.F90)
+!   node numbers with gaps
+! - [test 3](|classes|AbstractDomain/examples/GetNodeCoord_test_3.F90)
+!   nodes of another mesh with `dim`
 !
 ! See also: [[obj_GetLocalNodeNumber1]]
 
 INTERFACE
-  MODULE FUNCTION obj_GetLocalNodeNumber2(obj, globalNode, islocal) &
-    RESULT(ans)
+  MODULE FUNCTION obj_GetLocalNodeNumber2(obj, globalNode, islocal, &
+                                          dim) RESULT(ans)
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: globalNode(:)
     !! global node numbers, or local node numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
     !! if true, `globalNode` holds local node numbers; default is false
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is `nsd`
     INTEGER(I4B) :: ans(SIZE(globalNode))
     !! local node numbers
   END FUNCTION obj_GetLocalNodeNumber2
@@ -1546,19 +1526,36 @@ END INTERFACE
 ! summary: Get the global number of a local node
 !
 ! Returns the global number of the node `localNode`.
-! `AbstractDomain_` returns `localNode` unchanged.
+! The local number belongs to the mesh of dimension `dim`.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - global node number
 !
+! Changes:
+!   - 2026-12-20: The routine returns the global number from the mesh. Before,
+!     it returned `localNode`. It is not pure anymore.
+!   - 2026-12-20: New optional argument `dim`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetLocalNodeNumber_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNodeCoord_test_2.F90)
+!   node numbers with gaps
+! - [test 3](|classes|AbstractDomain/examples/GetNodeCoord_test_3.F90)
+!   nodes of another mesh with `dim`
+!
 ! See also: [[obj_GetGlobalNodeNumber2]], [[obj_GetLocalNodeNumber1]]
 
 INTERFACE
-  MODULE PURE FUNCTION obj_GetGlobalNodeNumber1(obj, localNode) RESULT(ans)
+  MODULE FUNCTION obj_GetGlobalNodeNumber1(obj, localNode, dim) &
+    RESULT(ans)
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: localNode
     !! local node number
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is `nsd`
     INTEGER(I4B) :: ans
     !! global node number
   END FUNCTION obj_GetGlobalNodeNumber1
@@ -1573,19 +1570,36 @@ END INTERFACE
 ! summary: Get the global numbers of local nodes
 !
 ! Returns the global numbers of the nodes `localNode`.
-! `AbstractDomain_` returns `localNode` unchanged.
+! The local numbers belong to the mesh of dimension `dim`.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - global node numbers, one for each `localNode`
 !
+! Changes:
+!   - 2026-12-20: The routine returns the global number from the mesh. Before,
+!     it returned `localNode`. It is not pure anymore.
+!   - 2026-12-20: New optional argument `dim`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/GetLocalNodeNumber_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNodeCoord_test_2.F90)
+!   node numbers with gaps
+! - [test 3](|classes|AbstractDomain/examples/GetNodeCoord_test_3.F90)
+!   nodes of another mesh with `dim`
+!
 ! See also: [[obj_GetGlobalNodeNumber1]], [[obj_GetLocalNodeNumber2]]
 
 INTERFACE
-  MODULE PURE FUNCTION obj_GetGlobalNodeNumber2(obj, localNode) RESULT(ans)
+  MODULE FUNCTION obj_GetGlobalNodeNumber2(obj, localNode, dim) &
+    RESULT(ans)
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN) :: localNode(:)
     !! local node numbers
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is `nsd`
     INTEGER(I4B) :: ans(SIZE(localNode))
     !! global node numbers
   END FUNCTION obj_GetGlobalNodeNumber2
@@ -1719,9 +1733,8 @@ END INTERFACE
 ! The routine reallocates `nodeCoord` to `nsd` rows and one column for
 ! each node. Here `nsd` is the number of spatial dimensions of the domain.
 !
-! - Without `dim`, it returns all nodes of the domain.
-! - With `dim`, it returns the nodes of the mesh of dimension `dim`.
-!   The columns follow the local node order of that mesh.
+! It returns the nodes of the mesh of dimension `dim`. The columns follow
+! the local node order of that mesh.
 !
 ! `GetNodeCoord` is a generic method with these use cases:
 !
@@ -1742,13 +1755,17 @@ END INTERFACE
 !   - 2026-10-23: Removed the unused `entityNum` argument
 !   - 2026-10-24: With `dim`, `nodeCoord` has `nsd` rows, not three.
 !     The routine now copies the data with `obj_GetNodeCoord4`.
+!   - 2026-12-20: Without `dim`, the routine returns the nodes of the mesh
+!     of dimension `nsd`, not all nodes of the file.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/GetNodeCoord_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNodeCoord_test_2.F90)
+!   node numbers with gaps
 !
 ! See also: [[obj_GetNodeCoord2]], [[obj_GetNodeCoord3]],
-!   [[obj_GetNodeCoord4]], [[obj_GetNodeCoordPointer]]
+!   [[obj_GetNodeCoord4]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNodeCoord1(obj, nodeCoord, dim)
@@ -1758,7 +1775,7 @@ INTERFACE
     !! node coordinates in `xiJ` format, reallocated to `nsd` rows and one
     !! column for each node
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
-    !! dimension of the mesh; if absent, all nodes of the domain
+    !! dimension of the mesh; default is `nsd`
   END SUBROUTINE obj_GetNodeCoord1
 END INTERFACE
 
@@ -1775,15 +1792,29 @@ END INTERFACE
 ! The routine does not allocate `nodeCoord`.
 ! It sets `nrow` to `nsd` and `ncol` to `SIZE(globalNode)`.
 !
+! @note
+! In debug builds the routine raises an error if the mesh does not have the
+! node.
+! @endnote
+!
+! Changes:
+!   - 2026-12-20: The coordinates come from the mesh. Before, they could
+!     belong to another node if a node of the file was in no element.
+!   - 2026-12-20: New optional argument `dim`.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/GetNodeCoord_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNodeCoord_test_2.F90)
+!   node numbers with gaps
+! - [test 3](|classes|AbstractDomain/examples/GetNodeCoord_test_3.F90)
+!   nodes of another mesh with `dim`
 !
 ! See also: [[obj_GetNodeCoord1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNodeCoord2(obj, nodeCoord, nrow, ncol, &
-                                      globalNode, islocal)
+                                      globalNode, islocal, dim)
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     REAL(DFP), INTENT(INOUT) :: nodeCoord(:, :)
@@ -1796,6 +1827,9 @@ INTERFACE
     !! global node numbers, or local node numbers if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
     !! if true, `globalNode` holds local node numbers; default is false
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is `nsd`
   END SUBROUTINE obj_GetNodeCoord2
 END INTERFACE
 
@@ -1812,15 +1846,29 @@ END INTERFACE
 ! It sets `tsize` to `nsd`, the number of spatial dimensions of the domain,
 ! and writes the entries `nodeCoord(1:tsize)`.
 !
+! @note
+! In debug builds the routine raises an error if the mesh does not have the
+! node.
+! @endnote
+!
+! Changes:
+!   - 2026-12-20: The coordinates come from the mesh. Before, they could
+!     belong to another node if a node of the file was in no element.
+!   - 2026-12-20: New optional argument `dim`.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/GetNodeCoord_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNodeCoord_test_2.F90)
+!   node numbers with gaps
+! - [test 3](|classes|AbstractDomain/examples/GetNodeCoord_test_3.F90)
+!   nodes of another mesh with `dim`
 !
 ! See also: [[obj_GetNodeCoord1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetNodeCoord3(obj, nodeCoord, tsize, globalNode, &
-                                      islocal)
+                                      islocal, dim)
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     REAL(DFP), INTENT(INOUT) :: nodeCoord(:)
@@ -1831,6 +1879,9 @@ INTERFACE
     !! global node number, or local node number if `islocal` is true
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
     !! if true, `globalNode` is a local node number; default is false
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is `nsd`
   END SUBROUTINE obj_GetNodeCoord3
 END INTERFACE
 
@@ -1845,10 +1896,8 @@ END INTERFACE
 ! Writes node coordinates into `nodeCoord(1:nrow, 1:ncol)`.
 ! The routine does not allocate `nodeCoord`.
 !
-! - Without `dim`, it writes all nodes of the domain.
-!   Column `ii` holds the local node `ii` of the domain.
-! - With `dim`, it writes the nodes of the mesh of dimension `dim`.
-!   Column `ii` holds the local node `ii` of that mesh.
+! It writes the nodes of the mesh of dimension `dim`. Column `ii` holds the
+! local node `ii` of that mesh.
 !
 ! The routine sets `nrow` to `nsd`, the number of spatial dimensions of
 ! the domain. It sets `ncol` to the number of nodes written.
@@ -1857,6 +1906,10 @@ END INTERFACE
 ! `nodeCoord` needs at least `nsd` rows and `ncol` columns.
 ! In debug builds the routine raises an error if it is too small.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: Without `dim`, the routine writes the nodes of the mesh of
+!     dimension `nsd`, not all nodes of the file.
 !
 ! Examples
 !
@@ -1870,49 +1923,14 @@ INTERFACE
     !! domain object
     REAL(DFP), INTENT(INOUT) :: nodeCoord(:, :)
     !! node coordinates, `SIZE(nodeCoord, 1) >= nsd` and `SIZE(nodeCoord, 2)`
-    !! at least the number of nodes of the domain, or of the mesh `dim`
+    !! at least the number of nodes of the mesh `dim`
     INTEGER(I4B), INTENT(OUT) :: nrow
     !! number of rows written, equal to `nsd`
     INTEGER(I4B), INTENT(OUT) :: ncol
     !! number of columns written, equal to the number of nodes
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
-    !! dimension of the mesh; if absent, all nodes of the domain
+    !! dimension of the mesh; default is `nsd`
   END SUBROUTINE obj_GetNodeCoord4
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                             GetNodeCoordPointer@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-07-23
-! summary: Get a pointer to the node coordinates
-!
-! Returns a pointer to the array `obj%nodeCoord`, which holds the
-! coordinates of all nodes of the domain.
-! Column `ii` holds the local node `ii`.
-! The pointer gives direct access and copies no data.
-!
-! @warning
-! Writing through the pointer changes the coordinates of the domain.
-! @endwarning
-!
-! Returns:
-!   ans(:,:) : pointer to the node coordinates, `xiJ` format
-!
-! Examples
-!
-! - [test 1](|classes|AbstractDomain/examples/GetNodeCoord_test_1.F90)
-!
-! See also: [[obj_GetNodeCoord1]]
-
-INTERFACE
-  MODULE FUNCTION obj_GetNodeCoordPointer(obj) RESULT(ans)
-    CLASS(AbstractDomain_), TARGET, INTENT(IN) :: obj
-    !! domain object
-    REAL(DFP), POINTER :: ans(:, :)
-    !! pointer to the node coordinates of the domain, `xiJ` format
-  END FUNCTION obj_GetNodeCoordPointer
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1923,11 +1941,10 @@ END INTERFACE
 ! date: 2024-04-11
 ! summary: Get the node nearest to a point
 !
-! Finds the node of the domain nearest to the point `qv`.
+! Finds the node nearest to the point `qv` in the mesh of dimension `dim`.
 ! It returns the coordinates and the global number of that node.
 !
-! The search uses the kdtree of the node coordinates.
-! If the kdtree does not exist, the routine initiates it first.
+! The search uses the kdtree of the mesh. The mesh makes it when needed.
 !
 ! `GetNearestNode` is a generic method with two use cases:
 !
@@ -1935,14 +1952,23 @@ END INTERFACE
 ! - `qv`, `x(:,:)`, `globalNode(:)` and `nn`: the `nn` nearest nodes,
 !   see [[obj_GetNearestNode2]].
 !
+! Changes:
+!   - 2026-12-20: The routine returns the global number from the mesh. Before,
+!     it was wrong if the node numbers had gaps.
+!   - 2026-12-20: New optional argument `dim`.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/GetNearestNode_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNodeCoord_test_2.F90)
+!   node numbers with gaps
+! - [test 3](|classes|AbstractDomain/examples/GetNodeCoord_test_3.F90)
+!   nodes of another mesh with `dim`
 !
-! See also: [[obj_GetNearestNode2]], [[obj_InitiateKdtree]]
+! See also: [[obj_GetNearestNode2]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_GetNearestNode1(obj, qv, x, globalNode)
+  MODULE SUBROUTINE obj_GetNearestNode1(obj, qv, x, globalNode, dim)
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     REAL(DFP), INTENT(IN) :: qv(:)
@@ -1951,6 +1977,9 @@ INTERFACE
     !! coordinates of the nearest node, `SIZE(x) >= nsd`
     INTEGER(I4B), INTENT(OUT) :: globalNode
     !! global node number of the nearest node
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is `nsd`
   END SUBROUTINE obj_GetNearestNode1
 END INTERFACE
 
@@ -1962,24 +1991,34 @@ END INTERFACE
 ! date: 2024-04-11
 ! summary: Get the nn nodes nearest to a point
 !
-! Finds the `nn` nodes of the domain nearest to the point `qv`.
+! Finds the `nn` nodes nearest to the point `qv` in the mesh of dimension
+! `dim`.
 ! It returns their coordinates and global numbers.
 ! Column `ii` of `x` belongs to the node `globalNode(ii)`.
 !
-! If the kdtree does not exist, the routine initiates it first.
+! The search uses the kdtree of the mesh. The mesh makes it when needed.
 !
 ! @note
-! `nn` must not exceed the number of nodes stored in the kdtree.
+! `nn` must not exceed the number of nodes of the mesh.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine returns the global number from the mesh. Before,
+!     it was wrong if the node numbers had gaps.
+!   - 2026-12-20: New optional argument `dim`.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/GetNearestNode_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNodeCoord_test_2.F90)
+!   node numbers with gaps
+! - [test 3](|classes|AbstractDomain/examples/GetNodeCoord_test_3.F90)
+!   nodes of another mesh with `dim`
 !
-! See also: [[obj_GetNearestNode1]], [[obj_InitiateKdtree]]
+! See also: [[obj_GetNearestNode1]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_GetNearestNode2(obj, qv, x, globalNode, nn)
+  MODULE SUBROUTINE obj_GetNearestNode2(obj, qv, x, globalNode, nn, dim)
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     REAL(DFP), INTENT(IN) :: qv(:)
@@ -1991,6 +2030,9 @@ INTERFACE
     !! global node numbers, `SIZE(globalNode) >= nn`
     INTEGER(I4B), INTENT(IN) :: nn
     !! number of nearest nodes
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is `nsd`
   END SUBROUTINE obj_GetNearestNode2
 END INTERFACE
 
@@ -2115,37 +2157,50 @@ END INTERFACE
 ! date: 2021-09-02
 ! summary: Get the nodes of the domain in a box
 !
-! Finds the nodes of the domain that lie in the bounding box `box`.
+! Finds the nodes of the mesh of dimension `dim` that lie in the bounding
+! box `box`.
 ! The routine reallocates `nptrs` to the number of nodes found.
 !
-! 1. If the kdtree does not exist, the routine initiates it.
+! 1. The mesh makes its kdtree if it does not exist.
 ! 2. It collects the nodes inside the sphere around the box.
 !    The sphere has the center of the box and passes through its corners.
 ! 3. If `isStrict` is true, it keeps only the nodes inside or on the box.
 !
 ! @note
-! The routine returns the numbers stored in the kdtree.
-! These are the local node numbers of the domain.
+! The routine returns global node numbers.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine returns global node numbers. Before, it returned
+!     local numbers.
+!   - 2026-12-20: New optional argument `dim`.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/GetNptrsInBox_test_1.F90)
+! - [test 2](|classes|AbstractDomain/examples/GetNodeCoord_test_2.F90)
+!   node numbers with gaps
+! - [test 3](|classes|AbstractDomain/examples/GetNodeCoord_test_3.F90)
+!   nodes of another mesh with `dim`
 !
 ! See also: [[obj_GetNptrsInBox_]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_GetNptrsInBox(obj, box, nptrs, isStrict)
+  MODULE SUBROUTINE obj_GetNptrsInBox(obj, box, nptrs, isStrict, dim)
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: nptrs(:)
-    !! node numbers in the box, reallocated to the number of nodes found
+    !! global node numbers in the box, reallocated to the number of nodes
+    !! found
     TYPE(BoundingBox_), INTENT(IN) :: box
     !! bounding box
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isStrict
     !! if true, the routine keeps the nodes inside or on the box.
     !! If false, it keeps all nodes in the sphere around the box.
     !! Default is true.
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is `nsd`
   END SUBROUTINE obj_GetNptrsInBox
 END INTERFACE
 
@@ -2157,37 +2212,49 @@ END INTERFACE
 ! date: 2021-09-02
 ! summary: Get the nodes in a box without allocation
 !
-! Writes the nodes that lie in the bounding box `box` into `nptrs`.
+! Writes the global numbers of the nodes that lie in the bounding box `box`
+! into `nptrs`.
 ! The routine does not allocate `nptrs`.
 ! It sets `tnodes` to the number of nodes found.
 ! The search is the same as in [[obj_GetNptrsInBox]].
 !
 ! @note
-! `nptrs` must have at least as many entries as the number of nodes in
-! the sphere around the box. In debug builds the routine raises an error
-! if it is too small.
+! `nptrs` must have at least as many entries as the number of nodes found.
+! If `isStrict` is false, these are the nodes in the sphere around the box.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine returns global node numbers. Before, it returned
+!     local numbers.
+!   - 2026-12-20: New optional argument `dim`.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/GetNptrsInBox_test_1.F90)
+! - [test 3](|classes|AbstractDomain/examples/GetNodeCoord_test_3.F90)
+!   nodes of another mesh with `dim`
 !
 ! See also: [[obj_GetNptrsInBox]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_GetNptrsInBox_(obj, box, nptrs, tnodes, isStrict)
+  MODULE SUBROUTINE obj_GetNptrsInBox_(obj, box, nptrs, tnodes, isStrict, &
+                                       dim)
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     TYPE(BoundingBox_), INTENT(IN) :: box
     !! bounding box
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
-    !! node numbers in the box, the routine fills `nptrs(1:tnodes)`
+    !! global node numbers in the box, the routine fills
+    !! `nptrs(1:tnodes)`
     INTEGER(I4B), INTENT(INOUT) :: tnodes
     !! number of nodes found
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isStrict
     !! if true, the routine keeps the nodes inside or on the box.
     !! If false, it keeps all nodes in the sphere around the box.
     !! Default is true.
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is `nsd`
   END SUBROUTINE obj_GetNptrsInBox_
 END INTERFACE
 
@@ -2199,13 +2266,12 @@ END INTERFACE
 ! date: 2024-04-17
 ! summary: Get the bounding box
 !
-! Returns the bounding box of the nodes of the domain.
-!
-! - Without `dim`, the box covers all nodes of the domain.
-! - With `dim`, the box covers the nodes of the mesh of dimension `dim`.
+! Returns the bounding box of the nodes of the mesh of dimension `dim`.
 !
 ! Changes:
 !   - 2026-10-23: Removed the unused `entityNum` argument
+!   - 2026-12-20: Without `dim`, the box covers the nodes of the mesh of
+!     dimension `nsd`, not all nodes of the file.
 !
 ! Returns:
 !   ans : `BoundingBox_` - bounding box
@@ -2220,7 +2286,7 @@ INTERFACE
     !! domain object
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
     !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
-    !! if absent, the box covers all nodes
+    !! default is `nsd`
     TYPE(BoundingBox_) :: ans
     !! bounding box
   END FUNCTION obj_GetBoundingBox
@@ -2402,8 +2468,9 @@ END INTERFACE
 ! - `tEntities(0:3)` holds the number of entities of each dimension.
 !
 ! @note
-! `nodeCoord` receives the coordinates of all nodes.
-! Its shape must be at least that of the node coordinates of the domain.
+! `nodeCoord` receives the coordinates of the nodes of the mesh of dimension
+! `nsd`, see [[obj_GetNodeCoord4]]. `tNodes` is the number of nodes in the
+! mesh file.
 ! @endnote
 !
 ! Examples
@@ -2905,8 +2972,11 @@ END INTERFACE
 ! summary: Set the showTime option
 !
 ! Sets the `showTime` option of the domain.
-! If `showTime` is true, the domain prints the run time of some of its
-! operations.
+! The option is for child classes. No routine of `AbstractDomain_` uses it.
+!
+! Changes:
+!   - 2026-12-20: No routine uses the option anymore. Before, the kdtree of
+!     the domain used it.
 !
 ! Examples
 !
@@ -3061,20 +3131,29 @@ END INTERFACE
 !
 ! Only the first `nsd` rows of each column are used.
 !
-! @note
-! `nodeCoord` must have the same shape as the node coordinates of the
-! domain. In debug builds, a different shape raises an error.
-! @endnote
+! `nodeCoord` has one column for each node of the mesh of dimension `nsd`,
+! in the order of [[obj_GetNodeCoord1]].
+!
+! The routine also sets the coordinates of the same nodes in the meshes of
+! lower dimension. A node that is not in the mesh of dimension `nsd` keeps
+! its coordinates.
 !
 ! @note
-! The node coordinates stored in the meshes do not change.
+! In debug builds the routine raises an error if `nodeCoord` has fewer rows
+! than `nsd`, or if the number of columns is wrong.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine sets the coordinates of all meshes. Before, it
+!     set only a copy in the domain.
+!   - 2026-12-20: `nodeCoord` can be the array from `GetNodeCoord`, with `nsd`
+!     rows.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/SetNodeCoord_test_1.F90)
 !
-! See also: [[obj_GetNodeCoord]], [[obj_InitiateKdtree]]
+! See also: [[obj_GetNodeCoord1]], [[AbstractMesh_:SetNodeCoord]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetNodeCoord(obj, nodeCoord, scale, &
@@ -3089,31 +3168,6 @@ INTERFACE
     !! if true, adds `scale * nodeCoord` to the current values;
     !! default is false
   END SUBROUTINE obj_SetNodeCoord
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                           InitiateKdtree@MeshDataMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2024-04-10
-! summary: Initiate the kdtree of the domain
-!
-! Builds a kdtree of the node coordinates of the domain.
-! The kdtree does not sort its query results.
-! Any existing kdtree is deallocated first.
-!
-! The nearest-node and nodes-in-box queries build the kdtree when needed.
-! Call this routine to rebuild it, for example after `SetNodeCoord`.
-!
-! See also: [[obj_DeallocateKdtree]], [[obj_GetNearestNode1]],
-!   [[obj_SetNodeCoord]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_InitiateKdtree(obj)
-    CLASS(AbstractDomain_), INTENT(INOUT) :: obj
-    !! domain object
-  END SUBROUTINE obj_InitiateKdtree
 END INTERFACE
 
 !----------------------------------------------------------------------------

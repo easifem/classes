@@ -2,16 +2,24 @@
 ! date: 2026-12-13
 ! summary: Set the node coordinates of the domain
 !
-! SetNodeCoord sets the node coordinates of the domain. With
-! addContribution it adds scale * nodeCoord to them. nodeCoord must
-! have the shape of the stored coordinates; the test copies them with
-! GetNodeCoordPointer.
+! SetNodeCoord sets the coordinates of all meshes of the domain. With
+! addContribution it adds scale * nodeCoord to them. nodeCoord has one
+! column for each node of the surface mesh, like the array of GetNodeCoord.
 !
-! The mesh very_small_quad4_mesh.h5 is the unit square with nine
-! nodes. Node 4 is at (1, 1).
+! The mesh very_small_quad4_mesh.h5 is the unit square with nine nodes.
+! The curve mesh has the nodes 1 to 8, the point mesh the nodes 1 to 4:
+!
+!   3 ---- 6 ---- 4
+!   |      |      |
+!   7 ---- 9 ---- 8
+!   |      |      |
+!   1 ---- 5 ---- 2
 
 PROGRAM main
+USE BaseType, ONLY: BoundingBox_
 USE BaseType, ONLY: math => TypeMathOpt
+USE BoundingBox_Method, ONLY: OPERATOR(.Xmax.)
+USE BoundingBox_Method, ONLY: OPERATOR(.Xmin.)
 USE ExceptionHandler_Class, ONLY: e
 USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
 USE FEDomain_Class, ONLY: FEDomain_
@@ -34,13 +42,7 @@ CALL meshfile%Initiate(filename=filename, mode="READ")
 CALL meshfile%OPEN()
 CALL obj%Initiate(hdf5=meshfile, group="")
 
-! copy of the stored node coordinates
-BLOCK
-  REAL(DFP), POINTER :: ptr(:, :)
-  ptr => obj%GetNodeCoordPointer()
-  xij = ptr
-  ptr => NULL()
-END BLOCK
+CALL obj%GetNodeCoord(nodeCoord=xij)
 
 ! Test 1: add 2 * nodeCoord
 BLOCK
@@ -61,6 +63,38 @@ BLOCK
   CALL OK(ALL(ABS(x(1:2) - 1.0_DFP) .LT. tol), "set")
 END BLOCK
 
+! Test 3: move all nodes by (10, 0); the meshes of lower dimension follow
+BLOCK
+  TYPE(BoundingBox_) :: box
+  REAL(DFP) :: x(3)
+  INTEGER(I4B) :: node, idim, tsize
+
+  ! make the search trees for the old coordinates
+  DO idim = 0, 2
+    CALL obj%GetNearestNode(qv=[0.0_DFP, 0.0_DFP], x=x, globalNode=node, &
+                            DIM=idim)
+    CALL OK(node .EQ. 1_I4B, "before: nearest node of (0, 0)")
+  END DO
+
+  xij(1, :) = xij(1, :) + 10.0_DFP
+  CALL obj%SetNodeCoord(nodeCoord=xij)
+
+  DO idim = 0, 2
+    CALL obj%GetNodeCoord(nodeCoord=x, tsize=tsize, globalNode=4_I4B, &
+                          DIM=idim)
+    CALL OK(ALL(ABS(x(1:2) - [11.0_DFP, 1.0_DFP]) .LT. tol), &
+            "moved: node 4")
+    CALL obj%GetNearestNode(qv=[11.0_DFP, 0.0_DFP], x=x, globalNode=node, &
+                            DIM=idim)
+    CALL OK(node .EQ. 2_I4B, "moved: nearest node of (11, 0)")
+    CALL OK(ABS(x(1) - 11.0_DFP) .LT. tol, "moved: nearest coordinates")
+    box = obj%GetBoundingBox(DIM=idim)
+    CALL OK(ABS((.Xmin.box) - 10.0_DFP) .LT. tol, "moved: xmin")
+    CALL OK(ABS((.Xmax.box) - 11.0_DFP) .LT. tol, "moved: xmax")
+  END DO
+END BLOCK
+
+DEALLOCATE (xij)
 CALL obj%DEALLOCATE()
 CALL meshfile%DEALLOCATE()
 END PROGRAM main

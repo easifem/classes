@@ -1,8 +1,8 @@
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-22
-! summary: Show the time taken by domain operations
+! summary: Set the showTime option
 !
-! With SetShowTime(.TRUE.) the time of InitiateKdtree is printed.
+! SetShowTime stores an option. It does not change the domain.
 !
 ! The mesh very_small_quad4_mesh.h5 is the unit square: four
 ! Quadrangle4 elements (13 to 16), eight Line2 elements (5 to 12) on
@@ -36,7 +36,6 @@ PROGRAM main
   CALL obj%Initiate(hdf5=meshfile, group="")
 
   CALL obj%SetShowTime(.TRUE.)
-  CALL obj%InitiateKdtree()
   CALL obj%SetShowTime(.FALSE.)
   CALL OK(obj%IsInitiated(), "domain is not changed")
 
