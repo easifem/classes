@@ -127,9 +127,9 @@ END SUBROUTINE CellToCellHelper
 !                                                     InitiateCellToCellData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_InitiateCellToCellData1
+MODULE PROCEDURE obj_InitiateCellToCellData1
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_InitiateCellToCellData1()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateCellToCellData1()"
 #endif
   CLASS(AbstractMesh_), POINTER :: mesh1, mesh2
   INTEGER(I4B) :: tsize
@@ -167,15 +167,15 @@ MODULE PROCEDURE dc_InitiateCellToCellData1
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_InitiateCellToCellData1
+END PROCEDURE obj_InitiateCellToCellData1
 
 !----------------------------------------------------------------------------
 !                                                     InitiateCellToCellData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_InitiateCellToCellData2
+MODULE PROCEDURE obj_InitiateCellToCellData2
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_InitiateCellToCellData2()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateCellToCellData2()"
 #endif
   CLASS(AbstractMesh_), POINTER :: mesh1, mesh2
   INTEGER(I4B) :: tsize, idim
@@ -225,15 +225,15 @@ MODULE PROCEDURE dc_InitiateCellToCellData2
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_InitiateCellToCellData2
+END PROCEDURE obj_InitiateCellToCellData2
 
 !----------------------------------------------------------------------------
 !                                                       GetCellToCellPointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_GetCellToCellPointer
+MODULE PROCEDURE obj_GetCellToCellPointer
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_GetCellToCellPointer()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetCellToCellPointer()"
 #endif
 
 #ifdef DEBUG_VER
@@ -248,15 +248,15 @@ MODULE PROCEDURE dc_GetCellToCellPointer
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_GetCellToCellPointer
+END PROCEDURE obj_GetCellToCellPointer
 
 !----------------------------------------------------------------------------
 !                                                            GetDimEntityNum
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_GetDimEntityNum
+MODULE PROCEDURE obj_GetDimEntityNum
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_GetDimEntityNum()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetDimEntityNum()"
   LOGICAL(LGT) :: isok
 #endif
 
@@ -281,7 +281,7 @@ MODULE PROCEDURE dc_GetDimEntityNum
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_GetDimEntityNum
+END PROCEDURE obj_GetDimEntityNum
 
 !----------------------------------------------------------------------------
 !                                                              Include Error
