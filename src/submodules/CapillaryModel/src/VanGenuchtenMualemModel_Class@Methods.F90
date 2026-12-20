@@ -38,6 +38,15 @@ PURE SUBROUTINE SwKrwModel(ng, pg, smin, smax, k, suction, sw, krw)
   !! internal variables
   REAL(DFP) :: mg, swe, mg_inv
 
+  ! a suction <= 0 is a fluid pressure >= 0: the soil is saturated,
+  ! swe = 1. The formula is not used: (suction / pg)**ng is NaN for
+  ! suction < 0 and a non-integer ng.
+  IF (suction .LE. math%zero) THEN
+    sw = smax
+    krw = math%one
+    RETURN
+  END IF
+
   mg = math%one - math%one / ng
   mg_inv = math%one / mg
   swe = math%one / (math%one + (suction / pg)**ng)**mg
