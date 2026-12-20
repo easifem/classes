@@ -284,7 +284,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%GetValue(params=params%val, suction=suction, &
+CALL obj%GetValue(params=params%val(1:params%len), suction=suction, &
                   isSuction=isSuction, sw=sw, krw=krw)
 
 #ifdef DEBUG_VER
@@ -292,6 +292,75 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_GetValue4
+
+!----------------------------------------------------------------------------
+!                                                                   GetValue
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetValue5
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetValue5()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%GetValue(params=obj%params(1:obj%totalParameters), &
+                  suction=suction, isSuction=isSuction, sw=sw, krw=krw)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetValue5
+
+!----------------------------------------------------------------------------
+!                                                                   GetValue
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetValue6
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetValue6()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%GetValue(params=obj%params(1:obj%totalParameters), &
+                  suction=suction, isSuction=isSuction, sw=sw, krw=krw)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetValue6
+
+!----------------------------------------------------------------------------
+!                                                                   GetValue
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetValue7
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetValue7()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%GetValue(params=obj%params(1:obj%totalParameters), &
+                  suction=suction, isSuction=isSuction, sw=sw, krw=krw)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetValue7
 
 !----------------------------------------------------------------------------
 !                                                             ImportFromToml

@@ -114,7 +114,10 @@ END TYPE VanGenuchtenMualemModelPointer_
 !
 ! This routine computes the degree of saturation `sw` and the relative
 ! permeability `krw` of water for one suction value.
-! It uses the parameters in `params` and ignores those stored in `obj`.
+! It uses the parameters in `params` and ignores those stored in `obj`;
+! `GetValue` without `params` uses them, see
+! [[AbstractCapillaryModel_:GetValue5]].
+! In a debug build, fewer than 5 values in `params` raise an error.
 !
 ! If `isSuction` is false, `suction` holds the fluid pressure.
 ! The routine then uses `-suction` as the suction.
@@ -125,12 +128,15 @@ END TYPE VanGenuchtenMualemModelPointer_
 !
 !   - 2026-12-20: A negative suction gives `sw = smax` and `krw = 1`.
 !     Before, it gave NaN for a non-integer `ng` (#1259).
+!   - 2026-12-20: Debug check of the size of `params` (#1263).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_1.F90)
 ! - [test 2](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_2.F90)
 !   negative suction and positive pressure
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   stored parameters and too few parameters
 !
 ! See also: [[VanGenuchtenMualemModel_:GetValue2]]
 
@@ -163,7 +169,10 @@ END INTERFACE
 !
 ! This routine computes the degree of saturation `sw` and the relative
 ! permeability `krw` of water for each entry of `suction`.
-! It uses the parameters in `params` and ignores those stored in `obj`.
+! It uses the parameters in `params` and ignores those stored in `obj`;
+! `GetValue` without `params` uses them, see
+! [[AbstractCapillaryModel_:GetValue6]].
+! In a debug build, fewer than 5 values in `params` raise an error.
 !
 ! If `isSuction` is false, `suction` holds fluid pressures.
 ! The routine then uses `-suction` as the suction.
@@ -174,12 +183,15 @@ END INTERFACE
 !
 !   - 2026-12-20: A negative suction gives `sw = smax` and `krw = 1`.
 !     Before, it gave NaN for a non-integer `ng` (#1259).
+!   - 2026-12-20: Debug check of the size of `params` (#1263).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_1.F90)
 ! - [test 2](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_2.F90)
 !   negative suction and positive pressure
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   stored parameters and too few parameters
 !
 ! See also: [[VanGenuchtenMualemModel_:GetValue1]]
 
