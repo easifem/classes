@@ -21,10 +21,8 @@
 SUBMODULE(MeshSelection_Class) TomlMethods
 USE BoundingBox_Method, ONLY: BoundingBox_GetValue => GetValue
 USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: EqualLine
-USE Display_Method, ONLY: Tostring
 USE GlobalData, ONLY: CHAR_LF
-USE GlobalData, ONLY: stdout
+USE InputUtility, ONLY: Input
 USE tomlf, ONLY: toml_get => get_value
 USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
@@ -32,7 +30,7 @@ USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "MeshSelection_Class"
+CHARACTER(*), PARAMETER :: modName = "MeshSelection_Class@TomlMethods.F90"
 #endif
 
 CONTAINS
@@ -264,7 +262,7 @@ SUBROUTINE ReadIsSelectionByNodeNumFromToml(obj, table, dom)
   IF (obj%ms(3)) THEN
     CALL AssertError1(isok, myName, &
       'You have set isSelectionByNodeNum = .TRUE. but you have not &
-          &provided elemNum table.')
+          &provided nodeNum table.')
   END IF
 #endif
 
@@ -427,8 +425,8 @@ END PROCEDURE obj_ImportFromToml1
 MODULE PROCEDURE obj_ImportFromToml2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
-LOGICAL(LGT) :: isok
 #endif
+LOGICAL(LGT) :: isok
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, STAT
@@ -449,6 +447,11 @@ isok = ASSOCIATED(node)
 CALL AssertError1(isok, myName, &
                   'Cannot find ['//tomlName//'] table in config.')
 #endif
+
+isok = Input(option=printToml, DEFAULT=math%no)
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
 
 CALL obj%ImportFromToml(table=node)
 

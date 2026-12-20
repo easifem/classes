@@ -2,8 +2,8 @@
 ! date: 2026-11-06
 ! summary: Testing Display of MeshSelection_
 !
-! Display writes the state of the 16 lists twice. All of these lines go
-! to unitNo.
+! Display writes the state of the 17 lists and the content of the lists
+! that exist. All of these lines go to unitNo.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -26,10 +26,21 @@ END BLOCK
 BLOCK
   CALL obj%Initiate()
   CALL obj%Add(dim=2, meshID=[2, 1])
-  CALL OK(CountLines(obj, " ALLOCATED :") .EQ. 32, "unitNo: state lines")
-  CALL OK(CountLines(obj, "surfaceMeshID ALLOCATED :") .EQ. 2, &
+  CALL OK(CountLines(obj, " ALLOCATED :") .EQ. 17, "unitNo: state lines")
+  CALL OK(CountLines(obj, "surfaceMeshID ALLOCATED :") .EQ. 1, &
           "unitNo: meshID state")
   CALL OK(CountLines(obj, "SurfaceMeshID : ") .GE. 1, "unitNo: meshID data")
+END BLOCK
+
+! Test 3: the combined node list
+BLOCK
+  CALL OK(CountLines(obj, "nodeNum ALLOCATED : FALSE") .EQ. 1, &
+          "nodeNum: not allocated")
+  CALL obj%Add(nodeNum=[3, 1])
+  CALL obj%Set()
+  CALL OK(CountLines(obj, "nodeNum ALLOCATED : TRUE") .EQ. 1, &
+          "nodeNum: allocated")
+  CALL OK(CountLines(obj, "NodeNum : ") .GE. 1, "nodeNum: data")
 END BLOCK
 
 CALL obj%DEALLOCATE()

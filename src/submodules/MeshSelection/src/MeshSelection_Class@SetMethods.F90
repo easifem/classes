@@ -371,7 +371,7 @@ END DO
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
-#endif DEBUG_VER
+#endif
 END PROCEDURE obj_Set2
 
 !----------------------------------------------------------------------------
