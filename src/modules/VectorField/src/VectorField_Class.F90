@@ -615,6 +615,9 @@ END INTERFACE VectorFieldExport
 ! before the points. If `closetag` is true, it writes the closing tag
 ! and closes the file at the end.
 !
+! Changes:
+!   - 2026-12-20: It writes only the active elements as cells.
+!
 ! Examples
 !
 ! - [test 1](|classes|VectorField/examples/ExportHigherOrderNodeCoordToVTK_test_1.F90)
@@ -1271,6 +1274,7 @@ END INTERFACE
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-20: It skips inactive elements.
 !   - 2025-11-12: scalar and vector functions (Shion Shimizu)
 !
 ! Examples
@@ -1279,6 +1283,8 @@ END INTERFACE
 !   with a vector function and a scalar function
 ! - [test 2](|classes|VectorField/examples/SetByFunction_test_2.F90)
 !   with order 3 Lagrange on triangles
+! - [test 2](|classes|VectorField/examples/ApplyBodySource_test_2.F90)
+!   with an inactive element
 !
 ! See also: [[obj_SetLagrangeDOF]]
 
@@ -1356,6 +1362,10 @@ END INTERFACE
 ! Their meshes must have the same number of elements.
 ! In debug mode, the routine checks these two conditions.
 !
+! Changes:
+!   - 2026-12-20: The DOFs follow the orientation of each element of `obj`,
+!     and `spaceCompo` can differ from the dimension of the mesh.
+!
 ! Examples
 !
 ! - [test 1](|classes|VectorField/examples/SetLagrangeDOF_test_1.F90)
@@ -1427,7 +1437,19 @@ END INTERFACE
 !    is `spaceCompo`.
 !
 ! Here `tNodes` is the number of nodes of the field.
+! If `force3D` is true, each vector has at least three components. The
+! extra components are zero, and 3 replaces `spaceCompo` in the sizes
+! above.
+!
 ! In debug mode, the routine checks that `VALUE` is large enough.
+!
+! Changes:
+!   - 2026-12-20: `force3D` is used. Before, it had no effect.
+!
+! Examples
+!
+! - [test 1](|classes|VectorField/examples/Get_test_1.F90)
+!   with and without `force3D`
 !
 ! See also: [[obj_Set4]], [[obj_Get3]]
 
@@ -1470,12 +1492,24 @@ END INTERFACE
 !    is component `c` of node `globalNode(j)`. Then `nrow` is
 !    `SIZE(globalNode)` and `ncol` is `spaceCompo`.
 !
+! If `force3D` is true, each vector has at least three components. The
+! extra components are zero, and 3 replaces `spaceCompo` in the sizes
+! above.
+!
 ! In debug mode, the routine checks that `VALUE` is large enough.
 !
 ! @note
 ! `islocal` must be true. In debug mode, the routine raises an error if
 ! `islocal` is false.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: `force3D` is used. Before, it had no effect.
+!
+! Examples
+!
+! - [test 1](|classes|VectorField/examples/Get_test_1.F90)
+!   with and without `force3D`
 !
 ! See also: [[obj_Get2]], [[obj_Set8]]
 
@@ -1714,6 +1748,9 @@ END INTERFACE VectorFieldGetFEVariable
 ! The mesh field then has three rows, even when `obj` has fewer than
 ! three space components. The extra rows are zero.
 !
+! Changes:
+!   - 2026-12-20: It skips inactive elements.
+!
 ! Examples
 !
 ! - [test 1](|classes|VectorField/examples/GetMeshField_test_1.F90)
@@ -1917,9 +1954,15 @@ END INTERFACE
 ! These are the conditions in `obj%dbc`.
 ! The routine does what [[obj_ApplyDirichletBC2]] does with this list.
 !
+! Changes:
+!   - 2026-12-20: It does nothing if the field has no Dirichlet boundary
+!     condition.
+!
 ! Examples
 !
 ! - [test 1](|classes|VectorField/examples/ApplyDirichletBC_test_1.F90)
+! - [test 2](|classes|VectorField/examples/ApplyDirichletBC_test_2.F90)
+!   a field without boundary conditions
 !
 ! See also: [[obj_ApplyDirichletBC1]], [[obj_ApplyDirichletBC2]]
 
@@ -1956,10 +1999,16 @@ END INTERFACE
 ! In debug mode, the routine checks that `nbc%GetDOFNo()` is not larger
 ! than `obj%spaceCompo`.
 !
+! Changes:
+!   - 2026-12-20: It does nothing if the field has no point Neumann
+!     boundary condition.
+!
 ! Examples
 !
 ! - [test 1](|classes|VectorField/examples/ApplyPointNeumannBC_test_1.F90)
 !   with two conditions, and with `scale` 1 and 0.5
+! - [test 2](|classes|VectorField/examples/ApplyDirichletBC_test_2.F90)
+!   a field without boundary conditions
 !
 ! See also: [[obj_ApplySurfaceNeumannBC]]
 
@@ -2058,6 +2107,7 @@ END INTERFACE
 ! `spaceCompo` values.
 !
 ! Changes:
+!   - 2026-12-20: It skips inactive elements.
 !   - 2026-11-12: The routine passes `times` to the body source as its
 !     fourth argument. It uses all `spaceCompo` components. Before, it
 !     used `nsd` components.
@@ -2070,6 +2120,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|VectorField/examples/ApplyBodySource_test_1.F90)
 !   with a time dependent function and three components
+! - [test 2](|classes|VectorField/examples/ApplyBodySource_test_2.F90)
+!   with an inactive element
 !
 ! See also: [[obj_ApplyBodySource2]]
 
@@ -2106,6 +2158,9 @@ END INTERFACE
 ! @note
 ! `bodySource` must use the same `fedof` as `obj`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: It skips inactive elements.
 !
 ! Examples
 !
@@ -2191,13 +2246,17 @@ END INTERFACE
 !    `SetByFunction` does.
 ! 3. Otherwise `nodalValueType` is `"CONSTANT"` or `"SPACE"`. The
 !    default is `"SPACE"`.
-! 4. For `"CONSTANT"`, the key `value` is the number to set at every
-!    component of every node. The default is 0.
+! 4. For `"CONSTANT"`, the key `value` is a number or a list of
+!    `spaceCompo` numbers. A number is the value of every component of
+!    every node. A list is the vector of every node. The default is 0.
 !
 ! @note
 ! The type `"SPACE"` without a user function is not implemented yet.
 ! In debug mode, the routine raises an error. Otherwise it does nothing.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: `value` can be a vector.
 !
 ! Examples
 !
