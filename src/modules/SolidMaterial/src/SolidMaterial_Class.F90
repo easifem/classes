@@ -675,18 +675,36 @@ END INTERFACE
 
 !> authors: Vikas Sharma, Ph. D.
 ! date: 27 Aug 2021
-! summary: This routine initiates the instance from hdf5 file
+! summary: Import the solid material from an HDF5 file
 !
-!# Introduction
-! This routine also deallocates the data associated
-! summary: This routine initiates the instance from hdf5 file
+! Reads a solid material that [[SolidMaterial_:Export]] wrote under
+! `group`: the name, the properties and the stress-strain model. It
+! creates the model with `SolidMechanicsModelFactory` from the name in
+! `group/stressStrainModel/StringR0/className`. The model stays null if it
+! is not in the file.
 !
+! @note
+! Call `DEALLOCATE` on an initiated `obj` first.
+! @endnote
+!
+! Changes:
+!   - 2026-12-21: Creates the stress-strain model from its class name,
+!     easifem/classes#1293
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/Export_test_1.F90)
+!
+! See also: [[SolidMaterial_:Export]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group)
     CLASS(SolidMaterial_), INTENT(INOUT) :: obj
+    !! solid material
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with read access
     CHARACTER(*), INTENT(IN) :: group
+    !! group that holds the material
   END SUBROUTINE obj_Import
 END INTERFACE
 
@@ -696,13 +714,36 @@ END INTERFACE
 
 !> authors: Vikas Sharma, Ph. D.
 ! date: 27 Aug 2021
-! summary: This routine exports the information to external hdf5 file
+! summary: Export the solid material to an HDF5 file
+!
+! Writes the name and the properties of the material under `group`, see
+! [[AbstractMaterialExport]]. If the stress-strain model is associated, it
+! writes the name of its class to
+! `group/stressStrainModel/StringR0/className` and calls its `Export`
+! with `group/stressStrainModel`.
+!
+! @note
+! Only the linear elastic models have an `Export` now. The plastic models
+! raise an error in debug builds.
+! @endnote
+!
+! Changes:
+!   - 2026-12-21: Writes the class name of the model, easifem/classes#1293
+!
+! Examples
+!
+! - [test 1](|classes|SolidMaterial/examples/Export_test_1.F90)
+!
+! See also: [[SolidMaterial_:Import]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(SolidMaterial_), INTENT(IN) :: obj
+    !! solid material
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with write access
     CHARACTER(*), INTENT(IN) :: group
+    !! group in which the material is written
   END SUBROUTINE obj_Export
 END INTERFACE
 
