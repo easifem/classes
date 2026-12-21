@@ -1,0 +1,40 @@
+# Input file for NeumannBCImportFromToml_test_2.
+#
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements.
+# Line 1 is the bottom edge, line 2 the right edge.
+#
+# nbc: general conditions, 1 on the bottom edge and 2 on the right edge.
+# cnbc: a constant condition, 4 on the bottom edge.
+
+[domain]
+filename = "./meshdata/square_3x2.h5"
+totalMedium = 1
+
+[[nbc]]
+name = "bottom"
+idof = 1
+nodalValueType = "Constant"
+value = 1.0
+[nbc.boundary]
+isSelectionByMeshID = true
+[nbc.boundary.meshID]
+line = [1]
+
+[[nbc]]
+name = "right"
+idof = 1
+nodalValueType = "Constant"
+value = 2.0
+[nbc.boundary]
+isSelectionByMeshID = true
+[nbc.boundary.meshID]
+line = [2]
+
+[[cnbc]]
+name = "bottom"
+idof = 1
+value = 4.0
+[cnbc.boundary]
+isSelectionByMeshID = true
+[cnbc.boundary.meshID]
+line = [1]

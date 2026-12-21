@@ -18,8 +18,8 @@
 MODULE ConstNeumannBC_Class
 USE AbstractDomain_Class, ONLY: AbstractDomain_
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE MeshSelection_Class, ONLY: MeshSelection_
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE NeumannBC_Class, ONLY: NeumannBC_
 USE NeumannBC_Class, ONLY: NeumannBCPointer_
 USE tomlf, ONLY: toml_table
@@ -27,10 +27,6 @@ USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 PRIVATE
-
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "ConstNeumannBC_Class"
-#endif
 
 PUBLIC :: ConstNeumannBC_
 PUBLIC :: ConstNeumannBCPointer_
@@ -52,6 +48,15 @@ PUBLIC :: ConstNeumannBCImportFromToml
 ! Its toml input needs less data than the one of `NeumannBC_`.
 ! The type adds no components.
 ! It overrides `ImportFromToml1` and has a finalizer.
+!
+! There are two types of lists for several conditions.
+!
+! - `NeumannBCPointer_` holds any Neumann condition. The fields take this
+!   list, and `ConstNeumannBCImportFromToml` returns it. Use it with
+!   `NeumannBCDeallocate`, `NeumannBCDisplay` and `GetNeumannBCPointer`.
+! - `ConstNeumannBCPointer_` holds only constant conditions. Use it for a
+!   list that you build yourself, with `ConstNeumannBCDeallocate`,
+!   `ConstNeumannBCDisplay` and `GetConstNeumannBCPointer`.
 
 TYPE, EXTENDS(NeumannBC_) :: ConstNeumannBC_
 CONTAINS
@@ -71,6 +76,11 @@ END TYPE ConstNeumannBC_
 ! summary: Pointer to a `ConstNeumannBC_`
 !
 ! This type wraps a pointer, so that you can build arrays of pointers.
+!
+! @note
+! `ConstNeumannBCImportFromToml` does not use this type. It returns a
+! list of `NeumannBCPointer_`.
+! @endnote
 
 TYPE :: ConstNeumannBCPointer_
   CLASS(ConstNeumannBC_), POINTER :: ptr => NULL()
@@ -96,7 +106,7 @@ END TYPE ConstNeumannBCPointer_
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate_Vector(obj)
-    TYPE(ConstNeumannBC_), ALLOCATABLE :: obj(:)
+    TYPE(ConstNeumannBC_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! Array of conditions to deallocate
   END SUBROUTINE obj_Deallocate_Vector
 END INTERFACE
@@ -114,14 +124,23 @@ END INTERFACE ConstNeumannBCDeallocate
 ! summary: Deallocates an array of `ConstNeumannBCPointer_`
 !
 ! This routine is part of the generic `ConstNeumannBCDeallocate`.
-! For each associated pointer, it calls `Deallocate` on the target
-! and nullifies the pointer.
+! It deallocates the target of each associated pointer.
 ! Then it deallocates `obj`.
 ! If `obj` is not allocated, nothing happens.
 !
 ! @note
-! The targets of the pointers are not freed.
+! The list owns its targets. Each target must come from `ALLOCATE`.
+! Never point an element to a local variable, and never put one target in
+! two lists, if you free the list with this routine.
 ! @endnote
+!
+! @note
+! For the list of `ConstNeumannBCImportFromToml`, use
+! `NeumannBCDeallocate`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-21: The targets are freed. Before, they leaked.
 !
 ! Examples
 !
@@ -129,7 +148,7 @@ END INTERFACE ConstNeumannBCDeallocate
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate_Ptr_Vector(obj)
-    TYPE(ConstNeumannBCPointer_), ALLOCATABLE :: obj(:)
+    TYPE(ConstNeumannBCPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! Array of pointers to deallocate
   END SUBROUTINE obj_Deallocate_Ptr_Vector
 END INTERFACE
@@ -169,7 +188,8 @@ END INTERFACE
 ! If `bcNo` is absent, it uses the last item of `bc`.
 !
 ! @note
-! The checks on `bcNo` and on the pointer run only in debug builds.
+! `bcNo` must be between 1 and `SIZE(bc)`, and the pointer must be
+! associated. Only debug builds check this.
 ! @endnote
 !
 ! Changes:
@@ -242,21 +262,29 @@ END INTERFACE
 ! This routine reads the array named `tomlName` from `table`.
 ! Each entry of the array becomes one `ConstNeumannBC_`.
 !
-! 1. If the array is missing, `obj` is allocated with size 0.
+! 1. If the array is missing, there is nothing to import. Then `obj`
+!    gets the size 0 if it is not allocated. If it is allocated, it stays
+!    as it is.
 ! 2. If `obj` is not allocated, it is allocated with one item for each
 !    entry of the array.
 ! 3. Each entry is read with the type-bound `ImportFromToml`.
 ! 4. The element-to-boundary map of each condition is set with
 !    `SetElemToLocalBoundary`.
 !
+! The list type is `NeumannBCPointer_`, because the fields take this
+! type. So use `NeumannBCDeallocate`, `NeumannBCDisplay` and
+! `GetNeumannBCPointer` with the result.
+!
 ! @note
-! If `obj` is already allocated, its size should equal the number of
-! entries in the array. The size is checked only in debug builds.
+! If `obj` is already allocated, its size must equal the number of
+! entries in the array. An associated `obj(ii)%ptr` must point to an
+! object of type `ConstNeumannBC_`. Only debug builds check this.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|NeumannBC/examples/ConstNeumannBCImportFromToml_test_1.F90)
+! - [test 2](|classes|NeumannBC/examples/NeumannBCImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml2]], [[obj_ImportConstBCFromToml]]
 
@@ -293,10 +321,15 @@ END INTERFACE ConstNeumannBCImportFromToml
 ! The file is given by `afile` or by `filename`.
 !
 ! The rules for `obj` are the same as in [[obj_ImportFromToml1]].
+! If `printToml` is true, it first prints the array `tomlName`.
+!
+! Changes:
+!   - 2026-12-21: `printToml` works.
 !
 ! Examples
 !
 ! - [test 1](|classes|NeumannBC/examples/ConstNeumannBCImportFromToml_test_1.F90)
+! - [test 2](|classes|NeumannBC/examples/NeumannBCImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -315,7 +348,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! Name of the toml file to read from
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! Not used by this routine
+    !! If true, print the array `tomlName`, default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -342,7 +375,7 @@ END INTERFACE ConstNeumannBCImportFromToml
 
 INTERFACE
   MODULE SUBROUTINE obj_Display_Vector(obj, msg, unitNo)
-    TYPE(ConstNeumannBC_) :: obj(:)
+    TYPE(ConstNeumannBC_), INTENT(IN) :: obj(:)
     !! array of boundary conditions to display
     CHARACTER(*), INTENT(IN) :: msg
     !! prefix of the message printed before each element
@@ -375,7 +408,7 @@ END INTERFACE ConstNeumannBCDisplay
 
 INTERFACE
   MODULE SUBROUTINE obj_Display_Ptr_Vector(obj, msg, unitNo)
-    TYPE(ConstNeumannBCPointer_) :: obj(:)
+    TYPE(ConstNeumannBCPointer_), INTENT(IN) :: obj(:)
     !! array of pointers to boundary conditions
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed first, also the prefix of each element message

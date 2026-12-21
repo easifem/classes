@@ -16,11 +16,17 @@
 !
 
 SUBMODULE(ConstNeumannBC_Class) Methods
-USE Display_Method, ONLY: ToString
 USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
 USE InputUtility, ONLY: Input
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: &
+  modName = "ConstNeumannBC_Class@Methods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -50,7 +56,7 @@ MODULE PROCEDURE obj_Deallocate_Ptr_Vector
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Deallocate_Ptr_Vector()"
 #endif
-#include "../../include/deallocate_vector_ptr.F90"
+#include "../../include/AbstractBC/DeallocateVectorPtr.F90"
 END PROCEDURE obj_Deallocate_Ptr_Vector
 
 !----------------------------------------------------------------------------

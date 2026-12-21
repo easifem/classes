@@ -27,6 +27,11 @@ USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: &
+  modName = "NeumannBC_Class@TomlMethods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------

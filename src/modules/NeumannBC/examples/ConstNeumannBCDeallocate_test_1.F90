@@ -4,9 +4,8 @@
 !
 ! ConstNeumannBCDeallocate has two versions: one for an allocatable
 ! array of ConstNeumannBC_ and one for an allocatable array of
-! ConstNeumannBCPointer_. The pointer version deallocates the data of
-! each target and nullifies the pointer, but does not free the target.
-! So this test points to local targets instead of allocating them.
+! ConstNeumannBCPointer_. The pointer version frees the targets, so
+! they are allocated here.
 !
 ! The tests check that:
 !
@@ -26,7 +25,6 @@ IMPLICIT NONE
 
 TYPE(ConstNeumannBC_), ALLOCATABLE :: bcvec(:)
 TYPE(ConstNeumannBCPointer_), ALLOCATABLE :: ptrvec(:)
-TYPE(ConstNeumannBC_), TARGET :: bc1, bc3
 
 CALL e%SetQuietMode(math%yes)
 
@@ -40,8 +38,8 @@ END BLOCK
 ! Test 2: array of ConstNeumannBCPointer_, one pointer not associated
 BLOCK
   ALLOCATE (ptrvec(3))
-  ptrvec(1)%ptr => bc1
-  ptrvec(3)%ptr => bc3
+  ALLOCATE (ConstNeumannBC_ :: ptrvec(1)%ptr)
+  ALLOCATE (ConstNeumannBC_ :: ptrvec(3)%ptr)
   CALL ConstNeumannBCDeallocate(ptrvec)
   CALL OK(.NOT. ALLOCATED(ptrvec), "array of ConstNeumannBCPointer_")
 END BLOCK
