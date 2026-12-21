@@ -392,8 +392,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-! base Reciprocal needs two different vectors, so compute in place here
-obj%realVec%val(:) = math%one / obj%realVec%val(:)
+CALL Reciprocal(obj1=obj%realvec, obj2=obj%realvec)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
