@@ -68,6 +68,19 @@ BLOCK
   CALL OK(ALL(ABS(raw - 3.0_DFP) .LT. tol), "Initiate(obj2): values")
 END BLOCK
 
+! Test 4: Initiate again destroys the old LIS vector
+BLOCK
+  CALL v%Initiate(NAME="v2", engine="LIS_OMP", spaceCompo=2, &
+                  fedof=fedof, &
+                  geofedof=geofedof)
+  CALL OK(v%SIZE() .EQ. 12, "Initiate again: Size")
+  CALL v%Set(VALUE=4.0_DFP)
+  CALL w%Initiate(obj2=v)
+  CALL w%GetMultiple(istart=1, iend=12, stride=1, VALUE=raw, &
+                     tsize=tsize)
+  CALL OK(ALL(ABS(raw - 4.0_DFP) .LT. tol), "Initiate again: values")
+END BLOCK
+
 CALL w%DEALLOCATE()
 CALL v%DEALLOCATE()
 CALL u%DEALLOCATE()
