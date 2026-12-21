@@ -77,6 +77,19 @@ PUBLIC :: LCVStfemAlgorithm2_
 ! `rhs_k_u1 = -forceCoeff tat` (term `K u0`), with `tat = INT T at dt`.
 ! The other `rhs_*` terms are zero.
 !
+! The type gives two sets of coefficients of the displacement in the
+! time basis. For `alpha < 1` the displacement is one order higher than
+! `T`, so they differ:
+!
+! - `stdisp_u0`, `stdisp_sol`: the L2 projection of `u` onto `T`, the
+!   best fit in the mean
+! - `stdispInterp_u0`, `stdispInterp_sol`: the interpolant of `u`,
+!   exact at `nnt` points that include `tn` and `tn+1`. For a Lagrange
+!   time element the points are its nodes, so `uInterp` holds the exact
+!   displacements at the time nodes.
+!
+! For `alpha = 1` both are the same.
+!
 ! Examples
 !
 ! - [test 1](|classes|LCVStfemAlgorithm2/examples/Initiate_test_1.F90)
@@ -110,6 +123,10 @@ TYPE, EXTENDS(AbstractStfemAlgorithm2_) :: LCVStfemAlgorithm2_
   !! transpose of mt_inv kt, size (nnt, nnt)
   REAL(DFP), ALLOCATABLE :: st(:, :)
   !! stiffness term INT T bt^T dt, size (nnt, nnt)
+  REAL(DFP), ALLOCATABLE :: stdispInterp_u0(:)
+  !! u0 part of the interpolated nodal displacement, size nnt
+  REAL(DFP), ALLOCATABLE :: stdispInterp_sol(:, :)
+  !! sol part of the interpolated nodal displacement, size (nnt, nnt)
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Computes the coefficients from the time element
@@ -147,6 +164,21 @@ END TYPE LCVStfemAlgorithm2_
 ! `alpha < 1` the displacement is one order higher than `T`. For
 ! `alpha = 1` it is `mt_inv (Tn u0 + kt sol)`, as in `VStfemAlgorithm2_`.
 !
+! `uInterp = stdispInterp_u0 u0 + stdispInterp_sol sol` interpolates
+! the displacement at points `xi_k`, `k = 1..nnt`. With
+! `V(k, j) = T_j(xi_k)`, `stdispInterp_sol = V^{-1} bt(xi)^T` and
+! `stdispInterp_u0 = V^{-1} at(xi)`. The points are:
+!
+! - Lagrange time element: its interpolation points, so `V = I` and
+!   `uInterp(k)` is the displacement at node `k`
+! - other bases (hierarchical, orthogonal), which have no nodes: `nnt`
+!   equidistant points in `[-1, 1]`. `V` is invertible because the
+!   basis spans the polynomials of order `nnt - 1`.
+!
+! The ends are always among the points, so `T(tn+1) . uInterp` is the
+! update `dis`. For `alpha = 1` the interpolant equals the projection
+! and is copied from it, so `fe` is not needed.
+!
 ! The update coefficients do not depend on `scalingOpt`:
 !
 ! - `dis(1) = at_right`, `dis(i+3) = bt_right(i)`
@@ -172,6 +204,8 @@ END TYPE LCVStfemAlgorithm2_
 ! - [test 2](|classes|LCVStfemAlgorithm2/examples/Initiate_test_2.F90)
 ! - [test 3](|classes|LCVStfemAlgorithm2/examples/Initiate_test_3.F90)
 !   wrong `alpha` and missing `fe`
+! - [test 4](|classes|LCVStfemAlgorithm2/examples/Initiate_test_4.F90)
+!   interpolated nodal displacement
 !
 ! See also: [[AbstractStfemAlgorithm2_:Initiate]]
 
@@ -247,7 +281,8 @@ END INTERFACE
 ! summary: Frees the data and resets the object
 !
 ! The routine calls [[AbstractStfemAlgorithm2_:Deallocate]] of the
-! parent. Then it frees the arrays of this type and sets `alpha` to 1,
+! parent. Then it frees the arrays of this type (also
+! `stdispInterp_u0` and `stdispInterp_sol`) and sets `alpha` to 1,
 ! `at_left` and `at_right` to zero. Calling it twice is safe.
 !
 ! Examples

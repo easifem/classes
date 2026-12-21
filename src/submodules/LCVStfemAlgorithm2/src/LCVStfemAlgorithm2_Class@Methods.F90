@@ -22,6 +22,7 @@ USE Lapack_Method, ONLY: GetInvMat
 USE ProductUtility, ONLY: OuterProd_
 USE QuadraturePoint_Method, ONLY: QuadPoint_Initiate => Initiate
 USE ReallocateUtility, ONLY: Reallocate
+USE StringUtility, ONLY: UpperCase
 
 #ifdef DEBUG_VER
 USE Display_Method, ONLY: ToString
@@ -136,6 +137,18 @@ obj%stvel_u0 = math%zero
 obj%stdisp_sol = MATMUL(obj%kt_inv, obj%st)
 obj%stdisp_u0 = MATMUL(obj%kt_inv, obj%tat)
 
+! interpolated nodal displacement; for alpha = 1 u is in the span of T.
+! Without fe (an input error for alpha /= 1, checked in debug builds)
+! the projection is used.
+CALL Reallocate(obj%stdispInterp_u0, nnt)
+CALL Reallocate(obj%stdispInterp_sol, nnt, nnt)
+IF ((obj%alpha .APPROXEQ. math%one) .OR. (.NOT. PRESENT(fe))) THEN
+  obj%stdispInterp_u0 = obj%stdisp_u0
+  obj%stdispInterp_sol = obj%stdisp_sol
+ELSE
+  CALL GetInterpCoeffs(obj=obj, facetElemsd=facetElemsd, fe=fe)
+END IF
+
 CALL obj%MakeZeros()
 
 #ifdef DEBUG_VER
@@ -171,6 +184,63 @@ SUBROUTINE GetAt(obj, elemsd, facetElemsd)
     obj%tat = obj%tat + elemsd%N(1:nnt, ii) * areal
   END DO
 END SUBROUTINE GetAt
+
+!----------------------------------------------------------------------------
+!                                                             GetInterpCoeffs
+!----------------------------------------------------------------------------
+
+! stdispInterp_sol = V^{-1} bt(xi)^T with V(k, j) = T_j(xi_k), and
+! stdispInterp_u0 = V^{-1} at(xi) = mt_inv Tn. The points xi are the
+! interpolation points of a Lagrange element, else nnt equidistant
+! points in [-1, 1]. Call it after wmt, at and bt, with the fe given to
+! Initiate.
+SUBROUTINE GetInterpCoeffs(obj, facetElemsd, fe)
+  CLASS(LCVStfemAlgorithm2_), INTENT(INOUT) :: obj
+  TYPE(ElemShapeData_), INTENT(IN) :: facetElemsd
+  CLASS(AbstractOneDimFE_), INTENT(INOUT) :: fe
+
+  INTEGER(I4B) :: nnt, ii, nrow, ncol
+  REAL(DFP) :: xi(obj%nrow), bmat(obj%nrow, obj%nrow), &
+               vmat(obj%nrow, obj%nrow), vinv(obj%nrow, obj%nrow)
+  REAL(DFP), ALLOCATABLE :: xij(:, :), points(:, :)
+  TYPE(QuadraturePoint_) :: quad
+  TYPE(ElemShapeData_) :: refElemsd
+  CHARACTER(:), ALLOCATABLE :: baseInterpolation
+
+  nnt = obj%nrow
+
+  ! points
+  baseInterpolation = UpperCase(fe%GetBaseInterpolation())
+  ncol = 0
+  IF (INDEX(baseInterpolation, "LAGRANGE") .GT. 0) THEN
+    ALLOCATE (xij(3, nnt))
+    CALL fe%GetInterpolationPoints(xij=xij, nrow=nrow, ncol=ncol)
+  END IF
+  IF (ncol .EQ. nnt) THEN
+    xi = xij(1, 1:nnt)
+  ELSE
+    DO ii = 1, nnt
+      xi(ii) = -math%one + 2.0_DFP * REAL(ii - 1, DFP) / REAL(nnt - 1, DFP)
+    END DO
+  END IF
+
+  ! V(k, j) = T_j(xi_k)
+  ALLOCATE (points(2, nnt))
+  points(1, 1:nnt) = xi
+  points(2, 1:nnt) = math%one
+  CALL QuadPoint_Initiate(obj=quad, points=points)
+  CALL fe%GetLocalElemShapeData(refElemsd, quad)
+  vmat = TRANSPOSE(refElemsd%N(1:nnt, 1:nnt))
+  CALL GetInvMat(A=vmat, invA=vinv)
+
+  ! bmat(:, k) = bt at xi_k
+  CALL obj%GetBt_(fe=fe, xi=xi, ans=bmat, nrow=nrow, ncol=ncol)
+  obj%stdispInterp_sol = MATMUL(vinv, TRANSPOSE(bmat))
+
+  ! at(t) = T(t) . mt_inv Tn is in the span of T, so its interpolant is
+  ! mt_inv Tn itself
+  obj%stdispInterp_u0 = MATMUL(obj%mt_inv, facetElemsd%N(1:nnt, 1))
+END SUBROUTINE GetInterpCoeffs
 
 !----------------------------------------------------------------------------
 !                                                                       GetBt
@@ -401,6 +471,8 @@ IF (ALLOCATED(obj%bt_left)) DEALLOCATE (obj%bt_left)
 IF (ALLOCATED(obj%bt_right)) DEALLOCATE (obj%bt_right)
 IF (ALLOCATED(obj%wmt)) DEALLOCATE (obj%wmt)
 IF (ALLOCATED(obj%st)) DEALLOCATE (obj%st)
+IF (ALLOCATED(obj%stdispInterp_u0)) DEALLOCATE (obj%stdispInterp_u0)
+IF (ALLOCATED(obj%stdispInterp_sol)) DEALLOCATE (obj%stdispInterp_sol)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
