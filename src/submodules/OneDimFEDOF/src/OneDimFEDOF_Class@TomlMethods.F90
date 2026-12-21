@@ -18,10 +18,12 @@
 !
 
 SUBMODULE(OneDimFEDOF_Class) TomlMethods
-USE TomlUtility, ONLY: GetValue
-USE tomlf, ONLY: toml_get => get_value
-USE String_Class, ONLY: String
+USE Display_Method, ONLY: Display
 USE FEFactoryUtility, ONLY: OneDimFEFactory
+USE GlobalData, ONLY: CHAR_LF
+USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
+USE TomlUtility, ONLY: GetValue
 
 IMPLICIT NONE
 
@@ -67,6 +69,10 @@ IF (.NOT. isok) THEN
 END IF
 #endif
 
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+
 CALL obj%ImportFromToml(table=node, mesh=mesh)
 
 node => NULL()
@@ -98,7 +104,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL obj%DEALLOCATE()
 obj%isInit = math%yes
 CALL ImportScaleForQuadOrderFromToml(obj=obj, table=table)
-islocal = math%no
 CALL ImportOrderFromToml(table=table, order=order, islocal=islocal, &
                          isFound=isFound)
 
@@ -113,7 +118,7 @@ CALL obj%fe%ImportFromToml(table=table)
 ! get few things from obj%fe
 obj%baseInterpolation = obj%fe%GetBaseInterpolation()
 obj%baseContinuity = obj%fe%GetBaseContinuity()
-IF (obj%baseInterpolation .EQ. "LAGR") obj%isLagrange = math%yes
+obj%isLagrange = obj%baseInterpolation .EQ. "LAGR"
 
 obj%mesh => mesh
 obj%tCells = obj%mesh%GetTotalElements()

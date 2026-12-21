@@ -1,86 +1,45 @@
 !> author: Vikas Sharma, Ph. D.
-! date: 2025-06-01
-! summary:  Initiate FEDOF object by import from toml
+! date: 2026-12-21
+! summary: Import orders 1 to 4 from toml as a number or an array
+!
+! The tables test1 to test4 give the order as a number, and test5 to
+! test8 as an array with one entry. The mesh has 3 cells, so order p has
+! 4 + 3 (p - 1) DOFs. The same object reads all tables one after the
+! other. Each import must reset the stored maximum values.
 
 PROGRAM main
-USE FEDOF_Class
-USE FEDomain_Class
-USE AbstractMesh_Class
-USE HDF5File_Class
-USE Display_Method
-USE GlobalData
-USE Test_Method
-USE ExceptionHandler_Class, ONLY: e, EXCEPTION_INFORMATION
-
+USE BaseType, ONLY: math => TypeMathOpt
+USE Display_Method, ONLY: ToString
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: I4B
+USE OneDimDomain_Class, ONLY: OneDimDomain_
+USE OneDimFEDOF_Class, ONLY: OneDimFEDOF_
+USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
-TYPE(FEDOF_) :: obj
-TYPE(FEDomain_) :: dom
-CLASS(AbstractMesh_), POINTER :: meshptr => NULL()
-CHARACTER(*), PARAMETER :: filename = &
-                     "../../FEMesh/examples/meshdata/very_small_quad4_mesh.h5"
-TYPE(HDF5File_) :: meshfile
-INTEGER(I4B) :: found, want
+CHARACTER(*), PARAMETER :: filename = "./toml/ImportFromToml_test_3.toml"
+TYPE(OneDimFEDOF_) :: obj
+TYPE(OneDimDomain_), TARGET :: dom
+INTEGER(I4B) :: ii, order
+CHARACTER(:), ALLOCATABLE :: tomlName
 
-CALL e%setQuietMode(EXCEPTION_INFORMATION, .TRUE.)
-CALL meshfile%Initiate(filename, mode="READ")
-CALL meshfile%OPEN()
-CALL dom%Initiate(meshfile, '')
+CALL e%SetQuietMode(math%yes)
 
-meshptr => dom%GetMeshPointer()
+CALL dom%ImportFromToml(tomlName="domain", filename=filename)
 
-CALL obj%ImportFromToml(tomlName="test1", &
-                  filename="./toml/_ImportFromToml_test_1.toml", mesh=meshptr)
-!CALL fedof%Display("FEDOF:")
-found = obj%GetTotalDOF()
-want = meshptr%GetTotalNodes()
-CALL IS(found, want, "Total DOF (order=1): ")
+DO ii = 1, 8
+  order = MOD(ii - 1, 4) + 1
+  tomlName = "test"//ToString(ii)
+  CALL obj%ImportFromToml(tomlName=tomlName, filename=filename, mesh=dom)
+  CALL OK(obj%GetTotalDOF() .EQ. 4 + 3 * (order - 1), &
+          tomlName//": GetTotalDOF")
+  CALL OK(obj%GetMaxTotalConnectivity() .EQ. order + 1, &
+          tomlName//": GetMaxTotalConnectivity")
+  CALL OK(obj%GetMaxTotalQuadraturePoints() .EQ. order + 1, &
+          tomlName//": GetMaxTotalQuadraturePoints")
+END DO
 
-CALL obj%ImportFromToml(tomlName="test2", &
-                  filename="./toml/_ImportFromToml_test_1.toml", mesh=meshptr)
-found = obj%GetTotalDOF()
-want = meshptr%GetTotalNodes() + meshptr%GetTotalFaces() + 0*meshptr%GetTotalCells()
-CALL IS(found, want, "Total DOF (order=2): ")
-
-CALL obj%ImportFromToml(tomlName="test3", &
-                  filename="./toml/_ImportFromToml_test_1.toml", mesh=meshptr)
-found = obj%GetTotalDOF()
-want = meshptr%GetTotalNodes() + 2*meshptr%GetTotalFaces() + 1*meshptr%GetTotalCells()
-CALL IS(found, want, "Total DOF (order=3): ")
-
-CALL obj%ImportFromToml(tomlName="test4", &
-                  filename="./toml/_ImportFromToml_test_1.toml", mesh=meshptr)
-found = obj%GetTotalDOF()
-want = meshptr%GetTotalNodes() + 3*meshptr%GetTotalFaces() + 3*meshptr%GetTotalCells()
-CALL OK(found == want, "Total DOF (order=4): ")
-
-CALL obj%ImportFromToml(tomlName="test5", &
-                  filename="./toml/_ImportFromToml_test_1.toml", mesh=meshptr)
-!CALL fedof%Display("FEDOF:")
-found = obj%GetTotalDOF()
-want = meshptr%GetTotalNodes()
-CALL IS(found, want, "Total DOF (order=1): ")
-
-CALL obj%ImportFromToml(tomlName="test6", &
-                  filename="./toml/_ImportFromToml_test_1.toml", mesh=meshptr)
-found = obj%GetTotalDOF()
-want = meshptr%GetTotalNodes() + meshptr%GetTotalFaces() + 0*meshptr%GetTotalCells()
-CALL IS(found, want, "Total DOF (order=2): ")
-
-CALL obj%ImportFromToml(tomlName="test7", &
-                  filename="./toml/_ImportFromToml_test_1.toml", mesh=meshptr)
-found = obj%GetTotalDOF()
-want = meshptr%GetTotalNodes() + 2*meshptr%GetTotalFaces() + 1*meshptr%GetTotalCells()
-CALL IS(found, want, "Total DOF (order=3): ")
-
-CALL obj%ImportFromToml(tomlName="test8", &
-                  filename="./toml/_ImportFromToml_test_1.toml", mesh=meshptr)
-found = obj%GetTotalDOF()
-want = meshptr%GetTotalNodes() + 3*meshptr%GetTotalFaces() + 3*meshptr%GetTotalCells()
-CALL OK(found == want, "Total DOF (order=4): ")
-
-!CALL dom%Display("domain:")
+DEALLOCATE (tomlName)
+CALL obj%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL meshfile%DEALLOCATE()
-
 END PROGRAM main

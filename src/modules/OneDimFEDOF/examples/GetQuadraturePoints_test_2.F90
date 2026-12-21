@@ -1,129 +1,52 @@
 !> author: Vikas Sharma, Ph. D.
-! date: 2025-06-08
-! summary:  Testing GetQuadraturePoints method of FEDOF class
-! obj_GetQuadraturePoints1(obj, quad, globalElement, quadratureType, &
-! order, alpha, beta, lambda, islocal)
+! date: 2026-12-21
+! summary: Quadrature points of cells of different order, scale 3
+!
+! With scaleForQuadOrder = 3 a cell of order p has the quadrature order
+! 3p. The Gauss-Legendre rule of order n has INT(n / 2) + 1 points.
 
 PROGRAM main
-USE FEDOF_Class
-USE FEDomain_Class
-USE AbstractMesh_Class
-USE HDF5File_Class
-USE Display_Method
-USE GlobalData
-USE Test_Method
-USE ExceptionHandler_Class, ONLY: e, EXCEPTION_INFORMATION
-USE BaseType, ONLY: QuadraturePoint_, TypeQuadratureOpt
-USE QuadraturePoint_Method
-
+USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
+USE BaseType, ONLY: math => TypeMathOpt
+USE BaseType, ONLY: QuadraturePoint_
+USE BaseType, ONLY: TypeQuadratureOpt
+USE Display_Method, ONLY: ToString
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE OneDimDomain_Class, ONLY: OneDimDomain_
+USE OneDimFEDOF_Class, ONLY: OneDimFEDOF_
+USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
-TYPE(FEDOF_) :: obj
-TYPE(FEDomain_) :: dom
+INTEGER(I4B), PARAMETER :: order(3) = [2, 4, 1]
+TYPE(OneDimFEDOF_) :: obj
+TYPE(OneDimDomain_), TARGET :: dom
+INTEGER(I4B) :: iel
 
-CLASS(AbstractMesh_), POINTER :: meshptr => NULL()
+CALL e%SetQuietMode(math%yes)
+CALL dom%Initiate(domain=[0.0_DFP, 1.0_DFP], totalElements=3)
+CALL obj%Initiate(order=order, mesh=dom, baseContinuity="H1", &
+                  baseInterpolation="Hierarchical", islocal=math%yes, &
+                  quadratureType=TypeQuadratureOpt%gaussLegendre, &
+                  scaleForQuadOrder=3)
 
-CHARACTER(*), PARAMETER :: &
-  filename = "../../FEMesh/examples/meshdata/small_tri6_mesh.h5", &
-  baseContinuity = "H1", &
-  baseInterpolation = "Hierarchical", &
-  testname = baseContinuity//" "//baseInterpolation// " GetQuadraturePoints test:"
+DO iel = 1, 3
+  BLOCK
+    CLASS(AbstractOneDimFE_), POINTER :: fe
+    TYPE(QuadraturePoint_) :: quad
 
-TYPE(HDF5File_) :: meshfile
-TYPE(QuadraturePoint_) :: quad
+    CALL obj%SetFE(globalElement=iel, islocal=math%yes)
+    fe => obj%GetFEPointer()
+    CALL fe%GetQuadraturePoints(quad=quad)
+    CALL OK(fe%GetQuadratureOrder() .EQ. 3 * order(iel), &
+            "cell "//ToString(iel)//": quadrature order")
+    CALL OK(SIZE(quad%points, 2) .EQ. 3 * order(iel) / 2 + 1, &
+            "cell "//ToString(iel)//": number of points")
+    fe => NULL()
+  END BLOCK
+END DO
 
-INTEGER(I4B) :: globalElement, telements, order
-
-CALL e%setQuietMode(EXCEPTION_INFORMATION, .TRUE.)
-CALL meshfile%Initiate(filename, mode="READ")
-CALL meshfile%OPEN()
-CALL dom%Initiate(meshfile, '')
-meshptr => dom%GetMeshPointer()
-
-CALL test1
-CALL test2
-CALL test3
-
+CALL obj%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL meshfile%DEALLOCATE()
-
-CONTAINS
-
-!----------------------------------------------------------------------------
-!                                                                      test1
-!----------------------------------------------------------------------------
-
-SUBROUTINE test1
-
-  order = 1
-  CALL obj%Initiate(baseContinuity=baseContinuity, &
-                    baseInterpolation=baseInterpolation, &
-                    order=order, mesh=meshptr, &
-                    ipType=TypeQuadratureOpt%equidistance)
-
-  telements = 1
-  globalElement = 1
-  order = 2
-
-  CALL obj%GetQuadraturePoints(quad=quad, globalElement=globalElement, &
-                             quadratureType=TypeQuadratureOpt%GaussLegendre, &
-                               order=order, islocal=.TRUE.)
-
-  CALL Display(quad, testname//" quad: ")
-
-END SUBROUTINE test1
-
-!----------------------------------------------------------------------------
-!                                                                      test2
-!----------------------------------------------------------------------------
-
-SUBROUTINE test2
-
-  order = 2
-  CALL obj%Initiate(baseContinuity=baseContinuity, &
-                    baseInterpolation=baseInterpolation, &
-                    order=order, mesh=meshptr, &
-                    ipType=TypeQuadratureOpt%equidistance)
-
-  telements = 1
-  globalElement = 1
-  order = 2
-
-  CALL obj%GetQuadraturePoints(quad=quad, globalElement=globalElement, &
-                             quadratureType=TypeQuadratureOpt%GaussLegendre, &
-                               order=order, islocal=.TRUE.)
-
-  CALL Display(quad, testname//" quad: ")
-
-END SUBROUTINE test2
-
-!----------------------------------------------------------------------------
-!                                                                     test3
-!----------------------------------------------------------------------------
-
-SUBROUTINE test3
-
-  order = 2
-  CALL obj%Initiate(baseContinuity=baseContinuity, &
-                    baseInterpolation=baseInterpolation, &
-                    order=order, mesh=meshptr, &
-                    ipType=TypeQuadratureOpt%equidistance)
-
-  telements = 1
-  globalElement = 1
-  order = 2
-
-  CALL obj%GetQuadraturePoints(quad=quad, globalElement=globalElement, &
-                             quadratureType=TypeQuadratureOpt%GaussLegendre, &
-                               order=order, islocal=.TRUE.)
-
-  CALL Display(quad, testname //" quad: ")
-
-END SUBROUTINE test3
-
 END PROGRAM main
-
-! total nodes = 25
-! total elements = 16
-! total faces = 40
-! total edges = 0

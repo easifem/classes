@@ -18,21 +18,14 @@
 !
 
 SUBMODULE(OneDimFEDOF_Class) Methods
-USE BaseType, ONLY: TypeInterpolationOpt
-USE BaseType, ONLY: TypeMeshOpt
-USE BaseType, ONLY: TypePolynomialOpt
 USE BaseType, ONLY: math => TypeMathOpt
+USE CSRMatrix_Method, ONLY: CSRMatrixSetSparsity => SetSparsity
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
+USE FEFactoryUtility, ONLY: OneDimFEFactory
 USE InputUtility, ONLY: Input
 USE IntVector_Method, ONLY: IntegerCopy => Copy
-USE OneDimHierarchicalFE_Class, ONLY: OneDimHierarchicalFEPointer
-USE OneDimLagrangeFE_Class, ONLY: OneDimLagrangeFEPointer
-USE OneDimOrthogonalFE_Class, ONLY: OneDimOrthogonalFEPointer
 USE ReallocateUtility, ONLY: Reallocate
-USE StringUtility, ONLY: UpperCase
-USE FEFactoryUtility, ONLY: OneDimFEFactory
-USE CSRMatrix_Method, ONLY: CSRMatrixSetSparsity => SetSparsity
 
 IMPLICIT NONE
 
@@ -107,7 +100,7 @@ CALL obj%fe%Initiate( &
 ! get few things from obj%fe
 obj%baseInterpolation = obj%fe%GetBaseInterpolation()
 obj%baseContinuity = obj%fe%GetBaseContinuity()
-IF (obj%baseInterpolation .EQ. "LAGR") obj%isLagrange = math%yes
+obj%isLagrange = obj%baseInterpolation .EQ. "LAGR"
 
 obj%mesh => mesh
 obj%tCells = obj%mesh%GetTotalElements()
@@ -166,9 +159,15 @@ END DO
 
 CALL obj%Initiate(mesh=mesh, baseContinuity=baseContinuity, &
                   baseInterpolation=baseInterpolation, &
-                  order=order0, ipType=ipType, &
+                  order=order0, fetype=fetype, ipType=ipType, &
                   basisType=basisType, alpha=alpha, beta=beta, &
                   lambda=lambda, islocal=math%yes, &
+                  quadratureType=quadratureType, &
+                  quadratureOrder=quadratureOrder, &
+                  quadratureNips=quadratureNips, &
+                  quadratureAlpha=quadratureAlpha, &
+                  quadratureBeta=quadratureBeta, &
+                  quadratureLambda=quadratureLambda, &
                   scaleForQuadOrder=scaleForQuadOrder)
 
 DEALLOCATE (order0)
@@ -194,15 +193,25 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 obj%isInit = math%no
+obj%isLagrange = math%yes
+obj%isMaxConSet = math%no
+obj%isMaxQuadPointSet = math%no
 obj%tdof = 0
+obj%tCells = 0
+obj%tNodes = 0
 obj%maxCon = 0
+obj%maxQuadPoint = 0
 obj%maxCellOrder = 0
+obj%scaleForQuadOrder = 2
+obj%baseContinuity = "H1"
+obj%baseInterpolation = "LAGR"
 obj%mesh => NULL()
 IF (ALLOCATED(obj%cellOrder)) DEALLOCATE (obj%cellOrder)
 IF (ALLOCATED(obj%cellIA)) DEALLOCATE (obj%cellIA)
 
 IF (ASSOCIATED(obj%fe)) THEN
   CALL obj%fe%DEALLOCATE()
+  DEALLOCATE (obj%fe)
 END IF
 obj%fe => NULL()
 
@@ -228,15 +237,40 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! In obj = obj both objects have the same element: nothing to copy
+isok = ASSOCIATED(obj%fe, obj2%fe)
+IF (isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
 CALL obj%DEALLOCATE()
 obj%isInit = obj2%isInit
+obj%isLagrange = obj2%isLagrange
+obj%isMaxConSet = obj2%isMaxConSet
+obj%isMaxQuadPointSet = obj2%isMaxQuadPointSet
 obj%tdof = obj2%tdof
+obj%tCells = obj2%tCells
+obj%tNodes = obj2%tNodes
 obj%maxCon = obj2%maxCon
+obj%maxQuadPoint = obj2%maxQuadPoint
 obj%maxCellOrder = obj2%maxCellOrder
+obj%scaleForQuadOrder = obj2%scaleForQuadOrder
+obj%baseContinuity = obj2%baseContinuity
+obj%baseInterpolation = obj2%baseInterpolation
+obj%mesh => obj2%mesh
+
 isok = ALLOCATED(obj2%cellOrder)
-IF (isok) THEN
-  CALL IntegerCopy(x=obj%cellOrder, y=obj2%cellOrder)
-END IF
+IF (isok) CALL IntegerCopy(x=obj%cellOrder, y=obj2%cellOrder)
+
+isok = ALLOCATED(obj2%cellIA)
+IF (isok) CALL IntegerCopy(x=obj%cellIA, y=obj2%cellIA)
+
+isok = ASSOCIATED(obj2%fe)
+IF (isok) ALLOCATE (obj%fe, SOURCE=obj2%fe)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -493,7 +527,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-tdof = obj%GetTotalDOF(globalElement=globalElement, isLocal=isLocal)
+tdof = obj%GetTotalDOF(globalElement=globalElement, opt=opt, &
+                       islocal=islocal)
 ALLOCATE (ans(tdof))
 CALL obj%GetConnectivity_(ans=ans, tsize=tdof, opt=opt, &
                           globalElement=globalElement, islocal=islocal)
@@ -530,7 +565,7 @@ CALL obj%mesh%GetConnectivity_(globalElement=localElement, &
 
 jj = 1
 
-SELECT CASE (opt)
+SELECT CASE (opt(1:1))
   ! vertex degree of freedom
 CASE ("v", "V")
   DO ii = 1, 2
@@ -710,11 +745,12 @@ END IF
 
 obj%isMaxQuadPointSet = math%yes
 
+ans = 0
 DO iel = 1, obj%tCells
   cellOrder = obj%GetCellOrder(globalElement=iel, islocal=math%yes)
   cellOrder = cellOrder * obj%scaleForQuadOrder
   CALL obj%fe%SetQuadratureOrder(order=cellOrder)
-  ans = obj%fe%GetTotalQuadraturePoints()
+  ans = MAX(ans, obj%fe%GetTotalQuadraturePoints())
 END DO
 
 obj%maxQuadPoint = ans
@@ -765,7 +801,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL Display(msg, unitno=unitno)
 CALL Display(obj%isInit, "isInit: ", unitno=unitno)
-IF (.NOT. obj%isInit) RETURN
+IF (.NOT. obj%isInit) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 CALL Display(obj%isLagrange, "isLagrange: ", unitno=unitno)
 CALL Display(obj%isMaxConSet, "isMaxConSet: ", unitno=unitno)
@@ -826,6 +868,8 @@ LOGICAL(LGT) :: isok
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
+
+CALL Display(msg, unitno=unitno)
 
 isok = ALLOCATED(obj%cellOrder)
 CALL Display(isok, "cellOrder ALLOCATED: ", unitno=unitno)
@@ -956,14 +1000,13 @@ MODULE PROCEDURE obj_SetFE
 CHARACTER(*), PARAMETER :: myName = "obj_SetFE()"
 #endif
 
-INTEGER(I4B) :: iel, order
+INTEGER(I4B) :: order
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-iel=obj%mesh%GetLocalElemNumber(globalElement=globalElement, islocal=islocal)
 order = obj%GetCellOrder(globalElement=globalElement, islocal=islocal)
 CALL obj%fe%SetOrder(order=order)
 order = order * obj%scaleForQuadOrder
