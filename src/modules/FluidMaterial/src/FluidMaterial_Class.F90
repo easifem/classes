@@ -332,17 +332,34 @@ END INTERFACE
 ! Note that this method will not initiate obj(materialNo)%ptr
 ! After this call user has to call Initiate method on it
 !
+! Without `materialName`, the routine only sets the region: it may be
+! called again with `region` and `FluidMaterialToMesh` for a material
+! that already exists, and it keeps that material. In a debug build,
+! `obj` is checked (size, pointer not yet associated) only when
+! `materialName` is present.
+!
+! Changes:
+!   - 2026-12-21: The debug checks of `obj` run only with
+!     `materialName`. Before, a call with only `region` raised an error
+!     for an existing material and could index `obj` out of bounds
+!     (#1288).
+!
 ! Examples
 !
 ! - [test 1](|classes|FluidMaterial/examples/AddFluidMaterial_test_1.F90)
+! - [test 2](|classes|FluidMaterial/examples/AddFluidMaterial_test_2.F90)
+!   set only the region of an existing material
 
 INTERFACE
   MODULE SUBROUTINE obj_AddFluidMaterial( &
     obj, tMaterials, materialNo, materialName, FluidMaterialToMesh, &
     region)
     TYPE(FluidMaterialPointer_), INTENT(INOUT) :: obj(:)
+    !! vector of fluid materials
     INTEGER(I4B), INTENT(IN) :: tMaterials
+    !! total number of fluid materials; used only in debug checks
     INTEGER(I4B), INTENT(IN) :: materialNo
+    !! index of the material in `obj` and `FluidMaterialToMesh`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: materialName
     !! Name of the material
     !! If it is provided then we call FluidMaterialFactory to
