@@ -139,7 +139,13 @@ END TYPE LCVStfemAlgorithm2_
 ! 3. It computes `wmt`, `at`, `tat`, `bt` and `st`.
 ! 4. It computes the scaled coefficients for `scalingOpt`, see
 !    [[LCVStfemAlgorithm2_]].
-! 5. It computes the update coefficients and sets the zero flags.
+! 5. It computes the update coefficients, `disQP`, `velQP`, `testQP`,
+!    `stvel_*` and `stdisp_*`, and sets the zero flags.
+!
+! `vNodal = sol`. `uNodal = kt_inv (tat u0 + st sol)` is the L2
+! projection of the displacement onto the time shape functions: for
+! `alpha < 1` the displacement is one order higher than `T`. For
+! `alpha = 1` it is `mt_inv (Tn u0 + kt sol)`, as in `VStfemAlgorithm2_`.
 !
 ! The update coefficients do not depend on `scalingOpt`:
 !

@@ -45,7 +45,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: nnt, nips
+INTEGER(I4B) :: nnt, nips, ii
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -125,6 +125,16 @@ obj%disQP(4:nnt + 3, 1:nips) = obj%bt(1:nnt, 1:nips)
 obj%velQP = math%zero
 obj%velQP(4:nnt + 3, 1:nips) = elemsd%N(1:nnt, 1:nips)
 CALL obj%SetTestQP(elemsd=elemsd)
+
+! vNodal = sol; uNodal is the L2 projection of u onto T:
+! kt_inv (tat u0 + st sol). For alpha = 1 it is mt_inv (Tn u0 + kt sol)
+obj%stvel_sol = math%zero
+DO ii = 1, nnt
+  obj%stvel_sol(ii, ii) = math%one
+END DO
+obj%stvel_u0 = math%zero
+obj%stdisp_sol = MATMUL(obj%kt_inv, obj%st)
+obj%stdisp_u0 = MATMUL(obj%kt_inv, obj%tat)
 
 CALL obj%MakeZeros()
 

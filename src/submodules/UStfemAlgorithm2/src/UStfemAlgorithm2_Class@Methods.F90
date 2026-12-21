@@ -67,6 +67,7 @@ CASE DEFAULT
 END SELECT
 
 CALL GetQPCoeffs(obj=obj, elemsd=elemsd, facetElemsd=facetElemsd)
+CALL GetNodalCoeffs(obj=obj, facetElemsd=facetElemsd)
 CALL obj%SetTestQP(elemsd=elemsd)
 
 CALL obj%MakeZeros()
@@ -103,6 +104,29 @@ SUBROUTINE GetQPCoeffs(obj, elemsd, facetElemsd)
     obj%velQP(4:nnt + 3, ii) = MATMUL(elemsd%N(1:nnt, ii), ktInvMt)
   END DO
 END SUBROUTINE GetQPCoeffs
+
+!----------------------------------------------------------------------------
+!                                                              GetNodalCoeffs
+!----------------------------------------------------------------------------
+
+! Coefficients of the velocity and displacement in the time basis:
+! uNodal = sol, vNodal = kt_inv (mt sol - Tn u0), the projection used
+! for vel. They do not depend on scalingOpt.
+SUBROUTINE GetNodalCoeffs(obj, facetElemsd)
+  TYPE(UStfemAlgorithm2_), INTENT(INOUT) :: obj
+  TYPE(ElemShapeData_), INTENT(IN) :: facetElemsd
+
+  INTEGER(I4B) :: nnt, ii
+
+  nnt = obj%nrow
+  obj%stdisp_sol = math%zero
+  DO ii = 1, nnt
+    obj%stdisp_sol(ii, ii) = math%one
+  END DO
+  obj%stdisp_u0 = math%zero
+  obj%stvel_sol = MATMUL(obj%kt_inv, obj%mt)
+  obj%stvel_u0 = -MATMUL(obj%kt_inv, facetElemsd%N(1:nnt, 1))
+END SUBROUTINE GetNodalCoeffs
 
 !----------------------------------------------------------------------------
 !                                                          InitiateUStfem_It
