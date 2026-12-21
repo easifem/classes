@@ -56,163 +56,63 @@ CONTAINS
 !
 !----------------------------------------------------------------------------
 
-SUBROUTINE Import_PhysicalVar( &
-  obj, hdf5, group, matrixProp, tvar1, tvar2, name1, name2, &
-  spaceCompo1, spaceCompo2, timeCompo1, timeCompo2)
-  CLASS(MatrixField_), INTENT(INOUT) :: obj
+! Reads the number of physical variables of the rows and the columns.
+! Export_PhysicalVar writes them.
+SUBROUTINE Import_PhysicalVar(hdf5, group, isRectangle, tvar1, tvar2)
   TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+  !! HDF5 file, open in read mode
   CHARACTER(*), INTENT(IN) :: group
-  TYPE(String), INTENT(INOUT) :: matrixProp
-  !! matrix properties
-  INTEGER(I4B), INTENT(INOUT) :: tvar1, tvar2
-  !! total physical variable in row and column dimension
-  TYPE(String), INTENT(INOUT) :: name1, name2
-  !! name of physical variable in row and column dimension
-  INTEGER(I4B), INTENT(INOUT) :: spaceCompo1, spaceCompo2
-  INTEGER(I4B), INTENT(INOUT) :: timeCompo1, timeCompo2
+  !! group of the matrix field in the HDF5 file
+  LOGICAL(LGT), INTENT(IN) :: isRectangle
+  !! true for a rectangle matrix: the rows and the columns have their
+  !! own groups, group/ivar and group/jvar
+  INTEGER(I4B), INTENT(OUT) :: tvar1
+  !! total physical variables of the rows
+  INTEGER(I4B), INTENT(OUT) :: tvar2
+  !! total physical variables of the columns
 
   ! internal variables
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "Import_PhysicalVar()"
 #endif
-  LOGICAL(LGT) :: isok
-  TYPE(DOF_), POINTER :: dofobj
-  TYPE(String) :: dsetname
-  INTEGER(I4B) :: ii
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
 #endif
 
-  dofobj => NULL()
-
-  IF (matrixProp .EQ. "RECTANGLE") THEN
-    ! tPhysicalVarNames
-    dsetname = TRIM(group)//"/ivar/tPhysicalVarNames"
-    isok = hdf5%pathExists(dsetname%Chars())
-    tvar1 = math%one_i
-    IF (isok) THEN
-      CALL hdf5%READ(dsetname=dsetname%chars(), vals=tvar1)
-    END IF
-
-    ! physicalVarName
-    DO ii = 1, tvar1
-      dsetname = TRIM(group)//"/ivar/physicalVarName"//ToString(ii)
-#ifdef DEBUG_VER
-      isok = hdf5%pathExists(dsetname%Chars())
-      CALL AssertError1(isok, myName, &
-                        dsetname%Chars()//" not found.")
-#endif
-      CALL hdf5%READ(dsetname=TRIM(dsetname%chars()), &
-                     vals=name1)
-    END DO
-
-    ! spaceCompo
-    dsetname = TRIM(group)//"/ivar/spaceCompo"
-    spaceCompo1 = math%one_i
-    isok = hdf5%pathExists(dsetname%chars())
-    IF (isok) THEN
-      CALL hdf5%READ(dsetname=dsetname%chars(), vals=spaceCompo1)
-    END IF
-
-    ! timeCompo
-    dsetname = TRIM(group)//"/ivar/timeCompo"
-    timeCompo1 = math%one_i
-    isok = hdf5%pathExists(dsetname%chars())
-    IF (isok) THEN
-      CALL hdf5%READ(dsetname=dsetname%chars(), vals=timeCompo1)
-    END IF
-
-    ! tPhysicalVarNames
-    dsetname = TRIM(group)//"/jvar/tPhysicalVarNames"
-    tvar2 = math%one_i
-    isok = hdf5%pathExists(dsetname%chars())
-    IF (isok) THEN
-      CALL hdf5%READ(dsetname=dsetname%chars(), vals=tvar2)
-    END IF
-
-    ! physicalVarName
-    DO ii = 1, tvar2
-      dsetname = TRIM(group)//"/jvar/physicalVarName"//ToString(ii)
-#ifdef DEBUG_VER
-      isok = hdf5%pathExists(dsetname%Chars())
-      CALL AssertError1(isok, myName, &
-                        dsetname%Chars()//" not found.")
-#endif
-      CALL hdf5%READ(dsetname=TRIM(dsetname%chars()), &
-                     vals=name2)
-    END DO
-
-    ! spaceCompo
-    dsetname = TRIM(group)//"/jvar/spaceCompo"
-    spaceCompo2 = math%one_i
-    isok = hdf5%pathExists(dsetname%Chars())
-    IF (isok) THEN
-      CALL hdf5%READ(dsetname=dsetname%chars(), vals=spaceCompo2)
-    END IF
-
-    ! timeCompo
-    dsetname = TRIM(group)//"/jvar/timeCompo"
-    timeCompo2 = math%one_i
-    isok = hdf5%pathExists(dsetname%Chars())
-    IF (isok) THEN
-      CALL hdf5%READ(dsetname=dsetname%chars(), vals=timeCompo2)
-    END IF
-
-#ifdef DEBUG_VER
-    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                            '[END] ')
-#endif
-
-    RETURN
+  IF (isRectangle) THEN
+    CALL ReadTotalVar(TRIM(group)//"/ivar", tvar1)
+    CALL ReadTotalVar(TRIM(group)//"/jvar", tvar2)
+  ELSE
+    CALL ReadTotalVar(TRIM(group), tvar1)
+    tvar2 = tvar1
   END IF
-
-  ! tPhysicalVarNames
-  dsetname = TRIM(group)//"/tPhysicalVarNames"
-  tvar1 = math%one_i
-  isok = hdf5%pathExists(dsetname%chars())
-  IF (isok) THEN
-    CALL hdf5%READ(dsetname=dsetname%chars(), vals=tvar1)
-  END IF
-
-  tvar2 = tvar1
-
-  ! physicalVarName
-  DO ii = 1, tvar1
-    dsetname = TRIM(group)//"/physicalVarName"//ToString(ii)
-#ifdef DEBUG_VER
-    isok = hdf5%pathExists(dsetname%Chars())
-    CALL AssertError1(isok, myName, &
-                      dsetname//" not found.")
-#endif
-    CALL hdf5%READ(dsetname=dsetname%Chars(), vals=name1)
-  END DO
-
-  name2 = name1
-
-  dsetname = TRIM(group)//"/spaceCompo"
-  spaceCompo1 = math%one_i
-  isok = hdf5%pathExists(dsetname%chars())
-  IF (isok) THEN
-    CALL hdf5%READ(dsetname=dsetname%chars(), vals=spaceCompo1)
-  END IF
-
-  spaceCompo2 = spaceCompo1
-
-  dsetname = TRIM(group)//"/timeCompo"
-  timeCompo1 = math%one_i
-  isok = hdf5%pathExists(dsetname%chars())
-  IF (isok) THEN
-    CALL hdf5%READ(dsetname=dsetname%chars(), vals=timeCompo1)
-  END IF
-
-  timeCompo2 = timeCompo1
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
+
+CONTAINS
+
+  SUBROUTINE ReadTotalVar(prefix, ans)
+    CHARACTER(*), INTENT(IN) :: prefix
+    !! group that holds tPhysicalVarNames
+    INTEGER(I4B), INTENT(OUT) :: ans
+    !! total physical variables
+
+#ifdef DEBUG_VER
+    LOGICAL(LGT) :: isok
+
+    isok = hdf5%pathExists(prefix//"/tPhysicalVarNames")
+    CALL AssertError1(isok, myName, &
+                      prefix//"/tPhysicalVarNames should be present")
+#endif
+
+    CALL hdf5%READ(dsetname=prefix//"/tPhysicalVarNames", vals=ans)
+  END SUBROUTINE ReadTotalVar
+
 END SUBROUTINE Import_PhysicalVar
 
 !----------------------------------------------------------------------------
@@ -391,8 +291,7 @@ SUBROUTINE Export_Header(obj, hdf5, group, dname, matprop)
                   vals=matprop)
 
   ! physical variables from MatrixFieldUtility
-  CALL Export_PhysicalVar(obj=obj, hdf5=hdf5, group=group, &
-                          dname=dname, matprop=matprop)
+  CALL Export_PhysicalVar(obj=obj, hdf5=hdf5, group=group)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -404,104 +303,69 @@ END SUBROUTINE Export_Header
 !
 !----------------------------------------------------------------------------
 
-SUBROUTINE Export_PhysicalVar(obj, hdf5, group, dname, matprop)
+! Writes the physical variables of the rows and the columns. A rectangle
+! matrix writes the rows to group/ivar and the columns to group/jvar. The
+! rows and the columns of a square matrix are the same, so they are
+! written once, to group.
+SUBROUTINE Export_PhysicalVar(obj, hdf5, group)
   CLASS(MatrixField_), INTENT(INOUT) :: obj
+  !! matrix field
   TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+  !! HDF5 file, open in write mode
   CHARACTER(*), INTENT(IN) :: group
-  TYPE(String), INTENT(INOUT) :: dname
-  TYPE(String), INTENT(INOUT) :: matprop
+  !! group of the matrix field in the HDF5 file
 
   ! internal variables
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "Export_PhysicalVar()"
 #endif
   TYPE(DOF_), POINTER :: dofobj
-  INTEGER(I4B) :: ii
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
 #endif
 
-  dofobj => NULL()
+  dofobj => GetDOFPointer(obj%mat, 1)
 
-  IF (matprop .EQ. "RECTANGLE") THEN
-    dofobj => NULL()
-    dofobj => getDOFPointer(obj%mat, 1)
-    dname = TRIM(group)//"/ivar/tPhysicalVarNames"
-
-    CALL hdf5%WRITE(dsetname=TRIM(dname%chars()), &
-                    vals=(.tNames. dofobj))
-
-    DO ii = 1, (.tNames. dofobj)
-      dname = TRIM(group)//"/ivar/physicalVarName"//ToString(ii)
-      CALL hdf5%WRITE(dsetname=TRIM(dname%chars()), &
-                      vals=STRING(dofobj .Names. ii))
-    END DO
-
-    dname = TRIM(group)//"/ivar/spaceCompo"
-
-    CALL hdf5%WRITE(dsetname=TRIM(dname%chars()), &
-                    vals=(.SpaceComponents. dofobj))
-
-    dname = TRIM(group)//"/ivar/timeCompo"
-
-    CALL hdf5%WRITE(dsetname=TRIM(dname%chars()), &
-                    vals=(.TimeComponents. dofobj))
-
-    dofobj => NULL()
-    dofobj => getDOFPointer(obj%mat, 2)
-    dname = TRIM(group)//"/jvar/tPhysicalVarNames"
-
-    CALL hdf5%WRITE(dsetname=TRIM(dname%chars()), &
-                    vals=(.tNames. dofobj))
-
-    DO ii = 1, (.tNames. dofobj)
-      dname = TRIM(group)//"/jvar/physicalVarName"//ToString(ii)
-      CALL hdf5%WRITE(dsetname=TRIM(dname%chars()), &
-                      vals=STRING(dofobj .Names. ii))
-    END DO
-
-    dname = TRIM(group)//"/jvar/spaceCompo"
-
-    CALL hdf5%WRITE(dsetname=TRIM(dname%chars()), &
-      & vals = (.SpaceComponents. dofobj))
-
-    dname = TRIM(group)//"/jvar/timeCompo"
-
-    CALL hdf5%WRITE(dsetname=TRIM(dname%chars()), &
-      & vals = (.TimeComponents. dofobj))
-
-    RETURN
+  IF (obj%isRectangle) THEN
+    CALL WriteDOF(TRIM(group)//"/ivar")
+    dofobj => GetDOFPointer(obj%mat, 2)
+    CALL WriteDOF(TRIM(group)//"/jvar")
+  ELSE
+    CALL WriteDOF(TRIM(group))
   END IF
 
-  dofobj => NULL()
-  dofobj => GetDOFPointer(obj%mat, 1)
-  dname = TRIM(group)//"/tPhysicalVarNames"
-
-  CALL hdf5%WRITE(dsetname=TRIM(dname%chars()), &
-                  vals=(.tNames. dofobj))
-
-  DO ii = 1, (.tNames. dofobj)
-    dname = TRIM(group)//"/physicalVarName"//ToString(ii)
-    CALL hdf5%WRITE(dsetname=TRIM(dname%chars()), &
-                    vals=STRING(dofobj .Names. ii))
-  END DO
-
-  dname = TRIM(group)//"/spaceCompo"
-
-  CALL hdf5%WRITE(dsetname=TRIM(dname%chars()), &
-                  vals=(.SpaceComponents. dofobj))
-
-  dname = TRIM(group)//"/timeCompo"
-
-  CALL hdf5%WRITE(dsetname=TRIM(dname%chars()), &
-                  vals=(.TimeComponents. dofobj))
+  NULLIFY (dofobj)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
+
+CONTAINS
+
+  SUBROUTINE WriteDOF(prefix)
+    CHARACTER(*), INTENT(IN) :: prefix
+    !! group where the physical variables of dofobj are written
+
+    INTEGER(I4B) :: ii, tvar
+
+    tvar = .tNames.dofobj
+    CALL hdf5%WRITE(dsetname=prefix//"/tPhysicalVarNames", vals=tvar)
+
+    DO ii = 1, tvar
+      CALL hdf5%WRITE(dsetname=prefix//"/physicalVarName"//ToString(ii), &
+                      vals=STRING(dofobj.Names.ii))
+    END DO
+
+    CALL hdf5%WRITE(dsetname=prefix//"/spaceCompo", &
+                    vals=(.SpaceComponents.dofobj))
+
+    CALL hdf5%WRITE(dsetname=prefix//"/timeCompo", &
+                    vals=(.TimeComponents.dofobj))
+  END SUBROUTINE WriteDOF
+
 END SUBROUTINE Export_PhysicalVar
 
 !----------------------------------------------------------------------------

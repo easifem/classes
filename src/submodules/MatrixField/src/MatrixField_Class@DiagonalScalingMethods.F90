@@ -31,12 +31,26 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_DiagonalScaling
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_DiagonalScaling()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 IF (PRESENT(diag)) THEN
   CALL DiagonalScaling(obj=obj%mat, side=side, diag=diag, &
                        OPERATOR=OPERATOR)
 ELSE
   CALL DiagonalScaling(obj=obj%mat, side=side, OPERATOR=OPERATOR)
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_DiagonalScaling
 
 END SUBMODULE DiagonalScalingMethods

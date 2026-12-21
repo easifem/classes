@@ -7,8 +7,8 @@
 !
 !- If obj is not allocated, it is allocated with newsize entries.
 !- If obj is large enough, it is left unchanged.
-!- If obj is too small, the matrix fields of its pointers are
-!  deallocated, and obj is allocated again with newsize entries.
+!- If obj is too small, it grows to newsize entries. The old pointers are
+!  kept, the new ones are null, and the matrix fields are not changed.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -48,11 +48,12 @@ CALL OK(SIZE(mats) .EQ. 2, "large enough: SIZE = 2")
 CALL OK(ASSOCIATED(mats(1)%ptr, obj), "large enough: ptr is kept")
 CALL OK(obj%IsInitiated(), "large enough: obj is kept")
 
-! Test 3: a small vector is deallocated and allocated again
+! Test 3: a small vector grows and keeps its pointers
 CALL MatrixFieldAllocate(mats, newsize=3)
 CALL OK(SIZE(mats) .EQ. 3, "too small: SIZE = 3")
-CALL OK(.NOT. ASSOCIATED(mats(1)%ptr), "too small: ptr is null")
-CALL OK(.NOT. obj%IsInitiated(), "too small: obj is deallocated")
+CALL OK(ASSOCIATED(mats(1)%ptr, obj), "too small: ptr is kept")
+CALL OK(.NOT. ASSOCIATED(mats(3)%ptr), "too small: new ptr is null")
+CALL OK(obj%IsInitiated(), "too small: obj is kept")
 
 DEALLOCATE (mats)
 CALL obj%DEALLOCATE()

@@ -44,8 +44,6 @@ USE GlobalData, ONLY: DOF_FMT
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE HDF5File_Class, ONLY: HDF5File_
-USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-USE TimeFEDOF_Class, ONLY: TimeFEDOFPointer_
 IMPLICIT NONE
 PRIVATE
 
@@ -73,13 +71,16 @@ INTEGER(I4B), PRIVATE, PARAMETER :: FPAR_LENGTH = 14
 ! its variants) are stored in the Modified Sparse Row (MSR) format of
 ! the Sparsekit library.
 !
+! The factors are L and U. L has a unit diagonal, which is not stored.
 ! In the MSR format, with n rows and nnz = number of nonzeros + 1:
 !
-!- A(1:n) contains the diagonal of the matrix.
-!- A(n+2:nnz) contains the off-diagonal entries, stored row by row.
+!- A(1:n) contains the inverse of the diagonal of U.
+!- A(n+2:nnz) contains the off-diagonal entries of L and U, stored row
+!  by row. In each row, the entries of L come first.
 !- JA(n+2:nnz) contains their column indices.
 !- JA(1:n+1) points to the beginning of each row in A and JA.
 !  For i <= n + 1, JA(i) is the start of row i.
+!- JU(i) points to the first entry of U in row i.
 !
 ! See also: [[MatrixField_]]
 
@@ -263,13 +264,13 @@ CONTAINS
   PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: GetRow3 => obj_GetRow3
   !! Get a row given by node and components
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow4 => obj_GetRow4
-  !! Get rows of a node for several time components
+  !! Get the sum of the rows of a node for several time components
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow5 => obj_GetRow5
-  !! Get rows of a node for several space components
+  !! Get the sum of the rows of a node for several space components
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow6 => obj_GetRow6
-  !! Get rows of several nodes and time components
+  !! Get the sum of the rows of several nodes and time components
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow7 => obj_GetRow7
-  !! Get rows of several nodes and space components
+  !! Get the sum of the rows of several nodes and space components
 
   ! @GetColMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn1 => obj_GetColumn1
@@ -279,13 +280,13 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn3 => obj_GetColumn3
   !! Get a column given by node and components
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn4 => obj_GetColumn4
-  !! Get columns of a node for several time components
+  !! Get the sum of the columns of a node for several time components
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn5 => obj_GetColumn5
-  !! Get columns of a node for several space components
+  !! Get the sum of the columns of a node for several space components
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn6 => obj_GetColumn6
-  !! Get columns of several nodes and time components
+  !! Get the sum of the columns of several nodes and time components
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn7 => obj_GetColumn7
-  !! Get columns of several nodes and space components
+  !! Get the sum of the columns of several nodes and space components
 
   ! @SetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Set1 => obj_Set1
@@ -629,8 +630,15 @@ END INTERFACE MatrixFieldDeallocate
 ! summary: Safely allocate a vector of matrix field pointers
 !
 ! This routine allocates `obj` with `newsize` entries if it is not
-! allocated. If it is allocated with fewer than `newsize` entries, it is
-! deallocated and allocated again. Otherwise it is left unchanged.
+! allocated. If it has fewer than `newsize` entries, it grows to
+! `newsize` entries. The old pointers are kept and the new ones are null.
+! Otherwise it is left unchanged.
+!
+! The routine never changes the matrix fields of the pointers.
+!
+! Changes:
+!   - 2026-12-20: Keep the pointers when `obj` grows. Before, the
+!     routine deallocated their matrix fields (easifem/classes#1523).
 !
 ! Examples
 !
@@ -761,10 +769,9 @@ END INTERFACE
 ! It reads each component that exists in the group and skips the others.
 ! [[obj_Import]] calls it when `<field group>/pmat` is present.
 !
-! @note
-! The arguments `fedof`, `fedofs`, `timefedof` and `timefedofs` are not
-! used by this routine.
-! @endnote
+! Changes:
+!   - 2026-12-20: Remove the arguments `fedof`, `fedofs`, `timefedof` and
+!     `timefedofs`, which were not used (easifem/classes#1525).
 !
 ! Examples
 !
@@ -774,22 +781,13 @@ END INTERFACE
 ! See also: [[obj_ExportPmat]], [[obj_Import]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_ImportPmat( &
-    obj, hdf5, group, fedof, fedofs, timefedof, timefedofs)
+  MODULE SUBROUTINE obj_ImportPmat(obj, hdf5, group)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
     !! HDF5 file open in read mode
     CHARACTER(*), INTENT(IN) :: group
     !! group of the preconditioner in the HDF5 file
-    CLASS(FEDOF_), TARGET, OPTIONAL, INTENT(IN) :: fedof
-    !! FEDOF of a square matrix field
-    TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: fedofs(:)
-    !! FEDOFs of a rectangle matrix field
-    CLASS(TimeFEDOF_), TARGET, OPTIONAL, INTENT(IN) :: timefedof
-    !! time FEDOF
-    TYPE(TimeFEDOFPointer_), OPTIONAL, INTENT(IN) :: timefedofs(:)
-    !! time FEDOFs
   END SUBROUTINE obj_ImportPmat
 END INTERFACE
 
@@ -808,6 +806,9 @@ END INTERFACE
 !  example `group/StringR0/name`.
 !- `group/isPmatInitiated`, `group/isRectangle` and `group/matrixProp`
 !  are written next.
+!- The names and components of the physical variables are written to
+!  `group`. For a rectangle matrix, those of the rows are written to
+!  `group/ivar` and those of the columns to `group/jvar`.
 !- The CSR matrix is written to `group/mat`.
 !- If the Dirichlet submatrix is initiated, the Dirichlet DOFs are
 !  written to `group/IntR1/dbcPtrs`, and the values of `submat` to
@@ -819,6 +820,9 @@ END INTERFACE
 !     matrix is written with `group/mat`.
 !   - 2026-12-05: Write the Dirichlet DOFs and the values of `submat`
 !     (easifem/classes#708).
+!   - 2026-12-20: Write the physical variables of the columns of a
+!     rectangle matrix. Check `obj` and the file in debug mode
+!     (easifem/classes#1524).
 !
 ! Examples
 !
@@ -1271,6 +1275,10 @@ END INTERFACE
 ! The caller allocates `sol`. Its size must equal the size of `rhs` and
 ! the number of rows of the matrix.
 !
+! Changes:
+!   - 2026-12-20: Check in debug mode that the preconditioner is set
+!     (easifem/classes#1521).
+!
 ! @note
 ! This routine works only with the `NATIVE_SERIAL` engine.
 ! @endnote
@@ -1454,7 +1462,18 @@ END INTERFACE
 ! Schur complement. The complement is built from `obj` and `B`.
 ! It uses the Lanczos method of ARPACK.
 !
+! Formula:
+!   $$ S = B^{T} A^{-1} B $$
+!   where A is `obj`.
+!
 ! `B` must be a [[MatrixField_]].
+!
+! @warning
+! Factor `obj%mat` before the call. The routine solves with the stored
+! SuperLU factors of `obj%mat` and does not compute them. To compute
+! them, call `LinSolve` of `CSRMatrix_Method` with `A=obj%mat` and
+! `isFactored=.FALSE.`, see the example.
+! @endwarning
 !
 ! Returns:
 !   ans : REAL(DFP)(nev) - largest eigenvalues
@@ -1603,6 +1622,10 @@ END INTERFACE
 ! their values directly, and LIS node fields do not give this access.
 ! For LIS node fields use [[MatrixFieldLis_]].
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: Check in debug mode that `submat` is initiated and that
+!     the matrix is square (easifem/classes#1526).
 !
 ! Examples
 !
@@ -3301,7 +3324,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get rows of a node for several time components
+! summary: Get the sum of the rows of a node for several time components
 !
 ! This routine gets several rows of the physical variable `ivar`.
 ! The rows belong to node `globalNode`,
@@ -3356,7 +3379,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get rows of a node for several space components
+! summary: Get the sum of the rows of a node for several space components
 !
 ! This routine gets several rows of the physical variable `ivar`.
 ! The rows belong to node `globalNode`,
@@ -3411,7 +3434,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get rows of several nodes and time components
+! summary: Get the sum of the rows of several nodes and time components
 !
 ! This routine gets several rows of the physical variable `ivar`.
 ! The rows belong to each node in `globalNode(:)`,
@@ -3466,7 +3489,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get rows of several nodes and space components
+! summary: Get the sum of the rows of several nodes and space components
 !
 ! This routine gets several rows of the physical variable `ivar`.
 ! The rows belong to each node in `globalNode(:)`,
@@ -3670,7 +3693,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get columns of a node for several time components
+! summary: Get the sum of the columns of a node for several time components
 !
 ! This routine gets several columns of the physical variable `ivar`.
 ! The columns belong to node `globalNode`,
@@ -3725,7 +3748,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get columns of a node for several space components
+! summary: Get the sum of the columns of a node for several space components
 !
 ! This routine gets several columns of the physical variable `ivar`.
 ! The columns belong to node `globalNode`,
@@ -3780,7 +3803,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get columns of several nodes and time components
+! summary: Get the sum of the columns of several nodes and time components
 !
 ! This routine gets several columns of the physical variable `ivar`.
 ! The columns belong to each node in `globalNode(:)`,
@@ -3835,7 +3858,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get columns of several nodes and space components
+! summary: Get the sum of the columns of several nodes and space components
 !
 ! This routine gets several columns of the physical variable `ivar`.
 ! The columns belong to each node in `globalNode(:)`,
