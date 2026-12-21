@@ -468,32 +468,37 @@ END INTERFACE
 ! date: 2021-11-10
 ! summary: Generate node to node connectivity between two domains
 !
-! This subroutine initiates `obj%nodeToNode` for all nodes of `domain1`
-! and `domain2`.
+! This subroutine initiates `obj%nodeToNode` for the meshes of dimension
+! `nsd` of `domain1` and `domain2`. A node of the mesh file that is in no
+! element of dimension `nsd` has no match.
 !
 ! Two nodes match when their coordinates are approximately equal.
 ! Then `obj%nodeToNode(i)` holds the global node number in `domain2`
 ! of the node that matches the node `i` of `domain1`.
 ! The value is zero when no node matches.
-! If both domains share the same coordinates, each node maps to itself.
+! If both domains are the same object, each node of the mesh maps to itself.
 !
 ! In a debug build, the subroutine raises an error if a domain is not
 ! initiated, or if the bounding boxes of the two domains do not overlap.
 ! It raises a warning if `obj%nodeToNode` is already initiated.
 !
 ! @note
-! The size of `obj%nodeToNode` is the largest node number of `domain1`.
-! The lower bound is 1.
+! The size of `obj%nodeToNode` is the largest node number of the mesh of
+! `domain1`. The lower bound is 1.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-20: The routine does not print progress messages. It raises
 !     errors and warnings only in a debug build. Without an overlap,
 !     `nodeToNode` is zero.
+!   - 2026-12-20: The coordinates come from the meshes. Before, the map was
+!     wrong if the node numbers had gaps.
 !
 ! Examples
 !
 ! - [test 1](|classes|DomainConnectivity/examples/InitiateNodeToNodeData_test_1.F90)
+! - [test 3](|classes|DomainConnectivity/examples/InitiateNodeToNodeData_test_3.F90)
+!   node numbers with gaps
 !
 ! See also: [[obj_InitiateNodeToNodeData1]], [[obj_GetNodeToNodePointer]]
 

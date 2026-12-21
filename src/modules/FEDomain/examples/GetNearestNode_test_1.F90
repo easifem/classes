@@ -2,8 +2,8 @@
 ! date: 2026-10-22
 ! summary: Get the node nearest to a point
 !
-! GetNearestNode uses the kdtree of the node coordinates of the
-! domain; it is initiated if needed. DeallocateKdtree frees it.
+! GetNearestNode uses the kdtree of the mesh of dimension nsd. The mesh
+! makes the kdtree if needed.
 !
 ! The mesh very_small_quad4_mesh.h5 is the unit square: four
 ! Quadrangle4 elements (13 to 16), eight Line2 elements (5 to 12) on
@@ -42,8 +42,6 @@ PROGRAM main
 
   CALL obj%GetNearestNode(qv=[0.1_DFP, 0.9_DFP], x=x, globalNode=node)
   CALL OK(node .EQ. 3_I4B, "nearest node to (0.1, 0.9)")
-  CALL obj%DeallocateKdtree()
-  CALL obj%InitiateKdtree()
   CALL obj%GetNearestNode(qv=[0.9_DFP, 0.1_DFP], x=xn, &
                           globalNode=nodes, nn=1_I4B)
   CALL OK(nodes(1) .EQ. 2_I4B, "nearest node to (0.9, 0.1)")

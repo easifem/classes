@@ -665,6 +665,12 @@ CONTAINS
   ! @SetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: SetShowTime => obj_SetShowTime
   !! Set the showTime option
+  PROCEDURE, PASS(obj) :: SetNodeCoord1 => obj_SetNodeCoord1
+  !! Set the coordinates of all nodes
+  PROCEDURE, PASS(obj) :: SetNodeCoord2 => obj_SetNodeCoord2
+  !! Set the coordinates of a list of nodes
+  GENERIC, PUBLIC :: SetNodeCoord => SetNodeCoord1, SetNodeCoord2
+  !! Set the node coordinates
   PROCEDURE, PASS(obj) :: SetBoundingBox1 => obj_SetBoundingBox1
   !! Set the bounding box parameters of the mesh
   PROCEDURE, PASS(obj) :: SetBoundingBox2 => obj_SetBoundingBox2
@@ -6051,6 +6057,106 @@ INTERFACE
     LOGICAL(LGT), INTENT(IN) :: VALUE
     !! value of `showTime`
   END SUBROUTINE obj_SetShowTime
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    SetNodeCoord@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-20
+! summary: Set the coordinates of all nodes
+!
+! Sets the coordinates of all nodes of the mesh from `nodeCoord`. Column `i`
+! belongs to the local node `i`, like in [[obj_GetNodeCoord2]].
+!
+! If `addContribution` is true, the routine adds `scale * nodeCoord` to the
+! current coordinates instead.
+!
+! The routine uses only the first `nsd` rows of `nodeCoord`. It also frees
+! the kdtree of the mesh and sets the bounding box parameters again.
+!
+! `SetNodeCoord` is a generic method with two use cases:
+!
+! - `nodeCoord`: all nodes, this routine.
+! - `nodeCoord` and `globalNode(:)`: a list of nodes, see
+!   [[obj_SetNodeCoord2]].
+!
+! @note
+! In debug builds the routine raises an error if `nodeCoord` has fewer rows
+! than `nsd`, or if the number of columns is not the number of nodes.
+! @endnote
+!
+! @note
+! Other meshes of the same domain do not change. To change them all, use
+! the method `SetNodeCoord` of the domain.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/SetNodeCoord_test_1.F90)
+!
+! See also: [[obj_SetNodeCoord2]], [[obj_GetNodeCoord2]],
+!   [[AbstractDomain_:SetNodeCoord]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetNodeCoord1(obj, nodeCoord, scale, &
+                                      addContribution)
+    CLASS(AbstractMesh_), INTENT(INOUT) :: obj
+    !! mesh object
+    REAL(DFP), INTENT(IN) :: nodeCoord(:, :)
+    !! node coordinates in `xiJ` format, one column for each node
+    REAL(DFP), INTENT(IN), OPTIONAL :: scale
+    !! factor of `nodeCoord` when `addContribution` is true; default is 1
+    LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
+    !! if true, adds `scale * nodeCoord` to the current values;
+    !! default is false
+  END SUBROUTINE obj_SetNodeCoord1
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    SetNodeCoord@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-20
+! summary: Set the coordinates of a list of nodes
+!
+! Sets the coordinates of the nodes `globalNode`. Column `i` of `nodeCoord`
+! belongs to the node `globalNode(i)`.
+! If `islocal` is true, `globalNode` holds local node numbers.
+!
+! The rest is like in [[obj_SetNodeCoord1]].
+!
+! @note
+! In debug builds the routine raises an error if `nodeCoord` is too small or
+! if a node is not in the mesh.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/SetNodeCoord_test_1.F90)
+!
+! See also: [[obj_SetNodeCoord1]], [[obj_GetNodeCoord4]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetNodeCoord2(obj, nodeCoord, globalNode, islocal, &
+                                      scale, addContribution)
+    CLASS(AbstractMesh_), INTENT(INOUT) :: obj
+    !! mesh object
+    REAL(DFP), INTENT(IN) :: nodeCoord(:, :)
+    !! node coordinates in `xiJ` format, one column for each entry of
+    !! `globalNode`
+    INTEGER(I4B), INTENT(IN) :: globalNode(:)
+    !! global node numbers, or local if `islocal` is true
+    LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
+    !! if true, `globalNode` holds local node numbers; default is false
+    REAL(DFP), INTENT(IN), OPTIONAL :: scale
+    !! factor of `nodeCoord` when `addContribution` is true; default is 1
+    LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
+    !! if true, adds `scale * nodeCoord` to the current values;
+    !! default is false
+  END SUBROUTINE obj_SetNodeCoord2
 END INTERFACE
 
 !----------------------------------------------------------------------------

@@ -450,7 +450,8 @@ END INTERFACE
 ! coordinates are equal. An entry stays 0 when `domain2` has no such node.
 !
 ! @note
-! The map covers all meshes of `domain1` and all meshes of `domain2`.
+! The map covers the mesh of dimension `nsd` of each domain. A node of the
+! mesh file that is in no element of dimension `nsd` has no match.
 ! @endnote
 !
 ! @note
@@ -459,9 +460,15 @@ END INTERFACE
 ! domains.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-20: The coordinates come from the meshes. Before, the map was
+!     wrong if the node numbers had gaps.
+!
 ! Examples
 !
 ! - [test 1](|classes|FEDomainConnectivity/examples/InitiateNodeToNodeData_test_1.F90)
+! - [test 3](|classes|FEDomainConnectivity/examples/InitiateNodeToNodeData_test_3.F90)
+!   node numbers with gaps
 !
 ! See also: [[FEDomainConnectivity_:GetNodeToNodePointer]]
 

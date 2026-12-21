@@ -16,11 +16,6 @@
 !
 
 SUBMODULE(AbstractDomain_Class) MeshDataMethods
-USE GlobalData, ONLY: stdout
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
-USE Kdtree2_Module, ONLY: Kdtree2_create
-USE CPUTime_Class, ONLY: CPUTime_
 USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
 
@@ -30,61 +25,6 @@ CHARACTER(*), PARAMETER :: modName = &
 #endif
 
 CONTAINS
-
-!----------------------------------------------------------------------------
-!                                                            InitiateKdtree
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_InitiateKdtree
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_InitiateKdtree()"
-  LOGICAL(LGT) :: isok
-#endif
-
-  INTEGER(I4B) :: nsd
-
-#ifdef DEBUG_VER
-  TYPE(CPUTime_) :: TypeCPUTime
-#endif
-
-#ifdef DEBUG_VER
-  IF (obj%showTime) CALL TypeCPUTime%SetStartTime()
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[START] ')
-#endif
-
-  CALL obj%DeallocateKdtree()
-
-#ifdef DEBUG_VER
-  isok = ALLOCATED(obj%nodeCoord)
-  CALL AssertError1(isok, myName, &
-                    "obj%nodeCoord not allocated")
-#endif
-
-  nsd = obj%nsd
-  obj%kdtree => Kdtree2_Create(input_data=obj%nodeCoord(1:nsd, :), &
-                               DIM=nsd, sort=math%no, &
-                               rearrange=math%yes)
-
-  ALLOCATE(obj%kdresult(obj%tNodes))
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[END] ')
-#endif
-
-#ifdef DEBUG_VER
-  IF (obj%showTime) THEN
-    CALL TypeCPUTime%SetEndTime()
-    CALL Display(modName // " : " // myName // &
-                 " : time : " // &
-                 ToString(TypeCPUTime%GetTime()), unitno=stdout)
-  END IF
-#endif
-END PROCEDURE obj_InitiateKdtree
 
 !----------------------------------------------------------------------------
 !                                                     InitiateNodeToElements

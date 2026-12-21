@@ -33,7 +33,6 @@ MODULE PROCEDURE obj_Display
   CHARACTER(*), PARAMETER :: myName = "obj_Display()"
 #endif
 
-  LOGICAL(LGT) :: abool
   INTEGER(I4B) :: tElements(0:3)
 
 #ifdef DEBUG_VER
@@ -70,12 +69,6 @@ MODULE PROCEDURE obj_Display
   CALL obj%GetParam(tElements=tElements)
   CALL Display("tElements: " // ToString(tElements), unitno=unitno)
   CALL Display("tEntities: " // ToString(obj%tEntities), unitno=unitno)
-  abool = ALLOCATED(obj%nodeCoord)
-  CALL Display(abool, "nodeCoord Allocated: ", unitno=unitno)
-  abool = ASSOCIATED(obj%kdtree)
-  CALL Display(abool, "kdtree Associated: ", unitno=unitno)
-  abool = ALLOCATED(obj%kdresult)
-  CALL Display(abool, "kdresult Allocated: ", unitno=unitno)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
