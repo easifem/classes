@@ -248,7 +248,8 @@ SUBROUTINE ConfigPrint(obj, opt)
                           '[START] ')
 #endif
 
-  i1 = 3
+  ! LIS has the levels 0 (none), 1 (mem), 2 (out) and 3 (all)
+  i1 = MAX(0_I4B, MIN(3_I4B, obj%verbosity))
   opt = opt//' -print '//ToString(i1)
 
 #ifdef DEBUG_VER
@@ -359,6 +360,7 @@ SUBROUTINE ConfigRelativeToRHS(obj, opt)
 #endif
 
   LOGICAL(LGT) :: i1
+  INTEGER(I4B) :: solverName
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -366,6 +368,25 @@ SUBROUTINE ConfigRelativeToRHS(obj, opt)
 #endif
 
   i1 = obj%opt%GetRelativeToRHS()
+  solverName = obj%opt%GetSolverName()
+
+  ! LIS has only -conv_cond 0 for these solvers. It compares with the
+  ! initial residual, which is the right hand side if x starts from zero.
+  SELECT CASE (solverName)
+  CASE (TypeSolverNameOpt%tfqmr, TypeSolverNameOpt%GMRES, &
+        TypeSolverNameOpt%jacobi, TypeSolverNameOpt%gs, &
+        TypeSolverNameOpt%SOR, TypeSolverNameOpt%FGMRES, &
+        TypeSolverNameOpt%minres)
+
+#ifdef DEBUG_VER
+    CALL AssertError1((.NOT. i1) .OR. obj%opt%GetInitxZeros(), myName, &
+                      "relativeToRHS needs initx_zeros for this solver")
+#endif
+    i1 = math%no
+
+  CASE DEFAULT
+    ! LIS has -conv_cond 1 for the other solvers
+  END SELECT
 
   IF (i1) THEN
     opt = opt//" -conv_cond 1 "
@@ -456,6 +477,62 @@ SUBROUTINE ConfigPrecond_ilu(obj, opt)
                           '[END] ')
 #endif
 END SUBROUTINE ConfigPrecond_ilu
+
+!----------------------------------------------------------------------------
+!                                                         ConfigPrecond_ilu0
+!----------------------------------------------------------------------------
+
+! LIS has no separate ILU(0), it is ILU with fill level 0
+SUBROUTINE ConfigPrecond_ilu0(obj, opt)
+  CLASS(LinSolverLis_), INTENT(INOUT) :: obj
+  TYPE(String), INTENT(INOUT) :: opt
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ConfigPrecond_ilu0()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  opt = opt//' -p ilu -ilu_fill 0 '
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ConfigPrecond_ilu0
+
+!----------------------------------------------------------------------------
+!                                                         ConfigPrecond_ilut
+!----------------------------------------------------------------------------
+
+! LIS never swaps columns, so ILUTP is the same as ILUT.
+! In LIS, ILUT and Crout ILU share the option for the drop tolerance.
+SUBROUTINE ConfigPrecond_ilut(obj, opt)
+  CLASS(LinSolverLis_), INTENT(INOUT) :: obj
+  TYPE(String), INTENT(INOUT) :: opt
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ConfigPrecond_ilut()"
+#endif
+
+  REAL(DFP) :: r1
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  CALL obj%opt%GetParam(p_ilu_droptol=r1)
+  opt = opt//' -p ilut -iluc_drop '//ToString(r1)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ConfigPrecond_ilut
 
 !----------------------------------------------------------------------------
 !                                                       ConfigPrecond_ssor
@@ -609,11 +686,10 @@ SUBROUTINE ConfigPrecond_saamg(obj, opt)
   r1 = obj%opt%GetSaamgTheta()
 
   IF (b1) THEN
-    opt = opt//' -p saamg -sammg_unsym true -saamg_theta '// &
+    opt = opt//' -p saamg -saamg_unsym true -saamg_theta '// &
           ToString(r1)
   ELSE
-
-    opt = opt//' -p saamg -sammg_unsym false -saamg_theta '// &
+    opt = opt//' -p saamg -saamg_unsym false -saamg_theta '// &
           ToString(r1)
   END IF
 
@@ -702,6 +778,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 CALL LinSolverInitiate(obj=obj)
+
+IF (obj%lis_solver .NE. 0_INT64) THEN
+  CALL lis_solver_destroy(obj%lis_solver, ierr)
+  obj%lis_solver = 0_INT64
+
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+END IF
 
 CALL lis_solver_create(obj%lis_solver, ierr)
 
@@ -830,8 +915,14 @@ CASE (TypePrecondOpt%NONE)
 CASE (TypePrecondOpt%JACOBI)
   CALL ConfigPrecond_jacobi(obj=obj, opt=opt)
 
-CASE (TypePrecondOpt%ILU)
+CASE (TypePrecondOpt%ILU, TypePrecondOpt%ILUK)
   CALL ConfigPrecond_ilu(obj=obj, opt=opt)
+
+CASE (TypePrecondOpt%ILU0)
+  CALL ConfigPrecond_ilu0(obj=obj, opt=opt)
+
+CASE (TypePrecondOpt%ILUT, TypePrecondOpt%ILUTP)
+  CALL ConfigPrecond_ilut(obj=obj, opt=opt)
 
 CASE (TypePrecondOpt%SSOR)
   CALL ConfigPrecond_ssor(obj=obj, opt=opt)

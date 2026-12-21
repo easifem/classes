@@ -27,11 +27,9 @@
 ! tolerance, from the options of its parent class [[LinSolver_]].
 
 MODULE LinSolverLis_Class
-USE AbstractLinSolver_Class, ONLY: AbstractLinSolver_
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixField_
 USE AbstractNodeField_Class, ONLY: AbstractNodeField_
 USE ExceptionHandler_Class, ONLY: e
-USE FPL, ONLY: ParameterList_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: INT64
@@ -44,8 +42,6 @@ PRIVATE
 PUBLIC :: LinSolverLis_
 PUBLIC :: TypeLinSolverLis
 PUBLIC :: LinSolverLisPointer_
-
-CHARACTER(*), PARAMETER :: myengine = "LIS_OMP"
 
 !----------------------------------------------------------------------------
 !                                                               LinSolver_
@@ -78,8 +74,6 @@ CHARACTER(*), PARAMETER :: myengine = "LIS_OMP"
 
 TYPE, EXTENDS(LinSolver_) :: LinSolverLis_
   PRIVATE
-  INTEGER(INT64) :: lis_precon = 0
-  !! Handle of the LIS preconditioner. The current code does not use it.
   INTEGER(INT64) :: lis_solver = 0
   !! Handle of the LIS solver object. It is 0 when no solver exists.
 
@@ -141,11 +135,33 @@ END TYPE LinSolverLisPointer_
 !
 ! The options give the solver method and the preconditioner. They also
 ! give the stopping rules, such as the maximum number of iterations and
-! the relative tolerance.
+! the relative tolerance. A second call destroys the old LIS solver and
+! creates a new one.
+!
+! These options have a special meaning for LIS:
+!
+!- `verbosity` is the print level of LIS. 0 prints nothing, 1 keeps the
+!  residuals in memory, 2 prints them, and 3 does both.
+!- `relativeToRHS` compares the residual with the right hand side. LIS
+!  cannot do this for `TFQMR`, `GMRES`, `JACOBI`, `GS`, `SOR`, `FGMRES` and
+!  `MINRES`. They compare with the initial residual, which is the same if
+!  `initx_zeros` is true. Debug builds raise an error if it is false.
+!- The preconditioners `ILU` and `ILUK` use the fill level `fill`, and
+!  `ILU0` uses the level 0. LIS never swaps columns, so `ILUTP` is the same
+!  as `ILUT`. Both use only `droptol`. LIS has no `ILUD` and `ILUDP`.
 !
 ! @note
 ! Start the LIS library before you call `Initiate`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-21: `relativeToRHS` works with all solvers,
+!     easifem/classes#1328
+!   - 2026-12-21: Accepts `ILUT`, `ILUTP`, `ILU0` and `ILUK`, and destroys
+!     the LIS solver of an earlier call, easifem/classes#1326
+!   - 2026-12-21: `verbosity` sets the print level, easifem/classes#1325
+!   - 2026-12-21: Passes the option `unsym` of `SAAMG`,
+!     easifem/classes#1323
 !
 ! Examples
 !
@@ -261,6 +277,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|LinSolverLis/examples/Solve_test_1.F90)
+! - [test 2](|classes|LinSolverLis/examples/Solve_test_2.F90)
+!   with more solvers and preconditioners
 !
 ! See also: [[LinSolverLis_:Initiate]], [[LinSolverLis_:Set]]
 

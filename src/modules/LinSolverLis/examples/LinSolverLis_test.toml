@@ -69,3 +69,177 @@ initx_zeros = true
 [gmres.precondition]
 option = "LEFT_PRECONDITION"
 name = "JACOBI"
+
+# LIS has no -conv_cond 1 for these solvers
+
+[tfqmr]
+engine = "LIS_OMP"
+solverName = "TFQMR"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 500
+rtol = 1.0e-12
+relativeToRHS = true
+initx_zeros = true
+
+[jacobi]
+engine = "LIS_OMP"
+solverName = "JACOBI"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 500
+rtol = 1.0e-12
+relativeToRHS = true
+initx_zeros = true
+
+[gs]
+engine = "LIS_OMP"
+solverName = "GS"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 500
+rtol = 1.0e-12
+relativeToRHS = true
+initx_zeros = true
+
+[sor]
+engine = "LIS_OMP"
+solverName = "SOR"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 500
+rtol = 1.0e-12
+relativeToRHS = true
+initx_zeros = true
+sor_omega = 1.1
+
+[fgmres]
+engine = "LIS_OMP"
+solverName = "FGMRES"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 500
+rtol = 1.0e-12
+relativeToRHS = true
+initx_zeros = true
+krylovSubspaceSize = 10
+
+[minres]
+engine = "LIS_OMP"
+solverName = "MINRES"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 500
+rtol = 1.0e-12
+relativeToRHS = true
+initx_zeros = true
+
+# GMRES that does not start from zero, a debug build raises an error
+
+[gmres_x0]
+engine = "LIS_OMP"
+solverName = "GMRES"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 500
+rtol = 1.0e-12
+relativeToRHS = true
+initx_zeros = false
+krylovSubspaceSize = 10
+
+# ILU preconditioners and SAAMG
+
+[ilu0]
+engine = "LIS_OMP"
+solverName = "CG"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 500
+rtol = 1.0e-12
+relativeToRHS = true
+initx_zeros = true
+
+[ilu0.precondition]
+option = "LEFT_PRECONDITION"
+name = "ILU0"
+
+[iluk]
+engine = "LIS_OMP"
+solverName = "CG"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 500
+rtol = 1.0e-12
+relativeToRHS = true
+initx_zeros = true
+
+[iluk.precondition]
+option = "LEFT_PRECONDITION"
+name = "ILUK"
+
+[iluk.precondition.ILUK]
+fill = 2
+
+[ilut]
+engine = "LIS_OMP"
+solverName = "BICGSTAB"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 500
+rtol = 1.0e-12
+relativeToRHS = true
+initx_zeros = true
+
+[ilut.precondition]
+option = "LEFT_PRECONDITION"
+name = "ILUT"
+
+[ilut.precondition.ILUT]
+droptol = 0.001
+
+[ilutp]
+engine = "LIS_OMP"
+solverName = "BICGSTAB"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 500
+rtol = 1.0e-12
+relativeToRHS = true
+initx_zeros = true
+
+[ilutp.precondition]
+option = "LEFT_PRECONDITION"
+name = "ILUTP"
+
+[ilutp.precondition.ILUTP]
+droptol = 0.001
+
+[saamg]
+engine = "LIS_OMP"
+solverName = "CG"
+convergenceIn = "RESIDUAL"
+convergenceType = "RELATIVE"
+scale = "NONE"
+maxIter = 500
+rtol = 1.0e-12
+relativeToRHS = true
+initx_zeros = true
+
+[saamg.precondition]
+option = "LEFT_PRECONDITION"
+name = "SAAMG"
+
+[saamg.precondition.SAAMG]
+unsym = true
+theta = 0.05

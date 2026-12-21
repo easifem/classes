@@ -16,144 +16,28 @@
 !
 
 SUBMODULE(LinSolverLis_Class) SolveMethods
-USE GlobalData, ONLY: stdout
-USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: EqualLine
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: Blanklines
-USE Display_Method, ONLY: ToString
 IMPLICIT NONE
 
 #include "lisf.h"
 
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: &
   modName = "LinSolverLis_Class@SolveMethods.F90"
+#endif
 
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                  CHECKERR
-!----------------------------------------------------------------------------
-
-SUBROUTINE CHECKERROR(IPAR, FPAR, myName)
-  INTEGER(I4B), INTENT(IN) :: IPAR(:)
-  REAL(DFP), INTENT(IN) :: FPAR(:)
-  CHARACTER(*), INTENT(IN) :: myName
-  ! internal variable
-  INTEGER(I4B) :: ierr, unitNo
-  CHARACTER(:), ALLOCATABLE :: msg
-
-  ierr = IPAR(1)
-
-  SELECT CASE (ierr)
-
-  CASE (-1)
-
-    IF (e%IsLogActive()) THEN
-      unitNo = e%GetLogFileUnit()
-    ELSE
-      unitNo = stdout
-    END IF
-
-    CALL EqualLine(unitNo=unitNo)
-
-    CALL Display(IPAR(7), "Number of Matrix-Vector Multiplication: ", &
-                 unitNo=unitNo)
-    CALL Display(FPAR(3), "Initial residual/error norm: ", &
-                 unitNo=unitNo)
-    CALL Display(FPAR(4), "Target residual/error norm: ", &
-                 unitNo=unitNo)
-    CALL Display(FPAR(6), "Current residual/error norm: ", &
-                 unitNo=unitNo)
-    CALL Display(FPAR(5), "Current residual norm: ", &
-                 unitNo=unitNo)
-    CALL Display(FPAR(7), "Convergence rate: ", &
-                 unitNo=unitNo)
-
-    CALL EqualLine(unitNo=unitNo)
-
-    msg = "Termination because iteration number exceeds the limit"
-
-  CASE (-2)
-
-    msg = "Return due to insufficient work space"
-
-  CASE (-3)
-
-    msg = "Return due to anticipated break-down / divide by zero"
-
-  CASE (-4)
-
-    msg = "The values of `fpar(1)` and `fpar(2)` are both <= 0, &
-      & the valid ranges are `0 <= fpar(1) < 1`, `0 <= fpar(2)`, &
-      & and they can not be zero at the same time"
-
-  CASE (-9)
-
-    msg = "While trying to detect a break-down, &
-      & an abnormal number is detected"
-
-  CASE (-10)
-
-    msg = "Return due to some non-numerical reasons, &
-      & e.g. invalid floating-point numbers etc"
-
-  CASE DEFAULT
-
-    msg = "Unknown error encountered. Cannot read the error message"
-
-  END SELECT
-
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    msg)
-
-END SUBROUTINE CHECKERROR
-
-!----------------------------------------------------------------------------
-!                                                        DisplayConvergence
-!----------------------------------------------------------------------------
-
-SUBROUTINE DisplayConvergence(myName, iter, FPAR)
-  CHARACTER(*), INTENT(IN) :: myName
-  INTEGER(I4B), INTENT(IN) :: iter
-  REAL(DFP), INTENT(IN) :: FPAR(:)
-  ! internal variable
-  INTEGER(I4B) :: unitno
-
-  IF (e%isLogActive()) THEN
-    unitno = e%getLogFileUnit()
-  ELSE
-    unitno = stdout
-  END IF
-
-  CALL e%RaiseInformation(modName//'::'//myName//" - "// &
-                          'Convergence is achieved')
-
-  CALL Blanklines(nol=2, unitno=unitno)
-  ! CALL EqualLine(unitNo=unitNo)
-  CALL Display(iter, "Number of Matrix-Vector Multiplication: ", &
-               unitno=unitno)
-  CALL Display(fpar(3), "Initial residual/error norm: ", &
-               unitno=unitno)
-  CALL Display(fpar(4), "Target residual/error norm: ", &
-               unitno=unitno)
-  CALL Display(fpar(6), "Current residual/error norm: ", &
-               unitno=unitno)
-  CALL Display(fpar(5), "Current residual norm: ", &
-               unitno=unitno)
-  CALL Display(fpar(7), "Convergence rate: ", &
-               unitno=unitno)
-  CALL EqualLine(unitNo=unitNo)
-END SUBROUTINE DisplayConvergence
-
-!----------------------------------------------------------------------------
-!                                                                    Display
+!                                                                      Solve
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Solve
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Solve()"
-INTEGER(I4B) :: ierr
 LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: ierr
 CLASS(AbstractMatrixField_), POINTER :: amat
 
 #ifdef DEBUG_VER
