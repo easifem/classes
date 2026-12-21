@@ -22,4 +22,5 @@ target_sources(
           ${src_path}/LinSolverOpt_Class@SetMethods.F90
           ${src_path}/LinSolverOpt_Class@IOMethods.F90
           ${src_path}/LinSolverOpt_Class@GetMethods.F90
-          ${src_path}/LinSolverOpt_Class@TomlMethods.F90)
+          ${src_path}/LinSolverOpt_Class@TomlMethods.F90
+          ${src_path}/LinSolverOpt_Class@HDFMethods.F90)

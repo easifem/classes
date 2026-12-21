@@ -35,6 +35,7 @@ USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 
@@ -292,6 +293,13 @@ CONTAINS
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, &
     ImportFromToml2
   !! Import linear solver options from a toml table or a toml file
+
+  ! IO:
+  ! @HDFMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
+  !! Read the options from an HDF5 file
+  PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
+  !! Write the options to an HDF5 file
 END TYPE LinSolverOpt_
 
 !----------------------------------------------------------------------------
@@ -2200,6 +2208,73 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the TOML file, used when `afile` is not given
   END SUBROUTINE obj_ImportFromToml2
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                          Export@HDFMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Write the options to an HDF5 file
+!
+! Writes every option to `group`, sorted by its type:
+!
+! - `group/StringR0`: `engine`, `solverName`, `hybrid_i`,
+!   `preconditionOption`, `p_name`, `convergenceIn`, `convergenceType` and
+!   `scale`, as the names used in a toml file
+! - `group/BoolR0`, `group/IntR0` and `group/RealR0`: all other options,
+!   such as `initx_zeros`, `maxIter` and `rtol`
+!
+! @note
+! The number of rows and columns, `comm`, `myRank` and `numProcs` belong
+! to one run, so they are not written.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|LinSolverOpt/examples/Export_test_1.F90)
+!
+! See also: [[LinSolverOpt_:Import]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Export(obj, hdf5, group)
+    CLASS(LinSolverOpt_), INTENT(IN) :: obj
+    !! linear solver options
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file, open with write permission
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group that receives the options
+  END SUBROUTINE obj_Export
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                          Import@HDFMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Read the options from an HDF5 file
+!
+! Reads the options that [[LinSolverOpt_:Export]] has written to `group`.
+! It first deallocates `obj`, so earlier settings disappear.
+! An option that is missing in the file keeps its default value.
+!
+! Examples
+!
+! - [test 1](|classes|LinSolverOpt/examples/Export_test_1.F90)
+!
+! See also: [[LinSolverOpt_:Export]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Import(obj, hdf5, group)
+    CLASS(LinSolverOpt_), INTENT(INOUT) :: obj
+    !! linear solver options
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file, open with read permission
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group that holds the options
+  END SUBROUTINE obj_Import
 END INTERFACE
 
 !----------------------------------------------------------------------------
