@@ -17,12 +17,13 @@
 !
 
 MODULE GardnerModel_Class
-USE BaseType, ONLY: math => TypeMathOpt
-USE BaseType, ONLY: FEVariable_
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE tomlf, ONLY: toml_table
-USE ExceptionHandler_Class, ONLY: e
 USE AbstractCapillaryModel_Class, ONLY: AbstractCapillaryModel_
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE tomlf, ONLY: toml_table
 IMPLICIT NONE
 
 PRIVATE

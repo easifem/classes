@@ -17,16 +17,15 @@
 !
 
 SUBMODULE(VanGenuchtenMualemModel_Class) Methods
-USE TomlUtility, ONLY: GetValue
-USE tomlf, ONLY: toml_get => get_value
 #ifdef DEBUG_VER
 USE Display_Method, ONLY: ToString
 #endif
+USE tomlf, ONLY: toml_get => get_value
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: &
-  modName = "VanGenuchtenMualemModel_Class@Methods.F90"
+CHARACTER(*), PARAMETER :: modName = "VanGenuchtenMualemModel_Class"
 #endif
 
 CONTAINS
@@ -176,7 +175,7 @@ MODULE PROCEDURE obj_ImportFromToml1
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 #endif
 
-INTEGER(I4B) :: ii, origin, stat
+INTEGER(I4B) :: ii
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -200,9 +199,7 @@ DO ii = 1, obj%totalParameters
                 key=TRIM(obj%paramNames(ii)), &
                 VALUE=obj%params(ii), &
                 default_value=math%zero, &
-                isFound=isok, &
-                origin=origin, &
-                stat=stat)
+                isFound=isok)
 
 #ifdef DEBUG_VER
   CALL AssertError1(isok, myName, &
