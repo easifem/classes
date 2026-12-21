@@ -439,13 +439,17 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Copies the current model data into an array
 !
-! This routine writes the dynamic viscosity of the model into `DATA(1)`.
-! It does not change the model.
+! This routine writes the dynamic viscosity of the model into `DATA(1)`
+! and returns `tsize = 1`. It does not change the model.
 !
 ! @note
 ! The model has no data to recompute. This routine copies the data,
-! like [[NewtonianFluidModel_:GetData]], but it leaves `tsize` unset.
+! like [[NewtonianFluidModel_:GetData]].
 ! @endnote
+!
+! Changes:
+!   - 2026-12-21: `tsize` is set to 1. Before, it was left undefined
+!     (#1255).
 !
 ! Examples
 !
@@ -460,7 +464,7 @@ INTERFACE
     REAL(DFP), INTENT(INOUT) :: DATA(:)
     !! receives the dynamic viscosity in `DATA(1)`, SIZE(DATA) >= 1
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! not set by this routine
+    !! number of values written in `DATA`, always 1
   END SUBROUTINE obj_UpdateData
 END INTERFACE
 
