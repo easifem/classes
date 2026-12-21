@@ -618,30 +618,32 @@ END INTERFACE FluidMaterialImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-30
-! summary:  Read FluidMaterialNames from the toml table
+! summary:  Read fluidMaterialNames from the toml table
 !
 !# Introduction
 !
-! This routine reads the FluidMaterialNames (a String) from the toml table
-! It will reallocate materialNames and return the size of it in tsize.
+! This routine reads the names of the fluid materials, the string
+! array `fluidMaterialNames`, from the toml table. It reallocates
+! `materialNames` and returns its size in `tsize`.
 !
 ! Then you can allocate a vector of FluidMaterialPointer_ with tsize
-! Then you can call FluidMaterialImportFromToml to read the materials
+! and call FluidMaterialImportFromToml to read the materials.
 !
-! Your toml table looks something like the following (For details
-! see FluidMaterial2.toml):
+! The table looks like the table `[fluids]` of
+! `FluidMaterial/examples/FluidMaterial_test.toml`:
 !
 ! ```toml
-! FluidMaterialNames = ['Fluid1', 'Fluid2', 'Fluid3']
-! # other data
+! [fluids]
+! fluidMaterialNames = ["fluid1", "fluid2"]
+! # one sub-table per name: [fluids.fluid1] and [fluids.fluid2]
 ! ```
 !
-! To read FluidMaterial2.toml you will do the following tasks:
+! To read the materials:
 !
-! 1. CALL ReadFluidMaterialNamesFromToml(table, materialNames, tsize)
+! 1. CALL FluidMaterialNamesFromToml(table, materialNames, tsize)
 ! 2. ALLOCATE(obj(tsize), region(tsize))
-! 3. CALL FluidMaterialImportFromToml(obj,table,materialNames,tsize,&
-!                                     region,dom)
+! 3. CALL FluidMaterialImportFromToml(obj, table, materialNames, tsize, &
+!                                     region, dom)
 !
 ! Examples
 !
