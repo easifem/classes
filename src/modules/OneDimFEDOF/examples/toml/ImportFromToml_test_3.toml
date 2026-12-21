@@ -1,0 +1,75 @@
+[domain]
+domain = [0, 1]
+totalElements = 3
+
+[test1]
+order = 1
+baseInterpolation = "Hierarchical"
+baseContinuity = "H1"
+quadOptName = "quadOpt"
+
+[test1.quadOpt]
+quadratureType = "GaussLegendre"
+
+[test2]
+order = 2
+baseInterpolation = "Hierarchical"
+baseContinuity = "H1"
+quadOptName = "quadOpt"
+
+[test2.quadOpt]
+quadratureType = "GaussLegendre"
+
+[test3]
+order = 3
+baseInterpolation = "Hierarchical"
+baseContinuity = "H1"
+quadOptName = "quadOpt"
+
+[test3.quadOpt]
+quadratureType = "GaussLegendre"
+
+[test4]
+order = 4
+baseInterpolation = "Hierarchical"
+baseContinuity = "H1"
+quadOptName = "quadOpt"
+
+[test4.quadOpt]
+quadratureType = "GaussLegendre"
+
+[test5]
+order = [1]
+baseInterpolation = "Hierarchical"
+baseContinuity = "H1"
+quadOptName = "quadOpt"
+
+[test5.quadOpt]
+quadratureType = "GaussLegendre"
+
+[test6]
+order = [2]
+baseInterpolation = "Hierarchical"
+baseContinuity = "H1"
+quadOptName = "quadOpt"
+
+[test6.quadOpt]
+quadratureType = "GaussLegendre"
+
+[test7]
+order = [3]
+baseInterpolation = "Hierarchical"
+baseContinuity = "H1"
+quadOptName = "quadOpt"
+
+[test7.quadOpt]
+quadratureType = "GaussLegendre"
+
+[test8]
+order = [4]
+baseInterpolation = "Hierarchical"
+baseContinuity = "H1"
+quadOptName = "quadOpt"
+
+[test8.quadOpt]
+quadratureType = "GaussLegendre"

@@ -18,16 +18,16 @@
 !
 
 MODULE OneDimFEDOF_Class
-USE GlobalData, ONLY: DFP, I4B, LGT, INT8
-USE ExceptionHandler_Class, ONLY: e
-USE BaseType, ONLY: CSRMatrix_
-USE BaseType, ONLY: QuadraturePoint_
-USE BaseType, ONLY: ElemshapeData_
-USE BaseType, ONLY: math => TypeMathOpt
 USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
+USE BaseType, ONLY: CSRMatrix_
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE OneDimDomain_Class, ONLY: OneDimDomain_
-USE TxtFile_Class, ONLY: TxtFile_
 USE tomlf, ONLY: toml_table
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 PRIVATE
@@ -238,6 +238,13 @@ END TYPE OneDimFEDOFPointer_
 ! `obj` is deallocated first, so any earlier content is lost.
 ! @endnote
 !
+! @note
+! The quadrature order of a cell is always its order times
+! `scaleForQuadOrder`. [[OneDimFEDOF_:SetFE]] and
+! [[OneDimFEDOF_:GetMaxTotalQuadraturePoints]] set it. So
+! `quadratureOrder` and `quadratureNips` have no effect.
+! @endnote
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimFEDOF/examples/Initiate_test_1.F90)
@@ -282,9 +289,9 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType
     !! quadrature type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
-    !! accuracy of the quadrature rule
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureNips
-    !! number of integration points
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha
     !! Jacobi parameter for the quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta
@@ -323,6 +330,13 @@ END INTERFACE
 !
 ! @note
 ! Elements missing from the mesh are skipped.
+! @endnote
+!
+! @note
+! The quadrature order of a cell is always its order times
+! `scaleForQuadOrder`. [[OneDimFEDOF_:SetFE]] and
+! [[OneDimFEDOF_:GetMaxTotalQuadraturePoints]] set it. So
+! `quadratureOrder` and `quadratureNips` have no effect.
 ! @endnote
 !
 ! Examples
@@ -375,9 +389,9 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType
     !! quadrature type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
-    !! accuracy of the quadrature rule
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureNips
-    !! number of integration points
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha
     !! Jacobi parameter for the quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta
@@ -410,19 +424,26 @@ END INTERFACE
 ! The routine converts `order` to local element numbering and then
 ! initiates the object.
 !
-! @warning
-! The arguments `fetype`, `quadratureType`, `quadratureOrder`,
-! `quadratureNips`, `quadratureAlpha`, `quadratureBeta` and
-! `quadratureLambda` are not passed on. The routine ignores them.
-! @endwarning
-!
 ! @note
 ! `order` must have one column for every element of `mesh`.
 ! @endnote
 !
+! @note
+! The quadrature order of a cell is always its order times
+! `scaleForQuadOrder`. [[OneDimFEDOF_:SetFE]] and
+! [[OneDimFEDOF_:GetMaxTotalQuadraturePoints]] set it. So
+! `quadratureOrder` and `quadratureNips` have no effect.
+! @endnote
+!
+! Changes:
+!   - 2026-12-21: Pass `fetype` and the quadrature arguments on.
+!     `quadratureNips` is a scalar, as in the other two routines.
+!
 ! Examples
 !
 ! - [test 5](|classes|OneDimFEDOF/examples/Initiate_test_5.F90)
+! - [test 6](|classes|OneDimFEDOF/examples/Initiate_test_6.F90)
+!   same finite element as [[OneDimFEDOF_:Initiate2]]
 !
 ! See also: [[OneDimFEDOF_:Initiate1]], [[OneDimFEDOF_:Initiate2]]
 
@@ -444,7 +465,8 @@ INTERFACE
     CHARACTER(*), INTENT(IN) :: baseInterpolation
     !! type of basis, for example `"LAGR"` or `"HIER"`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: fetype
-    !! finite element type, ignored by this routine
+    !! finite element type
+    !! see `AbstractOneDimFE_` for the default
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ipType
     !! interpolation point type
     !! used when `baseInterpolation` is `"LAGR"`
@@ -461,18 +483,17 @@ INTERFACE
     !! parameter of the Ultraspherical polynomial
     !! used when `basisType` is Ultraspherical
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType
-    !! quadrature type, ignored by this routine
+    !! quadrature type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
-    !! accuracy of the quadrature rule, ignored by this routine
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureNips(1)
-    !! number of integration points, ignored by this routine
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureNips
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha
-    !! Jacobi parameter for the quadrature, ignored by this routine
+    !! Jacobi parameter for the quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta
-    !! Jacobi parameter for the quadrature, ignored by this routine
+    !! Jacobi parameter for the quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureLambda
-    !! Ultraspherical parameter for the quadrature, ignored by this
-    !! routine
+    !! Ultraspherical parameter for the quadrature
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: scaleForQuadOrder
     !! scale used to compute the quadrature order from the cell order
     !! default is 2
@@ -492,14 +513,12 @@ END INTERFACE
 ! Copies `obj2` into `obj`. The assignment `obj = obj2` calls this
 ! routine.
 !
-! `obj` is deallocated first. Then the routine copies the initiated
-! flag, `tdof`, `maxCon`, `maxCellOrder` and `cellOrder`.
+! `obj` is deallocated first. Then the routine copies all components.
+! The copy has its own finite element, a copy of the element of `obj2`.
+! Both objects point to the same mesh.
 !
-! @warning
-! The routine does not copy the other components. These are the finite
-! element, the mesh pointer, `cellIA`, `tCells`, `tNodes` and the
-! base continuity and interpolation.
-! @endwarning
+! Changes:
+!   - 2026-12-21: Copy all components. The copy has its own element.
 !
 ! Examples
 !
@@ -522,16 +541,21 @@ END INTERFACE
 ! date: 2024-05-20
 ! summary: Release the data of `OneDimFEDOF_`
 !
-! Marks the object as not initiated. It resets `tdof`, `maxCon` and
-! `maxCellOrder` to zero and frees `cellOrder` and `cellIA`.
-! It deallocates the finite element and nullifies the `fe` and `mesh`
-! pointers. The mesh itself is not touched.
+! Sets every component to its default value and frees `cellOrder`,
+! `cellIA` and the finite element. A pointer from `GetFEPointer` is not
+! valid any more. The mesh itself is not touched.
 !
 ! It is safe to call this routine on an object that is not initiated.
+!
+! Changes:
+!   - 2026-12-21: Reset all components, also the stored maximum values.
+!     Free the finite element.
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimFEDOF/examples/Deallocate_test_1.F90)
+! - [test 2](|classes|OneDimFEDOF/examples/Deallocate_test_2.F90)
+!   a second `Initiate` computes the maximum values again
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
@@ -626,7 +650,15 @@ END INTERFACE
 ! date: 2024-05-19
 ! summary: Display the cell order
 !
-! Prints whether `cellOrder` is allocated, its size and its values.
+! Prints `msg`, then whether `cellOrder` is allocated, its size and its
+! values.
+!
+! Changes:
+!   - 2026-12-21: Print `msg` first.
+!
+! Examples
+!
+! - [test 1](|classes|OneDimFEDOF/examples/DisplayCellOrder_test_1.F90)
 !
 ! See also: [[OneDimFEDOF_:Display]]
 
@@ -635,8 +667,7 @@ INTERFACE
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
     !! the object to display
     CHARACTER(*), INTENT(IN) :: msg
-    !! message for the user
-    !! the routine does not print it
+    !! message to print first
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number of the output
     !! default is the screen
@@ -666,11 +697,16 @@ END INTERFACE
 !
 ! The table also holds the keys of the finite element. The routine reads
 ! them with the finite element object, which gives the base continuity
-! and the base interpolation.
+! and the base interpolation. The keys `order` and `nips` of the
+! quadrature table have no effect.
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimFEDOF/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|OneDimFEDOF/examples/ImportFromToml_test_2.F90)
+!   a different order in each cell
+! - [test 3](|classes|OneDimFEDOF/examples/ImportFromToml_test_3.F90)
+!   orders 1 to 4, given as a number or as an array
 !
 ! See also: [[OneDimFEDOF_:ImportFromToml2]]
 
@@ -700,10 +736,9 @@ END INTERFACE
 !
 ! Give the toml content with `afile` or with `filename`.
 !
-! @note
-! `mesh` is optional in this interface, but the routine needs it.
-! Always pass `mesh`.
-! @endnote
+! Changes:
+!   - 2026-12-21: `mesh` is required. Print the table when `printToml` is
+!     true.
 !
 ! Examples
 !
@@ -718,14 +753,14 @@ INTERFACE
     !! the object to initiate
     CHARACTER(*), INTENT(IN) :: tomlName
     !! name of the toml table to read
-    CLASS(OneDimDomain_), OPTIONAL, TARGET, INTENT(IN) :: mesh
+    CLASS(OneDimDomain_), TARGET, INTENT(IN) :: mesh
     !! the one dimensional mesh
     TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
     !! toml file that is already open
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used by this routine
+    !! if true, prints the table `tomlName`; default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -862,18 +897,16 @@ END INTERFACE
 ! The vertex degrees of freedom come first, then the cell ones.
 ! The values are the same as those of [[OneDimFEDOF_:GetConnectivity_]].
 !
-! The result has one entry for every degree of freedom of the element,
-! whatever `opt` is.
+! The result has one entry for every value that `opt` selects.
 !
-! @note
-! If `opt` selects part of the connectivity, the other entries of
-! `ans` stay undefined. Use [[OneDimFEDOF_:GetConnectivity_]] to get the
-! number of values written.
-! @endnote
+! Changes:
+!   - 2026-12-21: The size of the result follows `opt`.
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimFEDOF/examples/GetConnectivity_test_1.F90)
+! - [test 2](|classes|OneDimFEDOF/examples/GetConnectivity_test_2.F90)
+!   all values of `opt`
 !
 ! See also: [[OneDimFEDOF_:GetConnectivity_]]
 
@@ -884,7 +917,8 @@ INTERFACE
     !! the degree of freedom object
     CHARACTER(*), INTENT(IN) :: opt
     !! part of the connectivity to return
-    !! `"V"` for vertex, `"C"` for cell, any other value for both
+    !! the first letter counts: `"V"` for vertex, `"C"` for cell, any
+    !! other value for both
     INTEGER(I4B), INTENT(IN) :: globalElement
     !! element number, see `islocal`
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
@@ -905,10 +939,10 @@ END INTERFACE
 ! Writes the degree of freedom numbers of one element into `ans`.
 ! The vertex degrees of freedom come first, then the cell ones.
 !
-! The argument `opt` selects the part to return.
+! The first letter of `opt` selects the part to return.
 !
-! - `"V"` or `"v"` returns the two vertex degrees of freedom.
-! - `"C"` or `"c"` returns the cell degrees of freedom.
+! - `"V"`, `"v"` or `"Vertex"` returns the two vertex degrees of freedom.
+! - `"C"`, `"c"` or `"Cell"` returns the cell degrees of freedom.
 ! - Any other value returns both, for example `"A"` for all.
 !
 ! @note
@@ -916,9 +950,14 @@ END INTERFACE
 ! The routine does not check its size.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-21: Only the first letter of `opt` counts.
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimFEDOF/examples/GetConnectivity_test_1.F90)
+! - [test 2](|classes|OneDimFEDOF/examples/GetConnectivity_test_2.F90)
+!   all values of `opt`
 !
 ! See also: [[OneDimFEDOF_:GetConnectivity]]
 
@@ -1300,34 +1339,38 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-06-17
-! summary: Returns the number of quadrature points of an element
+! summary: Returns the maximum number of quadrature points in an element
 !
-! This function is meant to return the largest number of quadrature
-! points in any element.
+! This function returns the largest number of quadrature points in any
+! element.
 !
 ! For each cell, the quadrature order is the cell order times
 ! `scaleForQuadOrder`. The first call computes the value and stores it
 ! in `obj`. Later calls return the stored value.
 !
-! @warning
-! The code keeps the value of the last cell, not the maximum, and
-! `ans` is not set to zero first. The result is wrong when cell orders
-! differ.
-! @endwarning
+! @note
+! The first call changes the quadrature order of the finite element. Call
+! [[OneDimFEDOF_:SetFE]] before you use the element.
+! @endnote
 !
 ! Returns:
-!   ans : INTEGER(I4B) - number of quadrature points
+!   ans : INTEGER(I4B) - maximum number of quadrature points
+!
+! Changes:
+!   - 2026-12-21: Return the maximum, not the value of the last cell.
 !
 ! Examples
 !
 ! - [test 1](|classes|OneDimFEDOF/examples/GetMaxTotalQuadraturePoints_test_1.F90)
+! - [test 2](|classes|OneDimFEDOF/examples/GetMaxTotalQuadraturePoints_test_2.F90)
+!   a different order in each cell
 
 INTERFACE
   MODULE FUNCTION obj_GetMaxTotalQuadraturePoints(obj) RESULT(ans)
     CLASS(OneDimFEDOF_), INTENT(INOUT) :: obj
     !! OneDimFEDOF object, updated on the first call
     INTEGER(I4B) :: ans
-    !! number of quadrature points
+    !! maximum number of quadrature points
   END FUNCTION obj_GetMaxTotalQuadraturePoints
 END INTERFACE
 

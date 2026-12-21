@@ -1,252 +1,65 @@
 !> author: Vikas Sharma, Ph. D.
-! date: 2025-06-09
-! summary:  This program tests the GetLocalElemshapeData
-! method of the FEDOF class.
+! date: 2026-12-21
+! summary: Shape data of the Lagrange element on the cells of a mesh
+!
+! The four cells of the domain [0, 2] have the orders 2, 3, 1 and 4. The
+! test loops over the cells and integrates the constant 1 and the
+! function x**2. The sums must be 2 and 8/3.
 
 PROGRAM main
-USE FEDOF_Class
-USE FEDomain_Class
-USE AbstractMesh_Class
-USE HDF5File_Class
-USE Display_Method
-USE GlobalData
-USE Test_Method
-USE ExceptionHandler_Class, ONLY: e, EXCEPTION_INFORMATION
-USE BaseType, ONLY: QuadraturePoint_, TypeQuadratureOpt, ElemshapeData_
-USE QuadraturePoint_Method
-USE ElemshapeData_Method
-USE ApproxUtility
-
+USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
+USE BaseType, ONLY: ElemShapeData_
+USE BaseType, ONLY: math => TypeMathOpt
+USE BaseType, ONLY: QuadraturePoint_
+USE BaseType, ONLY: TypeInterpolationOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE OneDimDomain_Class, ONLY: OneDimDomain_
+USE OneDimFEDOF_Class, ONLY: OneDimFEDOF_
+USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
-TYPE(FEDOF_) :: obj, geoobj
-TYPE(FEDomain_) :: dom
-CLASS(AbstractMesh_), POINTER :: meshptr => NULL()
-CHARACTER(*), PARAMETER :: &
-  filename = "../../FEMesh/examples/meshdata/small_tri6_mesh.h5", &
-  baseContinuity = "H1", &
-  baseInterpolation = "Lagrange", &
-  testname = baseContinuity//" "//baseInterpolation//" GetLocalElemshapeData "
+REAL(DFP), PARAMETER :: tol = 1.0E-11_DFP
+REAL(DFP), PARAMETER :: h = 0.5_DFP
+TYPE(OneDimFEDOF_) :: obj
+TYPE(OneDimDomain_), TARGET :: dom
+REAL(DFP) :: length, second
+INTEGER(I4B) :: iel
 
-TYPE(HDF5File_) :: meshfile
+CALL e%SetQuietMode(math%yes)
+CALL dom%Initiate(domain=[0.0_DFP, 2.0_DFP], totalElements=4)
+CALL obj%Initiate(order=[2, 3, 1, 4], mesh=dom, baseContinuity="H1", &
+                  baseInterpolation="Lagrange", islocal=math%yes, &
+                  ipType=TypeInterpolationOpt%equidistance)
 
-TYPE(QuadraturePoint_) :: quad
+length = 0.0_DFP
+second = 0.0_DFP
+DO iel = 1, 4
+  BLOCK
+    CLASS(AbstractOneDimFE_), POINTER :: fe
+    TYPE(ElemShapeData_) :: elemsd, geoElemsd
+    TYPE(QuadraturePoint_) :: quad
+    REAL(DFP) :: xij(1, 2), x
+    INTEGER(I4B) :: ips
 
-TYPE(ElemshapeData_) :: elemsd, geoelemsd
+    xij(1, :) = [h * REAL(iel - 1, DFP), h * REAL(iel, DFP)]
+    CALL obj%SetFE(globalElement=iel, islocal=math%yes)
+    fe => obj%GetFEPointer()
+    CALL fe%GetGlobalElemShapeData2(elemsd=elemsd, xij=xij, &
+                                    geoelemsd=geoElemsd, quad=quad)
+    DO ips = 1, elemsd%nips
+      x = DOT_PRODUCT(xij(1, 1:2), geoElemsd%N(1:2, ips))
+      length = length + elemsd%ws(ips) * elemsd%js(ips)
+      second = second + elemsd%ws(ips) * elemsd%js(ips) * x**2
+    END DO
+    fe => NULL()
+  END BLOCK
+END DO
 
-INTEGER(I4B) :: globalElement, telements, order, &
-                nodecon(100), ii, jj, nsd
+CALL OK(ABS(length - 2.0_DFP) .LT. tol, "integral of 1")
+CALL OK(ABS(second - 8.0_DFP / 3.0_DFP) .LT. tol, "integral of x**2")
 
-REAL(DFP) :: nodecoord(3, 100)
-
-LOGICAL(LGT) :: islocal, isok
-
-CALL e%setQuietMode(EXCEPTION_INFORMATION, .TRUE.)
-CALL meshfile%Initiate(filename, mode="READ")
-CALL meshfile%OPEN()
-CALL dom%Initiate(meshfile, '')
-meshptr => dom%GetMeshPointer()
-nsd = meshptr%GetNSD()
-
-CALL test1
-CALL test2
-CALL test3
-
+CALL obj%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL meshfile%DEALLOCATE()
-
-CONTAINS
-
-!----------------------------------------------------------------------------
-!                                                                     test1
-!----------------------------------------------------------------------------
-
-SUBROUTINE test1
-
-  REAL(DFP) :: found(1), want(1)
-
-  order = 1
-  CALL obj%Initiate(baseContinuity=baseContinuity, &
-                    baseInterpolation=baseInterpolation, &
-                    order=order, mesh=meshptr, &
-                    ipType=TypeQuadratureOpt%equidistance)
-
-  globalElement = 1; islocal = .TRUE.
-  CALL obj%GetQuadraturePoints(quad=quad, globalElement=globalElement, &
-                             quadratureType=TypeQuadratureOpt%GaussLegendre, &
-                               order=order, islocal=islocal)
-
-  CALL obj%GetLocalElemshapeData(quad=quad, elemsd=elemsd, &
-                                 globalElement=globalElement, islocal=islocal)
-
-  CALL meshptr%GetNodeCoord(nodecoord=nodecoord, nrow=ii, ncol=jj, &
-                            globalElement=globalElement, islocal=islocal)
-
-  CALL obj%GetGlobalElemshapeData(elemsd=elemsd, xij=nodecoord(1:nsd, 1:jj), &
-                                 globalElement=globalElement, islocal=islocal)
-
-  found = SUM(elemsd%N, dim=1)
-  want = 1.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname)
-
-  found(1) = SUM(elemsd%dNdXi(:, 1, 1), dim=1)
-  want(1) = 0.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname)
-
-  found(1) = SUM(elemsd%dNdXi(:, 2, 1), dim=1)
-  want(1) = 0.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname)
-
-  found(1) = SUM(elemsd%dNdXt(:, 1, 1), dim=1)
-  want(1) = 0.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname)
-
-  found(1) = SUM(elemsd%dNdXt(:, 2, 1), dim=1)
-  want(1) = 0.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname)
-
-END SUBROUTINE test1
-
-!----------------------------------------------------------------------------
-!                                                                     test2
-!----------------------------------------------------------------------------
-
-SUBROUTINE test2
-
-  REAL(DFP) :: found(1), want(1)
-
-  order = 2
-  CALL obj%Initiate(baseContinuity=baseContinuity, &
-                    baseInterpolation=baseInterpolation, &
-                    order=order, mesh=meshptr, &
-                    ipType=TypeQuadratureOpt%equidistance)
-
-  CALL geoobj%Initiate(baseContinuity="H1", &
-                       baseInterpolation="Lagrange", &
-                       order=1, mesh=meshptr, &
-                       ipType=TypeQuadratureOpt%equidistance)
-
-  globalElement = 1; islocal = .TRUE.
-  CALL obj%GetQuadraturePoints(quad=quad, globalElement=globalElement, &
-                             quadratureType=TypeQuadratureOpt%GaussLegendre, &
-                               order=1, islocal=islocal)
-
-  CALL obj%GetLocalElemshapeData(quad=quad, elemsd=elemsd, &
-                                 globalElement=globalElement, islocal=islocal)
-
-  CALL geoobj%GetLocalElemshapeData(quad=quad, elemsd=geoelemsd, &
-                                 globalElement=globalElement, islocal=islocal)
-
-  CALL meshptr%GetNodeCoord(nodecoord=nodecoord, nrow=ii, ncol=jj, &
-                            globalElement=globalElement, islocal=islocal)
-
-  CALL obj%GetGlobalElemshapeData(elemsd=elemsd, xij=nodecoord(1:nsd, 1:jj), &
-                               globalElement=globalElement, islocal=islocal, &
-                                  geoelemsd=geoelemsd)
-
-  found = SUM(elemsd%N(:, :), dim=1)
-  want = 1.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname//" test2 elemsd%N")
-
-  found(1) = SUM(elemsd%dNdXi(:, 1, 1), dim=1)
-  want(1) = 0.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname//" test2 elemsd%dNdXi")
-
-  found(1) = SUM(elemsd%dNdXi(:, 2, 1), dim=1)
-  want(1) = 0.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname//" test2 elemsd%dNdXi")
-
-  found(1) = SUM(elemsd%dNdXt(:, 1, 1), dim=1)
-  want(1) = 0.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname//" test2 elemsd%dNdXt")
-
-  found(1) = SUM(elemsd%dNdXt(:, 2, 1), dim=1)
-  want(1) = 0.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname//" test2 elemsd%dNdXt")
-
-END SUBROUTINE test2
-
-!----------------------------------------------------------------------------
-!                                                                    test3
-!----------------------------------------------------------------------------
-
-SUBROUTINE test3
-
-  REAL(DFP) :: found(1), want(1)
-
-  order = 3
-  CALL obj%Initiate(baseContinuity=baseContinuity, &
-                    baseInterpolation=baseInterpolation, &
-                    order=order, mesh=meshptr, &
-                    ipType=TypeQuadratureOpt%equidistance)
-
-  CALL geoobj%Initiate(baseContinuity="H1", &
-                       baseInterpolation="Lagrange", &
-                       order=1, mesh=meshptr, &
-                       ipType=TypeQuadratureOpt%equidistance)
-
-  globalElement = 1; islocal = .TRUE.
-  CALL obj%GetQuadraturePoints(quad=quad, globalElement=globalElement, &
-                             quadratureType=TypeQuadratureOpt%GaussLegendre, &
-                               order=1, islocal=islocal)
-
-  CALL obj%GetLocalElemshapeData(quad=quad, elemsd=elemsd, &
-                                 globalElement=globalElement, islocal=islocal)
-
-  CALL geoobj%GetLocalElemshapeData(quad=quad, elemsd=geoelemsd, &
-                                 globalElement=globalElement, islocal=islocal)
-
-  CALL meshptr%GetNodeCoord(nodecoord=nodecoord, nrow=ii, ncol=jj, &
-                            globalElement=globalElement, islocal=islocal)
-
-  CALL obj%GetGlobalElemshapeData(elemsd=elemsd, xij=nodecoord(1:nsd, 1:jj), &
-                               globalElement=globalElement, islocal=islocal, &
-                                  geoelemsd=geoelemsd)
-
-  found = SUM(elemsd%N(:, :), dim=1)
-  want = 1.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname//" test3 elemsd%N")
-
-  found(1) = SUM(elemsd%dNdXi(:, 1, 1), dim=1)
-  want(1) = 0.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname//" test3 elemsd%dNdXi")
-
-  found(1) = SUM(elemsd%dNdXi(:, 2, 1), dim=1)
-  want(1) = 0.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname//" test3 elemsd%dNdXi")
-
-  found(1) = SUM(elemsd%dNdXt(:, 1, 1), dim=1)
-  want(1) = 0.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname//" test3 elemsd%dNdXt")
-
-  found(1) = SUM(elemsd%dNdXt(:, 2, 1), dim=1)
-  want(1) = 0.0_DFP
-  isok = found(1) .approxeq.want(1)
-  CALL OK(isok, testname//" test3 elemsd%dNdXt")
-
-END SUBROUTINE test3
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
 END PROGRAM main
-
-! total nodes = 25
-! total elements = 16
-! total faces = 40
-! total edges = 0

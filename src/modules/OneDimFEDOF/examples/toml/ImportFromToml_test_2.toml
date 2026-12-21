@@ -1,0 +1,12 @@
+[domain]
+domain = [0, 1]
+totalElements = 4
+
+[fedof]
+order = [3, 1, 2, 4]
+baseInterpolation = "Hierarchical"
+baseContinuity = "H1"
+quadOptName = "quadOpt"
+
+[fedof.quadOpt]
+quadratureType = "GaussLegendre"

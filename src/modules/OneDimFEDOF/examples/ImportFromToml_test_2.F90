@@ -1,50 +1,41 @@
 !> author: Vikas Sharma, Ph. D.
-! date:
-! summary:  Initiate fedof with H1 and Heirarchical bases, order is a vector.
+! date: 2026-12-21
+! summary: Import cells of different order from toml
+!
+! The key order of the table is an array with the order of each cell.
+! The domain has 4 cells of the orders 3, 1, 2 and 4, so there are
+! 5 vertex DOFs and 2 + 0 + 1 + 3 cell DOFs.
 
 PROGRAM main
-USE FEDOF_Class
-USE FEDomain_Class
-USE AbstractMesh_Class
-USE HDF5File_Class
-USE Display_Method
-USE GlobalData
-USE Test_Method
-USE ExceptionHandler_Class, ONLY: e, EXCEPTION_INFORMATION
-USE ReallocateUtility
-
+USE BaseType, ONLY: math => TypeMathOpt
+USE Display_Method, ONLY: ToString
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: I4B
+USE OneDimDomain_Class, ONLY: OneDimDomain_
+USE OneDimFEDOF_Class, ONLY: OneDimFEDOF_
+USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
-TYPE(FEDOF_) :: fedof
-TYPE(FEDomain_) :: dom
-CLASS(AbstractMesh_), POINTER :: meshptr => NULL()
-CHARACTER(*), PARAMETER :: filename = &
-                           "../../FEMesh/examples/meshdata/small_tri3_mesh.h5"
-TYPE(HDF5File_) :: meshfile
-LOGICAL(LGT) :: isok
-INTEGER(I4B) :: found, want, order, ii, iel
+CHARACTER(*), PARAMETER :: filename = "./toml/ImportFromToml_test_2.toml"
+INTEGER(I4B), PARAMETER :: order(4) = [3, 1, 2, 4]
+TYPE(OneDimFEDOF_) :: obj
+TYPE(OneDimDomain_), TARGET :: dom
+INTEGER(I4B) :: iel
 
-CALL e%setQuietMode(EXCEPTION_INFORMATION, .TRUE.)
-CALL meshfile%Initiate(filename, mode="READ")
-CALL meshfile%OPEN()
-CALL dom%Initiate(meshfile, '')
+CALL e%SetQuietMode(math%yes)
 
-meshptr => dom%GetMeshPointer()
+CALL dom%ImportFromToml(tomlName="domain", filename=filename)
+CALL obj%ImportFromToml(tomlName="fedof", filename=filename, mesh=dom)
 
-CALL fedof%ImportFromToml(tomlName="test1", &
-                  filename="./toml/_ImportFromToml_test_2.toml", mesh=meshptr)
+CALL OK(obj%GetCaseName() .EQ. "H1HIER", "GetCaseName")
+CALL OK(obj%GetTotalDOF() .EQ. 11, "GetTotalDOF")
+DO iel = 1, 4
+  CALL OK(obj%GetCellOrder(globalElement=iel) .EQ. order(iel), &
+          "cell "//ToString(iel)//": order")
+  CALL OK(obj%GetTotalCellDOF(globalElement=iel) .EQ. order(iel) - 1, &
+          "cell "//ToString(iel)//": cell DOFs")
+END DO
 
-! CALL fedof%DisplayCellOrder("Debug Cell order", full=.TRUE.)
-
-found = fedof%GetTotalDOF()
-want = 39
-isok = found == want
-CALL IS(found, want, "Total DOF ")
-
-! CALL Display(fedof%GetConnectivity(globalElement=13, islocal=.FALSE., opt="A"), &
-!              "connectivity of global element 13", full=.TRUE.)
-
+CALL obj%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL meshfile%DEALLOCATE()
-
 END PROGRAM main

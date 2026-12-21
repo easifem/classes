@@ -1,111 +1,63 @@
 !> author: Vikas Sharma, Ph. D.
-! date: 2025-06-10
-! summary:  This subroutine tests the SetSparsity method of the FEDOF class.
+! date: 2026-12-21
+! summary: SetSparsity for cells of different order
+!
+! The four cells have the orders 2, 1, 4 and 3. The test compares the
+! pattern of the matrix with the connectivity of the cells.
 
 PROGRAM main
-USE FEDOF_Class
-USE FEMesh_Class
-USE AbstractMesh_Class
-USE HDF5File_Class
-USE Display_Method
-USE GlobalData
-USE Test_Method
-USE ExceptionHandler_Class
-USE BaseType
-USE DOF_Method
-USE CSRMatrix_Method
-USE ApproxUtility
-
+USE BaseType, ONLY: CSRMatrix_
+USE BaseType, ONLY: math => TypeMathOpt
+USE CSRMatrix_Method, ONLY: ASSIGNMENT(=)
+USE CSRMatrix_Method, ONLY: CSRMatrixDeallocate => DEALLOCATE
+USE CSRMatrix_Method, ONLY: Initiate
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE OneDimDomain_Class, ONLY: OneDimDomain_
+USE OneDimFEDOF_Class, ONLY: OneDimFEDOF_
+USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
-CHARACTER(*), PARAMETER :: filename = &
-                     "../../FEMesh/examples/meshdata/very_small_quad4_mesh.h5"
+TYPE(OneDimFEDOF_) :: obj
+TYPE(OneDimDomain_), TARGET :: dom
 
-CHARACTER(*), PARAMETER :: baseContinuity = "H1", &
-                           baseInterpolation = "Heirarchical"
+CALL e%SetQuietMode(math%yes)
+CALL dom%Initiate(domain=[0.0_DFP, 1.0_DFP], totalElements=4)
+CALL obj%Initiate(order=[2, 1, 4, 3], mesh=dom, baseContinuity="H1", &
+                  baseInterpolation="Hierarchical", islocal=math%yes)
+CALL OK(obj%GetTotalDOF() .EQ. 11, "total DOF")
+CALL CheckPattern("orders 2, 1, 4, 3: ")
 
-INTEGER(I4B), PARAMETER :: order = 2, nsd = 2
+CALL obj%DEALLOCATE()
+CALL dom%DEALLOCATE()
 
-INTEGER(I4B) :: ii, jj
+CONTAINS
 
-TYPE(CSRMatrix_) :: mat
-TYPE(DOF_) :: dofobj
-TYPE(FEDOF_) :: obj
-TYPE(FEMesh_) :: mesh
-TYPE(HDF5File_) :: meshfile
-REAL(DFP), ALLOCATABLE :: found(:, :), want(:, :)
-LOGICAL(LGT) :: isok
-INTEGER(I4B), ALLOCATABLE :: nptrs(:)
+SUBROUTINE CheckPattern(msg)
+  CHARACTER(*), INTENT(IN) :: msg
+  TYPE(CSRMatrix_) :: mat
+  REAL(DFP), ALLOCATABLE :: found(:, :), want(:, :)
+  INTEGER(I4B), ALLOCATABLE :: con(:)
+  INTEGER(I4B) :: tdof, iel
 
-CALL meshfile%Initiate(filename, mode="READ")
-CALL meshfile%OPEN()
+  tdof = obj%GetTotalDOF()
+  CALL Initiate(mat, ncol=tdof, nrow=tdof)
+  CALL obj%SetSparsity(mat=mat)
 
-CALL mesh%Initiate(meshfile, dim=nsd)
+  ! Two DOFs are coupled when they share a cell
+  ALLOCATE (want(tdof, tdof))
+  want = 0.0_DFP
+  DO iel = 1, dom%GetTotalElements()
+    con = obj%GetConnectivity(globalElement=iel, opt="All", &
+                              islocal=math%yes)
+    want(con, con) = 1.0_DFP
+  END DO
 
-CALL mesh%DisplayMeshInfo("mesh info:")
-
-CALL obj%Initiate(baseContinuity=baseContinuity, &
-                  baseInterpolation=baseInterpolation, &
-                  order=order, mesh=mesh)
-
-CALL Initiate(obj=dofobj, tNodes=[obj%GetTotalDOF()], &
-              names=['K'], spaceCompo=[1], timeCompo=[1], &
-              storageFMT=NODES_FMT)
-
-CALL Initiate(mat, ncol=SIZE(dofobj), nrow=SIZE(dofobj), &
-              idof=dofobj, jdof=dofobj)
-
-CALL obj%SetSparsity(mat=mat)
-
-mat = 1.0_DFP
-
-found = mat
-
-want = found
-want = 0.0_DFP
-
-want(1, [1, 5, 7, 9, 10, 11, 12, 13, 22]) = 1.0_DFP
-ii = 1
-DO jj = 1, SIZE(want, 2)
-  isok = found(ii, jj) .EQ. want(ii, jj)
-  IF (.NOT. isok) THEN
-    CALL Display([ii, jj], "ii, jj: ")
-    EXIT
-  END IF
-END DO
-
-CALL OK(isok, "CSRMatrix_Method: SetSparsity")
-
-want(5, [5, 1, 2, 7, 8, 9, 10, 11, 12, 13, 22, 17, 18, 19, 24]) = 1.0_DFP
-ii = 5
-DO jj = 1, SIZE(want, 2)
-  isok = found(ii, jj) .EQ. want(ii, jj)
-  IF (.NOT. isok) THEN
-    CALL Display([ii, jj], "ii, jj: ")
-    EXIT
-  END IF
-END DO
-CALL OK(isok, "CSRMatrix_Method: SetSparsity")
-
-want(11, [11, 1, 2, 5, 7, 8, 9, 10, 12, 13, 22, 17, 18, 19, 24]) = 1.0_DFP
-ii = 11
-DO jj = 1, SIZE(want, 2)
-  isok = found(ii, jj) .EQ. want(ii, jj)
-  IF (.NOT. isok) THEN
-    CALL Display([ii, jj], "ii, jj: ")
-    EXIT
-  END IF
-END DO
-CALL OK(isok, "CSRMatrix_Method: SetSparsity")
-
-! CALL Display(INT(found), "sparse matrix:", full=.TRUE.)
-! DO ii = 1, mesh%GetTotalElements()
-!   nptrs = obj%GetConnectivity(globalElement=ii, islocal=.TRUE., opt="A")
-!   CALL Display(nptrs, "connectivity for iel ("//tostring(ii)//"): ", orient="ROW", full=.TRUE.)
-! END DO
-
-!CALL mesh%Display("domain:")
-CALL mesh%DEALLOCATE()
-CALL meshfile%DEALLOCATE()
-
+  mat = 1.0_DFP
+  found = mat
+  CALL OK(ALL(SHAPE(found) .EQ. SHAPE(want)), msg//"size of the matrix")
+  CALL OK(ALL(ABS(found - want) .LT. 1.0E-12_DFP), msg//"pattern")
+  CALL CSRMatrixDeallocate(mat)
+END SUBROUTINE CheckPattern
 END PROGRAM main

@@ -2,9 +2,9 @@
 ! date: 2026-12-13
 ! summary: Copy (assignment) of OneDimFEDOF
 !
-! Copy copies only the scalar sizes and the cell orders.
-! It does not copy the mesh and fe pointers, so this test checks only
-! IsInitiated and GetTotalDOF of the copy.
+! The copy has all data of the source and its own finite element. Both
+! objects point to the same mesh. Deallocating the copy leaves the source
+! as it was.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -41,6 +41,11 @@ BLOCK
   CALL OK(obj2%GetTotalDOF() .EQ. 13, "Copy: total dof is 13")
   CALL OK(obj2%GetTotalDOF() .EQ. obj%GetTotalDOF(), &
           "Copy: same total dof as source")
+  CALL OK(obj2%GetCaseName() .EQ. "H1LAGR", "Copy: case name")
+  CALL OK(obj2%GetCellOrder(globalElement=4) .EQ. 3, "Copy: cell order")
+  CALL OK(ALL(obj2%GetConnectivity(globalElement=2, opt="A") &
+              .EQ. obj%GetConnectivity(globalElement=2, opt="A")), &
+          "Copy: connectivity")
 END BLOCK
 
 ! Test 2: Copy by assignment
@@ -49,6 +54,14 @@ BLOCK
   obj3 = obj
   CALL OK(obj3%IsInitiated(), "assignment: initiated")
   CALL OK(obj3%GetTotalDOF() .EQ. 13, "assignment: total dof is 13")
+  obj3 = obj3
+  CALL OK(obj3%GetTotalDOF() .EQ. 13, "assignment: obj = obj")
+
+  ! the copy has its own finite element
+  CALL obj3%SetFE(globalElement=1)
+  CALL obj3%DEALLOCATE()
+  CALL OK(obj%GetMaxTotalQuadraturePoints() .EQ. 4, &
+          "assignment: source is independent")
 END BLOCK
 
 ! Test 3: Copy of an empty object gives an empty object
