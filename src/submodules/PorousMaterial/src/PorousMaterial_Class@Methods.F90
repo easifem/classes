@@ -15,19 +15,19 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(PorousMaterial_Class) Methods
-USE Display_Method, ONLY: ToString
-USE Display_Method, ONLY: Display
-USE MaterialFactory, ONLY: PoroMechanicsModelFactory
-USE MaterialFactory, ONLY: PorousMaterialFactory
-USE CapillaryFactory, ONLY: CapillaryModelFactory
-USE AbstractMaterial_Class, ONLY: AbstractMaterialInitiate
 USE AbstractMaterial_Class, ONLY: AbstractMaterialDeallocate
 USE AbstractMaterial_Class, ONLY: AbstractMaterialDisplay
+USE AbstractMaterial_Class, ONLY: AbstractMaterialInitiate
 USE BaseType, ONLY: math => TypeMathOpt
+USE CapillaryFactory, ONLY: CapillaryModelFactory
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
+USE MaterialFactory, ONLY: PoroMechanicsModelFactory
+USE MaterialFactory, ONLY: PorousMaterialFactory
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "PorousMaterial_Class@Methods.F90"
+CHARACTER(*), PARAMETER :: modName = "PorousMaterial_Class"
 #endif
 
 CONTAINS
@@ -312,19 +312,17 @@ END PROCEDURE obj_AddPorousMaterial
 MODULE PROCEDURE obj_GetPorousMaterialPointer
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetPorousMaterialPointer()"
-#endif
-
 LOGICAL(LGT) :: isok
 INTEGER(I4B) :: tsize
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-tsize = SIZE(obj)
-
 #ifdef DEBUG_VER
+tsize = SIZE(obj)
 isok = materialNo .LE. tsize
 CALL AssertError1(isok, myName, &
                   'materialNo = '//Tostring(materialNo)// &
