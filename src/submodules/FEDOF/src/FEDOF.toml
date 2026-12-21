@@ -57,6 +57,8 @@ quadratureType = "GaussLegendre"
 # in x, y, and z directions
 
 order = 2
+# order has no effect here: FEDOF sets the quadrature order of a cell to
+# cell order * scaleForQuadOrder
 # order is optional, it can be a vector of size 3
 # when order is a vector, then it represents the order of accuracy in x, y, and z directions
 

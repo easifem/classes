@@ -4,7 +4,7 @@
 !
 ! Display writes the data of the FEDOF (sizes, orders, domain and mesh
 ! information, finite elements). DisplayCellOrder writes the order of each
-! cell.
+! cell. It writes the message first; the test reads it back from a file.
 !
 ! The mesh very_small_quad4_mesh.h5 is the unit square with four
 ! Quadrangle4 elements (13 to 16) and nine nodes:
@@ -32,6 +32,8 @@ PROGRAM main
   TYPE(FEDOF_) :: obj
   TYPE(FEDomain_) :: dom
   TYPE(HDF5File_) :: meshfile
+  INTEGER(I4B) :: unitno
+  CHARACTER(64) :: line
 
   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
 
@@ -44,6 +46,13 @@ PROGRAM main
   CALL obj%Display("FEDOF:")
   CALL obj%DisplayCellOrder("cell order:", full=math%yes)
   CALL OK(obj%IsInitiated(), "Display")
+
+  OPEN (NEWUNIT=unitno, STATUS="scratch", ACTION="readwrite")
+  CALL obj%DisplayCellOrder("cell order:", unitno=unitno, full=math%yes)
+  REWIND (unitno)
+  READ (unitno, "(A)") line
+  CLOSE (unitno)
+  CALL OK(INDEX(line, "cell order:") .GT. 0, "DisplayCellOrder: msg first")
 
   CALL obj%DEALLOCATE()
   CALL dom%DEALLOCATE()
