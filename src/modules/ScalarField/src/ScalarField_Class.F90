@@ -402,15 +402,15 @@ END INTERFACE ScalarFieldDeallocate
 ! Makes sure that `obj` has at least `newsize` entries.
 !
 ! - If `obj` is not allocated, it allocates `obj` with size `newsize`.
-! - If `SIZE(obj)` is less than `newsize`, it calls
-!   `ScalarFieldDeallocate`. Then it allocates `obj` with size
-!   `newsize`.
+! - If `SIZE(obj)` is less than `newsize`, `obj` grows to `newsize`
+!   entries. The old pointers are kept and the new ones are null.
 ! - Otherwise it does not change `obj`.
 !
-! @warning
-! When `obj` is too small, `ScalarFieldDeallocate` also deallocates
-! the fields it points to.
-! @endwarning
+! The routine never changes the fields of the pointers.
+!
+! Changes:
+!   - 2026-12-20: Keep the pointers when `obj` grows. Before, the
+!     routine deallocated their fields (easifem/classes#1523).
 !
 ! Examples
 !

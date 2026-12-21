@@ -423,14 +423,15 @@ END INTERFACE VectorFieldDeallocate
 !
 ! 1. If `obj` is not allocated, the routine allocates it with size
 !    `newsize`.
-! 2. If the size of `obj` is less than `newsize`, the routine
-!    deallocates `obj` and allocates it again with size `newsize`.
-! 3. Otherwise the routine leaves `obj` unchanged.
+! 2. If `obj` has fewer than `newsize` entries, it grows to `newsize`
+!    entries. The old pointers are kept and the new ones are null.
+! 3. Otherwise `obj` is not changed.
 !
-! @note
-! In step 2, the routine also deallocates the fields that the old
-! pointers refer to. The routine discards their values.
-! @endnote
+! The routine never changes the fields of the pointers.
+!
+! Changes:
+!   - 2026-12-20: Keep the pointers when `obj` grows. Before, the
+!     routine deallocated their fields (easifem/classes#1523).
 !
 ! Examples
 !

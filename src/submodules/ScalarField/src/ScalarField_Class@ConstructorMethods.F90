@@ -124,17 +124,18 @@ MODULE PROCEDURE obj_ScalarFieldSafeAllocate1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ScalarFieldSafeAllocate1()"
 #endif
-LOGICAL(LGT) :: isalloc
-INTEGER(I4B) :: tsize
+
+TYPE(ScalarFieldPointer_), ALLOCATABLE :: temp(:)
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: ii, tsize
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-isalloc = ALLOCATED(obj)
-
-IF (.NOT. isalloc) THEN
+isok = ALLOCATED(obj)
+IF (.NOT. isok) THEN
   ALLOCATE (obj(newsize))
 
 #ifdef DEBUG_VER
@@ -146,10 +147,14 @@ IF (.NOT. isalloc) THEN
 END IF
 
 tsize = SIZE(obj)
-
-IF (tsize .LT. newsize) THEN
-  CALL ScalarFieldDeallocate(obj)
-  ALLOCATE (obj(newsize))
+isok = tsize .LT. newsize
+IF (isok) THEN
+  ! grow the vector and keep its pointers; the fields are not changed
+  ALLOCATE (temp(newsize))
+  DO ii = 1, tsize
+    temp(ii)%ptr => obj(ii)%ptr
+  END DO
+  CALL MOVE_ALLOC(FROM=temp, TO=obj)
 END IF
 
 #ifdef DEBUG_VER
