@@ -2,9 +2,9 @@
 ! date: 2026-12-13
 ! summary: Read scalars with HDF5ReadScalar
 !
-! HDF5ReadScalar reads group/fieldname into an integer, a real or a
-! String. If the dataset is missing and check is false, the value is not
-! changed.
+! HDF5ReadScalar reads group/fieldname into an integer, a real, a
+! logical or a String. If the dataset is missing and check is false, the
+! value is not changed.
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt
@@ -13,6 +13,7 @@ PROGRAM main
   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
   USE GlobalData, ONLY: DFP
   USE GlobalData, ONLY: I4B
+  USE GlobalData, ONLY: LGT
   USE HDF5File_Class, ONLY: HDF5File_
   USE HDF5FileUtility, ONLY: HDF5ReadScalar
   USE String_Class, ONLY: String
@@ -32,6 +33,7 @@ PROGRAM main
   CALL obj%WRITE(dsetname="/mesh/nsd", vals=3_I4B)
   CALL obj%WRITE(dsetname="/mesh/tol", vals=0.25_DFP)
   CALL obj%WRITE(dsetname="/mesh/name", vals=String("unitSquare"))
+  CALL obj%WRITE(dsetname="/mesh/isok", vals=math%yes)
   CALL obj%DEALLOCATE()
 
   CALL obj%Initiate(filename=filename, mode="READ")
@@ -70,6 +72,15 @@ PROGRAM main
     CALL HDF5ReadScalar(hdf5=obj, VALUE=ival, group="/mesh", &
                         fieldname="missing", check=math%no)
     CALL OK(ival .EQ. 7, "HDF5ReadScalar: missing dataset")
+  END BLOCK
+
+  ! Test 5: logical scalar
+  BLOCK
+    LOGICAL(LGT) :: isok
+    isok = .FALSE.
+    CALL HDF5ReadScalar(hdf5=obj, VALUE=isok, group="/mesh", &
+                        fieldname="isok", check=math%yes)
+    CALL OK(isok, "HDF5ReadScalar: logical")
   END BLOCK
 
   CALL obj%DEALLOCATE()

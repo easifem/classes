@@ -2,7 +2,7 @@
 ! date: 2026-12-15
 ! summary: Read a scalar of an unsupported type with HDF5ReadScalar
 !
-! HDF5ReadScalar does not read a LOGICAL value. In DEBUG mode, it raises an
+! HDF5ReadScalar does not read a COMPLEX value. In DEBUG mode, it raises an
 ! error and leaves the value unchanged.
 
 PROGRAM main
@@ -11,8 +11,8 @@ PROGRAM main
   USE ExceptionHandler_Class, ONLY: EXCEPTION_DEBUG
   USE ExceptionHandler_Class, ONLY: EXCEPTION_ERROR
   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
+  USE GlobalData, ONLY: DFP
   USE GlobalData, ONLY: I4B
-  USE GlobalData, ONLY: LGT
   USE HDF5File_Class, ONLY: HDF5File_
   USE HDF5FileUtility, ONLY: HDF5ReadScalar
   USE Test_Method, ONLY: OK
@@ -27,25 +27,26 @@ PROGRAM main
 
   CALL obj%Initiate(filename=filename, mode="NEW")
   CALL obj%OPEN()
-  CALL obj%WRITE(dsetname="/mesh/isInit", vals=math%yes)
+  CALL obj%WRITE(dsetname="/mesh/xij", vals=2.0_DFP)
   CALL obj%WRITE(dsetname="/mesh/nsd", vals=3_I4B)
   CALL obj%DEALLOCATE()
 
   CALL obj%Initiate(filename=filename, mode="READ")
   CALL obj%OPEN()
 
-  ! Test 1: a LOGICAL value raises an error and is not changed
+  ! Test 1: a COMPLEX value raises an error and is not changed
   BLOCK
-    LOGICAL(LGT) :: lval
+    COMPLEX(DFP) :: cval
     INTEGER(I4B) :: nerr
-    lval = math%no
+    cval = (1.0_DFP, 1.0_DFP)
     CALL e%SetStopOnError(math%no)
     nerr = e%GetCounter(EXCEPTION_ERROR)
-    CALL HDF5ReadScalar(hdf5=obj, VALUE=lval, group="/mesh", &
-                        fieldname="isInit", check=math%yes)
+    CALL HDF5ReadScalar(hdf5=obj, VALUE=cval, group="/mesh", &
+                        fieldname="xij", check=math%yes)
     CALL OK(e%GetCounter(EXCEPTION_ERROR) .GT. nerr, &
-            "HDF5ReadScalar: error for a logical value")
-    CALL OK(.NOT. lval, "HDF5ReadScalar: logical value unchanged")
+            "HDF5ReadScalar: error for a complex value")
+    CALL OK(cval .EQ. (1.0_DFP, 1.0_DFP), &
+            "HDF5ReadScalar: complex value unchanged")
     CALL e%SetStopOnError(math%yes)
   END BLOCK
 
