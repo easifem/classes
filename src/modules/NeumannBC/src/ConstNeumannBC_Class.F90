@@ -57,7 +57,7 @@ TYPE, EXTENDS(NeumannBC_) :: ConstNeumannBC_
 CONTAINS
   FINAL  :: obj_Final
   !! Finalizer, calls `Deallocate`
-  PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml1 => &
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => &
     obj_ImportConstBCFromToml
   !! Initiate ConstNeumannBC from toml table (overriding)
 END TYPE ConstNeumannBC_

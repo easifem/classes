@@ -15,11 +15,15 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractBC_Class) GetMethods
+USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractBC_Class@GetMethods"
+#endif
 
 CONTAINS
 
@@ -174,8 +178,9 @@ LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: ii, localFaceNumber, localEdgeNumber, localCellNumber, &
-                mysize, cellOrder(1)
+                mysize, cellOrder(1), vertex(4), edge(4), tVertices, tEdges
 LOGICAL(LGT) :: isBroken
+CLASS(AbstractMesh_), POINTER :: mesh
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -192,17 +197,35 @@ ans = 0
 
 CALL obj%SetElemToLocalBoundary()
 
-! In a broken space the mesh vertices and faces own no DOF. A boundary
-! face has order + 1 DOFs of its cell (no DOF if order is zero).
+! In a broken space the mesh vertices, edges and faces own no DOF. A
+! boundary face has all DOFs of a line, a triangle or a quadrangle of the
+! order of its cell (no DOF if order is zero).
 isBroken = fedof%GetIsBrokenSpace()
 IF (isBroken) THEN
-  DO ii = 1, obj%tElemToFace
+  mesh => fedof%GetMeshPointer()
+
+  face_loop: DO ii = 1, obj%tElemToFace
     CALL obj%GetElemToFace(indx=ii, localCellNumber=localCellNumber, &
                            localFaceNumber=localFaceNumber)
     CALL fedof%GetCellOrder(ans=cellOrder, tsize=mysize, islocal=math%yes, &
                             globalElement=localCellNumber)
-    IF (cellOrder(1) .GT. 0) ans = ans + cellOrder(1) + 1
-  END DO
+    IF (cellOrder(1) .LT. 1) CYCLE face_loop
+
+    CALL GetFaceTopology(mesh=mesh, localCellNumber=localCellNumber, &
+                         localFaceNumber=localFaceNumber, vertex=vertex, &
+                         tVertices=tVertices, edge=edge, tEdges=tEdges)
+
+    SELECT CASE (tVertices)
+    CASE (3)
+      ans = ans + (cellOrder(1) + 1) * (cellOrder(1) + 2) / 2
+    CASE (4)
+      ans = ans + (cellOrder(1) + 1)**2
+    CASE DEFAULT
+      ans = ans + cellOrder(1) + 1
+    END SELECT
+  END DO face_loop
+
+  NULLIFY (mesh)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &

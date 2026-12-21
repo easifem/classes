@@ -21,6 +21,10 @@ USE Display_Method, ONLY: Display
 USE FieldOpt_Class, ONLY: TypeFieldOpt
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractBC_Class@IOMethods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -46,7 +50,13 @@ CALL Display(msg, unitNo=unitNo)
 
 CALL Display(obj%isInit, "isInit: ", unitNo=unitNo)
 
-IF (.NOT. obj%isInit) RETURN
+IF (.NOT. obj%isInit) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 CALL Display("name: "//obj%name%chars(), unitNo=unitNo)
 CALL Display(obj%idof, "idof: ", unitNo=unitNo)
@@ -54,6 +64,8 @@ strval = TypeFieldOpt%ToString(obj%nodalValueType)
 CALL Display("nodalValueType : "//strval%chars(), unitNo=unitNo)
 CALL Display(obj%isUserFunction, "isUserFunction : ", unitNo=unitNo)
 CALL Display(obj%isUseExternal, "isUseExternal: ", unitNo=unitNo)
+CALL Display(obj%isNormal, "isNormal: ", unitNo=unitNo)
+CALL Display(obj%isTangent, "isTangent: ", unitNo=unitNo)
 CALL obj%boundary%Display(msg="Boundary: ", unitNo=unitNo)
 
 IF (obj%isUserFunction) THEN
@@ -79,6 +91,9 @@ IF (.NOT. obj%isUserFunction) THEN
     CASE (fevaropt%spaceTime)
       real2 = obj%nodalValue(:, :)
       CALL Display(real2, "nodalValue : ", unitNo=unitNo)
+
+    CASE DEFAULT
+      CALL Display("nodalValue : unknown nodalValueType", unitNo=unitNo)
     END SELECT
   END IF
 END IF
@@ -93,9 +108,5 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 END PROCEDURE obj_Display
-
-!----------------------------------------------------------------------------
-!                                                               Include Error
-!----------------------------------------------------------------------------
 
 END SUBMODULE IOMethods

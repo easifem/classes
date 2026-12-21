@@ -17,12 +17,16 @@
 
 SUBMODULE(AbstractBC_Class) HDFMethods
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
-USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 USE FieldOpt_Class, ONLY: TypeFieldOpt
 USE ReallocateUtility, ONLY: Reallocate
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractBC_Class@HDFMethods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -32,9 +36,9 @@ CONTAINS
 MODULE PROCEDURE obj_Import
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Import()"
-LOGICAL(LGT) :: isok
 #endif
 
+LOGICAL(LGT) :: isok
 TYPE(String) :: dsetname, strval
 REAL(DFP) :: real0
 REAL(DFP), ALLOCATABLE :: real1(:), real2(:, :)
@@ -134,6 +138,15 @@ CALL AssertError1(isok, myName, &
 
 CALL obj%boundary%IMPORT(hdf5=hdf5, group=dsetname%chars())
 
+! Files written before 2026-12-21 do not have isNormal and isTangent
+dsetname = TRIM(group)//"/isNormal"
+isok = hdf5%PathExists(dsetname%chars())
+IF (isok) CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%isNormal)
+
+dsetname = TRIM(group)//"/isTangent"
+isok = hdf5%PathExists(dsetname%chars())
+IF (isok) CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%isTangent)
+
 IF (.NOT. obj%isUserFunction) THEN
   dsetname = TRIM(group)//"/nodalValue"
 
@@ -159,13 +172,17 @@ IF (.NOT. obj%isUserFunction) THEN
     CALL hdf5%READ(dsetname=dsetname%chars(), vals=real2)
     obj%nodalValue = real2
 
-#ifdef DEBUG_VER
   CASE DEFAULT
-    CALL AssertError1(.FALSE., myName, &
-                      'No case found for nodalValueType = '//ToString(obj%nodalValueType))
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      'No case found for nodalValueType = '// &
+                      ToString(obj%nodalValueType))
 #endif
 
   END SELECT
+
+  obj%nrow = SIZE(obj%nodalValue, 1)
+  obj%ncol = SIZE(obj%nodalValue, 2)
 END IF
 
 dsetname = ''
@@ -239,11 +256,19 @@ IF (isok) CALL obj%func%Export(hdf5=hdf5, group=dsetname%chars())
 dsetname = TRIM(group)//"/isUseExternal"
 CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%isUseExternal)
 
+! write isNormal
+dsetname = TRIM(group)//"/isNormal"
+CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%isNormal)
+
+! write isTangent
+dsetname = TRIM(group)//"/isTangent"
+CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%isTangent)
+
 ! write boundary
 dsetname = TRIM(group)//"/boundary"
 CALL obj%boundary%Export(hdf5=hdf5, group=dsetname%chars())
 
-! Read nodalValue
+! write nodalValue
 IF (.NOT. obj%isUserFunction) THEN
 
   dsetname = TRIM(group)//"/nodalValue"
@@ -251,7 +276,8 @@ IF (.NOT. obj%isUserFunction) THEN
 #ifdef DEBUG_VER
   isok = ALLOCATED(obj%nodalValue)
   CALL AssertError1(isok, myName, &
-                    'nodalValue is not allocated, it seems nodalValue is not set')
+                    'nodalValue is not allocated, it seems '// &
+                    'nodalValue is not set')
 #endif
 
   SELECT CASE (obj%nodalValueType)
@@ -268,10 +294,11 @@ IF (.NOT. obj%isUserFunction) THEN
     real2 = obj%nodalValue
     CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=real2)
 
-#ifdef DEBUG_VER
   CASE DEFAULT
-    CALL AssertError1(.FALSE., myName, &
-                      'No case found for nodalValueType = '//ToString(obj%nodalValueType))
+#ifdef DEBUG_VER
+    CALL AssertError1(math%no, myName, &
+                      'No case found for nodalValueType = '// &
+                      ToString(obj%nodalValueType))
 #endif
 
   END SELECT

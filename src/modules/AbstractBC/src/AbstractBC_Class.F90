@@ -39,11 +39,10 @@
 MODULE AbstractBC_Class
 USE AbstractDomain_Class, ONLY: AbstractDomain_
 USE AbstractMesh_Class, ONLY: AbstractMesh_
-USE BaseType, ONLY: TypeFEVariableOpt
-USE BaseType, ONLY: FEVariable_
-USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: ElemShapeData_
 USE BaseType, ONLY: math => TypeMathOpt
+USE BaseType, ONLY: QuadraturePoint_
+USE BaseType, ONLY: TypeFEVariableOpt
 USE ExceptionHandler_Class, ONLY: e
 USE FEDOF_Class, ONLY: FEDOF_
 USE GlobalData, ONLY: DFP
@@ -59,10 +58,6 @@ USE UserFunction_Class, ONLY: UserFunction_
 IMPLICIT NONE
 
 PRIVATE
-
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "AbstractBC_Class"
-#endif
 
 PUBLIC :: AbstractBC_
 PUBLIC :: AbstractBCPointer_
@@ -127,7 +122,8 @@ TYPE(BCOpt_), PARAMETER :: TypeBCOpt = BCOpt_()
 ! - `boundary` selects the part of the mesh where the condition applies.
 ! - `idof` is the degree of freedom number of the condition.
 ! - `nodalValueType` tells how the values depend on space and time.
-! - `nodalValue` stores the values, or `func` gives them.
+! - `nodalValue` stores the values, or `func` gives them. The object owns
+!   the user function `func` and frees it.
 ! - `elemToFace` and `elemToEdge` hold the cells and local faces or
 !   edges of the boundary.
 !
@@ -173,9 +169,6 @@ TYPE, ABSTRACT :: AbstractBC_
   !! Number of columns in `elemToFace`
   INTEGER(I4B) :: tElemToEdge = 0
   !! Number of columns in `elemToEdge`
-  INTEGER(I4B), ALLOCATABLE :: nodenum(:)
-  !! Node numbers of the boundary.
-  !! The type does not use this component yet.
   INTEGER(I4B), ALLOCATABLE :: elemToFace(:, :)
   !! Cells and local faces of the boundary, size 2 by `tElemToFace`.
   !! Each column holds `localCellNum` and `localFaceNum`.
@@ -195,7 +188,8 @@ TYPE, ABSTRACT :: AbstractBC_
   !! The method uses them when `isUserFunction` and `isUseExternal`
   !! are both false.
   CLASS(UserFunction_), POINTER :: func => NULL()
-  !! User function that gives the values
+  !! User function that gives the values.
+  !! `obj` owns it: `Deallocate` frees it.
   TYPE(MeshSelection_) :: boundary
   !! Part of the mesh where the condition applies
   CLASS(AbstractDomain_), POINTER :: dom => NULL()
@@ -219,8 +213,10 @@ CONTAINS
   !! Display the content of the boundary condition
 
   ! @TomlMethods
-  PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
-  !! Initiate from a toml table
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+  !! Initiate from a toml table.
+  !! It is public, because child classes in other modules override it.
+  !! Call the generic `ImportFromToml` instead.
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: ImportFromToml2 => &
     obj_ImportFromToml2
   !! Initiate from a toml file
@@ -305,8 +301,8 @@ CONTAINS
   !! Get the node numbers on the boundary
 
   ! @NBCMethods
-  PROCEDURE, PUBLIC, PASS(obj) :: GetNBCValue => obj_GetNBCValue
-  !! Get the Neumann boundary condition value at given nodes
+  PROCEDURE, PUBLIC, PASS(obj) :: GetFacetData => obj_GetFacetData
+  !! Get the connectivity and the shape data of one boundary face
 END TYPE AbstractBC_
 
 !----------------------------------------------------------------------------
@@ -341,9 +337,12 @@ END TYPE AbstractBCPointer_
 ! This routine does not set the nodal values.
 ! Use the `Set` methods for that.
 !
+! A normal or tangential condition acts on no single component. If
+! `isNormal` or `isTangent` is true, the default of `idof` is 0.
+!
 ! @note
 ! The debug build raises an error if `isNormal` or `isTangent` is true
-! and `idof` is not 0.
+! and the given `idof` is not 0.
 ! @endnote
 !
 ! @note
@@ -352,9 +351,15 @@ END TYPE AbstractBCPointer_
 ! `nodalValueType` is not constant.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-21: `idof` is 0 by default for a normal or tangential
+!     condition.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractBC/examples/Initiate_test_1.F90)
+! - [test 2](|classes|AbstractBC/examples/Initiate_test_2.F90)
+!   normal and tangential conditions
 !
 ! See also: [[AbstractBC_:Deallocate]]
 
@@ -373,7 +378,7 @@ INTERFACE AbstractBCInitiate
     !! default is "AbstractBC"
     INTEGER(I4B), INTENT(IN), OPTIONAL:: idof
     !! Degree of freedom number
-    !! default is 1
+    !! default is 1, or 0 if `isNormal` or `isTangent` is true
     INTEGER(I4B), INTENT(IN), OPTIONAL:: nodalValueType
     !! Type of the nodal value: constant, space, time or space-time
     !! default is constant
@@ -401,8 +406,9 @@ END INTERFACE AbstractBCInitiate
 ! summary: Deallocate data stored in AbstractBC.
 !
 ! Resets `obj` to its uninitiated state.
-! It frees the nodal values, the node numbers and the element data.
-! It deallocates the boundary selection and the user function.
+! It frees the nodal values and the element data.
+! It deallocates the boundary selection.
+! It frees the user function, also one given to `SetUserFunction` or `Set`.
 ! It nullifies the pointer to the domain.
 ! It sets all flags to false, `idof` to 0 and `nodalValueType` to -1.
 !
@@ -434,18 +440,23 @@ END INTERFACE AbstractBCDeallocate
 ! It also needs `userFunction` when `isUserFunction` is true.
 ! Otherwise it needs `nodalValue`.
 !
-! @note
-! The file does not store `isNormal` and `isTangent`.
-! After import, both keep their default value, false.
-! @endnote
+! It reads `isNormal` and `isTangent` if the file has them. Files written
+! before 2026-12-21 do not have them. Then both are false.
 !
 ! The file must be open with read permission.
 ! The debug build checks this and checks that each dataset exists.
+!
+! Changes:
+!   - 2026-12-21: Read `isNormal` and `isTangent`. Set the number of rows
+!     and columns of the nodal values, so that `Get` gives the imported
+!     space and space-time values.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractBC/examples/Export_test_1.F90)
 !   exports an object and imports it back
+! - [test 2](|classes|AbstractBC/examples/Export_test_2.F90)
+!   space and space-time values, normal and tangential conditions
 !
 ! See also: [[AbstractBC_:Export]]
 
@@ -472,20 +483,21 @@ END INTERFACE
 !
 ! Writes the boundary condition into the group `group` of an HDF5 file.
 ! It writes `name`, `idof`, `nodalValueType`, `isUserFunction`,
-! `isUseExternal` and `boundary`.
+! `isUseExternal`, `isNormal`, `isTangent` and `boundary`.
 ! It writes `userFunction` when `obj` has a user function.
 ! When `isUserFunction` is false, it also writes `nodalValue`.
-!
-! @note
-! It does not write `isNormal` and `isTangent`.
-! @endnote
 !
 ! The file must be open with write permission.
 ! The debug build checks this, and that `Initiate` ran on `obj`.
 !
+! Changes:
+!   - 2026-12-21: Write `isNormal` and `isTangent`.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractBC/examples/Export_test_1.F90)
+! - [test 2](|classes|AbstractBC/examples/Export_test_2.F90)
+!   space and space-time values, normal and tangential conditions
 !
 ! See also: [[AbstractBC_:Import]]
 
@@ -511,6 +523,8 @@ END INTERFACE
 ! Initiates `obj` from the toml table `table`.
 ! It first deallocates the old data of `obj`.
 ! A missing key takes the default of `TypeBCOpt`.
+! A missing `idof` is 0 if `isNormal` or `isTangent` is true. The debug
+! build raises an error if `idof` is then another number.
 !
 ! The table must hold a `boundary` table.
 ! It must hold a `function` table when `isUserFunction` is true.
@@ -529,6 +543,7 @@ END INTERFACE
 ! # For x component idof is 1
 ! # For y component idof is 2
 ! # For z component idof is 3
+! # Use 0, or leave it out, when isNormal or isTangent is true
 ! nodalValueType = "Constant" # Time, SpaceTime, Space
 ! # Other option: Constant, Time, Space,  SpaceTime
 ! # nodalValuetype denotes the type of boundary condition
@@ -654,9 +669,15 @@ END INTERFACE
 ! volume = [1, 2, 3]
 ! ```
 !
+! Changes:
+!   - 2026-12-21: The default of `idof` is 0 for a normal or tangential
+!     condition.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractBC/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|AbstractBC/examples/ImportFromToml_test_2.F90)
+!   normal and tangential conditions
 !
 ! See also: [[AbstractBC_:ImportConstBCFromToml]]
 
@@ -684,9 +705,14 @@ END INTERFACE AbstractBCImportFromToml
 ! The table has the same keys as in [[AbstractBC_:ImportFromToml1]].
 ! The debug build raises an error if the table is missing.
 !
+! Changes:
+!   - 2026-12-21: `printToml` works.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractBC/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|AbstractBC/examples/ImportFromToml_test_2.F90)
+!   with `printToml`
 !
 ! See also: [[AbstractBC_:ImportFromToml1]]
 
@@ -704,7 +730,7 @@ INTERFACE AbstractBCImportFromToml
     CHARACTER(*), INTENT(IN), OPTIONAL:: filename
     !! Name of the toml file, an alternative to `afile`
     LOGICAL(LGT), INTENT(IN), OPTIONAL:: printToml
-    !! Not used by this routine
+    !! Set true to print the table `tomlName`, default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE AbstractBCImportFromToml
 
@@ -794,7 +820,7 @@ END INTERFACE
 ! Prints `msg` and then the content of `obj`.
 ! If `Initiate` has not run on `obj`, it prints `isInit` and nothing else.
 ! Otherwise it prints `name`, `idof`, `nodalValueType`, `isUserFunction`,
-! `isUseExternal` and the boundary selection.
+! `isUseExternal`, `isNormal`, `isTangent` and the boundary selection.
 ! It then prints the user function, or the nodal values if `obj` holds them.
 !
 ! Examples
@@ -1113,15 +1139,11 @@ END INTERFACE
 ! Otherwise, the method reads the values stored in `obj`. These can be
 ! constant, space, time or space-time values.
 !
-! In a broken space the mesh vertices and faces own no DOF. The method then
-! uses the DOFs of the boundary cells that are on the boundary faces. A
-! vertex shared by two boundary faces appears once for each face. A cell
-! of order zero has no DOF on its faces.
-!
-! In a broken space the following limits apply:
-!
-! - the mesh should be two dimensional,
-! - the boundary selection must use the mesh id of its faces.
+! In a broken space the mesh vertices, edges and faces own no DOF. The
+! method then uses the DOFs of the boundary cells that are on the boundary
+! faces. A vertex or an edge shared by two boundary faces appears once for
+! each face. A cell of order zero has no DOF on its faces. The boundary
+! selection must use the mesh id of its faces.
 !
 ! In a 3D mesh the DOFs inside the edges of the boundary faces are also
 ! returned. The values come from a projection in three steps: the
@@ -1141,12 +1163,15 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-11: Support broken spaces.
 !   - 2026-12-17: Return the edge DOFs and values of 3D boundary faces.
+!   - 2026-12-21: Support broken spaces on 3D meshes.
 !
 ! Examples
 !
 ! - [test 1](|classes|DirichletBC/examples/Get_test_1.F90)
 ! - [test 3](|classes|DirichletBC/examples/Get_test_3.F90)
 !   tetrahedron mesh, orders 1 to 3
+! - [test 7](|classes|DirichletBC/examples/Get_test_7.F90)
+!   broken spaces on hexahedron and tetrahedron meshes
 !
 ! See also: [[AbstractBC_:GetTotalNodeNum]]
 
@@ -1197,18 +1222,15 @@ END INTERFACE
 !
 ! Otherwise, the method reads the values stored in `obj`.
 !
-! The values of the edge DOFs of a 3D mesh are not implemented yet.
-! Debug builds raise an error if the boundary has edges.
+! The values of the DOFs inside the edges of a 3D mesh are not implemented
+! yet. Debug builds raise an error if an edge of the boundary has such
+! DOFs, that is, if the order is two or more.
 !
-! In a broken space the mesh vertices and faces own no DOF. The method then
-! uses the DOFs of the boundary cells that are on the boundary faces. A
-! vertex shared by two boundary faces appears once for each face. A cell
-! of order zero has no DOF on its faces.
-!
-! In a broken space the following limits apply:
-!
-! - the mesh should be two dimensional,
-! - the boundary selection must use the mesh id of its faces.
+! In a broken space the mesh vertices, edges and faces own no DOF. The
+! method then uses the DOFs of the boundary cells that are on the boundary
+! faces. A vertex or an edge shared by two boundary faces appears once for
+! each face. A cell of order zero has no DOF on its faces. The boundary
+! selection must use the mesh id of its faces.
 !
 ! @note
 ! Call `Initiate` on `obj` and give it a domain first. In debug builds,
@@ -1217,10 +1239,13 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-11: Support broken spaces.
+!   - 2026-12-21: Support order one on 3D meshes.
 !
 ! Examples
 !
 ! - [test 2](|classes|DirichletBC/examples/Get_test_2.F90)
+! - [test 7](|classes|DirichletBC/examples/Get_test_7.F90)
+!   order one on 3D meshes
 !
 ! See also: [[AbstractBC_:GetTotalNodeNum]]
 
@@ -1265,17 +1290,26 @@ END INTERFACE
 !
 ! The method first builds the element to face and element to edge data.
 !
-! In a broken space each boundary face has `order + 1` DOFs.
+! In a broken space of order `p` each boundary face has
+!
+! - `p + 1` DOFs if it is a line (2D mesh),
+! - `(p + 1)(p + 2)/2` DOFs if it is a triangle,
+! - `(p + 1)**2` DOFs if it is a quadrangle.
+!
 ! A face of a cell of order zero has no DOF.
-! A vertex shared by two boundary faces counts once for each face.
+! A vertex or an edge shared by two boundary faces counts once for each
+! face.
 !
 ! Changes:
 !   - 2026-12-11: Support broken spaces.
+!   - 2026-12-21: Support broken spaces on 3D meshes.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractBC/examples/GetNodeNumber_test_1.F90)
 ! - [test 2](|classes|DirichletBC/examples/Get_test_1.F90)
+! - [test 3](|classes|DirichletBC/examples/Get_test_7.F90)
+!   broken spaces on hexahedron and tetrahedron meshes
 !
 ! See also: [[AbstractBC_:GetNodeNumber]]
 
@@ -1360,8 +1394,8 @@ INTERFACE
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: isNormal
     !! True if the condition acts on the normal component
     LOGICAL(LGT), INTENT(OUT), OPTIONAL:: useFunction
-    !! True if the values come from a user function.
-    !! It has the same value as `isUserFunction`.
+    !! Old name of `isUserFunction`, it has the same value.
+    !! Use `isUserFunction` in new code.
     INTEGER(I4B), INTENT(OUT), OPTIONAL:: idof
     !! Degree of freedom number on which the condition acts
     INTEGER(I4B), INTENT(OUT), OPTIONAL:: nodalValueType
@@ -1416,8 +1450,8 @@ END INTERFACE
 ! - If `obj` has neither a user function nor an external source, pass
 !   one of `constantNodalValue`, `spaceNodalValue`, `timeNodalValue` or
 !   `spaceTimeNodalValue`. The method stores the values in `obj`.
-! - If `obj` uses a user function, pass `userFunction`. The method points
-!   `obj` to it and does not copy it.
+! - If `obj` uses a user function, pass `userFunction`. `obj` then owns
+!   the function, see [[AbstractBC_:SetUserFunction]].
 !
 ! If several value arguments are present, the method uses the first one
 ! in the order listed above.
@@ -1429,9 +1463,14 @@ END INTERFACE
 ! matches the nodal value type of `obj`.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-21: Free the old user function when a new one is given.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractBC/examples/Set_test_1.F90)
+! - [test 2](|classes|AbstractBC/examples/SetUserFunction_test_1.F90)
+!   `userFunction`
 !
 ! See also: [[AbstractBC_:SetUserFunction]],
 ! [[AbstractBC_:SetConstantNodalValue]]
@@ -1455,7 +1494,7 @@ INTERFACE
     !! The number of rows is the number of boundary nodes.
     !! The number of columns is the number of time nodes.
     TYPE(UserFunction_), TARGET, INTENT(IN), OPTIONAL:: userFunction
-    !! The user function
+    !! The user function. It must be allocated, `obj` frees it.
   END SUBROUTINE obj_Set
 END INTERFACE
 
@@ -1473,9 +1512,24 @@ END INTERFACE
 ! It also switches on the user function and switches off the external
 ! source.
 !
-! @note
-! `val` must stay alive while `obj` uses it.
-! @endnote
+! `obj` owns the function from now on. `obj` frees it in `Deallocate`, in
+! the next `Initiate` or import, and when another function is set. So:
+!
+! - allocate `val` through a pointer. `val` cannot be a variable that is
+!   not allocated,
+! - do not free `val` yourself,
+! - do not give the same function to two boundary conditions.
+!
+! ``` fortran
+! TYPE(UserFunction_), POINTER :: func
+! ALLOCATE (func)
+! CALL func%Initiate(...)
+! CALL bc%SetUserFunction(func)
+! func => NULL()
+! ```
+!
+! Changes:
+!   - 2026-12-21: Free the old user function when a new one is set.
 !
 ! Examples
 !
@@ -1488,7 +1542,7 @@ INTERFACE
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
     !! Abstract boundary condition
     TYPE(UserFunction_), TARGET, INTENT(IN) :: val
-    !! The user function
+    !! The user function. It must be allocated, `obj` frees it.
   END SUBROUTINE obj_SetUserFunction
 END INTERFACE
 
@@ -1507,6 +1561,10 @@ END INTERFACE
 ! 1. Stores `val` as a single value in `obj%nodalValue`.
 ! 2. Sets the nodal value type to constant.
 ! 3. Switches off the user function and the external source.
+!
+! Changes:
+!   - 2026-12-21: Set the number of rows and columns of the stored value
+!     to one, as `Set` does.
 !
 ! Examples
 !
@@ -1608,15 +1666,15 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                     GetNBCValue@NBCMethods
+!                                                    GetFacetData@NBCMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-27
 ! summary: Get the element data of one boundary face
 !
-! Prepares the data needed to compute the boundary values on one
-! boundary face.
+! Prepares the data needed to compute an integral on one boundary face,
+! for example the load of a Neumann condition.
 !
 ! The face is entry `indx` of the element to face data.
 ! The method does the following:
@@ -1628,22 +1686,30 @@ END INTERFACE
 !    the facet.
 ! 5. Returns the nodal coordinates of the cell in `xij`.
 !
-! The method does not fill `nodeNum` or `nodalValue`, and it does not set
-! `nrow` and `ncol`. It leaves these arguments unchanged.
+! The method does not compute the values of the condition. Use
+! `AbstractBC_:Get` for that.
 !
 ! @note
 ! Call `SetElemToLocalBoundary` first, so that the element to face data
 ! exists.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-21: Renamed from `GetNBCValue`. The arguments `nodeNum`,
+!     `nodalValue`, `nrow`, `ncol` and `times` had no effect and are
+!     removed.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/GetFacetData_test_1.F90)
+!
 ! See also: [[AbstractBC_:SetElemToLocalBoundary]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_GetNBCValue( &
-    obj, mesh, fedof, geofedof, indx, nodeNum, nodalValue, nrow, ncol, &
-    cellCon, tCellCon, geoCellCon, tGeoCellCon, geoFacetCon, tGeoFacetCon, &
-    quad, facetQuad, elemsd, facetElemsd, geoElemsd, geoFacetElemsd, &
-    xij, xij_i, xij_j, times)
+  MODULE SUBROUTINE obj_GetFacetData( &
+    obj, mesh, fedof, geofedof, indx, cellCon, tCellCon, geoCellCon, &
+    tGeoCellCon, geoFacetCon, tGeoFacetCon, quad, facetQuad, elemsd, &
+    facetElemsd, geoElemsd, geoFacetElemsd, xij, xij_i, xij_j)
     CLASS(AbstractBC_), INTENT(INOUT) :: obj
     !! Abstract boundary condition
     CLASS(AbstractMesh_), INTENT(INOUT) :: mesh
@@ -1652,12 +1718,6 @@ INTERFACE
     !! Degree of freedom for variable and geometry
     INTEGER(I4B), INTENT(IN) :: indx
     !! Index of the entry in the element to face data
-    INTEGER(I4B), INTENT(INOUT) :: nodeNum(:)
-    !! Not used by this method
-    REAL(DFP), INTENT(INOUT) :: nodalValue(:, :)
-    !! Not used by this method
-    INTEGER(I4B), INTENT(OUT) :: nrow, ncol
-    !! Not used by this method
     INTEGER(I4B), INTENT(INOUT) :: cellCon(:), geoCellCon(:), geoFacetCon(:)
     !! cell connectivity for variable and geometry
     INTEGER(I4B), INTENT(OUT) :: tCellCon, tGeoCellCon, tGeoFacetCon
@@ -1672,9 +1732,7 @@ INTERFACE
     !! Nodal coordinates of the cell
     INTEGER(I4B), INTENT(OUT) :: xij_i, xij_j
     !! Number of rows and columns written in `xij`
-    REAL(DFP), INTENT(IN), OPTIONAL:: times(:)
-    !! Not used by this method
-  END SUBROUTINE obj_GetNBCValue
+  END SUBROUTINE obj_GetFacetData
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1697,23 +1755,26 @@ END INTERFACE
 ! The method first builds the element to face and element to edge data.
 ! The size of `nodeNum` must be at least `GetTotalNodeNum`.
 !
-! In a broken space the mesh vertices and faces own no DOF.
+! In a broken space the mesh vertices, edges and faces own no DOF.
 ! The method then uses the DOFs of the cells next to the boundary faces.
-! A vertex shared by two boundary faces appears once for each face.
-! A cell of order zero has no DOF on its faces.
+! A vertex or an edge shared by two boundary faces appears once for each
+! face. A cell of order zero has no DOF on its faces.
 !
 ! @note
-! In a broken space the mesh must be two dimensional.
-! The boundary selection must use the mesh id of its faces.
+! In a broken space the boundary selection must use the mesh id of its
+! faces.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-11: Support broken spaces.
+!   - 2026-12-21: Support broken spaces on 3D meshes.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractBC/examples/GetNodeNumber_test_1.F90)
 ! - [test 2](|classes|DirichletBC/examples/Get_test_1.F90)
+! - [test 3](|classes|DirichletBC/examples/Get_test_7.F90)
+!   broken spaces on hexahedron and tetrahedron meshes
 !
 ! See also: [[AbstractBC_:GetTotalNodeNum]]
 
@@ -1770,6 +1831,42 @@ INTERFACE
     REAL(DFP) :: ans
     !! The constant nodal value
   END FUNCTION obj_GetConstantNodalValue
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                            GetFaceTopology@GetValueMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Get the vertices and edges of a local face of a cell
+!
+! Private helper of this module. The numbers are local to the cell, so
+! they are also the positions of the DOFs in the block of the cell.
+!
+! In a 2D mesh a face is a line: two vertices, no edges. In a 3D mesh a
+! face is a triangle or a quadrangle. Its edge `ii` joins its vertices
+! `ii` and `ii + 1`; the last edge joins the last and the first vertex.
+
+INTERFACE
+  MODULE SUBROUTINE GetFaceTopology(mesh, localCellNumber, &
+                                    localFaceNumber, vertex, tVertices, &
+                                    edge, tEdges)
+    CLASS(AbstractMesh_), INTENT(IN) :: mesh
+    !! Mesh
+    INTEGER(I4B), INTENT(IN) :: localCellNumber
+    !! Local cell number
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! Local face number in the cell
+    INTEGER(I4B), INTENT(OUT) :: vertex(4)
+    !! Local vertex numbers of the face, the first `tVertices` are set
+    INTEGER(I4B), INTENT(OUT) :: tVertices
+    !! Number of vertices of the face
+    INTEGER(I4B), INTENT(OUT) :: edge(4)
+    !! Local edge numbers of the face, the first `tEdges` are set
+    INTEGER(I4B), INTENT(OUT) :: tEdges
+    !! Number of edges of the face
+  END SUBROUTINE GetFaceTopology
 END INTERFACE
 
 !----------------------------------------------------------------------------

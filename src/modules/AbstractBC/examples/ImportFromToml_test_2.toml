@@ -1,0 +1,41 @@
+# Input file for ImportFromToml_test_2.
+#
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements.
+# Line 1 is the bottom edge.
+
+[domain]
+filename = "./meshdata/square_3x2.h5"
+totalMedium = 1
+
+# idof is left out: it is 0 for a normal condition
+[normalBC]
+name = "normal"
+nodalValueType = "Constant"
+value = 2.0
+isNormal = true
+[normalBC.boundary]
+isSelectionByMeshID = true
+[normalBC.boundary.meshID]
+line = [1]
+
+# idof is given as 0
+[tangentBC]
+name = "tangent"
+idof = 0
+nodalValueType = "Constant"
+value = 3.0
+isTangent = true
+[tangentBC.boundary]
+isSelectionByMeshID = true
+[tangentBC.boundary.meshID]
+line = [1]
+
+# idof is left out: it is 1 for an ordinary condition
+[plainBC]
+name = "plain"
+nodalValueType = "Constant"
+value = 4.0
+[plainBC.boundary]
+isSelectionByMeshID = true
+[plainBC.boundary.meshID]
+line = [1]

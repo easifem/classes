@@ -62,7 +62,7 @@ TYPE, EXTENDS(DirichletBC_) :: ConstDirichletBC_
 CONTAINS
   FINAL :: obj_Final
   !! Finalizer, deallocates the object
-  PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml1 => &
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => &
     obj_ImportConstBCFromToml
   !! Initiate from a toml table (overriding)
 END TYPE ConstDirichletBC_

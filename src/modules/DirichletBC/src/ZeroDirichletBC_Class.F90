@@ -72,7 +72,7 @@ PUBLIC :: ZeroDirichletBCImportFromToml
 
 TYPE, EXTENDS(ConstDirichletBC_) :: ZeroDirichletBC_
 CONTAINS
-  PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml1 => &
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => &
     obj_ImportZeroBCFromToml
   !! Import a zero Dirichlet boundary condition from toml table
 END TYPE ZeroDirichletBC_

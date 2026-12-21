@@ -20,9 +20,15 @@ USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 USE FieldOpt_Class, ONLY: TypeFieldOpt
+USE GlobalData, ONLY: CHAR_LF
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractBC_Class@TomlMethods"
+#endif
 
 CONTAINS
 
@@ -44,10 +50,10 @@ CALL obj%DEALLOCATE()
 obj%isInit = .TRUE.
 obj%dom => dom
 CALL ReadNameFromToml(obj=obj, table=table)
-CALL ReadIdofFromToml(obj=obj, table=table)
 CALL ReadNodalValueTypeFromToml(obj=obj, table=table)
 CALL ReadIsNormalFromToml(obj=obj, table=table)
 CALL ReadIsTangentFromToml(obj=obj, table=table)
+CALL ReadIdofFromToml(obj=obj, table=table)
 CALL ReadIsUseExternalFromToml(obj=obj, table=table)
 CALL ReadIsUserFunctionFromToml(obj=obj, table=table)
 CALL ReadBoundaryFromToml(obj=obj, table=table, dom=dom)
@@ -93,8 +99,13 @@ CALL toml_get(table, tomlName, node, origin=origin, requested=.FALSE., &
 isok = ASSOCIATED(node)
 CALL AssertError1(isok, myName, &
                   'following error occured while reading '// &
-                  'the toml file :: cannot find ['//tomlName//"] table in config.")
+                  'the toml file :: cannot find ['//tomlName// &
+                  '] table in config.')
 #endif
+
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
 
 CALL obj%ImportFromToml(table=node, dom=dom)
 
@@ -144,14 +155,18 @@ END SUBROUTINE ReadNameFromToml
 !                                                           ReadIdofFromToml
 !----------------------------------------------------------------------------
 
+! Call it after isNormal and isTangent are read: the default is 0 when one
+! of them is true
+
 SUBROUTINE ReadIdofFromToml(obj, table)
   CLASS(AbstractBC_), INTENT(INOUT) :: obj
   TYPE(toml_table), INTENT(INOUT) :: table
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ReadIdofFromToml()"
+  LOGICAL(LGT) :: isok
 #endif
-  INTEGER(I4B) :: origin, STAT
+  INTEGER(I4B) :: origin, STAT, idof0
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -163,8 +178,18 @@ SUBROUTINE ReadIdofFromToml(obj, table)
                     'Reading idof ...')
 #endif
 
+  idof0 = TypeBCOpt%idof
+  IF (obj%isNormal .OR. obj%isTangent) idof0 = 0
+
   CALL GetValue(table=table, key="idof", VALUE=obj%idof, &
-                default_value=TypeBCOpt%idof, origin=origin, STAT=STAT)
+                default_value=idof0, origin=origin, STAT=STAT)
+
+#ifdef DEBUG_VER
+  isok = obj%idof .EQ. 0 .OR. .NOT. (obj%isNormal .OR. obj%isTangent)
+  CALL AssertError1(isok, myName, &
+                    'When isNormal or isTangent is true, idof should be '// &
+                    '0, but it is '//ToString(obj%idof))
+#endif
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -409,7 +434,13 @@ SUBROUTINE ReadUserFunctionFromToml(obj, table)
                           '[START] ')
 #endif
 
-  IF (.NOT. obj%isUserFunction) RETURN
+  IF (.NOT. obj%isUserFunction) THEN
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
+    RETURN
+  END IF
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -704,10 +735,10 @@ CALL obj%DEALLOCATE()
 obj%isInit = .TRUE.
 obj%dom => dom
 CALL ReadNameFromToml(obj=obj, table=table)
-CALL ReadIdofFromToml(obj=obj, table=table)
 obj%nodalValueType = TypeFieldOpt%constant
 CALL ReadIsNormalFromToml(obj=obj, table=table)
 CALL ReadIsTangentFromToml(obj=obj, table=table)
+CALL ReadIdofFromToml(obj=obj, table=table)
 CALL ReadBoundaryFromToml(obj=obj, table=table, dom=dom)
 CALL ReadConstantNodalValueFromToml(obj=obj, table=table)
 
@@ -743,10 +774,10 @@ CALL obj%DEALLOCATE()
 obj%isInit = .TRUE.
 obj%dom => dom
 CALL ReadNameFromToml(obj=obj, table=table)
-CALL ReadIdofFromToml(obj=obj, table=table)
 obj%nodalValueType = TypeFieldOpt%constant
 CALL ReadIsNormalFromToml(obj=obj, table=table)
 CALL ReadIsTangentFromToml(obj=obj, table=table)
+CALL ReadIdofFromToml(obj=obj, table=table)
 CALL ReadBoundaryFromToml(obj=obj, table=table, dom=dom)
 CALL obj%Set(constantNodalValue=0.0_DFP)
 
