@@ -58,6 +58,9 @@ CHARACTER(*), PARAMETER :: modName = "NewtonianFluidModel_CLASS"
 ! The viscosity does not depend on the stress or the strain rate.
 ! Its default value is 0.
 !
+! Use [[NewtonianFluidModel_:Initiate]] (or `ImportFromToml`) to set the
+! name and the viscosity and to initiate the model.
+!
 ! @todo
 ! The dynamic viscosity of a real fluid depends on the temperature.
 ! Add this to the class for non-isothermal flow.
@@ -72,6 +75,8 @@ CONTAINS
 
   ! CONSTRUCTOR:
   ! @ConstructorMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Initiate the model with its name and dynamic viscosity
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   FINAL :: obj_FINAL
 
@@ -125,6 +130,42 @@ TYPE :: NewtonianFluidModelPointer_
   CLASS(NewtonianFluidModel_), POINTER :: ptr => NULL()
   !! pointer to a Newtonian fluid model, null by default
 END TYPE NewtonianFluidModelPointer_
+
+!----------------------------------------------------------------------------
+!                                                 Initiate@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-21
+! summary: Initiate the Newtonian fluid model
+!
+! This routine sets the name and the dynamic viscosity of the model,
+! and marks the model as initiated. It deallocates `obj` first, so a
+! second call replaces the data.
+!
+! The default name is `"NewtonianFluidModel"`, a name that
+! [[MaterialFactory:FluidMechanicsModelFactory]] accepts.
+!
+! Changes:
+!   - 2026-12-21: New method. Before, the model could be initiated only
+!     with `SetIsInitiated` (#1257).
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/Initiate_test_1.F90)
+!
+! See also: [[NewtonianFluidModel_:Deallocate]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Initiate(obj, dynamicViscosity, name)
+    CLASS(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    !! the Newtonian fluid model
+    REAL(DFP), INTENT(IN) :: dynamicViscosity
+    !! dynamic viscosity of the fluid
+    CHARACTER(*), OPTIONAL, INTENT(IN) :: name
+    !! name of the model; default "NewtonianFluidModel"
+  END SUBROUTINE obj_Initiate
+END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                               Deallocate@ConstructorMethods
@@ -403,11 +444,15 @@ END INTERFACE
 ! This routine sets the dynamic viscosity of the model.
 ! If `dynamicViscosity` is absent, the model does not change.
 !
+! It does not initiate the model. Use [[NewtonianFluidModel_:Initiate]]
+! for that.
+!
 ! Examples
 !
 ! - [test 1](|classes|NewtonianFluidModel/examples/SetParam_test_1.F90)
 !
-! See also: [[NewtonianFluidModel_:GetParam]]
+! See also: [[NewtonianFluidModel_:GetParam]],
+! [[NewtonianFluidModel_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetParam(obj, dynamicViscosity)
@@ -428,6 +473,9 @@ END INTERFACE
 !
 ! This routine sets the dynamic viscosity to `DATA(1)`.
 ! It ignores the other entries of `DATA`.
+!
+! It does not initiate the model. Use [[NewtonianFluidModel_:Initiate]]
+! for that.
 !
 ! Examples
 !
