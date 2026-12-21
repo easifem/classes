@@ -17,8 +17,6 @@
 
 SUBMODULE(ScalarFieldLis_Class) SetMethods
 USE BaseType, ONLY: math => TypeMathOpt
-USE DOF_Method, ONLY: GetNodeLoc
-USE DOF_Method, ONLY: OPERATOR(.tNodes.)
 USE InputUtility, ONLY: Input
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
@@ -181,6 +179,11 @@ areal = Input(option=scale, default=math%one)
 
 tsize = (iend - istart) / stride + 1
 
+#ifdef DEBUG_VER
+CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
+                  myName, "a=size of the range of VALUE, b=tsize")
+#endif
+
 CALL lis_vector_set_values8(code, istart, stride, tsize, VALUE, obj%lis_ptr, &
                             areal, istart_value, stride_value, ierr)
 
@@ -245,7 +248,7 @@ MODULE PROCEDURE obj_SetMultiple5
 CHARACTER(*), PARAMETER :: myName = "obj_SetMultiple5()"
 LOGICAL(LGT) :: isok
 #endif
-INTEGER(I4B) :: ierr, code, tsize, tsize2, iend_value2
+INTEGER(I4B) :: ierr, code, tsize, iend_value2
 LOGICAL(LGT) :: isLis, isNative, isAdd
 REAL(DFP) :: areal
 REAL(DFP), POINTER :: realvec(:)
@@ -259,6 +262,11 @@ isAdd = Input(option=addContribution, default=math%no)
 areal = Input(option=scale, default=math%one)
 tsize = (iend - istart) / stride + 1
 iend_value2 = istart_value + (tsize - 1) * stride_value
+
+#ifdef DEBUG_VER
+CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
+                  myName, "a=size of the range of VALUE, b=tsize")
+#endif
 
 isNative = VALUE%engine%INDEX("NATIVE") .EQ. math%one_i
 isLis = VALUE%engine%INDEX("LIS") .EQ. math%one_i
@@ -316,7 +324,7 @@ ELSE
                   expandFactor=math%two_i)
   CALL VALUE%GetMultiple(istart=istart_value, iend=iend_value2, &
                          stride=stride_value, VALUE=obj%tempVec, &
-                         tsize=tsize2)
+                         tsize=tsize)
 
   CALL lis_vector_set_values8(code, istart, stride, tsize, obj%tempVec, &
                               obj%lis_ptr, areal, 1_I4B, 1_I4B, ierr)
@@ -393,10 +401,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_Set8()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: s(3), p(3), code, ierr, tsize
-LOGICAL(LGT) :: abool
-REAL(DFP) :: areal
-REAL(DFP), POINTER :: realvec(:)
+INTEGER(I4B) :: tsize
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -413,42 +418,18 @@ isok = VALUE%IsInitiated()
 CALL AssertError1(isok, myName, "ScalarField_::value not initiated")
 #endif
 
-s = GetNodeLoc(obj=obj%dof, idof=math%one_i)
-
-SELECT TYPE (VALUE)
-
-TYPE IS (ScalarField_)
-  realvec => VALUE%GetPointer()
-  CALL obj%SetMultiple(istart=s(1), iend=s(2), stride=s(3), VALUE=realvec, &
-                       scale=scale, addContribution=addContribution)
-  realvec => NULL()
-
-TYPE IS (ScalarFieldLis_)
-  abool = Input(option=addContribution, default=math%no)
-  areal = Input(option=scale, default=math%one)
-
-  IF (abool) THEN
-    code = LIS_ADD_VALUE
-  ELSE
-    code = LIS_INS_VALUE
-  END IF
-
-  p = GetNodeLoc(obj=VALUE%dof, idof=math%one_i)
-  tsize = obj%dof .tNodes. 1
-
-  CALL lis_vector_set_values9(code, s(1), s(3), tsize, VALUE%lis_ptr, &
-                              obj%lis_ptr, areal, p(1), p(3), ierr)
+tsize = obj%SIZE()
 
 #ifdef DEBUG_VER
-  CALL CHKERR(ierr)
+CALL AssertError2(tsize, VALUE%SIZE(), myName, &
+                  "a=obj%SIZE(), b=VALUE%SIZE()")
 #endif
 
-CLASS DEFAULT
-
-#ifdef DEBUG_VER
-  CALL AssertError1(math%no, myName, "No case found for type of Value")
-#endif
-END SELECT
+! SetMultiple works between engines (native, LIS, ...)
+CALL obj%SetMultiple(istart=1_I4B, iend=tsize, stride=1_I4B, VALUE=VALUE, &
+                     istart_value=1_I4B, iend_value=tsize, &
+                     stride_value=1_I4B, scale=scale, &
+                     addContribution=addContribution)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

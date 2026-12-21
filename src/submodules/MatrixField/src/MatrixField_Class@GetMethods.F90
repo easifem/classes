@@ -201,11 +201,20 @@ MODULE PROCEDURE obj_Get1
 CHARACTER(*), PARAMETER :: myName = "obj_Get1()"
 #endif
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 #include "./localNodeError.F90"
 
 CALL GetValue(obj=obj%mat, VALUE=VALUE, nodenum=globalNode, &
               storageFMT=storageFMT, nrow=nrow, ncol=ncol)
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Get1
 
 !----------------------------------------------------------------------------

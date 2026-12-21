@@ -52,20 +52,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL AbstractFieldImport(obj=obj, hdf5=hdf5, group=group)
 
-! isMaxTotalNodeNumForBCSet
-dsetname = TRIM(group)//"/Bool0/isMaxTotalNodeNumForBCSet"
-isok = hdf5%pathExists(dsetname%chars())
-IF (isok) THEN
-  CALL hdf5%READ(dsetname=dsetname%chars(), &
-                 vals=obj%isMaxTotalNodeNumForBCSet)
-END IF
-
-! maxTotalNodeNumForBC
-dsetname = TRIM(group)//"/IntR0/maxTotalNodeNumForBC"
-isok = hdf5%pathExists(dsetname%chars())
-IF (isok) THEN
-  CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%maxTotalNodeNumForBC)
-END IF
+! The boundary conditions are not in the file, so the size of the
+! largest one is not read
+obj%isMaxTotalNodeNumForBCSet = math%no
+obj%maxTotalNodeNumForBC = math%zero_i
 
 ! DofR0
 dsetname = TRIM(group)//"/DofR0/dof"

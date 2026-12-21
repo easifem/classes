@@ -138,6 +138,9 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_GetQuadraturePoints
   !! Get quadrature points on tetrahedron
 
+  PROCEDURE, PUBLIC, PASS(obj) :: Hexahedron_GetQuadraturePoints
+  !! Get quadrature points on hexahedron
+
   PROCEDURE, PUBLIC, PASS(obj) :: Line_GetFacetQuadraturePoints
   !! Get quadrature points on line and local face of line
 
@@ -149,6 +152,9 @@ CONTAINS
 
   PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_GetFacetQuadraturePoints
   !! Get quadrature points on tetrahedron and local facet of tetrahedron
+
+  PROCEDURE, PUBLIC, PASS(obj) :: Hexahedron_GetFacetQuadraturePoints
+  !! Get quadrature points on hexahedron and local facet of hexahedron
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetTotalQuadraturePoints => obj_GetTotalQuadraturePoints
@@ -167,6 +173,8 @@ CONTAINS
   !! Set the quadrature type on Quadrangle
   PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_SetQuadratureType
   !! Set the quadrature type on tetrahedron
+  PROCEDURE, PUBLIC, PASS(obj) :: Hexahedron_SetQuadratureType
+  !! Set the quadrature type on hexahedron
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetOrder => obj_SetOrder
   !! Set the order of accuracy
@@ -179,6 +187,8 @@ CONTAINS
   !! Set the order of quadrature on Quadrangle
   PROCEDURE, PUBLIC, PASS(obj) :: Tetrahedron_SetOrder
   !! Set the order of quadrature on tetrahedron
+  PROCEDURE, PUBLIC, PASS(obj) :: Hexahedron_SetOrder
+  !! Set the order of quadrature on hexahedron
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetNips => obj_SetNips
   !! Set the number of integration points
@@ -818,6 +828,50 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                 Hexahedron_GetQuadraturePoints@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Get the quadrature points on a hexahedron
+!
+! Builds the quadrature points of a hexahedron from the options in `obj`.
+! The rule is a tensor product of three line rules.
+!
+! 1. If `isOrder` is true, the number of points in each direction follows
+!    from `order(1:3)` and `quadratureType(1:3)`.
+! 2. Otherwise, the numbers of points are `nips(1:3)`.
+!
+! The total number of points is the product of the three numbers.
+! The hexahedron vertices are the first eight columns of `refelemCoord`.
+! If `refelemCoord` was never set, they are the vertices of the reference
+! hexahedron `refelemDomain`.
+!
+! @note
+! `xidim` must be 3.
+! `isOrder` and `isNips` must not both be true.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Hexahedron_GetQuadraturePoints_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Quadrangle_GetQuadraturePoints]],
+! [[QuadratureOpt_:Hexahedron_GetFacetQuadraturePoints]]
+
+INTERFACE
+  MODULE SUBROUTINE Hexahedron_GetQuadraturePoints(obj, quad)
+    CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the quadrature options
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
+    !! the quadrature points.
+    !! Each column is one point.
+    !! Rows 1 to 3 are the coordinates and row 4 is the weight.
+  END SUBROUTINE Hexahedron_GetQuadraturePoints
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                    Quadrangle_GetQuadraturePoint@GetMethods
 !----------------------------------------------------------------------------
 
@@ -1026,6 +1080,70 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
     !! local face number of the tetrahedron, from 1 to 4
   END SUBROUTINE Tetrahedron_GetFacetQuadraturePoints
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                               Hexahedron_GetFacetQuadraturePoints@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Get the quadrature points on a face of a hexahedron
+!
+! Builds the quadrature points on one quadrilateral face of a hexahedron.
+! It gives them twice: in the face coordinates and in the cell
+! coordinates.
+!
+! 1. The routine builds a tensor product rule on the reference
+!    quadrangle `refelemDomain` in `facetQuad`.
+! 2. It maps the points onto the face `localFaceNumber` of the
+!    hexahedron with the bilinear map. The result is in `quad`.
+!
+! The vertices of face `localFaceNumber` are the columns of
+! `FacetConnectivity_Hexahedron` for the Lagrange basis:
+! `[1, 4, 3, 2]`, `[5, 6, 7, 8]`, `[1, 5, 8, 4]`, `[2, 3, 7, 6]`,
+! `[1, 2, 6, 5]` and `[3, 4, 8, 7]`. The mesh numbers the faces in the
+! same way. Vertex `k` of the face is the image of vertex `k` of the
+! reference quadrangle.
+!
+! Each face direction follows one cell direction. Face direction 1 runs
+! from face vertex 1 to 2, face direction 2 from face vertex 1 to 4.
+! The order, the number of points, the quadrature type and the Jacobi
+! parameters of a face direction are those of its cell direction.
+! For example, face 1 uses the y direction, then the x direction.
+!
+! The weights in `quad` are the weights of the reference quadrangle, as
+! in `facetQuad`. They are not scaled by the area of the face.
+!
+! The hexahedron vertices are the first eight columns of `refelemCoord`.
+! If `refelemCoord` was never set, they follow from `refelemDomain`.
+!
+! @note
+! `xidim` must be 3 and `localFaceNumber` must be from 1 to 6.
+! `isOrder` and `isNips` must not both be true.
+! Debug builds report an error otherwise.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Hexahedron_GetFacetQuadraturePoints_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Quadrangle_GetQuadraturePoints]],
+! [[QuadratureOpt_:Hexahedron_GetQuadraturePoints]]
+
+INTERFACE
+  MODULE SUBROUTINE Hexahedron_GetFacetQuadraturePoints( &
+    obj, quad, facetQuad, localFaceNumber)
+    CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the quadrature options
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: quad, facetQuad
+    !! `quad` holds the points on the face in the cell coordinates.
+    !! Rows 1 to 3 are the coordinates and row 4 is the weight.
+    !! `facetQuad` holds the same points on the reference quadrangle.
+    !! Rows 1 and 2 are the coordinates and row 3 is the weight.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! local face number of the hexahedron, from 1 to 6
+  END SUBROUTINE Hexahedron_GetFacetQuadraturePoints
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1291,6 +1409,54 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                             Hexahedron_SetOrder@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Set the order of accuracy on a hexahedron
+!
+! Sets the order of accuracy in the three directions.
+! It makes `isOrder` true and `isNips` false.
+!
+! 1. If `order` has one entry, every direction gets it.
+! 2. If `order` has two or more entries, the directions get its first
+!    three entries.
+! 3. If two or three of `order1`, `order2` and `order3` are present,
+!    each sets its own direction.
+! 4. If one of them is present and `isHomogeneous` is true, every
+!    direction gets it.
+! 5. If one of them is present and `isHomogeneous` is false, its own
+!    direction changes and the others keep their values.
+!
+! If `isHomogeneous` is true at the end but the three directions have
+! different quadrature types, it becomes false.
+!
+! If no argument is present, nothing changes.
+! An empty `order` counts as absent.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Hexahedron_SetOrder_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Quadrangle_SetOrder]]
+
+INTERFACE
+  MODULE SUBROUTINE Hexahedron_SetOrder(obj, order, order1, order2, order3)
+    CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to change
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: order(:)
+    !! order of accuracy, one entry or one per direction
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: order1
+    !! order of accuracy in direction 1
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: order2
+    !! order of accuracy in direction 2
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: order3
+    !! order of accuracy in direction 3
+  END SUBROUTINE Hexahedron_SetOrder
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                              Quadrangle_SetOrder@SetMethods
 !----------------------------------------------------------------------------
 
@@ -1313,17 +1479,23 @@ END INTERFACE
 ! 5. If one of them is present and `isHomogeneous` is false, its own
 !    direction changes and the other keeps its value.
 !
+! If `isHomogeneous` is true at the end but the two directions have
+! different quadrature types, it becomes false.
+!
 ! If no argument is present, nothing changes.
 ! An empty `order` counts as absent.
 !
 ! Changes:
 !   - 2026-12-16: A call without arguments changes nothing
+!   - 2026-12-18: `isHomogeneous` is false if the types differ
 !
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Quadrangle_SetOrder_test_1.F90)
 ! - [test 2](|classes|QuadratureOpt/examples/Quadrangle_SetOrder_test_2.F90)
 !   without arguments
+! - [test 3](|classes|QuadratureOpt/examples/Quadrangle_SetOrder_test_3.F90)
+!   one order with different types
 !
 ! See also: [[QuadratureOpt_:SetOrder]]
 
@@ -1475,6 +1647,56 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                     Hexahedron_SetQuadratureType@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-18
+! summary: Set type of quadrature on hexahedron
+!
+! Sets the quadrature type in the three directions of a hexahedron.
+! It also stores the matching upper-case name of the type.
+!
+! 1. If `quadratureType` has one entry, every direction gets it.
+! 2. If `quadratureType` has more entries, the directions get its first
+!    three entries.
+! 3. If two or three of `quadratureType1`, `quadratureType2` and
+!    `quadratureType3` are present, each sets its own direction.
+! 4. If one of them is present and `isHomogeneous` is true, every
+!    direction gets that value.
+! 5. If one of them is present and `isHomogeneous` is false, its own
+!    direction changes. The other directions keep their values.
+!
+! If `isHomogeneous` is true at the end but the three directions have
+! different orders (in order mode) or numbers of points (in nips mode),
+! it becomes false.
+!
+! If no argument is present, nothing changes.
+! An empty `quadratureType` counts as absent.
+!
+! Examples
+!
+! - [test 1](|classes|QuadratureOpt/examples/Hexahedron_SetQuadratureType_test_1.F90)
+!
+! See also: [[QuadratureOpt_:Quadrangle_SetQuadratureType]]
+
+INTERFACE
+  MODULE SUBROUTINE Hexahedron_SetQuadratureType( &
+    obj, quadratureType, quadratureType1, quadratureType2, quadratureType3)
+    CLASS(QuadratureOpt_), INTENT(INOUT) :: obj
+    !! the object to change
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType(:)
+    !! quadrature type, one entry or one per direction
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType1
+    !! quadrature type in direction 1
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType2
+    !! quadrature type in direction 2
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType3
+    !! quadrature type in direction 3
+  END SUBROUTINE Hexahedron_SetQuadratureType
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                     Quadrangle_SetQuadratureType@SetMethods
 !----------------------------------------------------------------------------
 
@@ -1496,18 +1718,25 @@ END INTERFACE
 ! 5. If one of them is present and `isHomogeneous` is false, its own
 !    direction changes. The other directions keep their values.
 !
+! If `isHomogeneous` is true at the end but the two directions have
+! different orders (in order mode) or numbers of points (in nips mode),
+! it becomes false.
+!
 ! If no argument is present, nothing changes.
 ! An empty `quadratureType` counts as absent.
 !
 ! Changes:
 !   - 2026-12-16: A call without arguments changes nothing
 !   - 2026-12-16: Updates the stored upper-case name of the type
+!   - 2026-12-18: `isHomogeneous` is false if the orders differ
 !
 ! Examples
 !
 ! - [test 1](|classes|QuadratureOpt/examples/Quadrangle_SetQuadratureType_test_1.F90)
 ! - [test 2](|classes|QuadratureOpt/examples/Quadrangle_SetQuadratureType_test_2.F90)
 !   without arguments, and the stored name
+! - [test 3](|classes|QuadratureOpt/examples/Quadrangle_SetQuadratureType_test_3.F90)
+!   one type with different orders
 !
 ! See also: [[QuadratureOpt_:SetQuadratureType]]
 

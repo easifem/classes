@@ -6,8 +6,8 @@
 ! smax = 0.9. The suction is a scalar nodal FEVariable with the values
 ! 0.5, 1 and 5.
 !
-! GetValue writes into sw%val and krw%val, so the test creates sw and krw
-! with three values first.
+! The test creates sw and krw with three values first. GetValue_test_2
+! checks sw and krw that are not initiated.
 !
 ! The tests check that:
 !

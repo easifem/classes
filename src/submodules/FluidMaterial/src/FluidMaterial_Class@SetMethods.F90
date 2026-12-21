@@ -15,9 +15,8 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(FluidMaterial_Class) SetMethods
-USE Display_Method, ONLY: ToString, Display
+USE Display_Method, ONLY: ToString
 USE MaterialFactory, ONLY: FluidMaterialFactory
-! USE FPL_Method
 IMPLICIT NONE
 CONTAINS
 
@@ -64,27 +63,30 @@ IF (abool) FluidMaterialToMesh(materialNo) = region
 
 abool = PRESENT(materialName)
 
-#ifdef DEBUG_VER
-isok = .TRUE.
-tsize1 = 0
 IF (abool) THEN
+#ifdef DEBUG_VER
+  ! obj(materialNo) is used only when a new material is added
   tsize1 = SIZE(obj)
   isok = materialNo .LE. tsize1
-END IF
-CALL AssertError1(isok, myName, &
-     'Given MaterialNo [='//ToString(materialNo)//'] is greater than the &
-     &size of FluidMaterial[='//ToString(tsize1)//']!')
+  CALL AssertError1(isok, myName, &
+                    'Given MaterialNo [='//ToString(materialNo)// &
+                    '] is greater than the size of FluidMaterial[='// &
+                    ToString(tsize1)//']!')
 
-isok = .NOT. ASSOCIATED(obj(materialNo)%ptr)
-CALL AssertError1(isok, myName, &
-       'FluidMaterial('//ToString(materialNo)//')%ptr is already associated.')
+  isok = .NOT. ASSOCIATED(obj(materialNo)%ptr)
+  CALL AssertError1(isok, myName, &
+                    'FluidMaterial('//ToString(materialNo)// &
+                    ')%ptr is already associated.')
 #endif
 
-IF (abool) THEN
   obj(materialNo)%ptr => FluidMaterialFactory(TRIM(materialName))
   !! Info: Fluid material factory is defined in MaterialFactory.
 END IF
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_AddFluidMaterial
 
 !----------------------------------------------------------------------------

@@ -92,30 +92,6 @@ TYPE :: MeshSelection_
   !! index 4: selection by box
   ! TODO: Convert all intvector into allocatable array
   ! and use expand operation instead of append
-  INTEGER(I4B) :: totalPointMeshid = 0
-  !! Not used, `Add` does not update it
-  INTEGER(I4B) :: totalCurveMeshid = 0
-  !! Not used, `Add` does not update it
-  INTEGER(I4B) :: totalSurfaceMeshid = 0
-  !! Not used, `Add` does not update it
-  INTEGER(I4B) :: totalVolumeMeshid = 0
-  !! Not used, `Add` does not update it
-  INTEGER(I4B) :: totalPointElemnum = 0
-  !! Not used, `Add` does not update it
-  INTEGER(I4B) :: totalCurveElemnum = 0
-  !! Not used, `Add` does not update it
-  INTEGER(I4B) :: totalSurfaceElemnum = 0
-  !! Not used, `Add` does not update it
-  INTEGER(I4B) :: totalVolumeElemnum = 0
-  !! Not used, `Add` does not update it
-  INTEGER(I4B) :: totalPointNodenum = 0
-  !! Not used, `Add` does not update it
-  INTEGER(I4B) :: totalCurveNodenum = 0
-  !! Not used, `Add` does not update it
-  INTEGER(I4B) :: totalSurfaceNodenum = 0
-  !! Not used, `Add` does not update it
-  INTEGER(I4B) :: totalVolumeNodenum = 0
-  !! Not used, `Add` does not update it
   TYPE(IntVector_) :: pointMeshID
     !! It denotes the IDs of mesh which has xidim = 0 (point-mesh)
   TYPE(IntVector_) :: curveMeshID
@@ -184,9 +160,11 @@ CONTAINS
   !! Add mesh IDs, elements, nodes or boxes to the selection
   PROCEDURE, PUBLIC, PASS(obj) :: Set => obj_Set
   !! Finish adding data, sorts and removes duplicates
-  PROCEDURE, PUBLIC, PASS(obj) :: SetMaterialToMesh1 => obj_SetMaterialToMesh1
+  PROCEDURE, PRIVATE, PASS(obj) :: SetMaterialToMesh1 => &
+    obj_SetMaterialToMesh1
   !! Set material to the elements of a dimension
-  PROCEDURE, PUBLIC, PASS(obj) :: SetMaterialToMesh2 => obj_SetMaterialToMesh2
+  PROCEDURE, PRIVATE, PASS(obj) :: SetMaterialToMesh2 => &
+    obj_SetMaterialToMesh2
   !! Set material to the elements of the top mesh
   GENERIC, PUBLIC :: SetMaterialToMesh => &
     SetMaterialToMesh1, SetMaterialToMesh2
@@ -539,7 +517,7 @@ END INTERFACE MeshSelectionDeallocate
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-08-28
-! summary: Initiate an instance of MeshSelection_ (Deprecated)
+! summary: Initiate an instance of MeshSelection_
 !
 ! Initiates `obj` and switches on the selection modes you ask for.
 ! A mode that you leave out stays off.
@@ -549,10 +527,6 @@ END INTERFACE MeshSelectionDeallocate
 ! 3. Set the four selection flags from the optional arguments.
 !
 ! Add the selected data later with `Add`. Call `Set` when adding is done.
-!
-! @note
-! This routine is deprecated.
-! @endnote
 !
 ! Examples
 !
@@ -803,10 +777,6 @@ INTERFACE
   END SUBROUTINE obj_SetMaterialToMesh1
 END INTERFACE
 
-INTERFACE MeshSelectionSetMaterialToMesh
-  MODULE PROCEDURE obj_SetMaterialToMesh1
-END INTERFACE MeshSelectionSetMaterialToMesh
-
 !----------------------------------------------------------------------------
 !                                               SetMaterialToMesh@SetMethods
 !----------------------------------------------------------------------------
@@ -839,10 +809,6 @@ INTERFACE
     !! material number of the medium
   END SUBROUTINE obj_SetMaterialToMesh2
 END INTERFACE
-
-INTERFACE MeshSelectionSetMaterialToMesh
-  MODULE PROCEDURE obj_SetMaterialToMesh2
-END INTERFACE MeshSelectionSetMaterialToMesh
 
 !----------------------------------------------------------------------------
 !                                                           Import@HDFMethods
@@ -964,6 +930,9 @@ END INTERFACE
 ! Give the file by `afile` or by `filename`. If you give `afile`, it must
 ! be open. In a debug build, a missing table is an error.
 !
+! Changes:
+!   - 2026-12-20: The routine uses `printToml`
+!
 ! Examples
 !
 ! - [test 1](|classes|MeshSelection/examples/ImportFromToml_test_1.F90)
@@ -982,7 +951,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file; give afile or filename
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used
+    !! if true, prints the table; default is false
     CLASS(AbstractDomain_), OPTIONAL, INTENT(IN) :: dom
     !! not used
   END SUBROUTINE obj_ImportFromToml2
@@ -1044,19 +1013,19 @@ END INTERFACE
 !
 ! 1. It writes `msg` and whether `obj` is initiated.
 ! 2. It writes the four selection flags.
-! 3. For each dimension, it writes whether the mesh ID, element number,
-!    node number and bounding box lists exist.
-! 4. It writes the content of each list that exists. Before each list it
-!    writes again whether the list exists.
+! 3. For each list, it writes whether the list exists, and its content if
+!    it exists. These are the mesh ID, element number, node number and
+!    bounding box lists of each dimension, and the combined node list
+!    `nodeNum`.
 !
 ! If `obj` is not initiated, it stops after step 1.
-!
-! The combined node list `nodeNum` is not written.
 !
 ! The generic name is `MeshSelectionDisplay`.
 !
 ! Changes:
 !   - 2026-11-06: All lines are written to `unitNo`
+!   - 2026-12-20: The routine writes `nodeNum`, and the state of each list
+!     only once
 !
 ! Examples
 !

@@ -51,29 +51,17 @@ fedofs(1)%ptr => fedof
 geofedofs(1)%ptr => geofedof
 
 CALL x%Initiate( &
-  name="x", engine="LIS_OMP", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[1, 1], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=18, &
-  fedof=fedofs, geofedof=geofedofs)
+  name="x", engine="LIS_OMP", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[1, 1], tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
+  tNodes=[6, 6], tSize=18, fedof=fedofs, geofedof=geofedofs)
 CALL y%Initiate( &
-  name="y", engine="LIS_OMP", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[1, 1], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=18, &
-  fedof=fedofs, geofedof=geofedofs)
+  name="y", engine="LIS_OMP", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[1, 1], tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
+  tNodes=[6, 6], tSize=18, fedof=fedofs, geofedof=geofedofs)
 CALL z%Initiate( &
-  name="z", engine="LIS_OMP", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[1, 1], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=18, &
-  fedof=fedofs, geofedof=geofedofs)
+  name="z", engine="LIS_OMP", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[1, 1], tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
+  tNodes=[6, 6], tSize=18, fedof=fedofs, geofedof=geofedofs)
 
 src = [((-1)**(ii + 1) * REAL(ii, DFP), ii=1, 18)]
 ysrc(1:9) = 1.0_DFP

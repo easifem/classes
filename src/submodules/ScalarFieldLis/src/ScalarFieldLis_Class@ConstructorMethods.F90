@@ -119,6 +119,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+IF (obj%IsInitiated()) THEN
+  CALL obj%DEALLOCATE()
+END IF
+
 CALL obj%ScalarField_%Initiate( &
   name=name, engine=engine, fedof=fedof, geofedof=geofedof, &
   fieldType=fieldType, comm=comm, local_n=local_n, global_n=global_n)

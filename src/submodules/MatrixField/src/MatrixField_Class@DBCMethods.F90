@@ -119,6 +119,7 @@ END PROCEDURE obj_ApplyDirichletBC1
 MODULE PROCEDURE obj_ApplyDirichletBCToRHS
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ApplyDirichletBCToRHS()"
+LOGICAL(LGT) :: isok
 #endif
 
 REAL(DFP), POINTER :: xvec(:)
@@ -127,6 +128,18 @@ REAL(DFP), POINTER :: yvec(:)
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = .NOT. obj%isRectangle
+CALL AssertError1(isok, myName, &
+                  "This routine is not for a rectangle matrix")
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isSubmatInit
+CALL AssertError1(isok, myName, &
+                  "submat is not initiated, call ApplyDirichletBC first")
 #endif
 
 xvec => x%GetPointer()

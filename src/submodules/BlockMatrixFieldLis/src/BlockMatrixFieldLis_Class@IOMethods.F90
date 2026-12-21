@@ -13,11 +13,10 @@
 !
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
-!
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains constructor method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Display method of BlockMatrixFieldLis_
 
 SUBMODULE(BlockMatrixFieldLis_Class) IOMethods
 USE Display_Method, ONLY: Display
@@ -25,10 +24,15 @@ IMPLICIT NONE
 
 #include "lisf.h"
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "BlockMatrixFieldLis_Class@IOMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                 Import
+!                                                                     Display
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Display
@@ -43,7 +47,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%MatrixField_%Display(msg=msg, unitno=unitno)
+CALL obj%BlockMatrixField_%Display(msg=msg, unitno=unitno)
 
 IF (obj%engine%Chars() .EQ. "LIS_OMP") THEN
 
@@ -68,11 +72,5 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Display
-
-!----------------------------------------------------------------------------
-!                                                              Include error
-!----------------------------------------------------------------------------
-
-#include "../../include/errors.F90"
 
 END SUBMODULE IOMethods

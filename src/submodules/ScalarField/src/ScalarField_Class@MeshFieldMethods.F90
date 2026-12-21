@@ -40,7 +40,7 @@ IMPLICIT NONE
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
-                           "ScalarField_Class@GetMethods.F90"
+                           "ScalarField_Class@MeshFieldMethods.F90"
 #endif
 
 CONTAINS
@@ -50,7 +50,6 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetMeshField
-USE QuadraturePoint_Method, ONLY: QuadraturePoint
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetMeshField()"
 #endif
@@ -121,6 +120,7 @@ sol_fevar = NodalVariable(tsize=maxFedofCon, RANK=TypeFEVariableScalar, &
                           varType=TypeFEVariableSpace)
 
 DO iel = 1, tElements
+  IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=math%yes)) CYCLE
 
   CALL obj%geofedof%SetFE(globalElement=iel, islocal=math%yes)
   CALL obj%fedof%SetFE(globalElement=iel, islocal=math%yes)

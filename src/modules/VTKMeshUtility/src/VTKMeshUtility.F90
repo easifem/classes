@@ -79,8 +79,8 @@ PUBLIC :: VTKGetFieldCompo
 ! The coordinates not stored in the mesh, such as `z` in 2D, are zero.
 ! The point ids are zero based.
 !
-! If an element has no VTK cell type, the routine raises an error and
-! returns.
+! In debug builds the routine raises an error when an element has no VTK
+! cell type.
 !
 ! @note
 ! `nCells` is the number of active elements. It can be smaller than
@@ -95,6 +95,11 @@ PUBLIC :: VTKGetFieldCompo
 !
 ! - [test 1](|classes|VTKMeshUtility/examples/VTKGetLinearGrid_test_1.F90)
 ! - [test 2](|classes|VTKMeshUtility/examples/VTKGetLinearGrid_test_2.F90)
+!
+! Changes:
+!
+! - 2026-12-20: The check of the VTK cell type runs only in debug
+!     builds
 !
 ! See also: [[VTKGetLagrangeGrid]], [[VTKGetVertexValues]]
 
@@ -127,6 +132,10 @@ END INTERFACE
 ! element of the mesh of `fedof`. The order of a cell is the cell order
 ! of `fedof`. The routine reallocates all output arrays.
 !
+! A VTK Lagrange cell has the same order in all directions. If the
+! orders of a cell differ by direction, the routine uses the largest
+! one, so the plot does not lose resolution.
+!
 ! For each active element, the routine does the following.
 !
 ! 1. It reads the cell order `p` from `fedof`.
@@ -142,14 +151,19 @@ END INTERFACE
 ! The point order is the same as in [[VTKGetLagrangeValues]]. Hence the
 ! values computed there match the points computed here.
 !
-! If no VTK cell type exists for a topology and order, the routine
-! raises an error and returns. For example, a triangle with `p >= 3`
+! In debug builds the routine raises an error when no VTK cell type
+! exists for a topology and order. For example, a triangle with `p >= 3`
 ! has no VTK cell type.
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKMeshUtility/examples/VTKGetLagrangeGrid_test_1.F90)
 ! - [test 2](|classes|VTKMeshUtility/examples/VTKGetLagrangeGrid_test_2.F90)
+!
+! Changes:
+!
+! - 2026-12-20: The order of a cell is the largest of its orders, and
+!     the check of the VTK cell type runs only in debug builds
 !
 ! See also: [[VTKGetLagrangeValues]], [[VTKGetLinearGrid]]
 
@@ -188,8 +202,8 @@ END INTERFACE
 ! - For a `VectorField_`, `values` has three rows. Missing components
 !   are zero.
 !
-! For other field types, the routine raises an error and returns.
-! It also raises an error when the field has fewer than `nPoints` DOFs.
+! In debug builds the routine raises an error for other field types,
+! and when the field has fewer than `nPoints` DOFs.
 !
 ! @note
 ! Use the number of points of the grid as `nPoints`. The field must
@@ -199,6 +213,10 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|VTKMeshUtility/examples/VTKGetVertexValues_test_1.F90)
+!
+! Changes:
+!
+! - 2026-12-20: The checks run only in debug builds
 !
 ! See also: [[VTKGetLinearGrid]], [[VTKGetFieldCompo]]
 
@@ -230,8 +248,8 @@ END INTERFACE
 ! - For a `VectorField_`, `values` has three rows. Missing components
 !   are zero.
 !
-! If `field` has no FEDOF or no geometry FEDOF, the routine raises an
-! error and returns. It does the same for other field types.
+! In debug builds the routine raises an error when `field` has no FEDOF
+! or no geometry FEDOF, and for other field types.
 !
 ! @note
 ! Build the grid with the `fedof` and `geofedof` of the same field.
@@ -245,6 +263,10 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|VTKMeshUtility/examples/VTKGetLagrangeValues_test_1.F90)
+!
+! Changes:
+!
+! - 2026-12-20: The checks run only in debug builds
 !
 ! See also: [[VTKGetLagrangeGrid]], [[VTKGetFieldCompo]]
 

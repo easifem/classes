@@ -13,23 +13,26 @@
 !
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
-!
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains constructor method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: HDF5 import and export methods of BlockMatrixFieldLis_
 
 SUBMODULE(BlockMatrixFieldLis_Class) HDFMethods
-USE CSRMatrix_Method, ONLY: GetNNZ
 USE String_Class, ONLY: String
 IMPLICIT NONE
 
 #include "lisf.h"
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "BlockMatrixFieldLis_Class@HDFMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!
+!                                                                      Export
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Export
@@ -45,7 +48,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%MatrixField_%Export(hdf5=hdf5, group=group)
+CALL obj%BlockMatrixField_%Export(hdf5=hdf5, group=group)
 
 isok = ALLOCATED(obj%lis_ia)
 IF (isok) THEN
@@ -66,7 +69,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_Export
 
 !----------------------------------------------------------------------------
-!                                                                 Import
+!                                                                      Import
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Import
@@ -74,51 +77,28 @@ MODULE PROCEDURE obj_Import
 CHARACTER(*), PARAMETER :: myName = "obj_Import()"
 #endif
 
-INTEGER(I4B) :: ierr, nnz
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%MatrixField_%IMPORT( &
+CALL obj%BlockMatrixField_%IMPORT( &
   hdf5=hdf5, group=group, rowFedof=rowFedof, rowFedofs=rowFedofs, &
   rowGeoFedof=rowGeoFedof, rowGeoFedofs=rowGeoFedofs, colFedof=colFedof, &
   colFedofs=colFedofs, colGeoFedof=colGeoFedof, colGeoFedofs=colGeoFedofs)
 
-CALL lis_matrix_create(obj%comm, obj%lis_ptr, ierr)
+CALL MakeLisMatrix( &
+  mat=obj%mat, comm=obj%comm, local_n=obj%local_n, global_n=obj%global_n, &
+  ia=obj%lis_ia, ja=obj%lis_ja, lis_ptr=obj%lis_ptr, is=obj%is, ie=obj%ie)
 
-#ifdef DEBUG_VER
-CALL CHKERR(ierr)
-#endif
-
-CALL lis_matrix_set_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
-CALL CHKERR(ierr)
-
-nnz = GetNNZ(obj%mat)
-obj%lis_ia = obj%mat%csr%ia - 1
-obj%lis_ja = obj%mat%csr%ja - 1
-
-CALL lis_matrix_set_csr(nnz, obj%lis_ia, obj%lis_ja, obj%mat%a, obj%lis_ptr, &
-                        ierr)
-#ifdef DEBUG_VER
-CALL CHKERR(ierr)
-#endif
-
-CALL lis_matrix_assemble(obj%lis_ptr, ierr)
-#ifdef DEBUG_VER
-CALL CHKERR(ierr)
-#endif
-
-CALL lis_matrix_get_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
-#ifdef DEBUG_VER
-CALL CHKERR(ierr)
-#endif
-
-CALL lis_matrix_get_range(obj%lis_ptr, obj%is, obj%ie, ierr)
-#ifdef DEBUG_VER
-CALL CHKERR(ierr)
-#endif
+! The imported field with the Dirichlet submatrix also needs its LIS
+! submatrix
+IF (obj%isSubmatInit) THEN
+  CALL MakeLisMatrix( &
+    mat=obj%submat, comm=obj%comm, local_n=obj%local_n, &
+    global_n=obj%global_n, ia=obj%submat_lis_ia, ja=obj%submat_lis_ja, &
+    lis_ptr=obj%submat_lis_ptr, is=obj%submat_is, ie=obj%submat_ie)
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

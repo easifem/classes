@@ -21,13 +21,10 @@
 SUBMODULE(MeshSelection_Class) ConstructorMethods
 USE BoundingBox_Method, ONLY: BoundingBox_Copy => Copy
 USE BoundingBox_Method, ONLY: BoundingBox_Deallocate => DEALLOCATE
-USE BoundingBox_Method, ONLY: BoundingBox_Initiate => Initiate
 USE BoundingBox_Method, ONLY: BoundingBox_Reallocate => Reallocate
 USE InputUtility, ONLY: Input
 USE IntVector_Method, ONLY: IntVector_Copy => Copy
 USE IntVector_Method, ONLY: IntVector_Deallocate => DEALLOCATE
-USE IntVector_Method, ONLY: IntVector_IsAllocated => IsAllocated
-USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -78,78 +75,6 @@ ans = obj%ms(4)
 END PROCEDURE obj_IsSelectionByBox
 
 !----------------------------------------------------------------------------
-!                                                       GetTotalPointMeshid
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_GetTotalPointMeshid
-! ans = obj%totalPointMeshid
-! END PROCEDURE obj_GetTotalPointMeshid
-
-!----------------------------------------------------------------------------
-!                                                       GetTotalCurveMeshid
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_GetTotalCurveMeshid
-! ans = obj%totalCurveMeshid
-! END PROCEDURE obj_GetTotalCurveMeshid
-
-!----------------------------------------------------------------------------
-!                                                       GetTotalSurfaceMeshid
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_GetTotalSurfaceMeshid
-! ans = obj%totalSurfaceMeshid
-! END PROCEDURE obj_GetTotalSurfaceMeshid
-
-!----------------------------------------------------------------------------
-!                                                       GetTotalVolumeMeshid
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_GetTotalVolumeMeshid
-! ans = obj%totalVolumeMeshid
-! END PROCEDURE obj_GetTotalVolumeMeshid
-
-!----------------------------------------------------------------------------
-!                                                       GetTotalPointElemNum
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_GetTotalPointElemNum
-! ans = obj%totalPointElemNum
-! END PROCEDURE obj_GetTotalPointElemNum
-
-!----------------------------------------------------------------------------
-!                                                       GetTotalCurveElemNum
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_GetTotalCurveElemNum
-! ans = obj%totalCurveElemNum
-! END PROCEDURE obj_GetTotalCurveElemNum
-
-!----------------------------------------------------------------------------
-!                                                       GetTotalSurfaceElemNum
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_GetTotalSurfaceElemNum
-! ans = obj%totalSurfaceElemNum
-! END PROCEDURE obj_GetTotalSurfaceElemNum
-
-!----------------------------------------------------------------------------
-!                                                       GetTotalVolumeElemNum
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_GetTotalVolumeElemNum
-! ans = obj%totalVolumeElemNum
-! END PROCEDURE obj_GetTotalVolumeElemNum
-
-!----------------------------------------------------------------------------
-!                                                       GetTotalPointNodenum
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_GetTotalPointNodenum
-! ans = obj%totalPoint
-! END PROCEDURE obj_GetTotalPointNodenum
-
-!----------------------------------------------------------------------------
 !                                                                 Initiate
 !----------------------------------------------------------------------------
 
@@ -193,18 +118,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 obj%isinit = .FALSE.
 obj%ms = .FALSE.
-obj%totalPointMeshid = 0
-obj%totalCurveMeshid = 0
-obj%totalSurfaceMeshid = 0
-obj%totalVolumeMeshid = 0
-obj%totalPointElemNum = 0
-obj%totalCurveElemNum = 0
-obj%totalSurfaceElemNum = 0
-obj%totalVolumeElemNum = 0
-obj%totalPointNodenum = 0
-obj%totalCurveNodenum = 0
-obj%totalSurfaceNodenum = 0
-obj%totalVolumeNodenum = 0
 
 CALL IntVector_DEALLOCATE(obj%pointMeshID)
 CALL IntVector_Deallocate(obj%curveMeshID)
@@ -275,19 +188,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 obj%isinit = obj2%isinit
 obj%ms = obj2%ms
-
-obj%totalPointMeshid = obj2%totalPointMeshid
-obj%totalCurveMeshid = obj2%totalCurveMeshid
-obj%totalSurfaceMeshid = obj2%totalSurfaceMeshid
-obj%totalVolumeMeshid = obj2%totalVolumeMeshid
-obj%totalPointElemnum = obj2%totalPointElemnum
-obj%totalCurveElemnum = obj2%totalCurveElemnum
-obj%totalSurfaceElemnum = obj2%totalSurfaceElemnum
-obj%totalVolumeElemnum = obj2%totalVolumeElemnum
-obj%totalPointNodenum = obj2%totalPointNodenum
-obj%totalCurveNodenum = obj2%totalCurveNodenum
-obj%totalSurfaceNodenum = obj2%totalSurfaceNodenum
-obj%totalVolumeNodenum = obj2%totalVolumeNodenum
 
 CALL IntVector_Copy(obj=obj%pointMeshID, obj2=obj2%pointMeshID)
 CALL IntVector_Copy(obj=obj%curveMeshID, obj2=obj2%curveMeshID)

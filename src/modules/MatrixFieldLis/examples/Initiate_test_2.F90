@@ -17,8 +17,8 @@
 ! LIS matrix with 8 rows. The CSR column indices go up to 6.
 !
 ! With every entry of A equal to 1 and x = 1, each row of A has 4
-! entries, so y = A x = 4. DEALLOCATE frees the LIS matrix, but keeps
-! the LIS vector of u2.
+! entries, so y = A x = 4. A second Initiate frees the old LIS matrix.
+! DEALLOCATE frees the LIS matrix, but keeps the LIS vector of u2.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -85,7 +85,19 @@ BLOCK
   CALL OK(ALL(ABS(found - 4.0_DFP) .LT. tol), "Matvec: y = A x = 4")
 END BLOCK
 
-! Test 4: DEALLOCATE keeps the LIS vector of u2
+! Test 4: initiate again
+BLOCK
+  REAL(DFP) :: found(8)
+  INTEGER(I4B) :: tsize
+
+  CALL obj%Initiate(rowObj=u1, colObj=u2)
+  CALL obj%Set(VALUE=2.0_DFP)
+  CALL obj%Matvec(x=u2, y=u1)
+  CALL u1%Get(VALUE=found, tsize=tsize)
+  CALL OK(ALL(ABS(found - 8.0_DFP) .LT. tol), "Initiate again: y = 8")
+END BLOCK
+
+! Test 5: DEALLOCATE keeps the LIS vector of u2
 BLOCK
   REAL(DFP) :: found(6)
   INTEGER(I4B) :: tsize

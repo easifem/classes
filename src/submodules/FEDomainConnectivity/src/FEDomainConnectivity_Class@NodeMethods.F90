@@ -21,7 +21,6 @@ USE BaseType, ONLY: BoundingBox_
 USE BaseType, ONLY: math => TypeMathOpt
 USE BoundingBox_Method, ONLY: OPERATOR(.INTERSECTION.)
 USE BoundingBox_Method, ONLY: OPERATOR(.isIntersect.)
-USE Display_Method, ONLY: ToString
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
@@ -33,6 +32,76 @@ CHARACTER(*), PARAMETER :: modName = &
 CONTAINS
 
 !----------------------------------------------------------------------------
+!                                                           NodeToNodeHelper
+!----------------------------------------------------------------------------
+
+! Set nodeToNode(i) = j for each node i of mesh1 and node j of mesh2 that have
+! the same coordinates. i and j are global node numbers.
+
+SUBROUTINE NodeToNodeHelper(obj, mesh1, mesh2)
+  CLASS(FEDomainConnectivity_), INTENT(INOUT) :: obj
+  !! connectivity object, nodeToNode is allocated
+  CLASS(AbstractMesh_), INTENT(INOUT) :: mesh1, mesh2
+  !! meshes
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "NodeToNodeHelper()"
+#endif
+  TYPE(BoundingBox_) :: box, box1, box2
+  LOGICAL(LGT) :: isok
+  INTEGER(I4B), ALLOCATABLE :: nptrs1(:)
+  INTEGER(I4B) :: ii, tnodes1, node1(1), node2(1), nrow, ncol
+  REAL(DFP) :: x1(3, 1), x2(3, 1)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  box1 = mesh1%GetBoundingBox()
+  box2 = mesh2%GetBoundingBox()
+
+#ifdef DEBUG_VER
+  isok = box1.IsIntersect.box2
+  CALL AssertError1(isok, myName, &
+                    "The two meshes do not overlap")
+#endif
+
+  box = box1.INTERSECTION.box2
+
+! INFO: These nptrs are global node number in mesh1
+  CALL mesh1%GetNptrsInBox(nptrs=nptrs1, box=box, isStrict=math%no)
+
+  tnodes1 = SIZE(nptrs1)
+
+  x1 = 0.0_DFP
+  x2 = 0.0_DFP
+
+  DO ii = 1, tnodes1
+    ! INFO: nptrs1 are global node numbers of mesh1
+    node1(1) = nptrs1(ii)
+    CALL mesh1%GetNodeCoord(globalNode=node1, nodeCoord=x1, &
+                            islocal=math%no, nrow=nrow, ncol=ncol)
+
+    !INFO: node2 is global node number in mesh2
+    CALL mesh2%GetNearestNode(qv=x1(1:nrow, 1), x=x2(:, 1), &
+                              globalNode=node2(1))
+
+    ! only the first nrow components of x1 are set
+    isok = ALL(x1(1:nrow, 1) .APPROXEQ. x2(1:nrow, 1))
+
+    IF (isok) obj%nodeToNode(node1(1)) = node2(1)
+  END DO
+
+  IF (ALLOCATED(nptrs1)) DEALLOCATE(nptrs1)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END SUBROUTINE NodeToNodeHelper
+
+!----------------------------------------------------------------------------
 !                                                    InitiateNodeToNodeData
 !----------------------------------------------------------------------------
 
@@ -40,11 +109,9 @@ MODULE PROCEDURE obj_InitiateNodeToNodeData1
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_InitiateNodeToNodeData1()"
 #endif
-  TYPE(BoundingBox_) :: box, box1, box2
-  LOGICAL(LGT) :: isvar, isok
-  INTEGER(I4B), ALLOCATABLE :: nptrs1(:)
-  INTEGER(I4B) :: ii, nsd, tnodes1, node1, node2, tsize, gnode1
-  REAL(DFP) :: x1(3), x2(3)
+  CLASS(AbstractMesh_), POINTER :: mesh1, mesh2
+  LOGICAL(LGT) :: isok
+  INTEGER(I4B) :: ii
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -83,42 +150,10 @@ MODULE PROCEDURE obj_InitiateNodeToNodeData1
   CALL Reallocate(obj%nodeToNode, ii)
   obj%isNodeToNode = math%yes
 
-  box1 = domain1%GetBoundingBox()
-  box2 = domain2%GetBoundingBox()
-  isvar = box1.IsIntersect.box2
-
-#ifdef DEBUG_VER
-  CALL AssertError1(isvar, myName, &
-                    'The two domains (domain1 and domain2) ' // &
-                    "does not overlap each other.")
-#endif
-
-  box = box1.INTERSECTION.box2
-
-  CALL domain1%GetNptrsInBox(nptrs=nptrs1, box=box, isStrict=math%no)
-  nsd = domain1%GetNSD()
-  tnodes1 = SIZE(nptrs1)
-
-  x1 = 0.0_DFP
-  x2 = 0.0_DFP
-
-  DO ii = 1, tnodes1
-    ! INFO: nptrs1 are local node numbers of domain1
-    node1 = nptrs1(ii)
-    CALL domain1%GetNodeCoord(globalNode=node1, nodeCoord=x1, &
-                              islocal=math%yes, tsize=tsize)
-
-    ! INFO: node2 is a global node number of domain2
-    CALL domain2%GetNearestNode(qv=x1(1:tsize), x=x2, globalNode=node2)
-
-    ! only the first nsd (tsize) components are set
-    isok = ALL(x1(1:tsize) .APPROXEQ. x2(1:tsize))
-
-    gnode1 = domain1%GetGlobalNodeNumber(localNode=node1)
-    IF (isok) obj%nodeToNode(gnode1) = node2
-  END DO
-
-  IF (ALLOCATED(nptrs1)) DEALLOCATE(nptrs1)
+  mesh1 => domain1%GetMeshPointer()
+  mesh2 => domain2%GetMeshPointer()
+  CALL NodeToNodeHelper(obj=obj, mesh1=mesh1, mesh2=mesh2)
+  NULLIFY (mesh1, mesh2)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -134,11 +169,8 @@ MODULE PROCEDURE obj_InitiateNodeToNodeData2
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_InitiateNodeToNodeData2()"
 #endif
-  TYPE(BoundingBox_) :: box, box1, box2
-  LOGICAL(LGT) :: isvar, isok
-  INTEGER(I4B), ALLOCATABLE :: nptrs1(:)
-  INTEGER(I4B) :: ii, nsd, tnodes1, node1(1), node2(1), nrow, ncol
-  REAL(DFP) :: x1(3, 1), x2(3, 1)
+  LOGICAL(LGT) :: isok
+  INTEGER(I4B) :: ii
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -177,43 +209,7 @@ MODULE PROCEDURE obj_InitiateNodeToNodeData2
   CALL Reallocate(obj%nodeToNode, ii)
   obj%isNodeToNode = math%yes
 
-  box1 = mesh1%GetBoundingBox()
-  box2 = mesh2%GetBoundingBox()
-
-#ifdef DEBUG_VER
-  isvar = box1.IsIntersect.box2
-  CALL AssertError1(isvar, myName, &
-                    'The two mesh does not overlap each other.')
-#endif
-
-  box = box1.INTERSECTION.box2
-
-! INFO: These nptrs are global node number in mesh1
-  CALL mesh1%GetNptrsInBox(nptrs=nptrs1, box=box, isStrict=math%no)
-  nsd = mesh1%GetNSD()
-
-  tnodes1 = SIZE(nptrs1)
-
-  x1 = 0.0_DFP
-  x2 = 0.0_DFP
-
-  DO ii = 1, tnodes1
-    ! INFO: nptrs1 are global node numbers of mesh1
-    node1(1) = nptrs1(ii)
-    CALL mesh1%GetNodeCoord(globalNode=node1, nodeCoord=x1, &
-                            islocal=math%no, nrow=nrow, ncol=ncol)
-
-    !INFO: node2 is global node number in mesh2
-    CALL mesh2%GetNearestNode(qv=x1(1:nrow, 1), x=x2(:, 1), &
-                              globalNode=node2(1))
-
-    ! only the first nrow (nsd) components of x1 are set
-    isok = ALL(x1(1:nrow, 1) .APPROXEQ. x2(1:nrow, 1))
-
-    IF (isok) obj%nodeToNode(node1(1)) = node2(1)
-  END DO
-
-  IF (ALLOCATED(nptrs1)) DEALLOCATE(nptrs1)
+  CALL NodeToNodeHelper(obj=obj, mesh1=mesh1, mesh2=mesh2)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -235,7 +231,8 @@ MODULE PROCEDURE obj_GetNodeToNodePointer
                           '[START] ')
 #endif
 
-  ans => obj%NodeToNode
+  ans => NULL()
+  IF (ALLOCATED(obj%nodeToNode)) ans => obj%nodeToNode
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

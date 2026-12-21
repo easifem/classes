@@ -10,9 +10,6 @@
 ! First the object reads very_small_quad4_mesh.h5 (the unit square, 2D).
 ! Then it reads small_hexa8_mesh.h5 (the unit cube, 3D). In the cube,
 ! the node nearest to (0, 0, 0.9) is node 5 at (0, 0, 1).
-!
-! Expected to fail: Deallocate does not free the kdtree, so
-! GetNearestNode searches the tree of the old mesh.
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt
@@ -69,5 +66,13 @@ PROGRAM main
             "hexa mesh: coordinates")
   END BLOCK
 
-  CALL obj%DEALLOCATE()
+  ! Test 4: the linked lists and binary trees share the node and element
+  ! data of the mesh, so the data must be freed only once
+  BLOCK
+    CALL obj%InitiateDynamicDataStructure()
+    CALL obj%DEALLOCATE()
+    CALL OK(obj%IsEmpty(), "Deallocate: after the dynamic data")
+    CALL obj%DEALLOCATE()
+    CALL OK(obj%IsEmpty(), "Deallocate: second call")
+  END BLOCK
 END PROGRAM main

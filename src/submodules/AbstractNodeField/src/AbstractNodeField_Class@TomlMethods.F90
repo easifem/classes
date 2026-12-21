@@ -16,14 +16,13 @@
 
 SUBMODULE(AbstractNodeField_Class) TomlMethods
 USE DirichletBC_Class, ONLY: DirichletBCImportFromToml
-USE Display_Method, ONLY: Display, ToString
+USE Display_Method, ONLY: ToString
 USE EngineOpt_Class, ONLY: TypeEngineName => TypeEngineOpt
 USE FieldOpt_Class, ONLY: TypeField => TypeFieldOpt
 USE NeumannBC_Class, ONLY: NeumannBCImportFromToml
+USE ReallocateUtility, ONLY: Reallocate
 USE String_Class, ONLY: String
-USE tomlf, ONLY: toml_array
 USE tomlf, ONLY: toml_get => get_value
-USE tomlf, ONLY: toml_len => len
 USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
@@ -38,9 +37,9 @@ CONTAINS
 !                                                          ReadOptsFromToml
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_ReadOptsFromToml
+MODULE PROCEDURE obj_ReadOptsFromToml1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_ReadOptsFromToml()"
+CHARACTER(*), PARAMETER :: myName = "obj_ReadOptsFromToml1()"
 #endif
 
 TYPE(String) :: astr
@@ -79,15 +78,15 @@ IF (ALLOCATED(compo)) DEALLOCATE (compo)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_ReadOptsFromToml
+END PROCEDURE obj_ReadOptsFromToml1
 
 !----------------------------------------------------------------------------
 !                                                         ReadFEDOFFromToml
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_ReadFEDOFFromToml
+MODULE PROCEDURE obj_ReadFEDOFFromToml1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_ReadFEDOFFromToml()"
+CHARACTER(*), PARAMETER :: myName = "obj_ReadFEDOFFromToml1()"
 #endif
 
 #ifdef DEBUG_VER
@@ -103,7 +102,145 @@ CALL AbstractFieldReadTimeFEDOFFromToml1(table=table, timefedof=timefedof)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_ReadFEDOFFromToml
+END PROCEDURE obj_ReadFEDOFFromToml1
+
+!----------------------------------------------------------------------------
+!                                                            ReadOptsFromToml
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_ReadOptsFromToml2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ReadOptsFromToml2()"
+#endif
+
+TYPE(String) :: astr
+INTEGER(I4B), ALLOCATABLE :: compo(:)
+INTEGER(I4B) :: origin, STAT, tsize
+LOGICAL(LGT) :: isFound, isScalar
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL ReadNameFromToml(table=table, name=astr)
+name = astr%chars()
+
+CALL ReadEngineFromToml(table=table, engine=astr)
+engine = astr%chars()
+astr = ""
+
+CALL ReadFieldTypeFromToml(table=table, fieldType=fieldType)
+
+CALL GetValue(table=table, key="physicalVarNames", &
+              VALUE=physicalVarNames, origin=origin, STAT=STAT, &
+              isFound=isFound, isScalar=isScalar)
+
+#ifdef DEBUG_VER
+CALL AssertError1(isFound, myName, &
+                  "physicalVarNames is not found in the table")
+#endif
+
+tsize = SIZE(physicalVarNames)
+
+CALL ReadSpaceCompoFromToml(table=table, spaceCompo=compo, &
+                            isSpaceCompo=isFound, &
+                            isSpaceCompoScalar=isScalar)
+CALL SetCompo(ans=spaceCompo, name="spaceCompo")
+
+CALL ReadTimeCompoFromToml(table=table, timeCompo=compo, &
+                           isTimeCompo=isFound, &
+                           isTimeCompoScalar=isScalar)
+CALL SetCompo(ans=timeCompo, name="timeCompo")
+
+IF (ALLOCATED(compo)) DEALLOCATE (compo)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+CONTAINS
+
+! one component if the key is absent, one value for all variables if the
+! table has a single value
+SUBROUTINE SetCompo(ans, name)
+  INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: ans(:)
+  !! components of each physical variable
+  CHARACTER(*), INTENT(IN) :: name
+  !! name of the key
+
+  CALL Reallocate(ans, tsize)
+  ans = math%one_i
+  IF (.NOT. isFound) RETURN
+
+  IF (SIZE(compo) .EQ. 1) THEN
+    ans = compo(1)
+    RETURN
+  END IF
+
+#ifdef DEBUG_VER
+  CALL AssertError2(SIZE(compo), tsize, myName, &
+                    "a=size("//name//"), b=size(physicalVarNames)")
+#endif
+
+  ans = compo(1:tsize)
+END SUBROUTINE SetCompo
+END PROCEDURE obj_ReadOptsFromToml2
+
+!----------------------------------------------------------------------------
+!                                                           ReadFEDOFFromToml
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_ReadFEDOFFromToml2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ReadFEDOFFromToml2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL AbstractFieldReadFEDOFFromToml2(table=table, fedof=fedof, dom=dom)
+CALL AbstractFieldReadGeoFEDOFFromToml2(table=table, fedof=geofedof, dom=dom)
+
+IF (PRESENT(timefedof)) THEN
+  CALL AbstractFieldReadTimeFEDOFFromToml2(table=table, timefedof=timefedof)
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_ReadFEDOFFromToml2
+
+!----------------------------------------------------------------------------
+!                                                           ReadFEDOFFromToml
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_ReadFEDOFFromToml3
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ReadFEDOFFromToml3()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL AbstractFieldReadFEDOFFromToml3(table=table, fedof=fedof, dom=dom)
+CALL AbstractFieldReadGeoFEDOFFromToml3(table=table, fedof=geofedof, dom=dom)
+
+IF (PRESENT(timefedof)) THEN
+  CALL AbstractFieldReadTimeFEDOFFromToml2(table=table, timefedof=timefedof)
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_ReadFEDOFFromToml3
 
 !----------------------------------------------------------------------------
 !                                                            ReadBCFromToml
@@ -122,6 +259,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL AbstractFieldReadDBCFromToml(obj=obj, table=table)
 CALL AbstractFieldReadNBCFromToml(obj=obj, table=table)
 CALL AbstractFieldReadPointNBCFromToml(obj=obj, table=table)
+
+! count the new boundary conditions in the next SetMaxTotalNodeNumForBC
+obj%isMaxTotalNodeNumForBCSet = math%no
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -185,24 +325,15 @@ MODULE PROCEDURE obj_ImportFromToml3
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml3()"
 #endif
 
-LOGICAL(LGT) :: isok
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+CALL AssertError1(math%no, myName, &
+                  "this routine should be implemented by child class")
 #endif
-
-CALL AbstractFieldReadFEDOFFromToml2(table=table, fedof=fedof, dom=dom)
-CALL AbstractFieldReadGeoFEDOFFromToml2(table=table, fedof=geofedof, dom=dom)
-
-isok = PRESENT(timefedof)
-IF (isok) CALL AbstractFieldReadTimeFEDOFFromToml2( &
-  table=table, timefedof=timefedof)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -266,25 +397,15 @@ MODULE PROCEDURE obj_ImportFromToml5
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml5()"
 #endif
 
-LOGICAL(LGT) :: isok
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+CALL AssertError1(math%no, myName, &
+                  "this routine should be implemented by child class")
 #endif
-
-CALL AbstractFieldReadFEDOFFromToml3(table=table, fedof=fedof, dom=dom)
-CALL AbstractFieldReadGeoFEDOFFromToml3(table=table, fedof=geofedof, dom=dom)
-
-isok = PRESENT(timefedof)
-IF (isok) THEN
-  CALL AbstractFieldReadTimeFEDOFFromToml2(table=table, timefedof=timefedof)
-END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -647,7 +768,10 @@ SUBROUTINE AbstractFieldReadFEDOFFromToml2(table, fedof, dom)
     !! Read docs of AbstractFieldReadFEDOFFromToml1
 
   ! Internal variables
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "AbstractFieldReadFEDOFFromToml2()"
+#endif
+
   CHARACTER(:), ALLOCATABLE :: key
   TYPE(String), ALLOCATABLE :: physicalVarNames(:)
   INTEGER(I4B) :: origin, STAT, tsize, ii, tPhysicalVarNames
@@ -976,7 +1100,10 @@ SUBROUTINE AbstractFieldReadGeoFEDOFFromToml2(table, fedof, dom)
     !! Read docs of AbstractFieldReadFEDOFFromToml1
 
 ! Internal variables
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "AbstractFieldReadGeoFEDOFFromToml2()"
+#endif
+
   CHARACTER(:), ALLOCATABLE :: key
   TYPE(String), ALLOCATABLE :: physicalVarNames(:)
   INTEGER(I4B) :: origin, STAT, tsize, ii, tPhysicalVarNames
@@ -1293,27 +1420,75 @@ END SUBROUTINE AbstractFieldReadTimeFEDOFFromToml1
 SUBROUTINE AbstractFieldReadTimeFEDOFFromToml2(table, timefedof)
   TYPE(toml_table), INTENT(INOUT) :: table
   TYPE(TimeFEDOFPointer_), ALLOCATABLE, INTENT(INOUT) :: timefedof(:)
-  !! Timefedof, read the docs above
+  !! The size of timefedof should be total number of physical variables
+  !! If timefedof is allocated then all its ptr should be associated
 
+  ! Internal variables
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "AbstractFieldReadTimeFEDOFFromToml2()"
 #endif
+
+  TYPE(String), ALLOCATABLE :: physicalVarNames(:)
+  INTEGER(I4B) :: origin, STAT, ii, tsize
+  LOGICAL(LGT) :: isok, isFound, isScalar
+  TYPE(toml_table), POINTER :: node
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
 #endif
 
+  CALL GetValue(table=table, key="physicalVarNames", &
+                VALUE=physicalVarNames, origin=origin, STAT=STAT, &
+                isFound=isFound, isScalar=isScalar)
+  tsize = 0
+  IF (isFound) tsize = SIZE(physicalVarNames)
+
+  isok = ALLOCATED(timefedof)
+  IF (.NOT. isok) THEN
+    ALLOCATE (timefedof(tsize))
+    DO ii = 1, tsize
+      ALLOCATE (timefedof(ii)%ptr)
+    END DO
+  END IF
+
 #ifdef DEBUG_VER
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[WIP ERROR] :: This routine is under development')
+  CALL AssertError2(SIZE(timefedof), tsize, myName, &
+                    "a=size(timefedof), b=size(physicalVarNames)")
 #endif
+
+  nameloop: DO ii = 1, tsize
+
+#ifdef DEBUG_VER
+    isok = ASSOCIATED(timefedof(ii)%ptr)
+    CALL AssertError1(isok, myName, &
+                      "timefedof("//ToString(ii)//")%ptr is not associated")
+#endif
+
+    isok = timefedof(ii)%ptr%IsInitiated()
+    IF (isok) CYCLE nameloop
+
+    ! Get the node (subtable) from toml table for each physical variable
+    node => NULL()
+    CALL toml_get(table, physicalVarNames(ii)%chars(), node, &
+                  origin=origin, requested=math%no, STAT=STAT)
+
+#ifdef DEBUG_VER
+    isok = ASSOCIATED(node)
+    CALL AssertError1(isok, myName, &
+                      physicalVarNames(ii)//" node not found")
+#endif
+
+    CALL AbstractFieldReadTimeFEDOFFromToml1(table=node, &
+                                             timefedof=timefedof(ii)%ptr)
+  END DO nameloop
+
+  node => NULL()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-
 END SUBROUTINE AbstractFieldReadTimeFEDOFFromToml2
 
 !----------------------------------------------------------------------------

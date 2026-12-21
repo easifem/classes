@@ -21,7 +21,6 @@
 SUBMODULE(MeshSelection_Class) GetElemNumMethods
 USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE IntVector_Method, ONLY: IntVectorSize => Size
-USE IntVector_Method, ONLY: IntVectorGet_ => Get_
 IMPLICIT NONE
 
 #ifdef DEBUG_VER

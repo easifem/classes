@@ -41,9 +41,10 @@ MODULE PROCEDURE obj_ExportToVTK
 
   LOGICAL(LGT) :: opentag_, closetag_, content_, isok, isNodeCoord
   INTEGER(INT8), ALLOCATABLE :: types(:)
-  INTEGER(I4B) :: ncells, npoints, ii, jj, nne, maxnne, elemtype, tsize
+  INTEGER(I4B) :: ncells, npoints, ii, jj, nne, maxnne, elemtype, tsize, &
+    tElements, icell
   INTEGER(I4B), ALLOCATABLE :: vtkindx(:), connectivity(:), &
-    offsets(:), cellcon(:)
+    offsets(:), cellcon(:), localcon(:)
   REAL(DFP), ALLOCATABLE :: xij(:, :)
 
 #ifdef DEBUG_VER
@@ -66,7 +67,14 @@ MODULE PROCEDURE obj_ExportToVTK
                              DataStructureType=VTK_UNSTRUCTUREDGRID)
   END IF
 
-  ncells = obj%GetTotalElements()
+  ! the file contains only the active elements
+  tElements = obj%GetTotalElements()
+  ncells = 0
+  DO ii = 1, tElements
+    isok = obj%isElementActive(globalElement=ii, islocal=.TRUE.)
+    IF (isok) ncells = ncells + 1
+  END DO
+
   npoints = obj%GetTotalNodes()
 
   opentag_ = Input(DEFAULT=.TRUE., option=OpenTag)
@@ -108,20 +116,23 @@ MODULE PROCEDURE obj_ExportToVTK
 #endif
 
     ALLOCATE(types(ncells), offsets(0:ncells), &
-             connectivity(maxnne * ncells), cellcon(maxnne), vtkindx(maxnne))
+             connectivity(maxnne * ncells), cellcon(maxnne), &
+             localcon(maxnne), vtkindx(maxnne))
 
     offsets(0) = 0
+    icell = 0
 
-    cell_loop: DO ii = 1, ncells
+    cell_loop: DO ii = 1, tElements
       isok = obj%isElementActive(globalElement=ii, islocal=.TRUE.)
       IF (.NOT. isok) CYCLE cell_loop
 
+      icell = icell + 1
       elemtype = obj%GetElemType(globalElement=ii, islocal=.TRUE.)
 
-      CALL GetVTKelementType_(elemtype=elemtype, vtk_type=types(ii), &
+      CALL GetVTKelementType_(elemtype=elemtype, vtk_type=types(icell), &
                               nptrs=vtkindx, tsize=nne)
 
-      offsets(ii) = offsets(ii - 1) + nne
+      offsets(icell) = offsets(icell - 1) + nne
 
       CALL obj%GetConnectivity_(globalElement=ii, islocal=.TRUE., &
                                 ans=cellcon, tsize=tsize)
@@ -133,10 +144,10 @@ MODULE PROCEDURE obj_ExportToVTK
 #endif
 
       CALL obj%GetLocalNodeNumber_(globalNode=cellcon(1:tsize), &
-                                   ans=cellcon(1:tsize), islocal=.FALSE.)
+                                   ans=localcon(1:tsize), islocal=.FALSE.)
 
       DO jj = 1, nne
-        connectivity(offsets(ii) - nne + jj) = cellcon(vtkindx(jj)) - 1
+        connectivity(offsets(icell - 1) + jj) = localcon(vtkindx(jj)) - 1
       END DO
 
     END DO cell_loop
@@ -160,6 +171,7 @@ MODULE PROCEDURE obj_ExportToVTK
   IF (ALLOCATED(connectivity)) DEALLOCATE(connectivity)
   IF (ALLOCATED(offsets)) DEALLOCATE(offsets)
   IF (ALLOCATED(cellcon)) DEALLOCATE(cellcon)
+  IF (ALLOCATED(localcon)) DEALLOCATE(localcon)
   IF (ALLOCATED(xij)) DEALLOCATE(xij)
 
 #ifdef DEBUG_VER
@@ -233,6 +245,7 @@ MODULE PROCEDURE obj_WriteData_vtk_r1
 
   CALL vtk%WritePiece()
   CALL vtk%CLOSE()
+  CALL vtk%DEALLOCATE()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -294,6 +307,7 @@ MODULE PROCEDURE obj_WriteData_vtk_r2
 
   CALL vtk%WritePiece()
   CALL vtk%CLOSE()
+  CALL vtk%DEALLOCATE()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -343,6 +357,7 @@ MODULE PROCEDURE obj_WriteData_vtk_r3
 
   CALL vtk%WritePiece()
   CALL vtk%CLOSE()
+  CALL vtk%DEALLOCATE()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

@@ -15,7 +15,7 @@
 !- Set(globalNode, islocal, VALUE, ivar, idof) sets one entry.
 !- Set(globalNode(:), islocal, VALUE, ivar) sets all DOFs of ivar at
 !  the nodes to one value.
-!- Set(globalNode(:), VALUE(:), islocal, ivar) sets all DOFs of ivar at
+!- Set(globalNode(:), islocal, VALUE(:), ivar) sets all DOFs of ivar at
 !  the nodes from a vector in DOF order.
 !- Set(globalNode(:), islocal, VALUE, ivar, idof) sets one DOF of ivar
 !  at the nodes to one value.
@@ -54,13 +54,9 @@ fedofs(1)%ptr => fedof
 geofedofs(1)%ptr => geofedof
 
 CALL w%Initiate( &
-  name="w", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[2, 3], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=2, physicalVarNames=["U", "T"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=42, &
-  fedof=fedofs, geofedof=geofedofs)
+  name="w", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[2, 3], tPhysicalVarNames=2, physicalVarNames=["U", "T"], &
+  tNodes=[6, 6], tSize=42, fedof=fedofs, geofedof=geofedofs)
 
 ! Test 1: one entry by ivar and idof (obj_Set3)
 BLOCK

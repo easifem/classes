@@ -33,6 +33,7 @@ USE GlobalData, ONLY: INT8
 USE HDF5File_Class, ONLY: HDF5File_
 USE NeumannBC_Class, ONLY: NeumannBCPointer_
 USE NeumannBC_Class, ONLY: NeumannBC_
+USE String_Class, ONLY: String
 USE TimeFEDOF_Class, ONLY: TimeFEDOFPointer_
 USE TimeFEDOF_Class, ONLY: TimeFEDOF_
 USE TimeOpt_Class, ONLY: TimeOpt_
@@ -250,12 +251,12 @@ CONTAINS
   !! Import data From toml table, defined by the child classes
   PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
   !! Import data From toml file
-  PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml3 => obj_ImportFromToml3
-  !! Import data From toml file
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml3 => obj_ImportFromToml3
+  !! Import a block field from a toml table, defined by the child classes
   PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml4 => obj_ImportFromToml4
   !! Import data From toml file
-  PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml5 => obj_ImportFromToml5
-  !! Import data From toml file
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml5 => obj_ImportFromToml5
+  !! Import a block field from a toml table, defined by the child classes
   PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml6 => obj_ImportFromToml6
   !! Import data From toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2, &
@@ -585,10 +586,6 @@ END INTERFACE AbstractNodeFieldInitiate
 ! not have the size `tPhysicalVarNames`. It also raises an error if the
 ! size of the vector differs from `tSize`.
 !
-! The arguments `isSpaceCompo`, `isSpaceCompoScalar`, `isTimeCompo`,
-! `isTimeCompoScalar`, `isPhysicalVarNames`, `isPhysicalVarNamesScalar`,
-! `isTNodes` and `isTNodesScalar` are not used here.
-!
 ! @note
 ! The caller must deallocate `obj` before the call. The routine does not
 ! do it.
@@ -599,15 +596,17 @@ END INTERFACE AbstractNodeFieldInitiate
 ! That method computes the DOF arguments and calls this routine
 ! through the generic `AbstractNodeFieldInitiate`.
 !
+! Changes:
+!   - 2026-12-20: Removed the eight flag arguments, such as
+!     `isSpaceCompo` and `isTNodesScalar`. The routine never read them.
+!
 ! See also: [[ScalarField_:obj_Initiate2]], [[obj_Initiate3]]
 
 INTERFACE AbstractNodeFieldInitiate
   MODULE SUBROUTINE obj_Initiate2( &
-    obj, name, engine, storageFMT, spaceCompo, isSpaceCompo, &
-    isSpaceCompoScalar, timeCompo, isTimeCompo, isTimeCompoScalar, &
-    tPhysicalVarNames, physicalVarNames, isPhysicalVarNames, &
-    isPhysicalVarNamesScalar, tNodes, isTNodes, isTNodesScalar, &
-    tSize, fedof, geofedof, fieldType, comm, local_n, global_n, timefedof)
+    obj, name, engine, storageFMT, spaceCompo, timeCompo, &
+    tPhysicalVarNames, physicalVarNames, tNodes, tSize, fedof, geofedof, &
+    fieldType, comm, local_n, global_n, timefedof)
     CLASS(AbstractNodeField_), INTENT(INOUT) :: obj
     !! node field
     CHARACTER(*), INTENT(IN) :: name
@@ -619,36 +618,15 @@ INTERFACE AbstractNodeFieldInitiate
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
     !! space components, `SIZE(spaceCompo)` should equal
     !! `tPhysicalVarNames`
-    LOGICAL(LGT), INTENT(IN) :: isSpaceCompo
-    !! if true, the routine reads `spaceCompo`
-    LOGICAL(LGT), INTENT(IN) :: isSpaceCompoScalar
-    !! true if the space component is a scalar,
-    !! then the routine reads `spaceCompo(1)`
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
-    !! Time components
-    LOGICAL(LGT), INTENT(IN) :: isTimeCompo
-    !! if true, the routine reads `timeCompo`
-    LOGICAL(LGT), INTENT(IN) :: isTimeCompoScalar
-    !! true if the time component is a scalar,
-    !! then the routine reads `timeCompo(1)`
+    !! time components, size `tPhysicalVarNames`
     INTEGER(I4B), INTENT(IN) :: tPhysicalVarNames
-    !! total number of physical variable names
-    !! if it is zero, the routine does not store `physicalVarNames`,
-    !! even if `isPhysicalVarNames` is true
+    !! total number of physical variables
     CHARACTER(*), INTENT(IN) :: physicalVarNames(:)
     !! Names of the physical variables, `SIZE(physicalVarNames)` should
     !! equal `tPhysicalVarNames`
-    LOGICAL(LGT), INTENT(IN) :: isPhysicalVarNames
-    !! true if `physicalVarNames` is present
-    !! if it is false, the routine does not store `physicalVarNames`
-    LOGICAL(LGT), INTENT(IN) :: isPhysicalVarNamesScalar
-    !! true if `physicalVarNames` is a scalar
     INTEGER(I4B), INTENT(IN)  :: tNodes(:)
     !! total number of nodes in each physical variable
-    LOGICAL(LGT), INTENT(IN) :: isTNodes
-    !! if true, the routine reads `tNodes`
-    LOGICAL(LGT), INTENT(IN) :: isTNodesScalar
-    !! true if `tNodes` is a scalar
     INTEGER(I4B), INTENT(IN) :: tSize
     !! total size of node field
     CLASS(FEDOF_), TARGET, INTENT(IN) :: fedof, geofedof
@@ -714,16 +692,16 @@ END INTERFACE AbstractNodeFieldInitiate
 !
 ! Changes:
 !   - 2026-11-16: Implemented (it raised a WIP error before).
+!   - 2026-12-20: Removed the eight flag arguments, such as
+!     `isSpaceCompo` and `isTNodesScalar`. The routine never read them.
 !
 ! See also: [[obj_Initiate2]]
 
 INTERFACE AbstractNodeFieldInitiate
   MODULE SUBROUTINE obj_Initiate3( &
-    obj, name, engine, storageFMT, spaceCompo, isSpaceCompo, &
-    isSpaceCompoScalar, timeCompo, isTimeCompo, isTimeCompoScalar, &
-    tPhysicalVarNames, physicalVarNames, isPhysicalVarNames, &
-    isPhysicalVarNamesScalar, tNodes, isTNodes, isTNodesScalar, &
-    tSize, fedof, geofedof, fieldType, comm, local_n, global_n, timefedof)
+    obj, name, engine, storageFMT, spaceCompo, timeCompo, &
+    tPhysicalVarNames, physicalVarNames, tNodes, tSize, fedof, geofedof, &
+    fieldType, comm, local_n, global_n, timefedof)
     CLASS(AbstractNodeField_), INTENT(INOUT) :: obj
     !! node field
     CHARACTER(*), INTENT(IN) :: name
@@ -735,36 +713,15 @@ INTERFACE AbstractNodeFieldInitiate
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
     !! space components, `SIZE(spaceCompo)` should equal
     !! `tPhysicalVarNames`
-    LOGICAL(LGT), INTENT(IN) :: isSpaceCompo
-    !! if true, the routine reads `spaceCompo`
-    LOGICAL(LGT), INTENT(IN) :: isSpaceCompoScalar
-    !! true if the space component is a scalar,
-    !! then the routine reads `spaceCompo(1)`
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
-    !! Time components
-    LOGICAL(LGT), INTENT(IN) :: isTimeCompo
-    !! if true, the routine reads `timeCompo`
-    LOGICAL(LGT), INTENT(IN) :: isTimeCompoScalar
-    !! true if the time component is a scalar,
-    !! then the routine reads `timeCompo(1)`
+    !! time components, size `tPhysicalVarNames`
     INTEGER(I4B), INTENT(IN) :: tPhysicalVarNames
-    !! total number of physical variable names
-    !! if it is zero, the routine does not store `physicalVarNames`,
-    !! even if `isPhysicalVarNames` is true
+    !! total number of physical variables
     CHARACTER(*), INTENT(IN) :: physicalVarNames(:)
     !! Names of the physical variables, `SIZE(physicalVarNames)` should
     !! equal `tPhysicalVarNames`
-    LOGICAL(LGT), INTENT(IN) :: isPhysicalVarNames
-    !! true if `physicalVarNames` is present
-    !! if it is false, the routine does not store `physicalVarNames`
-    LOGICAL(LGT), INTENT(IN) :: isPhysicalVarNamesScalar
-    !! true if `physicalVarNames` is a scalar
     INTEGER(I4B), INTENT(IN)  :: tNodes(:)
     !! total number of nodes in each physical variable
-    LOGICAL(LGT), INTENT(IN) :: isTNodes
-    !! if true, the routine reads `tNodes`
-    LOGICAL(LGT), INTENT(IN) :: isTNodesScalar
-    !! true if `tNodes` is a scalar
     INTEGER(I4B), INTENT(IN) :: tSize
     !! total size of node field
     TYPE(FEDOFPointer_), INTENT(IN) :: fedof(:)
@@ -865,16 +822,22 @@ END INTERFACE AbstractNodeFieldDisplay
 ! date: 2026-01-07
 ! summary: Returns the storage format of a node field
 !
-! Returns the storage format of the field. It is always
-! `TypeFieldOpt%storageFormatDOF`.
-! In this format the field groups the values by physical variable and
-! component.
+! Returns the storage format of the field, `obj%dof_storageFMT`. The
+! default is `TypeFieldOpt%storageFormatDOF`. In this format the field
+! groups the values by physical variable and component.
 !
 ! This routine implements the deferred method `GetStorageFMT` of
 ! `AbstractField_`.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - storage format
+!
+! Changes:
+!   - 2026-12-20: Returns the stored format instead of a constant.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractNodeField/examples/SetParam_test_1.F90)
 !
 ! See also: [[obj_GetPhysicalNames]]
 
@@ -2405,7 +2368,7 @@ END INTERFACE
 ! If `timefedof` is present and empty, the method also initiates it
 ! from the table. Space-time fields need this.
 !
-! See also: [[obj_ReadOptsFromToml]], [[obj_ReadFEDOFFromToml]],
+! See also: [[obj_ReadOptsFromToml1]], [[obj_ReadFEDOFFromToml1]],
 ! [[obj_ReadBCFromToml]]
 
 ABSTRACT INTERFACE
@@ -2454,13 +2417,13 @@ END INTERFACE
 !
 ! - [test 1](|classes|AbstractNodeField/examples/ReadOptsFromToml_test_1.F90)
 !
-! See also: [[obj_ReadFEDOFFromToml]], [[obj_ReadBCFromToml]],
+! See also: [[obj_ReadFEDOFFromToml1]], [[obj_ReadBCFromToml]],
 ! [[VectorField_:obj_ImportFromToml1]]
 
 INTERFACE AbstractNodeFieldReadOptsFromToml
-  MODULE SUBROUTINE obj_ReadOptsFromToml(table, name, engine, fieldType, &
-                                         spaceCompo, isSpaceCompo, &
-                                         timeCompo, isTimeCompo)
+  MODULE SUBROUTINE obj_ReadOptsFromToml1(table, name, engine, fieldType, &
+                                          spaceCompo, isSpaceCompo, &
+                                          timeCompo, isTimeCompo)
     TYPE(toml_table), INTENT(INOUT) :: table
     !! toml table of the field
     CHARACTER(:), ALLOCATABLE, INTENT(OUT) :: name
@@ -2477,7 +2440,55 @@ INTERFACE AbstractNodeFieldReadOptsFromToml
     !! number of time components, 1 if the key is absent
     LOGICAL(LGT), INTENT(OUT) :: isTimeCompo
     !! true if the table has the key `timeCompo`
-  END SUBROUTINE obj_ReadOptsFromToml
+  END SUBROUTINE obj_ReadOptsFromToml1
+END INTERFACE AbstractNodeFieldReadOptsFromToml
+
+!----------------------------------------------------------------------------
+!                                                ReadOptsFromToml@TomlMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-20
+! summary: Read the options of a block node field from a toml table
+!
+! Reads the keys `name`, `engine`, `fieldType`, `physicalVarNames`,
+! `spaceCompo` and `timeCompo` from `table`.
+!
+! `physicalVarNames` is an array of strings, one for each physical
+! variable. It sets the number of variables.
+!
+! `spaceCompo` and `timeCompo` are arrays with one entry for each
+! variable. A single value is used for all variables. If the key is
+! absent, all variables have one component.
+!
+! Block fields call this routine in their `ImportFromToml1`,
+! `ImportFromToml3` and `ImportFromToml5`.
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeField/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[obj_ReadOptsFromToml1]], [[obj_ReadFEDOFFromToml2]]
+
+INTERFACE AbstractNodeFieldReadOptsFromToml
+  MODULE SUBROUTINE obj_ReadOptsFromToml2(table, name, engine, fieldType, &
+                                          physicalVarNames, spaceCompo, &
+                                          timeCompo)
+    TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table of the field
+    CHARACTER(:), ALLOCATABLE, INTENT(OUT) :: name
+    !! name of the field
+    CHARACTER(:), ALLOCATABLE, INTENT(OUT) :: engine
+    !! name of the engine
+    INTEGER(I4B), INTENT(OUT) :: fieldType
+    !! field type
+    TYPE(String), ALLOCATABLE, INTENT(INOUT) :: physicalVarNames(:)
+    !! names of the physical variables
+    INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: spaceCompo(:)
+    !! number of space components of each physical variable
+    INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: timeCompo(:)
+    !! number of time components of each physical variable
+  END SUBROUTINE obj_ReadOptsFromToml2
 END INTERFACE AbstractNodeFieldReadOptsFromToml
 
 !----------------------------------------------------------------------------
@@ -2503,12 +2514,12 @@ END INTERFACE AbstractNodeFieldReadOptsFromToml
 ! The child classes call this routine in their `ImportFromToml1`,
 ! before they call their own `Initiate2`.
 !
-! See also: [[obj_ReadOptsFromToml]], [[obj_ReadBCFromToml]],
+! See also: [[obj_ReadOptsFromToml1]], [[obj_ReadBCFromToml]],
 ! [[VectorField_:obj_ImportFromToml1]]
 
 INTERFACE AbstractNodeFieldReadFEDOFFromToml
-  MODULE SUBROUTINE obj_ReadFEDOFFromToml(table, fedof, geofedof, &
-                                          timefedof, dom)
+  MODULE SUBROUTINE obj_ReadFEDOFFromToml1(table, fedof, geofedof, &
+                                           timefedof, dom)
     TYPE(toml_table), INTENT(INOUT) :: table
     !! toml table of the field
     CLASS(FEDOF_), TARGET, INTENT(INOUT) :: fedof
@@ -2519,7 +2530,94 @@ INTERFACE AbstractNodeFieldReadFEDOFFromToml
     !! TimeFEDOF, needed for space-time fields
     CLASS(AbstractDomain_), OPTIONAL, TARGET, INTENT(IN) :: dom
     !! domain, needed when fedof or geofedof is not initiated
-  END SUBROUTINE obj_ReadFEDOFFromToml
+  END SUBROUTINE obj_ReadFEDOFFromToml1
+END INTERFACE AbstractNodeFieldReadFEDOFFromToml
+
+!----------------------------------------------------------------------------
+!                                               ReadFEDOFFromToml@TomlMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-20
+! summary: Read the FEDOFs of each physical variable from a toml table
+!
+! Initiates the entries of `fedof`, `geofedof` and `timefedof` from
+! `table`. There is one entry for each name in `physicalVarNames`.
+! All variables share the domain `dom`.
+!
+! The data of a variable are in the subtable that has the name of the
+! variable. Inside it, `fedofName`, `geofedofName` and `timefedofName`
+! give the names of the tables of the FEDOFs. The defaults are `fedof`,
+! `geofedof` and `timefedof`.
+!
+! If a list is not allocated, the routine allocates it and its entries.
+! The caller must free them. An initiated entry stays unchanged.
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeField/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[obj_ReadFEDOFFromToml1]], [[obj_ReadOptsFromToml2]]
+
+INTERFACE AbstractNodeFieldReadFEDOFFromToml
+  MODULE SUBROUTINE obj_ReadFEDOFFromToml2(table, fedof, geofedof, &
+                                           timefedof, dom)
+    TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table of the field
+    TYPE(FEDOFPointer_), ALLOCATABLE, INTENT(INOUT) :: fedof(:)
+    !! FEDOF of each physical variable
+    TYPE(FEDOFPointer_), ALLOCATABLE, INTENT(INOUT) :: geofedof(:)
+    !! FEDOF of the geometry of each physical variable
+    TYPE(TimeFEDOFPointer_), OPTIONAL, ALLOCATABLE, INTENT(INOUT) :: &
+      timefedof(:)
+    !! TimeFEDOF of each physical variable
+    CLASS(AbstractDomain_), OPTIONAL, TARGET, INTENT(IN) :: dom
+    !! domain, needed when an entry of `fedof` or `geofedof` is not
+    !! initiated
+  END SUBROUTINE obj_ReadFEDOFFromToml2
+END INTERFACE AbstractNodeFieldReadFEDOFFromToml
+
+!----------------------------------------------------------------------------
+!                                               ReadFEDOFFromToml@TomlMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-20
+! summary: Read the FEDOFs of each physical variable from a toml table
+!
+! Initiates the entries of `fedof`, `geofedof` and `timefedof` from
+! `table`. There is one entry for each name in `physicalVarNames`.
+! Each variable has its own domain in `dom`.
+!
+! The data of a variable are in the subtable that has the name of the
+! variable. Inside it, `fedofName`, `geofedofName` and `timefedofName`
+! give the names of the tables of the FEDOFs. The defaults are `fedof`,
+! `geofedof` and `timefedof`.
+!
+! If a list is not allocated, the routine allocates it and its entries.
+! The caller must free them. An initiated entry stays unchanged.
+!
+! Examples
+!
+! - [test 2](|classes|BlockNodeField/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[obj_ReadFEDOFFromToml1]], [[obj_ReadOptsFromToml2]]
+
+INTERFACE AbstractNodeFieldReadFEDOFFromToml
+  MODULE SUBROUTINE obj_ReadFEDOFFromToml3(table, fedof, geofedof, &
+                                           timefedof, dom)
+    TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table of the field
+    TYPE(FEDOFPointer_), ALLOCATABLE, INTENT(INOUT) :: fedof(:)
+    !! FEDOF of each physical variable
+    TYPE(FEDOFPointer_), ALLOCATABLE, INTENT(INOUT) :: geofedof(:)
+    !! FEDOF of the geometry of each physical variable
+    TYPE(TimeFEDOFPointer_), OPTIONAL, ALLOCATABLE, INTENT(INOUT) :: &
+      timefedof(:)
+    !! TimeFEDOF of each physical variable
+    TYPE(AbstractDomainPointer_), INTENT(IN) :: dom(:)
+    !! domain of each physical variable
+  END SUBROUTINE obj_ReadFEDOFFromToml3
 END INTERFACE AbstractNodeFieldReadFEDOFFromToml
 
 !----------------------------------------------------------------------------
@@ -2536,7 +2634,7 @@ END INTERFACE AbstractNodeFieldReadFEDOFFromToml
 ! Initiate `obj` before the call. The child classes call this routine
 ! at the end of their `ImportFromToml1`.
 !
-! See also: [[obj_ReadOptsFromToml]], [[obj_ReadFEDOFFromToml]],
+! See also: [[obj_ReadOptsFromToml1]], [[obj_ReadFEDOFFromToml1]],
 ! [[VectorField_:obj_ImportFromToml1]]
 
 INTERFACE AbstractNodeFieldReadBCFromToml
@@ -2600,7 +2698,8 @@ END INTERFACE
 ! date: 2025-07-06
 ! summary: Import a block node field from a toml table
 !
-! Reads the FEDOFs of a block node field from `table`.
+! Reads the options and the FEDOFs of a block node field from `table`
+! and initiates the field.
 ! This routine is like [[obj_ImportFromToml1]], but it is for block
 ! fields such as `BlockNodeField_` and `BlockMatrixField_`.
 ! The FEDOFs are lists with one entry for each physical variable.
@@ -2615,10 +2714,16 @@ END INTERFACE
 ! All variables share the domain `dom`. The routine needs it when an
 ! entry of `fedof` or `geofedof` is empty.
 !
-! @warning
-! This routine is under development. A debug build raises an error
-! on each call.
-! @endwarning
+! The block fields, such as [[BlockNodeField_]], implement this method.
+! For other fields, debug builds raise an error.
+!
+! Changes:
+!   - 2026-12-20: `BlockNodeField_` implements it. It raised an error
+!     before.
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeField/examples/ImportFromToml_test_1.F90)
 !
 ! See also: [[obj_ImportFromToml5]], [[obj_ImportFromToml4]]
 
@@ -2699,17 +2804,24 @@ END INTERFACE
 ! summary: Import a block node field from a toml table, one domain per
 ! variable
 !
-! Reads the FEDOFs of a block node field from `table`.
+! Reads the options and the FEDOFs of a block node field from `table`
+! and initiates the field.
 ! This routine is like [[obj_ImportFromToml3]], but each physical
 ! variable has its own domain in `dom`.
 !
 ! You must give `dom` here. If you already initiated all FEDOFs, call
 ! [[obj_ImportFromToml3]] instead, which needs no domain.
 !
-! @warning
-! This routine is under development. A debug build raises an error
-! on each call.
-! @endwarning
+! The block fields, such as [[BlockNodeField_]], implement this method.
+! For other fields, debug builds raise an error.
+!
+! Changes:
+!   - 2026-12-20: `BlockNodeField_` implements it. It raised an error
+!     before.
+!
+! Examples
+!
+! - [test 2](|classes|BlockNodeField/examples/ImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml3]], [[obj_ImportFromToml6]]
 
@@ -2796,14 +2908,17 @@ END INTERFACE
 ! 2. the node count of `dbc`, if present;
 ! 3. the node counts of all associated entries of `dbcVec`, if present;
 ! 4. the node counts of the Dirichlet, Neumann and point Neumann
-!    boundary conditions of `obj`. This step runs on the first call
-!    that sets the value.
+!    boundary conditions of `obj`. This step runs when the value is
+!    not set.
 !
 ! Afterwards the routine flags the value as set.
 !
 ! @note
 ! Later calls do not look at the boundary conditions of `obj` again.
-! They use `dbc` and `dbcVec` alone.
+! They use `dbc` and `dbcVec` alone. [[obj_ReadBCFromToml]] clears the
+! flag, so the next call counts the new boundary conditions. If you add
+! boundary conditions to `obj` in another way, set
+! `obj%isMaxTotalNodeNumForBCSet` to false.
 ! @endnote
 !
 ! See also: [[obj_SetMaxTotalNodeNumForBC2]]
@@ -2816,7 +2931,6 @@ INTERFACE
     !! extra Dirichlet boundary conditions
     CLASS(DirichletBC_), OPTIONAL, INTENT(INOUT) :: dbc
     !! one extra Dirichlet boundary condition
-    INTEGER(I4B) :: ans
   END SUBROUTINE obj_SetMaxTotalNodeNumForBC1
 END INTERFACE
 
@@ -2839,14 +2953,17 @@ END INTERFACE
 ! 2. the node count of `dbc`, if present;
 ! 3. the node counts of all associated entries of `dbcVec`, if present;
 ! 4. the node counts of the Dirichlet, Neumann and point Neumann
-!    boundary conditions of `obj`. This step runs on the first call
-!    that sets the value.
+!    boundary conditions of `obj`. This step runs when the value is
+!    not set.
 !
 ! Afterwards the routine flags the value as set.
 !
 ! @note
 ! Later calls do not look at the boundary conditions of `obj` again.
-! They use `dbc` and `dbcVec` alone.
+! They use `dbc` and `dbcVec` alone. [[obj_ReadBCFromToml]] clears the
+! flag, so the next call counts the new boundary conditions. If you add
+! boundary conditions to `obj` in another way, set
+! `obj%isMaxTotalNodeNumForBCSet` to false.
 ! @endnote
 !
 ! See also: [[obj_SetMaxTotalNodeNumForBC1]]
@@ -2861,7 +2978,6 @@ INTERFACE
     !! extra Dirichlet boundary conditions
     CLASS(DirichletBC_), OPTIONAL, INTENT(INOUT) :: dbc
     !! one extra Dirichlet boundary condition
-    INTEGER(I4B) :: ans
   END SUBROUTINE obj_SetMaxTotalNodeNumForBC2
 END INTERFACE
 

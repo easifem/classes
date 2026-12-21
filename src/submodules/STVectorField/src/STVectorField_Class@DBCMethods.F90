@@ -153,12 +153,16 @@ MODULE PROCEDURE obj_ApplyDirichletBC3
 CHARACTER(*), PARAMETER :: myName = "obj_ApplyDirichletBC3()"
 #endif
 
+LOGICAL(LGT) :: isok
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%ApplyDirichletBC(dbc=obj%dbc, times=times)
+! obj%dbc is allocated only when the field is made from a toml table
+isok = ALLOCATED(obj%dbc)
+IF (isok) CALL obj%ApplyDirichletBC(dbc=obj%dbc, times=times)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

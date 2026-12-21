@@ -16,14 +16,10 @@
 !
 
 SUBMODULE(AbstractMesh_Class) IOMethods
-USE GlobalData, ONLY: stdout
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 USE Display_Method, ONLY: EqualLine
 USE Display_Method, ONLY: BlankLines
-USE ReallocateUtility, ONLY: Reallocate
-USE ArangeUtility, ONLY: Arange
-USE InputUtility, ONLY: Input
 USE ReferenceElement_Method, ONLY: ElementName
 USE ElemData_Class, ONLY: INTERNAL_ELEMENT
 USE ElemData_Class, ONLY: BOUNDARY_ELEMENT
@@ -31,6 +27,7 @@ USE ElemData_Class, ONLY: DOMAIN_BOUNDARY_ELEMENT
 USE ElemData_Class, ONLY: ElemData_Display
 USE FacetData_Class, ONLY: FacetData_Display
 USE FacetData_Class, ONLY: FacetData_Display_Filter
+USE FacetData_Class, ONLY: FacetData_Iselement
 USE NodeData_Class, ONLY: NodeData_Display
 IMPLICIT NONE
 
@@ -355,7 +352,7 @@ MODULE PROCEDURE obj_DisplayInternalFacetData
 
   INTEGER(I4B) :: ii, n
   INTEGER(I4B), PARAMETER :: filter = INTERNAL_ELEMENT
-  LOGICAL(LGT) :: abool
+  LOGICAL(LGT) :: abool, isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -373,14 +370,17 @@ MODULE PROCEDURE obj_DisplayInternalFacetData
 
   CALL Display(abool, "facetData ALLOCATED: ", unitno=unitno)
 
-  DO ii = 1, n
+  facetloop: DO ii = 1, n
+
+    isok = FacetData_Iselement(obj%facetData(ii), filter)
+    IF (.NOT. isok) CYCLE facetloop
 
     CALL FacetData_Display_Filter(obj=obj%facetData(ii), filter=filter, &
                                   msg="internalFacetData(" // &
                                   ToString(ii) // "): ", unitno=unitno)
     CALL BlankLines(nol=1, unitno=unitno)
 
-  END DO
+  END DO facetloop
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -398,7 +398,7 @@ MODULE PROCEDURE obj_DisplayBoundaryFacetData
 #endif
 
   INTEGER(I4B) :: ii, n
-  LOGICAL(LGT) :: abool
+  LOGICAL(LGT) :: abool, isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -416,7 +416,10 @@ MODULE PROCEDURE obj_DisplayBoundaryFacetData
 
   CALL Display(abool, "facetData ALLOCATED: ", unitno=unitno)
 
-  DO ii = 1, n
+  facetloop: DO ii = 1, n
+
+    isok = FacetData_Iselement(obj%facetData(ii), INTERNAL_ELEMENT)
+    IF (isok) CYCLE facetloop
 
     CALL FacetData_Display_Filter(obj=obj%facetData(ii), &
                                   filter=BOUNDARY_ELEMENT, &
@@ -430,7 +433,7 @@ MODULE PROCEDURE obj_DisplayBoundaryFacetData
 
     CALL BlankLines(nol=1, unitno=unitno)
 
-  END DO
+  END DO facetloop
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

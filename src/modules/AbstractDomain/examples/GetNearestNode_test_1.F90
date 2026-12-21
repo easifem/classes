@@ -2,10 +2,9 @@
 ! date: 2026-12-13
 ! summary: Get the nodes nearest to a point
 !
-! GetNearestNode uses the kdtree of the node coordinates. It
-! initiates the kdtree if needed. With nn it returns the nn nearest
-! nodes in no fixed order. InitiateKdtree and DeallocateKdtree build
-! and free the kdtree.
+! GetNearestNode uses the kdtree of the mesh of dimension nsd. The mesh
+! makes the kdtree if needed. With nn it returns the nn nearest nodes in
+! no fixed order.
 !
 ! The mesh very_small_quad4_mesh.h5 is the unit square with nine
 ! nodes:
@@ -39,7 +38,7 @@ CALL meshfile%Initiate(filename=filename, mode="READ")
 CALL meshfile%OPEN()
 CALL obj%Initiate(hdf5=meshfile, group="")
 
-! Test 1: nearest node, the kdtree is initiated by the method
+! Test 1: nearest node, the mesh makes the kdtree
 BLOCK
   REAL(DFP) :: x(3)
   INTEGER(I4B) :: node
@@ -49,12 +48,10 @@ BLOCK
           "coordinates of node 3")
 END BLOCK
 
-! Test 2: nearest node after DeallocateKdtree and InitiateKdtree
+! Test 2: list of one nearest node
 BLOCK
   REAL(DFP) :: xn(3, 1)
   INTEGER(I4B) :: nodes(1)
-  CALL obj%DeallocateKdtree()
-  CALL obj%InitiateKdtree()
   CALL obj%GetNearestNode(qv=[0.9_DFP, 0.1_DFP], x=xn, &
                           globalNode=nodes, nn=1_I4B)
   CALL OK(nodes(1) .EQ. 2_I4B, "nearest node to (0.9, 0.1)")

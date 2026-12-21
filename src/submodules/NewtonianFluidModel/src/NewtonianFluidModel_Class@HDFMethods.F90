@@ -20,6 +20,7 @@
 
 SUBMODULE(NewtonianFluidModel_Class) HDFMethods
 USE BaseMethod
+USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
 CONTAINS
 
@@ -30,76 +31,52 @@ CONTAINS
 MODULE PROCEDURE obj_Import
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Import()"
+LOGICAL(LGT) :: isok
 #endif
+
+TYPE(String) :: dsetname, strval
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! the data of an initiated model is replaced
+CALL obj%DEALLOCATE()
+
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+isok = hdf5%IsOpen()
+CALL AssertError1(isok, myName, 'HDF5 file is not opened')
+
+isok = hdf5%IsRead()
+CALL AssertError1(isok, myName, 'HDF5 file does not have read permission')
+
+! the two datasets that Export writes are required
+isok = hdf5%PathExists(TRIM(group)//"/name") .AND. &
+       hdf5%PathExists(TRIM(group)//"/dynamicViscosity")
+IF (.NOT. isok) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: '//TRIM(group)//'/name and '// &
+                    TRIM(group)//'/dynamicViscosity should be present.')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
 #endif
+
+dsetname = TRIM(group)//"/name"
+CALL hdf5%READ(dsetname=dsetname%chars(), vals=strval)
+CALL obj%SetName(strval%chars())
+
+dsetname = TRIM(group)//"/dynamicViscosity"
+CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%mu)
+
+CALL obj%SetIsInitiated(math%yes)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
-! TYPE(String) :: dsetname, strval
-! REAL(DFP) :: DynamicViscosity
-! TYPE(ParameterList_) :: param
-!
-! #ifdef DEBUG_VER
-! CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-!                         '[START] ')
-! #endif
-!
-! IF (obj%isInitiated()) THEN
-!   CALL e%raiseError(modName//'::'//myName//" - "// &
-!   & '[CONFIG ERROR] :: The object is already initiated, deallocate first!')
-! END IF
-!
-! IF (.NOT. hdf5%isOpen()) THEN
-!   CALL e%raiseError(modName//'::'//myName//" - "// &
-!   & '[CONFIG ERROR] :: HDF5 file is not opened')
-! END IF
-!
-! IF (.NOT. hdf5%isRead()) THEN
-!   CALL e%raiseError(modName//'::'//myName//" - "// &
-!   & '[CONFIG ERROR] :: HDF5 file does not have read permission')
-! END IF
-!
-! !> READ name
-! dsetname = TRIM(group)//"/name"
-! IF (.NOT. hdf5%pathExists(dsetname%chars())) THEN
-!   CALL e%raiseError(modName//'::'//myName//" - "// &
-!   & '[CONFIG] The dataset name should be present')
-! END IF
-! CALL hdf5%READ(dsetname=dsetname%chars(), vals=strval)
-! CALL obj%SetName(strval%chars())
-! strval = ""
-! !> READ DynamicViscosity
-!
-! dsetname = TRIM(group)//"/dynamicViscosity"
-! IF (.NOT. hdf5%pathExists(dsetname%chars())) THEN
-!   CALL e%raiseError(modName//'::'//myName//" - "// &
-!     & 'The dataset dynamicViscosity should be present')
-! ELSE
-!   CALL hdf5%READ(dsetname=dsetname%chars(), vals=DynamicViscosity)
-! END IF
-!
-! CALL param%initiate()
-! CALL SetNewtonianFluidModelParam(param=param, &
-!                                  dynamicViscosity=dynamicViscosity)
-! CALL obj%initiate(param)
-! CALL param%DEALLOCATE()
-!
-! #ifdef DEBUG_VER
-! CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-!                         '[END] Import()')
-! #endif
 END PROCEDURE obj_Import
 
 !----------------------------------------------------------------------------

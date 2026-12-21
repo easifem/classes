@@ -17,9 +17,42 @@
 
 SUBMODULE(NewtonianFluidModel_Class) ConstructorMethods
 USE AbstractMaterialModel_Class, ONLY: AbstractMaterialModelDeallocate
+USE BaseType, ONLY: math => TypeMathOpt
 
 IMPLICIT NONE
 CONTAINS
+
+!----------------------------------------------------------------------------
+!                                                                   Initiate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Initiate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! the data of an initiated model is replaced
+CALL obj%DEALLOCATE()
+
+IF (PRESENT(name)) THEN
+  CALL obj%SetName(name)
+ELSE
+  CALL obj%SetName("NewtonianFluidModel")
+END IF
+
+obj%mu = dynamicViscosity
+CALL obj%SetIsInitiated(math%yes)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate
 
 !----------------------------------------------------------------------------
 !                                                                 Deallocate

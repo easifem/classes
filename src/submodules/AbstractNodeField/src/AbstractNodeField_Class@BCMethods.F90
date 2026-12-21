@@ -64,7 +64,7 @@ END PROCEDURE obj_GetTotalNBC
 
 MODULE PROCEDURE obj_GetTotalPointNBC
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTotalNBC()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetTotalPointNBC()"
 #endif
 
 LOGICAL(LGT) :: isok

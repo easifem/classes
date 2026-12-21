@@ -40,6 +40,8 @@ PUBLIC :: TetrahedronH1LagrangeFE_
 PUBLIC :: TetrahedronH1LagrangeFEPointer_
 PUBLIC :: TetrahedronH1LagrangeFEPointer
 
+PUBLIC :: FiniteElementDeallocate
+
 !----------------------------------------------------------------------------
 !                                                    TetrahedronH1LagrangeFE_
 !----------------------------------------------------------------------------
@@ -206,6 +208,63 @@ INTERFACE TetrahedronH1LagrangeFEPointer
     !! pointer to the new, initiated element
   END FUNCTION obj_TetrahedronH1LagrangeFEPointer2
 END INTERFACE TetrahedronH1LagrangeFEPointer
+
+!----------------------------------------------------------------------------
+!                                                          Deallocate@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Deallocates a vector of `TetrahedronH1LagrangeFE_` objects
+!
+! Resets each element of `obj` and then deallocates the vector.
+! If `obj` is not allocated, nothing happens.
+! This is a specific procedure of the generic `FiniteElementDeallocate`.
+!
+! Examples
+!
+! - [test 1](|classes|TetrahedronH1LagrangeFE/examples/TetrahedronH1LagrangeFE_Deallocate_test_1.F90)
+!
+! See also: [[Deallocate_Ptr_Vector]]
+
+INTERFACE FiniteElementDeallocate
+  MODULE SUBROUTINE Deallocate_Vector(obj)
+    TYPE(TetrahedronH1LagrangeFE_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! Allocatable finite element value vector to reset and deallocate.
+  END SUBROUTINE Deallocate_Vector
+END INTERFACE FiniteElementDeallocate
+
+!----------------------------------------------------------------------------
+!                                                          Deallocate@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Deallocates a vector of `TetrahedronH1LagrangeFEPointer_`
+!
+! Resets the target of each associated pointer, nullifies the pointer and
+! then deallocates the vector `obj`.
+! If `obj` is not allocated, nothing happens.
+! This is a specific procedure of the generic `FiniteElementDeallocate`.
+!
+! @note
+! The routine does not free the targets.
+! Use the intrinsic `DEALLOCATE` on them if you own them.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|TetrahedronH1LagrangeFE/examples/TetrahedronH1LagrangeFE_Deallocate_test_1.F90)
+!
+! See also: [[Deallocate_Vector]]
+
+INTERFACE FiniteElementDeallocate
+  MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
+    TYPE(TetrahedronH1LagrangeFEPointer_), ALLOCATABLE, &
+      INTENT(INOUT) :: obj(:)
+    !! Allocatable pointer-wrapper vector; target allocations are not freed.
+  END SUBROUTINE Deallocate_Ptr_Vector
+END INTERFACE FiniteElementDeallocate
 
 !----------------------------------------------------------------------------
 !                                               GetLocalElemShapeData@Methods

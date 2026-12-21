@@ -294,12 +294,6 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetLocalShapeIntegral_()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: ii, nq
-REAL(DFP) :: half
-REAL(DFP), ALLOCATABLE :: points(:, :), subPoints(:, :)
-TYPE(QuadraturePoint_) :: quad
-TYPE(ElemShapeData_) :: elemsd
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
@@ -311,33 +305,9 @@ isok = SIZE(ans, 2) .GE. SIZE(xi)
 CALL AssertError1(isok, myName, 'ans needs at least SIZE(xi) columns')
 #endif
 
-nrow = 0
-ncol = SIZE(xi)
-
-! quadrature of the element on [-1, 1]: row 1 points, row 2 weights
-CALL obj%GetQuadraturePoints(quad=quad)
-points = quad%points
-nq = SIZE(points, 2)
-ALLOCATE (subPoints(2, nq))
-
-DO ii = 1, ncol
-  ! map [-1, 1] to [-1, xi(ii)]; the Jacobian (1 + xi(ii))/2 scales the
-  ! weights
-  half = math%half * (math%one + xi(ii))
-  subPoints(1, 1:nq) = -math%one + half * (math%one + points(1, 1:nq))
-  subPoints(2, 1:nq) = half * points(2, 1:nq)
-  CALL QuadraturePoint_Initiate(obj=quad, points=subPoints)
-  CALL obj%GetLocalElemShapeData(elemsd=elemsd, quad=quad)
-  nrow = elemsd%nns
-
-#ifdef DEBUG_VER
-  isok = SIZE(ans, 1) .GE. nrow
-  CALL AssertError1(isok, myName, &
-                    'ans needs at least as many rows as shape functions')
-#endif
-
-  ans(1:nrow, ii) = MATMUL(elemsd%N(1:nrow, 1:nq), subPoints(2, 1:nq))
-END DO
+! the points are already on the reference element
+CALL ShapeIntegral(obj=obj, x=xi, a=math%one, b=math%zero, &
+                   scale=math%one, ans=ans, nrow=nrow, ncol=ncol)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -355,36 +325,100 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalShapeIntegral_()"
 LOGICAL(LGT) :: isok
 #endif
 
-REAL(DFP) :: x1, x2, jac
-REAL(DFP), ALLOCATABLE :: xi(:)
+LOGICAL(LGT) :: isMapped0
+REAL(DFP) :: x1, x2, a, b
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+isMapped0 = Input(option=isMapped, default=math%no)
 x1 = xij(1, 1)
 x2 = xij(1, 2)
 
+! xi = a x + b maps the physical element to [-1, 1]
+IF (isMapped0) THEN
+  a = math%one
+  b = math%zero
+ELSE
+  a = math%two / (x2 - x1)
+  b = -(x1 + x2) / (x2 - x1)
+END IF
+
 #ifdef DEBUG_VER
+CALL AssertError1(obj%isInit, myName, &
+                  'the element is not initiated, call Initiate first')
 isok = ABS(x2 - x1) .GT. math%zero
 CALL AssertError1(isok, myName, 'the element has zero length')
+isok = ALL(ABS(a * x + b) .LE. math%one + 1.0E-10_DFP)
+CALL AssertError1(isok, myName, 'x must lie in the element')
+isok = SIZE(ans, 2) .GE. SIZE(x)
+CALL AssertError1(isok, myName, 'ans needs at least SIZE(x) columns')
 #endif
 
-! map x to the reference element
-ALLOCATE (xi(SIZE(x)))
-xi = math%two * (x - x1) / (x2 - x1) - math%one
-
-CALL obj%GetLocalShapeIntegral_(xi=xi, ans=ans, nrow=nrow, ncol=ncol)
-
-jac = math%half * (x2 - x1)
-ans(1:nrow, 1:ncol) = jac * ans(1:nrow, 1:ncol)
+! the Jacobian (x2 - x1)/2 maps the reference integral to the element
+CALL ShapeIntegral(obj=obj, x=x, a=a, b=b, scale=math%half * (x2 - x1), &
+                   ans=ans, nrow=nrow, ncol=ncol)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_GetGlobalShapeIntegral_
+
+!----------------------------------------------------------------------------
+!                                                              ShapeIntegral
+!----------------------------------------------------------------------------
+
+! ans(j, i) = scale INT_{-1}^{xi_i} N_j d eta with xi_i = a x(i) + b.
+! For each point, the quadrature of the element is mapped from [-1, 1]
+! to [-1, xi_i] in quad; quad0 keeps the points on [-1, 1]. Row 1 of
+! the points holds the coordinates, row 2 the weights. No array is
+! allocated, only the components of quad0, quad and elemsd.
+SUBROUTINE ShapeIntegral(obj, x, a, b, scale, ans, nrow, ncol)
+  CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
+  REAL(DFP), INTENT(IN) :: x(:), a, b, scale
+  REAL(DFP), INTENT(INOUT) :: ans(:, :)
+  INTEGER(I4B), INTENT(OUT) :: nrow, ncol
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ShapeIntegral()"
+  LOGICAL(LGT) :: isok
+#endif
+
+  INTEGER(I4B) :: ii, nq
+  REAL(DFP) :: half
+  TYPE(QuadraturePoint_) :: quad0, quad
+  TYPE(ElemShapeData_) :: elemsd
+
+  nrow = 0
+  ncol = SIZE(x)
+
+  CALL obj%GetQuadraturePoints(quad=quad0)
+  CALL obj%GetQuadraturePoints(quad=quad)
+  nq = SIZE(quad0%points, 2)
+
+  DO ii = 1, ncol
+    ! the Jacobian (1 + xi_i)/2 of the map to [-1, xi_i] scales the
+    ! weights
+    half = math%half * (math%one + a * x(ii) + b)
+    quad%points(1, 1:nq) = -math%one &
+                           + half * (math%one + quad0%points(1, 1:nq))
+    quad%points(2, 1:nq) = half * quad0%points(2, 1:nq)
+    CALL obj%GetLocalElemShapeData(elemsd=elemsd, quad=quad)
+    nrow = elemsd%nns
+
+#ifdef DEBUG_VER
+    isok = SIZE(ans, 1) .GE. nrow
+    CALL AssertError1(isok, myName, &
+                      'ans needs at least as many rows as shape functions')
+#endif
+
+    ans(1:nrow, ii) = scale * MATMUL(elemsd%N(1:nrow, 1:nq), &
+                                     quad%points(2, 1:nq))
+  END DO
+END SUBROUTINE ShapeIntegral
 
 !----------------------------------------------------------------------------
 !

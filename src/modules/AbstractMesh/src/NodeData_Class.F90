@@ -35,6 +35,7 @@ PUBLIC :: NodeData_SetID
 PUBLIC :: NodeData_Copy
 PUBLIC :: NodeData_GetGlobalNodeNum
 PUBLIC :: NodeData_GetLocalNodeNum
+PUBLIC :: NodeData_GetNodeNum
 PUBLIC :: NodeData_GetNodeType
 PUBLIC :: NodeData_GetTotalGlobalNodes
 PUBLIC :: NodeData_GetTotalExtraGlobalNodes
@@ -194,6 +195,13 @@ END FUNCTION NodeData_GetLocalNodeNum
 !
 ! Returns:
 !   ans : INTEGER(I4B) - local or global node number
+!
+! Changes:
+!   - 2026-12-20: The function is public.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/NodeData_Set_test_1.F90)
 !
 ! See also: [[NodeData_GetGlobalNodeNum]], [[NodeData_GetLocalNodeNum]]
 
@@ -605,8 +613,6 @@ SUBROUTINE NodeData_Display(obj, msg, unitno)
   CASE (GHOST_NODE)
     CALL Display("nodeType: GHOST_NODE", unitno=unitno)
   END SELECT
-
-  CALL Display(obj%localNodeNum, msg="localNodeNum: ", unitno=unitno)
 
   CALL Display(obj%nodeCoord(1), msg="xCoord: ", unitno=unitno)
   CALL Display(obj%nodeCoord(2), msg="yCoord: ", unitno=unitno)

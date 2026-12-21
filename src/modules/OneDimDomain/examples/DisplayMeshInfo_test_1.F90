@@ -55,6 +55,16 @@ BLOCK
           "DisplayMeshInfo: no nodeCoord")
 END BLOCK
 
+! Test 4: without a message
+BLOCK
+  INTEGER(I4B) :: unitNo
+  OPEN (NEWUNIT=unitNo, FILE=filename, STATUS="REPLACE", ACTION="WRITE")
+  CALL obj%DisplayMeshInfo(unitno=unitNo)
+  CLOSE (unitNo)
+  CALL OK(FindLine(filename, "isElemLengthUniform:") .GT. 0, &
+          "DisplayMeshInfo: without a message")
+END BLOCK
+
 CALL obj%DEALLOCATE()
 
 BLOCK

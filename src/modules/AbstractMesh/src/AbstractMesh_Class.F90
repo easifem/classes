@@ -26,7 +26,6 @@
 MODULE AbstractMesh_Class
 USE Basetype, ONLY: BoundingBox_
 USE BaseType, ONLY: CSRMatrix_
-USE BaseType, ONLY: TypeMeshOpt
 USE BaseType, ONLY: math => TypeMathOpt
 USE CPUTime_Class, ONLY: CPUTime_
 USE ElemData_Class, ONLY: ElemData_
@@ -40,7 +39,6 @@ USE GlobalData, ONLY: INT8
 USE HDF5File_Class, ONLY: HDF5File_
 USE Kdtree2_Module, ONLY: Kdtree2_
 USE Kdtree2_Module, ONLY: Kdtree2Result_
-USE NodeData_Class, ONLY: NodeData_
 USE NodeData_Class, ONLY: NodeDataPointer_
 USE NodeDataBinaryTree_Class, ONLY: NodeDataBinaryTree_
 USE NodeDataList_Class, ONLY: NodeDataList_
@@ -667,6 +665,12 @@ CONTAINS
   ! @SetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: SetShowTime => obj_SetShowTime
   !! Set the showTime option
+  PROCEDURE, PASS(obj) :: SetNodeCoord1 => obj_SetNodeCoord1
+  !! Set the coordinates of all nodes
+  PROCEDURE, PASS(obj) :: SetNodeCoord2 => obj_SetNodeCoord2
+  !! Set the coordinates of a list of nodes
+  GENERIC, PUBLIC :: SetNodeCoord => SetNodeCoord1, SetNodeCoord2
+  !! Set the node coordinates
   PROCEDURE, PASS(obj) :: SetBoundingBox1 => obj_SetBoundingBox1
   !! Set the bounding box parameters of the mesh
   PROCEDURE, PASS(obj) :: SetBoundingBox2 => obj_SetBoundingBox2
@@ -821,10 +825,18 @@ END INTERFACE
 ! Frees all data of the mesh and resets its counters to zero.
 ! Afterwards `IsEmpty` is true and `IsInit` is false.
 !
-! @note
-! This routine does not free the kdtree. Call [[obj_DeallocateKdtree]]
-! for that.
-! @endnote
+! The routine also frees the kdtree, see [[obj_DeallocateKdtree]].
+!
+! @warning
+! The routine frees the node and element data. Do not use a pointer from
+! [[obj_GetElemDataPointer]] afterwards.
+! @endwarning
+!
+! Changes:
+!   - 2026-12-19: The routine frees the kdtree. Before, a mesh read into the
+!     same object was searched with the tree of the old mesh.
+!   - 2026-12-20: The routine frees the node and element data. Before, each
+!     mesh leaked them.
 !
 ! Examples
 !
@@ -897,8 +909,15 @@ END INTERFACE
 ! Frees the kdtree of the mesh and the stored search results.
 ! The routine does nothing if there is no kdtree.
 !
-! [[obj_Deallocate]] does not call this routine. Call it yourself before
-! you read another mesh into the same object.
+! [[obj_Deallocate]] calls this routine.
+!
+! Changes:
+!   - 2026-12-20: The routine frees the tree object. Before, it freed only
+!     the content of the tree.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/Deallocate_test_1.F90)
 !
 ! See also: [[obj_InitiateKdtree]], [[obj_GetNearestNode1]]
 
@@ -961,6 +980,24 @@ END INTERFACE
 ! Use [[obj_Initiate]] for that.
 ! @endnote
 !
+! The file stores the node coordinates in any order. Its dataset
+! `local_nptrs` gives the column of each global node.
+!
+! Changes:
+!   - 2026-12-19: The coordinates follow `local_nptrs`. Before, the nodes
+!     got wrong coordinates if the file did not list them as 1, 2, 3, ...
+!     If `dim` is absent, the routine also counts the element topologies.
+!   - 2026-12-20: If several entities are read, the bounding box covers
+!     all of them. Before, it was the box of the last one.
+!     The numbers of the bounding entities can have gaps. Before, the
+!     routine wrote outside an array.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/Import_test_1.F90)
+! - [test 2](|classes|AbstractMesh/examples/Import_test_2.F90)
+! - [test 3](|classes|AbstractMesh/examples/Import_test_3.F90)
+!
 ! See also: [[obj_Initiate]]
 
 INTERFACE AbstractMeshImport
@@ -1004,6 +1041,13 @@ END INTERFACE AbstractMeshImport
 ! `GetNodeCoord` is a generic method. Other forms return the coordinates
 ! of all nodes. They also return the coordinates of the nodes of an
 ! element or of a list of nodes.
+!
+! Changes:
+!   - 2026-12-19: The coordinates follow the dataset `local_nptrs`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/Import_test_1.F90)
 !
 ! See also: [[obj_GetNodeCoord2]], [[obj_GetNodeCoord3]],
 !   [[obj_GetNodeCoord4]], [[obj_GetNodeCoord5]]
@@ -1071,10 +1115,21 @@ END INTERFACE
 !
 ! All three flags are true by default.
 !
+! The file has all nodes of the mesh, but only the active elements.
+!
 ! @note
 ! `nodeCoord` must have the shape `[3, n]`, where `n` is the number of
 ! nodes of the mesh.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The cells are the active elements. Before, the file
+!     counted the inactive elements, and their data were undefined.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ExportToVTK_test_1.F90)
+! - [test 2](|classes|FEMesh/examples/WriteData_test_1.F90)
 !
 ! See also: [[obj_WriteData_vtk]]
 
@@ -1114,9 +1169,16 @@ END INTERFACE
 ! [[obj_WriteData_vtk_r1]], [[obj_WriteData_vtk_r2]] and
 ! [[obj_WriteData_vtk_r3]].
 !
-! @note
-! Give `filename`. The routine does not check that it is present.
-! @endnote
+! The file has only the active elements, see [[obj_ExportToVTK]].
+!
+! Changes:
+!   - 2026-12-20: `filename` is not optional. Before, the routine used it
+!     without a check.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ExportToVTK_test_1.F90)
+! - [test 2](|classes|FEMesh/examples/WriteData_test_1.F90)
 !
 ! See also: [[obj_WriteData_vtk_r1]], [[obj_WriteData_vtk_r2]],
 !   [[obj_WriteData_vtk_r3]], [[obj_ExportToVTK]]
@@ -1125,7 +1187,7 @@ INTERFACE
   MODULE SUBROUTINE obj_WriteData_vtk(obj, filename)
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
-    CHARACTER(*), INTENT(IN), OPTIONAL :: filename
+    CHARACTER(*), INTENT(IN) :: filename
     !! name of the VTK file
   END SUBROUTINE obj_WriteData_vtk
 END INTERFACE
@@ -1141,13 +1203,22 @@ END INTERFACE
 ! Writes the mesh and one scalar value per node to a new VTK file.
 ! The file holds the data as point data named `dataName`.
 !
+! Changes:
+!   - 2026-12-20: The file has only the active elements. The routine
+!     deallocates its VTK file object. `filename` is not optional.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ExportToVTK_test_1.F90)
+! - [test 2](|classes|FEMesh/examples/WriteData_test_1.F90)
+!
 ! See also: [[obj_WriteData_vtk]]
 
 INTERFACE
   MODULE SUBROUTINE obj_WriteData_vtk_r1(obj, filename, DATA, dataName)
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
-    CHARACTER(*), INTENT(IN), OPTIONAL :: filename
+    CHARACTER(*), INTENT(IN) :: filename
     !! name of the VTK file
     REAL(DFP), INTENT(IN) :: DATA(:)
     !! nodal data, `SIZE(DATA)` is the number of nodes
@@ -1171,6 +1242,15 @@ END INTERFACE
 ! - If `isSingleData` is true, `DATA` is one data with `SIZE(DATA, 1)`
 !   components per node. Its name is `dataNames(1)`.
 !
+! Changes:
+!   - 2026-12-20: The file has only the active elements. The routine
+!     deallocates its VTK file object. `filename` is not optional.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ExportToVTK_test_1.F90)
+! - [test 2](|classes|FEMesh/examples/WriteData_test_1.F90)
+!
 ! See also: [[obj_WriteData_vtk]]
 
 INTERFACE
@@ -1178,7 +1258,7 @@ INTERFACE
                                          isSingleData)
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
-    CHARACTER(*), INTENT(IN), OPTIONAL :: filename
+    CHARACTER(*), INTENT(IN) :: filename
     !! name of the VTK file
     REAL(DFP), INTENT(IN) :: DATA(:, :)
     !! nodal data, rows are data (or components), columns are nodes
@@ -1206,13 +1286,22 @@ END INTERFACE
 ! `DATA(i, :, :)` is data `i`. It has `SIZE(DATA, 2)` components at each
 ! node. Its name is `dataNames(i)`.
 !
+! Changes:
+!   - 2026-12-20: The file has only the active elements. The routine
+!     deallocates its VTK file object. `filename` is not optional.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ExportToVTK_test_1.F90)
+! - [test 2](|classes|FEMesh/examples/WriteData_test_1.F90)
+!
 ! See also: [[obj_WriteData_vtk]]
 
 INTERFACE
   MODULE SUBROUTINE obj_WriteData_vtk_r3(obj, filename, DATA, dataNames)
     CLASS(AbstractMesh_), INTENT(IN) :: obj
     !! mesh object
-    CHARACTER(*), INTENT(IN), OPTIONAL :: filename
+    CHARACTER(*), INTENT(IN) :: filename
     !! name of the VTK file
     REAL(DFP), INTENT(IN) :: DATA(:, :, :)
     !! nodal data, `DATA(i, :, :)` is data `i` with `SIZE(DATA, 2)`
@@ -1334,6 +1423,10 @@ END INTERFACE
 ! The routine first reports whether the facet data exists. If it does
 ! not, it prints nothing else. Call [[obj_InitiateFacetElements]] first.
 !
+! Changes:
+!   - 2026-12-20: The routine prints only the internal facets. Before, it
+!     printed every facet.
+!
 ! See also: [[obj_Display]]
 
 INTERFACE
@@ -1387,6 +1480,10 @@ END INTERFACE
 !
 ! The routine first reports whether the facet data exists. If it does
 ! not, it prints nothing else. Call [[obj_InitiateFacetElements]] first.
+!
+! Changes:
+!   - 2026-12-20: The routine prints only the boundary facets. Before, it
+!     printed every facet.
 !
 ! See also: [[obj_Display]]
 
@@ -2006,7 +2103,7 @@ END INTERFACE
 ! date: 2024-01-27
 ! summary: Get the element numbers of the mesh
 !
-! Returns the numbers of all elements of the mesh.
+! Returns the numbers of the active elements of the mesh.
 ! By default these are global element numbers.
 ! Pass `islocal=.TRUE.` to get local element numbers.
 !
@@ -2015,6 +2112,14 @@ END INTERFACE
 !
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - element numbers
+!
+! Changes:
+!   - 2026-12-20: The result has only the active elements, as in the form
+!     that takes a mesh id.
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/GetElemNum_test_1.F90)
 !
 ! See also: [[obj_GetElemNum2]], [[obj_GetElemNum1_]], [[obj_GetElemNum2_]],
 !   [[obj_GetElemNum3_]]
@@ -2069,13 +2174,20 @@ END INTERFACE
 ! date: 2026-10-22
 ! summary: Get the element numbers of the mesh, without allocation
 !
-! Writes the element numbers of all elements into `ans`.
+! Writes the element numbers of the active elements into `ans`.
 ! Pass `islocal=.TRUE.` to get local element numbers.
 ! `tsize` returns the number of entries written.
 !
 ! @note
-! `ans` must hold at least one entry for each element of the mesh.
+! `ans` must hold at least one entry for each active element.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine skips the inactive elements.
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/GetElemNum_test_1.F90)
 !
 ! See also: [[obj_GetElemNum1]], [[obj_GetElemNum2_]]
 
@@ -2172,8 +2284,20 @@ END INTERFACE
 ! The sign of a number gives the orientation.
 ! The result is empty if the mesh has no bounding entities.
 !
+! If the mesh has several entities, an entity that bounds two or more of
+! them lies inside the mesh. The result does not contain it.
+!
+! Changes:
+!   - 2026-12-20: A shared entity is left out for every sign. Before, two
+!     equal signs gave twice its number.
+!
 ! Returns:
 !   ans(:) : INTEGER(I4B), allocatable - bounding entity numbers
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/GetBoundingEntity_test_1.F90)
+! - [test 2](|classes|AbstractMesh/examples/Import_test_3.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetBoundingEntity(obj) RESULT(ans)
@@ -2400,8 +2524,8 @@ INTERFACE
     INTEGER(I4B), INTENT(INOUT) :: nptrs(:)
     !! global node numbers in the box, `SIZE(nptrs)` must be at least
     !! the number of nodes of the mesh
-    INTEGER(I4B), INTENT(INOUT) :: tnodes
-    !! number of nodes found, the routine sets it
+    INTEGER(I4B), INTENT(OUT) :: tnodes
+    !! number of nodes found
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: isStrict
     !! if true, the routine drops the nodes outside the box.
     !! Default is true.
@@ -5091,10 +5215,16 @@ END INTERFACE
 ! Each present argument receives the component of `obj` with the same
 ! name. The routine ignores absent arguments.
 !
-! @note
-! The arguments `xidim`, `elemType`, `x`, `y` and `z` are not set
-! by this routine. They keep their input value.
-! @endnote
+! Use [[obj_GetElemType]] for the type of an element.
+!
+! Changes:
+!   - 2026-12-20: The routine returns `xidim`, `x`, `y` and `z`. Before,
+!     it did not set them. The argument `elemType` is removed, because a
+!     mesh can have several element types.
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/GetParam_test_1.F90)
 !
 ! See also: [[obj_SetParam]], [[obj_SetBoundingBox1]], [[obj_SetBoundingBox2]]
 
@@ -5105,7 +5235,7 @@ INTERFACE AbstractMeshGetParam
                                  isExtraNodeToNodesInitiated, &
                                  isElementToElementsInitiated, &
                                  isBoundaryDataInitiated, &
-                                 isFacetDataInitiated, uid, xidim, elemType, &
+                                 isFacetDataInitiated, uid, xidim, &
                                  nsd, maxNptrs, minNptrs, maxElemNum, &
                                  minElemNum, tNodes, tElements, minX, minY, &
                                  minZ, maxX, maxY, maxZ, x, y, z, &
@@ -5122,7 +5252,7 @@ INTERFACE AbstractMeshGetParam
                                            isBoundaryDataInitiated, &
                                            isFacetDataInitiated
     !! status flags of the mesh
-    INTEGER(I4B), INTENT(OUT), OPTIONAL :: uid, xidim, elemType, nsd, &
+    INTEGER(I4B), INTENT(OUT), OPTIONAL :: uid, xidim, nsd, &
                                            maxNptrs, minNptrs, maxElemNum, &
                                            minElemNum, tNodes, tElements, &
                                            tElements_topology_wise(8), &
@@ -5817,6 +5947,15 @@ END INTERFACE
 ! The method does nothing if the edge connectivity already exists.
 ! Call `GetTotalEdges` to get the number of edges.
 !
+! Changes:
+!   - 2026-12-20: The routine finds the edges with buckets. Before, it used
+!     a binary tree, which was slow for large meshes and leaked one object
+!     for each edge of each element. The edge numbers are the same.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/InitiateFaceConnectivity_test_1.F90)
+!
 ! See also: [[obj_GetGlobalEdgeNumber]], [[obj_GetTotalEdges]],
 !   [[obj_isEdgeConnectivity]]
 
@@ -5840,6 +5979,23 @@ END INTERFACE
 ! A face shared by two elements gets the same global face number in both.
 !
 ! The method does nothing for other meshes.
+!
+! Changes:
+!   - 2026-12-19: Elements with triangle and quadrangle faces share their
+!     triangle faces. Before, such a face could get two numbers.
+!   - 2026-12-20: The routine finds the faces of a volume mesh with
+!     buckets. Before, it used a binary tree, which was slow for large
+!     meshes and leaked one object for each face of each element. The face
+!     numbers are the same.
+!   - 2026-12-20: The third entry of the orientation of a triangle face is
+!     zero. Before, it was not set.
+!   - 2026-12-20: The routine works for volume elements of higher order.
+!     Before, it wrote past its arrays.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/InitiateFaceConnectivity_test_1.F90)
+! - [test 2](|classes|AbstractMesh/examples/InitiateFaceConnectivity_test_2.F90)
 !
 ! See also: [[obj_GetGlobalFaceNumber]], [[obj_GetTotalFaces]],
 !   [[obj_isFaceConnectivity]]
@@ -5901,6 +6057,106 @@ INTERFACE
     LOGICAL(LGT), INTENT(IN) :: VALUE
     !! value of `showTime`
   END SUBROUTINE obj_SetShowTime
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    SetNodeCoord@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-20
+! summary: Set the coordinates of all nodes
+!
+! Sets the coordinates of all nodes of the mesh from `nodeCoord`. Column `i`
+! belongs to the local node `i`, like in [[obj_GetNodeCoord2]].
+!
+! If `addContribution` is true, the routine adds `scale * nodeCoord` to the
+! current coordinates instead.
+!
+! The routine uses only the first `nsd` rows of `nodeCoord`. It also frees
+! the kdtree of the mesh and sets the bounding box parameters again.
+!
+! `SetNodeCoord` is a generic method with two use cases:
+!
+! - `nodeCoord`: all nodes, this routine.
+! - `nodeCoord` and `globalNode(:)`: a list of nodes, see
+!   [[obj_SetNodeCoord2]].
+!
+! @note
+! In debug builds the routine raises an error if `nodeCoord` has fewer rows
+! than `nsd`, or if the number of columns is not the number of nodes.
+! @endnote
+!
+! @note
+! Other meshes of the same domain do not change. To change them all, use
+! the method `SetNodeCoord` of the domain.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/SetNodeCoord_test_1.F90)
+!
+! See also: [[obj_SetNodeCoord2]], [[obj_GetNodeCoord2]],
+!   [[AbstractDomain_:SetNodeCoord]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetNodeCoord1(obj, nodeCoord, scale, &
+                                      addContribution)
+    CLASS(AbstractMesh_), INTENT(INOUT) :: obj
+    !! mesh object
+    REAL(DFP), INTENT(IN) :: nodeCoord(:, :)
+    !! node coordinates in `xiJ` format, one column for each node
+    REAL(DFP), INTENT(IN), OPTIONAL :: scale
+    !! factor of `nodeCoord` when `addContribution` is true; default is 1
+    LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
+    !! if true, adds `scale * nodeCoord` to the current values;
+    !! default is false
+  END SUBROUTINE obj_SetNodeCoord1
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    SetNodeCoord@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-20
+! summary: Set the coordinates of a list of nodes
+!
+! Sets the coordinates of the nodes `globalNode`. Column `i` of `nodeCoord`
+! belongs to the node `globalNode(i)`.
+! If `islocal` is true, `globalNode` holds local node numbers.
+!
+! The rest is like in [[obj_SetNodeCoord1]].
+!
+! @note
+! In debug builds the routine raises an error if `nodeCoord` is too small or
+! if a node is not in the mesh.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/SetNodeCoord_test_1.F90)
+!
+! See also: [[obj_SetNodeCoord1]], [[obj_GetNodeCoord4]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetNodeCoord2(obj, nodeCoord, globalNode, islocal, &
+                                      scale, addContribution)
+    CLASS(AbstractMesh_), INTENT(INOUT) :: obj
+    !! mesh object
+    REAL(DFP), INTENT(IN) :: nodeCoord(:, :)
+    !! node coordinates in `xiJ` format, one column for each entry of
+    !! `globalNode`
+    INTEGER(I4B), INTENT(IN) :: globalNode(:)
+    !! global node numbers, or local if `islocal` is true
+    LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
+    !! if true, `globalNode` holds local node numbers; default is false
+    REAL(DFP), INTENT(IN), OPTIONAL :: scale
+    !! factor of `nodeCoord` when `addContribution` is true; default is 1
+    LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
+    !! if true, adds `scale * nodeCoord` to the current values;
+    !! default is false
+  END SUBROUTINE obj_SetNodeCoord2
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -6348,15 +6604,19 @@ END INTERFACE
 ! Each present argument sets the component of the same name.
 ! Absent arguments leave their components unchanged.
 !
-! @note
-! The method does not use `x`, `y`, `z` and `xidim`, `elemType`.
-! Passing them has no effect.
-! @endnote
-!
 ! @warning
 ! The method writes the values without any check.
 ! Wrong values leave the mesh in an inconsistent state.
 ! @endwarning
+!
+! Changes:
+!   - 2026-12-20: The routine sets `xidim`, `x`, `y` and `z`. Before, it
+!     ignored them. The argument `elemType` is removed, because a mesh can
+!     have several element types.
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/GetParam_test_1.F90)
 !
 ! See also: [[obj_GetParam]]
 
@@ -6367,7 +6627,7 @@ INTERFACE
                                  isExtraNodeToNodesInitiated, &
                                  isElementToElementsInitiated, &
                                  isBoundaryDataInitiated, &
-                                 isFacetDataInitiated, uid, xidim, elemType, &
+                                 isFacetDataInitiated, uid, xidim, &
                                  nsd, maxNptrs, minNptrs, maxElemNum, &
                                  minElemNum, tNodes, tElements, minX, minY, &
                                  minZ, maxX, maxY, maxZ, x, y, z, &
@@ -6384,17 +6644,15 @@ INTERFACE
                                           isBoundaryDataInitiated, &
                                           isFacetDataInitiated
     !! status flags of the mesh
-    INTEGER(I4B), INTENT(IN), OPTIONAL :: uid, xidim, elemType, nsd, &
+    INTEGER(I4B), INTENT(IN), OPTIONAL :: uid, xidim, nsd, &
                                           maxNptrs, minNptrs, maxElemNum, &
                                           minElemNum, tNodes, tElements, &
                                           tElements_topology_wise(8), &
                                           tElemTopologies, elemTopologies(8)
-    !! integer parameters of the mesh.
-    !! `xidim` and `elemType` are not used.
+    !! integer parameters of the mesh
     REAL(DFP), INTENT(IN), OPTIONAL :: minX, minY, minZ, maxX, maxY, maxZ, &
                                        x, y, z
-    !! limits of the bounding box of the mesh.
-    !! `x`, `y` and `z` are not used.
+    !! bounding box and centroid of the mesh
   END SUBROUTINE obj_SetParam
 END INTERFACE
 

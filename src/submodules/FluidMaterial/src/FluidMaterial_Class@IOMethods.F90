@@ -17,7 +17,8 @@
 
 SUBMODULE(FluidMaterial_Class) IOMethods
 USE AbstractMaterial_Class, ONLY: AbstractMaterialDisplay
-USE Display_Method, ONLY: Display, ToString
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
 !! ToString method is needed in display_vector and display_vector_ptr
 IMPLICIT NONE
 CONTAINS

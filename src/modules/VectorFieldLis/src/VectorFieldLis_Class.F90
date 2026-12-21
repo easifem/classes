@@ -513,14 +513,17 @@ END INTERFACE
 !
 ! Copies all values of the vector field `VALUE` into `obj`.
 !
-! `VALUE` can be a `VectorFieldLis_` or a native `VectorField_`.
+! `VALUE` can use any engine, native or LIS.
 ! Both fields must have the same size.
 !
 ! @note
-! In the debug build, any other type of `VALUE` raises an error.
+! Debug builds raise an error if a field is not initiated or the sizes
+! differ.
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-20: `VALUE` can be any child of `VectorField_`, see
+!     easifem/classes#1281.
 !   - 2026-11-15: override of Set13 of `VectorField_` (#571)
 !
 ! Examples

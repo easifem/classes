@@ -15,27 +15,40 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 26 Aug 2021
-! summary: This modules is a factory for linear solvers
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-08-26
+! summary: Factory functions and Initiate routines of node fields
 
 SUBMODULE(FieldFactory) NodeFieldFactoryMethods
 USE BaseType, ONLY: math => TypeMathOpt
+USE BlockNodeFieldLis_Class, ONLY: BlockNodeFieldLis_
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: LGT
 USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
-USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
 USE StringUtility, ONLY: UpperCase
+USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
 USE STVectorFieldLis_Class, ONLY: STVectorFieldLis_
 USE VectorFieldLis_Class, ONLY: VectorFieldLis_
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "FieldFactory@NodeFieldFactoryMethods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                         NodeFieldFactory
+!                                                            NodeFieldFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE NodeFieldFactory
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "NodeFieldFactory()"
+#endif
+
+CHARACTER(:), ALLOCATABLE :: datatype0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -43,121 +56,78 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 ans => NULL()
+datatype0 = UpperCase(TRIM(datatype))
 
-SELECT CASE (engine)
+SELECT CASE (datatype0)
+CASE ("SCALAR")
+  ans => ScalarFieldFactory(engine)
 
-CASE ("NATIVE_SERIAL")
+CASE ("ST_SCALAR")
+  ans => STScalarFieldFactory(engine)
 
-  SELECT CASE (datatype)
-  CASE ("SCALAR")
-    ALLOCATE (ScalarField_ :: ans)
-  CASE ("ST_SCALAR")
-    ALLOCATE (STScalarField_ :: ans)
-  CASE ("VECTOR")
-    ALLOCATE (VectorField_ :: ans)
-  CASE ("ST_VECTOR")
-    ALLOCATE (STVectorField_ :: ans)
-  CASE ("BLOCK")
-    ALLOCATE (BlockNodeField_ :: ans)
-  CASE default
-    CALL e%RaiseError(modName//'::'//myName//' - '// &
-                      '[INTERNAL ERROR] :: No case found for given datatype')
-    RETURN
-  END SELECT
+CASE ("VECTOR")
+  ans => VectorFieldFactory(engine)
 
-CASE ("NATIVE_OMP")
+CASE ("ST_VECTOR")
+  ans => STVectorFieldFactory(engine)
 
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-         '[INTERNAL ERROR] :: NATIVE_OMP engine is not available currently!!')
+CASE ("BLOCK")
+  ans => BlockNodeFieldFactory(engine)
 
-CASE ("NATIVE_MPI")
-
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-         '[INTERNAL ERROR] :: NATIVE_MPI engine is not available currently!!')
-
-CASE ("PETSC")
-
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-              '[INTERNAL ERROR] :: PETSC engine is not available currently!!')
-
-CASE ("LIS_OMP")
-
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-            '[INTERNAL ERROR] :: LIS_OMP engine is not available currently!!')
-
-CASE ("LIS_MPI")
-
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-            '[INTERNAL ERROR] :: LIS_MPI engine is not available currently!!')
-
+#ifdef DEBUG_VER
 CASE DEFAULT
-
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[INTERNAL ERROR] :: No case found for given engine')
-
+  CALL AssertError1(math%no, myName, &
+                    "No case found for datatype named "//datatype0)
+#endif
 END SELECT
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE NodeFieldFactory
 
 !----------------------------------------------------------------------------
-!                                                     BlockNodeFieldFactory
+!                                                       BlockNodeFieldFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE BlockNodeFieldFactory
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "BlockNodeFieldFactory()"
+#endif
+
+CHARACTER(:), ALLOCATABLE :: engine0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-SELECT CASE (TRIM(engine))
+ans => NULL()
+engine0 = UpperCase(TRIM(engine))
 
+SELECT CASE (engine0)
 CASE ("NATIVE_SERIAL")
   ALLOCATE (BlockNodeField_ :: ans)
 
-CASE ("NATIVE_OMP")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-         '[INTERNAL ERROR] :: NATIVE_OMP engine is not available currently!!')
-
-CASE ("NATIVE_MPI")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-         '[INTERNAL ERROR] :: NATIVE_MPI engine is not available currently!!')
-
-CASE ("PETSC")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-              '[INTERNAL ERROR] :: PETSC engine is not available currently!!')
-
 CASE ("LIS_OMP")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-            '[INTERNAL ERROR] :: LIS_OMP engine is not available currently!!')
+  ALLOCATE (BlockNodeFieldLis_ :: ans)
 
-CASE ("LIS_MPI")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-            '[INTERNAL ERROR] :: LIS_MPI engine is not available currently!!')
-
+#ifdef DEBUG_VER
 CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[INTERNAL ERROR] :: No case found for given engine')
-
-  RETURN
-
+  CALL AssertError1(math%no, myName, &
+                    "No case found for engine named "//engine0)
+#endif
 END SELECT
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE BlockNodeFieldFactory
 
 !----------------------------------------------------------------------------
-!                                                         ScalarFieldFactory
+!                                                          ScalarFieldFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE ScalarFieldFactory
@@ -172,185 +142,148 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+ans => NULL()
 engine0 = UpperCase(TRIM(engine))
 
 SELECT CASE (engine0)
-
 CASE ("NATIVE_SERIAL")
   ALLOCATE (ScalarField_ :: ans)
 
 CASE ("LIS_OMP")
   ALLOCATE (ScalarFieldLis_ :: ans)
 
-! CASE ("NATIVE_OMP")
-! CASE ("NATIVE_MPI")
-! CASE ("PETSC")
-! CASE ("LIS_MPI")
-
 #ifdef DEBUG_VER
 CASE DEFAULT
   CALL AssertError1(math%no, myName, &
-                    'No case found for engine named '//engine0)
+                    "No case found for engine named "//engine0)
 #endif
-
 END SELECT
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
-#endif DEBUG_VER
-
+#endif
 END PROCEDURE ScalarFieldFactory
 
 !----------------------------------------------------------------------------
-!                                                         VectorFieldFactory
+!                                                          VectorFieldFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VectorFieldFactory
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "VectorFieldFactory()"
+#endif
+
+CHARACTER(:), ALLOCATABLE :: engine0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
-#endif DEBUG_VER
+#endif
 
-SELECT CASE (TRIM(engine))
+ans => NULL()
+engine0 = UpperCase(TRIM(engine))
 
+SELECT CASE (engine0)
 CASE ("NATIVE_SERIAL")
   ALLOCATE (VectorField_ :: ans)
-
-CASE ("NATIVE_OMP")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'NATIVE_OMP engine is not available currently!!')
-
-CASE ("NATIVE_MPI")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'NATIVE_MPI engine is not available currently!!')
-
-CASE ("PETSC")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'PETSC engine is not available currently!!')
 
 CASE ("LIS_OMP")
   ALLOCATE (VectorFieldLis_ :: ans)
 
-CASE ("LIS_MPI")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'LIS_MPI engine is not available currently!!')
-
+#ifdef DEBUG_VER
 CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    'No case found for given engine')
-
+  CALL AssertError1(math%no, myName, &
+                    "No case found for engine named "//engine0)
+#endif
 END SELECT
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE VectorFieldFactory
 
 !----------------------------------------------------------------------------
-!                                                      STVectorFieldFactory
+!                                                        STVectorFieldFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE STVectorFieldFactory
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "STVectorFieldFactory()"
+#endif
+
+CHARACTER(:), ALLOCATABLE :: engine0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
-#endif DEBUG_VER
+#endif
 
-SELECT CASE (TRIM(engine))
+ans => NULL()
+engine0 = UpperCase(TRIM(engine))
 
+SELECT CASE (engine0)
 CASE ("NATIVE_SERIAL")
   ALLOCATE (STVectorField_ :: ans)
-
-CASE ("NATIVE_OMP")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-         '[INTERNAL ERROR] :: NATIVE_OMP engine is not available currently!!')
-
-CASE ("NATIVE_MPI")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-         '[INTERNAL ERROR] :: NATIVE_MPI engine is not available currently!!')
-
-CASE ("PETSC")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-              '[INTERNAL ERROR] :: PETSC engine is not available currently!!')
 
 CASE ("LIS_OMP")
   ALLOCATE (STVectorFieldLis_ :: ans)
 
-CASE ("LIS_MPI")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-            '[INTERNAL ERROR] :: LIS_MPI engine is not available currently!!')
-
+#ifdef DEBUG_VER
 CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[INTERNAL ERROR] :: No case found for given engine')
-
+  CALL AssertError1(math%no, myName, &
+                    "No case found for engine named "//engine0)
+#endif
 END SELECT
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
-#endif DEBUG_VER
-
+#endif
 END PROCEDURE STVectorFieldFactory
 
 !----------------------------------------------------------------------------
-!                                                         STScalarFieldFactory
+!                                                        STScalarFieldFactory
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE STScalarFieldFactory
-CHARACTER(*), PARAMETER :: myName = "STScalarFieldFactory"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "STScalarFieldFactory()"
+#endif
+
+CHARACTER(:), ALLOCATABLE :: engine0
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
-#endif DEBUG_VER
+#endif
 
-SELECT CASE (TRIM(engine))
+ans => NULL()
+engine0 = UpperCase(TRIM(engine))
 
+SELECT CASE (engine0)
 CASE ("NATIVE_SERIAL")
   ALLOCATE (STScalarField_ :: ans)
-
-CASE ("NATIVE_OMP")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'NATIVE_OMP engine is not available, currently!!')
-
-CASE ("NATIVE_MPI")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'NATIVE_MPI engine is not available currently!!')
-
-CASE ("PETSC")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'PETSC engine is not available currently!!')
 
 CASE ("LIS_OMP")
   ALLOCATE (STScalarFieldLis_ :: ans)
 
-CASE ("LIS_MPI")
-  CALL e%RaiseError(modName//'::'//myName//" - "// &
-                    'LIS_MPI engine is not available currently!!')
-
+#ifdef DEBUG_VER
 CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    'No case found for given engine')
-
+  CALL AssertError1(math%no, myName, &
+                    "No case found for engine named "//engine0)
+#endif
 END SELECT
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
-#endif DEBUG_VER
-
+#endif
 END PROCEDURE STScalarFieldFactory
 
 !----------------------------------------------------------------------------
-!                                                                 Initiate
+!                                                       VectorField_Initiate1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VectorField_Initiate1
@@ -358,50 +291,35 @@ MODULE PROCEDURE VectorField_Initiate1
 CHARACTER(*), PARAMETER :: myName = "VectorField_Initiate1()"
 #endif
 
-! INTEGER(I4B) :: tsize, ii
-! TYPE(ParameterList_) :: param
-! LOGICAL(LGT) :: isok, problem
+INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+tsize = SIZE(names)
+
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+CALL AssertError3(tsize, SIZE(obj), myName, &
+                  "obj has fewer elements than names")
 #endif
 
-! CALL param%Initiate()
-!
-! tsize = SIZE(names)
-! isok = SIZE(obj) .GE. tsize
-! CALL AssertError1(isok, myname, &
-!                   "Size of obj is not enough it is less than size of names")
-!
-! DO ii = 1, tsize
-!
-!   problem = ASSOCIATED(obj(ii)%ptr)
-!
-!   IF (problem) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                       '[ALLOCATION ERROR] :: obj('//ToString(ii)// &
-!                     ") is already associated. We don't allocate like this"// &
-!                       " as it may cause memory leak.")
-!     RETURN
-!   END IF
-!
-!   obj(ii)%ptr => VectorFieldFactory(engine)
-!
-!   CALL SetVectorFieldParam( &
-!     param=param, name=names(ii)%Chars(), spaceCompo=spaceCompo, &
-!     fieldType=fieldType, engine=engine)
-!
-!   CALL obj(ii)%ptr%Initiate(param=param, fedof=fedof, geofedof=geofedof)
-!
-! END DO
-!
-! CALL param%DEALLOCATE()
+DO ii = 1, tsize
+#ifdef DEBUG_VER
+  isok = .NOT. ASSOCIATED(obj(ii)%ptr)
+  CALL AssertError1(isok, myName, "obj(ii)%ptr is already associated")
+#endif
+
+  obj(ii)%ptr => VectorFieldFactory(engine)
+  CALL obj(ii)%ptr%Initiate( &
+    name=names(ii)%Chars(), engine=engine, fedof=fedof, &
+    geofedof=geofedof, spaceCompo=spaceCompo, fieldType=fieldType)
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -410,7 +328,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE VectorField_Initiate1
 
 !----------------------------------------------------------------------------
-!                                                                 Initiate
+!                                                       VectorField_Initiate2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VectorField_Initiate2
@@ -418,59 +336,48 @@ MODULE PROCEDURE VectorField_Initiate2
 CHARACTER(*), PARAMETER :: myName = "VectorField_Initiate2()"
 #endif
 
-! INTEGER(I4B) :: tsize, ii, nn(6)
-! TYPE(ParameterList_) :: param
+INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+tsize = SIZE(obj)
+
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+CALL AssertError2(tsize, SIZE(names), myName, &
+                  "size of obj and names")
+CALL AssertError2(tsize, SIZE(spaceCompo), myName, &
+                  "size of obj and spaceCompo")
+CALL AssertError2(tsize, SIZE(fieldType), myName, &
+                  "size of obj and fieldType")
+CALL AssertError2(tsize, SIZE(engine), myName, &
+                  "size of obj and engine")
+CALL AssertError2(tsize, SIZE(fedof), myName, &
+                  "size of obj and fedof")
+CALL AssertError2(tsize, SIZE(geofedof), myName, &
+                  "size of obj and geofedof")
 #endif
 
-! CALL param%Initiate()
-!
-! tsize = SIZE(obj)
-!
-! nn = [ &
-!   & tsize, SIZE(names), SIZE(spaceCompo), SIZE(fieldType), SIZE(engine),  &
-!   & SIZE(fedof) &
-! ]
-!
-! CALL Assert(nn=nn, &
-!       msg="[ARG ERROR] :: The size of obj, names, spaceCompo, fieldType, "// &
-!             "engine, fedof should be the same", &
-!             file=__FILE__, line=__LINE__, routine=myName)
-!
-! DO ii = 1, tsize
-!   IF (ASSOCIATED(obj(ii)%ptr)) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                   '[ALLOCATION ERROR] :: VectorField_::obj('//ToString(ii)// &
-!                     ") is already associated. We don't allocate like this"// &
-!                       ", as it may cause memory leak.")
-!   END IF
-!
-!   IF (.NOT. ASSOCIATED(fedof(ii)%ptr)) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                       '[POINTER ERROR] :: FEDOF_::fedof('//ToString(ii)// &
-!                    ") is not associated. It will lead to segmentation fault.")
-!   END IF
-!
-!   obj(ii)%ptr => VectorFieldFactory(engine(ii)%Chars())
-!
-!   CALL SetVectorFieldParam(param=param, name=names(ii)%Chars(), &
-!                            spaceCompo=spaceCompo(ii), &
-!                            fieldType=fieldType(ii), &
-!                            engine=engine(ii)%chars())
-!
-!   CALL obj(ii)%ptr%Initiate(param=param, fedof=fedof(ii)%ptr, &
-!                             geofedof=geofedof(ii)%ptr)
-! END DO
-!
-! CALL param%DEALLOCATE()
+DO ii = 1, tsize
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(fedof(ii)%ptr)
+  CALL AssertError1(isok, myName, "fedof(ii)%ptr is not associated")
+
+  isok = ASSOCIATED(geofedof(ii)%ptr)
+  CALL AssertError1(isok, myName, "geofedof(ii)%ptr is not associated")
+#endif
+
+  CALL VectorField_Initiate1( &
+    obj=obj(ii:ii), names=names(ii:ii), spaceCompo=spaceCompo(ii), &
+    fieldType=fieldType(ii), engine=engine(ii)%Chars(), &
+    fedof=fedof(ii)%ptr, geofedof=geofedof(ii)%ptr)
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -479,66 +386,53 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE VectorField_Initiate2
 
 !----------------------------------------------------------------------------
-!                                                                 initiate
+!                                                     STVectorField_Initiate1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE STVectorField_Initiate1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "STVectorField_Initiate1()"
 #endif
-! INTEGER(I4B) :: tsize, ii
-! TYPE(ParameterList_) :: param
-! LOGICAL(LGT) :: isok, problem
+
+INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+tsize = SIZE(names)
+
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+CALL AssertError3(tsize, SIZE(obj), myName, &
+                  "obj has fewer elements than names")
 #endif
 
-! CALL param%Initiate()
-!
-! tsize = SIZE(names)
-! isok = SIZE(obj) .GE. tsize
-! CALL AssertError1(isok, myname, &
-!                   "Size of obj is not enough it is less than size of names")
-!
-! DO ii = 1, tsize
-!
-!   problem = ASSOCIATED(obj(ii)%ptr)
-!
-!   IF (problem) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                       '[ALLOCATION ERROR] :: obj('//ToString(ii)// &
-!                     ") is already associated. We don't allocate like this"// &
-!                       " as it may cause memory leak.")
-!     RETURN
-!   END IF
-!
-!   obj(ii)%ptr => STVectorFieldFactory(engine)
-!
-!   CALL SetSTVectorFieldParam( &
-!     param=param, name=names(ii)%chars(), spaceCompo=spaceCompo, &
-!     timeCompo=timeCompo, fieldType=fieldType, engine=engine)
-!
-!   CALL obj(ii)%ptr%Initiate(param=param, fedof=fedof, geofedof=geofedof)
-! END DO
-!
-! CALL param%DEALLOCATE()
+DO ii = 1, tsize
+#ifdef DEBUG_VER
+  isok = .NOT. ASSOCIATED(obj(ii)%ptr)
+  CALL AssertError1(isok, myName, "obj(ii)%ptr is already associated")
+#endif
+
+  obj(ii)%ptr => STVectorFieldFactory(engine)
+  CALL obj(ii)%ptr%Initiate( &
+    name=names(ii)%Chars(), engine=engine, fedof=fedof, &
+    geofedof=geofedof, spaceCompo=spaceCompo, timeCompo=timeCompo, &
+    fieldType=fieldType)
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE STVectorField_Initiate1
 
 !----------------------------------------------------------------------------
-!                                                                 initiate
+!                                                     STVectorField_Initiate2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE STVectorField_Initiate2
@@ -546,125 +440,105 @@ MODULE PROCEDURE STVectorField_Initiate2
 CHARACTER(*), PARAMETER :: myName = "STVectorField_Initiate2()"
 #endif
 
-! INTEGER(I4B) :: tsize, ii, nn(7)
-! TYPE(ParameterList_) :: param
+INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
-#endif DEBUG_VER
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
 #endif
 
-! CALL param%Initiate()
-!
-! tsize = SIZE(obj)
-!
-! nn = [ tsize, SIZE(names), SIZE(spaceCompo), SIZE(timeCompo), SIZE(fieldType), &
-!       SIZE(engine), SIZE(fedof)]
-!
-! CALL Assert(nn=nn, &
-!        msg="[ARG ERROR] :: The size of obj, names, spaceCompo, timeCompo,"// &
-!             "fieldType, engine, fedof should be the same", &
-!             file=__FILE__, line=__LINE__, routine=myName)
-!
-! DO ii = 1, tsize
-!   IF (ASSOCIATED(obj(ii)%ptr)) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                 '[ALLOCATION ERROR] :: STVectorField_::obj('//ToString(ii)// &
-!                     ") is already associated. We don't allocate like this"// &
-!                       ", as it may cause memory leak.")
-!     RETURN
-!   END IF
-!
-!   IF (.NOT. ASSOCIATED(fedof(ii)%ptr)) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                       '[POINTER ERROR] :: FEDOF_::fedof('//ToString(ii)// &
-!                    ") is not associated. It will lead to segmentation fault.")
-!     RETURN
-!   END IF
-!
-!   obj(ii)%ptr => STVectorFieldFactory(engine(ii)%Chars())
-!
-!   CALL SetSTVectorFieldParam(param=param, name=names(ii)%Chars(), &
-!                          spaceCompo=spaceCompo(ii), timeCompo=timeCompo(ii), &
-!                            fieldType=fieldType(ii), engine=engine(ii)%chars())
-!
-!   CALL obj(ii)%ptr%Initiate(param=param, fedof=fedof(ii)%ptr, &
-!                             geofedof=geofedof(ii)%ptr)
-! END DO
-!
-! CALL param%DEALLOCATE()
+tsize = SIZE(obj)
+
+#ifdef DEBUG_VER
+CALL AssertError2(tsize, SIZE(names), myName, &
+                  "size of obj and names")
+CALL AssertError2(tsize, SIZE(spaceCompo), myName, &
+                  "size of obj and spaceCompo")
+CALL AssertError2(tsize, SIZE(timeCompo), myName, &
+                  "size of obj and timeCompo")
+CALL AssertError2(tsize, SIZE(fieldType), myName, &
+                  "size of obj and fieldType")
+CALL AssertError2(tsize, SIZE(engine), myName, &
+                  "size of obj and engine")
+CALL AssertError2(tsize, SIZE(fedof), myName, &
+                  "size of obj and fedof")
+CALL AssertError2(tsize, SIZE(geofedof), myName, &
+                  "size of obj and geofedof")
+#endif
+
+DO ii = 1, tsize
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(fedof(ii)%ptr)
+  CALL AssertError1(isok, myName, "fedof(ii)%ptr is not associated")
+
+  isok = ASSOCIATED(geofedof(ii)%ptr)
+  CALL AssertError1(isok, myName, "geofedof(ii)%ptr is not associated")
+#endif
+
+  CALL STVectorField_Initiate1( &
+    obj=obj(ii:ii), names=names(ii:ii), spaceCompo=spaceCompo(ii), &
+    timeCompo=timeCompo(ii), fieldType=fieldType(ii), &
+    engine=engine(ii)%Chars(), fedof=fedof(ii)%ptr, &
+    geofedof=geofedof(ii)%ptr)
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
-#endif DEBUG_VER
+#endif
 END PROCEDURE STVectorField_Initiate2
 
 !----------------------------------------------------------------------------
-!                                                                 Initiate
+!                                                       ScalarField_Initiate1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE ScalarField_Initiate1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "ScalarField_Initiate1()"
 #endif
-! INTEGER(I4B) :: tsize, ii
-! TYPE(ParameterList_) :: param
-! LOGICAL(LGT) :: isok, problem
+
+INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
-#endif DEBUG_VER
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
 #endif
 
-! CALL param%Initiate()
-!
-! tsize = SIZE(names)
-! isok = SIZE(obj) .GE. tsize
-!
-! CALL AssertError1(isok, myname, &
-!                   "Size of obj is not enough it is less than size of names")
-!
-! DO ii = 1, tsize
-!
-!   problem = ASSOCIATED(obj(ii)%ptr)
-!   IF (problem) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                       '[ALLOCATION ERROR] :: obj('//ToString(ii)// &
-!                     ") is already associated. We don't allocate like this"// &
-!                       " as it may cause memory leak.")
-!     RETURN
-!   END IF
-!
-!   obj(ii)%ptr => ScalarFieldFactory(engine)
-!
-!   CALL SetScalarFieldParam(param=param, name=names(ii)%chars(), &
-!                            fieldType=fieldType, engine=engine)
-!
-!   CALL obj(ii)%ptr%Initiate(param=param, fedof=fedof, geofedof=geofedof)
-! END DO
-!
-! CALL param%DEALLOCATE()
+tsize = SIZE(names)
+
+#ifdef DEBUG_VER
+CALL AssertError3(tsize, SIZE(obj), myName, &
+                  "obj has fewer elements than names")
+#endif
+
+DO ii = 1, tsize
+#ifdef DEBUG_VER
+  isok = .NOT. ASSOCIATED(obj(ii)%ptr)
+  CALL AssertError1(isok, myName, "obj(ii)%ptr is already associated")
+#endif
+
+  obj(ii)%ptr => ScalarFieldFactory(engine)
+  CALL obj(ii)%ptr%Initiate( &
+    name=names(ii)%Chars(), engine=engine, fedof=fedof, &
+    geofedof=geofedof, fieldType=fieldType)
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE ScalarField_Initiate1
 
 !----------------------------------------------------------------------------
-!                                                                 Initiate
+!                                                       ScalarField_Initiate2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE ScalarField_Initiate2
@@ -672,67 +546,55 @@ MODULE PROCEDURE ScalarField_Initiate2
 CHARACTER(*), PARAMETER :: myName = "ScalarField_Initiate2()"
 #endif
 
-! INTEGER(I4B) :: tsize, ii, nn(5)
-! TYPE(ParameterList_) :: param
+INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
-#endif DEBUG_VER
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
 #endif
 
-! CALL param%Initiate()
-!
-! tsize = SIZE(obj)
-!
-! nn = [tsize, SIZE(names), SIZE(fieldType), SIZE(engine), SIZE(fedof)]
-!
-! CALL Assert(nn=nn, &
-!             msg="[ARG ERROR] :: The size of obj, names, fieldType, "// &
-!             "engine, fedof should be the same", &
-!             file=__FILE__, line=__LINE__, routine=myName)
-!
-! DO ii = 1, tsize
-!
-!   IF (ASSOCIATED(obj(ii)%ptr)) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                   '[ALLOCATION ERROR] :: ScalarField_::obj('//ToString(ii)// &
-!                     ") is already associated. We don't allocate like this"// &
-!                       ", as it may cause memory leak.")
-!     RETURN
-!   END IF
-!
-!   IF (.NOT. ASSOCIATED(fedof(ii)%ptr)) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                       '[POINTER ERROR] :: FEDOF_::fedof('//ToString(ii)// &
-!                    ") is not associated. It will lead to segmentation fault.")
-!     RETURN
-!   END IF
-!
-!   obj(ii)%ptr => ScalarFieldFactory(engine(ii)%Chars())
-!
-!   CALL SetScalarFieldParam(param=param, name=names(ii)%Chars(), &
-!                            fieldType=fieldType(ii), engine=engine(ii)%Chars())
-!
-!   CALL obj(ii)%ptr%Initiate(param=param, fedof=fedof(ii)%ptr, &
-!                             geofedof=geofedof(ii)%ptr)
-!
-! END DO
-!
-! CALL param%DEALLOCATE()
+tsize = SIZE(obj)
+
+#ifdef DEBUG_VER
+CALL AssertError2(tsize, SIZE(names), myName, &
+                  "size of obj and names")
+CALL AssertError2(tsize, SIZE(fieldType), myName, &
+                  "size of obj and fieldType")
+CALL AssertError2(tsize, SIZE(engine), myName, &
+                  "size of obj and engine")
+CALL AssertError2(tsize, SIZE(fedof), myName, &
+                  "size of obj and fedof")
+CALL AssertError2(tsize, SIZE(geofedof), myName, &
+                  "size of obj and geofedof")
+#endif
+
+DO ii = 1, tsize
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(fedof(ii)%ptr)
+  CALL AssertError1(isok, myName, "fedof(ii)%ptr is not associated")
+
+  isok = ASSOCIATED(geofedof(ii)%ptr)
+  CALL AssertError1(isok, myName, "geofedof(ii)%ptr is not associated")
+#endif
+
+  CALL ScalarField_Initiate1( &
+    obj=obj(ii:ii), names=names(ii:ii), fieldType=fieldType(ii), &
+    engine=engine(ii)%Chars(), fedof=fedof(ii)%ptr, &
+    geofedof=geofedof(ii)%ptr)
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
-#endif DEBUG_VER
+#endif
 END PROCEDURE ScalarField_Initiate2
 
 !----------------------------------------------------------------------------
-!                                                                 Initiate
+!                                                     STScalarField_Initiate1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE STScalarField_Initiate1
@@ -740,58 +602,44 @@ MODULE PROCEDURE STScalarField_Initiate1
 CHARACTER(*), PARAMETER :: myName = "STScalarField_Initiate1()"
 #endif
 
-! INTEGER(I4B) :: tsize, ii
-! TYPE(ParameterList_) :: param
-! LOGICAL(LGT) :: isok, problem
+INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+tsize = SIZE(names)
+
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+CALL AssertError3(tsize, SIZE(obj), myName, &
+                  "obj has fewer elements than names")
 #endif
 
-! CALL param%Initiate()
-!
-! tsize = SIZE(names)
-! isok = SIZE(obj) .GE. tsize
-! CALL AssertError1(isok, myname, &
-!                   "Size of obj is not enough it is less than size of names")
-!
-! DO ii = 1, tsize
-!
-!   problem = ASSOCIATED(obj(ii)%ptr)
-!   IF (problem) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                       '[ALLOCATION ERROR] :: obj('//ToString(ii)// &
-!                     ") is already associated. We don't allocate like this"// &
-!                       " as it may cause memory leak.")
-!     RETURN
-!   END IF
-!
-!   obj(ii)%ptr => STScalarFieldFactory(engine)
-!
-!   CALL SetSTScalarFieldParam( &
-!     param=param, name=names(ii)%Chars(), timeCompo=timeCompo, &
-!     fieldType=fieldType, engine=engine)
-!
-!   CALL obj(ii)%ptr%Initiate(param=param, fedof=fedof, geofedof=geofedof)
-! END DO
-!
-! CALL param%DEALLOCATE()
+DO ii = 1, tsize
+#ifdef DEBUG_VER
+  isok = .NOT. ASSOCIATED(obj(ii)%ptr)
+  CALL AssertError1(isok, myName, "obj(ii)%ptr is already associated")
+#endif
+
+  obj(ii)%ptr => STScalarFieldFactory(engine)
+  CALL obj(ii)%ptr%Initiate( &
+    name=names(ii)%Chars(), engine=engine, fedof=fedof, &
+    geofedof=geofedof, timeCompo=timeCompo, fieldType=fieldType)
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
-#endif DEBUG_VER
-
+#endif
 END PROCEDURE STScalarField_Initiate1
 
 !----------------------------------------------------------------------------
-!                                                                 Initiate
+!                                                     STScalarField_Initiate2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE STScalarField_Initiate2
@@ -799,70 +647,57 @@ MODULE PROCEDURE STScalarField_Initiate2
 CHARACTER(*), PARAMETER :: myName = "STScalarField_Initiate2()"
 #endif
 
-! INTEGER(I4B) :: tsize, ii, nn(6)
-! TYPE(ParameterList_) :: param
+INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
-#endif DEBUG_VER
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
 #endif
 
-! CALL param%Initiate()
-!
-! tsize = SIZE(obj)
-!
-! nn = [tsize, SIZE(names), SIZE(timeCompo), SIZE(fieldType), SIZE(engine), &
-!       SIZE(fedof)]
-!
-! CALL Assert(nn=nn, &
-!        msg="[ARG ERROR] :: The size of obj, names, timeCompo, fieldType, "// &
-!             "engine,  fedof should be the same", &
-!             file=__FILE__, line=__LINE__, routine=myName)
-!
-! DO ii = 1, tsize
-!
-!   IF (ASSOCIATED(obj(ii)%ptr)) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                 '[ALLOCATION ERROR] :: STScalarField_::obj('//ToString(ii)// &
-!                     ") is already associated. We don't allocate like this"// &
-!                       ", as it may cause memory leak.")
-!     RETURN
-!   END IF
-!
-!   IF (.NOT. ASSOCIATED(fedof(ii)%ptr)) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!                       '[POINTER ERROR] :: FEDOF_::fedof('//ToString(ii)// &
-!                    ") is not associated. It will lead to segmentation fault.")
-!     RETURN
-!   END IF
-!
-!   obj(ii)%ptr => STScalarFieldFactory(engine(ii)%Chars())
-!
-!   CALL SetSTScalarFieldParam(param=param, name=names(ii)%Chars(), &
-!                              timeCompo=timeCompo(ii), &
-!                              fieldType=fieldType(ii), &
-!                              engine=engine(ii)%Chars())
-!
-!   CALL obj(ii)%ptr%Initiate(param=param, fedof=fedof(ii)%ptr, &
-!                             geofedof=geofedof(ii)%ptr)
-! END DO
-!
-! CALL param%DEALLOCATE()
+tsize = SIZE(obj)
+
+#ifdef DEBUG_VER
+CALL AssertError2(tsize, SIZE(names), myName, &
+                  "size of obj and names")
+CALL AssertError2(tsize, SIZE(timeCompo), myName, &
+                  "size of obj and timeCompo")
+CALL AssertError2(tsize, SIZE(fieldType), myName, &
+                  "size of obj and fieldType")
+CALL AssertError2(tsize, SIZE(engine), myName, &
+                  "size of obj and engine")
+CALL AssertError2(tsize, SIZE(fedof), myName, &
+                  "size of obj and fedof")
+CALL AssertError2(tsize, SIZE(geofedof), myName, &
+                  "size of obj and geofedof")
+#endif
+
+DO ii = 1, tsize
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(fedof(ii)%ptr)
+  CALL AssertError1(isok, myName, "fedof(ii)%ptr is not associated")
+
+  isok = ASSOCIATED(geofedof(ii)%ptr)
+  CALL AssertError1(isok, myName, "geofedof(ii)%ptr is not associated")
+#endif
+
+  CALL STScalarField_Initiate1( &
+    obj=obj(ii:ii), names=names(ii:ii), timeCompo=timeCompo(ii), &
+    fieldType=fieldType(ii), engine=engine(ii)%Chars(), &
+    fedof=fedof(ii)%ptr, geofedof=geofedof(ii)%ptr)
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE STScalarField_Initiate2
 
 !----------------------------------------------------------------------------
-!
+!                                                              Include errors
 !----------------------------------------------------------------------------
 
 #include "../../include/errors.F90"

@@ -15,7 +15,6 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractMesh_Class) SetMethods
-USE GlobalData, ONLY: INT8
 USE BoundingBox_Method, ONLY: DeallocateBox => DEALLOCATE
 USE BoundingBox_Method, ONLY: OPERATOR(.Xmin.)
 USE BoundingBox_Method, ONLY: OPERATOR(.Ymin.)
@@ -23,11 +22,14 @@ USE BoundingBox_Method, ONLY: OPERATOR(.Zmin.)
 USE BoundingBox_Method, ONLY: OPERATOR(.Xmax.)
 USE BoundingBox_Method, ONLY: OPERATOR(.Ymax.)
 USE BoundingBox_Method, ONLY: OPERATOR(.Zmax.)
-USE ReallocateUtility, ONLY: Reallocate
 USE CSRMatrix_Method, ONLY: SetSparsity
 USE FacetData_Class, ONLY: FacetData_SetParam
 USE ElemData_Class, ONLY: ElemData_SetTotalMedium
 USE ElemData_Class, ONLY: ElemData_Set
+USE InputUtility, ONLY: Input
+USE NodeData_Class, ONLY: NodeData_GetNodeCoord
+USE NodeData_Class, ONLY: NodeData_SetNodeCoord
+USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: TypeMeshOpt
 IMPLICIT NONE
 
@@ -57,6 +59,96 @@ MODULE PROCEDURE obj_SetShowTime
                           '[END] ')
 #endif
 END PROCEDURE obj_SetShowTime
+
+!----------------------------------------------------------------------------
+!                                                               SetNodeCoord
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetNodeCoord1
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_SetNodeCoord1()"
+#endif
+  INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  CALL AssertError2(SIZE(nodeCoord, 2), obj%tNodes, myName, &
+                    "a=ncol in nodeCoord, b=total nodes of the mesh")
+#endif
+
+  CALL obj%SetNodeCoord(nodeCoord=nodeCoord, &
+                        globalNode=[(ii, ii=1, obj%tNodes)], &
+                        islocal=math%yes, scale=scale, &
+                        addContribution=addContribution)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_SetNodeCoord1
+
+!----------------------------------------------------------------------------
+!                                                               SetNodeCoord
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetNodeCoord2
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_SetNodeCoord2()"
+  LOGICAL(LGT) :: isok
+#endif
+  TYPE(BoundingBox_) :: box
+  REAL(DFP) :: x(3), scale0
+  INTEGER(I4B) :: ii, jj, nsd, tsize
+  LOGICAL(LGT) :: add0
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  scale0 = Input(option=scale, DEFAULT=math%one)
+  add0 = Input(option=addContribution, DEFAULT=math%no)
+  nsd = obj%nsd
+
+#ifdef DEBUG_VER
+  CALL AssertError3(nsd, SIZE(nodeCoord, 1), myName, &
+                    "rows of nodeCoord are not enough, a=nsd, "// &
+                    "b=SIZE(nodeCoord, 1)")
+  CALL AssertError3(SIZE(globalNode), SIZE(nodeCoord, 2), myName, &
+                    "columns of nodeCoord are not enough, "// &
+                    "a=SIZE(globalNode), b=SIZE(nodeCoord, 2)")
+  isok = ALL(obj%IsNodePresent(globalNode=globalNode, islocal=islocal))
+  CALL AssertError1(isok, myName, &
+                    "a node of globalNode is not in the mesh")
+#endif
+
+  DO ii = 1, SIZE(globalNode)
+    jj = obj%GetLocalNodeNumber(globalNode(ii), islocal=islocal)
+    CALL NodeData_GetNodeCoord(obj=obj%nodeData(jj)%ptr, ans=x, tsize=tsize)
+
+    IF (add0) THEN
+      x(1:nsd) = x(1:nsd) + scale0 * nodeCoord(1:nsd, ii)
+    ELSE
+      x(1:nsd) = nodeCoord(1:nsd, ii)
+    END IF
+
+    CALL NodeData_SetNodeCoord(obj=obj%nodeData(jj)%ptr, ans=x)
+  END DO
+
+  ! the search tree and the bounding box belong to the old coordinates
+  CALL obj%DeallocateKdtree()
+  box = obj%GetBoundingBox()
+  CALL obj%SetBoundingBox(box=box)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_SetNodeCoord2
 
 !----------------------------------------------------------------------------
 !
@@ -116,7 +208,9 @@ END PROCEDURE obj_SetBoundingBox2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetSparsity1
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_SetSparsity1()"
+#endif
   INTEGER(I4B) :: tsize
   LOGICAL(LGT) :: problem
   INTEGER(I4B) :: i, j, k, tNodes, ii
@@ -190,7 +284,9 @@ END PROCEDURE obj_SetSparsity1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetSparsity2
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_SetSparsity2()"
+#endif
   LOGICAL(LGT) :: problem
   INTEGER(I4B) :: i, j, tNodes, tsize
   INTEGER(I4B) :: n2n(TypeMeshOpt%maxNodeToNode)
@@ -251,7 +347,9 @@ END PROCEDURE obj_SetSparsity2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetSparsity3
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_SetSparsity3()"
+#endif
   LOGICAL(LGT) :: problem, isok
 
   INTEGER(I4B) :: n2n(TypeMeshOpt%maxNodeToNode), tsize, ii, &
@@ -326,7 +424,9 @@ END PROCEDURE obj_SetSparsity3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetSparsity4
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_SetSparsity4()"
+#endif
   LOGICAL(LGT) :: isok
 
   INTEGER(I4B) :: n2n(TypeMeshOpt%maxNodeToNode), tsize, ii, &
@@ -604,78 +704,6 @@ MODULE PROCEDURE obj_SetQuality
 END PROCEDURE obj_SetQuality
 
 !----------------------------------------------------------------------------
-!                                                                 SetQuality
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_SetQuality
-! CHARACTER(*), PARAMETER :: myName = "obj_SetQuality()"
-! CALL e%RaiseError(modName//'::'//myName//' - '// &
-!   & '[WIP ERROR] :: This routine is under development')
-! END PROCEDURE obj_SetQuality
-
-! MODULE PROCEDURE obj_setQuality
-! CHARACTER(*), PARAMETER :: myName = "obj_setQuality()"
-! INTEGER(I4B) :: a, b, c, tsize, telements, iel, ii, nsd
-! INTEGER(I4B), ALLOCATABLE :: indx(:), nptrs(:)
-! REAL(DFP), ALLOCATABLE :: xij(:, :)
-
-! a = SIZE(measures)
-! b = SIZE(max_measures)
-! c = SIZE(min_measures)
-
-! IF (a .NE. b &
-!   & .OR. a .NE. c) THEN
-!   CALL e%RaiseError(modName//'::'//myName//' - '// &
-!     & 'size of measures, max_measures, min_measures are not same.')
-! END IF
-
-! tsize = a
-! telements = obj%getTotalElements()
-
-! IF (ALLOCATED(obj%quality)) THEN
-!   tsize = SIZE(obj%quality, 1)
-!   IF (tsize .NE. a) THEN
-!     CALL e%RaiseError(modName//'::'//myName//' - '// &
-!       & 'Mesh_::obj%quality is allocated row size is not same as '// &
-!     & CHAR_LF//" the size of measures")
-!   END IF
-! ELSE
-!   CALL Reallocate(obj%quality, tsize, telements)
-! END IF
-
-! a = .NNE.obj%refelem
-
-! CALL Reallocate(indx, a, nptrs, a)
-
-! nsd = obj%getNSD()
-! CALL Reallocate(xij, nsd, a)
-
-! b = 0
-
-! DO iel = obj%GetMinElemNumber() , obj%GetMaxElemNumber()
-!   IF (.NOT. obj%isElementPresent(iel)) CYCLE
-!   b = b + 1
-!   nptrs = obj%getConnectivity(globalElement=iel)
-!   indx = local_nptrs(nptrs)
-!   xij = nodeCoord(1:nsd, indx)
-
-!   DO ii = 1, tsize
-!     obj%quality(ii, b) = ElementQuality(refelem=obj%refelem, &
-!     & xij=xij, measure=measures(ii))
-!   END DO
-
-! END DO
-
-! max_measures = MAXVAL(obj%quality, dim=2)
-! min_measures = MINVAL(obj%quality, dim=2)
-
-! IF (ALLOCATED(indx)) DEALLOCATE (indx)
-! IF (ALLOCATED(nptrs)) DEALLOCATE (nptrs)
-! IF (ALLOCATED(xij)) DEALLOCATE (xij)
-
-! END PROCEDURE obj_setQuality
-
-!----------------------------------------------------------------------------
 !                                                                 SetParam
 !----------------------------------------------------------------------------
 
@@ -712,6 +740,8 @@ MODULE PROCEDURE obj_SetParam
 
   IF (PRESENT(uid)) obj%uid = uid
 
+  IF (PRESENT(xidim)) obj%xidim = xidim
+
   IF (PRESENT(tElements_topology_wise)) THEN
     obj%tElements_topology_wise = tElements_topology_wise
   END IF
@@ -745,6 +775,12 @@ MODULE PROCEDURE obj_SetParam
   IF (PRESENT(maxY)) obj%maxY = maxY
 
   IF (PRESENT(maxZ)) obj%maxZ = maxZ
+
+  IF (PRESENT(x)) obj%x = x
+
+  IF (PRESENT(y)) obj%y = y
+
+  IF (PRESENT(z)) obj%z = z
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

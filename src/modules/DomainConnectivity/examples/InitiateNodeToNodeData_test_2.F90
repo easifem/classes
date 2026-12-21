@@ -52,6 +52,26 @@ CALL OK(SIZE(n2n) .EQ. 9_I4B, "size is the largest node of mesh1")
 CALL OK(ALL(n2n .EQ. [(ii, ii=1, 9)]), "identity map")
 n2n => NULL()
 
+! Test 2: curve mesh to curve mesh maps only the eight boundary nodes.
+! Node 9 is inside the bounding box, but it is not a node of the curves.
+CALL obj%DEALLOCATE()
+CALL obj%InitiateNodeToNodeData(domain1=dom1, domain2=dom2, &
+                                dim1=1_I4B, dim2=1_I4B)
+n2n => obj%GetNodeToNodePointer()
+CALL OK(SIZE(n2n) .EQ. 8_I4B, "curves: size is the largest node of mesh1")
+CALL OK(ALL(n2n .EQ. [(ii, ii=1, 8)]), "curves: identity map")
+n2n => NULL()
+
+! Test 3: surface mesh to curve mesh, node 9 has no match
+CALL obj%DEALLOCATE()
+CALL obj%InitiateNodeToNodeData(domain1=dom1, domain2=dom2, &
+                                dim1=2_I4B, dim2=1_I4B)
+n2n => obj%GetNodeToNodePointer()
+CALL OK(SIZE(n2n) .EQ. 9_I4B, "surface to curves: size")
+CALL OK(ALL(n2n(1:8) .EQ. [(ii, ii=1, 8)]), "surface to curves: boundary")
+CALL OK(n2n(9) .EQ. 0_I4B, "surface to curves: node 9 has no match")
+n2n => NULL()
+
 CALL obj%DEALLOCATE()
 CALL dom1%DEALLOCATE()
 CALL dom2%DEALLOCATE()

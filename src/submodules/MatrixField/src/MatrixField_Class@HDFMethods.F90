@@ -24,12 +24,12 @@ USE AbstractField_Class, ONLY: AbstractFieldExport
 USE AbstractField_Class, ONLY: AbstractFieldImport
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixFieldSetFEDOF
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixFieldDisplay
-USE BaseType, ONLY: DOF_
 USE CSRMatrix_Method, ONLY: CSRMatrix_GetSubMatrix => GetSubMatrix
 USE CSRMatrix_Method, ONLY: CSRMatrix_SPY => SPY
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: Tostring
 USE HDF5FileUtility, ONLY: ExportCSRMatrix, ImportCSRMatrix
+USE MatrixFieldUtility, ONLY: Export_CheckError
 USE MatrixFieldUtility, ONLY: Export_Header
 USE MatrixFieldUtility, ONLY: Import_Header
 USE MatrixFieldUtility, ONLY: Import_CheckError
@@ -53,16 +53,18 @@ CHARACTER(*), PARAMETER :: myName = "obj_Export()"
 #endif
 
 TYPE(String) :: dname, matprop
-TYPE(DOF_), POINTER :: dofobj
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! From MatrixFieldUtility
+CALL Export_CheckError(obj=obj, hdf5=hdf5, group=group)
+
 CALL AbstractFieldExport(obj=obj, hdf5=hdf5, group=group)
 
-!From MatrixFieldUtility
+! From MatrixFieldUtility
 CALL Export_Header(obj=obj, hdf5=hdf5, group=group, &
                    dname=dname, matprop=matprop)
 
@@ -83,8 +85,6 @@ END IF
 
 ! pmat
 CALL obj%ExportPmat(hdf5=hdf5, group=group)
-
-NULLIFY (dofobj)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -218,7 +218,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-!From MatrixFieldUtility
+! From MatrixFieldUtility
 CALL Import_CheckError(obj=obj, hdf5=hdf5, group=group)
 
 ! name, engine, fieldType, comm and sizes
@@ -284,8 +284,7 @@ obj%isPmatInitiated = .FALSE.
 dsetname = TRIM(group)//"/pmat"
 isok = hdf5%PathExists(dsetname%chars())
 IF (isok) THEN
-  CALL obj%ImportPmat(hdf5=hdf5, group=dsetname%chars(), &
-                      fedof=rowFedof, fedofs=rowFedofs)
+  CALL obj%ImportPmat(hdf5=hdf5, group=dsetname%chars())
 END IF
 
 #ifdef DEBUG_VER
@@ -299,12 +298,15 @@ END PROCEDURE obj_Import
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_ImportPmat
-CHARACTER(*), PARAMETER :: myName = "obj_ImportPmat"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ImportPmat()"
+#endif
+
 TYPE(String) :: dsetname
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//"::"//myName//" - "// &
-                        "Importing an Instance of MatrixFieldPrecondition_")
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
 #endif
 
 obj%isPmatInitiated = .TRUE.
@@ -421,6 +423,10 @@ IF (hdf5%PathExists(dsetname%chars())) THEN
                  vals=obj%pmat%LEVS)
 END IF
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_ImportPmat
 
 !----------------------------------------------------------------------------

@@ -4,7 +4,7 @@
 !
 ! GetElemNum returns the global (or local) element numbers of the
 ! mesh or of a mesh id. GetElemNum_ does the same without
-! allocation.
+! allocation. All forms skip the inactive elements.
 !
 ! The mesh very_small_quad4_mesh.h5 is the unit square with four
 ! Quadrangle4 elements (global numbers 13 to 16) and nine nodes:
@@ -17,6 +17,8 @@
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt
+  USE ElemData_Class, ONLY: Elemdata_
+  USE ElemData_Class, ONLY: Elemdata_Set
   USE ExceptionHandler_Class, ONLY: e
   USE ExceptionHandler_Class, ONLY: EXCEPTION_INFORMATION
   USE FEMesh_Class, ONLY: FEMesh_
@@ -30,6 +32,7 @@ PROGRAM main
     "./meshdata/very_small_quad4_mesh.h5"
   TYPE(FEMesh_) :: obj
   TYPE(HDF5File_) :: meshfile
+  TYPE(Elemdata_), POINTER :: elemptr
   INTEGER(I4B), ALLOCATABLE :: elems(:)
   INTEGER(I4B) :: buf(10), tsize
 
@@ -54,6 +57,20 @@ PROGRAM main
   CALL obj%GetElemNum_(meshid=[1_I4B], islocal=.FALSE., ans=buf, &
     tsize=tsize)
   CALL OK(tsize .EQ. 4_I4B, "GetElemNum_ meshid(:)")
+
+  ! element 14 is inactive
+  elemptr => obj%GetElemDataPointer(globalElement=14_I4B)
+  CALL Elemdata_Set(obj=elemptr, isActive=math%no)
+  elemptr => NULL()
+
+  elems = obj%GetElemNum()
+  CALL OK(SIZE(elems) .EQ. 3, "inactive element: size")
+  IF (SIZE(elems) .EQ. 3) THEN
+    CALL OK(ALL(elems .EQ. [13, 15, 16]), "inactive element: global")
+  END IF
+  CALL obj%GetElemNum_(islocal=.TRUE., ans=buf, tsize=tsize)
+  CALL OK(tsize .EQ. 3_I4B, "inactive element: tsize")
+  CALL OK(ALL(buf(1:3) .EQ. [1, 3, 4]), "inactive element: local")
 
   CALL obj%DEALLOCATE()
   CALL meshfile%DEALLOCATE()

@@ -65,4 +65,16 @@ BLOCK
           "Deallocate: slaveLocalFacetID freed")
 END BLOCK
 
+! Test 6: Initiate keeps the mesh numbers, Deallocate sets them to zero
+BLOCK
+  obj%masterMesh = 3
+  obj%slaveMesh = 4
+  CALL obj%Initiate(n=2)
+  CALL OK(obj%masterMesh .EQ. 3, "Initiate: masterMesh is kept")
+  CALL OK(obj%slaveMesh .EQ. 4, "Initiate: slaveMesh is kept")
+  CALL obj%DEALLOCATE()
+  CALL OK(obj%masterMesh .EQ. 0, "Deallocate: masterMesh is zero")
+  CALL OK(obj%slaveMesh .EQ. 0, "Deallocate: slaveMesh is zero")
+END BLOCK
+
 END PROGRAM main
