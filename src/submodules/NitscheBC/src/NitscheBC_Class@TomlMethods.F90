@@ -17,10 +17,13 @@
 
 SUBMODULE(NitscheBC_Class) TomlMethods
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: Display, ToString
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: CHAR_LF
+USE tomlf, ONLY: toml_array
 USE tomlf, ONLY: toml_get => get_value
 USE tomlf, ONLY: toml_len => len
-USE tomlf, ONLY: toml_array
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 

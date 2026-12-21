@@ -118,6 +118,19 @@ DO ii = 1, tsize
 
   isok = ASSOCIATED(obj(ii)%ptr)
   IF (.NOT. isok) ALLOCATE (_POLYMORPHIC_TYPE_ :: obj(ii)%ptr)
+
+#ifdef DEBUG_VER
+  SELECT TYPE (bc => obj(ii)%ptr)
+  TYPE IS (_POLYMORPHIC_TYPE_)
+    isok = .TRUE.
+  CLASS DEFAULT
+    isok = .FALSE.
+  END SELECT
+  CALL AssertError1(isok, myName, &
+                    'obj('//ToString(ii)//')%ptr is already associated'// &
+                    ' with an object of another type')
+#endif
+
   CALL obj(ii)%ptr%ImportFromToml(table=node, dom=dom)
 
 #ifdef _POST_IMPORT_FROM_TOML_CALL_STMT_

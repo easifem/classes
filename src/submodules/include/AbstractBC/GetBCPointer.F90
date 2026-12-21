@@ -49,7 +49,7 @@ tsize = SIZE(bc)
 bcNo0 = Input(default=tsize, option=bcNo)
 
 #ifdef DEBUG_VER
-isok = bcNo0 .LE. tsize
+isok = (bcNo0 .GE. 1) .AND. (bcNo0 .LE. tsize)
 CALL AssertError1(isok, myName, &
         "bcNo0="//ToString(bcNo0)//" is out of bound tsize="//ToString(tsize))
 #endif

@@ -18,17 +18,13 @@ MODULE DirichletBC_Class
 USE AbstractBC_Class, ONLY: AbstractBC_
 USE AbstractDomain_Class, ONLY: AbstractDomain_
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE MeshSelection_Class, ONLY: MeshSelection_
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 
 IMPLICIT NONE
 PRIVATE
-
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "DirichletBC_Class"
-#endif
 
 PUBLIC :: DirichletBCDeallocate
 PUBLIC :: DirichletBCDisplay
@@ -111,14 +107,22 @@ END INTERFACE DirichletBCDeallocate
 ! date:  2023-09-09
 ! summary: Deallocate an array of `DirichletBCPointer_`
 !
-! For each associated element of `obj`, this routine deallocates the
-! content of the target and nullifies `ptr`. Then it deallocates `obj`.
+! This routine deallocates the target of each associated element of
+! `obj`. Then it deallocates `obj`.
 ! If `obj` is not allocated, it does nothing.
+! The targets may be of any child type of `DirichletBC_`. So use this
+! routine also for the lists of `ConstDirichletBCImportFromToml` and
+! `ZeroDirichletBCImportFromToml`.
 !
 ! @note
-! The routine does not free the target itself. If you allocated the
-! targets, you must free them yourself.
+! The list owns its targets. Each target must come from `ALLOCATE`, for
+! example from `DirichletBCImportFromToml`. Never point an element to a
+! local variable, and never put one target in two lists, if you free the
+! list with this routine.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-21: The targets are freed. Before, they leaked.
 !
 ! Examples
 !
@@ -161,8 +165,8 @@ END INTERFACE
 ! If `bcNo` is absent, it uses the last element of `bc`.
 !
 ! @note
-! `bcNo` must not exceed `SIZE(bc)`. `bc(bcNo)%ptr` must point to a
-! target. Only debug builds check these conditions.
+! `bcNo` must be between 1 and `SIZE(bc)`. `bc(bcNo)%ptr` must point to
+! a target. Only debug builds check these conditions.
 ! @endnote
 !
 ! Examples
@@ -191,19 +195,23 @@ END INTERFACE GetDirichletBCPointer
 ! This routine reads the array of tables called `tomlName` from `table`.
 ! It creates one boundary condition for each entry.
 !
-! 1. If `tomlName` is not in `table`, it allocates `obj` with size 0.
+! 1. If `tomlName` is not in `table`, there is nothing to import. Then
+!    `obj` gets the size 0 if it is not allocated. If it is allocated, it
+!    stays as it is.
 ! 2. If `obj` is not allocated, it allocates one element for each entry.
 ! 3. For each entry, it allocates `obj(ii)%ptr` when `ptr` has no target.
 ! 4. It then imports the entry into `obj(ii)%ptr`, with the domain `dom`.
 !
 ! @note
 ! If `obj` is already allocated, its size must equal the number of
-! entries. Only debug builds check this.
+! entries. An associated `obj(ii)%ptr` must point to an object of type
+! `DirichletBC_`. Only debug builds check this.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|DirichletBC/examples/DirichletBCImportFromToml_test_1.F90)
+! - [test 2](|classes|DirichletBC/examples/DirichletBCImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml2]]
 
@@ -232,13 +240,15 @@ END INTERFACE DirichletBCImportFromToml
 ! `tomlName`. Give the file as an open `afile` or as a `filename`.
 ! The import rules are those of [[obj_ImportFromToml1]].
 !
-! @note
-! The argument `printToml` is not used at present.
-! @endnote
+! If `printToml` is true, it first prints the array `tomlName`.
+!
+! Changes:
+!   - 2026-12-21: `printToml` works.
 !
 ! Examples
 !
 ! - [test 1](|classes|DirichletBC/examples/DirichletBCImportFromToml_test_1.F90)
+! - [test 2](|classes|DirichletBC/examples/DirichletBCImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -256,7 +266,7 @@ INTERFACE DirichletBCImportFromToml
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! Name of the toml file, used when `afile` is absent
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! Not used
+    !! If true, print the array `tomlName`, default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE DirichletBCImportFromToml
 

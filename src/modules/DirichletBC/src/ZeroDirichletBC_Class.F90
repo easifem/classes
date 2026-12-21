@@ -116,17 +116,24 @@ END INTERFACE
 ! Reads the array of tables named `tomlName` in `table`.
 ! Each entry becomes a [[ZeroDirichletBC_]] in `obj`.
 !
-! If `tomlName` is not found, `obj` gets size zero.
+! If `tomlName` is not found, there is nothing to import. Then `obj`
+! gets the size 0 if it is not allocated. If it is allocated, it stays as
+! it is.
 ! If `obj` is not allocated, it gets the size of the array.
 !
+! Use `DirichletBCDeallocate`, `DirichletBCDisplay` and
+! `GetDirichletBCPointer` with the list.
+!
 ! @note
-! If `obj` is allocated, its size must equal the number of entries.
+! If `obj` is allocated, its size must equal the number of entries. An
+! associated `obj(ii)%ptr` must point to a `ZeroDirichletBC_`.
 ! The debug build checks this.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|DirichletBC/examples/ZeroDirichletBCImportFromToml_test_1.F90)
+! - [test 2](|classes|DirichletBC/examples/DirichletBCImportFromToml_test_2.F90)
 
 INTERFACE ZeroDirichletBCImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, dom, tomlName)
@@ -152,6 +159,14 @@ END INTERFACE ZeroDirichletBCImportFromToml
 ! Reads the toml file and calls the version of
 ! `ZeroDirichletBCImportFromToml` that takes a table.
 ! Give `afile` or `filename`.
+! If `printToml` is true, it first prints the array `tomlName`.
+!
+! Changes:
+!   - 2026-12-21: `printToml` works.
+!
+! Examples
+!
+! - [test 2](|classes|DirichletBC/examples/DirichletBCImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -169,7 +184,7 @@ INTERFACE ZeroDirichletBCImportFromToml
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used
+    !! If true, print the array `tomlName`, default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE ZeroDirichletBCImportFromToml
 

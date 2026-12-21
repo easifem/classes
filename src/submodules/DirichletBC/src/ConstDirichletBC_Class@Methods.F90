@@ -20,15 +20,13 @@ USE Display_Method, ONLY: ToString
 USE InputUtility, ONLY: Input
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: &
+  modName = "ConstDirichletBC_Class@Methods"
+#endif
+
 CONTAINS
-
-!----------------------------------------------------------------------------
-!                                                                      Final
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_Final
-CALL obj%DEALLOCATE()
-END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
 !                                                                  Deallocate
@@ -49,7 +47,7 @@ MODULE PROCEDURE obj_Deallocate_Ptr_Vector
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Deallocate_Ptr_Vector()"
 #endif
-#include "../../include/deallocate_vector_ptr.F90"
+#include "../../include/AbstractBC/DeallocateVectorPtr.F90"
 END PROCEDURE obj_Deallocate_Ptr_Vector
 
 !----------------------------------------------------------------------------

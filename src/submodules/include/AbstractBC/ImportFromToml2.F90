@@ -46,11 +46,9 @@
 ! see line 79 of this file
 ! For example DirichletBCImportFromToml, NeumannBCImportFromToml etc
 
-#ifdef DEBUG_VER
 LOGICAL(LGT) :: isok
-#endif
-
 TYPE(toml_table), ALLOCATABLE :: table
+TYPE(toml_array), POINTER :: array
 INTEGER(I4B) :: origin, stat
 
 #ifdef DEBUG_VER
@@ -64,6 +62,18 @@ CALL GetValue(table=table, afile=afile, filename=filename)
 isok = ALLOCATED(table)
 CALL AssertError1(isok, myName, "table is not allocated from GetValue")
 #endif
+
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) THEN
+  array => NULL()
+  CALL toml_get(table, tomlName, array, origin=origin, &
+                requested=math%no, stat=stat)
+  isok = ASSOCIATED(array)
+  IF (isok) CALL Display(toml_serialize(array), &
+                         "toml config = "//CHAR_LF)
+  array => NULL()
+END IF
 
 CALL _IMPORT_FROM_TOML_( &
   obj=obj, table=table, dom=dom, tomlName=tomlName)
