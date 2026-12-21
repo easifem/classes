@@ -24,47 +24,16 @@
 ! `ScalarFieldAssembleDiffusionMatrix` is public.
 
 MODULE AssembleDiffusionMatrixUtility
-USE GlobalData, ONLY: DFP, LGT, I4B
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE MatrixField_Class, ONLY: MatrixField_
 USE MeshField_Class, ONLY: MeshField_
 USE ScalarField_Class, ONLY: ScalarField_
-USE FieldOpt_Class, ONLY: TypeFieldOpt
 IMPLICIT NONE
 
 PRIVATE
 PUBLIC :: ScalarFieldAssembleDiffusionMatrix
-
-CHARACTER(*), PARAMETER :: modName = "AssembleDiffusionMatrixUtility"
-
-!----------------------------------------------------------------------------
-!                                                                 DefaultOpt_
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Named constants used by the assembly routines of this module
-!
-! This type holds default values for the assembly routines. Each
-! component has an initial value, so `DefaultOpt_()` gives the defaults.
-
-TYPE :: DefaultOpt_
-  REAL(DFP) :: one = 1.0_DFP
-  !! the number 1
-  REAL(DFP) :: zero = 0.0_DFP
-  !! the number 0
-  REAL(DFP) :: minus_one = -1.0_DFP
-  !! the number -1
-  REAL(DFP) :: half = 0.5_DFP
-  !! the number 0.5
-  LOGICAL(LGT) :: yes = .TRUE.
-  !! the logical value `.TRUE.`
-  LOGICAL(LGT) :: no = .FALSE.
-  !! the logical value `.FALSE.`
-  INTEGER(I4B) :: storageFormatDOF = TypeFieldOpt%storageFormatDOF
-  !! storage format "DOF" of a field, taken from `TypeFieldOpt`
-  INTEGER(I4B) :: storageFormatNodes = TypeFieldOpt%storageFormatNodes
-  !! storage format "Nodes" of a field, taken from `TypeFieldOpt`
-END TYPE DefaultOpt_
 
 !----------------------------------------------------------------------------
 !                       ScalarFieldAssembleDiffusionMatrix@ScalarFieldMethods
@@ -86,9 +55,15 @@ END TYPE DefaultOpt_
 ! Otherwise it adds to the current values of `tanmat`.
 !
 ! @note
-! `diffCoeffField` must hold a scalar coefficient on every element
-! of the mesh.
+! `diffCoeffField` must be a scalar mesh field on the mesh of
+! `nodeField`. It can be constant, or defined at the quadrature points or
+! at the nodes. The values of a nodal field are interpolated to the
+! quadrature points.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-21: Fixed the reading of `diffCoeffField`, accept a nodal
+!     field that varies in space
 !
 ! Formula:
 !   $$ K_{IJ} = \int_\Omega k \, \nabla N_I \cdot \nabla N_J \, dx $$
@@ -98,6 +73,9 @@ END TYPE DefaultOpt_
 ! - [test 1](|classes|AssembleDiffusionMatrix/examples/ScalarFieldAssembleDiffusionMatrix_test_1.F90)
 !   constant coefficient on a two-element quadrangle mesh, with and
 !   without reset
+! - [test 2](|classes|AssembleDiffusionMatrix/examples/ScalarFieldAssembleDiffusionMatrix_test_2.F90)
+!   coefficient that varies in space, at the nodes and at the quadrature
+!   points
 
 INTERFACE ScalarFieldAssembleDiffusionMatrix
   MODULE SUBROUTINE ScalarFieldAssembleDiffusionMatrix1( &
@@ -107,7 +85,7 @@ INTERFACE ScalarFieldAssembleDiffusionMatrix
     CLASS(ScalarField_), INTENT(INOUT) :: nodeField
     !! scalar field that provides the mesh and the finite element spaces
     CLASS(MeshField_), INTENT(INOUT) :: diffCoeffField
-    !! diffusion coefficient `k`, one scalar value per element
+    !! diffusion coefficient `k`, a scalar mesh field
     LOGICAL(LGT), INTENT(IN) :: reset
     !! if true, the routine sets `tanmat` to zero before the assembly
     REAL(DFP), INTENT(IN) :: scale

@@ -16,28 +16,28 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AssembleDiffusionMatrixUtility) ScalarFieldMethods
-USE Display_Method, ONLY: ToString
-USE ExceptionHandler_Class, ONLY: e
-USE ReallocateUtility, ONLY: Reallocate
-USE DiffusionMatrix_Method, ONLY: DiffusionMatrix_
 USE AbstractFE_Class, ONLY: AbstractFE_
 USE AbstractMesh_Class, ONLY: AbstractMesh_
-USE FEDOF_Class, ONLY: FEDOF_
-USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: ElemshapeData_
 USE BaseType, ONLY: FEVariable_
-USE BaseType, ONLY: TypeFEVariableScalar
+USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
 USE BaseType, ONLY: math => TypeMathOpt
-
-#ifdef DEBUG_VER
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_Display => Display
-USE ElemshapeData_Method, ONLY: ElemshapeData_Display => Display
-USE Display_Method, ONLY: Display
-#endif
-
+USE BaseType, ONLY: QuadraturePoint_
+USE BaseType, ONLY: TypeFEVariableScalar
+USE BaseType, ONLY: TypeFEVariableSpace
+USE DiffusionMatrix_Method, ONLY: DiffusionMatrix_
+USE ElemshapeData_Method, ONLY: GetInterpolation_
+USE ExceptionHandler_Class, ONLY: e
+USE FEDOF_Class, ONLY: FEDOF_
+USE FEVariable_Method, ONLY: QuadratureVariable
+USE FieldOpt_Class, ONLY: TypeFieldOpt
+USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
-TYPE(DefaultOpt_), PARAMETER :: defaultOpt = DefaultOpt_()
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                      "AssembleDiffusionMatrixUtility@ScalarFieldMethods.F90"
+#endif
 
 CONTAINS
 
@@ -51,12 +51,12 @@ CHARACTER(*), PARAMETER :: myName = "ScalarFieldAssembleDiffusionMatrix1()"
 #endif
 
 INTEGER(I4B) :: iel, tElements, maxNNE, maxNNEGeo, &
-                tcellCon, ks_i, ks_j, xij_i, xij_j
+                tcellCon, ks_i, ks_j, xij_i, xij_j, maxQuadPoints
 TYPE(QuadraturePoint_) :: quad
 TYPE(ElemshapeData_) :: elemsd, geoelemsd
 REAL(DFP), ALLOCATABLE :: xij(:, :), ks(:, :)
 INTEGER(I4B), ALLOCATABLE :: cellCon(:)
-TYPE(FEVariable_) :: diffCoeffVar
+TYPE(FEVariable_) :: diffCoeffVar, diffCoeffBar
 CLASS(AbstractFE_), POINTER :: feptr, geofeptr
 CLASS(AbstractMesh_), POINTER :: mesh
 CLASS(FEDOF_), POINTER :: fedof, geofedof
@@ -75,10 +75,17 @@ IF (reset) CALL tanmat%set(VALUE=math%zero)
 
 maxNNEGeo = geofedof%GetMaxTotalConnectivity()
 maxNNE = fedof%GetMaxTotalConnectivity()
+maxQuadPoints = fedof%GetMaxTotalQuadraturePoints()
 
 CALL Reallocate(xij, 3, maxNNEGeo)
 CALL Reallocate(cellCon, maxNNE)
 CALL Reallocate(ks, maxNNE, maxNNE)
+
+! the values of the field, and the values at the quadrature points
+CALL diffCoeffField%InitiateFEVariable(fevar=diffCoeffVar)
+diffCoeffBar = QuadratureVariable(tsize=maxQuadPoints, &
+                                  varType=TypeFEVariableSpace, &
+                                  rank=TypeFEVariableScalar)
 
 DO iel = 1, tElements
 
@@ -100,18 +107,18 @@ DO iel = 1, tElements
     geofeptr=geofeptr, elemsd=elemsd, geoelemsd=geoelemsd, xij=xij, &
     quad=quad)
 
-  ! TODO: No allocatation in diffCoeffVar
-  CALL diffCoeffField%Get_(globalElement=iel, islocal=math%yes, &
-                           fevar=diffCoeffVar)
+  CALL GetCoefficient(meshField=diffCoeffField, iel=iel, elemsd=elemsd, &
+                      geoelemsd=geoelemsd, fevar=diffCoeffVar, &
+                      ans=diffCoeffBar)
 
   ks = math%zero
   CALL DiffusionMatrix_( &
-    test=elemsd, trial=elemsd, k=diffCoeffVar, krank=TypeFEVariableScalar, &
+    test=elemsd, trial=elemsd, k=diffCoeffBar, krank=TypeFEVariableScalar, &
     ans=ks, nrow=ks_i, ncol=ks_j)
 
   CALL tanmat%Set( &
     globalNode=cellcon(1:tcellCon), islocal=math%yes, &
-    VALUE=ks(1:ks_i, 1:ks_j), storageFMT=defaultOpt%storageFormatDOF, &
+    VALUE=ks(1:ks_i, 1:ks_j), storageFMT=TypeFieldOpt%storageFormatDOF, &
     scale=scale, addContribution=math%yes)
 END DO
 
@@ -125,6 +132,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE ScalarFieldAssembleDiffusionMatrix1
+
+!----------------------------------------------------------------------------
+!                                                            GetCoefficient
+!----------------------------------------------------------------------------
+
+#include "../../include/AssembleMatrix/GetCoefficient.F90"
 
 !----------------------------------------------------------------------------
 !                                                          Include error
