@@ -37,7 +37,9 @@ USE ScalarField_Class, ONLY: ScalarField_
 USE VectorField_Class, ONLY: VectorField_
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = "VTKMeshUtility@Methods.F90"
+#endif
 
 INTEGER(I4B), PARAMETER :: MAX_VTK_NODES = 1331
 !! maximum number of nodes in a VTK cell (Lagrange hexahedron p=10)
@@ -49,8 +51,10 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKGetLinearGrid
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "VTKGetLinearGrid()"
-  INTEGER(I4B), ALLOCATABLE :: cellcon(:), vtkindx(:)
+#endif
+  INTEGER(I4B), ALLOCATABLE :: cellcon(:), localcon(:), vtkindx(:)
   INTEGER(I4B) :: ii, jj, nrow, ncol, maxnne, nne, tsize, icell, elemtype, &
     nPoints, nCells
   INTEGER(INT8) :: vtktype
@@ -72,6 +76,7 @@ MODULE PROCEDURE VTKGetLinearGrid
 
   maxnne = mesh%GetMaxNNE()
   CALL Reallocate(cellcon, maxnne)
+  CALL Reallocate(localcon, maxnne)
   CALL Reallocate(vtkindx, MAX(maxnne, MAX_VTK_NODES))
   CALL Reallocate(connectivity, maxnne * nCells)
   CALL Reallocate(offsets, nCells + 1)
@@ -90,20 +95,19 @@ MODULE PROCEDURE VTKGetLinearGrid
     CALL GetVTKElementType_(elemtype=elemtype, vtk_type=vtktype, &
                             nptrs=vtkindx, tsize=nne)
 
-    IF (vtktype .LT. 0_INT8) THEN
-      CALL e%RaiseError(modName // '::' // myName // ' - ' // &
-                        '[NOT IMPLEMENTED] :: No VTK cell type for ' // &
-                        'element type ' // ToString(elemtype))
-      RETURN
-    END IF
+#ifdef DEBUG_VER
+    CALL AssertError1(vtktype .GE. 0_INT8, myName, &
+                      'No VTK cell type for element type ' // &
+                      ToString(elemtype))
+#endif
 
     CALL mesh%GetConnectivity_(globalElement=ii, islocal=math%yes, &
                                ans=cellcon, tsize=jj)
     CALL mesh%GetLocalNodeNumber_(globalNode=cellcon(1:jj), &
-                                  ans=cellcon(1:jj), islocal=math%no)
+                                  ans=localcon(1:jj), islocal=math%no)
 
     DO jj = 1, nne
-      connectivity(tsize + jj) = cellcon(vtkindx(jj)) - 1
+      connectivity(tsize + jj) = localcon(vtkindx(jj)) - 1
     END DO
 
     tsize = tsize + nne
@@ -116,7 +120,7 @@ MODULE PROCEDURE VTKGetLinearGrid
   offsets = offsets(1:icell + 1)
   types = types(1:icell)
 
-  DEALLOCATE(cellcon, vtkindx)
+  DEALLOCATE(cellcon, localcon, vtkindx)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -129,9 +133,23 @@ END PROCEDURE VTKGetLinearGrid
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKGetLagrangeGrid
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "VTKGetLagrangeGrid()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
   CALL LagrangeWorker(fedof=fedof, geofedof=geofedof, points=points, &
                       connectivity=connectivity, offsets=offsets, &
                       types=types)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE VTKGetLagrangeGrid
 
 !----------------------------------------------------------------------------
@@ -139,19 +157,23 @@ END PROCEDURE VTKGetLagrangeGrid
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKGetVertexValues
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "VTKGetVertexValues()"
+#endif
   INTEGER(I4B) :: tdof, tsize, nrow, ncol
   REAL(DFP), ALLOCATABLE :: temp1(:), temp2(:, :)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
   tdof = field%fedof%GetTotalDOF()
 
-  IF (tdof .LT. nPoints) THEN
-    CALL e%RaiseError(modName // '::' // myName // ' - ' // &
-                      '[ERROR] :: Total DOF of field ' // &
-                      ToString(tdof) // ' is less than number of points ' // &
-                      ToString(nPoints))
-    RETURN
-  END IF
+#ifdef DEBUG_VER
+  CALL AssertError3(nPoints, tdof, myName, &
+                    'The field has fewer DOFs than the number of points')
+#endif
 
   SELECT TYPE (field)
   TYPE IS (ScalarField_)
@@ -169,11 +191,17 @@ MODULE PROCEDURE VTKGetVertexValues
     values(1:3, :) = temp2(1:3, 1:nPoints)
 
   CLASS DEFAULT
+#ifdef DEBUG_VER
     CALL e%RaiseError(modName // '::' // myName // ' - ' // &
                       '[NOT IMPLEMENTED] :: Only ScalarField_ and ' // &
                       'VectorField_ are supported.')
-    RETURN
+#endif
   END SELECT
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE VTKGetVertexValues
 
 !----------------------------------------------------------------------------
@@ -181,18 +209,29 @@ END PROCEDURE VTKGetVertexValues
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKGetLagrangeValues
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "VTKGetLagrangeValues()"
+#endif
 
-  IF (.NOT. ASSOCIATED(field%fedof) .OR. &
-      .NOT. ASSOCIATED(field%geofedof)) THEN
-    CALL e%RaiseError(modName // '::' // myName // ' - ' // &
-                      '[ERROR] :: fedof and geofedof of field should ' // &
-                      'be associated.')
-    RETURN
-  END IF
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  CALL AssertError1(ASSOCIATED(field%fedof), myName, &
+                    'field%fedof is not associated')
+  CALL AssertError1(ASSOCIATED(field%geofedof), myName, &
+                    'field%geofedof is not associated')
+#endif
 
   CALL LagrangeWorker(fedof=field%fedof, geofedof=field%geofedof, &
                       field=field, values=values)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE VTKGetLagrangeValues
 
 !----------------------------------------------------------------------------
@@ -200,6 +239,15 @@ END PROCEDURE VTKGetLagrangeValues
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE VTKGetFieldCompo
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "VTKGetFieldCompo()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
   SELECT TYPE (field)
   TYPE IS (ScalarField_)
     ans = 1
@@ -208,6 +256,11 @@ MODULE PROCEDURE VTKGetFieldCompo
   CLASS DEFAULT
     ans = 0
   END SELECT
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE VTKGetFieldCompo
 
 !----------------------------------------------------------------------------
@@ -226,8 +279,8 @@ END PROCEDURE VTKGetFieldCompo
 ! - If `field` is present, it computes `values`.
 !
 ! Both outputs use the same cells and the same points in the same
-! order. If a cell has no VTK cell type, the routine raises an error
-! and returns.
+! order. In debug builds the routine raises an error when a cell has no
+! VTK cell type.
 
 SUBROUTINE LagrangeWorker(fedof, geofedof, points, connectivity, &
                           offsets, types, field, values)
@@ -240,7 +293,9 @@ SUBROUTINE LagrangeWorker(fedof, geofedof, points, connectivity, &
   CLASS(AbstractNodeField_), INTENT(INOUT), OPTIONAL :: field
   REAL(DFP), ALLOCATABLE, INTENT(INOUT), OPTIONAL :: values(:, :)
 
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "LagrangeWorker()"
+#endif
   CLASS(AbstractMesh_), POINTER :: mesh
   CLASS(AbstractFE_), POINTER :: feptr, geofeptr
   TYPE(QuadraturePoint_) :: quad
@@ -248,12 +303,17 @@ SUBROUTINE LagrangeWorker(fedof, geofedof, points, connectivity, &
   REAL(DFP), ALLOCATABLE :: refElemCoord(:, :), xij(:, :), &
     elemCoord(:, :), sol(:), sol2(:, :)
   INTEGER(I4B), ALLOCATABLE :: vtkindx(:), solCon(:)
-  INTEGER(I4B) :: tElements, iel, ii, nn, nPoints, nCells, nIds, &
-    icell, ip0, ic0, maxNNE, maxCon, cellOrder(3), &
+  INTEGER(I4B) :: tElements, iel, ii, nn, nPoints, nCells, &
+    icell, ip0, maxNNE, maxCon, cellOrder(3), &
     ipType(3), topo, nrow, ncol, xrow, xcol, crow, ccol, &
     tsol, ncomp
   INTEGER(INT8) :: vtktype
   LOGICAL(LGT) :: isGrid, isValue
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
 
   isGrid = PRESENT(points)
   isValue = PRESENT(field)
@@ -273,21 +333,19 @@ SUBROUTINE LagrangeWorker(fedof, geofedof, points, connectivity, &
     IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=math%yes)) &
       CYCLE
     CALL GetCellType(iel, vtktype, nn)
-    IF (vtktype .LT. 0_INT8) RETURN
     nPoints = nPoints + nn
     nCells = nCells + 1
   END DO
-  nIds = nPoints
 
   ncomp = 0
   IF (isValue) THEN
     ncomp = VTKGetFieldCompo(field)
-    IF (ncomp .EQ. 0) THEN
-      CALL e%RaiseError(modName // '::' // myName // ' - ' // &
-                        '[NOT IMPLEMENTED] :: Only ScalarField_ and ' // &
-                        'VectorField_ are supported.')
-      RETURN
-    END IF
+
+#ifdef DEBUG_VER
+    CALL AssertError1(ncomp .GT. 0, myName, &
+                      'Only ScalarField_ and VectorField_ are supported')
+#endif
+
     CALL Reallocate(values, ncomp, nPoints)
     CALL Reallocate(sol, maxCon)
     CALL Reallocate(sol2, 3, maxCon)
@@ -296,7 +354,7 @@ SUBROUTINE LagrangeWorker(fedof, geofedof, points, connectivity, &
 
   IF (isGrid) THEN
     CALL Reallocate(points, 3, nPoints)
-    CALL Reallocate(connectivity, nIds)
+    CALL Reallocate(connectivity, nPoints)
     CALL Reallocate(offsets, nCells + 1)
     IF (ALLOCATED(types)) DEALLOCATE(types)
     ALLOCATE(types(nCells))
@@ -310,7 +368,6 @@ SUBROUTINE LagrangeWorker(fedof, geofedof, points, connectivity, &
   ! Second pass: points, cells, and values
   icell = 0
   ip0 = 0
-  ic0 = 0
 
   DO iel = 1, tElements
     IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=math%yes)) &
@@ -330,15 +387,12 @@ SUBROUTINE LagrangeWorker(fedof, geofedof, points, connectivity, &
                                       ans=xij, nrow=xrow, ncol=xcol, &
                                       order=cellOrder, ipType=ipType)
 
-    IF (xcol .NE. nn) THEN
-      CALL e%RaiseError(modName // '::' // myName // ' - ' // &
-                        '[INTERNAL ERROR] :: Number of interpolation ' // &
-                        'points (' // ToString(xcol) // &
-                        ') does not match ' // &
-                        'number of nodes of VTK cell (' // ToString(nn) // &
-                        ') in element ' // ToString(iel))
-      RETURN
-    END IF
+#ifdef DEBUG_VER
+    CALL AssertError2(xcol, nn, myName, &
+                      'Number of interpolation points and number of ' // &
+                      'nodes of VTK cell differ in element ' // &
+                      ToString(iel))
+#endif
 
     CALL QuadraturePoint_Initiate(obj=quad, points=xij(1:4, 1:nn))
     CALL geofeptr%GetLocalElemShapeData(elemsd=geoelemsd, quad=quad)
@@ -352,11 +406,11 @@ SUBROUTINE LagrangeWorker(fedof, geofedof, points, connectivity, &
         MATMUL(elemCoord(1:crow, 1:ccol), geoelemsd%N(1:ccol, 1:nn))
 
       DO ii = 1, nn
-        connectivity(ic0 + ii) = ip0 + vtkindx(ii) - 1
+        connectivity(ip0 + ii) = ip0 + vtkindx(ii) - 1
       END DO
 
       icell = icell + 1
-      offsets(icell + 1) = ic0 + nn
+      offsets(icell + 1) = ip0 + nn
       types(icell) = vtktype
     END IF
 
@@ -389,39 +443,68 @@ SUBROUTINE LagrangeWorker(fedof, geofedof, points, connectivity, &
     END IF
 
     ip0 = ip0 + nn
-    ic0 = ic0 + nn
   END DO
 
   NULLIFY(mesh, feptr, geofeptr)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+
 CONTAINS
 
-  SUBROUTINE GetCellType(iel, vtktype, nn)
-    INTEGER(I4B), INTENT(IN) :: iel
-    INTEGER(INT8), INTENT(OUT) :: vtktype
-    INTEGER(I4B), INTENT(OUT) :: nn
+  ! A VTK Lagrange cell has the same order in all directions. Hence the
+  ! largest order of the element is used.
+  SUBROUTINE GetCellType(elem, ctype, npts)
+    INTEGER(I4B), INTENT(IN) :: elem
+    !! local element number
+    INTEGER(INT8), INTENT(OUT) :: ctype
+    !! VTK cell type, negative if there is none
+    INTEGER(I4B), INTENT(OUT) :: npts
+    !! number of points of the VTK cell
 
+    ! Internal variables
+#ifdef DEBUG_VER
+    CHARACTER(*), PARAMETER :: procName = "GetCellType()"
+#endif
     INTEGER(I4B) :: tsize
 
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName // '::' // procName // ' - ' // &
+                            '[START] ')
+#endif
+
     CALL fedof%GetCellOrder(ans=cellOrder, tsize=tsize, &
-                            globalElement=iel, islocal=math%yes)
-    cellOrder(2:3) = cellOrder(1)
-    topo = mesh%GetElemTopology(globalElement=iel, islocal=math%yes)
+                            globalElement=elem, islocal=math%yes)
+    cellOrder = MAXVAL(cellOrder(1:tsize))
+    topo = mesh%GetElemTopology(globalElement=elem, islocal=math%yes)
 
     CALL GetVTKElementTypeFromTopology_(topoType=topo, &
                                         order=cellOrder(1), &
-                                        vtk_type=vtktype, &
-                                        nptrs=vtkindx, tsize=nn)
+                                        vtk_type=ctype, &
+                                        nptrs=vtkindx, tsize=npts)
 
-    IF (vtktype .LT. 0_INT8) THEN
-      CALL e%RaiseError(modName // '::' // myName // ' - ' // &
-                        '[NOT IMPLEMENTED] :: No VTK cell type for ' // &
-                        'topology ' // ToString(topo) // ' and order ' // &
-                        ToString(cellOrder(1)) // ' in element ' // &
-                        ToString(iel))
-    END IF
+#ifdef DEBUG_VER
+    CALL AssertError1(ctype .GE. 0_INT8, procName, &
+                      'No VTK cell type for topology ' // &
+                      ToString(topo) // ' and order ' // &
+                      ToString(cellOrder(1)) // ' in element ' // &
+                      ToString(elem))
+#endif
+
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName // '::' // procName // ' - ' // &
+                            '[END] ')
+#endif
   END SUBROUTINE GetCellType
 
 END SUBROUTINE LagrangeWorker
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE Methods
