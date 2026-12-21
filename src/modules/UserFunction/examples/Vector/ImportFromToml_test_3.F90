@@ -17,7 +17,7 @@ PROGRAM main
 
   IMPLICIT NONE
 
-  CHARACTER(*), PARAMETER :: filename = "./vectorfuncs.toml"
+  CHARACTER(*), PARAMETER :: filename = "./toml/vectorfuncs.toml"
   CHARACTER(*), PARAMETER :: testname = "Vector function lua script test"
   CHARACTER(*), PARAMETER :: tomlName = "test3"
   TYPE(UserFunction_) :: obj

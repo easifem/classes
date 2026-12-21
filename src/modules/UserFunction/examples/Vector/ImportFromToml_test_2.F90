@@ -23,7 +23,7 @@ PROGRAM main
 
   IMPLICIT NONE
 
-  CHARACTER(*), PARAMETER :: filename = "./vectorfuncs.toml"
+  CHARACTER(*), PARAMETER :: filename = "./toml/vectorfuncs.toml"
   CHARACTER(*), PARAMETER :: testname = "Vector functions constant function"
   CHARACTER(*), PARAMETER :: tomlName = "test2"
   TYPE(UserFunction_) :: obj

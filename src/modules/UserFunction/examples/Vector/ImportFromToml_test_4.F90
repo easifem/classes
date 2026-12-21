@@ -26,7 +26,7 @@ PROGRAM main
   USE Display_Method, ONLY: EqualLine
   IMPLICIT NONE
 
-  CHARACTER(*), PARAMETER :: filename = "vectorfuncs.toml"
+  CHARACTER(*), PARAMETER :: filename = "./toml/vectorfuncs.toml"
   CHARACTER(*), PARAMETER :: testname = "test4: use equation parser"
   CHARACTER(*), PARAMETER :: tomlName = "test4"
   TYPE(UserFunction_) :: obj
