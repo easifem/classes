@@ -29,8 +29,11 @@ USE GmshUtility, ONLY: GmshFree
 USE CInterface, ONLY: C_PTR_TO_REAL_VEC
 USE CInterface, ONLY: C2Fortran
 
+USE ISO_C_BINDING, ONLY: C_ASSOCIATED
+USE ISO_C_BINDING, ONLY: C_F_POINTER
 USE ISO_C_BINDING, ONLY: C_INT
 USE ISO_C_BINDING, ONLY: C_NULL_CHAR
+USE ISO_C_BINDING, ONLY: C_NULL_PTR
 USE ISO_C_BINDING, ONLY: C_LOC
 USE ISO_C_BINDING, ONLY: C_SIZE_T
 
@@ -179,8 +182,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 name_ = TRIM(name)//C_NULL_CHAR
 value_ = TRIM(VALUE)//C_NULL_CHAR
 
-CALL GmshOnelabSetString(C_LOC(name_), C_LOC(value_), &
-                         LEN(value_, C_SIZE_T), ierr)
+! Gmsh takes an array of strings and its size; here it has one string
+CALL GmshOnelabSetString(C_LOC(name_), C_LOC(value_), 1_C_SIZE_T, ierr)
 
 ans = INT(ierr, I4B)
 
@@ -199,9 +202,10 @@ MODULE PROCEDURE obj_GetString
 CHARACTER(*), PARAMETER :: myName = "obj_GetString()"
 #endif
 TYPE(C_PTR) :: ptrValue
+TYPE(C_PTR), POINTER :: ptrs(:)
+CHARACTER(maxStrLen) :: value0
 CHARACTER(:), ALLOCATABLE, TARGET :: name_
-INTEGER(C_SIZE_T) :: value_n_
-LOGICAL(LGT) :: isok
+INTEGER(C_SIZE_T) :: value_n_, ii
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -210,17 +214,24 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 name_ = TRIM(name)//C_NULL_CHAR
 
+ptrValue = C_NULL_PTR
+value_n_ = 0
 CALL GmshOnelabGetString(C_LOC(name_), ptrValue, value_n_, ierr)
 
-isok = value_n_ .EQ. 0
-IF (isok) THEN
-  VALUE = ""
-ELSE
-  ALLOCATE (CHARACTER(value_n_) :: VALUE)
-  CALL C2Fortran(C_String=ptrValue, F_STRING=VALUE)
-END IF
-
 ans = INT(ierr, I4B)
+
+! Gmsh returns an array of value_n_ strings; return the first one.
+! Gmsh allocates the strings and the array; free them after the copy.
+VALUE = ""
+IF (value_n_ .GT. 0 .AND. C_ASSOCIATED(ptrValue)) THEN
+  CALL C_F_POINTER(ptrValue, ptrs, [value_n_])
+  CALL C2Fortran(C_String=ptrs(1), F_STRING=value0)
+  VALUE = TRIM(value0)
+  DO ii = 1, value_n_
+    CALL GmshFree(ptrs(ii))
+  END DO
+END IF
+CALL GmshFree(ptrValue)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -262,9 +262,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! Gmsh allocates the string; copy it, then free it
 CALL GmshModelGetCurrent(name=cstring, ierr=ierr)
 ans = INT(ierr, KIND=I4B)
 CALL C2Fortran(C_string=cstring, F_string=name)
+CALL GmshFree(cstring)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -312,9 +314,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! Gmsh allocates the string; copy it, then free it
 CALL GmshModelGetFileName(fileName=cstring, ierr=ierr)
 ans = INT(ierr, KIND=I4B)
 CALL C2Fortran(C_string=cstring, F_string=fileName)
+CALL GmshFree(cstring)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -686,6 +690,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! Gmsh allocates the string; copy it, then free it
 CALL GmshModelGetPhysicalName( &
   dim=optval_c_int(default=dim), tag=optval_c_int(default=tag), &
   name=cptr, ierr=ierr)
@@ -693,6 +698,7 @@ CALL GmshModelGetPhysicalName( &
 ans = INT(ierr, I4B)
 
 CALL C2Fortran(C_STRING=cptr, F_STRING=name)
+CALL GmshFree(cptr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

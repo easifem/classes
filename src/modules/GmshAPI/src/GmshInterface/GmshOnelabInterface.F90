@@ -186,8 +186,10 @@ INTERFACE
     IMPORT
     TYPE(C_PTR), VALUE, INTENT(IN) :: name
     TYPE(C_PTR), INTENT(IN) :: VALUE
+    !! `const char * const *`: address of an array of `value_n` strings
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: value_n
-    INTEGER(C_INT), INTENT(IN) :: ierr
+    !! number of strings, not characters
+    INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshOnelabSetString
 END INTERFACE
 
@@ -217,9 +219,10 @@ INTERFACE
     BIND(C, name="gmshOnelabGetString")
     IMPORT
     TYPE(C_PTR), VALUE, INTENT(IN) :: name
-    TYPE(C_PTR), INTENT(IN) :: VALUE
+    TYPE(C_PTR), INTENT(OUT) :: VALUE
+    !! `char ***`: Gmsh sets it to an array of `value_n` strings
     INTEGER(C_SIZE_T), INTENT(out) :: value_n
-    INTEGER(C_INT), INTENT(IN) :: ierr
+    INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshOnelabGetString
 END INTERFACE
 
