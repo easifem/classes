@@ -132,6 +132,11 @@ MODULE PROCEDURE obj_SetSparsity2
   matProp = CSRMatrix_GetMatrixProp(mat)
 
   IF (matProp .EQ. "RECTANGLE") THEN
+#ifdef DEBUG_VER
+    CALL AssertError2(SIZE(domains), 2, myName, &
+                      "a RECTANGLE matrix needs two domains, " // &
+                      "a=SIZE(domains), b=2")
+#endif
     CALL part2_obj_Set_sparsity2(domains=domains, mat=mat)
   ELSE
     CALL part1_obj_Set_sparsity2(domains=domains, mat=mat)
@@ -226,15 +231,14 @@ END SUBROUTINE part1_obj_Set_sparsity2
 !----------------------------------------------------------------------------
 
 SUBROUTINE part2_obj_Set_sparsity2(domains, mat)
-  CLASS(AbstractDomainPointer_), INTENT(IN) :: domains(2)
+  CLASS(AbstractDomainPointer_), INTENT(IN) :: domains(:)
   TYPE(CSRMatrix_), INTENT(INOUT) :: mat
 
   ! internal variables
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "part2_obj_Set_sparsity2()"
 #endif
-  INTEGER(I4B), PARAMETER :: tvar = 2, ivar = 1, jvar = 1
-  INTEGER(I4B) :: nsd(tvar), ii
+  INTEGER(I4B), PARAMETER :: ivar = 1, jvar = 1
   CLASS(AbstractMesh_), POINTER :: rowMesh, colMesh
   CLASS(AbstractDomain_), POINTER :: rowDomain, colDomain
   TYPE(FEDomainConnectivity_) :: domainConn
@@ -245,10 +249,6 @@ SUBROUTINE part2_obj_Set_sparsity2(domains, mat)
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
-
-  DO ii = 1, tvar
-    nsd(ii) = domains(ii)%ptr%GetNSD()
-  END DO
 
   rowDomain => NULL()
   colDomain => NULL()
@@ -267,8 +267,8 @@ SUBROUTINE part2_obj_Set_sparsity2(domains, mat)
 
   rowMesh => NULL()
   colMesh => NULL()
-  rowMesh => rowDomain%GetMeshPointer(DIM=nsd(1))
-  colMesh => colDomain%GetMeshPointer(DIM=nsd(2))
+  rowMesh => rowDomain%GetMeshPointer()
+  colMesh => colDomain%GetMeshPointer()
 
 #ifdef DEBUG_VER
   isok = ASSOCIATED(rowMesh)

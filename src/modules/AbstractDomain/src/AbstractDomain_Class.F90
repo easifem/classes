@@ -502,7 +502,7 @@ END INTERFACE AbstractDomainImport
 ! The routine does these steps:
 !
 ! 1. It opens the mesh file with read access.
-! 2. It imports the domain with `Import`.
+! 2. It deallocates the domain and imports it with `Import`.
 ! 3. It closes the mesh file.
 ! 4. It calls `SetTotalMedium` with `totalMedium` for each dimension from
 !    1 to `nsd`.
@@ -510,6 +510,9 @@ END INTERFACE AbstractDomainImport
 ! @note
 ! The check of the file extension runs only in debug builds.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine can run again on an initiated domain.
 !
 ! Examples
 !
@@ -544,6 +547,9 @@ END INTERFACE
 ! The check that the table exists runs only in debug builds.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-20: The routine uses `printToml`.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractDomain/examples/ImportFromToml_test_1.F90)
@@ -562,7 +568,7 @@ INTERFACE
     CHARACTER(*), INTENT(IN), OPTIONAL :: filename
     !! name of the toml file; use it or `afile`
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: printToml
-    !! not used by the routine
+    !! if true, prints the table; default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -576,13 +582,16 @@ END INTERFACE
 !
 ! Displays the content of the domain.
 !
-! It first reports whether `Initiate` has run on the domain. If not, it
-! prints nothing else.
+! It prints `msg` and then reports whether `Initiate` has run on the
+! domain. If not, it prints nothing else.
 !
 ! Otherwise it prints the meta data and the number of elements of each
 ! dimension.
 !
 ! `FEDomain_` also displays the information of each mesh.
+!
+! Changes:
+!   - 2026-12-20: The routine prints `msg`.
 !
 ! Examples
 !
@@ -595,7 +604,7 @@ INTERFACE AbstractDomainDisplay
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     CHARACTER(*), INTENT(IN) :: msg
-    !! message; the routine does not print it
+    !! message to print first
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitno
     !! unit number of the output; default is stdout
   END SUBROUTINE obj_Display
@@ -611,12 +620,15 @@ END INTERFACE AbstractDomainDisplay
 !
 ! Displays the meta data of the domain.
 !
-! It first reports whether `Initiate` has run on the domain. If not, it
-! prints nothing else.
+! It prints `msg` and then reports whether `Initiate` has run on the
+! domain. If not, it prints nothing else.
 !
 ! Otherwise it prints the engine, version, `nsd`, and the node and element
 ! number ranges. It also prints the number of elements and the number of
 ! entities of each dimension.
+!
+! Changes:
+!   - 2026-12-20: The routine prints `msg`.
 !
 ! Examples
 !
@@ -629,7 +641,7 @@ INTERFACE AbstractDomainDisplayDomainInfo
     CLASS(AbstractDomain_), INTENT(INOUT) :: obj
     !! domain object
     CHARACTER(*), INTENT(IN) :: msg
-    !! message; the routine does not print it
+    !! message to print first
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitno
     !! unit number of the output; default is stdout
   END SUBROUTINE obj_DisplayDomainInfo
@@ -1617,13 +1629,16 @@ END INTERFACE
 ! An entity is a point, curve, surface or volume of the geometry.
 ! The routine reads the value from the stored array `obj%tEntities`.
 !
-! @note
-! `dim` must be present, even though it has the `OPTIONAL` attribute.
-! Without it, the call is invalid.
-! @endnote
+! Changes:
+!   - 2026-12-20: `dim` can be absent. Before, the call without `dim` was
+!     invalid.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of entities of dimension `dim`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/Initiate_test_1.F90)
 !
 ! See also: [[obj_GetParam]]
 
@@ -1632,7 +1647,8 @@ INTERFACE
     CLASS(AbstractDomain_), INTENT(IN) :: obj
     !! domain object
     INTEGER(I4B), INTENT(IN), OPTIONAL :: dim
-    !! dimension: 0 points, 1 curves, 2 surfaces, 3 volumes
+    !! dimension: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is `nsd`
     INTEGER(I4B) :: ans
     !! number of entities of dimension `dim`
   END FUNCTION obj_GetTotalEntities
@@ -3033,11 +3049,14 @@ END INTERFACE
 ! For a `RECTANGLE` matrix, two domains give the rows and the columns.
 !
 ! @note
-! All domains must have the same `nsd`.
+! All domains must have the same `nsd`. A `RECTANGLE` matrix needs exactly
+! two domains. Debug builds check this.
 ! @endnote
 !
 ! Changes:
 !   - 2026-10-24: Fixed the empty node to node map for one domain
+!   - 2026-12-20: Debug builds check that a `RECTANGLE` matrix has two
+!     domains.
 !
 ! Examples
 !

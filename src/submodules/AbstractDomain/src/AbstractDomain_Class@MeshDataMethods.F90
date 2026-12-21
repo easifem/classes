@@ -57,7 +57,7 @@ END PROCEDURE obj_InitiateNodeToElements
 
 MODULE PROCEDURE obj_InitiateNodeToNodes
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_InitiateExtraNodeToNodes()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateNodeToNodes()"
 #endif
 
 #ifdef DEBUG_VER
