@@ -16,22 +16,28 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AssembleStiffnessMatrixUtility) VectorFieldMethods
-USE Display_Method, ONLY: ToString, Display
-USE ExceptionHandler_Class, ONLY: e
-USE ReallocateUtility, ONLY: Reallocate
-USE MassMatrix_Method, ONLY: MassMatrix_
-USE StiffnessMatrix_Method, ONLY: StiffnessMatrix_
 USE AbstractFE_Class, ONLY: AbstractFE_
-USE BaseType, ONLY: QuadraturePoint_
+USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE BaseType, ONLY: ElemshapeData_
 USE BaseType, ONLY: FEVariable_
-USE BaseType, ONLY: TypeFEVariableVector
+USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
 USE BaseType, ONLY: math => TypeMathOpt
-#ifdef DEBUG_VER
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_Display => Display
-USE ElemshapeData_Method, ONLY: ElemshapeData_Display => Display
-#endif
+USE BaseType, ONLY: QuadraturePoint_
+USE BaseType, ONLY: TypeFEVariableScalar
+USE BaseType, ONLY: TypeFEVariableSpace
+USE ElemshapeData_Method, ONLY: GetInterpolation_
+USE ExceptionHandler_Class, ONLY: e
+USE FEDOF_Class, ONLY: FEDOF_
+USE FEVariable_Method, ONLY: QuadratureVariable
+USE FieldOpt_Class, ONLY: TypeFieldOpt
+USE ReallocateUtility, ONLY: Reallocate
+USE StiffnessMatrix_Method, ONLY: StiffnessMatrix_
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                      "AssembleStiffnessMatrixUtility@VectorFieldMethods.F90"
+#endif
 
 CONTAINS
 
@@ -46,12 +52,12 @@ CHARACTER(*), PARAMETER :: myName = "VectorFieldAssembleStiffnessMatrix1()"
 
 INTEGER(I4B) :: iel, tElements, maxNNE, maxNNEGeo, &
                 tcellCon, ks_i, ks_j, xij_i, xij_j, &
-                spaceCompo(1)
+                spaceCompo(1), maxQuadPoints
 TYPE(QuadraturePoint_) :: quad
 TYPE(ElemshapeData_) :: elemsd, geoelemsd
 REAL(DFP), ALLOCATABLE :: xij(:, :), ks(:, :)
 INTEGER(I4B), ALLOCATABLE :: cellcon(:)
-TYPE(FEVariable_) :: lambdaVar, muVar
+TYPE(FEVariable_) :: lambdaVar, muVar, lambdaBar, muBar
 CLASS(AbstractFE_), POINTER :: feptr, geofeptr
 CLASS(AbstractMesh_), POINTER :: mesh
 CLASS(FEDOF_), POINTER :: fedof, geofedof
@@ -68,7 +74,6 @@ tElements = mesh%GetTotalElements()
 
 IF (reset) CALL tanmat%set(VALUE=math%zero)
 
-tElements = mesh%GetTotalElements()
 
 maxNNEGeo = geofedof%GetMaxTotalConnectivity()
 CALL Reallocate(xij, 3, maxNNEGeo)
@@ -78,6 +83,15 @@ CALL Reallocate(cellcon, maxNNE)
 
 spaceCompo = nodeField%GetSpaceCompo(1)
 CALL Reallocate(ks, spaceCompo(1) * maxNNE, spaceCompo(1) * maxNNE)
+
+! the values of the fields, and the values at the quadrature points
+maxQuadPoints = fedof%GetMaxTotalQuadraturePoints()
+CALL lambdaField%InitiateFEVariable(fevar=lambdaVar)
+CALL muField%InitiateFEVariable(fevar=muVar)
+lambdaBar = QuadratureVariable(tsize=maxQuadPoints, &
+                               varType=TypeFEVariableSpace, &
+                               rank=TypeFEVariableScalar)
+muBar = lambdaBar
 
 DO iel = 1, tElements
 
@@ -99,21 +113,25 @@ DO iel = 1, tElements
     geofeptr=geofeptr, elemsd=elemsd, geoelemsd=geoelemsd, xij=xij, &
     quad=quad)
 
-  ! TODO: No allocation is needed
-  CALL lambdaField%Get_(globalElement=iel, islocal=math%yes, &
-                        fevar=lambdaVar)
-  CALL muField%Get_(globalElement=iel, islocal=math%yes, &
-                    fevar=muVar)
+#ifdef DEBUG_VER
+  CALL AssertError2(spaceCompo(1), elemsd%nsd, myName, &
+                    "a=space components of nodeField, b=space dimension")
+#endif
+
+  CALL GetCoefficient(meshField=lambdaField, iel=iel, elemsd=elemsd, &
+                      geoelemsd=geoelemsd, fevar=lambdaVar, ans=lambdaBar)
+  CALL GetCoefficient(meshField=muField, iel=iel, elemsd=elemsd, &
+                      geoelemsd=geoelemsd, fevar=muVar, ans=muBar)
 
   ks = math%zero
   CALL StiffnessMatrix_( &
-    test=elemsd, trial=elemsd, lambda=lambdaVar, mu=muVar, &
+    test=elemsd, trial=elemsd, lambda=lambdaBar, mu=muBar, &
     islambdaYoungsModulus=islambdaYoungsModulus, &
     ans=ks, nrow=ks_i, ncol=ks_j)
 
   CALL tanmat%Set( &
     globalNode=cellcon(1:tcellCon), islocal=math%yes, &
-    VALUE=ks(1:ks_i, 1:ks_j), storageFMT=defaultOpt%storageFormatDOF, &
+    VALUE=ks(1:ks_i, 1:ks_j), storageFMT=TypeFieldOpt%storageFormatDOF, &
     scale=scale, addContribution=math%yes)
 END DO
 
@@ -127,6 +145,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE VectorFieldAssembleStiffnessMatrix1
+
+!----------------------------------------------------------------------------
+!                                                            GetCoefficient
+!----------------------------------------------------------------------------
+
+#include "../../include/AssembleMatrix/GetCoefficient.F90"
 
 !----------------------------------------------------------------------------
 !                                                          Include error
