@@ -16,13 +16,18 @@
 !
 
 SUBMODULE(AbstractLinSolver_Class) SetMethods
-USE InputUtility, ONLY: Input
+USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "AbstractLinSolver_Class@SetMethods.F90"
+#endif
 
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                             SerParam
+!                                                                   SetParam
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetParam
@@ -38,11 +43,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 IF (PRESENT(isInitiated)) obj%isInit = isInitiated
 IF (PRESENT(ierr)) obj%ierr = ierr
 IF (PRESENT(iter)) obj%iter = iter
+IF (PRESENT(verbosity)) obj%verbosity = verbosity
 IF (PRESENT(tol)) obj%tol = tol
 IF (PRESENT(normRes)) obj%normRes = normRes
 IF (PRESENT(error0)) obj%error0 = error0
 IF (PRESENT(error)) obj%error = error
-IF (PRESENT(res)) obj%res = res
 IF (PRESENT(amat)) obj%amat => amat
 
 CALL obj%opt%SetParam( &
@@ -69,11 +74,5 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_SetParam
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
-
-#include "../../include/errors.F90"
 
 END SUBMODULE SetMethods

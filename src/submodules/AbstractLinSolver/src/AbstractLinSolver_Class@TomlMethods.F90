@@ -16,10 +16,19 @@
 !
 
 SUBMODULE(AbstractLinSolver_Class) TomlMethods
-USE Display_Method, ONLY: Display, ToString
+USE BaseType, ONLY: math => TypeMathOpt
+USE Display_Method, ONLY: Display
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: CHAR_LF
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "AbstractLinSolver_Class@TomlMethods.F90"
+#endif
 
 CONTAINS
 
@@ -29,7 +38,7 @@ CONTAINS
 
 MODULE PROCEDURE obj_ImportFromToml1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml()"
+CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 #endif
 
 CHARACTER(:), ALLOCATABLE :: key
@@ -38,7 +47,7 @@ INTEGER(I4B) :: origin, STAT
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ImportFromToml()')
+                        '[START] ')
 #endif
 
 CALL obj%DEALLOCATE()
@@ -53,7 +62,7 @@ key = ""
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ImportFromToml()')
+                        '[END] ')
 #endif
 END PROCEDURE obj_ImportFromToml1
 
@@ -64,9 +73,9 @@ END PROCEDURE obj_ImportFromToml1
 MODULE PROCEDURE obj_ImportFromToml2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
-LOGICAL(LGT) :: isok
 #endif
 
+LOGICAL(LGT) :: isok
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, STAT
@@ -94,6 +103,10 @@ CALL AssertError1(isok, myName, &
 #endif
 
 CALL obj%ImportFromToml(table=node)
+
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
 
 node => NULL()
 

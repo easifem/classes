@@ -3,7 +3,7 @@
 ! summary: Set the parameters of a linear solver and get them back
 !
 ! AbstractLinSolver_ is abstract, so the test uses LinSolver_. SetParam
-! stores the run data (ierr, iter, tol, errors, res, amat) in the solver
+! stores the run data (ierr, iter, tol, errors, verbosity, amat) in the solver
 ! and passes the options (engine, maxIter, atol, rtol, ...) to its
 ! LinSolverOpt_. GetParam returns the same values.
 
@@ -27,15 +27,13 @@ CALL e%SetQuietMode(math%yes)
 
 ! Test 1: run data
 BLOCK
-  INTEGER(I4B) :: ierr, iter
+  INTEGER(I4B) :: ierr, iter, verbosity
   REAL(DFP) :: tol0, normRes, error0, err
-  REAL(DFP), ALLOCATABLE :: res(:)
 
   CALL obj%SetParam(ierr=1, iter=12, tol=1.0E-6_DFP, normRes=0.5_DFP, &
-                    error0=2.0_DFP, ERROR=0.25_DFP, &
-                    res=[1.0_DFP, 0.5_DFP, 0.25_DFP])
+                    error0=2.0_DFP, ERROR=0.25_DFP, verbosity=2)
   CALL obj%GetParam(ierr=ierr, iter=iter, tol=tol0, normRes=normRes, &
-                    error0=error0, ERROR=err, res=res)
+                    error0=error0, ERROR=err, verbosity=verbosity)
 
   CALL OK(ierr .EQ. 1, "ierr")
   CALL OK(iter .EQ. 12, "iter")
@@ -43,9 +41,7 @@ BLOCK
   CALL OK(ABS(normRes - 0.5_DFP) .LT. tol, "normRes")
   CALL OK(ABS(error0 - 2.0_DFP) .LT. tol, "error0")
   CALL OK(ABS(err - 0.25_DFP) .LT. tol, "error")
-  CALL OK(SIZE(res) .EQ. 3, "res: size")
-  CALL OK(ALL(ABS(res - [1.0_DFP, 0.5_DFP, 0.25_DFP]) .LT. tol), &
-          "res: values")
+  CALL OK(verbosity .EQ. 2, "verbosity")
 END BLOCK
 
 ! Test 2: options stored in LinSolverOpt_
