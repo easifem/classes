@@ -82,6 +82,18 @@ CALL OK(c2%GetEngineName() .EQ. "LIS_OMP", "native copy: engine")
 CALL c2%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
 CALL OK(ALL(ABS(found + want) .LT. tol), "native copy: values")
 
+! Test 5: Initiate again destroys the old LIS vector
+BLOCK
+  CALL v%Initiate(NAME="v2", engine="LIS_OMP", fedof=fedof, &
+                  geofedof=geofedof, timefedof=timefedof)
+  CALL OK(v%SIZE() .EQ. 12, "Initiate again: Size")
+  CALL v%Set(VALUE=4.0_DFP)
+  CALL c2%Initiate(obj2=v, copyFull=math%yes)
+  CALL c2%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, &
+                      tsize=tsize)
+  CALL OK(ALL(ABS(found - 4.0_DFP) .LT. tol), "Initiate again: values")
+END BLOCK
+
 CALL c2%DEALLOCATE()
 CALL n%DEALLOCATE()
 CALL c%DEALLOCATE()
