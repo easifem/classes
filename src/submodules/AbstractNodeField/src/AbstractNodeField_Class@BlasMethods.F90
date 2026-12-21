@@ -24,6 +24,7 @@ USE RealVector_Method, ONLY: Norm2
 USE RealVector_Method, ONLY: Normi
 USE RealVector_Method, ONLY: DOT_PRODUCT
 USE RealVector_Method, ONLY: PMUL
+USE RealVector_Method, ONLY: Reciprocal
 USE RealVector_Method, ONLY: SCAL
 USE RealVector_Method, ONLY: Swap
 IMPLICIT NONE
