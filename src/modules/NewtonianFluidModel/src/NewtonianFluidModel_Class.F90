@@ -25,11 +25,13 @@
 ! a pointer to a model.
 
 MODULE NewtonianFluidModel_Class
-USE GlobalData, ONLY: I4B, DFP, LGT
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
 USE AbstractFluidMechanicsModel_Class, ONLY: AbstractFluidMechanicsModel_
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 
 IMPLICIT NONE
@@ -38,10 +40,6 @@ PRIVATE
 
 PUBLIC :: NewtonianFluidModel_
 PUBLIC :: NewtonianFluidModelPointer_
-
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "NewtonianFluidModel_CLASS"
-#endif
 
 !----------------------------------------------------------------------------
 !                                                       NewtonianFluidModel_
@@ -225,7 +223,8 @@ END INTERFACE
 ! 2. `dynamicViscosity` holds the dynamic viscosity.
 !
 ! It deallocates `obj` first, so the data of an initiated model is
-! replaced. Afterwards the model is initiated.
+! replaced. Then it initiates the model with
+! [[NewtonianFluidModel_:Initiate]].
 !
 ! In debug builds it checks that the file is open with read permission.
 ! A group without the two datasets is a user error: a debug build raises
@@ -354,6 +353,9 @@ END INTERFACE
 ! This routine copies the requested parameters out of the model.
 ! It skips every argument that is absent.
 !
+! Changes:
+!   - 2026-12-21: `dynamicViscosity` is `INTENT(OUT)` (#1258).
+!
 ! Examples
 !
 ! - [test 1](|classes|NewtonianFluidModel/examples/SetParam_test_1.F90)
@@ -364,7 +366,7 @@ INTERFACE
   MODULE SUBROUTINE obj_GetParam(obj, dynamicViscosity)
     CLASS(NewtonianFluidModel_), INTENT(IN) :: obj
     !! the Newtonian fluid model
-    REAL(DFP), OPTIONAL, INTENT(INOUT) :: dynamicViscosity
+    REAL(DFP), OPTIONAL, INTENT(OUT) :: dynamicViscosity
     !! dynamic viscosity
   END SUBROUTINE obj_GetParam
 END INTERFACE
@@ -551,7 +553,8 @@ END INTERFACE
 ! ```
 !
 ! It deallocates `obj` first, so the data of an initiated model is
-! replaced. Afterwards the model is initiated.
+! replaced. Then it initiates the model with
+! [[NewtonianFluidModel_:Initiate]].
 !
 ! A table without `dynamicViscosity` is a user error: a debug build
 ! raises an error and returns, with `obj` not initiated. A release build

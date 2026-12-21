@@ -17,6 +17,11 @@
 
 SUBMODULE(NewtonianFluidModel_Class) SetMethods
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "NewtonianFluidModel_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -24,16 +29,44 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetData()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%mu = DATA(1)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetData
 
 !----------------------------------------------------------------------------
-!                                                                    SetData
+!                                                                 UpdateData
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_UpdateData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_UpdateData()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 tsize = 1
 DATA(1) = obj%mu
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_UpdateData
 
 !----------------------------------------------------------------------------
@@ -41,9 +74,21 @@ END PROCEDURE obj_UpdateData
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetParam
-LOGICAL(LGT) :: isok
-isok = PRESENT(dynamicViscosity)
-IF (isok) obj%mu = dynamicViscosity
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetParam()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (PRESENT(dynamicViscosity)) obj%mu = dynamicViscosity
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetParam
 
 END SUBMODULE SetMethods

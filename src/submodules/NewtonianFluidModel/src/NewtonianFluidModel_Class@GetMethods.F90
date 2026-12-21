@@ -17,6 +17,11 @@
 
 SUBMODULE(NewtonianFluidModel_Class) GetMethods
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "NewtonianFluidModel_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -24,7 +29,21 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetDynamicViscosity
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetDynamicViscosity()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = obj%mu
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetDynamicViscosity
 
 !----------------------------------------------------------------------------
@@ -32,9 +51,21 @@ END PROCEDURE obj_GetDynamicViscosity
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetParam
-LOGICAL(LGT) :: isok
-isok = PRESENT(dynamicViscosity)
-IF (isok) dynamicViscosity = obj%mu
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetParam()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (PRESENT(dynamicViscosity)) dynamicViscosity = obj%mu
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetParam
 
 !----------------------------------------------------------------------------
@@ -42,7 +73,21 @@ END PROCEDURE obj_GetParam
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetDataSize
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetDataSize()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = 1
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetDataSize
 
 !----------------------------------------------------------------------------
@@ -50,8 +95,22 @@ END PROCEDURE obj_GetDataSize
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetData()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 tsize = 1
 DATA(1) = obj%mu
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetData
 
 END SUBMODULE GetMethods
