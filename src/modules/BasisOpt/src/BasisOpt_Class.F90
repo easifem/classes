@@ -170,7 +170,7 @@ TYPE :: BasisOpt_
   INTEGER(I4B) :: cellOrient(3) = math%one_i
   !! Orientation of the cell.
   INTEGER(I4B) :: dofType(4) = _DEFAULT_DOF_TYPE_
-  !! DOF type of the shape functions. It is not used yet.
+  !! DOF type of the shape functions. It is stored, but not used yet.
   !! Entry 1 is for vertices, 2 for edges, 3 for faces and 4 for the cell.
   INTEGER(I4B) :: basisType(3) = polyopt%Monomial
   !! Polynomial basis code in the x, y and z directions.
@@ -535,21 +535,25 @@ TYPE(BasisOpt_), PARAMETER :: TypeBasisOpt = BasisOpt_( &
 !    `baseContinuity` and `baseInterpolation`.
 ! 3. It computes the topology, the reference dimension, the reference
 !    domain and the reference vertex coordinates.
-! 4. It stores the optional `ipType`, `basisType`, `alpha`, `beta` and
-!    `lambda`.
+! 4. It stores the optional `ipType`, `basisType`, `alpha`, `beta`,
+!    `lambda`, `dofType` and `transformType`.
 ! 5. It sets the orders and orientations with `SetOrder`.
 ! 6. It initiates `quadOpt`.
 !
-! In step 4, an array of one entry is copied to every direction of the
-! reference element. If an array has fewer entries than directions, the
-! other directions keep their default values.
+! In step 4, a direction array of one entry is copied to every direction
+! of the reference element. If such an array has fewer entries than
+! directions, the other directions keep their default values.
 !
 ! How the order arguments are used depends on the basis family.
 ! See `SetOrder`.
 !
 ! @note
-! `dofType` and `transformType` are accepted but not used yet.
+! `dofType` and `transformType` are stored, but no shape function uses
+! them yet.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-21: Store `dofType` and `transformType`
 !
 ! Examples
 !
@@ -595,10 +599,8 @@ INTERFACE
     !! Finite element value type code. The default is scalar.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: dofType(:)
     !! Four DOF type codes. The default is [1,1,1,1].
-    !! `Initiate` ignores it for now.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: transformType
     !! Transformation type code. The default is zero.
-    !! `Initiate` ignores it for now.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: order
     !! Isotropic polynomial order.
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: anisoOrder(:)
