@@ -279,25 +279,22 @@ IF (abool) PorousMaterialToMesh(materialNo) = region
 
 abool = PRESENT(materialName)
 
-#ifdef DEBUG_VER
-isok = math%yes
-tsize1 = 0
 IF (abool) THEN
+#ifdef DEBUG_VER
+  ! obj(materialNo) is used only when a new material is added
   tsize1 = SIZE(obj)
   isok = materialNo .LE. tsize1
-END IF
-CALL AssertError1(isok, myName, &
-                  'Given MaterialNo [='//ToString(materialNo)// &
-                  '] is greater than the size of PorousMaterial[='// &
-                  ToString(tsize1)//']!')
+  CALL AssertError1(isok, myName, &
+                    'Given MaterialNo [='//ToString(materialNo)// &
+                    '] is greater than the size of PorousMaterial[='// &
+                    ToString(tsize1)//']!')
 
-isok = .NOT. ASSOCIATED(obj(materialNo)%ptr)
-CALL AssertError1(isok, myName, &
-                  'PorousMaterial('//ToString(materialNo)// &
-                  ')%ptr is already associated.')
+  isok = .NOT. ASSOCIATED(obj(materialNo)%ptr)
+  CALL AssertError1(isok, myName, &
+                    'PorousMaterial('//ToString(materialNo)// &
+                    ')%ptr is already associated.')
 #endif
 
-IF (abool) THEN
   obj(materialNo)%ptr => PorousMaterialFactory(TRIM(materialName))
   !! Info: Porous material factory is defined in MaterialFactory.
 END IF
