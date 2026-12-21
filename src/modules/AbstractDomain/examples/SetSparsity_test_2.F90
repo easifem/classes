@@ -57,6 +57,25 @@ BLOCK
   domains(1)%ptr => NULL()
 END BLOCK
 
+! Test 2: a RECTANGLE matrix takes the rows and the columns from two domains
+BLOCK
+  TYPE(DOF_) :: dofobj
+  TYPE(CSRMatrix_) :: mat
+  TYPE(AbstractDomainPointer_) :: domains(2)
+  CALL DOFInitiate(obj=dofobj, tNodes=[obj%GetTotalNodes()], &
+                   names=["K"], spacecompo=[1_I4B], &
+                   timecompo=[1_I4B], storagefmt=DOF_FMT)
+  CALL CSRMatrixInitiate(obj=mat, ncol=DOFSize(dofobj), &
+                         nrow=DOFSize(dofobj), idof=dofobj, &
+                         jdof=dofobj, matrixProp="RECTANGLE")
+  domains(1)%ptr => obj
+  domains(2)%ptr => obj
+  CALL AbstractDomainSetSparsity(domains=domains, mat=mat)
+  CALL OK(GetNNZ(mat) .EQ. 49_I4B, "RECTANGLE: number of nonzeros")
+  domains(1)%ptr => NULL()
+  domains(2)%ptr => NULL()
+END BLOCK
+
 CALL obj%DEALLOCATE()
 CALL meshfile%DEALLOCATE()
 END PROGRAM main

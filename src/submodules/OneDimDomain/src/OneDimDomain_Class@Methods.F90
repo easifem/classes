@@ -16,9 +16,8 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(OneDimDomain_Class) Methods
-USE GlobalData, ONLY: CHAR_LF
-USE Display_Method, ONLY: ToString
 USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
@@ -51,7 +50,6 @@ obj%totalNodes = totalElements + 1
 obj%isElemLengthUniform = math%yes
 CALL Reallocate(obj%elemLength, 1)
 obj%elemLength(1) = (domain(2) - domain(1)) / REAL(totalElements, kind=DFP)
-obj%xij = math%zero
 CALL obj%SetNodeCoord()
 
 #ifdef DEBUG_VER
@@ -69,6 +67,8 @@ MODULE PROCEDURE obj_ChangeDomain
 CHARACTER(*), PARAMETER :: myName = "obj_ChangeDomain()"
 #endif
 
+REAL(DFP) :: scale
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
@@ -78,8 +78,11 @@ obj%domain(1:2) = domain(1:2)
 IF (obj%isElemLengthUniform) THEN
   obj%elemLength(1) = (domain(2) - domain(1)) &
                       / REAL(obj%totalElements, kind=DFP)
+ELSE
+  ! keep the ratios of the lengths; the last node is at domain(2)
+  scale = (domain(2) - domain(1)) / SUM(obj%elemLength)
+  obj%elemLength = scale * obj%elemLength
 END IF
-obj%xij = math%zero
 CALL obj%SetNodeCoord()
 
 #ifdef DEBUG_VER
@@ -97,6 +100,8 @@ MODULE PROCEDURE obj_Initiate2
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
 #endif
 
+REAL(DFP) :: length
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
@@ -106,11 +111,14 @@ CALL obj%DEALLOCATE()
 obj%isInit = math%yes
 obj%domain(1:2) = domain(1:2)
 obj%isElemLengthUniform = math%yes
+
+! nearest number of elements; the last node is at domain(2)
+length = domain(2) - domain(1)
+obj%totalElements = MAX(NINT(length / elemLength, kind=I4B), 1_I4B)
 CALL Reallocate(obj%elemLength, 1)
-obj%elemLength(1) = elemLength
-obj%totalElements = INT((domain(2) - domain(1)) / elemLength, kind=I4B)
+obj%elemLength(1) = length / REAL(obj%totalElements, kind=DFP)
+
 obj%totalNodes = obj%totalElements + 1
-obj%xij = math%zero
 CALL obj%SetNodeCoord()
 
 #ifdef DEBUG_VER
@@ -140,21 +148,22 @@ obj%isInit = math%yes
 obj%domain(1:2) = domain(1:2)
 obj%totalElements = totalElements
 obj%totalNodes = obj%totalElements + 1
-obj%xij = math%zero
 
 tsize = SIZE(elemLength)
 
-IF (tsize .EQ. 1) THEN
-  CALL Reallocate(obj%elemLength, 1)
-  obj%isElemLengthUniform = math%yes
-  obj%elemLength(1) = elemLength(1)
-  RETURN
+obj%isElemLengthUniform = tsize .EQ. 1
+
+IF (.NOT. obj%isElemLengthUniform) THEN
+#ifdef DEBUG_VER
+  CALL AssertError3(totalElements, tsize, myName, &
+                    "elemLength is too small, a=totalElements, "// &
+                    "b=SIZE(elemLength)")
+#endif
+  tsize = totalElements
 END IF
 
-CALL Reallocate(obj%elemLength, totalElements)
-obj%isElemLengthUniform = math%no
-
-DO ii = 1, totalElements
+CALL Reallocate(obj%elemLength, tsize)
+DO ii = 1, tsize
   obj%elemLength(ii) = elemLength(ii)
 END DO
 
@@ -324,25 +333,17 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 tsize = SIZE(VALUE)
 
 #ifdef DEBUG_VER
-isok = .NOT. ALLOCATED(obj%elemLength)
+isok = (tsize .EQ. 1) .OR. (tsize .EQ. obj%totalElements)
 CALL AssertError1(isok, myName, &
-               "elemLength array si already allocated. &
-                &Call deallocate first")
-
-IF (tsize .NE. 1) THEN
-  isok = tsize .EQ. obj%totalElements
-  CALL AssertError1(isok, myName, &
-                    "size of value is not equal to 1, "// &
-                    " in this case size of value should be &
-                    &equal to totalElements"// &
-                    " tsize = "//ToString(tsize)// &
-                    " totalElements = "//ToString(tsize))
-END IF
+                  "size of value should be 1 or totalElements, "// &
+                  "SIZE(value) = "//ToString(tsize)// &
+                  ", totalElements = "//ToString(obj%totalElements))
 #endif
 
 CALL Reallocate(obj%elemLength, tsize)
 
 obj%elemLength(1:tsize) = VALUE(1:tsize)
+obj%isElemLengthUniform = tsize .EQ. 1
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -358,9 +359,8 @@ END PROCEDURE obj_SetElemLength1
 MODULE PROCEDURE obj_SetElemLength2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetElemLength2()"
-#endif
-
 LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -368,13 +368,18 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-isok = indx .LE. obj%totalElements
-CALL AssertError1(isok, myName, &
-                  "Index out of bounds: indx = "//ToString(indx))
-
 isok = ALLOCATED(obj%elemLength)
 CALL AssertError1(isok, myName, &
                   "elemLength array is not allocated")
+
+isok = .NOT. obj%isElemLengthUniform
+CALL AssertError1(isok, myName, &
+                  "all elements have the same length, "// &
+                  "set one length per element first")
+
+isok = (indx .GE. 1) .AND. (indx .LE. SIZE(obj%elemLength))
+CALL AssertError1(isok, myName, &
+                  "Index out of bounds: indx = "//ToString(indx))
 #endif
 
 obj%elemLength(indx) = VALUE
@@ -504,9 +509,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL Display(msg, unitno=unitno)
+IF (PRESENT(msg)) CALL Display(msg, unitno=unitno)
 CALL Display(obj%isInit, "isInit: ", unitno=unitno)
-IF (.NOT. obj%isInit) RETURN
+IF (.NOT. obj%isInit) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 CALL Display(obj%isElemLengthUniform, "isElemLengthUniform: ", &
              unitno=unitno)
@@ -554,7 +565,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL Display(msg, unitno=unitno)
+IF (PRESENT(msg)) CALL Display(msg, unitno=unitno)
 CALL Display(obj%domain, "domain: ", unitno=unitno)
 CALL Display(obj%totalNodes, "totalNodes: ", unitno=unitno)
 CALL Display(obj%isElemLengthUniform, "isElemLengthUniform: ", &
@@ -594,7 +605,8 @@ obj%domain = math%zero
 obj%totalElements = 0
 obj%totalNodes = 0
 IF (ALLOCATED(obj%elemLength)) DEALLOCATE (obj%elemLength)
-obj%xij = 0.0_DFP
+IF (ALLOCATED(obj%nodeCoord)) DEALLOCATE (obj%nodeCoord)
+obj%isInit = math%no
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -616,7 +628,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-ans = globalElement .LE. obj%totalElements
+ans = (globalElement .GE. 1) .AND. &
+      (globalElement .LE. obj%totalElements)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -648,12 +661,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetLocalElemNumber
 
 !----------------------------------------------------------------------------
-!                                                         GetLocalElemNumber
+!                                                         GetLocalNodeNumber
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetLocalNodeNumber
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetLocalElemNumber()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetLocalNodeNumber()"
 #endif
 
 #ifdef DEBUG_VER
@@ -707,6 +720,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+CALL AssertError3(2_I4B, SIZE(ans), myName, &
+                  "ans is too small, a=2, b=SIZE(ans)")
+#endif
+
 tsize = 2
 iel = obj%GetLocalElemNumber(globalElement=globalElement, islocal=islocal)
 ans(1) = iel
@@ -748,14 +766,29 @@ END PROCEDURE obj_GetNodeCoord
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetElemNumFromCoord
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetElemNumFromCoord()"
+#endif
+
 LOGICAL(LGT) :: found
 INTEGER(I4B) :: lo, hi, mid
 
-ans = -1
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ! not found / out of range
+ans = -1
 
 IF ((nodeCoord < obj%nodeCoord(1)) &
-    .OR. (nodeCoord > obj%nodeCoord(obj%totalNodes))) RETURN
+    .OR. (nodeCoord > obj%nodeCoord(obj%totalNodes))) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 lo = 1
 hi = obj%totalNodes - 1
@@ -777,6 +810,11 @@ mainloop: DO WHILE (lo <= hi)
     EXIT mainloop
   END IF
 END DO mainloop
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetElemNumFromCoord
 
 !----------------------------------------------------------------------------

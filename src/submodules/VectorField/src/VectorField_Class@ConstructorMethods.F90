@@ -96,12 +96,9 @@ dof_tPhysicalVarNames = 1_I4B
 CALL AbstractNodeFieldInitiate( &
   obj=obj, name=name, engine=engine, fieldType=fieldType, comm=comm, &
   local_n=local_n, global_n=global_n, fedof=fedof, geofedof=geofedof, &
-  storageFMT=obj%GetStorageFMT(), &
-  spaceCompo=dof_spaceCompo, isSpaceCompo=.TRUE., isSpaceCompoScalar=.TRUE., &
-  timeCompo=dof_timeCompo, isTimeCompo=.TRUE., isTimeCompoScalar=.TRUE., &
-  tPhysicalVarNames=dof_tPhysicalVarNames, physicalVarNames=dof_names, &
-  isPhysicalVarNames=.TRUE., isPhysicalVarNamesScalar=.TRUE., &
-  tSize=dof_tsize, tNodes=dof_tNodes, isTNodes=.TRUE., isTNodesScalar=.TRUE.)
+  storageFMT=obj%GetStorageFMT(), spaceCompo=dof_spaceCompo, &
+  timeCompo=dof_timeCompo, tPhysicalVarNames=dof_tPhysicalVarNames, &
+  physicalVarNames=dof_names, tSize=dof_tsize, tNodes=dof_tNodes)
 
 obj%spaceCompo = spaceCompo
 CALL Reallocate(obj%idofs, obj%spaceCompo)
@@ -147,23 +144,46 @@ END PROCEDURE obj_Deallocate_ptr_vector
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_VectorFieldSafeAllocate1
-LOGICAL(LGT) :: isalloc
-INTEGER(I4B) :: tsize
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_VectorFieldSafeAllocate1()"
+#endif
 
-isalloc = ALLOCATED(obj)
+TYPE(VectorFieldPointer_), ALLOCATABLE :: temp(:)
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: ii, tsize
 
-IF (.NOT. isalloc) THEN
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+isok = ALLOCATED(obj)
+IF (.NOT. isok) THEN
   ALLOCATE (obj(newsize))
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 END IF
 
 tsize = SIZE(obj)
-
-IF (tsize .LT. newsize) THEN
-  CALL VectorFieldDeallocate(obj)
-  ALLOCATE (obj(newsize))
+isok = tsize .LT. newsize
+IF (isok) THEN
+  ! grow the vector and keep its pointers; the fields are not changed
+  ALLOCATE (temp(newsize))
+  DO ii = 1, tsize
+    temp(ii)%ptr => obj(ii)%ptr
+  END DO
+  CALL MOVE_ALLOC(FROM=temp, TO=obj)
 END IF
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_VectorFieldSafeAllocate1
 
 !----------------------------------------------------------------------------

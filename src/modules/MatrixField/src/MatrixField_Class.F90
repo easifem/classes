@@ -44,8 +44,6 @@ USE GlobalData, ONLY: DOF_FMT
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE HDF5File_Class, ONLY: HDF5File_
-USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-USE TimeFEDOF_Class, ONLY: TimeFEDOFPointer_
 IMPLICIT NONE
 PRIVATE
 
@@ -73,13 +71,20 @@ INTEGER(I4B), PRIVATE, PARAMETER :: FPAR_LENGTH = 14
 ! its variants) are stored in the Modified Sparse Row (MSR) format of
 ! the Sparsekit library.
 !
+! The factors are L and U. L has a unit diagonal, which is not stored.
 ! In the MSR format, with n rows and nnz = number of nonzeros + 1:
 !
-!- A(1:n) contains the diagonal of the matrix.
-!- A(n+2:nnz) contains the off-diagonal entries, stored row by row.
+!- A(1:n) contains the inverse of the diagonal of U.
+!- A(n+2:nnz) contains the off-diagonal entries of L and U, stored row
+!  by row. In each row, the entries of L come first.
 !- JA(n+2:nnz) contains their column indices.
 !- JA(1:n+1) points to the beginning of each row in A and JA.
 !  For i <= n + 1, JA(i) is the start of row i.
+!- JU(i) points to the first entry of U in row i.
+!
+! [[MatrixField_:SetPrecondition]] builds the factors. ILUTP and ILUDP
+! factor `A P`, where `P` permutes the columns: column j of `A P` is
+! column IPERM(j) of `A`.
 !
 ! See also: [[MatrixField_]]
 
@@ -89,7 +94,7 @@ TYPE :: MatrixFieldPrecondition_
   INTEGER(I4B) :: pmatName = math%zero_i
   !! Name (kind) of the preconditioner
   INTEGER(I4B) :: nnz = math%zero_i
-  !! Number of entries in A and JA
+  !! Number of entries in A and JA, n + 1 + off-diagonal entries
   INTEGER(I4B) :: ncol = math%zero_i
   !! Number of columns
   INTEGER(I4B) :: nrow = math%zero_i
@@ -113,7 +118,9 @@ TYPE :: MatrixFieldPrecondition_
   INTEGER(I4B), ALLOCATABLE :: JU(:)
   !! Pointers to the diagonal of U
   INTEGER(I4B), ALLOCATABLE :: IPERM(:)
-  !! Permutation of the columns
+  !! Permutation of the columns, size 2n, only for ILUTP and ILUDP.
+  !! IPERM(1:n) is the old number of each column, and IPERM(n+1:2n) is
+  !! the new number.
   INTEGER(I4B), ALLOCATABLE :: LEVS(:)
   !! Fill levels of ILUK
 END TYPE MatrixFieldPrecondition_
@@ -263,13 +270,13 @@ CONTAINS
   PROCEDURE, PUBLIC, NON_OVERRIDABLE, PASS(obj) :: GetRow3 => obj_GetRow3
   !! Get a row given by node and components
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow4 => obj_GetRow4
-  !! Get rows of a node for several time components
+  !! Get the sum of the rows of a node for several time components
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow5 => obj_GetRow5
-  !! Get rows of a node for several space components
+  !! Get the sum of the rows of a node for several space components
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow6 => obj_GetRow6
-  !! Get rows of several nodes and time components
+  !! Get the sum of the rows of several nodes and time components
   PROCEDURE, PUBLIC, PASS(obj) :: GetRow7 => obj_GetRow7
-  !! Get rows of several nodes and space components
+  !! Get the sum of the rows of several nodes and space components
 
   ! @GetColMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn1 => obj_GetColumn1
@@ -279,13 +286,13 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn3 => obj_GetColumn3
   !! Get a column given by node and components
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn4 => obj_GetColumn4
-  !! Get columns of a node for several time components
+  !! Get the sum of the columns of a node for several time components
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn5 => obj_GetColumn5
-  !! Get columns of a node for several space components
+  !! Get the sum of the columns of a node for several space components
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn6 => obj_GetColumn6
-  !! Get columns of several nodes and time components
+  !! Get the sum of the columns of several nodes and time components
   PROCEDURE, PUBLIC, PASS(obj) :: GetColumn7 => obj_GetColumn7
-  !! Get columns of several nodes and space components
+  !! Get the sum of the columns of several nodes and space components
 
   ! @SetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Set1 => obj_Set1
@@ -361,13 +368,13 @@ CONTAINS
   !! Solve (LU) sol = rhs with node fields
 
   ! @PreconditionMethods
-  ! PROCEDURE, PUBLIC, PASS(obj) :: SetPrecondition => obj_SetPrecondition
-  !! Building precondition matrix
+  PROCEDURE, PUBLIC, PASS(obj) :: SetPrecondition => obj_SetPrecondition
+  !! Build the incomplete LU preconditioner of the matrix
   PROCEDURE, PUBLIC, PASS(obj) :: GetPrecondition => obj_GetPrecondition
-  !! Get the preconditioning matrix
+  !! Get the factors L and U in one matrix field
   PROCEDURE, PUBLIC, PASS(obj) :: ReversePermutation => &
     obj_ReversePermutation
-  !! Undo the permutation of the preconditioner
+  !! Undo the column permutation of the preconditioner
 
   ! @DiagonalMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetDiagonal => obj_GetDiagonal
@@ -629,8 +636,15 @@ END INTERFACE MatrixFieldDeallocate
 ! summary: Safely allocate a vector of matrix field pointers
 !
 ! This routine allocates `obj` with `newsize` entries if it is not
-! allocated. If it is allocated with fewer than `newsize` entries, it is
-! deallocated and allocated again. Otherwise it is left unchanged.
+! allocated. If it has fewer than `newsize` entries, it grows to
+! `newsize` entries. The old pointers are kept and the new ones are null.
+! Otherwise it is left unchanged.
+!
+! The routine never changes the matrix fields of the pointers.
+!
+! Changes:
+!   - 2026-12-20: Keep the pointers when `obj` grows. Before, the
+!     routine deallocated their matrix fields (easifem/classes#1523).
 !
 ! Examples
 !
@@ -761,10 +775,9 @@ END INTERFACE
 ! It reads each component that exists in the group and skips the others.
 ! [[obj_Import]] calls it when `<field group>/pmat` is present.
 !
-! @note
-! The arguments `fedof`, `fedofs`, `timefedof` and `timefedofs` are not
-! used by this routine.
-! @endnote
+! Changes:
+!   - 2026-12-20: Remove the arguments `fedof`, `fedofs`, `timefedof` and
+!     `timefedofs`, which were not used (easifem/classes#1525).
 !
 ! Examples
 !
@@ -774,22 +787,13 @@ END INTERFACE
 ! See also: [[obj_ExportPmat]], [[obj_Import]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_ImportPmat( &
-    obj, hdf5, group, fedof, fedofs, timefedof, timefedofs)
+  MODULE SUBROUTINE obj_ImportPmat(obj, hdf5, group)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
     !! HDF5 file open in read mode
     CHARACTER(*), INTENT(IN) :: group
     !! group of the preconditioner in the HDF5 file
-    CLASS(FEDOF_), TARGET, OPTIONAL, INTENT(IN) :: fedof
-    !! FEDOF of a square matrix field
-    TYPE(FEDOFPointer_), OPTIONAL, INTENT(IN) :: fedofs(:)
-    !! FEDOFs of a rectangle matrix field
-    CLASS(TimeFEDOF_), TARGET, OPTIONAL, INTENT(IN) :: timefedof
-    !! time FEDOF
-    TYPE(TimeFEDOFPointer_), OPTIONAL, INTENT(IN) :: timefedofs(:)
-    !! time FEDOFs
   END SUBROUTINE obj_ImportPmat
 END INTERFACE
 
@@ -808,6 +812,9 @@ END INTERFACE
 !  example `group/StringR0/name`.
 !- `group/isPmatInitiated`, `group/isRectangle` and `group/matrixProp`
 !  are written next.
+!- The names and components of the physical variables are written to
+!  `group`. For a rectangle matrix, those of the rows are written to
+!  `group/ivar` and those of the columns to `group/jvar`.
 !- The CSR matrix is written to `group/mat`.
 !- If the Dirichlet submatrix is initiated, the Dirichlet DOFs are
 !  written to `group/IntR1/dbcPtrs`, and the values of `submat` to
@@ -819,6 +826,9 @@ END INTERFACE
 !     matrix is written with `group/mat`.
 !   - 2026-12-05: Write the Dirichlet DOFs and the values of `submat`
 !     (easifem/classes#708).
+!   - 2026-12-20: Write the physical variables of the columns of a
+!     rectangle matrix. Check `obj` and the file in debug mode
+!     (easifem/classes#1524).
 !
 ! Examples
 !
@@ -1266,10 +1276,21 @@ END INTERFACE
 !
 ! The factors `L` and `U` are the incomplete LU preconditioner `pmat`.
 ! They are stored in the Modified Sparse Row format, see
-! [[MatrixFieldPrecondition_]]. The preconditioner must be set first.
+! [[MatrixFieldPrecondition_]]. Call [[obj_SetPrecondition]] first.
+!
+! ILUTP and ILUDP permute the columns, so `A P` is close to `LU`. Then
+! the routine solves `(L U P^T) sol = rhs`, or its transpose. The
+! entries of `sol` and `rhs` are always in the order of the matrix, so
+! the caller does not call [[obj_ReversePermutation]].
 !
 ! The caller allocates `sol`. Its size must equal the size of `rhs` and
 ! the number of rows of the matrix.
+!
+! Changes:
+!   - 2026-12-20: Check in debug mode that the preconditioner is set
+!     (easifem/classes#1521).
+!   - 2026-12-20: Apply the column permutation of ILUTP and ILUDP
+!     (easifem/classes#713).
 !
 ! @note
 ! This routine works only with the `NATIVE_SERIAL` engine.
@@ -1278,8 +1299,13 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/ILUSOLVE_test_1.F90)
+!   uses factors written by hand
+! - [test 2](|classes|MatrixField/examples/SetPrecondition_test_1.F90)
+!   uses factors without a column permutation
+! - [test 3](|classes|MatrixField/examples/SetPrecondition_test_2.F90)
+!   uses factors with a column permutation
 !
-! See also: [[obj_ILUSOLVE2]]
+! See also: [[obj_ILUSOLVE2]], [[obj_SetPrecondition]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ILUSOLVE1(obj, sol, rhs, isTranspose)
@@ -1315,8 +1341,9 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MatrixField/examples/ILUSOLVE_test_1.F90)
+! - [test 2](|classes|MatrixField/examples/SetPrecondition_test_1.F90)
 !
-! See also: [[obj_ILUSOLVE1]]
+! See also: [[obj_ILUSOLVE1]], [[obj_SetPrecondition]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ILUSOLVE2(obj, sol, rhs, isTranspose)
@@ -1332,22 +1359,118 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                       SetPrecondition@PreconditionMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-20
+! summary: Build the incomplete LU preconditioner of the matrix
+!
+! This routine computes the incomplete factors `L` and `U` of the matrix
+! and stores them in `pmat`. Then `ILUSOLVE` can use them.
+!
+! `name` selects the method. It is a code of `TypePrecondOpt`:
+!
+!- `ilut`: drops entries by size and by number per row (`lfil`,
+!  `droptol`).
+!- `ilutp`: like `ilut`, with column pivoting (`lfil`, `droptol`,
+!  `permtol`, `mbloc`).
+!- `ilud`: drops entries by size (`alpha`, `droptol`).
+!- `iludp`: like `ilud`, with column pivoting (`alpha`, `droptol`,
+!  `permtol`, `mbloc`).
+!- `iluk`: keeps entries up to the fill level `lfil`.
+!
+! The text after each code names the options that it uses. The other
+! options are stored but have no effect. The default values are those of
+! [[LinSolverOpt_]].
+!
+! The matrix itself does not change. Call the routine again after a
+! change of the matrix: it replaces the old factors.
+!
+! @note
+! The matrix must be square and the engine must be `NATIVE_SERIAL`.
+! The base library stops the program when a row of the matrix is zero.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/SetPrecondition_test_1.F90)
+!   builds ILUT, ILUD and ILUK
+! - [test 2](|classes|MatrixField/examples/SetPrecondition_test_2.F90)
+!   builds ILUTP and ILUDP
+!
+! See also: [[obj_ILUSOLVE1]], [[obj_GetPrecondition]],
+! [[MatrixFieldPrecondition_]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetPrecondition(obj, name, lfil, droptol, permtol, &
+                                        mbloc, alpha)
+    CLASS(MatrixField_), INTENT(INOUT) :: obj
+    !! matrix field, its values must be set
+    INTEGER(I4B), INTENT(IN) :: name
+    !! method, one of TypePrecondOpt%ilut, ilutp, ilud, iludp, iluk
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: lfil
+    !! ILUT, ILUTP: largest number of entries kept in each row of L and
+    !! of U; ILUK: fill level; default 5
+    REAL(DFP), OPTIONAL, INTENT(IN) :: droptol
+    !! drop tolerance; default 0.005
+    REAL(DFP), OPTIONAL, INTENT(IN) :: permtol
+    !! columns i and j are swapped when |a(i, j)| permtol > |a(i, i)|,
+    !! 0 means never; default 0.1
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: mbloc
+    !! columns are swapped only inside diagonal blocks of this size;
+    !! default 10
+    REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
+    !! share of the dropped entries that is added to the diagonal, from
+    !! 0 to 1; default 1
+  END SUBROUTINE obj_SetPrecondition
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                       GetPrecondition@PreconditionMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-18
-! summary: Get the preconditioning matrix
+! summary: Get the factors L and U in one matrix field
 !
-! This routine is under development and raises a "[WIP ERROR]" in debug
-! mode.
+! This routine writes the factors of the incomplete LU preconditioner
+! into `pmat`. The matrix of `pmat` is `L + U` without the unit diagonal
+! of `L`:
+!
+!- the entries below the diagonal are those of `L`,
+!- the diagonal and the entries above it are those of `U`.
+!
+! `pmat` is initiated from `obj`, so its old content is lost. It has the
+! FEDOF of `obj`, but its own sparsity pattern. It has no
+! preconditioner and no Dirichlet data.
+!
+! @note
+! ILUTP and ILUDP permute the columns. Then `LU` is close to `A P`, and
+! column `j` of the factors is column `IPERM(j)` of the matrix.
+! @endnote
+!
+! @note
+! `pmat` must be a [[MatrixField_]]. The preconditioner must be set
+! first, see [[obj_SetPrecondition]].
+! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine works. Before, it only raised an error
+!     (easifem/classes#713).
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/GetPrecondition_test_1.F90)
+!
+! See also: [[obj_SetPrecondition]], [[obj_ReversePermutation]]
 
 INTERFACE
   MODULE SUBROUTINE obj_GetPrecondition(obj, pmat)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
-    !! matrix field
+    !! matrix field with the LU preconditioner
     CLASS(AbstractMatrixField_), INTENT(INOUT) :: pmat
-    !! preconditioning matrix
+    !! L + U, of type MatrixField_
   END SUBROUTINE obj_GetPrecondition
 END INTERFACE
 
@@ -1357,24 +1480,40 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-20
-! summary: Undo the permutation of the preconditioner
+! summary: Undo the column permutation of the preconditioner
 !
-! Incomplete LU preconditioners can permute rows or columns to improve
-! the sparsity of the factors. After a column permutation, the caller
-! must permute the solution back. After a row permutation, the caller
-! must permute the rhs back.
+! ILUTP and ILUDP permute the columns of the matrix: `A P` is close to
+! `LU`. If `rhs` solves `(LU) rhs = b`, then `sol = P rhs` solves
+! `A sol = b`. This routine computes `sol = P rhs`, that is,
+! `sol(IPERM(j)) = rhs(j)`.
 !
-! This routine is under development and raises a "[WIP ERROR]" in debug
-! mode.
+! Without a permutation, it copies `rhs` into `sol`. `rhs` does not
+! change. `sol` and `rhs` must be different fields.
+!
+! @note
+! `ILUSOLVE` already undoes the permutation. Use this routine only when
+! you solve with the factors yourself, for example with those of
+! [[obj_GetPrecondition]].
+! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine works. Before, it only raised an error
+!     (easifem/classes#713).
+!
+! Examples
+!
+! - [test 1](|classes|MatrixField/examples/GetPrecondition_test_1.F90)
+!
+! See also: [[obj_SetPrecondition]], [[obj_ILUSOLVE2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ReversePermutation(obj, rhs, sol)
     CLASS(MatrixField_), INTENT(INOUT) :: obj
     !! matrix field with the preconditioner
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: rhs
-    !! right hand side node field
+    !! node field in the order of the factors
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: sol
-    !! solution node field
+    !! node field in the order of the matrix
   END SUBROUTINE obj_ReversePermutation
 END INTERFACE
 
@@ -1454,7 +1593,18 @@ END INTERFACE
 ! Schur complement. The complement is built from `obj` and `B`.
 ! It uses the Lanczos method of ARPACK.
 !
+! Formula:
+!   $$ S = B^{T} A^{-1} B $$
+!   where A is `obj`.
+!
 ! `B` must be a [[MatrixField_]].
+!
+! @warning
+! Factor `obj%mat` before the call. The routine solves with the stored
+! SuperLU factors of `obj%mat` and does not compute them. To compute
+! them, call `LinSolve` of `CSRMatrix_Method` with `A=obj%mat` and
+! `isFactored=.FALSE.`, see the example.
+! @endwarning
 !
 ! Returns:
 !   ans : REAL(DFP)(nev) - largest eigenvalues
@@ -1603,6 +1753,10 @@ END INTERFACE
 ! their values directly, and LIS node fields do not give this access.
 ! For LIS node fields use [[MatrixFieldLis_]].
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: Check in debug mode that `submat` is initiated and that
+!     the matrix is square (easifem/classes#1526).
 !
 ! Examples
 !
@@ -3301,7 +3455,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get rows of a node for several time components
+! summary: Get the sum of the rows of a node for several time components
 !
 ! This routine gets several rows of the physical variable `ivar`.
 ! The rows belong to node `globalNode`,
@@ -3356,7 +3510,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get rows of a node for several space components
+! summary: Get the sum of the rows of a node for several space components
 !
 ! This routine gets several rows of the physical variable `ivar`.
 ! The rows belong to node `globalNode`,
@@ -3411,7 +3565,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get rows of several nodes and time components
+! summary: Get the sum of the rows of several nodes and time components
 !
 ! This routine gets several rows of the physical variable `ivar`.
 ! The rows belong to each node in `globalNode(:)`,
@@ -3466,7 +3620,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get rows of several nodes and space components
+! summary: Get the sum of the rows of several nodes and space components
 !
 ! This routine gets several rows of the physical variable `ivar`.
 ! The rows belong to each node in `globalNode(:)`,
@@ -3670,7 +3824,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get columns of a node for several time components
+! summary: Get the sum of the columns of a node for several time components
 !
 ! This routine gets several columns of the physical variable `ivar`.
 ! The columns belong to node `globalNode`,
@@ -3725,7 +3879,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get columns of a node for several space components
+! summary: Get the sum of the columns of a node for several space components
 !
 ! This routine gets several columns of the physical variable `ivar`.
 ! The columns belong to node `globalNode`,
@@ -3780,7 +3934,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get columns of several nodes and time components
+! summary: Get the sum of the columns of several nodes and time components
 !
 ! This routine gets several columns of the physical variable `ivar`.
 ! The columns belong to each node in `globalNode(:)`,
@@ -3835,7 +3989,7 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2021-07-24
-! summary: Get columns of several nodes and space components
+! summary: Get the sum of the columns of several nodes and space components
 !
 ! This routine gets several columns of the physical variable `ivar`.
 ! The columns belong to each node in `globalNode(:)`,

@@ -19,16 +19,7 @@
 ! summary: This module defines a data type for mesh selection
 
 SUBMODULE(MeshSelection_Class) HDFMethods
-USE BoundingBox_Method, ONLY: bb_Display => Display
-USE BoundingBox_Method, ONLY: bb_GetValue => GetValue
-USE Display_Method, ONLY: BlankLines
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: EqualLine
-USE Display_Method, ONLY: ToString
-USE GlobalData, ONLY: CHAR_LF
-USE GlobalData, ONLY: stdout
 USE IntVector_Method, ONLY: ASSIGNMENT(=)
-USE IntVector_Method, ONLY: intvector_Display => Display
 USE IntVector_Method, ONLY: IsAllocated
 IMPLICIT NONE
 

@@ -18,7 +18,7 @@
 MODULE FacetData_Class
 USE Display_Method, ONLY: Display
 USE ElemData_Class, ONLY: BOUNDARY_ELEMENT, DOMAIN_BOUNDARY_ELEMENT, &
-                          GHOST_ELEMENT, INTERNAL_ELEMENT
+                          INTERNAL_ELEMENT
 USE GlobalData, ONLY: I4B, LGT
 IMPLICIT NONE
 PRIVATE
@@ -237,16 +237,18 @@ END SUBROUTINE FacetData_Display
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-04-14
-! summary: Displays the data of a facet when the filter is valid
+! summary: Displays the data of a facet of one element type
 !
-! Calls [[FacetData_Display]] when `filter` is `INTERNAL_ELEMENT`,
-! `BOUNDARY_ELEMENT` or `DOMAIN_BOUNDARY_ELEMENT`.
-! For any other `filter`, it prints nothing.
+! Calls [[FacetData_Display]] when the element type of `obj` is `filter`.
+! Otherwise it prints nothing.
 !
-! @note
-! The routine does not compare `filter` with the element type of `obj`.
-! Use [[FacetData_Iselement]] for that check.
-! @endnote
+! Changes:
+!   - 2026-12-20: The routine compares `filter` with the element type of
+!     `obj`. Before, it printed every facet.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/FacetData_SetParam_test_1.F90)
 !
 ! See also: [[FacetData_Display]], [[FacetData_Iselement]]
 
@@ -261,14 +263,10 @@ SUBROUTINE FacetData_Display_Filter(obj, filter, msg, unitno)
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
   !! unit number of the output; default is the standard output
 
-  SELECT CASE (filter)
-  CASE (INTERNAL_ELEMENT)
-    CALL FacetData_Display(obj, msg, unitno)
-  CASE (BOUNDARY_ELEMENT)
-    CALL FacetData_Display(obj, msg, unitno)
-  CASE (DOMAIN_BOUNDARY_ELEMENT)
-    CALL FacetData_Display(obj, msg, unitno)
-  END SELECT
+  LOGICAL(LGT) :: isok
+
+  isok = FacetData_Iselement(obj, filter)
+  IF (isok) CALL FacetData_Display(obj, msg, unitno)
 
 END SUBROUTINE FacetData_Display_Filter
 

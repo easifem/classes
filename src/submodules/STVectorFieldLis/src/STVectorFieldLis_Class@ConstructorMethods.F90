@@ -48,6 +48,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+IF (obj%IsInitiated()) THEN
+  CALL obj%DEALLOCATE()
+END IF
+
 CALL obj%STVectorField_%Initiate1(obj2=obj2, copyFull=copyFull, &
                                 copyStructure=copyStructure, &
                                 usePointer=usePointer)
@@ -118,6 +122,10 @@ INTEGER(I4B) :: ierr
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
+
+IF (obj%IsInitiated()) THEN
+  CALL obj%DEALLOCATE()
+END IF
 
 CALL obj%STVectorField_%Initiate( &
   name=name, engine=engine, fedof=fedof, geofedof=geofedof, &

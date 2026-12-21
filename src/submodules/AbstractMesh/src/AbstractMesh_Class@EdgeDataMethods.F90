@@ -18,10 +18,6 @@
 SUBMODULE(AbstractMesh_Class) EdgeDataMethods
 USE BaseType, ONLY: TypeRefelemOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE EdgeDataBinaryTree_Class, ONLY: EdgeDataBinaryTree_
-USE EdgeData_Class, ONLY: EdgeDataInitiate => Initiate
-USE EdgeData_Class, ONLY: EdgeData_
-USE EdgeData_Class, ONLY: EdgeData_Pointer
 USE GlobalData, ONLY: INT8
 USE ReallocateUtility, ONLY: Reallocate
 USE ReferenceElement_Method, ONLY: RefElemGetGeoParam
@@ -36,8 +32,15 @@ CHARACTER(*), PARAMETER :: modName = "AbstractMesh_Class@EdgeDataMethods.F90"
 CONTAINS
 
 !----------------------------------------------------------------------------
-!
+!                                                  InitiateEdgeConnectivity
 !----------------------------------------------------------------------------
+
+! The edges are found with buckets keyed by the smaller global node of the
+! edge, as in InitiateFaceConnectivity2D: head(a) is the last edge whose
+! smaller node is a, nextEdge links the edges of the same bucket, and
+! edgeNode2 is the larger node.
+!
+! The id of an edge is the order in which it is found first.
 
 MODULE PROCEDURE obj_InitiateEdgeConnectivity
 #ifdef DEBUG_VER
@@ -47,11 +50,10 @@ MODULE PROCEDURE obj_InitiateEdgeConnectivity
   INTEGER(I4B) :: tElements, iel, elemType, tEdges, &
     localEdges(MaxOrder_Line + 1, TypeRefelemOpt%maxEdges), &
     edge(2), sorted_edge(2), &
-    tNodes, tsize1, tsize2, iedge
+    tNodes, iedge, edgeId, totalEdges
+  INTEGER(I4B), ALLOCATABLE :: head(:), nextEdge(:), edgeNode2(:)
+  !! buckets of edges, see the comment above
   LOGICAL(LGT) :: isok
-  TYPE(EdgeDataBinaryTree_) :: edgeTree
-  TYPE(EdgeData_) :: edgeValue
-  TYPE(EdgeData_), POINTER :: edgePtr
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -76,7 +78,11 @@ MODULE PROCEDURE obj_InitiateEdgeConnectivity
 
   tElements = obj%GetTotalElements()
 
-  CALL edgeTree%Initiate()
+  ! every edge of every element is a new edge in the worst case
+  CALL Reallocate(head, obj%maxNptrs)
+  CALL Reallocate(nextEdge, tElements * TypeRefelemOpt%maxEdges)
+  CALL Reallocate(edgeNode2, tElements * TypeRefelemOpt%maxEdges)
+  totalEdges = 0
 
   obj%isEdgeConnectivityInitiated = math%yes
 
@@ -96,35 +102,38 @@ MODULE PROCEDURE obj_InitiateEdgeConnectivity
       edge = obj%elementData(iel)%ptr%globalNodes(localEdges(1:2, iedge))
       sorted_edge = SORT(edge)
 
-      edgePtr => EdgeData_Pointer(sorted_edge)
-
-      tsize1 = edgeTree%SIZE()
-      CALL edgeTree%Insert(edgePtr)
-      tsize2 = edgeTree%SIZE()
-
-      obj%tEdges = tsize2
-
       IF (edge(1) .GT. edge(2)) THEN
         obj%elementData(iel)%ptr%edgeOrient(iedge) = -1_INT8
       ELSE
         obj%elementData(iel)%ptr%edgeOrient(iedge) = 1_INT8
       END IF
 
-      IF (tsize1 .NE. tsize2) THEN
-        obj%elementData(iel)%ptr%globalEdges(iedge) = tsize2
-        edgePtr%id = tsize2
-      ELSE
-        CALL EdgeDataInitiate(edgeValue, sorted_edge)
-        edgePtr => edgeTree%GetValuePointer(edgeValue)
-        obj%elementData(iel)%ptr%globalEdges(iedge) = edgePtr%id
+      ! search the bucket of the smaller node
+      edgeId = head(sorted_edge(1))
+      bucketloop: DO
+        IF (edgeId .EQ. 0) EXIT bucketloop
+        IF (edgeNode2(edgeId) .EQ. sorted_edge(2)) EXIT bucketloop
+        edgeId = nextEdge(edgeId)
+      END DO bucketloop
+
+      ! new edge
+      IF (edgeId .EQ. 0) THEN
+        totalEdges = totalEdges + 1
+        edgeId = totalEdges
+        edgeNode2(edgeId) = sorted_edge(2)
+        nextEdge(edgeId) = head(sorted_edge(1))
+        head(sorted_edge(1)) = edgeId
       END IF
+
+      obj%elementData(iel)%ptr%globalEdges(iedge) = edgeId
 
     END DO
 
   END DO
 
-  CALL edgeTree%DEALLOCATE()
-  NULLIFY(edgePtr)
+  obj%tEdges = totalEdges
+
+  DEALLOCATE (head, nextEdge, edgeNode2)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

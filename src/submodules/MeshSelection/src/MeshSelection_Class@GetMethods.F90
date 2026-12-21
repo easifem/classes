@@ -19,7 +19,6 @@
 ! summary: This module defines a data type for mesh selection
 
 SUBMODULE(MeshSelection_Class) GetMethods
-USE IntVector_Method, ONLY: ASSIGNMENT(=)
 USE IntVector_Method, ONLY: IsAllocated
 USE IntVector_Method, ONLY: IntVectorGet_ => Get_
 USE IntVector_Method, ONLY: IntVectorGet => Get

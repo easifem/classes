@@ -143,6 +143,7 @@ CONTAINS
   !! Get global element shape data for time element
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetGlobalTimeFacetElemShapeData => obj_GetGlobalTimeFacetElemShapeData
+  !! Get global element shape data for facet time element
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetLocalShapeIntegral_ => obj_GetLocalShapeIntegral_
   !! Integral of the shape functions from -1 to points of the reference
@@ -151,7 +152,6 @@ CONTAINS
     GetGlobalShapeIntegral_ => obj_GetGlobalShapeIntegral_
   !! Integral of the shape functions from the first vertex to points of
   !! the physical element
-  !! Get global element shape data for facet time element
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetParam => obj_GetParam
   !! Sets the parameters of finite element
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetBaseInterpolation => &
@@ -1327,7 +1327,7 @@ END INTERFACE
 !
 ! The routine works for every child class, because it only calls
 ! [[obj_GetQuadraturePoints]] and [[obj_GetLocalElemShapeData]]. It does
-! not allocate `ans`.
+! not allocate `ans` and uses no allocatable work array.
 !
 ! In a debug build it checks that the element is initiated, that `xi`
 ! is in `[-1, 1]` and that `ans` is large enough.
@@ -1368,17 +1368,23 @@ END INTERFACE
 !
 ! `ans(j, i) = INT_{xij(1, 1)}^{x(i)} N_j(s) ds`
 !
-! It maps `x` to the reference element, calls
-! [[obj_GetLocalShapeIntegral_]] and multiplies by the Jacobian
+! It maps each point to the reference element, integrates there as
+! [[obj_GetLocalShapeIntegral_]] does, and multiplies by the Jacobian
 ! `(xij(1, 2) - xij(1, 1)) / 2`.
+!
+! If `isMapped` is true, `x` already holds the points mapped to the
+! reference element `[-1, 1]`, and `xij` only gives the Jacobian. The
+! default is false: `x` holds points of the physical element. In both
+! cases the routine does not allocate `ans` and uses no allocatable
+! work array.
 !
 ! The routine also serves a time element: `x` are times and `xij` holds
 ! the start and the end time, for example the `coord` of the facet shape
 ! data from [[obj_GetGlobalTimeFacetElemShapeData]].
 !
-! In a debug build it checks that the element has a nonzero length.
-! [[obj_GetLocalShapeIntegral_]] checks the rest; the points must lie in
-! the element.
+! In a debug build it checks that the element is initiated and has a
+! nonzero length, that the points lie in the element and that `ans` is
+! large enough.
 !
 ! Examples
 !
@@ -1388,11 +1394,12 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_GetGlobalShapeIntegral_(obj, x, xij, ans, nrow, &
-                                                ncol)
+                                                ncol, isMapped)
     CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
     !! Finite element
     REAL(DFP), INTENT(IN) :: x(:)
-    !! Points of the physical element
+    !! Points of the physical element, or of the reference element if
+    !! `isMapped` is true
     REAL(DFP), INTENT(IN) :: xij(:, :)
     !! Nodal coordinates of the element; the routine uses the vertices
     !! `xij(1, 1)` and `xij(1, 2)`
@@ -1403,6 +1410,8 @@ INTERFACE
     !! Number of shape functions
     INTEGER(I4B), INTENT(OUT) :: ncol
     !! Number of points, `SIZE(x)`
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isMapped
+    !! If true, `x` is already mapped to `[-1, 1]`; default false
   END SUBROUTINE obj_GetGlobalShapeIntegral_
 END INTERFACE
 

@@ -21,7 +21,7 @@ USE BaseType, ONLY: elemopt => TypeElemNameOpt
 USE BaseType, ONLY: TypeMeshOpt
 USE Display_Method, ONLY: Display
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, INT8, LGT
+USE GlobalData, ONLY: I4B, INT8, LGT
 USE IntegerUtility, ONLY: OPERATOR(.IN.)
 USE InterpolationUtility, ONLY: GetTotalInDOF
 USE ReallocateUtility, ONLY: Reallocate
@@ -33,8 +33,8 @@ USE ReferenceElement_Method, ONLY: GetElementIndex
 USE ReferenceElement_Method, ONLY: GetFaceElemType
 USE ReferenceElement_Method, ONLY: RefElemGetGeoParam
 USE ReferenceQuadrangle_Method, ONLY: FaceShapeMetaData_Quadrangle
-USE ReferenceQuadrangle_Method, ONLY: HelpFaceData_Quadrangle
-USE SortUtility, ONLY: QuickSort, Sort
+USE ReferenceTriangle_Method, ONLY: FaceShapeMetaData_Triangle
+USE SortUtility, ONLY: Sort
 IMPLICIT NONE
 
 PRIVATE
@@ -77,6 +77,7 @@ PUBLIC :: Elemdata_meshID
 PUBLIC :: Elemdata_GetTotalMaterial
 PUBLIC :: Elemdata_GetTotalGlobalNodes
 PUBLIC :: Elemdata_GetTotalGlobalVertexNodes
+PUBLIC :: Elemdata_GetTotalGlobalEdges
 PUBLIC :: Elemdata_GetTotalEdgeOrient
 PUBLIC :: Elemdata_GetTotalGlobalFaces
 PUBLIC :: Elemdata_GetTotalFaceOrient
@@ -104,8 +105,6 @@ INTEGER(I4B), PARAMETER, PUBLIC :: INTERNAL_ELEMENT = 1
 INTEGER(I4B), PARAMETER, PUBLIC :: BOUNDARY_ELEMENT = -1
 INTEGER(I4B), PARAMETER, PUBLIC :: DOMAIN_BOUNDARY_ELEMENT = -2
 INTEGER(I4B), PARAMETER, PUBLIC :: GHOST_ELEMENT = -4
-
-! INTEGER(I4B), PARAMETER :: MAX_NUM_OVERLAPPED_CONTINNUM = 4
 
 CHARACTER(*), PARAMETER :: modName = "Elemdata_Class"
 
@@ -315,11 +314,6 @@ SUBROUTINE Elemdata_Display(obj, msg, unitno)
     CALL Display(obj%material, msg="material: ", unitno=unitno)
   END IF
 
-  ! display material if it is allocated
-  IF (ALLOCATED(obj%material)) THEN
-    CALL Display(obj%material, msg="material: ", unitno=unitno)
-  END IF
-
   ! globalNodes
   abool = ALLOCATED(obj%globalNodes)
   CALL Display(abool, "globalNodes ALLOCATED: ", unitno=unitno)
@@ -521,9 +515,6 @@ PURE SUBROUTINE Elemdata_Set(obj, globalElemNum, localElemNum, &
                              boundaryData, globalEdges, &
                              globalFaces, name, topoName, isActive, meshID, &
                              medium, material, materials)
-  ! obj%elementData(ii)%globalElemNum = elemNumber(ii)
-  ! obj%elementData(ii)%localElemNum = ii
-  ! obj%elementData(ii)%globalNodes = connectivity(:, ii)
   TYPE(Elemdata_), INTENT(INOUT) :: obj
   !! element data object
   INTEGER(I4B), OPTIONAL, INTENT(IN) :: globalElemNum
@@ -614,12 +605,11 @@ END FUNCTION Elemdata_Pointer
 ! date: 2026-12-13
 ! summary: Compares the global numbers of two elements
 !
-! Returns `.TRUE.` if `obj%globalElemNum` is greater than
+! Returns `.TRUE.` if `obj%globalElemNum` is less than
 ! `obj2%globalElemNum`.
 !
-! @warning
-! Despite its name, the result is "greater than", not "less than".
-! @endwarning
+! Changes:
+!   - 2026-12-19: The result is "less than". It was "greater than" before.
 !
 ! Examples
 !
@@ -633,8 +623,8 @@ FUNCTION Elemdata_lt(obj, obj2) RESULT(ans)
   TYPE(Elemdata_), INTENT(IN) :: obj2
   !! second element
   LOGICAL(LGT) :: ans
-  !! `.TRUE.` if `obj` has the larger global element number
-  ans = obj%globalElemNum .GT. obj2%globalElemNum
+  !! `.TRUE.` if `obj` has the smaller global element number
+  ans = obj%globalElemNum .LT. obj2%globalElemNum
 END FUNCTION Elemdata_lt
 
 !----------------------------------------------------------------------------
@@ -697,55 +687,98 @@ END SUBROUTINE Elemdata_SetID
 ! summary: Returns the vertex numbers of each face of an element
 !
 ! Fills column `iface` of `globalFaceCon` with the global vertex numbers
-! of local face `iface`, in canonical order.
-! It also fills the same column of `localFaceCon` with the vertex
-! numbers rotated to start at the smallest one.
+! of local face `iface`, in canonical order. Two elements that share a face
+! get the same column for it.
 !
-! @warning
-! This routine is under development.
-! A debug build raises an error.
-! It treats every face as a quadrangle.
-! It always writes `localFaceCon`, although the argument is optional.
-! @endwarning
+! The canonical order depends on the shape of the face:
 !
-! See also: [[Elemdata_GetFace]]
+! 1. Quadrangle: the smallest vertex, its smaller neighbour, the opposite
+!    vertex, its other neighbour.
+! 2. Triangle and line: the vertices in ascending order.
+! 3. Point: the vertex.
+!
+! If present, `localFaceCon` gets the same vertices in the order of the
+! element, rotated to start at the smallest one.
+!
+! The rows after the last vertex of a face are zero. For example, row 4 is
+! zero for a triangle face. Columns after the last face are not changed.
+!
+! The routine returns only the vertices, also for an element of higher
+! order. The faces of a surface element are its sides, and the faces of a
+! line element are its end points.
+!
+! Changes:
+!   - 2026-12-20: The routine works for all face shapes. Before, it was
+!     under development: it treated each face as a quadrangle and needed
+!     `localFaceCon`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetGlobalFaceCon_test_1.F90)
+!
+! See also: [[Elemdata_GetFace]], [[Elemdata_FindFace]]
 
 SUBROUTINE Elemdata_GetGlobalFaceCon(obj, globalFaceCon, localFaceCon)
-  TYPE(Elemdata_), INTENT(INOUT) :: obj
+  TYPE(Elemdata_), INTENT(IN) :: obj
   !! element data
   INTEGER(I4B), INTENT(INOUT) :: globalFaceCon(:, :)
-  !! vertex numbers of the faces, one column per face, 4 rows
+  !! vertex numbers of the faces in canonical order, one column per face.
+  !! 4 rows are enough for all elements
   INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: localFaceCon(:, :)
   !! rotated vertex numbers of the faces, same shape as `globalFaceCon`
 
-  INTEGER(I4B) :: tFaces, &
-                  tNodes, localFaces0(4_I4B, TypeRefelemOpt%maxFaces), &
-                  faceElemType(TypeRefelemOpt%maxFaces), &
-                  tFaceNodes(TypeRefelemOpt%maxFaces), &
-                  iface, face_temp(4), aint
+  INTEGER(I4B), PARAMETER :: faceOpt = 1, order = 1
+  INTEGER(I4B) :: tFaces, localFaces0(4, TypeRefelemOpt%maxFaces), &
+                  faceElemType(TypeRefelemOpt%maxFaces), iface, tsize, &
+                  face0(4), sorted0(4), rotated0(4)
+  LOGICAL(LGT) :: isok
 
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "Elemdata_GetGlobalFaceCon()"
-#endif
+  ! tFaceNodes of RefElemGetGeoParam also counts the nodes of higher order,
+  ! so the number of vertices comes from the shape of the face
+  CALL RefElemGetGeoParam(elemType=obj%name, tFaces=tFaces, &
+                          faceCon=localFaces0, faceOpt=faceOpt, &
+                          faceElemType=faceElemType, order=order)
 
-  CALL RefElemGetGeoParam(elemType=obj%name, &
-                          tFaces=tFaces, tNodes=tNodes, faceCon=localFaces0, &
-                          faceOpt=1_I4B, faceElemType=faceElemType, &
-                          tFaceNodes=tFaceNodes)
-
-#ifdef DEBUG_VER
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[WIP ERROR] :: This routine is under development')
-#endif
+  isok = PRESENT(localFaceCon)
 
   DO iface = 1, tFaces
-    aint = tFaceNodes(iface)
-    face_temp(1:aint) = obj%globalNodes(localFaces0(1:aint, iface))
 
-    CALL FaceShapeMetaData_Quadrangle(face=face_temp(1:aint), &
-                                      sorted_face=globalFaceCon(1:aint, &
-                                                                iface), &
-                                      localFaces=localFaceCon(1:aint, iface))
+    SELECT CASE (ElementTopology(faceElemType(iface)))
+
+    CASE (elemopt%quadrangle)
+      tsize = 4
+      face0(1:4) = obj%globalNodes(localFaces0(1:4, iface))
+      CALL FaceShapeMetaData_Quadrangle(face=face0, sorted_face=sorted0, &
+                                        localFaces=rotated0)
+
+    CASE (elemopt%triangle)
+      tsize = 3
+      face0(1:3) = obj%globalNodes(localFaces0(1:3, iface))
+      CALL FaceShapeMetaData_Triangle(face=face0(1:3), &
+                                      sorted_face=sorted0(1:3), &
+                                      localFaces=rotated0(1:3))
+
+    CASE (elemopt%line)
+      tsize = 2
+      face0(1:2) = obj%globalNodes(localFaces0(1:2, iface))
+      sorted0(1:2) = Sort(face0(1:2))
+      rotated0(1:2) = sorted0(1:2)
+
+    CASE DEFAULT
+      tsize = 1
+      sorted0(1) = obj%globalNodes(localFaces0(1, iface))
+      rotated0(1) = sorted0(1)
+
+    END SELECT
+
+    globalFaceCon(1:tsize, iface) = sorted0(1:tsize)
+    globalFaceCon(tsize + 1:, iface) = 0
+
+    IF (isok) THEN
+      localFaceCon(1:tsize, iface) = rotated0(1:tsize)
+      localFaceCon(tsize + 1:, iface) = 0
+    END IF
+
   END DO
 
 END SUBROUTINE Elemdata_GetGlobalFaceCon
@@ -769,11 +802,15 @@ END SUBROUTINE Elemdata_GetGlobalFaceCon
 ! - `"A"` or `"a"`: vertices, edges, faces and cell, in this order.
 !
 ! The routine reads the first character of `opt` and ignores the rest.
-! Any other character writes nothing, and `tsize` stays undefined.
+! Any other character writes nothing, and `tsize` is 0.
 !
 ! @note
 ! `con` must be large enough. The routine does not check its size.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: `tsize` is 0 for an unknown `opt`. Before, it was
+!     undefined.
 !
 ! Examples
 !
@@ -844,6 +881,9 @@ SUBROUTINE Elemdata_GetConnectivity(obj, con, tsize, opt)
     aint = tsize + 1
     tsize = tsize + 1
     con(aint) = obj%globalElemNum
+
+  CASE DEFAULT
+    tsize = 0
 
   END SELECT
 
@@ -1713,6 +1753,13 @@ END FUNCTION Elemdata_GetTotalGlobalVertexNodes
 ! Returns:
 !   ans : INTEGER(I4B) - size of `obj%globalEdges`
 !
+! Changes:
+!   - 2026-12-20: The function is public.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/ElemData_GetConnectivity_test_1.F90)
+!
 ! See also: [[Elemdata_GetTotalEdgeOrient]]
 
 PURE FUNCTION Elemdata_GetTotalGlobalEdges(obj) RESULT(ans)
@@ -2389,6 +2436,10 @@ END SUBROUTINE Elemdata_GetOrientation
 ! If the face exists, `isFace` is true and `localFaceNumber` holds its
 ! local number.
 !
+! `faceCon` can also have the other nodes of a face of higher order. The
+! vertices must come first. The routine does not compare the other nodes
+! with the face.
+!
 ! If `onlyBoundaryElement` is true and the element is not a boundary
 ! element, the routine returns at once with `isFace` false.
 !
@@ -2397,6 +2448,10 @@ END SUBROUTINE Elemdata_GetOrientation
 ! The routine does not check that they form a face of the element. In
 ! that case `localFaceNumber` stays 0.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine compares only the vertices of a face, so it
+!     works for elements of higher order. Before, it read past its arrays.
 !
 ! Examples
 !
@@ -2409,7 +2464,7 @@ SUBROUTINE Elemdata_FindFace(obj, faceCon, isFace, &
   TYPE(Elemdata_), INTENT(IN) :: obj
   !! element data
   INTEGER(I4B), INTENT(IN) :: faceCon(:)
-  !! global vertex numbers of the face, the routine uses at most four
+  !! global node numbers of the face, vertices first
   LOGICAL(LGT), INTENT(OUT) :: isFace
   !! true if the vertices of `faceCon` belong to the element
   INTEGER(I4B), INTENT(OUT) :: localFaceNumber
@@ -2420,8 +2475,8 @@ SUBROUTINE Elemdata_FindFace(obj, faceCon, isFace, &
   LOGICAL(LGT) :: isok
   INTEGER(I4B), PARAMETER :: faceopt = 1
   INTEGER(I4B) :: tFaces, localFaces0(4, TypeRefelemOpt%maxFaces), &
-                  tFaceNodes(TypeRefelemOpt%maxFaces), iface, &
-                  found(4), want(4), found_size, want_size
+                  faceElemType(TypeRefelemOpt%maxFaces), iface, &
+                  found(4), want(4), tsize
 
   isFace = .FALSE.
   localFaceNumber = 0
@@ -2438,26 +2493,37 @@ SUBROUTINE Elemdata_FindFace(obj, faceCon, isFace, &
   ! get the local face number
   CALL RefElemGetGeoParam(elemType=obj%name, &
                           tFaces=tFaces, faceCon=localFaces0, &
-                          faceOpt=faceopt, tFaceNodes=tFaceNodes)
+                          faceOpt=faceopt, faceElemType=faceElemType, &
+                          order=1_I4B)
 
-  want_size = MIN(SIZE(faceCon), 4)
-  want(1:want_size) = Sort(faceCon(1:want_size))
+  faceloop: DO iface = 1, tFaces
 
-  DO iface = 1, tFaces
-    found_size = tFaceNodes(iface)
-    ! isok = found_size .EQ. want_size
-    ! IF (.NOT. isok) CYCLE
+    ! number of vertices; tFaceNodes of RefElemGetGeoParam also counts the
+    ! other nodes of a face of higher order
+    SELECT CASE (ElementTopology(faceElemType(iface)))
+    CASE (elemopt%quadrangle)
+      tsize = 4
+    CASE (elemopt%triangle)
+      tsize = 3
+    CASE (elemopt%line)
+      tsize = 2
+    CASE DEFAULT
+      tsize = 1
+    END SELECT
 
-    found(1:found_size) = obj%globalNodes(localFaces0(1:found_size, iface))
-    CALL QuickSort(found, 1, found_size)
+    isok = SIZE(faceCon) .LT. tsize
+    IF (isok) CYCLE faceloop
 
-    isok = ALL(found(1:found_size) .EQ. want(1:found_size))
+    want(1:tsize) = Sort(faceCon(1:tsize))
+    found(1:tsize) = Sort(obj%globalNodes(localFaces0(1:tsize, iface)))
+
+    isok = ALL(found(1:tsize) .EQ. want(1:tsize))
     IF (isok) THEN
       localFaceNumber = iface
-      EXIT
+      EXIT faceloop
     END IF
 
-  END DO
+  END DO faceloop
 
 END SUBROUTINE Elemdata_FindFace
 
@@ -2483,11 +2549,15 @@ END SUBROUTINE Elemdata_FindFace
 ! that case `localEdgeNumber` stays 0.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-20: `onlyBoundaryElement` also accepts an element of type
+!     `DOMAIN_BOUNDARY_ELEMENT`. Before, the routine skipped it.
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractMesh/examples/ElemData_FindFace_test_1.F90)
 !
-! See also: [[Elemdata_FindFace]]
+! See also: [[Elemdata_FindFace]], [[Elemdata_IsBoundaryElement]]
 
 SUBROUTINE Elemdata_FindEdge(obj, edgeCon, isEdge, localEdgeNumber, &
                              onlyBoundaryElement)
@@ -2511,7 +2581,7 @@ SUBROUTINE Elemdata_FindEdge(obj, edgeCon, isEdge, localEdgeNumber, &
   localEdgeNumber = 0
 
   IF (onlyBoundaryElement) THEN
-    isok = obj%elementType .EQ. BOUNDARY_ELEMENT
+    isok = Elemdata_IsBoundaryElement(obj=obj)
     IF (.NOT. isok) RETURN
   END IF
 

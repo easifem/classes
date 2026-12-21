@@ -437,15 +437,15 @@ END INTERFACE STVectorFieldDeallocate
 ! Makes sure `obj` has at least `newsize` elements.
 !
 ! 1. If `obj` is not allocated, it allocates `obj` with `newsize`.
-! 2. If `SIZE(obj)` is less than `newsize`, it deallocates `obj` with
-!    `STVectorFieldDeallocate`. Then it allocates `obj` again with
-!    `newsize`.
-! 3. Otherwise it does nothing.
+! 2. If `obj` has fewer than `newsize` entries, it grows to `newsize`
+!    entries. The old pointers are kept and the new ones are null.
+! 3. Otherwise `obj` is not changed.
 !
-! @warning
-! In case 2 the routine deallocates the old pointers and loses the old
-! content.
-! @endwarning
+! The routine never changes the fields of the pointers.
+!
+! Changes:
+!   - 2026-12-20: Keep the pointers when `obj` grows. Before, the
+!     routine deallocated their fields (easifem/classes#1523).
 !
 ! Examples
 !
@@ -515,7 +515,7 @@ END INTERFACE
 !   reads the field `u` from `STVectorField_test.toml`
 !
 ! See also: [[obj_Initiate2]],
-! [[AbstractNodeField_:obj_ReadOptsFromToml]]
+! [[AbstractNodeField_:obj_ReadOptsFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, fedof, geofedof, &
@@ -1388,6 +1388,7 @@ END INTERFACE
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-20: It skips inactive elements.
 !   - 2026-11-15: interpolate element by element. Before, the method
 !     set the mesh nodes (order 1 Lagrange) and nothing else. Debug
 !     checks on the time basis.
@@ -1858,6 +1859,10 @@ END INTERFACE
 ! Applies the Dirichlet boundary conditions stored in `obj%dbc`.
 ! Each condition acts as in [[obj_ApplyDirichletBC1]].
 !
+! Changes:
+!   - 2026-12-20: It does nothing if the field has no Dirichlet boundary
+!     condition.
+!
 ! Examples
 !
 ! - [test 1](|classes|STVectorField/examples/ApplyDirichletBC_test_1.F90)
@@ -1895,6 +1900,9 @@ END INTERFACE
 !
 ! The source function must return `obj%spaceCompo` values. Hence
 ! `obj%spaceCompo` can differ from the dimension of the mesh.
+!
+! Changes:
+!   - 2026-12-20: It skips inactive elements.
 !
 ! Examples
 !
@@ -1947,7 +1955,7 @@ END INTERFACE
 ! [[obj_ApplyBodySource1]]. Here `f_c` is the interpolated source.
 !
 ! Changes:
-!
+!   - 2026-12-20: It skips inactive elements.
 ! - 2026-11-15: implemented (it was a WIP stub); times argument added.
 !
 ! Examples

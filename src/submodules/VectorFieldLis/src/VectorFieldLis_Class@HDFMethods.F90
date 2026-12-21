@@ -91,15 +91,6 @@ IF (obj%IsInitiated()) THEN
   CALL obj%DEALLOCATE()
 END IF
 
-! Destroy the LIS vector of obj, if any
-CALL lis_vector_is_null(obj%lis_ptr, ierr)
-IF (ierr .EQ. LIS_FALSE) THEN
-  CALL lis_vector_destroy(obj%lis_ptr, ierr)
-#ifdef DEBUG_VER
-  CALL CHKERR(ierr)
-#endif
-END IF
-
 ! Read the node field data, spaceCompo and idofs
 CALL obj%VectorField_%IMPORT( &
   hdf5=hdf5, group=group, fedof=fedof, fedofs=fedofs, &

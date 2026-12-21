@@ -79,13 +79,9 @@ geofedofs(1)%ptr => geofedof
 geofedofs(2)%ptr => geofedof
 
 CALL u%Initiate( &
-  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[1, 2], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=tvar, physicalVarNames=["V", "T"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=24, &
-  fedof=fedofs, geofedof=geofedofs)
+  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[1, 2], tPhysicalVarNames=tvar, physicalVarNames=["V", "T"], &
+  tNodes=[6, 6], tSize=24, fedof=fedofs, geofedof=geofedofs)
 
 meshptr => fedof%GetMeshPointer()
 tnodes = meshptr%GetTotalNodes()

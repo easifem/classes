@@ -17,13 +17,15 @@
 !
 
 SUBMODULE(VanGenuchtenMualemModel_Class) Methods
-USE TomlUtility, ONLY: GetValue
+#ifdef DEBUG_VER
+USE Display_Method, ONLY: ToString
+#endif
 USE tomlf, ONLY: toml_get => get_value
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: &
-  modName = "VanGenuchtenMualemModel_Class@Methods.F90"
+CHARACTER(*), PARAMETER :: modName = "VanGenuchtenMualemModel_Class"
 #endif
 
 CONTAINS
@@ -37,6 +39,15 @@ PURE SUBROUTINE SwKrwModel(ng, pg, smin, smax, k, suction, sw, krw)
   REAL(DFP), INTENT(OUT) :: sw, krw
   !! internal variables
   REAL(DFP) :: mg, swe, mg_inv
+
+  ! a suction <= 0 is a fluid pressure >= 0: the soil is saturated,
+  ! swe = 1. The formula is not used: (suction / pg)**ng is NaN for
+  ! suction < 0 and a non-integer ng.
+  IF (suction .LE. math%zero) THEN
+    sw = smax
+    krw = math%one
+    RETURN
+  END IF
 
   mg = math%one - math%one / ng
   mg_inv = math%one / mg
@@ -60,6 +71,19 @@ REAL(DFP) :: areal
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+IF (SIZE(params) .LT. 5) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[ARG ERROR] :: SIZE(params) = '// &
+                    ToString(SIZE(params))//' is smaller than 5, '// &
+                    'the number of parameters of the '// &
+                    'van Genuchten-Mualem model')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
 #endif
 
 IF (isSuction) THEN
@@ -94,6 +118,19 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+IF (SIZE(params) .LT. 5) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[ARG ERROR] :: SIZE(params) = '// &
+                    ToString(SIZE(params))//' is smaller than 5, '// &
+                    'the number of parameters of the '// &
+                    'van Genuchten-Mualem model')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
 tsize = SIZE(suction)
 
 IF (isSuction) THEN
@@ -118,6 +155,18 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetValue2
 
 !----------------------------------------------------------------------------
+!                                                               SetParamNames
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetParamNames
+obj%paramNames(1) = "ng"
+obj%paramNames(2) = "pg"
+obj%paramNames(3) = "smin"
+obj%paramNames(4) = "smax"
+obj%paramNames(5) = "k"
+END PROCEDURE obj_SetParamNames
+
+!----------------------------------------------------------------------------
 !                                                             ImportFromToml
 !----------------------------------------------------------------------------
 
@@ -126,7 +175,7 @@ MODULE PROCEDURE obj_ImportFromToml1
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 #endif
 
-INTEGER(I4B) :: ii, origin, stat
+INTEGER(I4B) :: ii
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -137,11 +186,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL obj%DEALLOCATE()
 obj%name = "VanGenuchtenMualem"
 obj%totalParameters = 5_I4B
-obj%paramNames(1) = "ng"
-obj%paramNames(2) = "pg"
-obj%paramNames(3) = "smin"
-obj%paramNames(4) = "smax"
-obj%paramNames(5) = "k"
+CALL obj%SetParamNames()
 
 DO ii = 1, obj%totalParameters
 
@@ -154,9 +199,7 @@ DO ii = 1, obj%totalParameters
                 key=TRIM(obj%paramNames(ii)), &
                 VALUE=obj%params(ii), &
                 default_value=math%zero, &
-                isFound=isok, &
-                origin=origin, &
-                stat=stat)
+                isFound=isok)
 
 #ifdef DEBUG_VER
   CALL AssertError1(isok, myName, &
@@ -170,31 +213,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_ImportFromToml1
-
-!----------------------------------------------------------------------------
-!                                                             ImportFromToml
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_ImportFromToml2
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_ImportFromToml2
 
 !----------------------------------------------------------------------------
 !                                                              Include error

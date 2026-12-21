@@ -138,20 +138,40 @@ SUBROUTINE ImportConstantValueFromToml(obj, table)
   CHARACTER(*), PARAMETER :: myName = "ImportConstantValueFromToml()"
 #endif
 
-  INTEGER(I4B) :: origin, stat
-  REAL(DFP) :: VALUE
-  REAL(DFP), PARAMETER :: default_constant_value = 0.0_DFP
+  INTEGER(I4B) :: origin, stat, tsize
+  REAL(DFP), ALLOCATABLE :: VALUE(:)
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
 #endif
 
-  CALL GetValue( &
-    table=table, key="value", VALUE=VALUE, origin=origin, stat=stat, &
-    default_value=default_constant_value)
+  isok = table%has_key("value")
+  IF (isok) THEN
+    ! GetValue also reads a single number, then the size is 1
+    CALL GetValue(table=table, key="value", VALUE=VALUE, origin=origin, &
+                  stat=stat, isFound=isok)
+  ELSE
+    VALUE = [math%zero]
+  END IF
 
-  CALL obj%Set(VALUE=VALUE)
+  tsize = 0
+  IF (ALLOCATED(VALUE)) tsize = SIZE(VALUE)
+
+#ifdef DEBUG_VER
+  isok = (tsize .EQ. 1) .OR. (tsize .EQ. obj%spaceCompo)
+  CALL AssertError1(isok, myName, &
+                    "value should be a number or a vector of size spaceCompo")
+#endif
+
+  IF (tsize .EQ. 1) THEN
+    CALL obj%Set(VALUE=VALUE(1))
+  ELSE
+    CALL obj%Set(VALUE=VALUE)
+  END IF
+
+  IF (ALLOCATED(VALUE)) DEALLOCATE (VALUE)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &

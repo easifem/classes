@@ -88,6 +88,7 @@ args = 0.0_DFP
 IF (PRESENT(times)) args(4) = times
 
 DO iel = 1, tElements
+  IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=yes)) CYCLE
 
   CALL obj%fedof%SetFE(globalElement=iel, islocal=yes)
   CALL obj%geofedof%SetFE(globalElement=iel, islocal=yes)
@@ -189,6 +190,7 @@ forceVar = NodalVariable(nrow=spaceCompo(1), ncol=maxNNE, &
 ! In this way, we can use any order of interpolation for the bodySource.
 
 DO iel = 1, tElements
+  IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=yes)) CYCLE
 
   CALL obj%fedof%SetFE(globalElement=iel, islocal=yes)
   CALL obj%geofedof%SetFE(globalElement=iel, islocal=yes)

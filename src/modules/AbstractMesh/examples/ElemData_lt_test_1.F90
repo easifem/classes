@@ -4,8 +4,6 @@
 !
 ! Elemdata_lt(a, b) is the "less than" operator of Elemdata_. It
 ! compares the global element numbers of a and b.
-!
-! Expected to fail: Elemdata_lt returns a > b at present.
 
 PROGRAM main
   USE BaseType, ONLY: math => TypeMathOpt

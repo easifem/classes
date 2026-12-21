@@ -10,7 +10,8 @@
 ! Set(globalNode(:), islocal, VALUE(:), ivar, spaceCompo, timeCompo)
 ! sets one component at several nodes, one value per node; with a
 ! scalar VALUE all of them get the same value.
-! Set(globalNode, VALUE, ivar, spaceCompo, timeCompo) sets one entry.
+! Set(globalNode, islocal, VALUE, ivar, spaceCompo, timeCompo) sets one
+! entry.
 ! Get(VALUE(:), tsize, globalNode(:), islocal, ivar, spaceCompo,
 ! timeCompo) returns one component at several nodes.
 
@@ -46,13 +47,9 @@ fedofs(1)%ptr => fedof
 geofedofs(1)%ptr => geofedof
 
 CALL u%Initiate( &
-  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[1, 1], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=18, &
-  fedof=fedofs, geofedof=geofedofs)
+  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[1, 1], tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
+  tNodes=[6, 6], tSize=18, fedof=fedofs, geofedof=geofedofs)
 
 u = 0.0_DFP
 want = 0.0_DFP
@@ -83,8 +80,8 @@ CALL u%Get(VALUE=vec, tsize=tsize, globalNode=[4, 5, 6], &
 CALL OK(ALL(ABS(vec - 4.0_DFP) .LT. tol), "Get6: P at nodes 4, 5, 6")
 
 ! one entry (obj_Set14): V_x of node 6
-CALL u%Set(globalNode=6, VALUE=5.0_DFP, ivar=1, spaceCompo=1, &
-           timeCompo=1)
+CALL u%Set(globalNode=6, islocal=math%yes, VALUE=5.0_DFP, ivar=1, &
+           spaceCompo=1, timeCompo=1)
 want(6) = 5.0_DFP
 CALL u%Get(VALUE=raw, tsize=tsize)
 CALL OK(ALL(ABS(raw - want) .LT. tol), "Set14: V_x of node 6")

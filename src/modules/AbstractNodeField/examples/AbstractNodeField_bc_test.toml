@@ -13,6 +13,9 @@
 #   pointNeumannBC : load1 (point 1), load3 (point 3)
 # External Dirichlet BC (extDBC, not part of u):
 #   bottomRight: lines 1 and 2 (nodes 1, 5, 2, 3)
+# Boundary conditions that a test adds to u later (more):
+#   dirichletBC: bottomRight, the same as extDBC, and right (line 2).
+#   Their number must be the number of Dirichlet BCs of u.
 
 [domain]
 filename = "./meshdata/square_3x2.h5"
@@ -115,3 +118,24 @@ value = 7.0
 isSelectionByMeshID = true
 [extDBC.boundary.meshID]
 line = [1, 2]
+
+[more]
+[[more.dirichletBC]]
+name = "bottomRight"
+idof = 1
+nodalValueType = "Constant"
+value = 7.0
+[more.dirichletBC.boundary]
+isSelectionByMeshID = true
+[more.dirichletBC.boundary.meshID]
+line = [1, 2]
+
+[[more.dirichletBC]]
+name = "right"
+idof = 1
+nodalValueType = "Constant"
+value = 8.0
+[more.dirichletBC.boundary]
+isSelectionByMeshID = true
+[more.dirichletBC.boundary.meshID]
+line = [2]

@@ -402,15 +402,15 @@ END INTERFACE ScalarFieldDeallocate
 ! Makes sure that `obj` has at least `newsize` entries.
 !
 ! - If `obj` is not allocated, it allocates `obj` with size `newsize`.
-! - If `SIZE(obj)` is less than `newsize`, it calls
-!   `ScalarFieldDeallocate`. Then it allocates `obj` with size
-!   `newsize`.
+! - If `SIZE(obj)` is less than `newsize`, `obj` grows to `newsize`
+!   entries. The old pointers are kept and the new ones are null.
 ! - Otherwise it does not change `obj`.
 !
-! @warning
-! When `obj` is too small, `ScalarFieldDeallocate` also deallocates
-! the fields it points to.
-! @endwarning
+! The routine never changes the fields of the pointers.
+!
+! Changes:
+!   - 2026-12-20: Keep the pointers when `obj` grows. Before, the
+!     routine deallocated their fields (easifem/classes#1523).
 !
 ! Examples
 !
@@ -793,10 +793,15 @@ END INTERFACE
 ! `func` is a scalar user function with four arguments `(x, y, z, t)`.
 ! `times` gives `t`. The default of `times` is 0.
 !
+! Changes:
+!   - 2026-12-20: It skips inactive elements.
+!
 ! Examples
 !
 ! - [test 1](|classes|ScalarField/examples/SetByFunction_test_1.F90)
 ! - [test 2](|classes|ScalarField/examples/SetByFunction_test_2.F90)
+! - [test 2](|classes|ScalarField/examples/ApplyBodySource_test_2.F90)
+!   with an inactive element
 !
 ! See also: [[obj_SetLagrangeDOF]]
 
@@ -1055,6 +1060,9 @@ END INTERFACE
 ! space values. Each element has room for the largest number of
 ! interpolation points over all elements.
 !
+! Changes:
+!   - 2026-12-20: It skips inactive elements.
+!
 ! Examples
 !
 ! - [test 1](|classes|ScalarField/examples/GetMeshField_test_1.F90)
@@ -1237,6 +1245,15 @@ END INTERFACE
 ! `obj%dbc`. [[obj_ImportFromToml1]] reads them from the toml table.
 ! See [[obj_ApplyDirichletBC2]].
 !
+! Changes:
+!   - 2026-12-20: It does nothing if the field has no Dirichlet boundary
+!     condition.
+!
+! Examples
+!
+! - [test 2](|classes|ScalarField/examples/ApplyDirichletBC_test_2.F90)
+!   a field without boundary conditions
+!
 ! See also: [[obj_ApplyDirichletBC1]] (contains an example)
 
 INTERFACE
@@ -1310,6 +1327,15 @@ END INTERFACE
 ! Sets the entries at the nodes of the Dirichlet boundary conditions
 ! of the field, `obj%dbc`, to zero. See [[obj_ApplyZeroDirichletBC2]].
 !
+! Changes:
+!   - 2026-12-20: It does nothing if the field has no Dirichlet boundary
+!     condition.
+!
+! Examples
+!
+! - [test 2](|classes|ScalarField/examples/ApplyDirichletBC_test_2.F90)
+!   a field without boundary conditions
+!
 ! See also: [[obj_ApplyZeroDirichletBC1]] (contains an example)
 
 INTERFACE
@@ -1334,9 +1360,15 @@ END INTERFACE
 ! its nodes. Here `value` is the value of the condition at time
 ! `times`. It skips pointers that are not associated.
 !
+! Changes:
+!   - 2026-12-20: It does nothing if the field has no point Neumann
+!     boundary condition.
+!
 ! Examples
 !
 ! - [test 1](|classes|ScalarField/examples/ApplyPointNeumannBC_test_1.F90)
+! - [test 2](|classes|ScalarField/examples/ApplyDirichletBC_test_2.F90)
+!   a field without boundary conditions
 !
 ! See also: [[obj_ApplySurfaceNeumannBC1]]
 
@@ -1469,12 +1501,17 @@ END INTERFACE
 ! 2D, the unused coordinates are 0. `times` gives `t`. The default of
 ! `times` is 0.
 !
+! Changes:
+!   - 2026-12-20: It skips inactive elements.
+!
 ! Formula:
 !   $$ u_I = u_I + s \int_{\Omega} N_I f(x, y, z, t) \, d\Omega $$
 !
 ! Examples
 !
 ! - [test 1](|classes|ScalarField/examples/ApplyBodySource_test_1.F90)
+! - [test 2](|classes|ScalarField/examples/ApplyBodySource_test_2.F90)
+!   with an inactive element
 !
 ! See also: [[obj_ApplyBodySource2]]
 
@@ -1506,6 +1543,9 @@ END INTERFACE
 ! @note
 ! `bodySource` must use the same FEDOF as `obj`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: It skips inactive elements.
 !
 ! Formula:
 !   $$ u_I = u_I + s \int_{\Omega} N_I f_h \, d\Omega $$
@@ -1547,7 +1587,7 @@ END INTERFACE
 ! table from a file or by its name. Then they call this method.
 !
 ! See also: [[obj_Initiate2]] (its example uses `ImportFromToml`),
-! [[AbstractNodeField_:obj_ReadOptsFromToml]]
+! [[AbstractNodeField_:obj_ReadOptsFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, fedof, geofedof, &

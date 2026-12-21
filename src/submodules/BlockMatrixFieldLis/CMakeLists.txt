@@ -21,4 +21,5 @@ target_sources(
   PRIVATE ${src_path}/BlockMatrixFieldLis_Class@ConstructorMethods.F90
           ${src_path}/BlockMatrixFieldLis_Class@IOMethods.F90
           ${src_path}/BlockMatrixFieldLis_Class@HDFMethods.F90
-          ${src_path}/BlockMatrixFieldLis_Class@MatVecMethods.F90)
+          ${src_path}/BlockMatrixFieldLis_Class@MatVecMethods.F90
+          ${src_path}/BlockMatrixFieldLis_Class@DBCMethods.F90)

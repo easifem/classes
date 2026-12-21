@@ -28,17 +28,19 @@
 ! object.
 
 MODULE PorousMaterial_Class
-USE GlobalData, ONLY: I4B, LGT, DFP
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
+USE AbstractCapillaryModel_Class, ONLY: AbstractCapillaryModel_
+USE AbstractDomain_Class, ONLY: AbstractDomain_
 USE AbstractMaterial_Class, ONLY: AbstractMaterial_
 USE AbstractSolidMechanicsModel_Class, ONLY: AbstractSolidMechanicsModel_
-USE MeshSelection_Class, ONLY: MeshSelectionPointer_, MeshSelection_
-USE AbstractDomain_Class, ONLY: AbstractDomain_
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
+USE MeshSelection_Class, ONLY: MeshSelection_
+USE MeshSelection_Class, ONLY: MeshSelectionPointer_
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
-USE AbstractCapillaryModel_Class, ONLY: AbstractCapillaryModel_
 IMPLICIT NONE
 PRIVATE
 
@@ -301,17 +303,44 @@ END INTERFACE PorousMaterialReallocate
 
 !> authors: Vikas Sharma, Ph. D.
 ! date: 27 Aug 2021
-! summary: This routine initiates the instance from hdf5 file
+! summary: Import the porous material from an HDF5 file
 !
-!# Introduction
-! This routine also deallocates the data associated
-! summary: This routine initiates the instance from hdf5 file
+! Reads a porous material that [[PorousMaterial_:Export]] wrote under
+! `group`.
+!
+! 1. It frees the stress-strain model and the capillary model of `obj`.
+! 2. It reads the data of `AbstractMaterial_` with
+!    [[AbstractMaterialImport]]: the name and the properties.
+! 3. If `group/stressStrainModel` exists, it creates the model named by
+!    `group/stressStrainModel/name` with `PoroMechanicsModelFactory`
+!    and calls its `Import` with `group/stressStrainModel`. Otherwise
+!    the stress-strain model stays null.
+!
+! @note
+! The models are not restored yet (#1292, #1293).
+!
+! - The capillary model is not read; it stays null.
+! - No stress-strain model writes `group/stressStrainModel` today:
+!   `LinearPoroElasticModel_` has no HDF5 methods, see
+!   [[PorousMaterial_:Export]]. So the stress-strain model stays null
+!   after an `Export` and `Import`.
+! @endnote
+!
+! @note
+! Call `DEALLOCATE` on an initiated `obj` first.
+! Debug builds check this in [[AbstractMaterialImport]].
+! @endnote
+!
+! See also: [[PorousMaterial_:Export]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Import(obj, hdf5, group)
     CLASS(PorousMaterial_), INTENT(INOUT) :: obj
+    !! porous material
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with read access
     CHARACTER(*), INTENT(IN) :: group
+    !! group that holds the material
   END SUBROUTINE obj_Import
 END INTERFACE
 
@@ -321,13 +350,40 @@ END INTERFACE
 
 !> authors: Vikas Sharma, Ph. D.
 ! date: 27 Aug 2021
-! summary: This routine exports the information to external hdf5 file
+! summary: Export the porous material to an HDF5 file
+!
+! Writes the porous material under `group`.
+!
+! 1. It writes the data of `AbstractMaterial_` with
+!    [[AbstractMaterialExport]]: `group/name` and the properties.
+! 2. If the stress-strain model is associated, it calls its `Export`
+!    with `group/stressStrainModel`.
+!
+! @note
+! The models are not written yet (#1292, #1293).
+!
+! - The capillary model is not written.
+! - `LinearPoroElasticModel_`, the only stress-strain model of a porous
+!   material, has no HDF5 methods. Its `Export` is the one of
+!   `AbstractMaterialModel_`: it raises an error in a debug build and
+!   writes nothing in a release build.
+! @endnote
+!
+! @note
+! `obj` must be initiated, and `hdf5` open with write access.
+! Debug builds check this in [[AbstractMaterialExport]].
+! @endnote
+!
+! See also: [[PorousMaterial_:Import]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(PorousMaterial_), INTENT(IN) :: obj
+    !! porous material
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with write access
     CHARACTER(*), INTENT(IN) :: group
+    !! group in which the material is written
   END SUBROUTINE obj_Export
 END INTERFACE
 
@@ -411,17 +467,34 @@ END INTERFACE PorousMaterialDisplay
 ! Note that this method will not initiate obj(materialNo)%ptr
 ! After this call user has to call Initiate method on it
 !
+! Without `materialName`, the routine only sets the region: it may be
+! called again with `region` and `PorousMaterialToMesh` for a material
+! that already exists, and it keeps that material. In a debug build,
+! `obj` is checked (size, pointer not yet associated) only when
+! `materialName` is present.
+!
+! Changes:
+!   - 2026-12-20: The debug checks of `obj` run only with
+!     `materialName`. Before, a call with only `region` raised an error
+!     for an existing material and could index `obj` out of bounds
+!     (#1295).
+!
 ! Examples
 !
 ! - [test 1](|classes|PorousMaterial/examples/AddPorousMaterial_test_1.F90)
+! - [test 2](|classes|PorousMaterial/examples/AddPorousMaterial_test_2.F90)
+!   set only the region of an existing material
 
 INTERFACE AddPorousMaterial
   MODULE SUBROUTINE obj_AddPorousMaterial( &
     obj, tMaterials, materialNo, materialName, PorousMaterialToMesh, &
     region)
     TYPE(PorousMaterialPointer_), INTENT(INOUT) :: obj(:)
+    !! vector of porous materials
     INTEGER(I4B), INTENT(IN) :: tMaterials
+    !! total number of porous materials; used only in debug checks
     INTEGER(I4B), INTENT(IN) :: materialNo
+    !! index of the material in `obj` and `PorousMaterialToMesh`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: materialName
     !! Name of the material
     !! If it is provided then we call PorousMaterialFactory to
@@ -558,11 +631,22 @@ END INTERFACE
 !
 !  This routine initiates several PorousMaterialPointer_ objects
 !  from the array of toml table
-!  If the array of toml is not found then the size of obj will be set to 0
+!
+! For each name in `materialNames` it reads the sub-table of that name.
+! A name without its sub-table is a user error: a debug build raises an
+! error and returns, with `tsize` the number of materials read before
+! it. A release build does not check it.
+!
+! Changes:
+!   - 2026-12-20: A missing sub-table is an error; `tsize` counts the
+!     materials read. Before, the routine passed the missing table to
+!     `ImportFromToml` and crashed (#1294).
 !
 ! Examples
 !
 ! - [test 3](|classes|PorousMaterial/examples/ImportFromToml_test_3.F90)
+! - [test 4](|classes|PorousMaterial/examples/ImportFromToml_test_4.F90)
+!   a name without its sub-table
 
 INTERFACE PorousMaterialImportFromToml
   MODULE SUBROUTINE obj_ImportFromToml2( &
@@ -577,11 +661,7 @@ INTERFACE PorousMaterialImportFromToml
     !! It should be provided by the user
     !! In the table we will look for nodes with these names
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! How many material read from the toml table
-    !! If tSize equals to the size of materialNames, then
-    !! all the materials are read from the toml table
-    !! Otherwise size(materialNames) - tsize materials are not
-    !! read successfully from the toml table
+    !! Number of materials read; SIZE(materialNames) when all are found
     TYPE(MeshSelectionPointer_), OPTIONAL, INTENT(INOUT) :: region(:)
     !! It should be allocated outside
     !! The size of regions should be alteast size of materialNames
@@ -625,35 +705,37 @@ INTERFACE PorousMaterialImportFromToml
 END INTERFACE PorousMaterialImportFromToml
 
 !----------------------------------------------------------------------------
-!                                             ReadPorousMaterialNamesFromToml
+!                                                PorousMaterialNamesFromToml
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-30
-! summary:  Read PorousMaterialNames from the toml table
+! summary:  Read porousMaterialNames from the toml table
 !
 !# Introduction
 !
-! This routine reads the PorousMaterialNames (a String) from the toml table
-! It will reallocate materialNames and return the size of it in tsize.
+! This routine reads the names of the porous materials, the string
+! array `porousMaterialNames`, from the toml table. It reallocates
+! `materialNames` and returns its size in `tsize`.
 !
 ! Then you can allocate a vector of PorousMaterialPointer_ with tsize
-! Then you can call PorousMaterialImportFromToml to read the materials
+! and call PorousMaterialImportFromToml to read the materials.
 !
-! Your toml table looks something like the following (For details
-! see PorousMaterial2.toml):
+! The table looks like the table `[kernel]` of
+! `PorousMaterial/examples/PorousMaterial.toml`:
 !
 ! ```toml
-! PorousMaterialNames = ['Porous1', 'Porous2', 'Porous3']
-! # other data
+! [kernel]
+! porousMaterialNames = ["sand", "clay"]
+! # one sub-table per name: [kernel.sand] and [kernel.clay]
 ! ```
 !
-! To read PorousMaterial2.toml you will do the following tasks:
+! To read the materials:
 !
-! 1. CALL ReadPorousMaterialNamesFromToml(table, materialNames, tsize)
+! 1. CALL PorousMaterialNamesFromToml(table, materialNames, tsize)
 ! 2. ALLOCATE(obj(tsize), region(tsize))
-! 3. CALL PorousMaterialImportFromToml(obj,table,materialNames,tsize,&
-!                                     region,dom)
+! 3. CALL PorousMaterialImportFromToml(obj, table, materialNames, tsize, &
+!                                     region, dom)
 !
 ! Examples
 !

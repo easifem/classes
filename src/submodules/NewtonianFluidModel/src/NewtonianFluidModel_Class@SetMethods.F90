@@ -32,6 +32,7 @@ END PROCEDURE obj_SetData
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_UpdateData
+tsize = 1
 DATA(1) = obj%mu
 END PROCEDURE obj_UpdateData
 

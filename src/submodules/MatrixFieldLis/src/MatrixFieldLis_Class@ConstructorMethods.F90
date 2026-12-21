@@ -24,6 +24,11 @@ IMPLICIT NONE
 
 #include "lisf.h"
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "MatrixFieldLis_Class@ConstructorMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -42,6 +47,9 @@ INTEGER(I4B) :: nnz
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
+
+! free the LIS matrix of an earlier Initiate
+IF (obj%IsInitiated()) CALL obj%DEALLOCATE()
 
 CALL obj%MatrixField_%Initiate(obj2=obj2, copyFull=copyFull, &
                                copyStructure=copyStructure, &
@@ -141,10 +149,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%MatrixField_%Initiate(rowObj=rowObj, colObj=colObj)
+! free the LIS matrix of an earlier Initiate
+IF (obj%IsInitiated()) CALL obj%DEALLOCATE()
 
-! The parent copies lis_ptr of colObj (a LIS vector); drop it
-obj%lis_ptr = 0
+CALL obj%MatrixField_%Initiate(rowObj=rowObj, colObj=colObj)
 
 ! LIS matrix with local_n rows; the CSR column indices may go up to
 ! the number of columns of obj (rectangle matrix)

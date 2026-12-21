@@ -92,8 +92,8 @@ MODULE PROCEDURE FEMeshPointerDeallocate
 
       isok = ASSOCIATED(obj(ii)%ptr)
       IF (isok) THEN
-        CALL obj(ii)%ptr%DEALLOCATE()
         ! free the mesh object; obj(ii)%ptr must own it
+        ! the finalizer removes the data of the mesh
         DEALLOCATE(obj(ii)%ptr)
       END IF
 

@@ -19,12 +19,8 @@ SUBMODULE(AbstractMesh_Class) ConstructorMethods
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: EqualLine
 USE Display_Method, ONLY: ToString
-USE ElemData_Class, ONLY: ElemData_Pointer
-USE ElemData_Class, ONLY: ElemData_Copy
 USE GlobalData, ONLY: stdout
 USE Kdtree2_Module, ONLY: Kdtree2_Destroy
-USE NodeData_Class, ONLY: NodeData_Pointer
-USE NodeData_Class, ONLY: NodeData_Copy
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -68,6 +64,8 @@ MODULE PROCEDURE obj_Deallocate
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
 #endif
+
+INTEGER(I4B) :: ii
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -115,15 +113,32 @@ IF (ALLOCATED(obj%local_elemNumber)) DEALLOCATE (obj%local_elemNumber)
 IF (ALLOCATED(obj%local_Nptrs)) DEALLOCATE (obj%local_Nptrs)
 IF (ALLOCATED(obj%quality)) DEALLOCATE (obj%quality)
 
-IF (ALLOCATED(obj%nodeData)) DEALLOCATE (obj%nodeData)
-IF (ALLOCATED(obj%elementData)) DEALLOCATE (obj%elementData)
-
 IF (ALLOCATED(obj%facetData)) DEALLOCATE (obj%facetData)
 
+! the lists and the trees only point to the node and element data
 CALL obj%elementDataList%DEALLOCATE()
 CALL obj%elementDataBinaryTree%DEALLOCATE()
 CALL obj%nodeDataList%DEALLOCATE()
 CALL obj%nodeDataBinaryTree%DEALLOCATE()
+
+! the mesh owns the node and element data
+IF (ALLOCATED(obj%nodeData)) THEN
+  DO ii = 1, SIZE(obj%nodeData)
+    IF (ASSOCIATED(obj%nodeData(ii)%ptr)) DEALLOCATE (obj%nodeData(ii)%ptr)
+  END DO
+  DEALLOCATE (obj%nodeData)
+END IF
+
+IF (ALLOCATED(obj%elementData)) THEN
+  DO ii = 1, SIZE(obj%elementData)
+    IF (ASSOCIATED(obj%elementData(ii)%ptr)) THEN
+      DEALLOCATE (obj%elementData(ii)%ptr)
+    END IF
+  END DO
+  DEALLOCATE (obj%elementData)
+END IF
+
+CALL obj%DeallocateKdtree()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -295,7 +310,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 IF (ASSOCIATED(obj%kdtree)) THEN
+  ! Kdtree2_Destroy frees only the content of the tree
   CALL Kdtree2_Destroy(obj%kdtree)
+  DEALLOCATE (obj%kdtree)
   obj%kdtree => NULL()
 END IF
 

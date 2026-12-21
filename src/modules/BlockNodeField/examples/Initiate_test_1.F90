@@ -43,13 +43,9 @@ geofedofs(1)%ptr => geofedof
 
 ! Initiate from arguments (obj_Initiate2)
 CALL u%Initiate( &
-  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[1, 1], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=18, &
-  fedof=fedofs, geofedof=geofedofs)
+  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[1, 1], tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
+  tNodes=[6, 6], tSize=18, fedof=fedofs, geofedof=geofedofs)
 
 CALL OK(u%IsInitiated(), "Initiate2: IsInitiated")
 CALL OK(u%SIZE() .EQ. 18, "Initiate2: Size")
@@ -77,13 +73,9 @@ CALL OK(ALL(ABS(found - src) .LT. tol), "Initiate1: u unchanged")
 
 ! Initiate an initiated field again with another layout (obj_Initiate2)
 CALL u%Initiate( &
-  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[2, 2], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=2, physicalVarNames=["U", "T"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=36, &
-  fedof=fedofs, geofedof=geofedofs)
+  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[2, 2], tPhysicalVarNames=2, physicalVarNames=["U", "T"], &
+  tNodes=[6, 6], tSize=36, fedof=fedofs, geofedof=geofedofs)
 CALL OK(u%SIZE() .EQ. 36, "Initiate2 again: Size")
 
 ! copy into an initiated field (obj_Initiate1)

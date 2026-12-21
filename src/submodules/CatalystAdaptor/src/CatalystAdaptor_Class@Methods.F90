@@ -551,7 +551,7 @@ SUBROUTINE SetMeshData(obj, mesh)
 
   CHARACTER(*), PARAMETER :: myName = "SetMeshData()"
   REAL(DFP), ALLOCATABLE :: xij(:, :)
-  INTEGER(I4B), ALLOCATABLE :: cellcon(:), vtkindx(:)
+  INTEGER(I4B), ALLOCATABLE :: cellcon(:), localcon(:), vtkindx(:)
   INTEGER(I4B) :: ii, jj, nrow, ncol, maxnne, nne, tsize, icell, elemtype
   INTEGER(INT8) :: vtktype, vtktype0
 
@@ -570,6 +570,7 @@ SUBROUTINE SetMeshData(obj, mesh)
 
   maxnne = mesh%GetMaxNNE()
   CALL Reallocate(cellcon, maxnne)
+  CALL Reallocate(localcon, maxnne)
   CALL Reallocate(vtkindx, maxnne)
   CALL Reallocate(obj%conn, maxnne * obj%nCells)
 
@@ -597,10 +598,10 @@ SUBROUTINE SetMeshData(obj, mesh)
     CALL mesh%GetConnectivity_(globalElement=ii, islocal=math%yes, &
                                ans=cellcon, tsize=jj)
     CALL mesh%GetLocalNodeNumber_(globalNode=cellcon(1:jj), &
-                                  ans=cellcon(1:jj), islocal=math%no)
+                                  ans=localcon(1:jj), islocal=math%no)
 
     DO jj = 1, nne
-      obj%conn(tsize + jj) = cellcon(vtkindx(jj)) - 1
+      obj%conn(tsize + jj) = localcon(vtkindx(jj)) - 1
     END DO
     tsize = tsize + nne
     icell = icell + 1
@@ -626,7 +627,7 @@ SUBROUTINE SetMeshData(obj, mesh)
                       'cell type '//ToString(INT(vtktype0, I4B)))
   END SELECT
 
-  DEALLOCATE (xij, cellcon, vtkindx)
+  DEALLOCATE (xij, cellcon, localcon, vtkindx)
 END SUBROUTINE SetMeshData
 
 !----------------------------------------------------------------------------

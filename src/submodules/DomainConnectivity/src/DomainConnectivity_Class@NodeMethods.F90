@@ -16,236 +16,199 @@
 !
 
 SUBMODULE(DomainConnectivity_Class) NodeMethods
-USE BaseMethod
+USE ApproxUtility, ONLY: OPERATOR(.APPROXEQ.)
+USE BaseType, ONLY: BoundingBox_
+USE BaseType, ONLY: math => TypeMathOpt
+USE BoundingBox_Method, ONLY: OPERATOR(.isIntersect.)
+USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
-! modName is used outside DEBUG_VER (RaiseError) in this submodule
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
   "DomainConnectivity_Class@NodeMethods.F90"
+#endif
 
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                          setNodeToNodeData
+!                                                                 MatchNodes
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_InitiateNodeToNodeData1
-  CHARACTER(*), PARAMETER :: myName = "dc_InitiateNodeToNodeData1"
-  CLASS(AbstractMesh_), POINTER :: mesh1 => NULL()
-  CLASS(AbstractMesh_), POINTER :: mesh2 => NULL()
-  TYPE(BoundingBox_) :: box, box1, box2
-  LOGICAL(LGT) :: isvar, problem, isok
-  INTEGER(I4B), ALLOCATABLE :: nptrs1(:), nptrs2(:)
-  INTEGER(I4B) :: ii, jj, nsd
-  REAL(DFP) :: X(3)
-  REAL(DFP), POINTER :: node1(:, :)
-  REAL(DFP), POINTER :: node2(:, :)
+! Set nodeToNode(i) = j for each node i of mesh1 and node j of mesh2 that have
+! the same coordinates. i and j are global node numbers.
+
+SUBROUTINE MatchNodes(obj, mesh1, mesh2)
+  CLASS(DomainConnectivity_), INTENT(INOUT) :: obj
+  !! Domain connectivity data, nodeToNode is allocated
+  CLASS(AbstractMesh_), POINTER, INTENT(IN) :: mesh1, mesh2
+  !! meshes
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "MatchNodes()"
+#endif
+  INTEGER(I4B) :: ii, node1, node2, tsize
+  REAL(DFP) :: x1(3), x2(3)
+  LOGICAL(LGT) :: isok, isSame
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
-#endif DEBUG_VER
+#endif
 
+  isSame = ASSOCIATED(mesh1, mesh2)
+
+  DO ii = 1, mesh1%GetTotalNodes()
+    node1 = mesh1%GetGlobalNodeNumber(localNode=ii)
+
+    IF (isSame) THEN
+      ! each node maps to itself
+      obj%nodeToNode(node1) = node1
+
+    ELSE
+      CALL mesh1%GetNodeCoord(nodeCoord=x1, tsize=tsize, globalNode=ii, &
+                              islocal=math%yes)
+      CALL mesh2%GetNearestNode(qv=x1, x=x2, globalNode=node2)
+      isok = ALL(x1 .APPROXEQ. x2)
+      IF (isok) obj%nodeToNode(node1) = node2
+    END IF
+  END DO
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END SUBROUTINE MatchNodes
+
+!----------------------------------------------------------------------------
+!                                                     InitiateNodeToNodeData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_InitiateNodeToNodeData1
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateNodeToNodeData1()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: mesh1, mesh2
+  TYPE(BoundingBox_) :: box1, box2
+  LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
   isok = domain1%IsInitiated()
-! check domain1 initiated
-  IF (.NOT. isok) THEN
-    CALL e%raiseError(modName // "::" // myName // " - " // &
-                      "Domain-1 is not initiated, first initiate")
-  END IF
+  CALL AssertError1(isok, myName, "domain1 is not initiated")
 
-  IF (.NOT. domain2%IsInitiated()) THEN
-    CALL e%raiseError(modName // "::" // myName // " - " // &
-                      "Domain-2 is not initiated, first initiate")
-  END IF
+  isok = domain2%IsInitiated()
+  CALL AssertError1(isok, myName, "domain2 is not initiated")
 
   IF (obj%isNodeToNode) THEN
-    CALL e%raiseWarning(modName // "::" // myName // " - " // &
-                        "It seems, obj%nodeToNode data is already initiated")
+    CALL e%RaiseWarning(modName // '::' // myName // ' - ' // &
+                        'nodeToNode is already initiated')
   END IF
+#endif
 
-  mesh1 => domain1%GetMeshPointer(DIM=dim1)
-  mesh2 => domain2%GetMeshPointer(DIM=dim2)
-! TODO
-! is it possible to have bounds of obj%NodeToNode from
-! mesh1%GetMinNodeNumber() to mesh1%GetMaxNodeNumber(), it will save the space
-  CALL Reallocate(obj%NodeToNode, mesh1%GetMaxNodeNumber())
+  mesh1 => domain1%GetMeshPointer(dim=dim1)
+  mesh2 => domain2%GetMeshPointer(dim=dim2)
+
+  CALL Reallocate(obj%nodeToNode, mesh1%GetMaxNodeNumber())
   obj%isNodeToNode = .TRUE.
-
-!> make intersection box
 
   box1 = mesh1%GetBoundingBox()
   box2 = mesh2%GetBoundingBox()
-  isvar = box1.isIntersect.box2
+  isok = box1.isIntersect.box2
 
-  IF (isvar) THEN
-    box = box1.INTERSECTION.box2
-  ELSE
-    CALL Display(box1, "box1 = ", unitno=stderr)
-    CALL Display(box2, "box2 = ", unitno=stderr)
-    CALL e%RaiseError(modName // "::" // myName // " - " // &
-                      'The two mesh does not overlap each other.')
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, "The two meshes do not overlap")
+#endif
+
+  ! no overlap: no node matches
+  IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+    RETURN
   END IF
-! now we Get Nptrs in Box for node1, node2
-  node1 => domain1%GetNodeCoordPointer()
-  node2 => domain2%GetNodeCoordPointer()
-  nptrs1 = box.Nptrs.node1; nptrs2 = box.Nptrs.node2
-! Note nptrs1 and nptrs2 are local node numbers in domain1 and domain2
-  nsd = SIZE(node1, 1)
-  DO ii = 1, SIZE(nptrs1)
-    X(1:nsd) = node1(1:nsd, nptrs1(ii))
-    DO jj = 1, SIZE(nptrs2)
-      IF (ALL(X(1:nsd) .APPROXEQ.node2(1:nsd, nptrs2(jj)))) THEN
-        obj%NodeToNode(domain1%GetGlobalNodeNumber(nptrs1(ii))) &
-          = domain2%GetGlobalNodeNumber(nptrs2(jj))
-        EXIT
-      END IF
-    END DO
-  END DO
-  IF (ALLOCATED(nptrs1)) DEALLOCATE(nptrs1)
-  IF (ALLOCATED(nptrs2)) DEALLOCATE(nptrs2)
-  NULLIFY(node1, node2, mesh1, mesh2)
+
+  CALL MatchNodes(obj=obj, mesh1=mesh1, mesh2=mesh2)
+  NULLIFY (mesh1, mesh2)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
-#endif DEBUG_VER
-END PROCEDURE dc_InitiateNodeToNodeData1
+#endif
+END PROCEDURE obj_InitiateNodeToNodeData1
 
 !----------------------------------------------------------------------------
-!                                                          setNodeToNodeData
+!                                                     InitiateNodeToNodeData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_InitiateNodeToNodeData2
-  CHARACTER(*), PARAMETER :: myName = "dc_InitiateNodeToNodeData2"
-  TYPE(BoundingBox_) :: Box
-! TYPE(BoundingBox_) :: searchBox
-  INTEGER(I4B), ALLOCATABLE :: nptrs1(:), nptrs2(:), global_nptrs1(:), &
-    global_nptrs2(:)
-  INTEGER(I4B) :: ii, jj, nsd
-  REAL(DFP) :: X(3)
-! REAL(DFP) :: search_box_lim(6), search_box_len(3)
-  REAL(DFP), POINTER :: node1(:, :)
-  REAL(DFP), POINTER :: node2(:, :)
+MODULE PROCEDURE obj_InitiateNodeToNodeData2
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateNodeToNodeData2()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: mesh1, mesh2
+  TYPE(BoundingBox_) :: box1, box2
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
-#endif DEBUG_VER
+#endif
 
-  IF (.NOT. domain1%IsInitiated()) THEN
-    CALL e%raiseError(modName // "::" // myName // " - " // &
-                      "Domain-1 is not initiated, first initiate")
-  END IF
+#ifdef DEBUG_VER
+  isok = domain1%IsInitiated()
+  CALL AssertError1(isok, myName, "domain1 is not initiated")
 
-  IF (.NOT. domain2%IsInitiated()) THEN
-    CALL e%raiseError(modName // "::" // myName // " - " // &
-                      "Domain-2 is not initiated, first initiate")
-  END IF
+  isok = domain2%IsInitiated()
+  CALL AssertError1(isok, myName, "domain2 is not initiated")
 
   IF (obj%isNodeToNode) THEN
-    CALL e%raiseWarning(modName // "::" // myName // " - " // &
-                        'NodeToNode data is already initiated!')
+    CALL e%RaiseWarning(modName // '::' // myName // ' - ' // &
+                        'nodeToNode is already initiated')
   END IF
+#endif
 
-! TODO:
-! is it possible to have bounds of obj%NodeToNode from
-! domain1%GetMinNodeNumber() to
-! domain1%GetMaxNodeNumber(), it will save the space
-
-  CALL Reallocate(obj%NodeToNode, domain1%GetMaxNodeNumber())
+  CALL Reallocate(obj%nodeToNode, domain1%GetMaxNodeNumber())
   obj%isNodeToNode = .TRUE.
 
-  CALL Display("Make intersection box ")
+  mesh1 => domain1%GetMeshPointer()
+  mesh2 => domain2%GetMeshPointer()
+  box1 = mesh1%GetBoundingBox()
+  box2 = mesh2%GetBoundingBox()
+  isok = box1.isIntersect.box2
 
-  IF ((domain1%GetBoundingBox()) &
-     .isIntersect. &
-     (domain2%GetBoundingBox())) THEN
-    Box = (domain1%GetBoundingBox()) .INTERSECTION. (domain2%GetBoundingBox())
-  ELSE
-    CALL e%RaiseError(modName // "::" // myName // " - " // &
-                      'The two domain does not overlap each other.')
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, "The two domains do not overlap")
+#endif
+
+  ! no overlap: no node matches
+  IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+    RETURN
   END IF
 
-  CALL Display("Get Nptrs in Box for node1 node2")
-
-  node1 => domain1%GetNodeCoordPointer()
-  node2 => domain2%GetNodeCoordPointer()
-
-  CALL Display("DomainConnectivity_::obj%NodeToNode() = " // &
-               "domain2%GetGlobalNodeNumber()")
-  IF (ASSOCIATED(node1, node2)) THEN
-    CALL Display("node1 and node2 are same...")
-    !
-    ! Note nptrs1 and nptrs2 are local node numbers in domain1 and domain2
-    !
-    nptrs1 = Box.Nptrs.node1
-
-    CALL Display("Get global Nptrs in Box for node1")
-    global_nptrs1 = domain1%GetGlobalNodeNumber(nptrs1)
-
-    DO ii = 1, SIZE(nptrs1)
-      obj%NodeToNode(global_nptrs1(ii)) = global_nptrs1(ii)
-    END DO
-
-  ELSE
-    ! CALL CPU_TIME(debug_t1)
-    !
-    ! Note nptrs1 and nptrs2 are local node numbers in domain1 and domain2
-    !
-    nptrs1 = Box.Nptrs.node1
-    nptrs2 = Box.Nptrs.node2
-
-    CALL Display("Get global Nptrs in Box for node1 node2")
-    global_nptrs1 = domain1%GetGlobalNodeNumber(nptrs1)
-    global_nptrs2 = domain2%GetGlobalNodeNumber(nptrs2)
-    nsd = SIZE(node1, 1)
-
-    ! search_box_lim = 0.0_DFP
-    ! search_box_len(1) = 0.01_DFP * ((.Xmax.Box) - (.Xmin.Box))
-    ! search_box_len(2) = 0.01_DFP * ((.Ymax.Box) - (.Ymin.Box))
-    ! search_box_len(3) = 0.01_DFP * ((.Zmax.Box) - (.Zmin.Box))
-
-    DO ii = 1, SIZE(nptrs1)
-      X(1:nsd) = node1(1:nsd, nptrs1(ii))
-      ! search_box_lim(1:nsd) = X(1:nsd) - search_box_len(1:nsd)
-      ! search_box_lim(nsd + 1:nsd + nsd) = X(1:nsd) + search_box_len(1:nsd)
-      ! CALL Initiate(obj=searchBox, nsd=nsd, lim=search_box_lim)
-      !
-      ! nptrs2 = searchBox.Nptrs.node2
-      ! global_nptrs2 = domain2%GetGlobalNodeNumber(nptrs2)
-      DO jj = 1, SIZE(nptrs2)
-        IF (ALL(X(1:nsd) .APPROXEQ.node2(1:nsd, nptrs2(jj)))) THEN
-          obj%NodeToNode(global_nptrs1(ii)) &
-            = global_nptrs2(jj)
-          EXIT
-        END IF
-      END DO
-    END DO
-    ! CALL CPU_TIME(debug_t2)
-    ! CALL Display(debug_t2 - debug_t1, "debug time = ")
-    ! STOP
-  END IF
-!
-  IF (ALLOCATED(nptrs1)) DEALLOCATE(nptrs1)
-  IF (ALLOCATED(nptrs2)) DEALLOCATE(nptrs2)
-  IF (ALLOCATED(global_nptrs1)) DEALLOCATE(global_nptrs1)
-  IF (ALLOCATED(global_nptrs2)) DEALLOCATE(global_nptrs2)
-  NULLIFY(node1, node2)
+  CALL MatchNodes(obj=obj, mesh1=mesh1, mesh2=mesh2)
+  NULLIFY (mesh1, mesh2)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
-#endif DEBUG_VER
-
-END PROCEDURE dc_InitiateNodeToNodeData2
+#endif
+END PROCEDURE obj_InitiateNodeToNodeData2
 
 !----------------------------------------------------------------------------
 !                                                       GetNodeToNodePointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_GetNodeToNodePointer
+MODULE PROCEDURE obj_GetNodeToNodePointer
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_GetNodeToNodePointer()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetNodeToNodePointer()"
 #endif
 
 #ifdef DEBUG_VER
@@ -253,16 +216,19 @@ MODULE PROCEDURE dc_GetNodeToNodePointer
                           '[START] ')
 #endif
 
-  ans => obj%NodeToNode
+  ans => NULL()
+  IF (ALLOCATED(obj%nodeToNode)) ans => obj%nodeToNode
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_GetNodeToNodePointer
+END PROCEDURE obj_GetNodeToNodePointer
 
 !----------------------------------------------------------------------------
-!
+!                                                              Include Error
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE NodeMethods

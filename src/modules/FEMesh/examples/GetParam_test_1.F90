@@ -36,8 +36,8 @@ PROGRAM main
   REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
   TYPE(BoundingBox_) :: box
   REAL(DFP), ALLOCATABLE :: xij(:, :)
-  REAL(DFP) :: maxX, minX, maxY
-  INTEGER(I4B) :: tNodes, tElements, nsd, uid
+  REAL(DFP) :: maxX, minX, maxY, x, y, z
+  INTEGER(I4B) :: tNodes, tElements, nsd, uid, xidim
 
   CALL e%SetQuietMode(EXCEPTION_INFORMATION, math%yes)
 
@@ -54,6 +54,16 @@ PROGRAM main
   CALL obj%SetParam(uid=42_I4B)
   CALL obj%GetParam(uid=uid)
   CALL OK(uid .EQ. 42_I4B, "SetParam")
+
+  CALL obj%GetParam(xidim=xidim)
+  CALL OK(xidim .EQ. 2_I4B, "GetParam: xidim")
+
+  CALL obj%SetParam(xidim=1_I4B, x=1.5_DFP, y=2.5_DFP, z=3.5_DFP)
+  CALL obj%GetParam(xidim=xidim, x=x, y=y, z=z)
+  CALL OK(xidim .EQ. 1_I4B, "SetParam: xidim")
+  CALL OK(ALL(ABS([x, y, z] - [1.5_DFP, 2.5_DFP, 3.5_DFP]) .LT. tol), &
+    "SetParam: x, y, z")
+  CALL obj%SetParam(xidim=2_I4B)
 
   CALL BoundingBoxInitiate(obj=box, nsd=3_I4B, &
     lim=[-1.0_DFP, 2.0_DFP, -3.0_DFP, &

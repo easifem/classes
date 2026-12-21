@@ -3,8 +3,7 @@
 ! summary: Initiate a domain from a HDF5 mesh file
 !
 ! AbstractDomain_ is abstract, so the test uses FEDomain_. Initiate
-! reads the meta data, the node coordinates and one mesh per
-! dimension.
+! reads the meta data and one mesh per dimension.
 !
 ! The mesh very_small_quad4_mesh.h5 is the unit square: four
 ! Quadrangle4 elements (13 to 16), eight Line2 elements (5 to 12) on
@@ -57,6 +56,8 @@ BLOCK
   CALL OK(obj%GetTotalEntities(dim=1_I4B) .EQ. 4_I4B, "curve entities")
   CALL OK(obj%GetTotalEntities(dim=0_I4B) .EQ. 4_I4B, "point entities")
   CALL OK(obj%GetTotalMesh(dim=1_I4B) .EQ. 4_I4B, "GetTotalMesh")
+  CALL OK(obj%GetTotalEntities() .EQ. 1_I4B, "default dim is nsd")
+  CALL OK(obj%GetTotalMesh() .EQ. 1_I4B, "GetTotalMesh, default dim")
 END BLOCK
 
 ! Test 4: smallest and largest node and element numbers

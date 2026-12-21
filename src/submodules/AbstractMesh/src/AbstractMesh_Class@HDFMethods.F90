@@ -24,7 +24,7 @@ USE Display_Method, ONLY: EqualLine
 USE Display_Method, ONLY: ToString
 USE ElemData_Class, ONLY: ElemData_Set
 USE ElemData_Class, ONLY: ElemData_Deallocate
-USE GlobalData, ONLY: INT8, stdout
+USE GlobalData, ONLY: stdout
 USE HDF5FileUtility, ONLY: HDF5GetEntities
 USE HDF5FileUtility, ONLY: HDF5ReadScalar
 USE HDF5FileUtility, ONLY: HDF5ReadVector
@@ -37,7 +37,6 @@ USE NodeData_Class, ONLY: NodeData_SetNodeCoord
 USE ReallocateUtility, ONLY: Reallocate
 USE ReferenceElement_Method, ONLY: GetElementIndex
 USE ReferenceElement_Method, ONLY: GetTotalNodes
-USE ReferenceElement_Method, ONLY: GetVTKelementType_
 USE StringUtility, ONLY: PathJoin
 USE StringUtility, ONLY: PathDir
 IMPLICIT NONE
@@ -131,26 +130,151 @@ FUNCTION LocateNodeCoord(hdf5, group, isok) RESULT(dsetname)
   LOGICAL(LGT), INTENT(OUT) :: isok
   CHARACTER(:), ALLOCATABLE :: dsetname
 
-  dsetname = TRIM(group)
+  ! internal variables
+  CHARACTER(:), ALLOCATABLE :: group0
 
-  IF (dsetname == "") dsetname = "/"
+  ! absolute path of group, so that PathDir gives its parent group
+  group0 = PathJoin("/", group)
 
   ! group itself can be the nodeCoord dataset, but not a group
+  dsetname = group0
   isok = hdf5%pathExists(dsetname)
   IF (isok) isok = .NOT. hdf5%IsGroup(dsetname)
 
   IF (.NOT. isok) THEN
-    dsetname = PathJoin(group, "nodeCoord")
+    dsetname = PathJoin(group0, "nodeCoord")
     isok = hdf5%pathExists(dsetname)
   END IF
 
   IF (.NOT. isok) THEN
     ! nodeCoord in the parent group of group
-    dsetname = PathJoin(PathDir(group), "nodeCoord")
+    dsetname = PathJoin(PathDir(group0), "nodeCoord")
     isok = hdf5%pathExists(dsetname)
   END IF
 
 END FUNCTION LocateNodeCoord
+
+!----------------------------------------------------------------------------
+!                                                              ReadNodeCoord
+!----------------------------------------------------------------------------
+
+! Read the dataset nodeCoord found by LocateNodeCoord.
+!
+! The columns of nodeCoord follow the order of the nodes in the mesh file.
+! local_nptrs, stored next to nodeCoord, gives the column of each global
+! node. If it is absent, column i belongs to the global node i.
+
+SUBROUTINE ReadNodeCoord(hdf5, group, xij, nodeCol, isok)
+  TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+  CHARACTER(*), INTENT(IN) :: group
+  REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: xij(:, :)
+  !! coordinates in the order of the file
+  INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: nodeCol(:)
+  !! nodeCol(g) is the column of the global node g in xij
+  LOGICAL(LGT), INTENT(OUT) :: isok
+  !! false if nodeCoord is not found, then nothing is read
+
+  ! internal variables
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ReadNodeCoord()"
+#endif
+  CHARACTER(:), ALLOCATABLE :: dsetname
+  LOGICAL(LGT) :: hasCol
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  dsetname = LocateNodeCoord(hdf5, group, isok)
+
+  IF (isok) THEN
+    CALL hdf5%READ(dsetname, xij)
+
+    dsetname = PathJoin(PathDir(dsetname), "local_nptrs")
+    hasCol = hdf5%pathExists(dsetname)
+
+    IF (hasCol) THEN
+      CALL hdf5%READ(dsetname, nodeCol)
+    ELSE
+      nodeCol = Arange(1_I4B, SIZE(xij, 2))
+    END IF
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ReadNodeCoord
+
+!----------------------------------------------------------------------------
+!                                                       SetNodeCoordFromFile
+!----------------------------------------------------------------------------
+
+! Read the coordinates from the file and store them in the node data.
+
+SUBROUTINE SetNodeCoordFromFile(obj, hdf5, group)
+  CLASS(AbstractMesh_), INTENT(INOUT) :: obj
+  TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+  CHARACTER(*), INTENT(IN) :: group
+
+  ! internal variables
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "SetNodeCoordFromFile()"
+#endif
+  REAL(DFP), ALLOCATABLE :: xij(:, :)
+  REAL(DFP) :: x(3)
+  INTEGER(I4B), ALLOCATABLE :: nodeCol(:)
+  INTEGER(I4B) :: ii, jj, kk, tsize
+  LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  CALL ReadNodeCoord(hdf5=hdf5, group=group, xij=xij, nodeCol=nodeCol, &
+                     isok=isok)
+
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, 'cannot locate nodeCoord in path.')
+#endif
+
+  jj = SIZE(xij, 1)
+  tsize = obj%GetTotalNodes()
+  x = 0.0_DFP
+  DO ii = 1, tsize
+    kk = nodeCol(obj%GetGlobalNodeNumber(ii))
+    x(1:jj) = xij(1:jj, kk)
+    CALL NodeData_SetNodeCoord(obj%nodeData(ii)%ptr, x)
+  END DO
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE SetNodeCoordFromFile
+
+!----------------------------------------------------------------------------
+!                                                          SetElemTopologies
+!----------------------------------------------------------------------------
+
+! Set elemTopologies and tElemTopologies from tElements_topology_wise.
+
+PURE SUBROUTINE SetElemTopologies(obj)
+  CLASS(AbstractMesh_), INTENT(INOUT) :: obj
+
+  INTEGER(I4B) :: ii
+
+  obj%tElemTopologies = 0
+  DO ii = 1, SIZE(obj%tElements_topology_wise)
+    IF (obj%tElements_topology_wise(ii) .GT. 0) THEN
+      obj%tElemTopologies = obj%tElemTopologies + 1
+      obj%elemTopologies(obj%tElemTopologies) = &
+        ReferenceElementInfo%elemTopologyName(ii)
+    END IF
+  END DO
+END SUBROUTINE SetElemTopologies
 
 !----------------------------------------------------------------------------
 !                                                              GetNodeCoord
@@ -160,8 +284,8 @@ MODULE PROCEDURE obj_GetNodeCoord1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoord1()"
 #endif
-CHARACTER(:), ALLOCATABLE :: dsetname
 INTEGER(I4B) :: ii, jj
+INTEGER(I4B), ALLOCATABLE :: nodeCol(:)
 REAL(DFP), ALLOCATABLE :: xij(:, :)
 LOGICAL(LGT) :: isok
 
@@ -179,21 +303,22 @@ CALL AssertError1(hdf5%IsRead(), myName, &
                   "HDF5 file does not have read access.")
 #endif
 
-dsetname = LocateNodeCoord(hdf5, group, isok)
+CALL ReadNodeCoord(hdf5=hdf5, group=group, xij=xij, nodeCol=nodeCol, &
+                   isok=isok)
 
 #ifdef DEBUG_VER
 CALL AssertError1(isok, myName, 'cannot locate nodeCoord in path')
 #endif
 
 ! build nodeCoord
-CALL hdf5%READ(dsetname, xij)
 CALL Reallocate(nodeCoord, 3_I4B, obj%GetTotalNodes())
 jj = SIZE(xij, 1)
 DO ii = 1, SIZE(nodeCoord, 2)
-  nodeCoord(1:jj, ii) = xij(1:jj, obj%GetGlobalNodeNumber(ii))
+  nodeCoord(1:jj, ii) = xij(1:jj, nodeCol(obj%GetGlobalNodeNumber(ii)))
 END DO
 
 IF (ALLOCATED(xij)) DEALLOCATE (xij)
+IF (ALLOCATED(nodeCol)) DEALLOCATE (nodeCol)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -444,7 +569,7 @@ SUBROUTINE MeshImportElementData(obj, hdf5, group, connectivity, elemNumber)
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "MeshImportElementData()"
 #endif
-  INTEGER(I4B) :: ii, elemType, meshID
+  INTEGER(I4B) :: ii, elemType, meshID, topo
   CHARACTER(:), ALLOCATABLE :: dsetname
 
 #ifdef DEBUG_VER
@@ -463,6 +588,10 @@ SUBROUTINE MeshImportElementData(obj, hdf5, group, connectivity, elemNumber)
 
   CALL HDF5ReadScalar(hdf5=hdf5, VALUE=meshID, group=dsetname, &
                       fieldname="uid", check=.TRUE.)
+
+  topo = GetElementIndex(elemType)
+  obj%tElements_topology_wise(topo) = obj%tElements
+  CALL SetElemTopologies(obj)
 
 !$OMP PARALLEL DO PRIVATE(ii)
   DO ii = 1, obj%tElements
@@ -685,11 +814,6 @@ SUBROUTINE MeshImportFromGroup(obj, hdf5, group)
   INTEGER(I4B), ALLOCATABLE :: connectivity(:, :), elemNumber(:), &
                                internalNptrs(:)
   TYPE(CPUTime_) :: TypeCPUTime
-  CHARACTER(:), ALLOCATABLE :: dsetname
-  LOGICAL(LGT) :: isok
-  REAL(DFP), ALLOCATABLE :: xij(:, :)
-  REAL(DFP) :: x(3)
-  INTEGER(I4B) :: ii, jj, kk, tsize
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -756,25 +880,8 @@ SUBROUTINE MeshImportFromGroup(obj, hdf5, group)
   END IF
 #endif
 
-  dsetname = LocateNodeCoord(hdf5, group, isok)
+  CALL SetNodeCoordFromFile(obj=obj, hdf5=hdf5, group=group)
 
-#ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, 'cannot locate nodeCoord in path.')
-#endif
-
-  ! INFO: HDf5ReadMatrix is defined in HDF5File_Method
-  CALL HDF5ReadMatrix(hdf5=hdf5, check=.TRUE., group=dsetname, &
-                      VALUE=xij, fieldname="")
-  jj = SIZE(xij, 1)
-  tsize = obj%GetTotalNodes()
-  x = 0.0_DFP
-  DO ii = 1, tsize
-    x(1:jj) = xij(1:jj, ii)
-    kk = obj%GetLocalNodeNumber(globalNode=ii, islocal=.FALSE.)
-    CALL NodeData_SetNodeCoord(obj%nodeData(kk)%ptr, x)
-  END DO
-
-  IF (ALLOCATED(xij)) DEALLOCATE (xij)
   IF (ALLOCATED(elemNumber)) DEALLOCATE (elemNumber)
   IF (ALLOCATED(connectivity)) DEALLOCATE (connectivity)
   IF (ALLOCATED(internalNptrs)) DEALLOCATE (internalNptrs)
@@ -803,17 +910,14 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
 #endif
   INTEGER(I4B), ALLOCATABLE :: connectivity(:, :), elemNumber(:), &
                                temp_int_2d(:, :), temp_int_1d(:), &
-                               boundingEntity(:)
-  INTEGER(I4B) :: ii, jj, kk, tElements(tEntities), tsize, &
+                               boundingEntity(:), tBounds(:), allBounds(:)
+  INTEGER(I4B) :: ii, jj, kk, tElements(tEntities), &
                   nsd(tEntities), uid(tEntities), elemType(tEntities), &
                   nne(tEntities), aint, bint, maxBoundingEntities, &
                   xidim(tEntities)
-  ! TYPE(CPUTime_) :: TypeCPUTime
   CHARACTER(:), ALLOCATABLE :: dsetname, prefix
-  REAL(DFP), DIMENSION(3, tEntities) :: xyz, min_xyz, max_xyz
+  REAL(DFP), DIMENSION(3, tEntities) :: min_xyz, max_xyz
   TYPE(CPUTime_) :: TypeCPUTime
-  REAL(DFP), ALLOCATABLE :: xij(:, :)
-  REAL(DFP) :: x(3)
   LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -833,7 +937,6 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
   SELECT CASE (dim)
   CASE (0_I4B)
     prefix = group//"/pointEntities_"
-    maxBoundingEntities = 0_I4B
   CASE (1_I4B)
     prefix = group//"/curveEntities_"
   CASE (2_I4B)
@@ -865,9 +968,12 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
     max_xyz(1, ii) = obj%maxX
     max_xyz(2, ii) = obj%maxY
     max_xyz(3, ii) = obj%maxZ
-    xyz(1, ii) = obj%x
-    xyz(2, ii) = obj%y
-    xyz(3, ii) = obj%z
+
+    ! the file gives no box for a point entity, only the point
+    IF (dim .EQ. 0) THEN
+      min_xyz(1:3, ii) = [obj%x, obj%y, obj%z]
+      max_xyz(1:3, ii) = min_xyz(1:3, ii)
+    END IF
 
     aint = GetElementIndex(elemType(ii))
     obj%tElements_topology_wise(aint) = obj%tElements_topology_wise(aint) &
@@ -896,14 +1002,15 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
               "same.", FILE=__FILE__, line=__LINE__, routine=myName)
 #endif
 
-  DO ii = 1, SIZE(obj%tElements_topology_wise)
-    aint = obj%tElements_topology_wise(ii)
-    IF (aint .GT. 0) THEN
-      obj%tElemTopologies = obj%tElemTopologies + 1
-      obj%elemTopologies(obj%tElemTopologies) = &
-        ReferenceElementInfo%elemTopologyName(ii)
-    END IF
-  END DO
+  CALL SetElemTopologies(obj)
+
+  ! the bounding box of all entities
+  obj%minX = MINVAL(min_xyz(1, :))
+  obj%minY = MINVAL(min_xyz(2, :))
+  obj%minZ = MINVAL(min_xyz(3, :))
+  obj%maxX = MAXVAL(max_xyz(1, :))
+  obj%maxY = MAXVAL(max_xyz(2, :))
+  obj%maxZ = MAXVAL(max_xyz(3, :))
 
   obj%maxNNE = MAXVAL(nne)
   obj%tElements = SUM(tElements)
@@ -917,14 +1024,7 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
   CALL Reallocate(connectivity, obj%maxNNE, obj%tElements)
   CALL Reallocate(elemNumber, obj%tElements)
 
-  IF (dim .GT. 0) THEN
-    CALL HDF5GetEntities(hdf5=hdf5, group=group, dim=dim - 1, &
-                         tEntities=maxBoundingEntities)
-  ELSE
-    maxBoundingEntities = 0
-  END IF
-
-  CALL Reallocate(boundingEntity, maxBoundingEntities)
+  ALLOCATE (allBounds(0))
 
   aint = 0
   bint = 0
@@ -937,26 +1037,24 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
       temp_int_2d(1:nne(ii), 1:tElements(ii))
     elemNumber(aint:bint) = temp_int_1d(1:tElements(ii))
 
-    DO jj = 1, SIZE(obj%boundingEntity)
-      kk = ABS(obj%boundingEntity(jj))
-      boundingEntity(kk) = boundingEntity(kk) + obj%boundingEntity(jj)
-    END DO
+    allBounds = [allBounds, obj%boundingEntity]
   END DO
 
-  aint = 0
-  DO ii = 1, SIZE(boundingEntity)
-    IF (boundingEntity(ii) .NE. 0) aint = aint + 1
+  ! the entity numbers can have gaps, so the largest one gives the size
+  maxBoundingEntities = MAX(0_I4B, MAXVAL(ABS(allBounds)))
+  CALL Reallocate(boundingEntity, maxBoundingEntities)
+  CALL Reallocate(tBounds, maxBoundingEntities)
+
+  DO jj = 1, SIZE(allBounds)
+    kk = ABS(allBounds(jj))
+    boundingEntity(kk) = allBounds(jj)
+    tBounds(kk) = tBounds(kk) + 1
   END DO
 
+  ! an entity used more than once lies inside the mesh, so it is left out
+  aint = COUNT(tBounds .EQ. 1)
   CALL Reallocate(obj%boundingEntity, aint)
-
-  aint = 0
-  DO ii = 1, SIZE(boundingEntity)
-    IF (boundingEntity(ii) .NE. 0) THEN
-      aint = aint + 1
-      obj%boundingEntity(aint) = boundingEntity(ii)
-    END IF
-  END DO
+  obj%boundingEntity(1:aint) = PACK(boundingEntity, tBounds .EQ. 1)
 
   obj%maxElemNum = MAXVAL(elemNumber)
   obj%minElemNum = MINVAL(elemNumber)
@@ -1013,32 +1111,15 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
   END IF
 #endif
 
-  dsetname = LocateNodeCoord(hdf5, group, isok)
-
-#ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, 'cannot locate nodeCoord in path.')
-#endif
-
-  ! INFO: HDf5ReadMatrix is defined in HDF5File_Method
-  CALL HDF5ReadMatrix(hdf5=hdf5, check=.TRUE., group=dsetname, &
-                      VALUE=xij, fieldname="")
-  jj = SIZE(xij, 1)
-  tsize = obj%GetTotalNodes()
-  x = 0.0_DFP
-  DO ii = 1, tsize
-    kk = obj%GetGlobalNodeNumber(ii)
-    x(1:jj) = xij(1:jj, kk)
-    kk = obj%GetLocalNodeNumber(globalNode=kk, islocal=.FALSE.)
-    CALL NodeData_SetNodeCoord(obj%nodeData(kk)%ptr, x)
-  END DO
-
-  IF (ALLOCATED(xij)) DEALLOCATE (xij)
+  CALL SetNodeCoordFromFile(obj=obj, hdf5=hdf5, group=group)
 
   IF (ALLOCATED(connectivity)) DEALLOCATE (connectivity)
   IF (ALLOCATED(elemNumber)) DEALLOCATE (elemNumber)
   IF (ALLOCATED(temp_int_2d)) DEALLOCATE (temp_int_2d)
   IF (ALLOCATED(temp_int_1d)) DEALLOCATE (temp_int_1d)
   IF (ALLOCATED(boundingEntity)) DEALLOCATE (boundingEntity)
+  IF (ALLOCATED(tBounds)) DEALLOCATE (tBounds)
+  IF (ALLOCATED(allBounds)) DEALLOCATE (allBounds)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &

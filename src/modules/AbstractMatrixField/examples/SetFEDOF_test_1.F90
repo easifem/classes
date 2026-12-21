@@ -12,7 +12,8 @@
 ! - a present column argument is used as given,
 ! - a second call first nullifies the old pointers,
 ! - an unallocated array or a disassociated pointer counts as absent,
-! - the FEDOF objects are not copied.
+! - the FEDOF objects are not copied,
+! - the arguments can be the arrays of the matrix field itself.
 
 PROGRAM main
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixFieldSetFEDOF
@@ -97,6 +98,27 @@ BLOCK
           ASSOCIATED(rowPtrs(2)%ptr, fedofB), "no copy: rowPtrs kept")
   CALL OK(ASSOCIATED(obj%rowFedofs(1)%ptr, rowPtrs(1)%ptr), &
           "no copy: same target")
+END BLOCK
+
+! Test 6: keep the rows of obj and change only the columns
+BLOCK
+  CALL AbstractMatrixFieldSetFEDOF(obj=obj, rowFedof=fedofA, &
+                                   rowFedofs=rowPtrs, rowGeoFedofs=rowPtrs)
+  CALL AbstractMatrixFieldSetFEDOF( &
+    obj=obj, rowFedof=obj%rowFedof, rowFedofs=obj%rowFedofs, &
+    rowGeoFedofs=obj%rowGeoFedofs, colFedof=fedofB, colFedofs=colPtrs)
+  CALL OK(ASSOCIATED(obj%rowFedof, fedofA), "own arrays: rowFedof")
+  CALL OK(ASSOCIATED(obj%colFedof, fedofB), "own arrays: colFedof")
+  CALL OK(SIZE(obj%rowFedofs) .EQ. 2, "own arrays: SIZE(rowFedofs)")
+  CALL OK(ASSOCIATED(obj%rowFedofs(1)%ptr, fedofA) .AND. &
+          ASSOCIATED(obj%rowFedofs(2)%ptr, fedofB), &
+          "own arrays: rowFedofs are kept")
+  CALL OK(ASSOCIATED(obj%colFedofs(1)%ptr, fedofB) .AND. &
+          ASSOCIATED(obj%colFedofs(2)%ptr, fedofA), &
+          "own arrays: colFedofs are changed")
+  CALL OK(ASSOCIATED(obj%rowGeoFedofs(2)%ptr, fedofB) .AND. &
+          ASSOCIATED(obj%colGeoFedofs(2)%ptr, fedofB), &
+          "own arrays: geometric FEDOFs")
 END BLOCK
 
 CALL obj%DEALLOCATE()

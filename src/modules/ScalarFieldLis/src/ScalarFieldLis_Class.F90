@@ -752,15 +752,19 @@ END INTERFACE
 ! If `addContribution` is true, it adds `scale * VALUE` to `obj`
 ! instead.
 !
-! `VALUE` can be a `ScalarFieldLis_` or a native `ScalarField_`. Both
-! fields must use the same `FEDOF`.
+! `VALUE` can use any engine, native or LIS. Both fields must use the
+! same `FEDOF`.
 !
 ! The assignment `obj = VALUE` calls this method.
 !
 ! @note
 ! In debug mode, the method raises an error if `obj` or `VALUE` is not
-! initiated, or if `VALUE` has another type.
+! initiated, or if their sizes differ.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: `VALUE` can be any child of `ScalarField_`, see
+!     easifem/classes#1495.
 !
 ! Examples
 !
@@ -773,42 +777,13 @@ INTERFACE
     CLASS(ScalarFieldLis_), INTENT(INOUT) :: obj
     !! LIS scalar field
     CLASS(ScalarField_), INTENT(INOUT) :: VALUE
-    !! other scalar field, `ScalarFieldLis_` or `ScalarField_`
+    !! other scalar field, any engine
     REAL(DFP), INTENT(IN) :: scale
     !! scale
     LOGICAL(LGT), INTENT(IN) :: addContribution
     !! add (true) or set (false)
   END SUBROUTINE obj_Set8
 END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                            Set@SetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2024-05-23
-! summary: Set
-
-! INTERFACE
-!   MODULE SUBROUTINE obj_Set9(obj, ivar, idof, VALUE, ivar_value, &
-!                              idof_value, scale, addContribution)
-!     CLASS(ScalarFieldLis_), INTENT(INOUT) :: obj
-!     INTEGER(I4B), INTENT(IN) :: ivar
-!     !! physical variable of obj
-!     INTEGER(I4B), INTENT(IN) :: idof
-!     !! local degree of freedom of physical variable ivar
-!     CLASS(AbstractNodeField_), INTENT(IN) :: VALUE
-!     !! right hand side in obj = value
-!     INTEGER(I4B), INTENT(IN) :: ivar_value
-!     !! physical variable of value
-!     INTEGER(I4B), INTENT(IN) :: idof_value
-!     !! local degree of freedom of physical variable ivar_value
-!     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-!     !! scale
-!     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-!     !! add or set
-!   END SUBROUTINE obj_Set9
-! END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                     GetPointer@GetMethods

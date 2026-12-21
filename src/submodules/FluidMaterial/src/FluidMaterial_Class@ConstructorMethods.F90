@@ -15,10 +15,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(FluidMaterial_Class) ConstructorMethods
-USE Display_Method, ONLY: ToString
+USE AbstractMaterial_Class, ONLY: AbstractMaterialDeallocate
+USE AbstractMaterial_Class, ONLY: AbstractMaterialInitiate
 USE MaterialFactory, ONLY: FluidMechanicsModelFactory
-USE AbstractMaterial_Class, ONLY: AbstractMaterialInitiate, &
-                                  AbstractMaterialDeallocate
 IMPLICIT NONE
 CONTAINS
 

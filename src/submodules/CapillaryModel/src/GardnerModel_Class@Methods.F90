@@ -17,12 +17,15 @@
 !
 
 SUBMODULE(GardnerModel_Class) Methods
-USE TomlUtility, ONLY: GetValue
+#ifdef DEBUG_VER
+USE Display_Method, ONLY: ToString
+#endif
 USE tomlf, ONLY: toml_get => get_value
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "GardnerModel_Class@Methods.F90"
+CHARACTER(*), PARAMETER :: modName = "GardnerModel_Class"
 #endif
 
 CONTAINS
@@ -64,6 +67,18 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+IF (SIZE(params) .LT. 4) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[ARG ERROR] :: SIZE(params) = '// &
+                    ToString(SIZE(params))//' is smaller than 4, '// &
+                    'the number of parameters of the Gardner model')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
 IF (isSuction) THEN
   areal = suction
 ELSE
@@ -96,6 +111,18 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+IF (SIZE(params) .LT. 4) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[ARG ERROR] :: SIZE(params) = '// &
+                    ToString(SIZE(params))//' is smaller than 4, '// &
+                    'the number of parameters of the Gardner model')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
 tsize = SIZE(suction)
 
 IF (isSuction) THEN
@@ -120,6 +147,17 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetValue2
 
 !----------------------------------------------------------------------------
+!                                                               SetParamNames
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetParamNames
+obj%paramNames(1) = "pe"
+obj%paramNames(2) = "pg"
+obj%paramNames(3) = "smin"
+obj%paramNames(4) = "smax"
+END PROCEDURE obj_SetParamNames
+
+!----------------------------------------------------------------------------
 !                                                             ImportFromToml
 !----------------------------------------------------------------------------
 
@@ -128,7 +166,7 @@ MODULE PROCEDURE obj_ImportFromToml1
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 #endif
 
-INTEGER(I4B) :: ii, origin, stat
+INTEGER(I4B) :: ii
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -139,10 +177,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL obj%DEALLOCATE()
 obj%name = "Gardner"
 obj%totalParameters = 4_I4B
-obj%paramNames(1) = "pe"
-obj%paramNames(2) = "pg"
-obj%paramNames(3) = "smin"
-obj%paramNames(4) = "smax"
+CALL obj%SetParamNames()
 
 DO ii = 1, obj%totalParameters
 
@@ -155,9 +190,7 @@ DO ii = 1, obj%totalParameters
                 key=TRIM(obj%paramNames(ii)), &
                 VALUE=obj%params(ii), &
                 default_value=math%zero, &
-                isFound=isok, &
-                origin=origin, &
-                stat=stat)
+                isFound=isok)
 
 #ifdef DEBUG_VER
   CALL AssertError1(isok, myName, &
@@ -171,31 +204,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_ImportFromToml1
-
-!----------------------------------------------------------------------------
-!                                                             ImportFromToml
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_ImportFromToml2
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_ImportFromToml2
 
 !----------------------------------------------------------------------------
 !                                                              Include error
