@@ -16,7 +16,6 @@
 
 MODULE MatrixFieldLis_Class
 USE AbstractField_Class, ONLY: AbstractField_
-USE AbstractMatrixField_Class, ONLY: AbstractMatrixField_
 USE AbstractNodeField_Class, ONLY: AbstractNodeField_
 USE ExceptionHandler_Class, ONLY: e
 USE FEDOF_Class, ONLY: FEDOF_
@@ -27,15 +26,11 @@ USE GlobalData, ONLY: INT64
 USE GlobalData, ONLY: LGT
 USE HDF5File_Class, ONLY: HDF5File_
 USE MatrixField_Class, ONLY: MatrixField_
-USE TimeFEDOF_Class, ONLY: TimeFEDOF_
-USE TimeFEDOF_Class, ONLY: TimeFEDOFPointer_
 IMPLICIT NONE
 PRIVATE
 
 PUBLIC :: MatrixFieldLis_
 PUBLIC :: MatrixFieldLisDeallocate
-
-CHARACTER(*), PRIVATE, PARAMETER :: modName = "MatrixFieldLis_Class"
 
 !----------------------------------------------------------------------------
 !                                                           MatrixFieldLis_
@@ -163,6 +158,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-04: Make the LIS submatrix when the copy has the
 !     Dirichlet submatrix (easifem/classes#703).
+!   - 2026-12-20: Free the LIS matrix of an earlier `Initiate`.
 !
 ! Examples
 !
@@ -220,6 +216,9 @@ END INTERFACE
 ! columns.
 ! This works for the serial and OpenMP engines.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: Free the LIS matrix of an earlier `Initiate`.
 !
 ! Examples
 !
@@ -536,6 +535,8 @@ END INTERFACE
 !   - 2026-12-04: Without `addContribution`, the routine now uses `S`
 !     instead of the full matrix, and multiplies by `scale`.
 !     It now uses `isTranspose`.
+!   - 2026-12-20: Check in debug mode that the LIS submatrix, `x` and `y`
+!     are initiated (easifem/classes#1529).
 !
 ! Examples
 !
