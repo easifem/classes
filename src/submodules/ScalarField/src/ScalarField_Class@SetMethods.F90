@@ -414,6 +414,9 @@ CALL Reallocate(funcValue, maxNips)
 telements = meshptr%GetTotalElements()
 
 DO iel = 1, telements
+  IF (.NOT. meshptr%isElementActive(globalElement=iel, &
+                                    islocal=math%yes)) CYCLE
+
   CALL obj%fedof%SetFE(globalElement=iel, islocal=math%yes)
   feptr => obj%fedof%GetFEPointer(globalElement=iel, islocal=math%yes)
 
