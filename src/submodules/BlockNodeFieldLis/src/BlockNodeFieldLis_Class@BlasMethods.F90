@@ -47,16 +47,20 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL AssertError1(obj%GetEngineName() .EQ. x%GetEngineName(), &
                   myName, "x uses another engine than obj, "// &
                   "use Set(VALUE=x) between engines")
+CALL AssertError2(obj%SIZE(), x%SIZE(), myName, &
+                  "a=obj%SIZE(), b=x%SIZE()")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(x%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of x is not created")
 #endif
 
 ! alpha, x, y, ierr
@@ -94,21 +98,28 @@ CALL AssertError1(obj%GetEngineName() .EQ. x1%GetEngineName(), &
 CALL AssertError1(obj%GetEngineName() .EQ. x2%GetEngineName(), &
                   myName, "x2 uses another engine than obj, "// &
                   "use Set(VALUE=x2) between engines")
+CALL AssertError2(obj%SIZE(), x1%SIZE(), myName, &
+                  "a=obj%SIZE(), b=x1%SIZE()")
+CALL AssertError2(obj%SIZE(), x2%SIZE(), myName, &
+                  "a=obj%SIZE(), b=x2%SIZE()")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(x1%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of x1 is not created")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(x2%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of x2 is not created")
 #endif
 
 ! alpha, x, y, ierr
@@ -154,26 +165,36 @@ CALL AssertError1(obj%GetEngineName() .EQ. x2%GetEngineName(), &
 CALL AssertError1(obj%GetEngineName() .EQ. x3%GetEngineName(), &
                   myName, "x3 uses another engine than obj, "// &
                   "use Set(VALUE=x3) between engines")
+CALL AssertError2(obj%SIZE(), x1%SIZE(), myName, &
+                  "a=obj%SIZE(), b=x1%SIZE()")
+CALL AssertError2(obj%SIZE(), x2%SIZE(), myName, &
+                  "a=obj%SIZE(), b=x2%SIZE()")
+CALL AssertError2(obj%SIZE(), x3%SIZE(), myName, &
+                  "a=obj%SIZE(), b=x3%SIZE()")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(x1%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of x1 is not created")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(x2%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of x2 is not created")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(x3%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of x3 is not created")
 #endif
 
 ! alpha, x, y, ierr
@@ -213,7 +234,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj is not created")
 #endif
 
 ! alpha, x, ierr
@@ -247,16 +269,20 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL AssertError1(obj%GetEngineName() .EQ. obj2%GetEngineName(), &
                   myName, "obj2 uses another engine than obj, "// &
                   "use Set(VALUE=obj2) between engines")
+CALL AssertError2(obj%SIZE(), obj2%SIZE(), myName, &
+                  "a=obj%SIZE(), b=obj2%SIZE()")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj2%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj2 is not created")
 #endif
 
 CALL lis_vector_copy(obj2%lis_ptr, obj%lis_ptr, ierr)
@@ -293,12 +319,14 @@ CALL AssertError1(obj%GetEngineName() .EQ. obj2%GetEngineName(), &
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj2%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj2 is not created")
 #endif
 
 #ifdef DEBUG_VER
@@ -334,7 +362,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj is not created")
 #endif
 
 ans = 0.0_DFP
@@ -366,10 +395,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj is not created")
 #endif
 
-ans = 0.0
+ans = 0.0_DFP
 CALL lis_vector_nrm1(obj%lis_ptr, ans, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -398,7 +428,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj is not created")
 #endif
 
 ans = 0.0_DFP
@@ -432,16 +463,20 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL AssertError1(obj%GetEngineName() .EQ. obj2%GetEngineName(), &
                   myName, "obj2 uses another engine than obj, "// &
                   "use Set(VALUE=obj2) between engines")
+CALL AssertError2(obj%SIZE(), obj2%SIZE(), myName, &
+                  "a=obj%SIZE(), b=obj2%SIZE()")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj2%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj2 is not created")
 #endif
 
 ans = 0.0_DFP
@@ -478,21 +513,28 @@ CALL AssertError1(obj%GetEngineName() .EQ. obj1%GetEngineName(), &
 CALL AssertError1(obj%GetEngineName() .EQ. obj2%GetEngineName(), &
                   myName, "obj2 uses another engine than obj, "// &
                   "use Set(VALUE=obj2) between engines")
+CALL AssertError2(obj%SIZE(), obj1%SIZE(), myName, &
+                  "a=obj%SIZE(), b=obj1%SIZE()")
+CALL AssertError2(obj%SIZE(), obj2%SIZE(), myName, &
+                  "a=obj%SIZE(), b=obj2%SIZE()")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj1%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj1 is not created")
 #endif
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj2%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj2 is not created")
 #endif
 
 CALL lis_vector_pmul(obj1%lis_ptr, obj2%lis_ptr, obj%lis_ptr, ierr)
@@ -523,7 +565,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 #ifdef DEBUG_VER
 CALL lis_vector_is_null(obj%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
+                  "the LIS vector of obj is not created")
 #endif
 
 CALL lis_vector_reciprocal(obj%lis_ptr, ierr)

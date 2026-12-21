@@ -10,9 +10,10 @@
 ! of variable ivar_value of VALUE into local DOF idof of variable ivar
 ! of u, at all nodes. With addContribution it adds scale times them.
 !
-! VALUE is a native ScalarField_ (tests 1 and 2) or a ScalarFieldLis_
-! (tests 3 and 4). The LIS library is started by LisOmpEngine_%Initiate
-! before any LIS field is made, and stopped at the end.
+! VALUE is a native ScalarField_ (tests 1 and 2), a ScalarFieldLis_
+! (tests 3 and 4) or a vector field (test 5). The LIS library is started
+! by LisOmpEngine_%Initiate before any LIS field is made, and stopped at
+! the end.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -28,6 +29,8 @@ USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE ScalarField_Class, ONLY: ScalarField_
 USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
 USE Test_Method, ONLY: OK
+USE VectorField_Class, ONLY: VectorField_
+USE VectorFieldLis_Class, ONLY: VectorFieldLis_
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "BlockNodeFieldLis_test.toml"
@@ -110,6 +113,44 @@ BLOCK
           "LIS: V_x = V_x - s")
   CALL OK(ALL(ABS(found(7:18) - 1.0_DFP) .LT. tol), &
           "LIS add: V_y and P unchanged")
+END BLOCK
+
+! Test 5: the y component of a vector field into P, with a scale
+BLOCK
+  TYPE(VectorField_) :: vn
+  TYPE(VectorFieldLis_) :: vl
+  REAL(DFP) :: vec(2)
+
+  CALL vn%Initiate(name="v", engine="NATIVE_SERIAL", fedof=fedof, &
+                   geofedof=geofedof, spaceCompo=2)
+  CALL vl%Initiate(name="v", engine="LIS_OMP", fedof=fedof, &
+                   geofedof=geofedof, spaceCompo=2)
+  DO ii = 1, 6
+    vec = [src(ii), 100.0_DFP * src(ii)]
+    CALL vn%Set(globalNode=ii, islocal=math%yes, VALUE=vec)
+    CALL vl%Set(globalNode=ii, islocal=math%yes, VALUE=-vec)
+  END DO
+
+  u = 1.0_DFP
+  CALL u%Set(ivar=2, idof=1, VALUE=vn, ivar_value=1, idof_value=2, &
+             scale=2.0_DFP)
+  CALL u%Get(VALUE=found, tsize=tsize)
+  CALL OK(ALL(ABS(found(13:18) - 200.0_DFP * src) .LT. tol), &
+          "native vector: P = 2 * v_y")
+  CALL OK(ALL(ABS(found(1:12) - 1.0_DFP) .LT. tol), &
+          "native vector: V unchanged")
+
+  u = 1.0_DFP
+  CALL u%Set(ivar=2, idof=1, VALUE=vl, ivar_value=1, idof_value=2, &
+             scale=2.0_DFP)
+  CALL u%Get(VALUE=found, tsize=tsize)
+  CALL OK(ALL(ABS(found(13:18) + 200.0_DFP * src) .LT. tol), &
+          "LIS vector: P = 2 * v_y")
+  CALL OK(ALL(ABS(found(1:12) - 1.0_DFP) .LT. tol), &
+          "LIS vector: V unchanged")
+
+  CALL vl%DEALLOCATE()
+  CALL vn%DEALLOCATE()
 END BLOCK
 
 CALL sl%DEALLOCATE()

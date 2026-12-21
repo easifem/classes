@@ -18,16 +18,8 @@ SUBMODULE(BlockNodeFieldLis_Class) SetMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE DOF_Method, ONLY: GetIDOF
 USE DOF_Method, ONLY: GetNodeLoc
-USE DOF_Method, ONLY: OPERATOR(.tNodes.)
 USE InputUtility, ONLY: Input
 USE ScalarField_Class, ONLY: ScalarField_
-USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
-USE STScalarField_Class, ONLY: STScalarField_
-USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
-USE STVectorField_Class, ONLY: STVectorField_
-USE STVectorFieldLis_Class, ONLY: STVectorFieldLis_
-USE VectorField_Class, ONLY: VectorField_
-USE VectorFieldLis_Class, ONLY: VectorFieldLis_
 IMPLICIT NONE
 
 #include "lisf.h"
@@ -47,10 +39,7 @@ MODULE PROCEDURE obj_Set18
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Set18()"
 #endif
-REAL(DFP), POINTER :: realvec(:)
-INTEGER(I4B) :: ierr, tsize, s(3), p(3), code
-REAL(DFP) :: areal
-LOGICAL(LGT) :: abool
+INTEGER(I4B) :: s(3), p(3)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -65,102 +54,22 @@ CALL AssertError1(VALUE%isInitiated(), myName, &
                   'AbstractNodeField_::value is not initiated')
 #endif
 
-abool = Input(option=addContribution, default=.FALSE.)
-areal = Input(option=scale, default=1.0_DFP)
-IF (abool) THEN
-  code = LIS_ADD_VALUE
-ELSE
-  code = LIS_INS_VALUE
-END IF
-
 s = GetNodeLoc(obj=obj%dof, idof=GetIDOF(obj=obj%dof, ivar=ivar, idof=idof))
 
-tsize = obj%dof.tNodes. [ivar, idof]
-
 SELECT TYPE (VALUE)
+CLASS IS (ScalarField_)
+  ! a scalar field has only one DOF
+  p = GetNodeLoc(obj=VALUE%dof, idof=math%one_i)
 
-TYPE IS (ScalarField_)
-
-  realvec => VALUE%GetPointer()
-  CALL obj%SetMultiple(VALUE=realvec, scale=scale, &
-         addContribution=addContribution, istart=s(1), iend=s(2), stride=s(3))
-  realvec => NULL()
-
-TYPE IS (STScalarField_)
-
-  p = GetNodeLoc(obj=VALUE%dof, idof=idof_value)
-
-  realvec => VALUE%GetPointer()
-  CALL obj%SetMultiple(VALUE=realvec, scale=scale, &
-       addContribution=addContribution, istart=s(1), iend=s(2), stride=s(3), &
-                       istart_value=p(1), iend_value=p(2), stride_value=p(3))
-  realvec => NULL()
-
-TYPE IS (VectorField_)
-
-  p = GetNodeLoc(obj=VALUE%dof, idof=idof_value)
-
-  realvec => VALUE%GetPointer()
-  CALL obj%SetMultiple(VALUE=realvec, scale=scale, &
-       addContribution=addContribution, istart=s(1), iend=s(2), stride=s(3), &
-                       istart_value=p(1), iend_value=p(2), stride_value=p(3))
-  realvec => NULL()
-
-TYPE IS (STVectorField_)
-
-  p = GetNodeLoc(obj=VALUE%dof, idof=idof_value)
-
-  realvec => VALUE%GetPointer()
-  CALL obj%SetMultiple(VALUE=realvec, scale=scale, &
-       addContribution=addContribution, istart=s(1), iend=s(2), stride=s(3), &
-                       istart_value=p(1), iend_value=p(2), stride_value=p(3))
-  realvec => NULL()
-
-TYPE IS (ScalarFieldLis_)
-
-  p = GetNodeLoc(obj=VALUE%dof, idof=1_I4B)
-  CALL lis_vector_set_values9(code, s(1), s(3), tsize, VALUE%lis_ptr, &
-                              obj%lis_ptr, areal, p(1), p(3), ierr)
-
-  CALL CHKERR(ierr)
-
-TYPE IS (STScalarFieldLis_)
-
-  p = GetNodeLoc(obj=VALUE%dof, idof=GetIDOF(obj=VALUE%dof, &
-                                            ivar=ivar_value, idof=idof_value))
-
-  CALL lis_vector_set_values9(code, s(1), s(3), tsize, VALUE%lis_ptr, &
-                              obj%lis_ptr, areal, p(1), p(3), ierr)
-
-  CALL CHKERR(ierr)
-
-TYPE IS (VectorFieldLis_)
-
-  p = GetNodeLoc(obj=VALUE%dof, idof=GetIDOF(obj=VALUE%dof, &
-                                            ivar=ivar_value, idof=idof_value))
-
-  CALL lis_vector_set_values9(code, s(1), s(3), tsize, VALUE%lis_ptr, &
-                              obj%lis_ptr, areal, p(1), p(3), ierr)
-
-  CALL CHKERR(ierr)
-
-TYPE IS (STVectorFieldLis_)
-
-  p = GetNodeLoc(obj=VALUE%dof, idof=GetIDOF(obj=VALUE%dof, &
-                                            ivar=ivar_value, idof=idof_value))
-
-  CALL lis_vector_set_values9(code, s(1), s(3), tsize, VALUE%lis_ptr, &
-                              obj%lis_ptr, areal, p(1), p(3), ierr)
-
-  CALL CHKERR(ierr)
-
-#ifdef DEBUG_VER
 CLASS DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[INTERNAL ERROR] :: No case found for the type of VALUE')
-#endif
-
+  p = GetNodeLoc(obj=VALUE%dof, idof=GetIDOF(obj=VALUE%dof, &
+                                            ivar=ivar_value, idof=idof_value))
 END SELECT
+
+! SetMultiple works between engines (native, LIS, ...)
+CALL obj%SetMultiple(istart=s(1), iend=s(2), stride=s(3), VALUE=VALUE, &
+                     istart_value=p(1), iend_value=p(2), stride_value=p(3), &
+                     scale=scale, addContribution=addContribution)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -318,6 +227,11 @@ areal = Input(option=scale, default=math%one)
 
 tsize = (iend - istart) / stride + 1
 
+#ifdef DEBUG_VER
+CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
+                  myName, "a=size of the range of VALUE, b=tsize")
+#endif
+
 CALL lis_vector_set_values8(code, istart, stride, tsize, VALUE, obj%lis_ptr, &
                             areal, istart_value, stride_value, ierr)
 
@@ -382,7 +296,7 @@ MODULE PROCEDURE obj_SetMultiple5
 CHARACTER(*), PARAMETER :: myName = "obj_SetMultiple5()"
 LOGICAL(LGT) :: isok
 #endif
-INTEGER(I4B) :: ierr, code, tsize, tsize2, iend_value2
+INTEGER(I4B) :: ierr, code, tsize, iend_value2
 LOGICAL(LGT) :: isLis, isNative, isAdd
 REAL(DFP) :: areal
 REAL(DFP), POINTER :: realvec(:)
@@ -397,6 +311,11 @@ isAdd = Input(option=addContribution, default=math%no)
 areal = Input(option=scale, default=math%one)
 tsize = (iend - istart) / stride + 1
 iend_value2 = istart_value + (tsize - 1) * stride_value
+
+#ifdef DEBUG_VER
+CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
+                  myName, "a=size of the range of VALUE, b=tsize")
+#endif
 
 isNative = VALUE%engine%INDEX("NATIVE") .EQ. math%one_i
 isLis = VALUE%engine%INDEX("LIS") .EQ. math%one_i
@@ -439,7 +358,7 @@ ELSE IF (isLis) THEN
 ELSE
   ALLOCATE (temp(tsize))
   CALL VALUE%GetMultiple(istart=istart_value, iend=iend_value2, &
-                         stride=stride_value, VALUE=temp, tsize=tsize2)
+                         stride=stride_value, VALUE=temp, tsize=tsize)
   CALL obj%SetMultiple3( &
     istart=istart, iend=iend, stride=stride, VALUE=temp, istart_value=1, &
     iend_value=tsize, stride_value=1, scale=areal, addContribution=isAdd)
