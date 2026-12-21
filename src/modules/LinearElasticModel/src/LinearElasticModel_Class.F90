@@ -87,6 +87,8 @@
 !     inputs of several values. `IsotropicElasticTangent` and
 !     `IsotropicElasticCompliance` are no longer public; use
 !     `GetElasticTangent` and `GetElasticCompliance` with `[K, G]`.
+!   - 2026-12-21: `Export` and `Import` to an HDF5 file, also for
+!     `LinearPoroElasticModel_`, easifem/classes#1293
 
 MODULE LinearElasticModel_Class
 USE AbstractInfinitesimalStrainElasticModel_Class, ONLY: &
@@ -96,6 +98,7 @@ USE ElasticityOpt_Class, ONLY: TypeElasticityOpt
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
 USE tomlf, ONLY: toml_table
 
 IMPLICIT NONE
@@ -129,6 +132,12 @@ TYPE, EXTENDS(AbstractInfinitesimalStrainElasticModel_) :: LinearElasticModel_
   !! if not set
 
 CONTAINS
+
+  ! @HDFMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
+  !! Write the model to an HDF5 file
+  PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
+  !! Read the model from an HDF5 file
 
   ! @SetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: SetElasticParam => obj_SetElasticParam
@@ -202,6 +211,73 @@ TYPE :: LinearElasticModelPointer_
   CLASS(LinearElasticModel_), POINTER :: ptr => NULL()
   !! pointer to the model
 END TYPE LinearElasticModelPointer_
+
+!----------------------------------------------------------------------------
+!                                                          Export@HDFMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Write the model to an HDF5 file
+!
+! Writes these datasets under `group`:
+!
+! - `StringR0/name`: the name of the model, if it has one,
+! - `StringR0/elasticity`: `ISO`, `ORTHO`, `TRANS` or `ANISO`,
+! - `StringR0/<input>Name`: the name of the property of the material for
+!   each input that has one, for example `StringR0/youngsModulusName`,
+! - `IntR0/symmetryAxis`,
+! - `BoolR0/isInitiated`, `BoolR0/isPlaneStress`, `BoolR0/isPlaneStrain`,
+! - `RealR1/defaultProps`: the default parameters, if they are set.
+!
+! `LinearPoroElasticModel_` inherits this method.
+!
+! Examples
+!
+! - [test 1](|classes|LinearElasticModel/examples/Export_test_1.F90)
+!
+! See also: [[LinearElasticModel_:Import]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Export(obj, hdf5, group)
+    CLASS(LinearElasticModel_), INTENT(IN) :: obj
+    !! model
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with write access
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group in the file
+  END SUBROUTINE obj_Export
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                          Import@HDFMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Read the model from an HDF5 file
+!
+! Reads the datasets that [[LinearElasticModel_:Export]] wrote under
+! `group`. It deallocates `obj` first, so the old data are replaced.
+!
+! `LinearPoroElasticModel_` inherits this method.
+!
+! Examples
+!
+! - [test 1](|classes|LinearElasticModel/examples/Export_test_1.F90)
+!
+! See also: [[LinearElasticModel_:Export]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Import(obj, hdf5, group)
+    CLASS(LinearElasticModel_), INTENT(INOUT) :: obj
+    !! model
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with read access
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group in the file
+  END SUBROUTINE obj_Import
+END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                  SetElasticParam@SetMethods
