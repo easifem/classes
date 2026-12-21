@@ -22,6 +22,11 @@ SUBMODULE(NewtonianFluidModel_Class) TomlMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "NewtonianFluidModel_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -42,7 +47,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-! the data of an initiated model is replaced
+! the data of an initiated model is replaced; on an error below, obj is
+! not initiated
 CALL obj%DEALLOCATE()
 
 CALL GetValue(table=table, key="dynamicViscosity", VALUE=mu, &
@@ -62,9 +68,7 @@ END IF
 
 CALL GetValue(table=table, key="name", VALUE=astr, &
               default_value="NewtonianFluidModel")
-CALL obj%SetName(astr%chars())
-obj%mu = mu
-CALL obj%SetIsInitiated(math%yes)
+CALL obj%Initiate(dynamicViscosity=mu, name=astr%chars())
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

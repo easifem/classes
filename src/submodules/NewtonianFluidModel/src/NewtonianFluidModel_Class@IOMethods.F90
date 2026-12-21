@@ -19,9 +19,14 @@
 ! summary: This submodule contains input-output methods
 
 SUBMODULE(NewtonianFluidModel_Class) IOMethods
-USE Display_Method, ONLY: Display, ToString
 USE AbstractMaterialModel_Class, ONLY: AbstractMaterialModelDisplay
+USE Display_Method, ONLY: Display
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "NewtonianFluidModel_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------

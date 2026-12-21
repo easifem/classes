@@ -20,6 +20,11 @@ USE AbstractMaterialModel_Class, ONLY: AbstractMaterialModelDeallocate
 USE BaseType, ONLY: math => TypeMathOpt
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "NewtonianFluidModel_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -68,7 +73,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-obj%mu = 0.0
+obj%mu = 0.0_DFP
 CALL AbstractMaterialModelDeallocate(obj)
 
 #ifdef DEBUG_VER
@@ -82,7 +87,21 @@ END PROCEDURE obj_Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Final
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Final()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Final
 
 END SUBMODULE ConstructorMethods

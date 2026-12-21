@@ -19,9 +19,12 @@
 ! summary: This submodule contains input-output methods
 
 SUBMODULE(NewtonianFluidModel_Class) HDFMethods
-USE BaseMethod
-USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "NewtonianFluidModel_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -35,13 +38,15 @@ LOGICAL(LGT) :: isok
 #endif
 
 TYPE(String) :: dsetname, strval
+REAL(DFP) :: mu
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-! the data of an initiated model is replaced
+! the data of an initiated model is replaced; on an error below, obj is
+! not initiated
 CALL obj%DEALLOCATE()
 
 #ifdef DEBUG_VER
@@ -66,12 +71,11 @@ END IF
 
 dsetname = TRIM(group)//"/name"
 CALL hdf5%READ(dsetname=dsetname%chars(), vals=strval)
-CALL obj%SetName(strval%chars())
 
 dsetname = TRIM(group)//"/dynamicViscosity"
-CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%mu)
+CALL hdf5%READ(dsetname=dsetname%chars(), vals=mu)
 
-CALL obj%SetIsInitiated(math%yes)
+CALL obj%Initiate(dynamicViscosity=mu, name=strval%chars())
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -85,10 +89,10 @@ END PROCEDURE obj_Import
 
 MODULE PROCEDURE obj_Export
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Export"
+CHARACTER(*), PARAMETER :: myName = "obj_Export()"
+LOGICAL(LGT) :: isok
 #endif
 
-LOGICAL(LGT) :: isok
 TYPE(String) :: dsetname, strval
 
 #ifdef DEBUG_VER
@@ -116,7 +120,7 @@ CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=strval)
 strval = ""
 
 dsetname = group//"/dynamicViscosity"
-CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%Mu)
+CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=obj%mu)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
