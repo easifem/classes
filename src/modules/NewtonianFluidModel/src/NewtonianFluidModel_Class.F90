@@ -177,14 +177,27 @@ END INTERFACE
 ! date: 2021-10-02
 ! summary: Initiate the Newtonian fluid model from an HDF5 file
 !
-! This routine is not finished yet.
-! It does not read any data from `hdf5`.
-! In debug builds it raises an error.
+! This routine reads the two datasets that
+! [[NewtonianFluidModel_:Export]] writes into the group `group`.
 !
-! @todo
-! Read the name and the dynamic viscosity from `group`, as
-! [[NewtonianFluidModel_:Export]] writes them.
-! @endtodo
+! 1. `name` holds the name of the model.
+! 2. `dynamicViscosity` holds the dynamic viscosity.
+!
+! It deallocates `obj` first, so the data of an initiated model is
+! replaced. Afterwards the model is initiated.
+!
+! In debug builds it checks that the file is open with read permission.
+! A group without the two datasets is a user error: a debug build raises
+! an error and returns, with `obj` not initiated. A release build does
+! not check it.
+!
+! Changes:
+!   - 2026-12-21: The routine reads the model. Before, it was a stub
+!     that read nothing (#1256).
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/Import_test_1.F90)
 !
 ! See also: [[NewtonianFluidModel_:Export]]
 
@@ -476,12 +489,35 @@ END INTERFACE
 ! date:  2023-11-08
 ! summary: Reads the model from a toml table
 !
-! This routine is not finished. It does not read anything.
-! In a debug build, it raises an error.
+! This routine reads the model from `table`, which has these keys.
 !
-! @todo
-! Read the dynamic viscosity from `table`.
-! @endtodo
+! - `name` (optional): the name of the model. Default
+!   `"NewtonianFluidModel"`, a name that
+!   [[MaterialFactory:FluidMechanicsModelFactory]] accepts.
+! - `dynamicViscosity` (required): the dynamic viscosity.
+!
+! ```toml
+! [fluid.newtonianFluidModel]
+! name = "newtonianFluidModel"
+! dynamicViscosity = 1.0e-3
+! ```
+!
+! It deallocates `obj` first, so the data of an initiated model is
+! replaced. Afterwards the model is initiated.
+!
+! A table without `dynamicViscosity` is a user error: a debug build
+! raises an error and returns, with `obj` not initiated. A release build
+! does not check it; the dynamic viscosity is then 0.
+!
+! Changes:
+!   - 2026-12-21: The routine reads the model. Before, it was a stub
+!     that read nothing (#1256).
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[AbstractMaterialModel_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
