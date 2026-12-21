@@ -15,6 +15,7 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(LinSolver_Class) SolveMethods
+USE BaseType, ONLY: TypePrecondOpt
 USE BaseType, ONLY: TypeSolverNameOpt
 USE BaseType, ONLY: math => TypeMathOpt
 USE CSRMatrix_Method, ONLY: LinSolve
@@ -106,6 +107,11 @@ SUBROUTINE CHECKERROR(IPAR, FPAR, myName)
 
   ! internal variable
   INTEGER(I4B) :: ierr, unitNo
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
 
   ierr = IPAR(1)
 
@@ -229,15 +235,85 @@ SUBROUTINE DisplayConvergence(iter, FPAR, verbosity)
 END SUBROUTINE DisplayConvergence
 
 !----------------------------------------------------------------------------
-!                                                                    Display
+!                                                        BuildPreconditioner
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Build the preconditioner of the matrix from the options
+!
+! It does nothing if the preconditioner is valid, if the options ask for
+! no preconditioner, or if their name is not one of `ilut`, `ilutp`,
+! `ilud`, `iludp` and `iluk`. In the last case the caller builds it.
+
+SUBROUTINE BuildPreconditioner(obj, amat)
+  CLASS(LinSolver_), INTENT(INOUT) :: obj
+  !! The linear solver
+  CLASS(AbstractMatrixField_), INTENT(INOUT) :: amat
+  !! The matrix of the linear solver
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "BuildPreconditioner()"
+#endif
+  INTEGER(I4B) :: solverName, option, name, lfil, mbloc
+  REAL(DFP) :: droptol, permtol, alpha
+  LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  CALL obj%GetParam(solverName=solverName, preconditionOption=option, &
+                    p_name=name, p_ilu_lfil=lfil, p_ilu_mbloc=mbloc, &
+                    p_ilu_droptol=droptol, p_ilu_permtol=permtol, &
+                    p_ilu_alpha=alpha)
+
+  isok = obj%isPrecondOutdated .AND. option .NE. TypePrecondOpt%NONE &
+         .AND. solverName .NE. TypeSolverNameOpt%SUPERLU
+
+  IF (isok) THEN
+    SELECT CASE (name)
+    CASE (TypePrecondOpt%ilut, TypePrecondOpt%ilutp, TypePrecondOpt%ilud, &
+          TypePrecondOpt%iludp, TypePrecondOpt%iluk)
+
+      SELECT TYPE (amat)
+      CLASS IS (MatrixField_)
+        CALL amat%SetPrecondition(name=name, lfil=lfil, droptol=droptol, &
+                                  permtol=permtol, mbloc=mbloc, alpha=alpha)
+        obj%isPrecondOutdated = math%no
+
+#ifdef DEBUG_VER
+      CLASS DEFAULT
+        CALL AssertError1(math%no, myName, &
+                          'No case found for the type of amat')
+#endif
+      END SELECT
+
+    CASE DEFAULT
+      ! the caller builds the preconditioner
+    END SELECT
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE BuildPreconditioner
+
+!----------------------------------------------------------------------------
+!                                                                      Solve
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Solve
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Solve()"
+LOGICAL(LGT) :: isok
+#endif
+
 REAL(DFP), POINTER :: rhsvar(:), solvar(:)
 INTEGER(I4B) :: info, printStat
 INTEGER(I4B) :: solverName
-LOGICAL(LGT) :: isok
 CLASS(AbstractMatrixField_), POINTER :: amat
 
 #ifdef DEBUG_VER
@@ -245,9 +321,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%GetParam(isInitiated=isok, solverName=solverName, amat=amat)
+CALL obj%GetParam(solverName=solverName, amat=amat)
 
 #ifdef DEBUG_VER
+CALL obj%GetParam(isInitiated=isok)
 CALL AssertError1(isok, myname, 'Linear solver is not initiated!')
 #endif
 
@@ -255,6 +332,8 @@ CALL AssertError1(isok, myname, 'Linear solver is not initiated!')
 isok = ASSOCIATED(amat)
 CALL AssertError1(isok, myname, 'Amat is not associated')
 #endif
+
+CALL BuildPreconditioner(obj=obj, amat=amat)
 
 SELECT CASE (solverName)
 
@@ -393,70 +472,7 @@ END PROCEDURE obj_Solve
 #define _SUBROUTINE_NAME_ LS_SOLVE_CG
 #define _LIS_NAME_ CG
 #define _MY_NAME_ "LS_SOLVE_CG"
-! #include "./include/LIS_SOLVE.F90"
-
-SUBROUTINE _SUBROUTINE_NAME_(obj, sol, rhs)
-  CLASS(LinSolver_), TARGET, INTENT(INOUT) :: obj
-  REAL(DFP), INTENT(INOUT) :: sol(:)
-  REAL(DFP), INTENT(INOUT) :: rhs(:)
-
-  ! Internal variables
-  CHARACTER(*), PARAMETER :: myName = _MY_NAME_
-  INTEGER(I4B) :: n
-  CLASS(AbstractMatrixField_), POINTER :: amat
-  TYPE(SolverState_) :: state
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-  obj%IPAR(1) = math%zero_i
-  obj%FPAR(11) = math%zero
-  CALL obj%GetParam(globalNumRow=n, amat=amat)
-  obj%IPAR(7) = math%one_i
-
-  main_loop: DO
-
-    CALL _LIS_NAME_(n, rhs, sol, obj%ipar, obj%fpar, obj%w, state)
-
-    IF (obj%IPAR(1) .GT. math%zero_i) THEN
-
-      CALL PERFORM_TASK(amat=amat, &
-                        y=obj%W(obj%IPAR(9):obj%IPAR(9) + n - 1), &
-                        x=obj%W(obj%IPAR(8):obj%IPAR(8) + n - 1), &
-                        ierr=obj%IPAR(1))
-
-    ELSE IF (obj%IPAR(1) .LT. math%zero_i) THEN
-
-      IF (obj%fpar(6) .LE. obj%fpar(4)) EXIT main_loop
-
-      CALL CHECKERROR(IPAR=obj%ipar, FPAR=obj%fpar, myName=myName)
-      EXIT main_loop
-
-    ELSE IF (obj%ipar(1) .EQ. math%zero_i) THEN
-
-      CALL obj%SetParam(ierr=obj%ipar(1), iter=obj%ipar(7))
-
-      CALL DisplayConvergence(iter=obj%ipar(7), fpar=obj%FPAR, &
-                              verbosity=obj%verbosity)
-      EXIT main_loop
-
-    END IF
-
-  END DO main_loop
-
-  ! Initial residual/error norm
-  CALL obj%SetParam(error0=obj%fpar(3), tol=obj%fpar(4), &
-                    error=obj%fpar(6), normRes=obj%fpar(5))
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-
-END SUBROUTINE _SUBROUTINE_NAME_
-
+#include "./include/LIS_SOLVE.F90"
 #undef _SUBROUTINE_NAME_
 #undef _LIS_NAME_
 #undef _MY_NAME_

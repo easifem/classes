@@ -74,9 +74,16 @@ INTEGER(I4B), PARAMETER :: FPAR_LENGTH = 16
 ! preconditioner. It keeps the factors of the matrix for the next solve,
 ! see [[LinSolver_:SetFactored]].
 !
+! `Solve` builds the preconditioner of the matrix from the options when
+! the preconditioner option is not `NONE` and its name is `ILUT`,
+! `ILUTP`, `ILUD`, `ILUDP` or `ILUK`. It keeps the preconditioner for the
+! next solve. For any other name, build it with
+! [[MatrixField_:SetPrecondition]] before `Solve`.
+!
 ! Changes:
 !   - 2026-12-16: `SUPERLU` works through `Set` and `Solve`, and it
 !     reuses the factors of the matrix, easifem/classes#670
+!   - 2026-12-21: `Solve` builds the preconditioner, easifem/classes#671
 !
 ! Reference: https://www-users.cs.umn.edu/~saad/software/SPARSKIT/
 !
@@ -99,6 +106,9 @@ TYPE, EXTENDS(AbstractLinSolver_) :: LinSolver_
   !! True if the SuperLU factors of the matrix are valid.
   !! Only `SUPERLU` uses it. The caller must reset it with `SetFactored`
   !! when the values of the matrix change.
+  LOGICAL(LGT) :: isPrecondOutdated = .TRUE.
+  !! True if the next `Solve` builds the preconditioner again.
+  !! `SUPERLU` does not use it.
 
 CONTAINS
   PRIVATE
@@ -117,7 +127,7 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Set => obj_Set
   !! Set the matrix and preconditioning matrix
   PROCEDURE, PUBLIC, PASS(obj) :: SetFactored => obj_SetFactored
-  !! Tell the solver whether the SuperLU factors are valid
+  !! Tell the solver whether the factors of the matrix are valid
 
   ! GET:
   ! @GetMethods
@@ -270,7 +280,9 @@ END INTERFACE
 ! `SUPERLU` needs no workspace, so its size is zero.
 !
 ! `IsFactored` is false after the call, so the next `Solve` with
-! `SUPERLU` factors the matrix.
+! `SUPERLU` factors the matrix. In the same way, the next `Solve` builds
+! the preconditioner again, if the options name one, see
+! [[LinSolver_:Solve]].
 !
 ! In a debug build, `Set` raises an error if `LinSolver_` does not
 ! support the solver name. The message contains the name.
@@ -283,13 +295,15 @@ END INTERFACE
 ! @endnote
 !
 ! @note
-! `amat` must stay allocated while the solver uses it. It must hold
-! its preconditioner when the options ask for one.
+! `amat` must stay allocated while the solver uses it.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-16: accepts `SUPERLU`, easifem/classes#670. The error for
 !     an unsupported solver contains its name, easifem/classes#1320
+!   - 2026-12-21: The next `Solve` builds the preconditioner. A Krylov
+!     subspace size of 1 or less means 15, as in the solvers of base,
+!     easifem/classes#1322
 !
 ! Examples
 !
@@ -314,30 +328,44 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2026-12-16
-! summary: Tell the solver whether the SuperLU factors are valid
+! summary: Tell the solver whether the factors of the matrix are valid
 !
 ! `Solve` with `SUPERLU` factors the matrix and keeps the factors. The
-! next `Solve` uses them again, which saves the factorization.
+! next `Solve` uses them again, which saves the factorization. The other
+! solvers do the same with the preconditioner that `Solve` builds from
+! the options.
 !
 ! Call this method with `.FALSE.` after each change of the matrix values,
 ! for example after assembly or after `ApplyDirichletBC`. The next
-! `Solve` then factors the matrix again.
-!
-! The other solvers do not use this flag.
+! `Solve` then factors the matrix again, or builds the preconditioner
+! again.
 !
 ! @warning
 ! `Solve` does not see a change of the matrix values. Without this call
-! it uses the old factors, and the solution belongs to the old matrix.
+! `SUPERLU` uses the old factors, and the solution belongs to the old
+! matrix. A Krylov solver uses the old preconditioner. Its solution
+! belongs to the new matrix, but it may need more iterations or fail.
 ! @endwarning
+!
+! @note
+! A modified Newton method can keep the old preconditioner for some
+! iterations. Then do not call this method.
+! @endnote
 !
 ! @note
 ! The factors belong to the matrix, not to the solver. Pass `.TRUE.` only
 ! if the matrix holds the factors of its present values.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-21: Also controls the preconditioner, easifem/classes#671
+!
 ! Examples
 !
 ! - [test 3](|classes|LinSolver/examples/Solve_test_3.F90)
+!   with SUPERLU
+! - [test 5](|classes|LinSolver/examples/Solve_test_5.F90)
+!   with a preconditioner
 !
 ! See also: [[LinSolver_:IsFactored]], [[LinSolver_:Solve]]
 
@@ -392,7 +420,7 @@ END INTERFACE
 ! summary: Display the linear solver
 !
 ! Prints the state of the parent type. If the solver is initiated, it
-! also prints `isFactored`.
+! also prints `isFactored` and whether the preconditioner is outdated.
 !
 ! Examples
 !
@@ -425,9 +453,22 @@ END INTERFACE
 ! The iterative solvers start from the values in `sol`. Put the initial
 ! guess there before the call. On return, `sol` holds the solution.
 !
-! If the solver hits the iteration limit before convergence, `Solve` raises
-! an error. Otherwise it stores the iteration count and the residual
-! norms in the solver.
+! `Solve` stores the return code in `ierr`, the iteration count in `iter`
+! and the residual norms. Read them with `GetParam`. The code is 0 on
+! convergence. If the solver hits the iteration limit before convergence,
+! the code is -1 and `Solve` raises an error.
+!
+! `iter` counts matrix-vector products, not iterations. The first product
+! gives the initial residual. After that, a method may need more than one
+! product in each iteration, for example two in BICG. The option `maxIter`
+! limits the same number.
+!
+! If the preconditioner option is not `NONE`, the solver uses the
+! preconditioner of the matrix. `Solve` builds it from the options when
+! its name is `ILUT`, `ILUTP`, `ILUD`, `ILUDP` or `ILUK`. This happens in
+! the first `Solve` after `Set`, and after `SetFactored(.FALSE.)`. For
+! any other name, the caller must build it with
+! [[MatrixField_:SetPrecondition]].
 !
 ! `SUPERLU` is a direct solver and behaves as follows.
 !
@@ -446,14 +487,19 @@ END INTERFACE
 ! @endnote
 !
 ! @note
-! With `SUPERLU`, `A` must be a `MatrixField_`. Call `SetFactored` with
-! `.FALSE.` after each change of the values of `A`.
+! `A` must be a `MatrixField_` with `SUPERLU` and with a preconditioner.
+! Call `SetFactored` with `.FALSE.` after each change of the values of
+! `A`.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-16: `SUPERLU` reuses the factors, sets `ierr` and `iter`,
 !     and does not print statistics by default, easifem/classes#670
 !   - 2026-12-21: Use the solvers of the `Sparsekit` module of easifemBase
+!   - 2026-12-21: Builds the preconditioner from the options,
+!     easifem/classes#671. CG reports an early stop like the other
+!     solvers, and `ierr` and `iter` are also set on failure,
+!     easifem/classes#1321
 !
 ! Examples
 !
@@ -465,6 +511,10 @@ END INTERFACE
 !   with SUPERLU
 ! - [test 4](|classes|LinSolver/examples/Solve_test_4.F90)
 !   with CGNR, BICG, DBICG, FOM, FGMRES and DQGMRES
+! - [test 5](|classes|LinSolver/examples/Solve_test_5.F90)
+!   with a preconditioner that is built again
+! - [test 6](|classes|LinSolver/examples/Solve_test_6.F90)
+!   with the iteration limit
 !
 ! See also: [[LinSolver_:Set]], [[LinSolver_:SetFactored]]
 

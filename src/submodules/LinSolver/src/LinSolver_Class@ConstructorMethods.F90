@@ -16,13 +16,11 @@
 !
 
 SUBMODULE(LinSolver_Class) ConstructorMethods
-USE BaseType, ONLY: TypePrecondOpt
-USE BaseType, ONLY: TypeConvergenceOpt
-USE BaseType, ONLY: math => TypeMathOpt
-USE InputUtility, ONLY: Input
 USE AbstractLinSolver_Class, ONLY: AbstractLinSolverDeallocate
 USE AbstractLinSolver_Class, ONLY: AbstractLinSolverInitiate
-USE LinSolverOpt_Class, ONLY: TypeLinSolverOpt
+USE BaseType, ONLY: TypeConvergenceOpt
+USE BaseType, ONLY: TypePrecondOpt
+USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -68,32 +66,7 @@ SUBROUTINE SetPreconditionOption(ipar, PRECOND_TYPE)
 END SUBROUTINE SetPreconditionOption
 
 !----------------------------------------------------------------------------
-!                                                       SetKrylovSubspaceSize
-!----------------------------------------------------------------------------
-
-SUBROUTINE SetKrylovSubspaceSize(ipar, m)
-  INTEGER(I4B), INTENT(INOUT) :: ipar(:)
-  INTEGER(I4B), OPTIONAL, INTENT(IN) :: m
-
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "SetKrylovSubspaceSize()"
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
-
-  ipar(5) = Input(default=TypeLinSolverOpt%krylovSubspaceSize, option=m)
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-END SUBROUTINE SetKrylovSubspaceSize
-
-!----------------------------------------------------------------------------
-!                                                                 SetMatIter
+!                                                                 SetMaxIter
 !----------------------------------------------------------------------------
 
 SUBROUTINE SetMaxIter(ipar, maxIter)
@@ -245,6 +218,7 @@ obj%ipar(5) = krylovSubspaceSize0
 CALL SetMaxIter(ipar=obj%ipar, maxIter=maxIter0)
 CALL SetTolerance(fpar=obj%fpar, rtol=rtol0, atol=atol0)
 obj%isFact = math%no
+obj%isPrecondOutdated = math%yes
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -271,6 +245,7 @@ obj%ipar = 0
 obj%fpar = 0.0_DFP
 IF (ALLOCATED(obj%w)) DEALLOCATE (obj%w)
 obj%isFact = math%no
+obj%isPrecondOutdated = math%yes
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

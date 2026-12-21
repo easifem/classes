@@ -23,10 +23,8 @@ SUBROUTINE _SUBROUTINE_NAME_(obj, sol, rhs)
   ! Internal variables
   CHARACTER(*), PARAMETER :: myName = _MY_NAME_
   INTEGER(I4B) :: n
-  REAL(DFP), ALLOCATABLE :: diag(:)
   CLASS(AbstractMatrixField_), POINTER :: amat
   TYPE(SolverState_) :: state
-  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -36,7 +34,7 @@ SUBROUTINE _SUBROUTINE_NAME_(obj, sol, rhs)
   obj%IPAR(1) = math%zero_i
   obj%FPAR(11) = math%zero
   CALL obj%GetParam(globalNumRow=n, amat=amat)
-  obj%IPAR(7) = math%one_i
+  obj%IPAR(7) = math%zero_i
 
   main_loop: DO
 
@@ -51,6 +49,7 @@ SUBROUTINE _SUBROUTINE_NAME_(obj, sol, rhs)
 
     ELSE IF (obj%IPAR(1) .LT. math%zero_i) THEN
 
+      CALL obj%SetParam(ierr=obj%ipar(1), iter=obj%ipar(7))
       CALL CHECKERROR(IPAR=obj%IPAR, FPAR=obj%FPAR, myName=myName)
       EXIT main_loop
 
