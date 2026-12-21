@@ -19,17 +19,13 @@ MODULE NeumannBC_Class
 USE AbstractDomain_Class, ONLY: AbstractDomain_
 USE DirichletBC_Class, ONLY: DirichletBC_
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE MeshSelection_Class, ONLY: MeshSelection_
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 PRIVATE
-
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "NeumannBC_Class"
-#endif
 
 PUBLIC :: NeumannBC_
 PUBLIC :: NeumannBCPointer_
@@ -102,7 +98,7 @@ END TYPE NeumannBCPointer_
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate_Vector(obj)
-    TYPE(NeumannBC_), ALLOCATABLE :: obj(:)
+    TYPE(NeumannBC_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! vector to deallocate
   END SUBROUTINE obj_Deallocate_Vector
 END INTERFACE
@@ -119,13 +115,21 @@ END INTERFACE NeumannBCDeallocate
 ! date:  2023-09-09
 ! summary:  Deallocate a vector of `NeumannBCPointer_`
 !
-! For each element of `obj` with an associated `ptr`, this routine
-! calls `Deallocate` on the target and nullifies `ptr`.
-! Then it deallocates `obj`. It does nothing if `obj` is not allocated.
+! This routine deallocates the target of each associated element of
+! `obj`. Then it deallocates `obj`. It does nothing if `obj` is not
+! allocated.
+! The targets may be of any child type of `NeumannBC_`. So use this
+! routine also for the lists of `ConstNeumannBCImportFromToml`.
 !
 ! @note
-! The targets of the pointers are not freed.
+! The list owns its targets. Each target must come from `ALLOCATE`, for
+! example from `NeumannBCImportFromToml`. Never point an element to a
+! local variable, and never put one target in two lists, if you free the
+! list with this routine.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-21: The targets are freed. Before, they leaked.
 !
 ! Examples
 !
@@ -135,7 +139,7 @@ END INTERFACE NeumannBCDeallocate
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate_Ptr_Vector(obj)
-    TYPE(NeumannBCPointer_), ALLOCATABLE :: obj(:)
+    TYPE(NeumannBCPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! vector of pointers to deallocate
   END SUBROUTINE obj_Deallocate_Ptr_Vector
 END INTERFACE
@@ -175,8 +179,8 @@ END INTERFACE
 ! This function returns the pointer stored in `bc(bcNo)%ptr`.
 ! If `bcNo` is absent, it returns the pointer of the last element.
 !
-! In debug mode, it raises an error when `bcNo` is larger than
-! `SIZE(bc)` or when the pointer is not associated.
+! In debug mode, it raises an error when `bcNo` is not between 1 and
+! `SIZE(bc)`, or when the pointer is not associated.
 !
 ! Changes:
 !   - 2023-09-10
@@ -214,8 +218,9 @@ END INTERFACE GetNeumannBCPointer
 ! This routine reads the TOML array named `tomlName` from `table`.
 ! Each entry of the array describes one boundary condition.
 !
-! 1. If the array is missing, `obj` gets size zero and the routine
-!    returns.
+! 1. If the array is missing, there is nothing to import. Then `obj`
+!    gets the size 0 if it is not allocated. If it is allocated, it stays
+!    as it is.
 ! 2. If `obj` is not allocated, it is allocated with one element per
 !    entry.
 ! 3. For each entry, a `NeumannBC_` object is allocated when
@@ -225,12 +230,14 @@ END INTERFACE GetNeumannBCPointer
 !
 ! @note
 ! If `obj` is already allocated, its size must equal the number of
-! entries in the array.
+! entries in the array. An associated `obj(ii)%ptr` must point to an
+! object of type `NeumannBC_`. Only debug builds check this.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|NeumannBC/examples/NeumannBCImportFromToml_test_1.F90)
+! - [test 2](|classes|NeumannBC/examples/NeumannBCImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml2]]
 
@@ -264,12 +271,18 @@ END INTERFACE NeumannBCImportFromToml
 ! as [[obj_ImportFromToml1]].
 !
 ! @note
-! Pass either `afile` or `filename`. `printToml` is not used.
+! Pass either `afile` or `filename`.
 ! @endnote
+!
+! If `printToml` is true, it first prints the array `tomlName`.
+!
+! Changes:
+!   - 2026-12-21: `printToml` works.
 !
 ! Examples
 !
 ! - [test 1](|classes|NeumannBC/examples/NeumannBCImportFromToml_test_1.F90)
+! - [test 2](|classes|NeumannBC/examples/NeumannBCImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -287,7 +300,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the TOML file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used
+    !! If true, print the array `tomlName`, default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -314,7 +327,7 @@ END INTERFACE NeumannBCImportFromToml
 
 INTERFACE
   MODULE SUBROUTINE obj_Display_Vector(obj, msg, unitNo)
-    TYPE(NeumannBC_) :: obj(:)
+    TYPE(NeumannBC_), INTENT(IN) :: obj(:)
     !! vector to display
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before each element
@@ -347,7 +360,7 @@ END INTERFACE NeumannBCDisplay
 
 INTERFACE
   MODULE SUBROUTINE obj_Display_Ptr_Vector(obj, msg, unitNo)
-    TYPE(NeumannBCPointer_) :: obj(:)
+    TYPE(NeumannBCPointer_), INTENT(IN) :: obj(:)
     !! vector of pointers to display
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before each element

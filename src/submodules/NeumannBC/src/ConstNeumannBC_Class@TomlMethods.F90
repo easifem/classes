@@ -27,6 +27,11 @@ USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: &
+  modName = "ConstNeumannBC_Class@TomlMethods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -34,7 +39,18 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_ImportConstBCFromToml
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ImportConstBCFromToml()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%ImportConstBCFromToml(table=table, dom=dom)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_ImportConstBCFromToml
 
 !----------------------------------------------------------------------------
