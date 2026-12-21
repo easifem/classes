@@ -24,12 +24,9 @@
 
 MODULE LinSolverFactory
 USE AbstractLinSolver_Class, ONLY: AbstractLinSolver_
-! USE LinSolver_Class
 IMPLICIT NONE
 
 PRIVATE
-
-CHARACTER(*), PRIVATE, PARAMETER :: modName = "LinSolverFactory"
 
 PUBLIC :: LinearSolverFactory
 
