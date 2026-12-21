@@ -43,6 +43,8 @@
 !     (classes#1272).
 !   - 2026-12-18: Each factory raises `[START]` and `[END]` in debug
 !     builds (classes#1273).
+!   - 2026-12-21: `GetSolidMechanicsModelName` gives the name back
+!     (classes#1293).
 
 MODULE MaterialFactory
 USE AbstractFluidMechanicsModel_Class, ONLY: AbstractFluidMechanicsModel_
@@ -58,6 +60,7 @@ PRIVATE
 
 PUBLIC :: InfinitesimalStrainModelFactory
 PUBLIC :: SolidMechanicsModelFactory
+PUBLIC :: GetSolidMechanicsModelName
 PUBLIC :: FluidMechanicsModelFactory
 PUBLIC :: PoroMechanicsModelFactory
 PUBLIC :: SolidMaterialFactory
@@ -254,6 +257,37 @@ INTERFACE
     CLASS(PorousMaterial_), POINTER :: ans
     !! new material; null for an unknown name; the caller owns it
   END FUNCTION PorousMaterialFactory
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                 GetSolidMechanicsModelName
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Name of a solid mechanics model, as its factory knows it
+!
+! Returns the name that [[SolidMechanicsModelFactory]] needs to create a
+! model of the same type as `obj`. The materials write it to an HDF5 file,
+! so that `Import` can create the model again. A type that the factory does
+! not know gives an empty name and an error in debug builds.
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - name of the model
+!
+! Examples
+!
+! - [test 1](|classes|MaterialFactory/examples/GetSolidMechanicsModelName_test_1.F90)
+!
+! See also: [[SolidMechanicsModelFactory]]
+
+INTERFACE
+  MODULE FUNCTION GetSolidMechanicsModelName(obj) RESULT(ans)
+    CLASS(AbstractSolidMechanicsModel_), INTENT(IN) :: obj
+    !! solid mechanics model
+    CHARACTER(:), ALLOCATABLE :: ans
+    !! name of the model
+  END FUNCTION GetSolidMechanicsModelName
 END INTERFACE
 
 END MODULE MaterialFactory

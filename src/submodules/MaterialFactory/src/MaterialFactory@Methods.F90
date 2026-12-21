@@ -106,6 +106,47 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE SolidMechanicsModelFactory
 
 !----------------------------------------------------------------------------
+!                                                 GetSolidMechanicsModelName
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE GetSolidMechanicsModelName
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "GetSolidMechanicsModelName()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+SELECT TYPE (obj)
+TYPE IS (LinearElasticModel_)
+  ans = "linearElasticModel"
+TYPE IS (LinearPoroElasticModel_)
+  ans = "linearPoroElasticModel"
+TYPE IS (AdditiveVonMisesModel_)
+  ans = "vonMises"
+TYPE IS (AdditiveDruckerPragerModel_)
+  ans = "druckerPrager"
+TYPE IS (AdditiveMohrCoulombModel_)
+  ans = "mohrCoulomb"
+TYPE IS (AdditiveCamClayModel_)
+  ans = "modifiedCamClay"
+CLASS DEFAULT
+  ans = ""
+#ifdef DEBUG_VER
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: No case found for this type')
+#endif
+END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE GetSolidMechanicsModelName
+
+!----------------------------------------------------------------------------
 !                                                 FluidMechanicsModelFactory
 !----------------------------------------------------------------------------
 
