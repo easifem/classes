@@ -2,7 +2,7 @@
 ! date: 2026-12-13
 ! summary: Testing ImportFromToml (toml file) of LinSolverOpt class
 !
-! Reads the [iluSolver] and [hybridSolver] tables of
+! Reads the [iluSolver], [hybridSolver] and [ilutpSolver] tables of
 ! ImportFromToml_test_2.toml. Each has a precondition table and a
 ! table of options for the chosen preconditioner.
 
@@ -79,6 +79,25 @@ BLOCK
           "ImportFromToml hybrid tol")
   CALL OK(ABS(obj%GetHybridOmega() - 1.25_DFP) .LT. tol, &
           "ImportFromToml hybrid omega")
+
+  CALL obj%DEALLOCATE()
+END BLOCK
+
+! Test 3: ILUTP preconditioner, it has the same keys as ILU
+BLOCK
+  TYPE(LinSolverOpt_) :: obj
+  INTEGER(I4B) :: lfil, mbloc
+  REAL(DFP) :: droptol, permtol
+
+  CALL obj%ImportFromToml(tomlName="ilutpSolver", filename=filename)
+
+  CALL OK(obj%GetPreconditionName() .EQ. TypePrecondOpt%ilutp, &
+          "ImportFromToml ilutp name")
+  CALL obj%GetParam(p_ilu_lfil=lfil, p_ilu_mbloc=mbloc, &
+                    p_ilu_droptol=droptol, p_ilu_permtol=permtol)
+  CALL OK(lfil .EQ. 7 .AND. mbloc .EQ. 30, "ImportFromToml ilutp integers")
+  CALL OK(ABS(droptol - 0.002_DFP) .LT. tol .AND. &
+          ABS(permtol - 0.75_DFP) .LT. tol, "ImportFromToml ilutp reals")
 
   CALL obj%DEALLOCATE()
 END BLOCK

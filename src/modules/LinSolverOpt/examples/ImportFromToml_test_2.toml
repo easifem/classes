@@ -18,6 +18,20 @@ droptol = 0.001
 permtol = 0.25
 alpha = 0.8
 
+[ilutpSolver]
+engine = "NATIVE_SERIAL"
+solverName = "GMRES"
+
+[ilutpSolver.precondition]
+option = "RIGHT"
+name = "ilutp"
+
+[ilutpSolver.precondition.ilutp]
+lfil = 7
+mbloc = 30
+droptol = 0.002
+permtol = 0.75
+
 [hybridSolver]
 engine = "LIS_OMP"
 solverName = "GMRES"

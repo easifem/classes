@@ -2139,14 +2139,21 @@ END INTERFACE
 ! If the subtable is missing, the routine stops here.
 ! Otherwise it reads the keys `option` and `name` from the subtable.
 ! Then it reads the preconditioner parameters from the subtable named
-! after the preconditioner, such as `ILU` or `HYBRID`.
+! after the preconditioner, such as `ILU` or `HYBRID`. `ILU`, `ILUT`,
+! `ILUTP`, `ILUD`, `ILUDP`, `ILU0` and `ILUK` have the same keys: `lfil`,
+! `mbloc`, `fill`, `droptol`, `permtol` and `alpha`.
+!
+! Changes:
+!   - 2026-12-21: Reads the parameters of `ILUT`, `ILUTP`, `ILUD`,
+!     `ILUDP`, `ILU0` and `ILUK`, easifem/classes#671
 !
 ! Examples
 !
 ! - [test 1](|classes|LinSolverOpt/examples/ImportFromToml_test_1.F90)
 !   table without a `precondition` subtable
 ! - [test 2](|classes|LinSolverOpt/examples/ImportFromToml_test_2.F90)
-!   ILU and Hybrid preconditioners, read through `ImportFromToml2`
+!   ILU, ILUTP and Hybrid preconditioners, read through
+!   `ImportFromToml2`
 ! - [test 3](|classes|LinSolverOpt/examples/ImportFromToml_test_3.F90)
 !   the other preconditioners, read through `ImportFromToml2`
 !
