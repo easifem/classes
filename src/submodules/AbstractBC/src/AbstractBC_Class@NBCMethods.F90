@@ -19,18 +19,21 @@ SUBMODULE(AbstractBC_Class) NBCMethods
 USE AbstractFE_Class, ONLY: AbstractFE_
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractBC_Class@NBCMethods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                 GetNBCValue
+!                                                               GetFacetData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_GetNBCValue
+MODULE PROCEDURE obj_GetFacetData
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetNBCValue()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetFacetData()"
 #endif
 
-LOGICAL(LGT), PARAMETER :: yes = .TRUE., no = .FALSE.
 INTEGER(I4B) :: localCellNumber, localFaceNumber
 CLASS(AbstractFE_), POINTER :: feptr, geofeptr
 
@@ -41,23 +44,24 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL obj%GetElemToFace(indx=indx, localCellNumber=localCellNumber, &
                        localFaceNumber=localFaceNumber)
-CALL fedof%SetFE(globalElement=localCellNumber, islocal=yes)
-CALL geofedof%SetFE(globalElement=localCellNumber, islocal=yes)
+CALL fedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
+CALL geofedof%SetFE(globalElement=localCellNumber, islocal=math%yes)
 
 CALL fedof%GetConnectivity_( &
-  globalElement=localCellNumber, islocal=yes, ans=cellCon, tsize=tcellCon, &
-  opt="A")
+  globalElement=localCellNumber, islocal=math%yes, ans=cellCon, &
+  tsize=tCellCon, opt="A")
 
 CALL geofedof%GetConnectivity_( &
-  globalElement=localCellNumber, islocal=yes, ans=geoCellCon, &
+  globalElement=localCellNumber, islocal=math%yes, ans=geoCellCon, &
   tsize=tGeoCellCon, opt="A")
 
 CALL geofedof%GetFacetConnectivity_( &
-  globalElement=localCellNumber, islocal=yes, ans=geoFacetCon, &
-  tsize=tgeoFacetCon, localFaceNumber=localFaceNumber)
+  globalElement=localCellNumber, islocal=math%yes, ans=geoFacetCon, &
+  tsize=tGeoFacetCon, localFaceNumber=localFaceNumber)
 
-feptr => fedof%GetFEPointer(globalElement=localCellNumber, islocal=yes)
-geofeptr => geofedof%GetFEPointer(globalElement=localCellNumber, islocal=yes)
+feptr => fedof%GetFEPointer(globalElement=localCellNumber, islocal=math%yes)
+geofeptr => geofedof%GetFEPointer(globalElement=localCellNumber, &
+                                  islocal=math%yes)
 
 CALL feptr%GetFacetQuadraturePoints( &
   quad=quad, facetQuad=facetQuad, localFaceNumber=localFaceNumber)
@@ -70,24 +74,20 @@ CALL geofeptr%GetLocalFacetElemShapeData( &
   elemsd=geoElemsd, facetElemsd=geoFacetElemsd, quad=quad, &
   facetQuad=facetQuad, localFaceNumber=localFaceNumber)
 
-CALL mesh%GetNodeCoord(nodeCoord=xij, nrow=xij_i, ncol=xij_j, islocal=yes, &
-                       globalElement=localCellNumber)
+CALL mesh%GetNodeCoord(nodeCoord=xij, nrow=xij_i, ncol=xij_j, &
+                       islocal=math%yes, globalElement=localCellNumber)
 
 CALL feptr%GetGlobalFacetElemShapeData( &
   elemsd=elemsd, facetElemsd=facetElemsd, localFaceNumber=localFaceNumber, &
   geoElemsd=geoElemsd, geoFacetElemsd=geoFacetElemsd, xij=xij)
+
+NULLIFY (feptr, geofeptr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE obj_GetNBCValue
-
-!----------------------------------------------------------------------------
-!                                                              Include error
-!----------------------------------------------------------------------------
-
-#include "../../include/errors.F90"
+END PROCEDURE obj_GetFacetData
 
 END SUBMODULE NBCMethods

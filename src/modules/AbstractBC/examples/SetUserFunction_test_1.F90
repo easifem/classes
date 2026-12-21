@@ -22,7 +22,9 @@
 ! - SetUserFunction makes IsUseFunction true,
 ! - GetParam gives isUserFunction and useFunction as true,
 ! - Get gives g at each boundary node: 1, 6 and 11,
-! - Set(userFunction) works the same way.
+! - Set(userFunction) works the same way,
+! - a new function replaces the old one, and the object frees the old one,
+! - the function that is set already can be set again.
 
 PROGRAM main
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
@@ -50,11 +52,12 @@ TYPE(HDF5File_) :: meshfile
 TYPE(MeshSelection_) :: boundary
 TYPE(FEDOF_) :: fedof, geofedof
 TYPE(DirichletBC_) :: obj
-PROCEDURE(InterfaceScalarSubroutine), POINTER :: funcptr
+PROCEDURE(InterfaceScalarSubroutine), POINTER :: funcptr, otherptr
 
 CALL e%SetQuietMode(math%yes)
 
 funcptr => BoundaryValue
+otherptr => OtherValue
 
 CALL meshfile%Initiate(filename=meshFileName, mode="READ")
 CALL meshfile%OPEN()
@@ -107,6 +110,26 @@ BLOCK
 
   CALL OK(obj%IsUseFunction(), "Set(userFunction): IsUseFunction")
   CALL OK(HasFunctionValues(), "Set(userFunction): Get gives g")
+END BLOCK
+
+! Test 3: replace the function. The object frees the old one, so the
+! test has no memory leak.
+BLOCK
+  TYPE(UserFunction_), POINTER :: func
+
+  func => NewFunction()
+  CALL func%SetScalarFunctionPointer(otherptr)
+  CALL obj%SetUserFunction(func)
+  CALL OK(.NOT. HasFunctionValues(), "new function: Get gives other values")
+
+  func => NewFunction()
+  CALL obj%Set(userFunction=func)
+  CALL OK(HasFunctionValues(), "new function: Get gives g")
+
+  ! The same function again: the object must not free it
+  CALL obj%SetUserFunction(func)
+  func => NULL()
+  CALL OK(HasFunctionValues(), "same function: Get gives g")
 END BLOCK
 
 CALL obj%DEALLOCATE()
@@ -175,5 +198,18 @@ SUBROUTINE BoundaryValue(args, nargs, ans)
 
   ans = 1.0_DFP + args(1)
 END SUBROUTINE BoundaryValue
+
+!----------------------------------------------------------------------------
+!                                                                OtherValue
+!----------------------------------------------------------------------------
+
+! 5 + x
+SUBROUTINE OtherValue(args, nargs, ans)
+  REAL(DFP), INTENT(IN) :: args(:)
+  INTEGER(I4B), INTENT(IN) :: nargs
+  REAL(DFP), INTENT(INOUT) :: ans
+
+  ans = 5.0_DFP + args(1)
+END SUBROUTINE OtherValue
 
 END PROGRAM main

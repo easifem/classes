@@ -19,11 +19,14 @@ SUBMODULE(AbstractBC_Class) SetMethods
 USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
 USE BaseType, ONLY: TypeMeshOpt
-USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 USE GlobalData, ONLY: CHAR_LF
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractBC_Class@SetMethods"
+#endif
 
 CONTAINS
 
@@ -41,7 +44,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL Reallocate(obj%nodalValue, math%one_i, math%one_i)
+obj%nrow = math%one_i
+obj%ncol = math%one_i
+CALL Reallocate(obj%nodalValue, obj%nrow, obj%ncol)
 obj%nodalValue = val
 obj%isUserFunction = math%no
 obj%isUseExternal = math%no
@@ -67,7 +72,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START]')
 #endif
 
-obj%func => val
+CALL SetFuncPointer(obj=obj, val=val)
 obj%isUserFunction = math%yes
 obj%isUseExternal = math%no
 
@@ -77,6 +82,49 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 END PROCEDURE obj_SetUserFunction
+
+!----------------------------------------------------------------------------
+!                                                             SetFuncPointer
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Point obj%func to val and free the old function
+!
+! `obj` owns its function. The old function is freed, unless it is `val`
+! itself.
+
+SUBROUTINE SetFuncPointer(obj, val)
+  CLASS(AbstractBC_), INTENT(INOUT) :: obj
+  !! Abstract boundary condition
+  TYPE(UserFunction_), TARGET, INTENT(IN) :: val
+  !! The new user function
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "SetFuncPointer()"
+#endif
+
+  LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  isok = ASSOCIATED(obj%func)
+  IF (isok) isok = .NOT. ASSOCIATED(obj%func, val)
+  IF (isok) THEN
+    CALL obj%func%DEALLOCATE()
+    DEALLOCATE (obj%func)
+  END IF
+
+  obj%func => val
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE SetFuncPointer
 
 !----------------------------------------------------------------------------
 !                                                           SetNodalValueType
@@ -174,7 +222,7 @@ CASE (4)
   obj%nodalvalue(1:obj%nrow, 1:obj%ncol) = spaceTimeNodalValue
 
 CASE (5)
-  obj%func => userFunction
+  CALL SetFuncPointer(obj=obj, val=userFunction)
 
 CASE DEFAULT
 
@@ -195,6 +243,7 @@ END PROCEDURE obj_Set
 !                                                               SetCheckError
 !----------------------------------------------------------------------------
 
+#ifdef DEBUG_VER
 SUBROUTINE SetCheckError(obj, constantNodalValue, spaceNodalValue, &
                          timeNodalValue, spaceTimeNodalValue, &
                          userFunction)
@@ -206,22 +255,16 @@ SUBROUTINE SetCheckError(obj, constantNodalValue, spaceNodalValue, &
   TYPE(UserFunction_), TARGET, OPTIONAL, INTENT(IN) :: userFunction
 
   ! Internal variables
-#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myname = "SetCheckError()"
-#endif
 
   LOGICAL(LGT) :: isConstVal, isSpaceVal, isTimeVal, isSTVal, &
                   isUserFunction, bool1, bool2, notFunc_notExt, isok
 
-#ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
-#endif
 
-#ifdef DEBUG_VER
   CALL AssertError1(obj%isInit, myName, &
                     "AbstractBC_ object is not initiated")
-#endif
 
   notFunc_notExt = (.NOT. obj%isUserFunction) .AND. (.NOT. obj%isUseExternal)
 
@@ -231,7 +274,6 @@ SUBROUTINE SetCheckError(obj, constantNodalValue, spaceNodalValue, &
   isTimeVal = PRESENT(timeNodalValue)
   isSTVal = PRESENT(spaceTimeNodalValue)
 
-#ifdef DEBUG_VER
   isok = notFunc_notExt .AND. isUserFunction
   IF (isok) THEN
     CALL AssertError1(math%no, myName, &
@@ -239,9 +281,7 @@ SUBROUTINE SetCheckError(obj, constantNodalValue, spaceNodalValue, &
                       &useFunction=.FALSE. and isUseExternal=.FALSE. &
                       &So you cannot provide userFunction.")
   END IF
-#endif
 
-#ifdef DEBUG_VER
   bool1 = notFunc_notExt .AND. isConstVal
   bool2 = bool1 .AND. (obj%nodalValueType .NE. TypeFEVariableOpt%constant)
   IF (bool2) THEN
@@ -250,10 +290,8 @@ SUBROUTINE SetCheckError(obj, constantNodalValue, spaceNodalValue, &
                     &with nodalValueType=Constant &
                     &So, constantNodalValue cannot be present.")
   END IF
-#endif
 
   !! spaceNodalValue
-#ifdef DEBUG_VER
   bool1 = notFunc_notExt .AND. isSpaceVal
   bool2 = bool1 .AND. (obj%nodalValueType .NE. TypeFEVariableOpt%space)
   IF (bool2) THEN
@@ -262,9 +300,7 @@ SUBROUTINE SetCheckError(obj, constantNodalValue, spaceNodalValue, &
                         &with nodalValueType=Space. So, spaceNodalValue &
                         &cannot be present.")
   END IF
-#endif
 
-#ifdef DEBUG_VER
   bool1 = notFunc_notExt .AND. isTimeVal
   bool2 = bool1 .AND. (obj%nodalValueType .NE. TypeFEVariableOpt%time)
   IF (bool2) THEN
@@ -273,9 +309,7 @@ SUBROUTINE SetCheckError(obj, constantNodalValue, spaceNodalValue, &
                       &with nodalValueType=Time. So, timeNodalValue &
                       &cannot be present.")
   END IF
-#endif
 
-#ifdef DEBUG_VER
   bool1 = notFunc_notExt .AND. isSTVal
   bool2 = bool1 .AND. (obj%nodalValueType .NE. TypeFeVariableOpt%spacetime)
   IF (bool2) THEN
@@ -284,22 +318,18 @@ SUBROUTINE SetCheckError(obj, constantNodalValue, spaceNodalValue, &
                       &nodalValueType=SpaceTime So, spaceTimeNodalValue &
                       &cannot be present")
   END IF
-#endif
 
-#ifdef DEBUG_VER
   IF (isUserFunction) THEN
     bool1 = obj%isUserFunction
     CALL AssertError1(bool1, myName, &
       "AbstractBC_::obj is not correctly initiated &
                       &for userFunction")
   END IF
-#endif
 
-#ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
-#endif
 END SUBROUTINE SetCheckError
+#endif
 
 !----------------------------------------------------------------------------
 !                                                 SetElemToLocalBoundary
@@ -507,7 +537,10 @@ END SUBROUTINE set_elem_to_faces
 SUBROUTINE set_elem_to_edges(obj)
   CLASS(AbstractBC_), INTENT(INOUT) :: obj
 
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "set_elem_to_edges()"
+#endif
+
   LOGICAL(LGT), PARAMETER :: onlyBoundaryElement = .TRUE., yes = .TRUE., &
                              no = .FALSE.
   INTEGER(I4B), PARAMETER :: dim = 1
@@ -534,6 +567,11 @@ SUBROUTINE set_elem_to_edges(obj)
 #endif
     RETURN
   END IF
+
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(obj%dom)
+  CALL AssertError1(isok, myName, "dom is not associated")
+#endif
 
   obj%isElemToEdge = .TRUE.
 

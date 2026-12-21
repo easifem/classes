@@ -19,6 +19,11 @@ SUBMODULE(AbstractBC_Class) ConstructorMethods
 USE Display_Method, ONLY: ToString
 USE InputUtility, ONLY: Input
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractBC_Class@ConstructorMethods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -57,9 +62,6 @@ obj%tElemToEdge = 0
 isok = ALLOCATED(obj%nodalValue)
 IF (isok) DEALLOCATE (obj%nodalValue)
 
-isok = ALLOCATED(obj%nodenum)
-IF (isok) DEALLOCATE (obj%nodenum)
-
 isok = ALLOCATED(obj%elemToFace)
 IF (isok) DEALLOCATE (obj%elemToFace)
 
@@ -95,6 +97,8 @@ CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
 LOGICAL(LGT) :: isok
 #endif
 
+INTEGER(I4B) :: idof0
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
@@ -107,7 +111,6 @@ obj%boundary = boundary
 obj%dom => dom
 
 obj%name = Input(option=name, default=TypeBCOpt%name)
-obj%idof = Input(option=idof, default=TypeBCOpt%idof)
 obj%nodalValueType = Input(option=nodalValueType, &
                            default=TypeBCOpt%nodalValueType)
 
@@ -118,20 +121,16 @@ obj%isUseExternal = Input(option=isUseExternal, &
 obj%isUserFunction = Input(option=isUserFunction, &
                            default=TypeBCOpt%isUserFunction)
 
-#ifdef DEBUG_VER
-IF (obj%isNormal) THEN
-  isok = obj%idof .EQ. 0
-  CALL AssertError1(isok, myName, &
-                    'When isNormal is true, idof CANNOT be greater than 0.')
-END IF
-#endif
+! A normal or tangential condition acts on no single component
+idof0 = TypeBCOpt%idof
+IF (obj%isNormal .OR. obj%isTangent) idof0 = 0
+obj%idof = Input(option=idof, default=idof0)
 
 #ifdef DEBUG_VER
-IF (obj%isTangent) THEN
-  isok = obj%idof .EQ. 0
-  CALL AssertError1(isok, myName, &
-                    'When isTangent is true, idof CANNOT be greater than 0.')
-END IF
+isok = obj%idof .EQ. 0 .OR. .NOT. (obj%isNormal .OR. obj%isTangent)
+CALL AssertError1(isok, myName, &
+                  'When isNormal or isTangent is true, idof should be 0, '// &
+                  'but it is '//ToString(obj%idof))
 #endif
 
 #ifdef DEBUG_VER
