@@ -17,12 +17,20 @@
 
 SUBMODULE(ConstDirichletBC_Class) TomlMethods
 USE BaseType, ONLY: math => TypeMathOpt
+USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: CHAR_LF
+USE tomlf, ONLY: toml_array
 USE tomlf, ONLY: toml_get => get_value
 USE tomlf, ONLY: toml_len => len
-USE tomlf, ONLY: toml_array
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: &
+  modName = "ConstDirichletBC_Class@TomlMethods"
+#endif
 
 CONTAINS
 
@@ -31,7 +39,18 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_ImportConstBCFromToml
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ImportConstBCFromToml()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%ImportConstBCFromToml(table=table, dom=dom)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_ImportConstBCFromToml
 
 !----------------------------------------------------------------------------

@@ -1,0 +1,49 @@
+# Input file for DirichletBCImportFromToml_test_2.
+#
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements.
+# Line 1 is the bottom edge, line 2 the right edge.
+#
+# dbc: general conditions, 1 on the bottom edge and 2 on the right edge.
+# cdbc: a constant condition, 4 on the bottom edge.
+# zdbc: a zero condition on the right edge.
+
+[domain]
+filename = "./meshdata/square_3x2.h5"
+totalMedium = 1
+
+[[dbc]]
+name = "bottom"
+idof = 1
+nodalValueType = "Constant"
+value = 1.0
+[dbc.boundary]
+isSelectionByMeshID = true
+[dbc.boundary.meshID]
+line = [1]
+
+[[dbc]]
+name = "right"
+idof = 1
+nodalValueType = "Constant"
+value = 2.0
+[dbc.boundary]
+isSelectionByMeshID = true
+[dbc.boundary.meshID]
+line = [2]
+
+[[cdbc]]
+name = "bottom"
+idof = 1
+value = 4.0
+[cdbc.boundary]
+isSelectionByMeshID = true
+[cdbc.boundary.meshID]
+line = [1]
+
+[[zdbc]]
+name = "right"
+idof = 1
+[zdbc.boundary]
+isSelectionByMeshID = true
+[zdbc.boundary.meshID]
+line = [2]

@@ -19,17 +19,13 @@ USE AbstractDomain_Class, ONLY: AbstractDomain_
 USE DirichletBC_Class, ONLY: DirichletBC_
 USE DirichletBC_Class, ONLY: DirichletBCPointer_
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE MeshSelection_Class, ONLY: MeshSelection_
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 
 IMPLICIT NONE
 PRIVATE
-
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "ConstDirichletBC_Class"
-#endif
 
 PUBLIC :: ConstDirichletBCDeallocate
 PUBLIC :: ConstDirichletBCDisplay
@@ -50,18 +46,28 @@ PUBLIC :: ConstDirichletBCImportFromToml
 ! its own. It is for conditions with a constant value.
 ! These need less data from the user than a general condition.
 !
-! The finalizer `obj_Final` deallocates the object when it goes out of
-! scope. The type overrides `ImportFromToml1` with
+! The finalizer of `DirichletBC_` deallocates the object when it goes out
+! of scope. The type overrides `ImportFromToml1` with
 ! [[obj_ImportConstBCFromToml]].
 !
-! Use `ConstDirichletBCPointer_` to hold several conditions in one array.
+! There are two types of lists for several conditions.
+!
+! - `DirichletBCPointer_` holds any Dirichlet condition. The fields take
+!   this list, and `ConstDirichletBCImportFromToml` returns it. Use it
+!   with `DirichletBCDeallocate`, `DirichletBCDisplay` and
+!   `GetDirichletBCPointer`.
+! - `ConstDirichletBCPointer_` holds only constant conditions. Use it for
+!   a list that you build yourself, with `ConstDirichletBCDeallocate`,
+!   `ConstDirichletBCDisplay` and `GetConstDirichletBCPointer`.
+!
+! Changes:
+!   - 2026-12-21: The finalizer `obj_Final` is removed. The one of
+!     `DirichletBC_` does the same work.
 !
 ! See also: [[DirichletBC_]], [[ConstDirichletBCPointer_]]
 
 TYPE, EXTENDS(DirichletBC_) :: ConstDirichletBC_
 CONTAINS
-  FINAL :: obj_Final
-  !! Finalizer, deallocates the object
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => &
     obj_ImportConstBCFromToml
   !! Initiate from a toml table (overriding)
@@ -77,6 +83,11 @@ END TYPE ConstDirichletBC_
 !
 ! This type lets you build an array of pointers to `ConstDirichletBC_`.
 ! Fortran does not allow an array of pointers directly.
+!
+! @note
+! `ConstDirichletBCImportFromToml` does not use this type. It returns a
+! list of `DirichletBCPointer_`.
+! @endnote
 !
 ! See also: [[ConstDirichletBC_]]
 
@@ -104,7 +115,7 @@ END TYPE ConstDirichletBCPointer_
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate_Vector(obj)
-    TYPE(ConstDirichletBC_), ALLOCATABLE :: obj(:)
+    TYPE(ConstDirichletBC_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! Array of boundary conditions to deallocate
   END SUBROUTINE obj_Deallocate_Vector
 END INTERFACE
@@ -122,15 +133,22 @@ END INTERFACE ConstDirichletBCDeallocate
 ! summary: Deallocate an array of `ConstDirichletBCPointer_`
 !
 ! This routine does nothing if `obj` is not allocated.
-! Otherwise it handles each element `ii` of `obj`.
-!
-! 1. If `obj(ii)%ptr` is associated, it deallocates the data of the target
-!    and nullifies the pointer.
-! 2. It then deallocates `obj`.
+! Otherwise it deallocates the target of each associated `obj(ii)%ptr`.
+! Then it deallocates `obj`.
 !
 ! @note
-! The routine does not free the targets themselves.
+! The list owns its targets. Each target must come from `ALLOCATE`.
+! Never point an element to a local variable, and never put one target in
+! two lists, if you free the list with this routine.
 ! @endnote
+!
+! @note
+! For the list of `ConstDirichletBCImportFromToml`, use
+! `DirichletBCDeallocate`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-21: The targets are freed. Before, they leaked.
 !
 ! Examples
 !
@@ -140,7 +158,7 @@ END INTERFACE ConstDirichletBCDeallocate
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate_Ptr_Vector(obj)
-    TYPE(ConstDirichletBCPointer_), ALLOCATABLE :: obj(:)
+    TYPE(ConstDirichletBCPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     !! Array of pointers to deallocate
   END SUBROUTINE obj_Deallocate_Ptr_Vector
 END INTERFACE
@@ -148,28 +166,6 @@ END INTERFACE
 INTERFACE ConstDirichletBCDeallocate
   MODULE PROCEDURE obj_Deallocate_Ptr_Vector
 END INTERFACE ConstDirichletBCDeallocate
-
-!----------------------------------------------------------------------------
-!                                                    Final@ConstructorMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Finalizer of `ConstDirichletBC_`
-!
-! Releases the data held by `obj`.
-! The compiler calls it when `obj` goes out of scope or when you
-! deallocate `obj`.
-! It calls the `Deallocate` method of `obj`.
-!
-! See also: [[AbstractBC_:Deallocate]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_Final(obj)
-    TYPE(ConstDirichletBC_), INTENT(INOUT) :: obj
-    !! The object to finalize
-  END SUBROUTINE obj_Final
-END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                             GetConstDirichletBC@GetMethods
@@ -183,8 +179,8 @@ END INTERFACE
 ! If `bcNo` is absent, it uses `SIZE(bc)`.
 !
 ! @note
-! Debug builds check that `bcNo` is not larger than `SIZE(bc)` and that
-! the pointer is associated.
+! Debug builds check that `bcNo` is between 1 and `SIZE(bc)` and that the
+! pointer is associated.
 ! @endnote
 !
 ! Examples
@@ -244,7 +240,9 @@ END INTERFACE
 ! This routine reads the array of tables called `tomlName` from `table`.
 ! It creates one `ConstDirichletBC_` for each entry.
 !
-! 1. If `tomlName` is not in `table`, it allocates `obj` with size 0.
+! 1. If `tomlName` is not in `table`, there is nothing to import. Then
+!    `obj` gets the size 0 if it is not allocated. If it is allocated, it
+!    stays as it is.
 ! 2. If `obj` is not allocated, it allocates one element for each entry.
 ! 3. For each entry, it allocates `obj(ii)%ptr` when `ptr` has no target.
 ! 4. It then imports the entry into `obj(ii)%ptr`, with the domain `dom`.
@@ -252,14 +250,20 @@ END INTERFACE
 ! An entry needs only the keys of a constant condition. See
 ! [[obj_ImportConstBCFromToml]].
 !
+! The list type is `DirichletBCPointer_`, because the fields take this
+! type. So use `DirichletBCDeallocate`, `DirichletBCDisplay` and
+! `GetDirichletBCPointer` with the result.
+!
 ! @note
 ! If `obj` is already allocated, its size must equal the number of
-! entries. Only debug builds check this.
+! entries. An associated `obj(ii)%ptr` must point to an object of type
+! `ConstDirichletBC_`. Only debug builds check this.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|DirichletBC/examples/ConstDirichletBCImportFromToml_test_1.F90)
+! - [test 2](|classes|DirichletBC/examples/DirichletBCImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml2]]
 
@@ -292,13 +296,15 @@ END INTERFACE ConstDirichletBCImportFromToml
 ! `tomlName`. Give the file as an open `afile` or as a `filename`.
 ! The import rules are those of [[obj_ImportFromToml1]].
 !
-! @note
-! The argument `printToml` is not used at present.
-! @endnote
+! If `printToml` is true, it first prints the array `tomlName`.
+!
+! Changes:
+!   - 2026-12-21: `printToml` works.
 !
 ! Examples
 !
 ! - [test 1](|classes|DirichletBC/examples/ConstDirichletBCImportFromToml_test_1.F90)
+! - [test 2](|classes|DirichletBC/examples/DirichletBCImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -316,7 +322,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! Name of the toml file, used when `afile` is absent
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! Not used
+    !! If true, print the array `tomlName`, default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -343,7 +349,7 @@ END INTERFACE ConstDirichletBCImportFromToml
 
 INTERFACE
   MODULE SUBROUTINE obj_Display_Vector(obj, msg, unitNo)
-    TYPE(ConstDirichletBC_) :: obj(:)
+    TYPE(ConstDirichletBC_), INTENT(IN) :: obj(:)
     !! Array of boundary conditions to display
     CHARACTER(*), INTENT(IN) :: msg
     !! Message used as the prefix of each element
@@ -378,7 +384,7 @@ END INTERFACE ConstDirichletBCDisplay
 
 INTERFACE
   MODULE SUBROUTINE obj_Display_Ptr_Vector(obj, msg, unitNo)
-    TYPE(ConstDirichletBCPointer_) :: obj(:)
+    TYPE(ConstDirichletBCPointer_), INTENT(IN) :: obj(:)
     !! Array of pointers to display
     CHARACTER(*), INTENT(IN) :: msg
     !! Message printed before the data

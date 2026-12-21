@@ -16,11 +16,14 @@
 
 SUBMODULE(ZeroDirichletBC_Class) TomlMethods
 USE BaseType, ONLY: math => TypeMathOpt
+USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: CHAR_LF
 USE GlobalData, ONLY: I4B
 USE tomlf, ONLY: toml_array
 USE tomlf, ONLY: toml_get => get_value
 USE tomlf, ONLY: toml_len => len
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
@@ -35,7 +38,18 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_ImportZeroBCFromToml
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ImportZeroBCFromToml()"
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%ImportZeroBCFromToml(table=table, dom=dom)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_ImportZeroBCFromToml
 
 !----------------------------------------------------------------------------
