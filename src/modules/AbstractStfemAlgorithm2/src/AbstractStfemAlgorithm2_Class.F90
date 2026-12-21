@@ -15,6 +15,7 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE AbstractStfemAlgorithm2_Class
+USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
 USE BaseType, ONLY: ElemShapeData_
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
@@ -59,7 +60,10 @@ PUBLIC :: AbstractStfemAlgorithm2_
 !   `acc(1)*Un/dt^2 + acc(2)*Vn^2 + acc(3)*An + acc(4)*sol(1)/dt + ...`
 !
 ! The matrix `mt` is `(T,dTdt)_In + TnxTn`. The matrix `kt` is
-! `(T,T)_In`. The inverse of `kt` is `kt_inv`.
+! `(T,T)_In`. Their inverses are `mt_inv` and `kt_inv`. `dt` is the
+! time step size `tn+1 - tn` of the last `Initiate`. A kernel can
+! compare it with the current step to see if it must call `Initiate`
+! again.
 !
 ! Each real vector has a logical vector with the suffix `_zero`. It
 ! flags the entries that are approximately zero. Call
@@ -68,16 +72,24 @@ PUBLIC :: AbstractStfemAlgorithm2_
 ! [[AbstractStfemAlgorithm2_:AllocateData]] allocates the components.
 !
 ! @note
-! This type is a base type for the children `UStfemAlgorithm2_` and
-! `VStfemAlgorithm2_`. It is not declared `ABSTRACT`, but its
-! [[AbstractStfemAlgorithm2_:Initiate]] computes nothing. Use a child,
-! for example from `StfemAlgorithm2Factory`. The children override
-! `Initiate`.
+! This type is the concrete parent of `UStfemAlgorithm2_` and
+! `VStfemAlgorithm2_`. Its methods do the part that is common to all
+! children. [[AbstractStfemAlgorithm2_:Initiate]] computes `kt`, `mt`,
+! their inverses and `dt`, but no scaled coefficient. A child overrides
+! `Initiate`, `Display`, `Deallocate` or `ImportFromToml` and calls the
+! method of the parent with `obj%AbstractStfemAlgorithm2_%Initiate(...)`.
 ! @endnote
+!
+! Changes:
+!
+!   - 2026-12-19: Concrete parent: `Initiate` does the common part,
+!     the component `dt` is new, and `AllocateData`, `Display`,
+!     `Deallocate` and `ImportFromToml` can be overridden (#1771).
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractStfemAlgorithm2/examples/AllocateData_test_1.F90)
+! - [test 2](|classes|AbstractStfemAlgorithm2/examples/Initiate_test_1.F90)
 !
 ! See also: [[AbstractStfemAlgorithm2_:Initiate]]
 
@@ -88,6 +100,8 @@ TYPE :: AbstractStfemAlgorithm2_
   !! `.TRUE.` if the object is initiated
   INTEGER(I4B) :: nrow = math%zero_i, ncol = math%zero_i
   !! number of rows and columns of the time matrices
+  REAL(DFP) :: dt = math%zero
+  !! time step size `tn+1 - tn`, set by `Initiate`
   LOGICAL(LGT), ALLOCATABLE, DIMENSION(:) :: rhs_m_u1_zero, &
                                              rhs_k_u1_zero, &
                                              rhs_c_u1_zero, &
@@ -143,21 +157,17 @@ CONTAINS
     IsInitiated => obj_IsInitiated
   !! Checks if the object is initiated
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiates the algorithm; a child overrides it, this one
-  !! computes nothing
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
-    AllocateData => obj_AllocateData
+  !! Computes the time matrices and dt; a child extends it
+  PROCEDURE, PUBLIC, PASS(obj) :: AllocateData => obj_AllocateData
   !! Allocates the data arrays
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
-    DEALLOCATE => obj_Deallocate
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Deallocates the data and resets the object
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
-    Display => obj_Display
+  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Displays the content of the object
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     MakeZeros => obj_MakeZeros
   !! Updates the zero flags from the coefficient vectors
-  PROCEDURE, PRIVATE, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
   !! Imports the settings from a toml table
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: &
     ImportFromToml2 => obj_ImportFromToml2
@@ -230,44 +240,68 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                                Set@Methods
+!                                                           Initiate@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-11-06
-! summary: Initiates the algorithm from element shape data.
+! summary: Computes the time matrices and the time step size
 !
-! This routine is a placeholder that a child type must override. The
-! base type does not know how to compute the coefficients, so this
-! routine computes nothing. In a debug build it raises an error. In a
-! release build it returns without a message.
+! This routine does the part of `Initiate` that is common to all
+! children.
 !
-! The children `UStfemAlgorithm2_` and `VStfemAlgorithm2_` override it.
-! Their `Initiate` computes the coefficients from `elemsd` and
-! `facetElemsd` and sets `obj%scalingOpt`.
+! 1. If `scalingOpt` is present, it stores it in upper case.
+! 2. It sets `nrow` and `ncol` to the number of time nodes
+!    `elemsd%nns` and calls [[AbstractStfemAlgorithm2_:AllocateData]].
+!    All arrays are zero after this step.
+! 3. It computes `kt = (T,T)_In`, `mt = (T,dTdt)_In + TnxTn` and their
+!    inverses `kt_inv` and `mt_inv`.
+! 4. It stores `dt = tn+1 - tn` and marks the object as initiated.
 !
-! @warning
-! Do not call this routine on an object whose dynamic type is
-! `AbstractStfemAlgorithm2_`. It sets no component of `obj`, so
-! `obj%IsInitiated()` stays false. Use a child type instead.
-! @endwarning
+! It does not compute the scaled coefficients and does not call
+! `MakeZeros`. A child overrides `Initiate`, calls this routine with
+! `obj%AbstractStfemAlgorithm2_%Initiate(...)`, then fills the
+! coefficients.
+!
+! The `coord` of `facetElemsd` must hold the global times: its first
+! point is `tn` and its second point is `tn+1`, as
+! `GetGlobalTimeFacetElemShapeData` sets them.
+!
+! `fe` and `alpha` are for a child that needs them. This routine does
+! not use them.
+!
+! In a debug build the routine checks that `scalingOpt` is "M", "K" or
+! "I" and that `dt > 0`. Otherwise it raises an error, leaves the object
+! not initiated and returns. A child must then return too.
 !
 ! Changes:
 !
-!   - 2026-12-18: Documented as a routine that a child overrides. The
-!     type stays non-abstract.
+!   - 2026-12-19: Computes `kt`, `mt`, their inverses and `dt`, and
+!     checks `scalingOpt`. Before, it was a placeholder that raised an
+!     error. New optional arguments `fe` and `alpha` (#1771).
+!
+! Examples
+!
+! - [test 1](|classes|AbstractStfemAlgorithm2/examples/Initiate_test_1.F90)
 !
 ! See also: [[AbstractStfemAlgorithm2_:ImportFromToml]],
 ! [[UStfemAlgorithm2_:Initiate]], [[VStfemAlgorithm2_:Initiate]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Initiate(obj, elemsd, facetElemsd, scalingOpt)
+  MODULE SUBROUTINE obj_Initiate(obj, elemsd, facetElemsd, scalingOpt, &
+                                 fe, alpha)
     CLASS(AbstractStfemAlgorithm2_), INTENT(INOUT) :: obj
     !! the algorithm object
     TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
-    !! shape data of the element and of its facet
+    !! `elemsd`: shape data of the time element in global time
+    !! `facetElemsd`: shape data at tn (point 1) and tn+1 (point 2)
     CHARACTER(1), OPTIONAL, INTENT(IN) :: scalingOpt
-    !! scaling option, not used by this routine
+    !! scaling option: "M", "K" or "I", in upper or lower case;
+    !! default is the current `obj%scalingOpt`, which starts as "M"
+    CLASS(AbstractOneDimFE_), OPTIONAL, INTENT(INOUT) :: fe
+    !! time element, for a child that needs it; not used here
+    REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
+    !! method parameter, for a child that needs it; not used here
   END SUBROUTINE obj_Initiate
 END INTERFACE
 
@@ -315,18 +349,24 @@ END INTERFACE
 ! This routine prints `msg` and the value of `isInit`.
 ! If the object is not initiated, it stops there.
 !
-! Otherwise it also prints `nrow` and `ncol`.
+! Otherwise it also prints `scalingOpt`, `dt`, `nrow` and `ncol`.
 ! Then it prints the coefficient vectors, the zero flags and the
 ! matrices `massMatCoeff`, `dampMatCoeff` and `stiffMatCoeff`.
 ! It uses `nrow` as the number of time nodes.
 !
+! A child that overrides `Display` calls this routine first with
+! `obj%AbstractStfemAlgorithm2_%Display(...)` and then prints its own
+! data.
+!
 ! Changes:
 !
+!   - 2026-12-19: Also prints `scalingOpt` and `dt` (#1771)
 !   - 2026-12-18: `obj` is `INTENT(IN)`; before, it was `INTENT(INOUT)`
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractStfemAlgorithm2/examples/Display_test_1.F90)
+! - [test 2](|classes|AbstractStfemAlgorithm2/examples/Initiate_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
@@ -348,12 +388,14 @@ END INTERFACE
 ! summary: Deallocates the data and resets the object.
 !
 ! This routine resets `scalingOpt` to `"M"` and `isInit` to `.FALSE.`.
-! It sets `nrow` and `ncol` to zero.
+! It sets `nrow`, `ncol` and `dt` to zero.
 ! It frees all vectors, matrices and zero flags. Calling it twice is
-! safe.
+! safe. A child that overrides `Deallocate` calls this routine with
+! `obj%AbstractStfemAlgorithm2_%Deallocate()`.
 !
 ! Changes:
 !
+!   - 2026-12-19: Also sets `dt` to zero (#1771).
 !   - 2026-12-18: Also frees `stvel_u0`, `stdisp_u0`, `stvel_sol`,
 !     `stdisp_sol`, `kt_mt_inv` and `mt_kt_inv`.
 !

@@ -19,11 +19,7 @@
 SUBMODULE(VStfemAlgorithm2_Class) Methods
 USE BaseType, ONLY: math => TypeMathOpt
 USE GlobalData, ONLY: LGT
-USE Lapack_Method, ONLY: GetInvMat
-USE MassMatrix_Method, ONLY: MassMatrix_
-USE ProductUtility, ONLY: OuterProd_
 USE ReallocateUtility, ONLY: Reallocate
-USE StringUtility, ONLY: UpperCase
 
 IMPLICIT NONE
 
@@ -42,45 +38,32 @@ MODULE PROCEDURE obj_Initiate
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
 #endif
 
-INTEGER(I4B) :: nnt
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-IF (PRESENT(scalingOpt)) THEN
-  obj%scalingOpt = UpperCase(scalingOpt)
-END IF
+! scalingOpt, nrow, ncol, dt, the arrays, kt, mt and their inverses
+CALL obj%AbstractStfemAlgorithm2_%Initiate( &
+  elemsd=elemsd, facetElemsd=facetElemsd, scalingOpt=scalingOpt, fe=fe, &
+  alpha=alpha)
 
 #ifdef DEBUG_VER
-SELECT CASE (obj%scalingOpt)
-CASE ("K", "I", "M")
-CASE DEFAULT
-  CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[CONFIG ERROR] :: unknown scalingOpt "'// &
-                    obj%scalingOpt//'", it should be "M", "K" or "I"')
-  obj%isInit = math%no
+IF (.NOT. obj%IsInitiated()) THEN
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
   RETURN
-END SELECT
+END IF
 #endif
-
-obj%isInit = math%yes
-nnt = elemsd%nns
-obj%nrow = nnt
-obj%ncol = nnt
-CALL obj%AllocateData(nnt=nnt)
 
 SELECT CASE (obj%scalingOpt)
 CASE ("K")
-  CALL InitiateVStfem_kt(obj=obj, elemsd=elemsd, facetElemsd=facetElemsd)
+  CALL InitiateVStfem_kt(obj=obj, facetElemsd=facetElemsd)
 CASE ("I")
-  CALL InitiateVStfem_It(obj=obj, elemsd=elemsd, facetElemsd=facetElemsd)
+  CALL InitiateVStfem_It(obj=obj, facetElemsd=facetElemsd)
 CASE DEFAULT
   ! "M"
-  CALL InitiateVStfem_mt(obj=obj, elemsd=elemsd, facetElemsd=facetElemsd)
+  CALL InitiateVStfem_mt(obj=obj, facetElemsd=facetElemsd)
 END SELECT
 
 CALL obj%MakeZeros()
@@ -95,15 +78,15 @@ END PROCEDURE obj_Initiate
 !                                                          InitiateVStfem_It
 !----------------------------------------------------------------------------
 
-SUBROUTINE InitiateVStfem_It(obj, elemsd, facetElemsd)
+SUBROUTINE InitiateVStfem_It(obj, facetElemsd)
   CLASS(VStfemAlgorithm2_), INTENT(INOUT) :: obj
-  TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
+  TYPE(ElemShapeData_), INTENT(IN) :: facetElemsd
 
 ! Internal variables
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "InitiateVStfem_It()"
 #endif
-  INTEGER(I4B) :: ii, jj, nnt, nips
+  INTEGER(I4B) :: ii, nnt
   REAL(DFP), ALLOCATABLE :: tempVec(:)
 
 #ifdef DEBUG_VER
@@ -111,32 +94,9 @@ SUBROUTINE InitiateVStfem_It(obj, elemsd, facetElemsd)
                           '[START] ')
 #endif
 
-  nips = elemsd%nips
-  nnt = elemsd%nns
+  nnt = obj%nrow
 
   CALL Reallocate(tempVec, nnt)
-
-  ! make kt
-  obj%kt = math%zero
-  CALL MassMatrix_(N=elemsd%N, M=elemsd%N, js=elemsd%js, ws=elemsd%ws, &
-                   thickness=elemsd%thickness, nips=nips, nns1=nnt, &
-                   nns2=nnt, ans=obj%kt, nrow=ii, ncol=jj)
-
-  ! make mt: part 1: (T, dT/dt)_In
-  obj%mt = math%zero
-  CALL MassMatrix_(N=elemsd%N, M=elemsd%dNdXt(:, 1, :), &
-                   js=elemsd%js, ws=elemsd%ws, thickness=elemsd%thickness, &
-                   nips=nips, nns1=nnt, nns2=nnt, ans=obj%mt, nrow=ii, &
-                   ncol=jj)
-
-  ! make obj%mt: part 2: Tn x Tn jump contribution
-  CALL OuterProd_(a=facetElemsd%N(1:nnt, 1), &
-                  b=facetElemsd%N(1:nnt, 1), &
-                  ans=obj%mt, nrow=ii, ncol=jj, &
-                  scale=math%one, anscoeff=math%one)
-
-  ! make mt_inv
-  CALL GetInvMat(A=obj%mt, invA=obj%mt_inv)
 
   ! make kt_mt_inv
   obj%kt_mt_inv = MATMUL(obj%kt, obj%mt_inv)
@@ -200,15 +160,15 @@ END SUBROUTINE InitiateVStfem_It
 !                                                           InitiateVStfem_kt
 !----------------------------------------------------------------------------
 
-SUBROUTINE InitiateVStfem_kt(obj, elemsd, facetElemsd)
+SUBROUTINE InitiateVStfem_kt(obj, facetElemsd)
   CLASS(VStfemAlgorithm2_), INTENT(INOUT) :: obj
-  TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
+  TYPE(ElemShapeData_), INTENT(IN) :: facetElemsd
 
 ! Internal variables
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "InitiateVStfem_kt()"
 #endif
-  INTEGER(I4B) :: ii, jj, nnt, nips
+  INTEGER(I4B) :: ii, nnt
   REAL(DFP), ALLOCATABLE, DIMENSION(:, :) :: kt_inv_mt_kt_inv
   REAL(DFP), ALLOCATABLE :: tempVec(:)
 
@@ -217,36 +177,10 @@ SUBROUTINE InitiateVStfem_kt(obj, elemsd, facetElemsd)
                           '[START] ')
 #endif
 
-  nips = elemsd%nips
-  nnt = elemsd%nns
+  nnt = obj%nrow
 
   CALL Reallocate(kt_inv_mt_kt_inv, nnt, nnt)
   CALL Reallocate(tempVec, nnt)
-
-  ! make kt
-  obj%kt = math%zero
-  CALL MassMatrix_(N=elemsd%N, M=elemsd%N, js=elemsd%js, ws=elemsd%ws, &
-                   thickness=elemsd%thickness, nips=nips, nns1=nnt, &
-                   nns2=nnt, ans=obj%kt, nrow=ii, ncol=jj)
-
-  ! make mt: part 1: (T, dT/dt)_In
-  obj%mt = math%zero
-  CALL MassMatrix_(N=elemsd%N, M=elemsd%dNdXt(:, 1, :), &
-                   js=elemsd%js, ws=elemsd%ws, thickness=elemsd%thickness, &
-                   nips=nips, nns1=nnt, nns2=nnt, ans=obj%mt, nrow=ii, &
-                   ncol=jj)
-
-  ! make mt: part 2: Tn x Tn jump contribution
-  CALL OuterProd_(a=facetElemsd%N(1:nnt, 1), &
-                  b=facetElemsd%N(1:nnt, 1), &
-                  ans=obj%mt, nrow=ii, ncol=jj, &
-                  scale=math%one, anscoeff=math%one)
-
-  ! Calculate inverse of kt
-  CALL GetInvMat(A=obj%kt, invA=obj%kt_inv)
-
-  ! Calculate inverse of mt
-  CALL GetInvMat(A=obj%mt, invA=obj%mt_inv)
 
   ! make kt_inv_mt
   obj%kt_inv_mt = MATMUL(obj%kt_inv, obj%mt)
@@ -313,15 +247,15 @@ END SUBROUTINE InitiateVStfem_kt
 !                                                          InitiateVStfem_mt
 !----------------------------------------------------------------------------
 
-SUBROUTINE InitiateVStfem_mt(obj, elemsd, facetElemsd)
+SUBROUTINE InitiateVStfem_mt(obj, facetElemsd)
   CLASS(VStfemAlgorithm2_), INTENT(INOUT) :: obj
-  TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
+  TYPE(ElemShapeData_), INTENT(IN) :: facetElemsd
 
 ! Internal variables
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "InitiateVStfem_mt()"
 #endif
-  INTEGER(I4B) :: ii, jj, nnt, nips
+  INTEGER(I4B) :: ii, nnt
   REAL(DFP), ALLOCATABLE, DIMENSION(:, :) :: mt_inv_kt_mt_inv
   REAL(DFP), ALLOCATABLE :: tempVec(:)
 
@@ -330,33 +264,10 @@ SUBROUTINE InitiateVStfem_mt(obj, elemsd, facetElemsd)
                           '[START] ')
 #endif
 
-  nips = elemsd%nips
-  nnt = elemsd%nns
+  nnt = obj%nrow
 
   CALL Reallocate(mt_inv_kt_mt_inv, nnt, nnt)
   CALL Reallocate(tempVec, nnt)
-
-  ! make kt
-  obj%kt = math%zero
-  CALL MassMatrix_(N=elemsd%N, M=elemsd%N, js=elemsd%js, ws=elemsd%ws, &
-                   thickness=elemsd%thickness, nips=nips, nns1=nnt, &
-                   nns2=nnt, ans=obj%kt, nrow=ii, ncol=jj)
-
-  ! make mt: part 1: (T, dT/dt)_In
-  obj%mt = math%zero
-  CALL MassMatrix_(N=elemsd%N, M=elemsd%dNdXt(:, 1, :), &
-                   js=elemsd%js, ws=elemsd%ws, thickness=elemsd%thickness, &
-                   nips=nips, nns1=nnt, nns2=nnt, ans=obj%mt, nrow=ii, &
-                   ncol=jj)
-
-  ! make obj%mt: part 2: Tn x Tn jump contribution
-  CALL OuterProd_(a=facetElemsd%N(1:nnt, 1), &
-                  b=facetElemsd%N(1:nnt, 1), &
-                  ans=obj%mt, nrow=ii, ncol=jj, &
-                  scale=math%one, anscoeff=math%one)
-
-  ! make mt_inv
-  CALL GetInvMat(A=obj%mt, invA=obj%mt_inv)
 
   ! make mt_inv_kt
   obj%mt_inv_kt = MATMUL(obj%mt_inv, obj%kt)
