@@ -17,15 +17,23 @@
 
 SUBMODULE(NitscheBC_Class) Methods
 USE AbstractBC_Class, ONLY: AbstractBCDeallocate
+USE AbstractDomain_Class, ONLY: AbstractDomain_
+USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE BaseType, ONLY: math => TypeMathOpt
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
-USE DomainConnectivity_Class, ONLY: DomainConnectivity_
+USE ElemData_Class, ONLY: ElemData_
+USE ElemData_Class, ONLY: Elemdata_meshID
 USE InputUtility, ONLY: Input
 USE ReallocateUtility, ONLY: Reallocate
-USE SortUtility, ONLY: QuickSort
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: &
+  modName = "NitscheBC_Class@Methods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -88,7 +96,7 @@ MODULE PROCEDURE obj_Deallocate_Ptr_Vector
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Deallocate_Ptr_Vector()"
 #endif
-#include "../../include/deallocate_vector_ptr.F90"
+#include "../../include/AbstractBC/DeallocateVectorPtr.F90"
 END PROCEDURE obj_Deallocate_Ptr_Vector
 
 !----------------------------------------------------------------------------
@@ -96,11 +104,17 @@ END PROCEDURE obj_Deallocate_Ptr_Vector
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetMinCellEntity
+INTEGER(I4B) :: ii, tsize
 LOGICAL(LGT) :: isok
 
-isok = ALLOCATED(obj%cellEntity)
 ans = 0
-IF (isok) ans = LBOUND(obj%cellEntity, 1)
+tsize = obj%GetMaxCellEntity()
+entity_loop: DO ii = 1, tsize
+  isok = obj%IsCellEntityPresent(ii)
+  IF (.NOT. isok) CYCLE entity_loop
+  ans = ii
+  EXIT entity_loop
+END DO entity_loop
 END PROCEDURE obj_GetMinCellEntity
 
 !----------------------------------------------------------------------------
@@ -127,7 +141,7 @@ ans = .FALSE.
 
 IF (isok) THEN
   tsize = SIZE(obj%cellEntity)
-  abool = entityNum .LT. tsize
+  abool = (entityNum .GE. 1) .AND. (entityNum .LT. tsize)
   IF (abool) THEN
     ii = obj%cellEntity(entityNum + 1) - obj%cellEntity(entityNum)
     ans = ii .GT. 0
@@ -156,7 +170,7 @@ END PROCEDURE obj_GetEndIndex
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetCellElem
-ans = obj%cellElem(entityNum)
+ans = obj%cellElem(indx)
 END PROCEDURE obj_GetCellElem
 
 !----------------------------------------------------------------------------
@@ -164,7 +178,7 @@ END PROCEDURE obj_GetCellElem
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetLocalFacetID
-ans = obj%localFacetID(entityNum)
+ans = obj%localFacetID(indx)
 END PROCEDURE obj_GetLocalFacetID
 
 !----------------------------------------------------------------------------
@@ -208,21 +222,19 @@ END PROCEDURE obj_Display_Ptr_Vector
 MODULE PROCEDURE obj_SetCellData
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetCellData()"
-LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: tsize, tMeshID, tcell, a, b, ii, jj, maxCellEntity
-INTEGER(I4B), ALLOCATABLE :: dimTag(:, :)
-INTEGER(I4B), ALLOCATABLE :: intvec(:)
-CLASS(DomainConnectivity_), POINTER :: domCon
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: ii, jj, tFacet, tEntity, entity, localCell, localFacet
+INTEGER(I4B), ALLOCATABLE :: facetEntity(:), nextIndx(:)
+CLASS(AbstractDomain_), POINTER :: dom
+CLASS(AbstractMesh_), POINTER :: cmesh
+TYPE(ElemData_), POINTER :: elemdata
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
-
-tmeshID = SIZE(meshID)
-tsize = SIZE(localID)
 
 #ifdef DEBUG_VER
 CALL obj%GetParam(isSelectionByMeshID=isok)
@@ -230,60 +242,74 @@ CALL AssertError1(isok, myName, &
                   "NitscheBC_::obj has isSelectionByMeshID = .FALSE. ")
 #endif
 
+isok = ALLOCATED(obj%cellElem)
+IF (isok) DEALLOCATE (obj%cellElem)
+
+isok = ALLOCATED(obj%localFacetID)
+IF (isok) DEALLOCATE (obj%localFacetID)
+
+isok = ALLOCATED(obj%cellEntity)
+IF (isok) DEALLOCATE (obj%cellEntity)
+
+! It does nothing if the face list is ready
+CALL obj%SetElemToLocalBoundary()
+tFacet = obj%GetTotalElemToFace()
+
+isok = tFacet .GT. 0
+IF (.NOT. isok) THEN
 #ifdef DEBUG_VER
-a = SIZE(tFacetElements)
-b = SIZE(meshID)
-isok = a .EQ. b
-CALL AssertError1(isok, myName, &
-                 "Size of tFacetElements ("//ToString(a)//") and meshID ("// &
-                  ToString(b)//") are not same")
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
 #endif
+  RETURN
+END IF
 
-#ifdef DEBUG_VER
-isok = ALL(meshID .LE. tsize)
-CALL AssertError1(isok, myName, &
-                  "Some of meshID are greater than size of localID")
-#endif
+dom => obj%GetDomainPointer()
+cmesh => dom%GetMeshPointer(dim=dom%GetNSD())
 
-tcell = SUM(tFacetElements)
-CALL Reallocate(obj%cellElem, tcell)
-CALL Reallocate(obj%localFacetID, tcell)
-CALL Reallocate(dimTag, tcell, 2)
-
-b = 0
-domCon => NULL()
-DO ii = 1, tmeshID
-  jj = localID(meshID(ii))
-  domCon => domConList(jj)%ptr
-  a = b + 1
-  b = b + tFacetElements(ii)
-  obj%cellElem(a:b) = domCon%masterCellNumber()
-  obj%localFacetID(a:b) = domCon%masterFacetLocalID()
-  dimTag(a:b, :) = domCon%masterDimTag(isTranspose=math%yes)
+ALLOCATE (facetEntity(tFacet))
+DO ii = 1, tFacet
+  CALL obj%GetElemToFace(indx=ii, localCellNumber=localCell, &
+                         localFaceNumber=localFacet)
+  elemdata => cmesh%GetElemDataPointer(globalElement=localCell, &
+                                       islocal=math%yes)
+  facetEntity(ii) = Elemdata_meshID(elemdata)
 END DO
 
-CALL QuickSort( &
-  vect1=dimTag(:, 2), vect2=obj%cellElem, vect3=obj%localFacetID, &
-  low=1, high=tcell)
+tEntity = MAXVAL(facetEntity)
+CALL Reallocate(obj%cellElem, tFacet)
+CALL Reallocate(obj%localFacetID, tFacet)
+CALL Reallocate(obj%cellEntity, tEntity + 1)
 
-maxCellEntity = MAXVAL(dimTag(:, 2))
-
-CALL Reallocate(obj%cellEntity, maxCellEntity + 1)
-CALL Reallocate(intvec, maxCellEntity)
-
-DO ii = 1, tcell
-  intvec(dimTag(ii, 2)) = intvec(dimTag(ii, 2)) + 1
+! info: cellEntity(i+1) holds the number of facets of entity i first,
+!       then the start index of entity i+1
+DO ii = 1, tFacet
+  entity = facetEntity(ii)
+  obj%cellEntity(entity + 1) = obj%cellEntity(entity + 1) + 1
 END DO
 
 obj%cellEntity(1) = 1
-
-DO ii = 2, maxCellEntity + 1
-  obj%cellEntity(ii) = obj%cellEntity(ii - 1) + intvec(ii - 1)
+DO ii = 1, tEntity
+  obj%cellEntity(ii + 1) = obj%cellEntity(ii + 1) + obj%cellEntity(ii)
 END DO
 
-domCon => NULL()
-IF (ALLOCATED(intvec)) DEALLOCATE (intvec)
-IF (ALLOCATED(dimTag)) DEALLOCATE (dimTag)
+! info: put each facet in the next free place of its entity
+ALLOCATE (nextIndx(tEntity))
+nextIndx = obj%cellEntity(1:tEntity)
+DO ii = 1, tFacet
+  CALL obj%GetElemToFace(indx=ii, localCellNumber=localCell, &
+                         localFaceNumber=localFacet)
+  entity = facetEntity(ii)
+  jj = nextIndx(entity)
+  obj%cellElem(jj) = cmesh%GetGlobalElemNumber(localCell)
+  obj%localFacetID(jj) = localFacet
+  nextIndx(entity) = jj + 1
+END DO
+
+DEALLOCATE (facetEntity, nextIndx)
+elemdata => NULL()
+cmesh => NULL()
+dom => NULL()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
