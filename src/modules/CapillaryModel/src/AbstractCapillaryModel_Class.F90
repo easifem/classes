@@ -23,6 +23,7 @@ USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
@@ -62,6 +63,7 @@ INTEGER(I4B), PARAMETER :: MAX_STRING_LEN = 256_I4B
 !   - 2026-12-20: `GetValue1`, `GetValue2` and `ImportFromToml1` are
 !     deferred. Before, they were unfinished routines that raised an
 !     error in a debug build, and a concrete model overrode them (#1264).
+!   - 2026-12-21: `Export` and `Import` to an HDF5 file (#1292).
 !
 ! Examples
 !
@@ -128,6 +130,10 @@ CONTAINS
   !! Reads the model from a table of a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
   !! Generic name of the `ImportFromToml` methods
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Export => obj_Export
+  !! Writes the model to an HDF5 file
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
+  !! Reads the model from an HDF5 file
 END TYPE AbstractCapillaryModel_
 
 !----------------------------------------------------------------------------
@@ -742,6 +748,67 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
     !! if true, prints the table `tomlName`; default false
   END SUBROUTINE obj_ImportFromToml2
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                          Export@HDFMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Write the capillary model to an HDF5 file
+!
+! Writes these datasets under `group`:
+!
+! - `StringR0/name`: the name of the model, if it has one,
+! - `IntR0/totalParameters`: the number of parameters,
+! - `RealR1/params`: the parameters, if there are any.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Export_test_1.F90)
+!
+! See also: [[AbstractCapillaryModel_:Import]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Export(obj, hdf5, group)
+    CLASS(AbstractCapillaryModel_), INTENT(IN) :: obj
+    !! capillary model
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with write access
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group in the file
+  END SUBROUTINE obj_Export
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                          Import@HDFMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Read the capillary model from an HDF5 file
+!
+! Reads the datasets that [[AbstractCapillaryModel_:Export]] wrote under
+! `group` and calls [[AbstractCapillaryModel_:Initiate]], so the old
+! data of `obj` are replaced. The type of `obj` must be the type that was
+! exported; [[CapillaryModelFactory]] creates it from its class name.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Export_test_1.F90)
+!
+! See also: [[AbstractCapillaryModel_:Export]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Import(obj, hdf5, group)
+    CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with read access
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group in the file
+  END SUBROUTINE obj_Import
 END INTERFACE
 
 END MODULE AbstractCapillaryModel_Class

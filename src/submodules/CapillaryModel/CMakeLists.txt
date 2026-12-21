@@ -19,6 +19,7 @@ set(src_path "${CMAKE_CURRENT_LIST_DIR}/src/")
 target_sources(
     ${PROJECT_NAME}
     PRIVATE
+        ${src_path}/AbstractCapillaryModel_Class@HDFMethods.F90
         ${src_path}/AbstractCapillaryModel_Class@Methods.F90
         ${src_path}/VanGenuchtenMualemModel_Class@Methods.F90
         ${src_path}/GardnerModel_Class@Methods.F90
