@@ -572,7 +572,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-name_ = TRIM(input(option="", default=name))//C_NULL_CHAR
+! without name the group has no name; without tag Gmsh chooses it
+name_ = TRIM(Input(option=name, default=""))//C_NULL_CHAR
 tags_n = SIZE(tags)
 
 ans = GmshModelAddPhysicalGroup( &
@@ -580,7 +581,7 @@ ans = GmshModelAddPhysicalGroup( &
       tags=optval_c_int(default=tags), &
       tags_n=tags_n, &
       tag=optval_c_int(default=Input( &
-                       option=math%minus_one_i, default=tag)), &
+                       option=tag, default=math%minus_one_i)), &
       name=C_LOC(name_), &
       ierr=ierr)
 

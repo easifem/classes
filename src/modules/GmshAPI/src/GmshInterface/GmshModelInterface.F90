@@ -353,7 +353,8 @@ INTERFACE
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: tags_n
     INTEGER(C_INT), INTENT(IN) :: tags(tags_n)
     INTEGER(C_INT), VALUE, INTENT(IN) :: tag
-    TYPE(C_PTR), INTENT(IN) :: name
+    TYPE(C_PTR), VALUE, INTENT(IN) :: name
+    !! C string `const char *`, passed by value
     INTEGER(C_INT), INTENT(OUT) :: ierr
     INTEGER(C_INT) :: ans
   END FUNCTION gmshModelAddPhysicalGroup
