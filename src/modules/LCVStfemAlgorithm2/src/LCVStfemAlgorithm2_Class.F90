@@ -205,8 +205,8 @@ END INTERFACE
 ! `bt(:, k) = alpha wmt T(xi(k)) + (1 - alpha) (dt/2) I(xi(k))`
 !
 ! where `I(xi)` is the integral of `T` from `-1` to `xi` in reference
-! time. The routine computes `I` with the quadrature of `fe`, mapped to
-! `[-1, xi]`. It uses the stored `dt`.
+! time, from [[AbstractOneDimFE_:GetLocalShapeIntegral_]]. It uses the
+! stored `dt`.
 !
 ! Call `Initiate` first. `ans` must have at least `nrow` rows and
 ! `SIZE(xi)` columns. The routine does not allocate.
