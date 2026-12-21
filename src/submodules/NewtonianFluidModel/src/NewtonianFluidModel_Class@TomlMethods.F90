@@ -19,6 +19,8 @@
 ! summary: This submodule contains input-output methods
 
 SUBMODULE(NewtonianFluidModel_Class) TomlMethods
+USE BaseType, ONLY: math => TypeMathOpt
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 CONTAINS
 
@@ -31,15 +33,38 @@ MODULE PROCEDURE obj_ImportFromToml1
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 #endif
 
+TYPE(String) :: astr
+REAL(DFP) :: mu
+LOGICAL(LGT) :: isok
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! the data of an initiated model is replaced
+CALL obj%DEALLOCATE()
+
+CALL GetValue(table=table, key="dynamicViscosity", VALUE=mu, &
+              default_value=math%zero, isFound=isok)
+
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+! dynamicViscosity is required
+IF (.NOT. isok) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: dynamicViscosity is not found '// &
+                    'in the toml table.')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
 #endif
+
+CALL GetValue(table=table, key="name", VALUE=astr, &
+              default_value="NewtonianFluidModel")
+CALL obj%SetName(astr%chars())
+obj%mu = mu
+CALL obj%SetIsInitiated(math%yes)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
