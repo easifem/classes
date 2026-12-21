@@ -23,6 +23,7 @@
 
 MODULE BlockNodeField_Class
 USE AbstractDomain_Class, ONLY: AbstractDomain_
+USE AbstractDomain_Class, ONLY: AbstractDomainPointer_
 USE AbstractField_Class, ONLY: AbstractField_
 USE AbstractNodeField_Class, ONLY: AbstractNodeField_
 USE BaseType, ONLY: FEVariable_
@@ -91,12 +92,13 @@ PUBLIC :: BlockNodeFieldDeallocate
 ! In all `Set` and `Get` methods, `globalNode` is a local node number and
 ! `islocal` must be true.
 !
-! `Import`, `Export` and `ImportFromToml` are not implemented yet.
-! They raise an error in debug mode.
+! `Import` and `Export` are not implemented yet. They raise an error in
+! debug mode.
 !
 ! Changes:
 !   - 2026-11-16: Added Initiate (`obj_Initiate1`, `obj_Initiate2`);
 !     removed the unused component `idofs`.
+!   - 2026-12-20: Added `ImportFromToml`.
 !
 ! Examples
 !
@@ -121,7 +123,11 @@ CONTAINS
 
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
-  !! Initiate from a toml table (under development)
+  !! Initiate from a toml table, one FEDOF for all variables
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml3 => obj_ImportFromToml3
+  !! Initiate from a toml table, one FEDOF for each variable
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml5 => obj_ImportFromToml5
+  !! Initiate from a toml table, one FEDOF and domain for each variable
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
   !! Import from `HDF5File_` (under development)
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
@@ -323,6 +329,10 @@ END INTERFACE
 ! The field keeps the first character of each physical variable name.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-20: Removed the eight flag arguments, such as
+!     `isSpaceCompo` and `isTNodesScalar`. The routine never read them.
+!
 ! Examples
 !
 ! - [test 1](|classes|BlockNodeField/examples/Initiate_test_1.F90)
@@ -331,11 +341,9 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate2( &
-    obj, name, engine, storageFMT, spaceCompo, isSpaceCompo, &
-    isSpaceCompoScalar, timeCompo, isTimeCompo, isTimeCompoScalar, &
-    tPhysicalVarNames, physicalVarNames, isPhysicalVarNames, &
-    isPhysicalVarNamesScalar, tNodes, isTNodes, isTNodesScalar, &
-    tSize, fedof, geofedof, fieldType, comm, local_n, global_n, timefedof)
+    obj, name, engine, storageFMT, spaceCompo, timeCompo, &
+    tPhysicalVarNames, physicalVarNames, tNodes, tSize, fedof, geofedof, &
+    fieldType, comm, local_n, global_n, timefedof)
     CLASS(BlockNodeField_), INTENT(INOUT) :: obj
     !! node field
     CHARACTER(*), INTENT(IN) :: name
@@ -347,36 +355,15 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
     !! space components, `SIZE(spaceCompo)` should equal
     !! `tPhysicalVarNames`
-    LOGICAL(LGT), INTENT(IN) :: isSpaceCompo
-    !! if true, the routine reads `spaceCompo`
-    LOGICAL(LGT), INTENT(IN) :: isSpaceCompoScalar
-    !! is space component scalar,
-    !! in this case the routine reads `spaceCompo(1)` only
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
     !! time components
-    LOGICAL(LGT), INTENT(IN) :: isTimeCompo
-    !! if true, the routine reads `timeCompo`
-    LOGICAL(LGT), INTENT(IN) :: isTimeCompoScalar
-    !! is time component scalar,
-    !! in this case the routine reads `timeCompo(1)` only
     INTEGER(I4B), INTENT(IN) :: tPhysicalVarNames
-    !! total number of physical variables.
-    !! If it is zero, the routine ignores `physicalVarNames`,
-    !! even if `isPhysicalVarNames` is true
+    !! total number of physical variables
     CHARACTER(*), INTENT(IN) :: physicalVarNames(:)
     !! names of the physical variables, `SIZE(physicalVarNames)` should
     !! equal `tPhysicalVarNames`
-    LOGICAL(LGT), INTENT(IN) :: isPhysicalVarNames
-    !! true if `physicalVarNames` is present.
-    !! If it is false, the routine ignores `physicalVarNames`
-    LOGICAL(LGT), INTENT(IN) :: isPhysicalVarNamesScalar
-    !! if true, `physicalVarNames` is a scalar
     INTEGER(I4B), INTENT(IN)  :: tNodes(:)
     !! total number of nodes in each physical variable
-    LOGICAL(LGT), INTENT(IN) :: isTNodes
-    !! if true, the routine reads `tNodes`
-    LOGICAL(LGT), INTENT(IN) :: isTNodesScalar
-    !! is `tNodes` scalar
     INTEGER(I4B), INTENT(IN) :: tSize
     !! total size of node field
     TYPE(FEDOFPointer_), INTENT(IN) :: fedof(:)
@@ -441,12 +428,28 @@ END INTERFACE BlockNodeFieldDeallocate
 ! date: 2026-11-15
 ! summary: Initiate a block node field from a toml table
 !
-! @warning
-! This routine is under development. It raises an error in debug mode
-! and does nothing otherwise. Use `Initiate` instead.
-! @endwarning
+! All physical variables share the FEDOF, the geometry FEDOF and the time
+! FEDOF. The routine initiates an empty FEDOF from the tables `fedofName`,
+! `geofedofName` and `timefedofName`.
 !
-! See also: [[AbstractNodeField_:obj_ImportFromToml1]]
+! The other keys are `name`, `engine`, `fieldType`, `physicalVarNames`,
+! `spaceCompo` and `timeCompo`, see
+! [[AbstractNodeField_Class:obj_ReadOptsFromToml2]]. If `timefedof` is
+! present, the number of time components is the number of DOFs of
+! `timefedof`.
+!
+! @note
+! The routine does not read boundary conditions.
+! @endnote
+!
+! Changes:
+!   - 2026-12-20: Implemented. It raised an error before.
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeField/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml3]], [[obj_ImportFromToml5]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, fedof, geofedof, &
@@ -462,6 +465,106 @@ INTERFACE
     CLASS(AbstractDomain_), OPTIONAL, TARGET, INTENT(IN) :: dom
     !! domain
   END SUBROUTINE obj_ImportFromToml1
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    ImportFromToml@IOMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-20
+! summary: Initiate a block node field from a toml table
+!
+! Each physical variable has its own FEDOF. The routine does the
+! following.
+!
+! 1. It reads the FEDOFs of each variable from the subtable with the name
+!    of the variable, see [[AbstractNodeField_Class:obj_ReadFEDOFFromToml2]].
+!    An initiated FEDOF stays unchanged.
+! 2. It reads `name`, `engine`, `fieldType`, `physicalVarNames`,
+!    `spaceCompo` and `timeCompo`, see
+!    [[AbstractNodeField_Class:obj_ReadOptsFromToml2]].
+! 3. It calls `Initiate`. If `timefedof` is present, the number of time
+!    components is the number of DOFs of the time FEDOF.
+!
+! The caller must free the FEDOFs that the routine allocates.
+!
+! @note
+! The routine does not read boundary conditions.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|BlockNodeField/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[obj_ImportFromToml1]], [[obj_Initiate2]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_ImportFromToml3(obj, table, fedof, geofedof, &
+                                        timefedof, dom)
+    CLASS(BlockNodeField_), INTENT(INOUT) :: obj
+    !! block node field
+    TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table of the field
+    TYPE(FEDOFPointer_), ALLOCATABLE, INTENT(INOUT) :: fedof(:), geofedof(:)
+    !! FEDOF of each variable and of its geometry
+    TYPE(TimeFEDOFPointer_), OPTIONAL, ALLOCATABLE, INTENT(INOUT) :: &
+      timefedof(:)
+    !! time FEDOF of each variable
+    CLASS(AbstractDomain_), OPTIONAL, TARGET, INTENT(IN) :: dom
+    !! domain shared by all variables
+    !! The routine needs it when a FEDOF is not initiated.
+  END SUBROUTINE obj_ImportFromToml3
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                    ImportFromToml@IOMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-20
+! summary: Initiate a block node field from a toml table, one
+! domain per variable
+!
+! Each physical variable has its own FEDOF. The routine does the
+! following.
+!
+! 1. It reads the FEDOFs of each variable from the subtable with the name
+!    of the variable, see [[AbstractNodeField_Class:obj_ReadFEDOFFromToml3]].
+!    An initiated FEDOF stays unchanged.
+! 2. It reads `name`, `engine`, `fieldType`, `physicalVarNames`,
+!    `spaceCompo` and `timeCompo`, see
+!    [[AbstractNodeField_Class:obj_ReadOptsFromToml2]].
+! 3. It calls `Initiate`. If `timefedof` is present, the number of time
+!    components is the number of DOFs of the time FEDOF.
+!
+! The caller must free the FEDOFs that the routine allocates.
+!
+! @note
+! The routine does not read boundary conditions.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|BlockNodeField/examples/ImportFromToml_test_2.F90)
+!
+! See also: [[obj_ImportFromToml1]], [[obj_Initiate2]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_ImportFromToml5(obj, table, fedof, geofedof, &
+                                        timefedof, dom)
+    CLASS(BlockNodeField_), INTENT(INOUT) :: obj
+    !! block node field
+    TYPE(toml_table), INTENT(INOUT) :: table
+    !! toml table of the field
+    TYPE(FEDOFPointer_), ALLOCATABLE, INTENT(INOUT) :: fedof(:), geofedof(:)
+    !! FEDOF of each variable and of its geometry
+    TYPE(AbstractDomainPointer_), INTENT(IN) :: dom(:)
+    !! domain of each variable
+    TYPE(TimeFEDOFPointer_), OPTIONAL, ALLOCATABLE, INTENT(INOUT) :: &
+      timefedof(:)
+    !! time FEDOF of each variable
+  END SUBROUTINE obj_ImportFromToml5
 END INTERFACE
 
 !----------------------------------------------------------------------------

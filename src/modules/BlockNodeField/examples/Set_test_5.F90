@@ -51,13 +51,9 @@ fedofs(1)%ptr => fedof
 geofedofs(1)%ptr => geofedof
 
 CALL u%Initiate( &
-  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[2, 3], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=2, physicalVarNames=["U", "T"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=42, &
-  fedof=fedofs, geofedof=geofedofs)
+  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[2, 3], tPhysicalVarNames=2, physicalVarNames=["U", "T"], &
+  tNodes=[6, 6], tSize=42, fedof=fedofs, geofedof=geofedofs)
 
 CALL OK(u%SIZE() .EQ. 42, "Initiate: Size")
 

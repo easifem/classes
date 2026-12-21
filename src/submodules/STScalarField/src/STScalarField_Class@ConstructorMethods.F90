@@ -128,12 +128,9 @@ CALL AbstractNodeFieldInitiate( &
   obj=obj, name=name, engine=engine, fieldType=fieldType, comm=comm, &
   local_n=local_n, global_n=global_n, fedof=fedof, timefedof=timefedof, &
   storageFMT=obj%GetStorageFMT(), spaceCompo=dof_spaceCompo, &
-  isSpaceCompo=.TRUE., isSpaceCompoScalar=.TRUE., timeCompo=dof_timeCompo, &
-  isTimeCompo=.TRUE., isTimeCompoScalar=.TRUE., &
-  tPhysicalVarNames=dof_tPhysicalVarNames, physicalVarNames=dof_names, &
-  isPhysicalVarNames=.TRUE., isPhysicalVarNamesScalar=.TRUE., &
-  tSize=dof_tsize, tNodes=dof_tNodes, isTNodes=.TRUE., &
-  isTNodesScalar=.TRUE., geofedof=geofedof)
+  timeCompo=dof_timeCompo, tPhysicalVarNames=dof_tPhysicalVarNames, &
+  physicalVarNames=dof_names, tSize=dof_tsize, tNodes=dof_tNodes, &
+  geofedof=geofedof)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -1547,7 +1547,7 @@ END INTERFACE
 ! table from a file or by its name. Then they call this method.
 !
 ! See also: [[obj_Initiate2]] (its example uses `ImportFromToml`),
-! [[AbstractNodeField_:obj_ReadOptsFromToml]]
+! [[AbstractNodeField_:obj_ReadOptsFromToml1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, fedof, geofedof, &

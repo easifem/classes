@@ -1290,28 +1290,6 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                             Set@SetMethods
-!----------------------------------------------------------------------------
-
-! author: Vikas Sharma, Ph. D.
-! date:  2023-03-29
-! summary: Set the STScalarField
-
-! INTERFACE
-!   MODULE SUBROUTINE obj_Set13(obj, ivar, idof, VALUE, ivar_value, &
-!                               idof_value, scale, addContribution)
-!     CLASS(STScalarField_), INTENT(INOUT) :: obj
-!     INTEGER(I4B), INTENT(IN) :: ivar
-!     INTEGER(I4B), INTENT(IN) :: idof
-!     CLASS(AbstractNodeField_), INTENT(IN) :: VALUE
-!     INTEGER(I4B), INTENT(IN) :: ivar_value
-!     INTEGER(I4B), INTENT(IN) :: idof_value
-!     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-!     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-!   END SUBROUTINE obj_Set13
-! END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                              SetFromScalarField@SetMethods
 !----------------------------------------------------------------------------
 
@@ -1415,25 +1393,26 @@ END INTERFACE
 ! summary: Set by a user function
 !
 ! Sets the field from the user function `func(x, y, z, t)`.
-! The routine evaluates `func` at the coordinates of each mesh node.
+! The routine loops over the active elements. In each element, it
+! computes the space DOFs of `func` for the space FEDOF of the field. For
+! a Lagrange space of any order, these DOFs are the values of `func` at
+! the interpolation points.
 !
 ! If `times` is present, time component `a` uses `t = times(a)`.
 ! Then `SIZE(times)` must equal `obj%timeCompo`.
 ! Otherwise, `t = 0` and all time components get the same value.
 !
-! The routine uses the mesh node number as the space DOF number.
+! Changes:
 !
-! @note
-! The routine supports order 1 Lagrange interpolation in space.
-! In debug mode, it raises an error for other interpolation types.
-! For a Lagrange space of order above 1, it leaves the DOFs that are
-! not mesh nodes unchanged. It does not check this.
-! @endnote
+! - 2026-12-20: The routine sets all space DOFs, for any order. Before, it
+!   set only the DOFs at the mesh nodes. It skips inactive elements.
 !
 ! Examples
 !
 ! - [test 1](|classes|STScalarField/examples/SetByFunction_test_1.F90)
 !   with and without `times`
+! - [test 2](|classes|STScalarField/examples/SetByFunction_test_2.F90)
+!   order 2 in space
 !
 ! See also: [[obj_Set1]]
 
