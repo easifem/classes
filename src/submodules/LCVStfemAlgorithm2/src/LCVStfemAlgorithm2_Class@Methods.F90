@@ -18,8 +18,6 @@ SUBMODULE(LCVStfemAlgorithm2_Class) Methods
 USE ApproxUtility, ONLY: OPERATOR(.approxeq.)
 USE BaseType, ONLY: QuadraturePoint_
 USE Display_Method, ONLY: Display
-USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
-USE FEFactoryUtility, ONLY: OneDimFEFactory
 USE Lapack_Method, ONLY: GetInvMat
 USE ProductUtility, ONLY: OuterProd_
 USE QuadraturePoint_Method, ONLY: QuadPoint_Initiate => Initiate
@@ -249,98 +247,36 @@ END SUBROUTINE GetInterpCoeffs
 !----------------------------------------------------------------------------
 
 ! bt = alpha wmt T + (1 - alpha) INT_{tn}^{t} T dt at the quadrature
-! points of elemsd, and bt_left, bt_right at the ends. The integral is
-! computed with the quadrature of fe, mapped to [tn, t_q]. fe is needed
+! points of elemsd, and bt_left, bt_right at tn and tn+1. The integral
+! comes from fe%GetGlobalShapeIntegral_ and is zero at tn. fe is needed
 ! only when alpha is not 1.
 SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
   CLASS(LCVStfemAlgorithm2_), INTENT(INOUT) :: obj
   TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
   CLASS(AbstractOneDimFE_), OPTIONAL, INTENT(INOUT) :: fe
 
-  INTEGER(I4B) :: nnt, nips, ii, jj, kk, quadOrder, subsetNipt
-  REAL(DFP) :: subsetRefTime(1, 2), scale, t1, t2
-  REAL(DFP), ALLOCATABLE :: intBt(:, :), quadPoints(:, :), &
-                            linearN(:, :), linearDNdXi(:, :, :)
-  TYPE(ElemShapeData_) :: linearElemsd, subsetElemsd
-  TYPE(QuadraturePoint_) :: subsetQuad
-  CLASS(AbstractOneDimFE_), POINTER :: subfe
-  CHARACTER(:), ALLOCATABLE :: baseInterpolation
-  REAL(DFP) :: intT(obj%nrow)
+  INTEGER(I4B) :: nnt, nips, nrow, ncol
+  REAL(DFP) :: times(elemsd%nips + 1), intT(obj%nrow, elemsd%nips + 1)
 
   nnt = obj%nrow
   nips = elemsd%nips
 
-  ! the integral part is zero at tn and INT T dt over the slab at tn+1.
-  ! The row sums of kt give INT T dt only if the T sum to 1 (Lagrange),
-  ! so the integral is computed with the quadrature of elemsd.
-  intT = math%zero
-  DO ii = 1, nips
-    intT = intT + elemsd%N(1:nnt, ii) * elemsd%ws(ii) * elemsd%js(ii) &
-           * elemsd%thickness(ii)
-  END DO
   obj%bt_left = obj%alpha * MATMUL(obj%wmt, facetElemsd%N(1:nnt, 1))
-  obj%bt_right = obj%alpha * MATMUL(obj%wmt, facetElemsd%N(1:nnt, 2)) &
-                 + (math%one - obj%alpha) * intT
-
+  obj%bt_right = obj%alpha * MATMUL(obj%wmt, facetElemsd%N(1:nnt, 2))
   obj%bt = obj%alpha * MATMUL(obj%wmt, elemsd%N(1:nnt, 1:nips))
 
   IF (.NOT. PRESENT(fe)) RETURN
 
-  ALLOCATE (intBt(nnt, nips))
-  intBt = math%zero
+  ! INT_{tn}^{t} T dt at the quadrature points of elemsd and at tn+1;
+  ! facetElemsd%coord(1, 1:2) holds tn and tn+1
+  times(1:nips) = elemsd%coord(1, 1:nips)
+  times(nips + 1) = facetElemsd%coord(1, 2)
+  CALL fe%GetGlobalShapeIntegral_(x=times, xij=facetElemsd%coord, &
+                                  ans=intT, nrow=nrow, ncol=ncol)
 
-  baseInterpolation = fe%GetBaseInterpolation()
-  subfe => OneDimFEFactory(baseInterpolation=baseInterpolation)
-
-  CALL subfe%Copy(fe)
-  CALL subfe%GetParam(quadratureOrder=quadOrder)
-  CALL subfe%SetOrder(1)
-  CALL subfe%SetQuadratureOrder(quadOrder)
-
-  CALL subfe%GetQuadraturePoints(subsetQuad)
-  CALL subfe%GetLocalElemShapeData(linearElemsd, subsetQuad)
-
-  ! copies, because Set must not get components of linearElemsd as
-  ! arguments while it changes linearElemsd
-  linearN = linearElemsd%N
-  linearDNdXi = linearElemsd%dNdXi
-
-  subsetRefTime(1, 1) = -math%one
-  quadPoints = subsetQuad%points
-  subsetNipt = SIZE(quadPoints, 2)
-
-  t1 = facetElemsd%coord(1, 1)
-  t2 = facetElemsd%coord(1, 2)
-
-  DO ii = 1, nips
-    ! time of the quadrature point of elemsd, mapped to [-1, 1]
-    subsetRefTime(1, 2) = math%two * (elemsd%coord(1, ii) - t1) &
-                          / (t2 - t1) - math%one
-
-    CALL Elemsd_Set(obj=linearElemsd, val=subsetRefTime, N=linearN, &
-                    dNdXi=linearDNdXi)
-    quadPoints(1, 1:subsetNipt) = linearElemsd%coord(1, 1:subsetNipt)
-    CALL QuadPoint_Initiate(obj=subsetQuad, &
-                            points=quadPoints(:, 1:subsetNipt))
-
-    CALL fe%GetLocalElemShapeData(subsetElemsd, subsetQuad)
-
-    ! linearElemsd%js(1) = (1 + xi_ii) / 2, Jacobian of the map
-    ! from [-1, 1] to [-1, xi_ii]
-    DO jj = 1, nnt
-      DO kk = 1, subsetNipt
-        scale = subsetElemsd%ws(kk) * elemsd%js(1) * linearElemsd%js(1)
-        intBt(jj, ii) = intBt(jj, ii) + scale * subsetElemsd%N(jj, kk)
-      END DO
-    END DO
-  END DO
-
-  obj%bt = obj%bt + (math%one - obj%alpha) * intBt
-
-  ! subfe is allocated by OneDimFEFactory
-  CALL subfe%DEALLOCATE()
-  DEALLOCATE (subfe)
-  subfe => NULL()
+  obj%bt = obj%bt + (math%one - obj%alpha) * intT(1:nnt, 1:nips)
+  obj%bt_right = obj%bt_right &
+                 + (math%one - obj%alpha) * intT(1:nnt, nips + 1)
 END SUBROUTINE GetBt
 
 !----------------------------------------------------------------------------
@@ -465,9 +401,8 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetBt_()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: ii, nq
-REAL(DFP) :: half
-REAL(DFP), ALLOCATABLE :: points(:, :), subPoints(:, :)
+INTEGER(I4B) :: n1, n2
+REAL(DFP), ALLOCATABLE :: points(:, :), intT(:, :)
 TYPE(QuadraturePoint_) :: quad
 TYPE(ElemShapeData_) :: refElemsd
 
@@ -497,23 +432,11 @@ ans(1:nrow, 1:ncol) = obj%alpha * MATMUL(obj%wmt(1:nrow, 1:nrow), &
                                          refElemsd%N(1:nrow, 1:ncol))
 
 IF (.NOT. (obj%alpha .APPROXEQ. math%one)) THEN
-  ! quadrature of fe, mapped from [-1, 1] to [-1, xi(ii)]
-  CALL fe%GetQuadraturePoints(quad)
-  points = quad%points
-  nq = SIZE(points, 2)
-  ALLOCATE (subPoints(2, nq))
-
-  DO ii = 1, ncol
-    half = math%half * (math%one + xi(ii))
-    subPoints(1, 1:nq) = -math%one + half * (math%one + points(1, 1:nq))
-    subPoints(2, 1:nq) = half * points(2, 1:nq)
-    CALL QuadPoint_Initiate(obj=quad, points=subPoints)
-    CALL fe%GetLocalElemShapeData(refElemsd, quad)
-    ! dt/2 maps reference time to global time
-    ans(1:nrow, ii) = ans(1:nrow, ii) + (math%one - obj%alpha) &
-                      * math%half * obj%dt &
-                      * MATMUL(refElemsd%N(1:nrow, 1:nq), subPoints(2, 1:nq))
-  END DO
+  ! integral of T from -1 to xi; dt/2 maps reference time to global time
+  ALLOCATE (intT(nrow, ncol))
+  CALL fe%GetLocalShapeIntegral_(xi=xi, ans=intT, nrow=n1, ncol=n2)
+  ans(1:nrow, 1:ncol) = ans(1:nrow, 1:ncol) + (math%one - obj%alpha) &
+                        * math%half * obj%dt * intT(1:nrow, 1:ncol)
 END IF
 
 #ifdef DEBUG_VER
