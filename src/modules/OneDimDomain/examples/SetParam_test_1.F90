@@ -5,9 +5,6 @@
 ! SetParam sets each argument that is present: domain, totalElements,
 ! totalNodes and elemLength. It only stores the values; call
 ! SetNodeCoord afterwards to compute the node coordinates.
-!
-! SetParam is meant for an object that has no elemLength yet (a new
-! object, or one after Deallocate). Use one length per element.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
