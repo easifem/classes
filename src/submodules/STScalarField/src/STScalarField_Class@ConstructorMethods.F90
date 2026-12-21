@@ -56,7 +56,8 @@ CALL AbstractNodeFieldInitiate( &
   obj=obj, obj2=obj2, copyFull=copyFull, copyStructure=copyStructure, &
   usePointer=usePointer)
 
-SELECT TYPE (obj2); CLASS IS (STScalarField_)
+SELECT TYPE (obj2)
+CLASS IS (STScalarField_)
   obj%timeCompo = obj2%timeCompo
 
   tsize = SafeSize(obj2%idofs)
@@ -64,6 +65,12 @@ SELECT TYPE (obj2); CLASS IS (STScalarField_)
   DO ii = 1, tsize
     obj%idofs(ii) = obj2%idofs(ii)
   END DO
+
+#ifdef DEBUG_VER
+CLASS DEFAULT
+  CALL AssertError1(math%no, myName, &
+                    "obj2 is not a STScalarField_ or a child of it")
+#endif
 END SELECT
 
 #ifdef DEBUG_VER
@@ -167,7 +174,21 @@ END PROCEDURE obj_Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Final
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Final()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
@@ -186,13 +207,27 @@ END PROCEDURE obj_Deallocate_Ptr_Vector
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_STScalarFieldSafeAllocate1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_STScalarFieldSafeAllocate1()"
+#endif
 LOGICAL(LGT) :: isalloc
 INTEGER(I4B) :: tsize
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 isalloc = ALLOCATED(obj)
 
 IF (.NOT. isalloc) THEN
   ALLOCATE (obj(newsize))
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 END IF
 
@@ -203,6 +238,10 @@ IF (tsize .LT. newsize) THEN
   ALLOCATE (obj(newsize))
 END IF
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_STScalarFieldSafeAllocate1
 
 !----------------------------------------------------------------------------
