@@ -107,6 +107,9 @@ END TYPE VStfemAlgorithm2_
 !
 ! Changes:
 !
+!   - 2026-12-19: Fills `disQP`, `velQP`, `testQP` (#1775),
+!     `stvel_*` (`vNodal = sol`) and `stdisp_*`
+!     (`uNodal = mt_inv (Tn u0 + kt sol)`) (#1788).
 !   - 2026-12-19: Calls the `Initiate` of the parent for `kt`, `mt`,
 !     their inverses and the check of `scalingOpt`. It stores `dt`. New
 !     optional arguments `fe` and `alpha`, not used (#1771).
