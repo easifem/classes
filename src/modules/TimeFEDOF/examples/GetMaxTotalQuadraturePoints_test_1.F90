@@ -63,5 +63,14 @@ BLOCK
   fe => NULL()
 END BLOCK
 
+! Test 4: an explicit quadrature order has no effect
+BLOCK
+  CALL obj%Initiate( &
+    order=1, baseContinuity="H1", baseInterpolation="Hierarchical", &
+    quadratureType=TypeQuadratureOpt%gaussLegendre, quadratureOrder=7)
+  CALL OK(obj%GetMaxTotalQuadraturePoints() .EQ. 2, &
+          "scaleForQuadOrder decides, not quadratureOrder")
+END BLOCK
+
 CALL obj%DEALLOCATE()
 END PROGRAM main

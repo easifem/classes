@@ -18,16 +18,18 @@
 !
 
 SUBMODULE(TimeFEDOF_Class) TomlMethods
-USE TomlUtility, ONLY: GetValue
+USE Display_Method, ONLY: Display
+USE FEFactoryUtility, ONLY: OneDimFEFactory
+USE GlobalData, ONLY: CHAR_LF
 USE tomlf, ONLY: toml_get => get_value
 USE tomlf, ONLY: toml_serialize
-USE FEFactoryUtility, ONLY: OneDimFEFactory
-
-#ifdef DEBUG_VER
-USE Display_Method, ONLY: Display
-#endif
+USE TomlUtility, ONLY: GetValue
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "TimeFEDOF_Class@TomlMethods.F90"
+#endif
 
 CONTAINS
 
@@ -95,9 +97,9 @@ END PROCEDURE obj_ImportFromToml1
 MODULE PROCEDURE obj_ImportFromToml2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
-LOGICAL(LGT) :: isok
 #endif
 
+LOGICAL(LGT) :: isok
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, stat
@@ -119,6 +121,10 @@ CALL AssertError1(isok, myName, &
                   'following error occured while reading '// &
              'the toml file :: cannot find ['//tomlName//"] table in config.")
 #endif
+
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
 
 CALL obj%ImportFromToml(table=node)
 
@@ -148,11 +154,6 @@ SUBROUTINE ImportCellOrderFromToml(obj, table, origin, stat)
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseDebug(modName//'::'//myName//' - '// &
-                    'Reading islocal...')
 #endif
 
 #ifdef DEBUG_VER

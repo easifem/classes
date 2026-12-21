@@ -2,8 +2,9 @@
 ! date: 2026-12-13
 ! summary: Copy a time FEDOF with Copy and with the assignment operator
 !
-! Copy copies all the scalar data. The FE pointer is not cloned: the
-! copy points to the same FE object as the source.
+! Copy copies all the scalar data and the finite element. The copy has
+! its own element, so deallocating the copy leaves the source as it was.
+! It also works on an initiated object and in obj = obj.
 
 PROGRAM main
 USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
@@ -41,16 +42,25 @@ BLOCK
   CALL OK(obj2%IsLagrange() .EQV. obj%IsLagrange(), "Copy: IsLagrange")
   CALL OK(obj2%GetMaxTotalConnectivity() .EQ. 3, &
           "Copy: GetMaxTotalConnectivity")
+  CALL obj2%DEALLOCATE()
 END BLOCK
 
-! Test 2: the copy shares the FE object of the source
+! Test 2: the copy has its own FE object
 BLOCK
   TYPE(TimeFEDOF_) :: obj2
   CLASS(AbstractOneDimFE_), POINTER :: fe1, fe2
   CALL obj2%Copy(obj)
   fe1 => obj%GetFEPointer()
   fe2 => obj2%GetFEPointer()
-  CALL OK(ASSOCIATED(fe1, fe2), "Copy: FE pointer is shared")
+  CALL OK(.NOT. ASSOCIATED(fe1, fe2), "Copy: own FE object")
+  CALL OK(fe2%GetOrder() .EQ. 2, "Copy: order of the FE object")
+
+  ! Copy into an initiated object frees its old element
+  CALL obj2%Copy(obj)
+  CALL obj2%DEALLOCATE()
+  CALL OK(fe1%GetOrder() .EQ. 2, "Copy: source is independent")
+  CALL OK(obj%GetMaxTotalQuadraturePoints() .EQ. 4, &
+          "Copy: quadrature points of the source")
   fe1 => NULL()
   fe2 => NULL()
 END BLOCK
@@ -64,6 +74,11 @@ BLOCK
           "Assignment: GetBaseContinuity")
   CALL OK(obj2%GetBaseInterpolation() .EQ. "LAGR", &
           "Assignment: GetBaseInterpolation")
+  obj2 = obj2
+  CALL obj2%SetFE()
+  CALL OK(obj2%GetMaxTotalQuadraturePoints() .EQ. 4, &
+          "Assignment: obj = obj keeps the element")
+  CALL obj2%DEALLOCATE()
 END BLOCK
 
 CALL obj%DEALLOCATE()

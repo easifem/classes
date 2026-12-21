@@ -1,0 +1,33 @@
+# Sample input of TimeFEDOF_%ImportFromToml
+# Read it with tomlName = "time".
+# Every key is optional. The comments give the default values.
+
+[time]
+order = 1
+# order of the time element, default is 0
+scaleForQuadOrder = 2
+# default is 2
+# Quadrature order = order * scaleForQuadOrder
+baseContinuity = "H1"
+# default is "H1"
+baseInterpolation = "Lagrange"
+# default is "LAGR"
+ipType = "Equidistance"
+# used when baseInterpolation is Lagrange, default is "Equidistance"
+basisType = "Monomial"
+# used when baseInterpolation is Lagrange, default is "Monomial"
+alpha = 0.0
+# Jacobi parameter, default is 0.0
+beta = 0.0
+# Jacobi parameter, default is 0.0
+lambda = 0.5
+# Ultraspherical parameter, default is 0.5
+feType = "Scalar"
+# default is "Scalar"
+quadOptName = "quadOpt"
+# name of the table with the quadrature options, default is "quadOpt"
+
+[time.quadOpt]
+quadratureType = "GaussLegendre"
+# default is "GaussLegendre"
+# The keys order and nips have no effect: scaleForQuadOrder decides.
