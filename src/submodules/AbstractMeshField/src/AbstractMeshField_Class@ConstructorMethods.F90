@@ -436,7 +436,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_Initiate8()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: iel, nelem, imat
+INTEGER(I4B) :: iel, nelem, imat, rank0, nshape
 LOGICAL(LGT), ALLOCATABLE :: isVarying(:)
 INTEGER(I4B), ALLOCATABLE :: elemShape(:, :), nptrs(:)
 
@@ -445,9 +445,18 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+rank0 = typefield%vector
+IF (PRESENT(rank)) rank0 = rank
+
 #ifdef DEBUG_VER
 CALL CheckPropNames(material=material, propNames=propNames, &
                     myName=myName)
+isok = rank0 .EQ. typefield%vector .OR. rank0 .EQ. typefield%scalar
+CALL AssertError1(isok, myName, "rank should be vector or scalar.")
+IF (rank0 .EQ. typefield%scalar) THEN
+  CALL AssertError2(SIZE(propNames), 1, myName, &
+                    "a=SIZE(propNames), b=1 (scalar field)")
+END IF
 #endif
 
 ! a material varies if one of its functions depends on space
@@ -464,10 +473,12 @@ IF (defineOn .EQ. typefield%quadrature .AND. ANY(isVarying)) THEN
 END IF
 #endif
 
+! a vector block is [n, columns], a scalar block [columns]
+nshape = MERGE(1, 2, rank0 .EQ. typefield%scalar)
 nelem = mesh%GetTotalElements()
-ALLOCATE (elemShape(2, nelem), nptrs(mesh%GetMaxNNE()))
+ALLOCATE (elemShape(nshape, nelem), nptrs(mesh%GetMaxNNE()))
 elemShape(1, :) = SIZE(propNames)
-elemShape(2, :) = 0
+elemShape(nshape, :) = 0
 
 iel_loop: DO iel = 1, nelem
   IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=math%yes)) THEN
@@ -477,16 +488,16 @@ iel_loop: DO iel = 1, nelem
                           islocal=math%yes)
   IF (imat .LT. 1 .OR. imat .GT. SIZE(material)) CYCLE iel_loop
 
-  elemShape(2, iel) = 1
+  elemShape(nshape, iel) = 1
   IF (.NOT. isVarying(imat)) CYCLE iel_loop
-  elemShape(2, iel) = ElementColumns(mesh=mesh, iel=iel, &
-                                     defineOn=defineOn, nptrs=nptrs, &
-                                     quadField=quadField)
+  elemShape(nshape, iel) = ElementColumns(mesh=mesh, iel=iel, &
+                                          defineOn=defineOn, nptrs=nptrs, &
+                                          quadField=quadField)
 END DO iel_loop
 
 CALL obj%Initiate(name=name, fieldType=typefield%normal, engine=engine, &
                   defineOn=defineOn, varType=typefield%space, &
-                  RANK=typefield%vector, elemShape=elemShape, mesh=mesh)
+                  RANK=rank0, elemShape=elemShape, mesh=mesh)
 
 DEALLOCATE (isVarying, elemShape, nptrs)
 
@@ -507,19 +518,12 @@ SUBROUTINE MaterialIsVarying(material, propNames, ans)
   TYPE(String), INTENT(IN) :: propNames(:)
   LOGICAL(LGT), INTENT(INOUT) :: ans(:)
 
-  TYPE(UserFunction_), POINTER :: func
-  INTEGER(I4B) :: imat, kk
+  INTEGER(I4B) :: imat
 
-  ans = math%no
   mat_loop: DO imat = 1, SIZE(material)
-    prop_loop: DO kk = 1, SIZE(propNames)
-      func => material(imat)%ptr%GetMaterialPointer(propNames(kk)%chars())
-      IF (func%GetArgType() .NE. fevaropt%space) CYCLE prop_loop
-      ans(imat) = math%yes
-      EXIT prop_loop
-    END DO prop_loop
+    ans(imat) = material(imat)%ptr%HasPropArgType(propNames=propNames, &
+                                                  argType=fevaropt%space)
   END DO mat_loop
-  func => NULL()
 END SUBROUTINE MaterialIsVarying
 
 !----------------------------------------------------------------------------

@@ -597,9 +597,16 @@ iel_loop: DO iel = 1, mesh%GetTotalElements()
 
   CALL ElementBlockShape(obj, ElementIndex(obj, iel, math%yes), nrow, &
                          ncol)
+  ! a scalar block [nc] holds the columns of one property
+  IF (obj%rank .EQ. typefield%scalar) THEN
+    ncol = nrow
+    nrow = 1
+  END IF
 #ifdef DEBUG_VER
-  CALL AssertError2(nrow, nprop, myName, &
-                    "a=rows of the block, b=SIZE(propNames)")
+  IF (ncol .GT. 0) THEN
+    CALL AssertError2(nrow, nprop, myName, &
+                      "a=rows of the block, b=SIZE(propNames)")
+  END IF
 #endif
   IF (ncol .EQ. 0) CYCLE iel_loop
 
@@ -619,8 +626,13 @@ iel_loop: DO iel = 1, mesh%GetTotalElements()
                    vals=vals(:, 1:ncol))
   END IF
 
-  CALL obj%SetElementValue(globalElement=iel, islocal=math%yes, &
-                           val=vals(1:nprop, 1:ncol))
+  IF (obj%rank .EQ. typefield%scalar) THEN
+    CALL obj%SetElementValue(globalElement=iel, islocal=math%yes, &
+                             val=TRANSPOSE(vals(1:1, 1:ncol)))
+  ELSE
+    CALL obj%SetElementValue(globalElement=iel, islocal=math%yes, &
+                             val=vals(1:nprop, 1:ncol))
+  END IF
 END DO iel_loop
 
 CALL NullifyFunctions(func)

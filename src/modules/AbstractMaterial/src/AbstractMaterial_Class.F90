@@ -142,6 +142,8 @@ CONTAINS
   !! Get a pointer to a property
   PROCEDURE, PUBLIC, PASS(obj) :: IsMaterialPresent => obj_IsMaterialPresent
   !! Check if a property is present
+  PROCEDURE, PUBLIC, PASS(obj) :: HasPropArgType => obj_HasPropArgType
+  !! Is the function of one of the properties of this kind of argument
   PROCEDURE, PUBLIC, PASS(obj) :: GetName => obj_GetName
   !! Get the name of the material
 
@@ -450,6 +452,43 @@ INTERFACE
     LOGICAL(LGT) :: ans
     !! `.TRUE.` if the property is present
   END FUNCTION obj_IsMaterialPresent
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                  HasPropArgType@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-21
+! summary: Is the function of one of the properties of this kind of
+!   argument
+!
+! Returns true if the function of at least one property in `propNames`
+! has the argument type `argType`. For example, with `argType` Space the
+! result says whether one of the properties is a function of space.
+!
+! @note
+! Every name in `propNames` must be a property of the material. A debug
+! build reports an error when one is not.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMaterial/examples/HasPropArgType_test_1.F90)
+!
+! See also: [[obj_GetMaterialPointer]], [[obj_IsMaterialPresent]]
+
+INTERFACE
+  MODULE FUNCTION obj_HasPropArgType(obj, propNames, argType) RESULT(ans)
+    CLASS(AbstractMaterial_), INTENT(INOUT) :: obj
+    !! material object
+    TYPE(String), INTENT(IN) :: propNames(:)
+    !! names of the properties
+    INTEGER(I4B), INTENT(IN) :: argType
+    !! argument type: Constant, Space, Time or SpaceTime
+    LOGICAL(LGT) :: ans
+    !! true if one of the functions has this argument type
+  END FUNCTION obj_HasPropArgType
 END INTERFACE
 
 !----------------------------------------------------------------------------
